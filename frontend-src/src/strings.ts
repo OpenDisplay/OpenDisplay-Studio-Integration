@@ -1,3 +1,4 @@
+import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
@@ -549,7 +550,31 @@ export const strings = {
         usual: "The usual dashboard",
         name: "Name",
         nameMissing: "Enter a name for the rule.",
-        stays: "When this rule starts and ends stays as it is.",
+        howLong: "How long",
+        ends: {
+          stays: "Until something else changes it",
+          for: "For some minutes",
+          until: "Until a time",
+        } satisfies Record<EndKind, string>,
+        minutes: "Minutes",
+        minutesWrong: (first: number, last: number): string =>
+          `Enter whole minutes, from ${first} to ${last} (7 days).`,
+        time: "Time",
+        timeMissing: "Enter a time.",
+        countsFromStart:
+          "The minutes count from when the rule starts, even if the picture reaches the display later.",
+        runsNow:
+          "This rule runs now. When you save, it goes on with the new end, counted from when it started. If that is over already, the rule ends at once.",
+        startsNow:
+          "If the time that starts this rule has passed and the new end is still to come, it starts as soon as you save.",
+        atOnce: "Show at once",
+        atOnceHelp:
+          "The rule then does not wait for the shortest interval between two updates. A button of the display never waits.",
+        onBattery:
+          "A rule that starts often and shows its dashboard at once empties the battery sooner.",
+        maybeOnBattery:
+          "Home Assistant does not know how this display gets its power. A rule that starts often and shows its dashboard at once empties a battery sooner.",
+        stays: "What starts this rule stays as it is.",
         changed:
           "This rule was changed meanwhile. If you save, what you chose here counts.",
         changedMeanwhile:

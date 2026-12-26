@@ -119,6 +119,36 @@ describe("a rule with what the user changed", () => {
     }
   );
 
+  it("has another end, and shows it at once only without one", () => {
+    const stays = { kind: "stays", minutes: "10", time: "18:00" } as const;
+    const lasting = withEdit({}, RULE, "end", { ...stays, kind: "until" });
+    const both = withEdit(lasting, RULE, "urgent", true);
+    expect(editedRule(RULE, both)).toEqual({
+      ...RULE,
+      forMinutes: null,
+      until: "18:00",
+    });
+    const staying = withEdit(both, RULE, "end", stays);
+    expect(editedRule(RULE, staying)).toEqual({
+      ...RULE,
+      forMinutes: null,
+      urgent: true,
+    });
+    expect(replacesChange({ ...RULE, forMinutes: 5 }, staying)).toBe(true);
+    // A rule that moves a list has no end.
+    const move = { ...RULE, show: { move: "next" }, forMinutes: null } as const;
+    expect(editedRule(move, lasting)).toEqual(move);
+  });
+
+  it("is changed while its end is not complete, and not once it is as before", () => {
+    const end = { kind: "for", minutes: "", time: "18:00" } as const;
+    const draft = withEdit({}, RULE, "end", end);
+    expect(isEdited(RULE, draft)).toBe(true);
+    // The time was typed before, but does not count.
+    const again = { ...end, minutes: "10", time: "07:00" };
+    expect(withEdit(draft, RULE, "end", again)).toEqual({});
+  });
+
   it("goes on from the first value while the user types on", () => {
     const other = { ...RULE, name: "Washer" };
     const draft = withEdit(named("Laund"), other, "name", "Laundry");

@@ -68,6 +68,12 @@ const shown = (page: Page): Locator =>
   editor(page).getByRole("combobox", { name: "What it shows" });
 const nameField = (page: Page): Locator =>
   editor(page).getByRole("textbox", { name: "Name" });
+const howLong = (page: Page): Locator =>
+  editor(page).getByRole("combobox", { name: "How long" });
+const minutes = (page: Page): Locator =>
+  editor(page).getByRole("spinbutton", { name: "Minutes" });
+const atOnce = (page: Page): Locator =>
+  editor(page).getByRole("switch", { name: "Show at once" });
 const save = (page: Page): Locator =>
   editor(page).locator("ha-button", { hasText: /^\s*Sav/ });
 const end = (page: Page): Locator =>
@@ -594,7 +600,7 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   await expect(details(page)).toBeHidden();
   await expect(save(page)).toHaveAttribute("disabled");
   await expect(editor(page)).toContainText("Shows Weather until 09:00");
-  await expect(editor(page)).toContainText("starts and ends stays as it is");
+  await expect(editor(page)).toContainText("What starts this rule stays");
 
   // Without a change nothing is asked. Each Escape goes up one level.
   await page.keyboard.press("Escape");
@@ -608,7 +614,7 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
     "Goes back to the usual dashboard until 09:00"
   );
   await page.keyboard.press("Tab");
-  await expect(nameField(page)).toBeFocused();
+  await expect(howLong(page)).toBeFocused();
   await nameField(page).fill(" ");
   await expect(editor(page)).toContainText("Enter a name for the rule.");
   await page.keyboard.press("Enter");
@@ -640,6 +646,54 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   });
   await page.keyboard.press("Escape");
   await expect(row(page, "Hallway display")).toBeFocused();
+});
+
+test("how long a rule lasts is checked at its field, and changed", async ({
+  page,
+}) => {
+  await openRules(page, [LAUNDRY], { running: RUNNING });
+  await edit(page, "Washing machine").click();
+  await expect(minutes(page)).toHaveValue("10");
+  await expect(atOnce(page)).toHaveCount(0);
+  await expect(editor(page)).toContainText("This rule runs now.");
+  await minutes(page).fill("");
+  const wrong = "Enter whole minutes, from 1 to 10080 (7 days).";
+  await expect(minutes(page)).toHaveAccessibleDescription(wrong);
+  await expect(editor(page)).not.toContainText("for 10 minutes");
+  await minutes(page).press("Enter");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await minutes(page).fill("1.5");
+  await expect(editor(page).getByRole("alert")).toHaveText(wrong);
+  await howLong(page).selectOption({ label: "Until a time" });
+  const time = editor(page).getByLabel("Time", { exact: true });
+  await time.fill("");
+  await expect(time).toHaveAccessibleDescription("Enter a time.");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await time.fill("21:15");
+  await expect(editor(page)).toContainText("Shows Weather until 21:15");
+  expect(await callCount(page, SET)).toBe(0);
+  await time.press("Enter");
+  await expect(rule(page, "Washing machine")).toContainText("until 21:15");
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...LAUNDRY, forMinutes: null, until: "21:15" },
+  });
+
+  // Without an end it can wait for the shortest interval, or not.
+  await edit(page, "Washing machine").click();
+  await howLong(page).selectOption({
+    label: "Until something else changes it",
+  });
+  await atOnce(page).click();
+  await expect(editor(page)).toContainText("empties the battery sooner");
+  await save(page).click();
+  await expect(editor(page)).toHaveCount(0);
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...LAUNDRY, forMinutes: null, until: null, urgent: true },
+  });
+  await changeDisplay(page, "hallway", { power: "external" });
+  await edit(page, "Washing machine").click();
+  await expect(atOnce(page)).toBeChecked();
+  await expect(editor(page)).not.toContainText("battery");
 });
 
 test("a refused dashboard is told at its field, and the input stays", async ({
@@ -912,6 +966,8 @@ test("it fits a phone in German", async ({ page }) => {
   ).toBe(0);
   await editor(page).getByRole("textbox").fill("");
   await expect(editor(page)).toContainText("Gib einen Namen");
+  await editor(page).getByRole("spinbutton").fill("");
+  await expect(editor(page)).toContainText("Gib ganze Minuten ein");
   for (const control of await editor(page)
     .locator("button, select, input, ha-button")
     .all()) {

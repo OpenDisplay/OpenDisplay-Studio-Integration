@@ -533,7 +533,31 @@ export const german: StringsOverride = {
         usual: "Das übliche Dashboard",
         name: "Name",
         nameMissing: "Gib einen Namen für die Regel ein.",
-        stays: "Wann diese Regel beginnt und endet, bleibt, wie es ist.",
+        howLong: "Wie lange",
+        ends: {
+          stays: "Bis etwas anderes das ändert",
+          for: "Einige Minuten lang",
+          until: "Bis zu einer Uhrzeit",
+        },
+        minutes: "Minuten",
+        minutesWrong: (first: number, last: number): string =>
+          `Gib ganze Minuten ein, von ${first} bis ${last} (7 Tage).`,
+        time: "Uhrzeit",
+        timeMissing: "Gib eine Uhrzeit ein.",
+        countsFromStart:
+          "Die Minuten zählen ab dem Start der Regel, auch wenn das Bild das Display erst später erreicht.",
+        runsNow:
+          "Diese Regel läuft gerade. Wenn du speicherst, läuft sie mit dem neuen Ende weiter, gezählt ab ihrem Start. Ist das schon vorbei, endet die Regel sofort.",
+        startsNow:
+          "Wenn die Uhrzeit, die diese Regel startet, vorbei ist und das neue Ende noch kommt, startet sie, sobald du speicherst.",
+        atOnce: "Sofort zeigen",
+        atOnceHelp:
+          "Die Regel wartet dann nicht auf den kürzesten Abstand zwischen zwei Aktualisierungen. Eine Taste des Displays wartet nie.",
+        onBattery:
+          "Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert die Batterie schneller.",
+        maybeOnBattery:
+          "Home Assistant weiß nicht, woher dieses Display seinen Strom bekommt. Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert eine Batterie schneller.",
+        stays: "Was diese Regel startet, bleibt, wie es ist.",
         changed:
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
         changedMeanwhile:

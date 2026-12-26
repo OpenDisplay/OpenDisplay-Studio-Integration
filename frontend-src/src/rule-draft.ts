@@ -5,6 +5,7 @@ import {
   scheduleOf,
   type Choice,
 } from "./display-schedules";
+import { endOf, isSameEnd, storedEnd, type RuleEnd } from "./rule-end";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import type {
@@ -20,7 +21,15 @@ import type {
  * it, so what somebody else changes there meanwhile is kept. These are pure functions.
  */
 
-type EditedKey = "name" | "show";
+/** What can be changed of a rule, as the user types it. */
+export interface RuleInput extends Pick<
+  DisplayRule,
+  "name" | "show" | "urgent"
+> {
+  end: RuleEnd;
+}
+
+type EditedKey = keyof RuleInput;
 
 interface Edit<Value> {
   value: Value;
@@ -28,12 +37,28 @@ interface Edit<Value> {
   before: Value;
 }
 
-export type RuleDraft = { [Key in EditedKey]?: Edit<DisplayRule[Key]> };
+export type RuleDraft = { [Key in EditedKey]?: Edit<RuleInput[Key]> };
 
-const KEYS: EditedKey[] = ["name", "show"];
+const KEYS: EditedKey[] = ["name", "show", "end", "urgent"];
 
-const isSame = (one: unknown, other: unknown): boolean =>
-  sortedJson(one) === sortedJson(other);
+const inputOf = (rule: DisplayRule): RuleInput => {
+  const { name, show, urgent } = rule;
+  return { name, show, urgent, end: endOf(rule) };
+};
+
+const isSameInput = <Key extends EditedKey>(
+  key: Key,
+  one: RuleInput[Key],
+  other: RuleInput[Key]
+): boolean => {
+  const isSame: {
+    [Each in EditedKey]?: (
+      one: RuleInput[Each],
+      other: RuleInput[Each]
+    ) => boolean;
+  } = { end: isSameEnd };
+  return isSame[key]?.(one, other) ?? sortedJson(one) === sortedJson(other);
+};
 
 /**
  * What was typed or chosen. A value that is as before again is no change, except while a save
@@ -43,48 +68,88 @@ export const withEdit = <Key extends EditedKey>(
   draft: RuleDraft,
   told: DisplayRule,
   key: Key,
-  value: DisplayRule[Key],
+  value: RuleInput[Key],
   mayBeStored = false
 ): RuleDraft => {
   const { [key]: edit, ...others } = draft;
-  if (!mayBeStored && isSame(value, told[key])) return others;
-  return { ...others, [key]: { value, before: edit?.before ?? told[key] } };
+  const stored = inputOf(told)[key];
+  if (!mayBeStored && isSameInput(key, value, stored)) return others;
+  return { ...others, [key]: { value, before: edit?.before ?? stored } };
 };
 
 /** The same changes, but of the rule as it is now. */
 export const rebased = (
-  { name, show }: RuleDraft,
+  { name, show, end, urgent }: RuleDraft,
   told: DisplayRule
-): RuleDraft => ({
-  ...(name && { name: { ...name, before: told.name } }),
-  ...(show && { show: { ...show, before: told.show } }),
-});
+): RuleDraft => {
+  const before = inputOf(told);
+  return {
+    ...(name && { name: { ...name, before: before.name } }),
+    ...(show && { show: { ...show, before: before.show } }),
+    ...(end && { end: { ...end, before: before.end } }),
+    ...(urgent && { urgent: { ...urgent, before: before.urgent } }),
+  };
+};
 
-/** The rule as it is stored if the user saves now. */
+/** The end of a rule as it is typed now. Only a rule that shows a dashboard can have one. */
+export const typedEnd = (
+  told: DisplayRule,
+  { show, end }: RuleDraft
+): RuleEnd | undefined => {
+  const shown = shownBy({ ...told, show: show ? show.value : told.show });
+  if (shown === undefined) return undefined;
+  return end ? end.value : endOf(told);
+};
+
+const isIncomplete = (told: DisplayRule, draft: RuleDraft): boolean => {
+  const end = typedEnd(told, draft);
+  return end !== undefined && storedEnd(end) === undefined;
+};
+
+export const hasEnd = ({ forMinutes, until }: DisplayRule): boolean =>
+  forMinutes !== null || until !== null;
+
+/** The rule as it is stored if the user saves now. An end that is incomplete does not count. */
 export const editedRule = (
   told: DisplayRule,
-  { name, show }: RuleDraft
-): DisplayRule =>
-  storableRule({
+  draft: RuleDraft
+): DisplayRule => {
+  const { name, show, urgent } = draft;
+  const end = typedEnd(told, draft);
+  const edited = {
     ...told,
+    ...(end && storedEnd(end)),
     name: name ? name.value.trim() : told.name,
     show: show ? show.value : told.show,
+  };
+  // One with an end is always shown at once, so nobody sees that setting.
+  const isUrgencyKept = !urgent || hasEnd(edited);
+  return storableRule({
+    ...edited,
+    urgent: isUrgencyKept ? told.urgent : urgent.value,
   });
+};
 
 export const isEdited = (told: DisplayRule, draft: RuleDraft): boolean =>
-  !isSameRule(told, editedRule(told, draft));
+  isIncomplete(told, draft) || !isSameRule(told, editedRule(told, draft));
+
+/** Whether everything is there that a rule needs. */
+export const isComplete = (told: DisplayRule, draft: RuleDraft): boolean =>
+  !isIncomplete(told, draft) && editedRule(told, draft).name !== "";
 
 /** Whether saving would take back what somebody else changed meanwhile. */
 export const replacesChange = (
   told: DisplayRule,
   draft: RuleDraft
 ): boolean => {
-  const edited = editedRule(told, draft);
-  return KEYS.some((key) => {
+  const stored = inputOf(told);
+  const edited = inputOf(editedRule(told, draft));
+  const isReplaced = <Key extends EditedKey>(key: Key): boolean => {
     const edit = draft[key];
-    if (!edit || isSame(edit.before, told[key])) return false;
-    return !isSame(edited[key], told[key]);
-  });
+    if (!edit || isSameInput(key, edit.before, stored[key])) return false;
+    return !isSameInput(key, edited[key], stored[key]);
+  };
+  return KEYS.some(isReplaced);
 };
 
 /** What the backend refuses about the dashboard of a rule, and not about the whole rule. */

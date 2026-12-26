@@ -305,9 +305,9 @@ not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
 
-## What starts a rule and how long it lasts cannot be changed in the panel
-The page of a rule changes only its dashboard and its name, and says that the rest stays.
-Planned: 15.2d2 (how long, show at once) and 15.2d3 (what starts it).
+## What starts a rule cannot be changed in the panel
+The page of a rule changes everything else, and says that this stays.
+Planned: 15.2d3
 Since: 15.2d1
 
 ## What was typed for a rule that somebody else deleted cannot be saved
