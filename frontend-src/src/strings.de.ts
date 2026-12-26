@@ -563,7 +563,8 @@ export const german: StringsOverride = {
         changedMeanwhile:
           "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
         deleted:
-          "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
+          "Diese Regel wurde inzwischen gelöscht. Was du hier gewählt hast, ist noch da, und du kannst es als neue Regel speichern.",
+        saveAsNew: "Als neue Regel speichern",
         noAnswer:
           "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal.",
       },

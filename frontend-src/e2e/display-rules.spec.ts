@@ -856,7 +856,6 @@ test("what happens to a rule elsewhere loses no input", async ({ page }) => {
     "This rule was deleted meanwhile"
   );
   await expect(nameField(page)).toHaveValue("Early");
-  await expect(save(page)).toHaveAttribute("disabled");
   page.on("dialog", (dialog) => dialog.accept());
   await page.keyboard.press("Escape");
   await expect(
@@ -884,6 +883,40 @@ test("a save never takes back what somebody else stored at the same moment", asy
   await finishCommands(page);
   await expect(rule(page, "Good morning")).toContainText("until 10:00");
   expect(await lastCall(page, SET)).toMatchObject({ based_on: changed });
+});
+
+test("a rule that was deleted elsewhere is saved as a new one, only once", async ({
+  page,
+}) => {
+  await openRules(page);
+  await edit(page, "Morning").click();
+  await nameField(page).fill("Early");
+  await onCommand(page, SET, "wait");
+  await save(page).click();
+  await setRules(page, [LAUNDRY]);
+  await finishCommands(page);
+  await expect(editor(page).getByRole("alert")).toHaveText(
+    "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule."
+  );
+  await expect(nameField(page)).toHaveValue("Early");
+  const saveAsNew = editor(page).locator("ha-button", {
+    hasText: "Save as a new rule",
+  });
+  await onCommand(page, SET, "drop");
+  await saveAsNew.click();
+  await expect(editor(page)).toContainText(NO_ANSWER);
+  await saveAsNew.click();
+  await finishCommands(page);
+
+  await expect(edit(page, "Early")).toBeFocused();
+  await expect(section(page).getByRole("listitem")).toHaveCount(2);
+  // With the ID that it had, so that the backend knows it when it comes again.
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    rule: { ...MORNING, name: "Early" },
+    based_on: null,
+  });
 });
 
 test("the page of a rule goes away with its display, and says what is lost", async ({

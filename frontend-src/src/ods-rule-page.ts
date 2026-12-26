@@ -159,7 +159,7 @@ export class OdsRulePage extends LitElement {
 
   private get canSave(): boolean {
     const { told, draft, isDeleted } = this;
-    return !isDeleted && isComplete(told, draft) && isEdited(told, draft);
+    return isComplete(told, draft) && (isDeleted || isEdited(told, draft));
   }
 
   private onDashboard(event: Event): void {
@@ -211,7 +211,8 @@ export class OdsRulePage extends LitElement {
   private store(): void {
     if (!this.canSave || this.isSaving) return;
     this.sent = this.edited;
-    const basedOn = storableRule(this.told);
+    // A deleted one keeps its ID, so that sending it twice never makes two.
+    const basedOn = this.isDeleted ? null : storableRule(this.told);
     emit(this, "rule-change", {
       change: { type: "store", rule: this.sent, basedOn },
     });
@@ -229,6 +230,8 @@ export class OdsRulePage extends LitElement {
     if (!sent || !save.failure || isAboutDashboard(save.code)) return "";
     const { noAnswer, changedMeanwhile } = strings.displays.rules.page;
     if (save.code === undefined) return noAnswer;
+    // Then the page says it at the top, with what to do.
+    if (save.code === "rule_unknown" && this.isDeleted) return "";
     return save.code === "rule_changed" ? changedMeanwhile : save.failure;
   }
 
@@ -416,6 +419,7 @@ export class OdsRulePage extends LitElement {
       <ods-settings-page
         .back=${page.back(this.display.name)}
         .heading=${page.title}
+        .saveLabel=${this.isDeleted ? page.saveAsNew : strings.common.save}
         .canSave=${this.canSave}
         .isSaving=${this.isSaving}
         @page-save=${this.store}

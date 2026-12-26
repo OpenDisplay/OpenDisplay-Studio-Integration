@@ -62,19 +62,19 @@ export const storedEnd = (end: RuleEnd): StoredEnd | undefined => {
 };
 
 /** Home Assistant took another key for the kind of a trigger before. */
-const isFixedTime = ({ trigger, platform }: Record<string, unknown>): boolean =>
-  (trigger ?? platform) === "time";
+const isFixedTime = (one: Record<string, unknown>): boolean =>
+  (one.trigger ?? one.platform) === "time";
 
 /** What the user should know about an end before it is saved. */
 export const endHelp = (
   { kind }: RuleEnd,
-  { triggers, enabled }: Pick<DisplayRule, "triggers" | "enabled">,
+  rule: Pick<DisplayRule, "triggers" | "enabled">,
   { isRunning, isEdited }: { isRunning: boolean; isEdited: boolean }
 ): string[] => {
   if (kind === "stays") return [];
   const { countsFromStart, runsNow, startsNow } = strings.displays.rules.page;
   const canStart =
-    isEdited && enabled && !isRunning && triggers.some(isFixedTime);
+    isEdited && rule.enabled && !isRunning && rule.triggers.some(isFixedTime);
   return [
     ...(kind === "for" ? [countsFromStart] : []),
     ...(isRunning ? [runsNow] : []),

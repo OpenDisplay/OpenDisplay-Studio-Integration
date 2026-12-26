@@ -580,7 +580,8 @@ export const strings = {
         changedMeanwhile:
           "This rule was changed meanwhile, so nothing was saved yet. What you chose here is still there. Look at the rule and save again: then it counts.",
         deleted:
-          "This rule was deleted meanwhile, so what you changed here cannot be saved.",
+          "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule.",
+        saveAsNew: "Save as a new rule",
         noAnswer:
           "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
       },

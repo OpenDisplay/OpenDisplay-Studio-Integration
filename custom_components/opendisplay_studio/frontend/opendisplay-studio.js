@@ -5294,7 +5294,8 @@ var qo = 60, Jo = 3600, Yo = (e, t) => {
 				stays: "What starts this rule stays as it is.",
 				changed: "This rule was changed meanwhile. If you save, what you chose here counts.",
 				changedMeanwhile: "This rule was changed meanwhile, so nothing was saved yet. What you chose here is still there. Look at the rule and save again: then it counts.",
-				deleted: "This rule was deleted meanwhile, so what you changed here cannot be saved.",
+				deleted: "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule.",
+				saveAsNew: "Save as a new rule",
 				noAnswer: "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again."
 			}
 		},
@@ -8189,7 +8190,8 @@ var qo = 60, Jo = 3600, Yo = (e, t) => {
 				stays: "Was diese Regel startet, bleibt, wie es ist.",
 				changed: "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
 				changedMeanwhile: "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
-				deleted: "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
+				deleted: "Diese Regel wurde inzwischen gelöscht. Was du hier gewählt hast, ist noch da, und du kannst es als neue Regel speichern.",
+				saveAsNew: "Als neue Regel speichern",
 				noAnswer: "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal."
 			}
 		},
@@ -31146,13 +31148,13 @@ var MP = [
 		forMinutes: t === "for" ? Number(n) : null,
 		until: t === "until" ? r : null
 	};
-}, BP = ({ trigger: e, platform: t }) => (e ?? t) === "time", VP = ({ kind: e }, { triggers: t, enabled: n }, { isRunning: r, isEdited: i }) => {
+}, BP = (e) => (e.trigger ?? e.platform) === "time", VP = ({ kind: e }, t, { isRunning: n, isEdited: r }) => {
 	if (e === "stays") return [];
-	let { countsFromStart: a, runsNow: o, startsNow: s } = k.displays.rules.page, c = i && n && !r && t.some(BP);
+	let { countsFromStart: i, runsNow: a, startsNow: o } = k.displays.rules.page, s = r && t.enabled && !n && t.triggers.some(BP);
 	return [
-		...e === "for" ? [a] : [],
-		...r ? [o] : [],
-		...c ? [s] : []
+		...e === "for" ? [i] : [],
+		...n ? [a] : [],
+		...s ? [o] : []
 	];
 }, HP = [
 	"name",
@@ -31377,7 +31379,7 @@ q([z({ attribute: !1 })], sF.prototype, "end", void 0), q([z({ attribute: !1 })]
 //#region src/ods-settings-page.ts
 var cF = class extends L {
 	constructor(...e) {
-		super(...e), this.back = "", this.heading = "", this.canSave = !1, this.isSaving = !1;
+		super(...e), this.back = "", this.heading = "", this.saveLabel = k.common.save, this.canSave = !1, this.isSaving = !1;
 	}
 	static {
 		this.styles = [
@@ -31435,7 +31437,6 @@ var cF = class extends L {
 		this.canSave && !this.isSaving && U(this, "page-save");
 	}
 	render() {
-		let { save: e, saving: t } = k.common;
 		return F`
       <button type="button" class="text-button back" @click=${this.leave}>
         <ha-icon icon="mdi:chevron-left"></ha-icon>
@@ -31451,14 +31452,14 @@ var cF = class extends L {
             .disabled=${!this.canSave}
             @click=${this.save}
           >
-            ${this.isSaving ? t : e}
+            ${this.isSaving ? k.common.saving : this.saveLabel}
           </ha-button>
         </div>
       </section>
     `;
 	}
 };
-q([z()], cF.prototype, "back", void 0), q([z()], cF.prototype, "heading", void 0), q([z({ type: Boolean })], cF.prototype, "canSave", void 0), q([z({ type: Boolean })], cF.prototype, "isSaving", void 0), q([V("h2")], cF.prototype, "titleElement", void 0), q([V(".back")], cF.prototype, "wayBack", void 0), cF = q([R("ods-settings-page")], cF);
+q([z()], cF.prototype, "back", void 0), q([z()], cF.prototype, "heading", void 0), q([z({ attribute: !1 })], cF.prototype, "saveLabel", void 0), q([z({ type: Boolean })], cF.prototype, "canSave", void 0), q([z({ type: Boolean })], cF.prototype, "isSaving", void 0), q([V("h2")], cF.prototype, "titleElement", void 0), q([V(".back")], cF.prototype, "wayBack", void 0), cF = q([R("ods-settings-page")], cF);
 //#endregion
 //#region src/ods-rule-page.ts
 var lF = "", uF = class extends L {
@@ -31529,7 +31530,7 @@ var lF = "", uF = class extends L {
 	}
 	get canSave() {
 		let { told: e, draft: t, isDeleted: n } = this;
-		return !n && QP(e, t) && ZP(e, t);
+		return QP(e, t) && (n || ZP(e, t));
 	}
 	onDashboard(e) {
 		let t = Nv(e);
@@ -31562,7 +31563,7 @@ var lF = "", uF = class extends L {
 	store() {
 		if (!this.canSave || this.isSaving) return;
 		this.sent = this.edited;
-		let e = ZN(this.told);
+		let e = this.isDeleted ? null : ZN(this.told);
 		U(this, "rule-change", { change: {
 			type: "store",
 			rule: this.sent,
@@ -31577,7 +31578,7 @@ var lF = "", uF = class extends L {
 		let { sent: e, save: t } = this;
 		if (!e || !t.failure || tF(t.code)) return "";
 		let { noAnswer: n, changedMeanwhile: r } = k.displays.rules.page;
-		return t.code === void 0 ? n : t.code === "rule_changed" ? r : t.failure;
+		return t.code === void 0 ? n : t.code === "rule_unknown" && this.isDeleted ? "" : t.code === "rule_changed" ? r : t.failure;
 	}
 	renderAlert(e, t, n = "") {
 		return t ? F`
@@ -31725,6 +31726,7 @@ var lF = "", uF = class extends L {
       <ods-settings-page
         .back=${e.back(this.display.name)}
         .heading=${e.title}
+        .saveLabel=${this.isDeleted ? e.saveAsNew : k.common.save}
         .canSave=${this.canSave}
         .isSaving=${this.isSaving}
         @page-save=${this.store}

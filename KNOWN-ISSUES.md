@@ -310,12 +310,13 @@ The page of a rule changes everything else, and says that this stays.
 Planned: 15.2d3
 Since: 15.2d1
 
-## What was typed for a rule that somebody else deleted cannot be saved
-The page keeps the input and says that the rule is gone, but offers no way to store it.
-Planned: 15.2d2 saves it as a new rule.
-Since: 15.2d1
-
 ## Reloading or the sidebar of Home Assistant loses an edited rule without asking
 Studio asks only for its own ways out: back, Escape and the tabs. Save the rule before you go on.
 Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
+
+## A rule can seem changed by somebody else after a save without an answer
+If the connection is lost while a rule is saved, and you change it further before Studio hears that it was stored,
+the next save says that the rule was changed meanwhile. That was your own save. Look at it and save again.
+Accepted: Nothing is lost, and Studio cannot tell who stored it.
+Since: 15.2d2
