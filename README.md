@@ -1345,9 +1345,10 @@ too. If pip reports a conflict between the two, update both checkouts. See the
 ### Checks of `studio_v2`
 
 Pushes and pull requests skip automatic checks when they change only top-level Markdown,
-Markdown or checksums directly under `docs/`, or files in `docs/design/` and `docs/ha-frontend/`.
-Generated widget docs and changes that also touch code still run the checks. Manual runs
-and release validation always run.
+Markdown or checksums directly under `docs/`, files in `docs/design/`, `docs/ha-frontend/`,
+`docs/images/`, `.claude/` and `licenses/`, or the top-level `LICENSE`.
+Generated widget docs, Markdown in `frontend-src/` and changes that also touch code still run
+the checks. Manual runs and release validation always run.
 
 `.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
 library revisions selected in the workflow.
