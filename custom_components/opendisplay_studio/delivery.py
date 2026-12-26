@@ -12,18 +12,21 @@ from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
 from .contained_drawing import ContainedDrawing
 from .data_providers.shared_readings import SharedReadings
+from .devices import png_digest
 from .display_settings import fit_on, needs_battery_mark
 from .items import every_item
 from .outside_access import Access
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots
+from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from homeassistant.core import HomeAssistant
 
+    from .data_providers.resolver import DisplayData
     from .margins import Fit
     from .widgets import WidgetRegistry
 
@@ -60,6 +63,40 @@ class RenderedDashboard:
     margin: int = 0
     # Where the renderer turns each rotated primitive about; only the preview needs it.
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
+
+    @property
+    def display_data(self) -> DisplayData:
+        """
+        Return what this picture says about its display, to compare the next with it.
+
+        An Inklet that could not be drawn is left out. If the data was the reason and
+        came back with each comparison, it would fail for ever.
+        """
+        data = self.compiled.display_data
+        if not data:
+            return {}
+        failed = {
+            warning.item_id
+            for warning in self.compiled.warnings
+            if warning.code is WarningCode.WIDGET_FAILED
+        }
+        return {
+            item_id: readings
+            for item_id, readings in data.items()
+            if item_id not in failed
+        }
+
+
+class ShownPicture(NamedTuple):
+    """The picture of a dashboard that a display has or gets."""
+
+    digest: str
+    # What it says about the display.
+    display_data: DisplayData
+
+
+def _nothing_shown(_device_id: str) -> ShownPicture | None:
+    return None
 
 
 def picture_traits(
@@ -164,42 +201,69 @@ def _shows_display(dashboard: dict[str, Any], registry: WidgetRegistry) -> bool:
 
 
 async def _async_render_for_each(
-    hass: HomeAssistant, dashboard: dict[str, Any], device_ids: Iterable[str]
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    device_ids: Iterable[str],
+    shown_on: Callable[[str], ShownPicture | None],
 ) -> dict[str, RenderedDashboard]:
     """
     Compile and draw a dashboard for each display, because each shows its own data.
 
     The time and the data of all other sources are the same in these pictures.
     Templates, images and the history of plots are read for each one.
+
+    The time or the signal alone is no reason for a new picture. So the dashboard is
+    first drawn with those that the display shows. Only if that is another picture, it
+    is drawn again with the new ones, from the same readings.
     """
     shared = SharedReadings()
+
+    async def draw(
+        device_id: str, traits: PictureTraits, shown: DisplayData | None
+    ) -> RenderedDashboard:
+        started = monotonic()
+        compiled = await _async_compile(
+            hass, dashboard, device_id=device_id, shared=shared, shown=shown
+        )
+        return await _async_draw(
+            hass, dashboard, compiled, traits, started, for_device=True
+        )
+
     rendered = {}
     for device_id in device_ids:
-        started = monotonic()
         # Read just before the data of an Inklet, which follows the same rule. They only
         # differ if the battery changes in between.
         traits = picture_traits(hass, dashboard, device_id)
-        compiled = await _async_compile(
-            hass, dashboard, device_id=device_id, shared=shared
-        )
-        rendered[device_id] = await _async_draw(
-            hass, dashboard, compiled, traits, started, for_device=True
-        )
+        shown = shown_on(device_id)
+        picture = await draw(device_id, traits, shown and shown.display_data)
+        if (
+            shown is not None
+            and picture.compiled.is_settled
+            and png_digest(picture.picture.png) != shown.digest
+        ):
+            picture = await draw(device_id, traits, None)
+        rendered[device_id] = picture
     return rendered
 
 
 async def async_render_for_displays(
-    hass: HomeAssistant, dashboard: dict[str, Any], *, device_ids: Iterable[str]
+    hass: HomeAssistant,
+    dashboard: dict[str, Any],
+    *,
+    device_ids: Iterable[str],
+    shown_on: Callable[[str], ShownPicture | None] = _nothing_shown,
 ) -> dict[str, RenderedDashboard]:
     """
     Compile a validated dashboard once and return its picture for each display.
 
     It is drawn once for all displays whose frames hide the same and whose batteries are
     all low, or all are not. If an Inklet shows something about its display, it is
-    compiled and drawn for each one.
+    compiled and drawn for each one. `shown_on` then tells which picture of the
+    dashboard a display has. If nothing but the time or the signal would be new, that
+    picture is returned, and its `compiled.is_settled` is true.
     """
     if _shows_display(dashboard, hass.data[DOMAIN].widgets):
-        return await _async_render_for_each(hass, dashboard, device_ids)
+        return await _async_render_for_each(hass, dashboard, device_ids, shown_on)
     started = monotonic()
     traits = {
         device_id: picture_traits(hass, dashboard, device_id)
@@ -223,6 +287,7 @@ async def _async_compile(  # noqa: PLR0913
     examples: bool = False,
     device_id: str | None = None,
     shared: SharedReadings | None = None,
+    shown: DisplayData | None = None,
     access: Access = Access.FULL,
 ) -> CompiledDashboard:
     data = hass.data[DOMAIN]
@@ -236,6 +301,7 @@ async def _async_compile(  # noqa: PLR0913
         run_limited=data.renderer.async_run_limited,
         device_id=device_id,
         shared=shared,
+        shown=shown,
         access=access,
     )
 
