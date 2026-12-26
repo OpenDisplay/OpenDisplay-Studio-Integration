@@ -11,7 +11,20 @@ Studio stores the dashboards with their earlier versions (`versions.py`), and fo
 [schedule](#automatic-refreshing), [the rules that run now](#rules), the [settings](#margins), a
 [pause](#pause) and its end, the time of the last update, the [last sends](#the-last-sends) and
 since when [its updates fail](#a-display-that-cannot-be-updated). It also stores the
-[group templates](#group-templates) of the Library.
+[group templates](#group-templates) of the Library. For rules it keeps until when their
+triggers were checked, and for a [list of dashboards](#lists-of-dashboards) the place in it. Later it
+will also keep the user's own looks (ROADMAP 19.9).
+
+A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
+one widget in each, and the backend sets the frames.
+
+`items` is a tree of `primitive`, `widget` and `container`. The last sibling is drawn on top. A
+group is a container with `grouped: true` and no background. Children store coordinates relative to
+their container; the compiler makes them absolute. A container directly on the display can have
+`fillsWidth` and `fillsHeight`; the backend then sets that side to the working area.
+
+Items may hang out of the display. Positions go from one display length before it to one length
+after it, sizes up to twice the display (`validation.py`).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a

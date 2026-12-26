@@ -21,24 +21,22 @@ permission to build.
 
 ## Lean Taffy across repositories
 
-Keep coordination documents in Studio. Read [LAYOUT.md](LAYOUT.md#repository-ownership)
-and [milestone 0](ROADMAP.md#milestone-0--lean-taffy) before changing the integration.
-Use `studio_v2` for this work in each checkout. Check the remote and branch before edits.
+Read [LAYOUT.md](LAYOUT.md#repository-ownership) and
+[milestone 0](ROADMAP.md#milestone-0--lean-taffy) before changing the integration. Keep
+coordination documents in Studio. Use `studio_v2` in each checkout, and check the remote and branch
+before edits.
 
 | Checkout | Branch tracks | Owns |
 |---|---|---|
 | Studio | `davelee98/OpenDisplay-Studio-Integration:studio_v2` | Dashboard model, editor, SDK and delivery |
 | `../odl-layout` | `OpenDisplay/odl-layout:studio_v2` | Reusable layout API, measurement and geometry |
-| `../odl-taffy` | `OpenDisplay/odl-taffy:studio_v2` | Taffy binding and native wheels |
+| `../odl-taffy` | `OpenDisplay/odl-taffy:studio_v2` | The native engine: Taffy binding and wheels |
 | `../odl-renderer` | `OpenDisplay/odl-renderer:studio_v2` | Font metrics, drawing and ODL primitives |
 
-Change reusable layout rules and their fixtures in `odl-layout`. Its `LAYOUT.md` defines
-the engine. Studio consumes the public Python API and keeps its own YAML validation and
-TypeScript types aligned. L0.2a is the approved pixel baseline for Studio integration.
-The native engine is in `odl-taffy` since L0.2c. Raise Studio's pin only after wheel coverage
-passes L0.2c and L6.1. Record revisions and integration results here in the Studio repository.
-Each repository releases independently. Check installed versions and Studio's manifest
-before relying on a library change. The branch name alone does not select a dependency.
+- Change reusable layout rules and their fixtures in `odl-layout`, not in Studio.
+- Check installed versions and Studio's manifest before relying on a library change; a branch name
+  does not select a dependency. Raise Studio's pin only after wheel coverage passes L0.2c and L6.1,
+  and record the tested revisions here.
 
 ## Always
 
@@ -74,7 +72,7 @@ The Home Assistant team reviews all of it, so write it for people to read.
 - **No duplication.** Search before writing. Logic used twice becomes a helper, a UI pattern used
   twice becomes an element. Unify similar versions into one.
 - **One source of truth.** Primitive definitions, palettes, display profiles, shortcuts, menu
-  actions and UI strings each live in one place.
+  actions and UI strings each live in one place. Palettes live in `palettes.json`.
 
 ## Architecture
 
@@ -90,12 +88,9 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   for a display.
 - **Rendering is bounded** by the semaphore in `rendering.py`. Never add a second render path,
   process or browser.
-- **Stored state (HA `Store`) is only** the dashboards with their earlier versions, and for each
-  display the schedule, its place in a list of dashboards, the rules that run now, until when the
-  triggers of its rules were checked, the settings, a pause and its end, the time of the last
-  update, the last sends and since when its updates fail. Later also the user's own looks (19.9) and
-  the group templates the user saved (9.13g). `localStorage` is only for conveniences such as panel
-  widths, in a try/catch.
+- **Stored state (HA `Store`) is only** what [ARCHITECTURE.md](ARCHITECTURE.md) lists. Ask the user
+  before storing anything else. `localStorage` is only for conveniences such as panel widths, in a
+  try/catch.
 - **The Code view is clean, flat ODL**: valid fields and absolute coordinates, no editor metadata.
 - `custom_components/opendisplay_studio/frontend/` is build output. Never edit it by hand.
 
@@ -106,17 +101,11 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   model. After that, every change needs a migration in `dashboards.py`.
 - A stored dashboard that stops validating is never dropped or overwritten. It is kept and shown as
   broken until it validates again, or the user deletes it or saves a valid edit.
-- A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions
-  with one widget in each, and the backend sets the frames. It may be copied as an advanced one
-  (ROADMAP 12.7), never the other way.
-- `items` is a tree of `primitive`, `widget` and `container`. The last sibling is drawn on top. A
-  group is a container with `grouped: true` and no background.
-- Children store coordinates relative to their container; the compiler makes them absolute.
-  Container geometry is never an expression. A container directly on the display can have
-  `fillsWidth` and `fillsHeight`; the backend then sets that side to the working area.
-- **Items may hang out of the display.** Positions go from one display length before it to one
-  length after it, sizes up to twice the display (`validation.py`). The renderer must never fail
-  because of that, and the editor never moves items back by itself.
+- A basic dashboard never becomes advanced in place, or the other way. Only a copy as advanced is
+  allowed (ROADMAP 12.7).
+- Container geometry is never an expression.
+- Items may hang out of the display. The renderer must never fail because of that, and the editor
+  never moves items back by itself.
 
 ## Primitives and expressions
 
@@ -151,36 +140,11 @@ Full contract: [`docs/inklet-spec.md`](docs/inklet-spec.md). How to write one:
   and German translations. Existing Polish translations stay, but new texts do not need one. After
   changing one, run `python -m scripts.widget_docs`.
 
-## Editor
+## Frontend
 
-- Colors come only from HA theme variables, except swatches of display colors. Palettes live only
-  in `palettes.json`.
-- **One look for every element.** Primitives, widgets and containers use the same compact field
-  elements, with `Layout` first. Use `ha-form` only for HA's own pickers and nested plot settings.
-- Every action is one entry in the command registry (`commands.ts`). Menus, shortcuts and toolbars
-  read it.
-- Every document change is one undo step.
-- Selecting, editing or opening a menu never moves the canvas. No horizontal page scroll. Floating
-  UI stays on screen.
-- Icon-only controls have an `aria-label` and a tooltip. Focus stays visible. The tree uses
-  `role="tree"` / `treeitem`.
-- Shortcuts are ignored while typing in a field and while a picker, menu or dialog is open, except
-  Escape.
-
-## TypeScript and Lit
-
-- One element per file, `ods-<name>.ts`. `ods-app` owns the dashboard, selection, clipboard and
-  history. Children get properties, send typed events (`bubbles`, `composed`) and never change the
-  dashboard.
-- Pure logic lives in modules without a framework.
-- Handlers are named private methods. Split a long `render()` into `render<Part>()` methods.
-- No `any`, `@ts-ignore`, `@ts-expect-error` or IIFEs. `as` only at a real boundary (WebSocket
-  result, DOM query).
-- `@property({ attribute: false })` for objects, `@state()` for internal state, and immutable
-  updates.
-- Styles belong to an element or the shared style module, never the document. Remove `window` and
-  `document` listeners on disconnect or at the end of a gesture.
-- UI text lives in `strings.ts`. `tsconfig.json` `include` is an allow-list: add new files.
+**Read [frontend-src/CLAUDE.md](frontend-src/CLAUDE.md) before writing, changing or reviewing
+frontend code**, as you read [TESTS.md](TESTS.md) for tests. It has the editor, TypeScript and Lit
+rules.
 
 ## Python
 
