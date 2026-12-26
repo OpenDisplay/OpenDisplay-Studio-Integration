@@ -2389,11 +2389,20 @@ the same display.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
     only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
     hour is over. If it has no end, its last start is made up for then. Fixed times that Home
-    Assistant missed are made up for. Rules cannot be made in the panel before 15.2d.
+    Assistant missed are made up for. Rules cannot be made in the panel before 15.2d3.
   - [x] **15.2c** The details of a display list its rules, what is wrong with them and which one
     runs. A rule can be turned off or deleted, and a running one ended.
   - [ ] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
     trigger picker. Nothing typed is lost, and an unanswered save never makes a second rule.
+    - [x] **15.2d1** A rule opens on a page of its own, where its dashboard and its name are
+      changed. What starts it and how long it lasts stay as they are. A refusal stands at the
+      dashboard, and leaving with changes asks. What somebody else changed is kept once the page
+      knows it, or the page says that saving replaces it.
+    - [ ] **15.2d2** How long a rule lasts and whether it shows at once, with refusals at their
+      fields. A rule that was deleted meanwhile can be saved as a new one. A save that began from an
+      older rule is refused by the backend, and the switch has a command of its own.
+    - [ ] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.
+      An unanswered save never makes a second rule. The real picker is tried in Home Assistant.
   - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
     send and those of a pause name the running rule.
 - [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
