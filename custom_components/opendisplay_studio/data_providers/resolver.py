@@ -6,7 +6,7 @@ import asyncio
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -23,6 +23,7 @@ from custom_components.opendisplay_studio.render_warnings import (
 )
 
 from . import DataProvider, IncompleteData, ParamsKey, params_key
+from .shared_readings import copy_of
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -89,6 +90,10 @@ class _Reading:
     is_placeholder: bool = False
 
 
+# What the Inklets of a picture were told about its display, by item ID.
+type DisplayData = dict[str, dict[RequestKey, _Reading]]
+
+
 def _placeholder(provider: DataProvider, source_id: str) -> Any:
     """Return the placeholder of a provider, or the common one if that fails too."""
     try:
@@ -130,7 +135,7 @@ class DataResolver:
         """
         Resolve requests through `providers`, keyed by name.
 
-        What is in `shared` is not read again, except data about the display.
+        What is in `shared` is not read again.
         """
         self._providers = providers
         self._last_data = last_data
@@ -172,6 +177,49 @@ class DataResolver:
         # Asked now, because an Inklet can change the value that it is given.
         self._next_changes = {key: self._ask_next_change(key) for key in keys}
 
+    def shown_about_display(self, key: RequestKey) -> _Reading | None:
+        """
+        Return what was read about the display, to compare the next picture with it.
+
+        It is as it was read, although an Inklet can change what it is given. None if it
+        cannot be copied, or if the picture is not one to send.
+        """
+        shared = self._shared
+        return None if shared is None else cast("_Reading | None", shared.get(key))
+
+    def settled(self, key: RequestKey, shown: _Reading) -> _Reading | None:
+        """
+        Return data about the display without what alone sends no picture.
+
+        `shown` is that data in the picture that the display has. None says to compare
+        with the data as it was read. That is also done if anything goes wrong here: a
+        picture that is sent once too often is better than one that is held back.
+        """
+        reading = self._readings[key]
+        # That a provider begins to fail, or no longer does, is always a reason.
+        if shown.is_placeholder != reading.is_placeholder:
+            return None
+        provider = self._providers[key.provider_name]
+        copies = copy_of((reading.value, shown.value))
+        if copies is None:
+            return None
+        try:
+            if type(provider).settled is DataProvider.settled:
+                return None
+            value = provider.settled(*copies)
+            if type(value) is not type(reading.value):
+                raise TypeError("settled must return data of the same type")  # noqa: TRY301
+        # The provider of a package can raise anything.
+        except BaseException as err:  # noqa: BLE001
+            self._log.write_once(
+                ("settled", key.provider_name),
+                f"compare data about a display from {key.provider_name}",
+                error_text(err),
+                err,
+            )
+            return None
+        return replace(reading, value=value)
+
     def _ask_next_change(self, key: RequestKey) -> datetime | None:
         """Ask the provider when the value of a request goes out of date."""
         provider_name, source_id = key.provider_name, key.source_id
@@ -198,8 +246,8 @@ class DataResolver:
     async def _read_once(
         self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
-        """Read one source, unless that was done for the picture of another display."""
-        if self._shared is None or key.is_about_display:
+        """Read one source, unless that was done for another picture of this send."""
+        if self._shared is None:
             return await self._read(hass, key, language)
         known: _Reading | None = self._shared.get(key)
         if known is None:

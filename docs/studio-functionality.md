@@ -630,7 +630,8 @@ call it.
   frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
   has its own picture, with its own battery and signal. The time and the data of all other Inklets
   are the same. Templates, texts that show an entity, images and the history of plots are read
-  again for each display. The picture goes to one display after the other, as **Send to device**
+  again for each display. A new time or signal in the strip alone counts as the same picture, unless
+  the call has `force`. The picture goes to one display after the other, as **Send to device**
   would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.

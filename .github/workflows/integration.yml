@@ -11,6 +11,10 @@ on:
       - "docs/*.sha256"
       - "docs/design/**"
       - "docs/ha-frontend/**"
+      - "docs/images/**"
+      - ".claude/**"
+      - "LICENSE"
+      - "licenses/**"
   pull_request:
     branches: [studio_v2]
     paths-ignore: *docs

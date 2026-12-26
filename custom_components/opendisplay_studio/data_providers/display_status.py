@@ -95,5 +95,10 @@ class DisplayStatusProvider(DataProvider):
         return {sensor} if sensor else set()
 
     @override
+    def settled(self, value: dict[str, Any], shown: dict[str, Any]) -> dict[str, Any]:
+        """Return the status with the time and the signal that a display shows now."""
+        return value | {"drawn_at": shown["drawn_at"], "signal": shown["signal"]}
+
+    @override
     def placeholder(self, source_id: str) -> dict[str, Any]:
         return {"id": source_id, "missing": True, **self._status(dt_util.now())}

@@ -321,3 +321,41 @@ Since: 2026-12-26
 Import it inside the function, as the guide for authors says.
 Accepted: The check runs without Home Assistant, where that integration is not installed.
 Since: 20.4b
+## A battery level that goes up and down updates a display with a Status strip
+OpenDisplay takes the level from the voltage, which drops a little during an update and comes back. It
+is also missing after a restart, until the display was heard. Each change shown in the strip is sent at
+the next check. Turn off the battery in the strip to avoid it.
+Accepted: The battery is meant to be a reason for an update. The checks and the shortest interval limit it.
+Since: 18.3b
+
+## A Status strip does not show that Studio still works
+While nothing else changes, its time can be days old, as on a display that no longer gets updates. "Last
+sends" of the display tells the difference.
+Accepted: A new time alone must not cost an update.
+Since: 18.3b
+
+## A widget of a package can hide its own changes about the display
+If its provider wrongly says in `settled` that a value is no reason to send, that value stays old until
+something else changes. Send the dashboard from the editor or with `force`.
+Accepted: Studio cannot know which values matter.
+Since: 18.3b
+## What starts a rule and how long it lasts cannot be changed in the panel
+The page of a rule changes only its dashboard and its name, and says that the rest stays.
+Planned: 15.2d2 (how long, show at once) and 15.2d3 (what starts it).
+Since: 15.2d1
+
+## What was typed for a rule that somebody else deleted cannot be saved
+The page keeps the input and says that the rule is gone, but offers no way to store it.
+Planned: 15.2d2 saves it as a new rule.
+Since: 15.2d1
+
+## Two people who save the same rule at the same moment can undo each other
+A save carries the whole rule as the page knew it. What somebody else stored while it was on its way
+is replaced without a word, also by a switch in the list.
+Planned: 15.2d2, where the backend checks what the edit started from and gets a command for the switch.
+Since: 15.2d1
+
+## Reloading or the sidebar of Home Assistant loses an edited rule without asking
+Studio asks only for its own ways out: back, Escape and the tabs. Save the rule before you go on.
+Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
+Since: 15.2d1
