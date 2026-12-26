@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from datetime import date, datetime
 from itertools import combinations
 from typing import Any
@@ -21,8 +20,8 @@ from custom_components.opendisplay_studio.widgets.calendar.blocks import (
 )
 from custom_components.opendisplay_studio.widgets.calendar.events import Event
 from custom_components.opendisplay_studio.widgets.calendar.provider import fetch_range
-from scripts.widget_devkit.scenario import context_for, load_states, with_options
-from tests.widgets.test_catalog import widget_folder
+from scripts.widget_devkit.scenario import context_for, with_options
+from tests.widgets.test_catalog import built_in_state
 
 WIDGET = "calendar"
 FULL = (800, 480)
@@ -60,7 +59,7 @@ def _draw(
 
 
 def _state(state_id: str) -> dict[str, Any]:
-    return copy.deepcopy(load_states(widget_folder(WIDGET))[state_id])
+    return built_in_state(WIDGET, state_id)
 
 
 def _with(events: list[dict[str, Any]], **options: Any) -> dict[str, Any]:
