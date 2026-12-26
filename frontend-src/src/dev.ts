@@ -1425,14 +1425,15 @@ const removePackage = ({ folder, force }: Record<string, unknown>) => {
   return widgetCatalog();
 };
 
-/** The entities the backend would report for the templates of a dashboard. */
-const expressionEntities = (dashboard: Dashboard): string[] => [
+/** The entities the backend would report for the templates and texts of a dashboard. */
+const shownEntities = (dashboard: Dashboard): string[] => [
   ...new Set(
-    dashboard.items.flatMap((item) =>
-      Object.values(item.expressions ?? {}).flatMap((template) =>
-        [...template.matchAll(/states\('([^']+)'\)/g)].map((match) => match[1])
-      )
-    )
+    dashboard.items.flatMap(({ expressions = {}, bindings = {} }) => [
+      ...Object.values(expressions).flatMap((template) =>
+        [...template.matchAll(/states\('([^']+)'/g)].map((match) => match[1])
+      ),
+      ...Object.values(bindings).map(({ entity }) => entity),
+    ])
   ),
 ];
 // --- fonts ----------------------------------------------------------------------------------
@@ -1956,7 +1957,7 @@ const hass: HomeAssistant = {
         itemPivots: promo?.pivots,
         warnings: renderWarnings,
         dependencies: {
-          entities: expressionEntities(dashboard),
+          entities: shownEntities(dashboard),
           domains: [],
           allStates: false,
           usesTime: false,

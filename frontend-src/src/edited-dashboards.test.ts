@@ -26,6 +26,7 @@ import {
   renameItem,
   resetPrimitiveFields,
   setDisplayNumber,
+  setItemBinding,
   setItemExpression,
   setFullSide,
   setItemNumber,
@@ -266,7 +267,7 @@ class RandomEditor {
     setItemExpression(this.dashboard, id, key, template);
   };
 
-  /** A text shows an entity as from a file, until it gets a template, a text or a reset. */
+  /** A text shows an entity, until it gets a template, a text or a reset. */
   private readonly showEntity = (): void => {
     const texts = allItems(this.dashboard.items).flatMap((item) =>
       item.kind === "primitive" && item.primitive.type === "text" ? [item] : []
@@ -275,11 +276,11 @@ class RandomEditor {
     const item = this.one(texts);
     const { dashboard } = this;
     if (!item.bindings) {
-      resetPrimitiveFields(dashboard, item.id, { value: "Text" });
-      item.bindings = { value: KITCHEN };
+      setItemBinding(dashboard, item.id, "value", KITCHEN);
       return;
     }
     this.one([
+      () => setItemBinding(dashboard, item.id, "value", null),
       () => setItemExpression(dashboard, item.id, "value", undefined),
       () => resetPrimitiveFields(dashboard, item.id, { value: "Text" }),
       () => setPrimitiveField(dashboard, item.id, "value", "New", definitions),

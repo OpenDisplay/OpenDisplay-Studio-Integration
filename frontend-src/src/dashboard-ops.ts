@@ -1,4 +1,5 @@
 import { designPolicy, fieldEdit } from "./design-policy";
+import { entityTemplate } from "./entity-value";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
 import { optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
@@ -63,6 +64,7 @@ import {
   shortName,
 } from "./stored-limits";
 import type {
+  Binding,
   ColumnGrid,
   ContainerItem,
   Dashboard,
@@ -725,11 +727,38 @@ const literalOf = (item: StudioItem, key: string): unknown => {
   return Object.entries(item.primitive).find(([name]) => name === key)?.[1];
 };
 
+const startingExpression = (item: StudioItem, key: string): string => {
+  const binding = item.bindings?.[key];
+  return binding
+    ? entityTemplate(binding)
+    : seedExpression(literalOf(item, key));
+};
+
+/**
+ * Let a field show the value of an entity, or with `null` take it back to its literal, which
+ * stays in the item either way. The entity replaces an expression.
+ */
+export const setItemBinding = (
+  dashboard: Dashboard,
+  itemId: string,
+  key: string,
+  binding: Binding | null
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (!item || item.locked) return;
+  if (binding === null) {
+    dropDriven(item, "bindings", [key]);
+    return;
+  }
+  item.bindings = { ...item.bindings, [key]: binding };
+  dropDriven(item, "expressions", [key]);
+};
+
 /**
  * Give a field an expression, or with `null` take it back to its literal. The literal
  * stays in the item either way. With `undefined` the field starts from an expression
- * that yields its current value. A field has an expression or shows an entity, never both,
- * so an expression replaces the entity.
+ * that yields its current value, or the state of the entity it shows. A field has an
+ * expression or shows an entity, never both, so an expression replaces the entity.
  */
 export const setItemExpression = (
   dashboard: Dashboard,
@@ -742,7 +771,7 @@ export const setItemExpression = (
   if (template === null) {
     dropDriven(item, "expressions", [key]);
   } else {
-    const expression = template ?? seedExpression(literalOf(item, key));
+    const expression = template ?? startingExpression(item, key);
     item.expressions = { ...item.expressions, [key]: expression };
     dropDriven(item, "bindings", [key]);
   }

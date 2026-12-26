@@ -14,6 +14,7 @@ class DemoEntityPicker extends HTMLElement {
   private included?: string[];
   private excluded: string[] = [];
   private isDisabled = false;
+  private hidesClear = false;
   private readonly root = this.attachShadow({ mode: "open" });
 
   set hass(value: HomeAssistant | undefined) {
@@ -31,6 +32,9 @@ class DemoEntityPicker extends HTMLElement {
   set disabled(value: boolean) {
     this.isDisabled = value;
     this.draw();
+  }
+  set hideClearIcon(value: boolean) {
+    this.hidesClear = value;
   }
   set label(value: string) {
     this.text = value;
@@ -58,7 +62,7 @@ class DemoEntityPicker extends HTMLElement {
     field.disabled = this.isDisabled;
     field.addEventListener("click", () => this.open());
     this.root.replaceChildren(field);
-    if (this.current && !this.isDisabled) {
+    if (this.current && !this.isDisabled && !this.hidesClear) {
       const clear = document.createElement("button");
       clear.type = "button";
       clear.textContent = "Clear";
@@ -77,7 +81,7 @@ class DemoEntityPicker extends HTMLElement {
     );
   }
 
-  private open(): void {
+  open(): void {
     const dialog = document.createElement("dialog");
     dialog.setAttribute("aria-label", this.text);
     const search = document.createElement("input");

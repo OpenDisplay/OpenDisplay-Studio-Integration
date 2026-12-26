@@ -1685,7 +1685,7 @@ export const german: StringsOverride = {
     eyebrow: "Erzeugte Ausgabe",
     title: "Erzeugtes ODL-YAML",
     description:
-      "Schreibgeschützte Ausgabe, erzeugt aus dem aktuellen Dashboard.",
+      "Schreibgeschützte Ausgabe, erzeugt aus dem aktuellen Dashboard. Werte von Entitäten sind die von diesem Moment.",
     copyLabel: "Erzeugtes ODL-YAML kopieren",
     yaml: "Erzeugtes ODL-YAML",
     copy: {
@@ -2072,6 +2072,20 @@ export const german: StringsOverride = {
     settings: "Linieneinstellungen",
     add: "Reihe hinzufügen",
     remove: (number: number): string => `Reihe ${number} entfernen`,
+  },
+
+  entityValue: {
+    show: "Entität anzeigen",
+    writeText: "Stattdessen Text schreiben",
+    entity: "Entität",
+    decimals: "Nachkommastellen",
+    unit: "Einheit",
+    asReported: "Wie gemeldet",
+    noUnit: "Keine",
+    own: "Eigene",
+    ownUnit: "Eigene Einheit",
+    before: "Davor",
+    after: "Danach",
   },
 
   importDialog: {

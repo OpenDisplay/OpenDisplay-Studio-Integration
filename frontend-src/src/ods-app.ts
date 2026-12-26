@@ -110,6 +110,7 @@ import {
   setColumnGrid,
   setDisplayNumber,
   setFullSide,
+  setItemBinding,
   setItemExpression,
   setItemNumber,
   setWidgetOptions,
@@ -5102,6 +5103,14 @@ export class OdsApp extends LitElement {
     );
   }
 
+  private onBindingChange(event: OdsEvent<"binding-change">): void {
+    if (!this.canEditFields([event.detail.key])) return;
+    const { key, binding } = event.detail;
+    this.mutate((next) =>
+      setItemBinding(next, this.selectedItemId, key, binding)
+    );
+  }
+
   private onDisplayNumberChange(
     event: OdsEvent<"display-number-change">
   ): void {
@@ -5807,6 +5816,7 @@ export class OdsApp extends LitElement {
         @full-side-change=${this.onFullSideChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
+        @binding-change=${this.onBindingChange}
       ></ods-inspector>
     `;
   }

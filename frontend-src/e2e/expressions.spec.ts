@@ -179,3 +179,121 @@ test.describe("locks", () => {
     });
   });
 });
+
+test.describe("the value of an entity", () => {
+  const picker = (page: Page) =>
+    page.getByRole("button", { name: "Entity", exact: true });
+  const pick = async (page: Page, entity: string) => {
+    await page.getByRole("option", { name: entity, exact: true }).click();
+    await expect(picker(page)).toHaveText(entity);
+  };
+  const setting = (page: Page, name: string) =>
+    page.locator("ods-entity-field").getByLabel(name, { exact: true });
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
+
+  test("is picked for a text, and each change is one undo step", async ({
+    page,
+  }) => {
+    await test.step("the entity replaces the template", async () => {
+      await page.getByRole("button", { name: "Show an entity" }).click();
+      await pick(page, "sensor.kitchen_temperature");
+      await expect(editor(page, "value")).toHaveCount(0);
+    });
+
+    await test.step("decimals, unit and the texts around it are stored", async () => {
+      await setting(page, "Decimals").selectOption("1");
+      await setting(page, "Unit").selectOption("Own");
+      await expect(setting(page, "Own unit")).toHaveValue("°C");
+      await setting(page, "Before").fill("Kitchen: ");
+      await setting(page, "Before").press("Tab");
+      await expect(setting(page, "After")).toBeFocused();
+
+      const saved = await save(page);
+      expect(saved.dashboard.items[0]).toMatchObject({
+        primitive: { value: "21.4" },
+        bindings: {
+          value: {
+            kind: "entity",
+            entity: "sensor.kitchen_temperature",
+            decimals: 1,
+            unit: { text: "°C" },
+            before: "Kitchen: ",
+            after: "",
+          },
+        },
+      });
+      expect(saved.dashboard.items[0]).not.toHaveProperty("expressions");
+      await undo(page).click();
+      await expect(setting(page, "Before")).toHaveValue("");
+      await expect(setting(page, "Own unit")).toHaveValue("°C");
+    });
+
+    await test.step("the old text comes back, and cannot be emptied", async () => {
+      await page.getByRole("button", { name: "Write text instead" }).click();
+      const text = page.getByRole("textbox", { name: "Text", exact: true });
+      await expect(text).toBeFocused();
+      await expect(text).toHaveValue("21.4");
+      await text.fill("");
+      await text.blur();
+      await expect(text).toHaveValue("21.4");
+      await undo(page).click();
+      await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
+    });
+
+    await test.step("a template starts from the entity", async () => {
+      await toggle(page, "value").click();
+      await expect(editor(page, "value")).toHaveValue(
+        "{{ states('sensor.kitchen_temperature') }} °C"
+      );
+      await expect(picker(page)).toHaveCount(0);
+    });
+  });
+
+  test("changes nothing until one is picked", async ({ page }) => {
+    const template = "{{ states('sensor.kitchen_temperature') }}";
+    await page.getByRole("button", { name: "Show an entity" }).click();
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toBeFocused();
+    await expect(undo(page)).toBeDisabled();
+
+    await toggle(page, "value").click();
+
+    await expect(editor(page, "value")).toHaveValue(template);
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("fits a phone and works with the keyboard: de", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/?lang=de");
+    await page
+      .locator(".dashboard-card", { hasText: "Hallway overview" })
+      .locator(".dashboard-card-open")
+      .click();
+    await page.getByRole("tab", { name: "Elemente" }).click();
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+    await page.getByRole("tab", { name: "Eigenschaften" }).click();
+
+    await page.getByRole("button", { name: "Entität anzeigen" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+    await setting(page, "Einheit").selectOption("Eigene");
+    await setting(page, "Eigene Einheit").focus();
+    for (const name of ["Davor", "Danach"]) {
+      await page.keyboard.press("Tab");
+      await expect(setting(page, name)).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Stattdessen Text schreiben" })
+    ).toBeFocused();
+
+    const isCutOff = await page
+      .locator("ods-inspector .properties")
+      .evaluate((panel) => panel.scrollWidth > panel.clientWidth);
+    expect(isCutOff).toBe(false);
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("textbox", { name: "Text", exact: true })
+    ).toBeFocused();
+  });
+});

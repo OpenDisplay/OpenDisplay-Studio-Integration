@@ -10,6 +10,7 @@ import {
   removeItem,
   setDisplayBackground,
   setDisplayNumber,
+  setItemBinding,
   setItemExpression,
   setItemNumber,
   toggleItemState,
@@ -390,6 +391,44 @@ describe("a text that shows an entity", () => {
     edit(dashboard);
 
     expect(dashboard.items[0]).not.toHaveProperty("bindings");
+  });
+
+  it("replaces a template, and leaves the text when it goes", () => {
+    const { primitive } = textItem("t");
+    const dashboard = dashboardWith([
+      { ...textItem("t"), expressions: { value: "{{ 1 }}", x: "{{ 5 }}" } },
+    ]);
+    const value = boundDashboard().items[0].bindings?.value ?? null;
+
+    setItemBinding(dashboard, "t", "value", value);
+
+    expect(dashboard.items[0]).toMatchObject({
+      bindings: { value },
+      primitive,
+    });
+    expect(dashboard.items[0].expressions).toEqual({ x: "{{ 5 }}" });
+
+    setItemBinding(dashboard, "t", "value", null);
+
+    expect(dashboard.items[0]).not.toHaveProperty("bindings");
+    expect(dashboard.items[0]).toMatchObject({ primitive });
+  });
+
+  it("cannot be chosen for a locked element", () => {
+    const dashboard = boundDashboard();
+    dashboard.items[0].locked = true;
+
+    setItemBinding(dashboard, "t", "value", null);
+
+    expect(dashboard.items[0]).toHaveProperty("bindings.value");
+  });
+
+  it("is what a template starts from", () => {
+    const dashboard = boundDashboard();
+
+    setItemExpression(dashboard, "t", "value", undefined);
+
+    expect(dashboard.items[0].expressions?.value).toContain("sensor.kitchen");
   });
 
   it("keeps the entity when something else changes", () => {

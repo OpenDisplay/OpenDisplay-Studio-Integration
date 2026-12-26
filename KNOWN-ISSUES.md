@@ -373,3 +373,15 @@ Since: 15.2d1
 Studio asks only for its own ways out: back, Escape and the tabs. Save the rule before you go on.
 Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
+
+## Turning a very long text into a template can prevent saving
+With more than about 2,000 characters, the template that `{}` starts is too long, and Save is refused.
+Undo it, or make the template shorter than 2,048 characters.
+Accepted: A text can be longer than a template, and so long a text on a display is rare.
+Since: 19.3b
+
+## A template made from an entity loses its decimals
+Choosing `{}` beside an entity in a text starts a template that shows the value as reported.
+For one decimal write `{{ states('sensor.kitchen') | round(1) }} °C`, with your own entity and unit.
+Accepted: The template stays easy to read.
+Since: 19.3b
