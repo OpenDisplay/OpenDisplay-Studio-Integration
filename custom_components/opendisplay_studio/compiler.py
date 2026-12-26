@@ -80,6 +80,7 @@ from .widgets.options import option_defaults
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .data_providers.resolver import DisplayData
     from .data_providers.shared_readings import SharedReadings
 
 # Runs a function with these arguments in a thread, and returns what it returns.
@@ -122,6 +123,10 @@ class CompiledDashboard:
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
     unchecked: Unchecked = field(default_factory=Unchecked)
+    # What it says about its display. Empty if nothing does, or if it is not to be sent.
+    display_data: DisplayData = field(default_factory=dict)
+    # Whether it is only for comparing: something, such as the time, may be old.
+    is_settled: bool = False
 
     @property
     def next_change_at(self) -> datetime | None:
@@ -149,6 +154,8 @@ class _WidgetJob:
     requests: dict[str, list[RequestKey]] = field(default_factory=dict)
     # For each pick, the requests for the entities in its fields.
     field_requests: dict[str, list[dict[str, RequestKey]]] = field(default_factory=dict)
+    # Data about the display to draw instead of what was read, to compare the picture.
+    settled: dict[RequestKey, Any] = field(default_factory=dict)
     # What the renderer reports, once it has drawn.
     next_change: datetime | None = None
 
@@ -211,6 +218,51 @@ def _next_changes(
         if change is not None:
             changes[job.placed.item["id"]] = change
     return changes
+
+
+def _display_requests(job: _WidgetJob) -> list[RequestKey]:
+    """Return the requests of an Inklet for data about the display."""
+    return [
+        request
+        for requests in job.requests.values()
+        for request in requests
+        if request.is_about_display
+    ]
+
+
+def _display_data(jobs: dict[str, _WidgetJob], resolver: DataResolver) -> DisplayData:
+    """Return what the Inklets were told about the display."""
+    data: DisplayData = {}
+    for item_id, job in jobs.items():
+        for request in _display_requests(job):
+            reading = resolver.shown_about_display(request)
+            if reading is not None:
+                data.setdefault(item_id, {})[request] = reading
+    return data
+
+
+async def _async_read_data(
+    hass: HomeAssistant,
+    language: str,
+    jobs: dict[str, _WidgetJob],
+    resolver: DataResolver,
+    shown: DisplayData,
+) -> None:
+    """
+    Read the data of all Inklets, and compare that about the display with `shown`.
+
+    Each Inklet then draws what the display shows, except what is a reason to send. One
+    that is not in `shown` gets the data as it was read.
+    """
+    await resolver.async_resolve(hass, language)
+    for item_id in jobs.keys() & shown.keys():
+        job, readings = jobs[item_id], shown[item_id]
+        for request in _display_requests(job):
+            if request not in readings:
+                continue
+            settled = resolver.settled(request, readings[request])
+            if settled is not None:
+                job.settled[request] = settled.value
 
 
 def _own_elements(
@@ -484,7 +536,10 @@ def _with_real_data(
     return replace(
         context,
         data={
-            key: [resolver.value(request) for request in requests]
+            key: [
+                job.settled.get(request, resolver.value(request))
+                for request in requests
+            ]
             for key, requests in job.requests.items()
         },
         old_data={
@@ -845,6 +900,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     run_limited: RunLimited = _async_run_unlimited,
     device_id: str | None = None,
     shared: SharedReadings | None = None,
+    shown: DisplayData | None = None,
     access: Access = Access.FULL,
 ) -> CompiledDashboard:
     """
@@ -858,6 +914,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
 
     `displayData` is about the display `device_id`, or else about the linked one. With
     `shared` the picture shows the same time and data as others of the same dashboard.
+    With `shown`, the data in the picture that the display has, it only differs from that
+    one if there is a reason to send it.
 
     `access` says what may be read. `unchecked` of the result names what was left out.
     After a check, `Access.NOTHING`, neither it nor the warnings, bounds and dependencies
@@ -888,7 +946,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         failures,
     )
     if access.reads_home:
-        await resolver.async_resolve(hass, dashboard["language"])
+        await _async_read_data(hass, dashboard["language"], jobs, resolver, shown or {})
     warnings.extend(resolver.warnings)
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
@@ -976,4 +1034,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             resolver,
         ),
         unchecked=Unchecked(resolution.unchecked, gate.unloaded),
+        # Only what is drawn for a display that it is sent to has readings to share.
+        display_data={} if shared is None else _display_data(jobs, resolver),
+        is_settled=any(job.settled for job in jobs.values()),
     )

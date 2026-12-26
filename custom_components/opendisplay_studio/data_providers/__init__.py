@@ -126,6 +126,18 @@ class DataProvider(ABC):
         del source_id, value
         return None
 
+    def settled(self, value: Any, shown: Any) -> Any:
+        """
+        Return data about a display without what alone is no reason to send a picture.
+
+        `shown` is the data in the picture that the display has. Take from it what may
+        change unnoticed, such as a time, and everything else from `value`. If the
+        picture is the same then, nothing is sent. Else it is drawn with `value`. Only
+        data of `async_fetch_for_display` is asked about, and both are copies.
+        """
+        del shown
+        return value
+
     def placeholder(self, source_id: str) -> Any:
         """Return what a widget sees for a source that could not be read."""
         return missing_source(source_id)

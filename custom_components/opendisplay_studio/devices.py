@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
 
+    from .data_providers.resolver import DisplayData
     from .delivery_record import Delivery
     from .send_rules import Origin, Power
     from .sent_pictures import SentPictures, Upload
@@ -56,6 +57,8 @@ class Drawing(NamedTuple):
     origin: Origin = "automation"
     # The number that it came in with. One that had to wait has a higher `request`.
     asked: int = 0
+    # What it says about the display that it is for.
+    display_data: DisplayData = {}  # noqa: RUF012 - nobody changes it
 
 
 def _palette(color_scheme: Any) -> str:

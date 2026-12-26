@@ -18,7 +18,9 @@
   from people you trust: they are programs, and Studio cannot check what they do.
 - Get Inklets with other integrations. An integration for Home Assistant can bring its own, and they
   are in the Library as soon as it is loaded. They go when you disable or remove it; your dashboards
-  keep their settings and show a placeholder until it is back.
+  keep their settings and show a placeholder until it is back. The settings say on each card where an
+  Inklet comes from: built in, yours or the name of the integration, also for one that did not load.
+  Authors find an example and a guide in "Writing a widget".
 - Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
   copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
   or drag it to the display with a mouse. It has the entities it had. You can rename, export and
@@ -115,13 +117,10 @@
   costs one more picture when the battery gets low and one after charging. You can turn it off for
   each display, in the settings under Displays, which also says when the battery is low. The
   editor says whose battery it is.
-<!-- Do not release this entry before roadmap step 18.3b: until then a display with a Status strip
-     gets a new picture at every check. Then remove the bold part, what follows it and this note. -->
 - See on the display when its picture was made, with the battery and signal of that display. The new
   widget Status strip needs no setup. When you send one dashboard to several displays, each shows its
-  own battery and signal. What a display does not report is left out. **Not ready for a release:** a
-  display with this widget is updated at every check, because the time is always new. This costs
-  battery.
+  own battery and signal. What a display does not report is left out. A new
+  time or signal alone does not update a display, a new battery level does.
 - One display whose own configuration is damaged no longer stops the others. The list of displays in
   the settings did not load then, and "Send to displays" and automations failed for all of them. Now
   only that display cannot get pictures, and it is shown as not available. The log of Home Assistant

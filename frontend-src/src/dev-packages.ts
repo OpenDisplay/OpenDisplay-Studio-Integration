@@ -9,7 +9,8 @@ export type MockPackage =
   | "notice"
   | "notice-2"
   /** An integration with one Inklet that works and one that does not. */
-  | "acme";
+  | "acme"
+  | "long-names";
 
 /** What a page tells the others about its reload. */
 interface Reload {

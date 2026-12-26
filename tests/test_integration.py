@@ -320,10 +320,22 @@ def _workflow(name: str) -> dict[Any, Any]:
 def test_only_documentation_skips_checks(workflow: str, event: str) -> None:
     trigger = _workflow(workflow)["on"][event] or {}
     ignored = trigger.get("paths-ignore", [])
-    docs = ["README.md", "docs/inklet-spec.md", "docs/design/a.png", "docs/a.sha256"]
+    docs = [
+        "README.md",
+        "docs/inklet-spec.md",
+        "docs/design/a.png",
+        "docs/a.sha256",
+        "docs/images/gallery.webp",
+        ".claude/skills/ha-frontend-lit/SKILL.md",
+        "LICENSE",
+        "licenses/home-assistant-frontend-LICENSE.md",
+    ]
     checked = [
         "docs/widgets/README.md",
         "custom_components/opendisplay_studio/widgets/clock/about.md",
+        "frontend-src/CLAUDE.md",
+        ".gitattributes",
+        ".gitignore",
         ".github/workflows/validate.yml",
         "scripts/dev_environment.py",
     ]

@@ -1,0 +1,12 @@
+{
+  "domain": "hello_inklet",
+  "name": "Hello Inklet",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

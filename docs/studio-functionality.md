@@ -630,7 +630,8 @@ call it.
   frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
   has its own picture, with its own battery and signal. The time and the data of all other Inklets
   are the same. Templates, texts that show an entity, images and the history of plots are read
-  again for each display. The picture goes to one display after the other, as **Send to device**
+  again for each display. A new time or signal in the strip alone counts as the same picture, unless
+  the call has `force`. The picture goes to one display after the other, as **Send to device**
   would send it.
 - The menu of the editor sends in the same way, but as a person: at once, also a Draft or changes
   that are not saved.
@@ -1172,6 +1173,8 @@ See the [rules of the settings](../frontend-src/src/display-schedules.ts) and th
   and asks once more. A package whose installed folder is a Git checkout is not replaced.
 - An installation can take up to a minute and a half. Its dialog can be closed meanwhile. The
   result appears under Widgets, or at the top of whatever is open by then.
+- Each card says where the widget comes from: built in, yours, or the name of the integration that
+  brings it. So does the entry of a package that did not load.
 - **Remove** is on the card of each package that the user added, also of one that did not load. If
   something uses it, Studio names it and asks once more. Dashboards keep their settings and show a
   placeholder.

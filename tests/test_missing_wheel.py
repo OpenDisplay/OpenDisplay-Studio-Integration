@@ -15,6 +15,7 @@ import requests
 
 from scripts.dev_environment import DevEnvironmentError
 from scripts.integration.missing_wheel import (
+    EXAMPLE_TEXTS,
     EXPLANATION,
     failed_start_problems,
     installation_seconds,
@@ -37,6 +38,7 @@ def failed_start(**changes: Any) -> dict[str, Any]:
         "recovery mode": False,
         "studio": ["not_loaded"],
         "picture size": 0,
+        "texts": [],
         "native engine": None,
         "odl-taffy": "0.1.2",
         "notifications": ["Could not be set up: opendisplay_studio"],
@@ -123,19 +125,23 @@ def test_a_start_with_the_wheel_has_to_draw_the_stored_dashboard() -> None:
     working = {
         "studio": ["loaded"],
         "picture size": 600,
+        "texts": ["Hello", *EXAMPLE_TEXTS],
         "native engine": "loaded",
         "odl-taffy": "2",
     }
 
     assert working_start_problems(working, "2") == []
     assert len(working_start_problems({**working, "picture size": 0}, "2")) == 1
-    assert len(working_start_problems(failed_start(), "2")) == 4
+    (problem,) = working_start_problems({**working, "texts": ["Visitors"]}, "2")
+    assert "example" in problem
+    assert len(working_start_problems(failed_start(), "2")) == 5
 
 
 def test_a_wheel_with_a_broken_native_engine_is_reported() -> None:
     state = {
         "studio": ["loaded"],
         "picture size": 600,
+        "texts": ["Hello", *EXAMPLE_TEXTS],
         "native engine": "ImportError: invalid ELF header",
         "odl-taffy": "2",
     }

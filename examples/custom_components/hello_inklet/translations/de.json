@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hello Inklet",
+        "description": "Fügt eine Anzahl von Gästen hinzu und ein Inklet, das sie auf einem Display zeigt."
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "visitors": {
+        "name": "Gäste"
+      }
+    }
+  }
+}

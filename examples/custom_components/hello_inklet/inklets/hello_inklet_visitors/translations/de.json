@@ -1,0 +1,9 @@
+{
+  "name": "Gäste",
+  "description": "Wie viele Menschen da sind, aus der Integration Hello Inklet.",
+  "categories.Examples": "Beispiele",
+  "sources.visitors": "Anzahl der Gäste",
+  "runtime.title": "Gäste",
+  "runtime.most": "Rekord seit Start: {count}",
+  "runtime.no_number": "Noch keine Zahl"
+}

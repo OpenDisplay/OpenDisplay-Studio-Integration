@@ -21,11 +21,11 @@ class Origin:
             return {"origin": self.key}
         return {"origin": self.key, "originName": self.integration}
 
-    def explain(self, message: str) -> str:
-        """Name the integration in a message, which nobody could place without it."""
+    def named(self, folder: str) -> str:
+        """Return the folder of a package for the log, with the integration if any."""
         if self.integration is None:
-            return message
-        return f"From {self.integration}: {message}"
+            return folder
+        return f"{folder} from {self.integration}"
 
 
 BUILT_IN: Final = Origin("builtin")
