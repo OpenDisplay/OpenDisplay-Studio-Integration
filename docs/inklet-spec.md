@@ -511,13 +511,15 @@ class DataProvider(ABC):
     ) -> Any: ...
     def entities_read(self, source_id, value) -> set[str]: ...
     def next_change(self, source_id, value) -> datetime | None: ...
+    def settled(self, value, shown) -> Any: ...
     def placeholder(self, source_id) -> Any: ...
 ```
 
 `async_fetch` is abstract and may return an `IncompleteData` instead of the data. The default `placeholder` returns `{"id": source_id, "missing": True}`.
 `language` is that of the dashboard. `entities_read` is described under
-[Preview refresh](#preview-refresh-and-dependencies), and `next_change` under
-[When it changes](#when-it-changes).
+[Preview refresh](#preview-refresh-and-dependencies), `next_change` under
+[When it changes](#when-it-changes), and `settled` under
+[What alone sends no picture](#what-alone-sends-no-picture).
 
 **Requests.** A request is the provider name, the source id and the sorted parameters. Equal
 requests are fetched once per render, for all Inklets together, and all requests run concurrently
@@ -600,6 +602,29 @@ displayData:
 - When the provider fails, its placeholder is used and never its [last data](#failure-behaviour).
 - The panel shows nothing for `displayData`. A Studio without this key rejects the package, so set
   `minStudioVersion`.
+
+##### What alone sends no picture
+
+A time that is always new would send a picture at every check. A provider of `displayData` can take
+such a value out of the comparison with `settled(value, shown)`. `value` is the new data and `shown`
+that in the picture that the display has or gets. It returns `value` with those parts of `shown`
+that may change unnoticed. The default returns `value`.
+
+- Before a send without `force`, the dashboard is first drawn with that. The same picture as before
+  sends nothing. For any other one it is drawn again with `value`, and that goes out. So a display
+  never gets data from `settled`, and `shown` is always what its picture was drawn with.
+- It is asked only if the display has or gets a picture of the same dashboard, as far as Studio
+  knows. Nothing of this is stored, so after a restart each display gets one picture. The preview and
+  the Media Source never ask.
+- It is not asked when the provider failed now but not for the shown picture, or the other way round.
+  Both send a picture. While the provider goes on failing, it gets two placeholders.
+- It has to return the same type as `value`, at once. Both arguments are copies. If it raises
+  anything or returns another type, `value` is used, so the picture goes out more often. This is
+  logged once.
+- Data that `copy.deepcopy` cannot copy, and data with which an Inklet could not be drawn, is not
+  compared. The next picture is drawn with the new data.
+- What it always takes from `shown` never sends a picture. Studio cannot know that this is wrong.
+  Other changes, `force` and a send from the editor still bring the new data.
 
 #### Shared providers
 
@@ -813,11 +838,11 @@ pick. It never returns the names or ids of the meters:
 
 | Key | Value |
 |---|---|
-| `drawn_at` | When the picture is drawn, as a local `datetime`, the same for all displays of one send. It is always new, so a picture that shows it is never the same as the one before |
+| `drawn_at` | When the picture is drawn, as a local `datetime`, the same for all displays of one send. A new one alone [sends no picture](#what-alone-sends-no-picture) |
 | `battery` | Charge in percent, or `None` when it is not known or the display has no battery |
 | `battery_low` | `True` from 15 % down until the battery has 20 % or more, as for the mark in the corner. It can be `True` while `battery` is `None`, for a display that sleeps |
 | `battery_entity` | The battery sensor, or `None`. Do not show it |
-| `signal` | 0 to 4 bars, or `None` when Bluetooth has not heard the display for some minutes. A bar more from -90, -80, -70 and -60 dBm |
+| `signal` | 0 to 4 bars, or `None` when Bluetooth has not heard the display for some minutes. A bar more from -90, -80, -70 and -60 dBm. Another number of bars alone sends no picture |
 
 Without a display, all but `drawn_at` are unknown.
 
@@ -1238,6 +1263,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | A renderer raises anything, `SystemExit` included | A placeholder in its frame. Warning `widget_failed` with the error |
 | A renderer returns something that is not a list or other iterable of ODL elements, or one with a position that is no number, a value that is not plain, or without what Studio reads itself, such as the `url` of a picture ([`element_check.py`][element-check]) | The same |
 | `NEXT_CHANGE` or `next_change` of a provider raises anything, `SystemExit` included, or returns something that is no `datetime` with a time zone, or a time that Home Assistant's zone cannot write | That function reports nothing. The Inklet is drawn, without a warning. Logged once like the error of a renderer |
+| `settled` of a provider raises anything, or returns another type than it got | The new data counts, so the picture goes out if it differs. Logged once |
 | `renderer.py` exports a `NEXT_CHANGE` that is no function | The package fails to load, as above |
 | `odl-renderer` rejects one of its elements, such as an unknown icon | The same, for the whole Inklet. The rejected elements stay visible in the ODL tab |
 | A picture of a `dlimg` element cannot be loaded or decoded | Only that picture is left out. Warning `image_failed` with the address and the reason |

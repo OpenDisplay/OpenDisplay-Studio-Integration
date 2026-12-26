@@ -23,6 +23,7 @@ from custom_components.opendisplay_studio.render_warnings import (
 )
 
 from . import DataProvider, IncompleteData, ParamsKey, params_key
+from .shared_readings import copy_of
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -89,6 +90,10 @@ class _Reading:
     is_placeholder: bool = False
 
 
+# What a picture shows about its display, by request.
+type DisplayData = dict[RequestKey, _Reading]
+
+
 def _placeholder(provider: DataProvider, source_id: str) -> Any:
     """Return the placeholder of a provider, or the common one if that fails too."""
     try:
@@ -126,16 +131,24 @@ class DataResolver:
         last_data: LastData,
         log: FailureLog,
         shared: SharedReadings | None = None,
+        shown: DisplayData | None = None,
     ) -> None:
         """
         Resolve requests through `providers`, keyed by name.
 
-        What is in `shared` is not read again, except data about the display.
+        What is in `shared` is not read again, except data about the display. `shown` is
+        that data in the picture that the display has, see `DataProvider.settled`.
         """
         self._providers = providers
         self._last_data = last_data
         self._log = log
         self._shared = shared
+        self._shown = shown or {}
+        # What was read about the display, for the next picture. An Inklet can change
+        # what it is given, so these are copies. What cannot be copied is missing.
+        self.display_data: DisplayData = {}
+        # Whether a provider could use something of `shown`, so that it may be old.
+        self.is_settled = False
         self._keys: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
         # When the reading of the sources began.
@@ -171,6 +184,43 @@ class DataResolver:
         self._readings = dict(zip(keys, readings, strict=True))
         # Asked now, because an Inklet can change the value that it is given.
         self._next_changes = {key: self._ask_next_change(key) for key in keys}
+        for key in keys:
+            if key.is_about_display:
+                self._readings[key] = self._settle(key, self._readings[key])
+
+    def _settle(self, key: RequestKey, reading: _Reading) -> _Reading:
+        """
+        Return data about the display without what alone sends no picture.
+
+        If anything is wrong with that, this is the data as it was read. A picture that
+        is sent once too often is better than one that is held back.
+        """
+        known: _Reading | None = copy_of(reading)
+        if known is None:
+            return reading
+        self.display_data[key] = known
+        provider = self._providers[key.provider_name]
+        shown: _Reading | None = copy_of(self._shown.get(key))
+        # That a provider begins to fail, or no longer does, is always a reason.
+        if shown is None or shown.is_placeholder != reading.is_placeholder:
+            return reading
+        if type(provider).settled is DataProvider.settled:
+            return reading
+        try:
+            value = provider.settled(copy_of(reading.value), shown.value)
+            if type(value) is not type(reading.value):
+                raise TypeError("settled must return data of the same type")  # noqa: TRY301
+        # The provider of a package can raise anything.
+        except BaseException as err:  # noqa: BLE001
+            self._log.write_once(
+                ("settled", key.provider_name),
+                f"compare data about a display from {key.provider_name}",
+                error_text(err),
+                err,
+            )
+            return reading
+        self.is_settled = True
+        return replace(reading, value=value)
 
     def _ask_next_change(self, key: RequestKey) -> datetime | None:
         """Ask the provider when the value of a request goes out of date."""

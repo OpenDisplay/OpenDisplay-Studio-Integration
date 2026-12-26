@@ -2620,13 +2620,13 @@ acceptance of phase 9.
   of the pick, `"@pick.<key>"`, for every package. The charts still show only states, because Home
   Assistant keeps no statistics of attributes. An entity can be picked once in a Sensor list, so two
   of its attributes need two Inklets.
-- [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
+- [x] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
-  *Done so far:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
+  *Done:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
   needs data about the display itself. A picture for several displays is drawn for each of them
   then, with its own battery and signal.
-  *Still open (18.3b), and needed before a release:* the time alone must not send a picture. Until
-  then a display with this Inklet gets a new picture at every check.
+  A new time or signal alone sends no picture, and a new battery level does. Each picture that goes
+  out has the new time and signal. A provider says with `settled` what alone is no reason to send.
 - [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
   *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without

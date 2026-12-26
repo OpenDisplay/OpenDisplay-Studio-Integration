@@ -238,8 +238,19 @@ displayData:
 
 `context.data["display"]` is again a list with one entry. Any value in it can be `None`, because a
 dashboard need not have a display and a display need not report everything. When a dashboard goes to
-several displays, your widget is drawn for each of them. Think twice before you show the time
-`drawn_at`: it is always new, so the display gets a new picture at every check.
+several displays, your widget is drawn for each of them. The time `drawn_at` and the
+`signal` are new nearly every time, but alone they send no picture. If your own provider returns
+such a value, say so with `settled`:
+
+```python
+def settled(self, value, shown):
+    return {**value, "drawn_at": shown["drawn_at"]}
+```
+
+`shown` is the data in the picture that the display has. Studio draws your widget with what you
+return. If the picture is the same, the display is left alone. Else it gets one with the new `value`.
+Take only what nobody would miss from `shown`: a change of it stays unseen until something else sends
+a picture. Do not use `context.now` for such a time, because `settled` cannot change that.
 
 ## 3. Draw inside the box
 

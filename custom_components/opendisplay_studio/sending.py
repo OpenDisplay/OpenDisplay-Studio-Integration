@@ -15,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
-from .delivery import RenderedDashboard, async_render_for_displays
+from .delivery import RenderedDashboard, ShownPicture, async_render_for_displays
 from .delivery_record import UploadFailure
 from .devices import (
     Drawing,
@@ -453,7 +453,9 @@ async def async_send_dashboard(
     A display that may not be updated yet gets the dashboard later, see `send_rules.py`,
     and one that is paused does not get it.
     One that already shows exactly this picture is skipped, unless `force` is set. It is
-    compared after drawing, because only the pixels tell what a display shows.
+    compared after drawing, because only the pixels tell what a display shows. If only
+    the time or the signal of the display would be new in them, it is skipped too, see
+    `DataProvider.settled`.
 
     One display that fails never stops the others. They wait for each other because a
     Bluetooth adapter has few connections. An error while drawing is raised, and then
@@ -516,24 +518,37 @@ async def _async_send_due(
     number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
     settings = await async_accepted_settings(hass, dashboard)
-    rendered = await async_render_for_displays(hass, dashboard, device_ids=sends)
+    dashboard_id = dashboard.get("id", "")
 
-    @cache
-    def drawing_of(png: bytes) -> Drawing:
+    def shown_on(device_id: str) -> ShownPicture | None:
+        if request.force:
+            return None
+        states = image_states(hass, device_id)
+        delivery = _sent_pictures(hass).current(device_id, dashboard_id, states)
+        if delivery is None:
+            return None
+        return ShownPicture(delivery.digest, delivery.display_data)
+
+    rendered = await async_render_for_displays(
+        hass, dashboard, device_ids=sends, shown_on=shown_on
+    )
+    digest_of = cache(png_digest)
+
+    def drawing_for(device_id: str) -> Drawing:
+        png = rendered[device_id].picture.png
         return Drawing(
             png,
-            png_digest(png),
+            digest_of(png),
             settings,
-            dashboard.get("id", ""),
+            dashboard_id,
             dashboard["name"],
             number,
             request.origin,
             request.asked,
+            rendered[device_id].display_data,
         )
 
-    drawings = {
-        device_id: drawing_of(rendered[device_id].picture.png) for device_id in sends
-    }
+    drawings = {device_id: drawing_for(device_id) for device_id in sends}
     # Before the first upload, so that also those that are stopped or fail have it.
     for device_id, send in sends.items():
         _keep_picture(hass, send, drawings[device_id], dashboard)
@@ -545,6 +560,14 @@ async def _async_send_due(
                 if request.force
                 else await _async_settled(hass, device_id, drawing)
             )
+            if settled is None and rendered[device_id].compiled.is_settled:
+                # The display did not get that picture after all, or gets another one
+                # now. This one has its time, so it must not go out.
+                rendered |= await async_render_for_displays(
+                    hass, dashboard, device_ids=[device_id]
+                )
+                drawing = drawing_for(device_id)
+                _keep_picture(hass, send, drawing, dashboard)
             if settled is None:
                 outcomes[device_id] = await _async_upload(
                     hass, send, drawing, request, shutdown

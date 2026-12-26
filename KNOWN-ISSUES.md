@@ -315,3 +315,22 @@ The full tests run on the newest version that the test plugin supports. Older su
 not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
+
+## A battery level that goes up and down updates a display with a Status strip
+OpenDisplay takes the level from the voltage, which drops a little during an update and comes back. It
+is also missing after a restart, until the display was heard. Each change shown in the strip is sent at
+the next check. Turn off the battery in the strip to avoid it.
+Accepted: The battery is meant to be a reason for an update. The checks and the shortest interval limit it.
+Since: 18.3b
+
+## A Status strip does not show that Studio still works
+While nothing else changes, its time can be days old, as on a display that no longer gets updates. "Last
+sends" of the display tells the difference.
+Accepted: A new time alone must not cost an update.
+Since: 18.3b
+
+## A widget of a package can hide its own changes about the display
+If its provider wrongly says in `settled` that a value is no reason to send, that value stays old until
+something else changes. Send the dashboard from the editor or with `force`.
+Accepted: Studio cannot know which values matter.
+Since: 18.3b

@@ -711,6 +711,16 @@ the mark of a low battery use the same rule, though not at the same moment. Prev
 versions and the Media Source take the linked display. Only the preview follows the battery sensor.
 An update by itself does not, because the sensor belongs to the display that the picture goes to.
 
+A new time or signal alone sends nothing. The pixels decide, and `sending.py` knows no Inklet:
+
+- Each `Delivery` keeps the data about the display that its picture was drawn with (`display_data`),
+  in memory only. `SentPictures.current` returns the newest one if the display has it or gets it.
+- `_async_render_for_each` then draws with `DataProvider.settled`, which puts the old time and signal
+  into the new data. The same picture is compared as any other, and ends as `unchanged`. For another
+  one it draws again with the new data. So a send that is needed costs a second drawing.
+- `is_settled` marks a picture with an old time. It never goes out: if the upload that it waited for
+  fails, the dashboard is drawn again first.
+
 ### Condition of a display
 
 `display_battery.py` (`DisplayBatteries`) is the only place that says whether a battery is low: from

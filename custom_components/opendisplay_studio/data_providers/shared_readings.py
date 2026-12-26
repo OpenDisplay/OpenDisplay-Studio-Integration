@@ -37,17 +37,18 @@ class SharedReadings:
 
     def keep(self, key: RequestKey, reading: Any) -> None:
         """Remember what a source returned, unless it cannot be copied."""
-        copy = _copy_of(reading)
+        copy = copy_of(reading)
         if copy is not None:
             self._readings[key] = copy
 
     def get(self, key: RequestKey) -> Any | None:
         """Return what a source returned for an earlier picture, if that is known."""
         reading = self._readings.get(key)
-        return None if reading is None else _copy_of(reading)
+        return None if reading is None else copy_of(reading)
 
 
-def _copy_of(reading: Any) -> Any | None:
+def copy_of(reading: Any) -> Any | None:
+    """Return a copy of a reading, or None if it cannot be copied."""
     try:
         return deepcopy(reading)
     # A package can return anything, also what cannot be copied.

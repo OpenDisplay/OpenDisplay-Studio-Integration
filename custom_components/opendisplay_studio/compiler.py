@@ -80,6 +80,7 @@ from .widgets.options import option_defaults
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .data_providers.resolver import DisplayData
     from .data_providers.shared_readings import SharedReadings
 
 # Runs a function with these arguments in a thread, and returns what it returns.
@@ -122,6 +123,10 @@ class CompiledDashboard:
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
     unchecked: Unchecked = field(default_factory=Unchecked)
+    # What each Inklet was told about the display, by item id.
+    display_data: dict[str, DisplayData] = field(default_factory=dict)
+    # Whether some of it is that of an earlier picture, such as the time.
+    is_settled: bool = False
 
     @property
     def next_change_at(self) -> datetime | None:
@@ -211,6 +216,21 @@ def _next_changes(
         if change is not None:
             changes[job.placed.item["id"]] = change
     return changes
+
+
+def _display_data(
+    jobs: dict[str, _WidgetJob], resolver: DataResolver
+) -> dict[str, DisplayData]:
+    """Return what the Inklets were told about the display, by item id."""
+    return {
+        item_id: {
+            request: resolver.display_data[request]
+            for requests in job.requests.values()
+            for request in requests
+            if request in resolver.display_data
+        }
+        for item_id, job in jobs.items()
+    }
 
 
 def _own_elements(
@@ -845,6 +865,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     run_limited: RunLimited = _async_run_unlimited,
     device_id: str | None = None,
     shared: SharedReadings | None = None,
+    shown: DisplayData | None = None,
     access: Access = Access.FULL,
 ) -> CompiledDashboard:
     """
@@ -858,6 +879,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
 
     `displayData` is about the display `device_id`, or else about the linked one. With
     `shared` the picture shows the same time and data as others of the same dashboard.
+    With `shown`, the data in the picture that the display has, it only differs from that
+    one if there is a reason to send it.
 
     `access` says what may be read. `unchecked` of the result names what was left out.
     After a check, `Access.NOTHING`, neither it nor the warnings, bounds and dependencies
@@ -868,7 +891,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     inputs = await _async_inputs(hass, dashboard, warnings, access)
     items, resolution = inputs.items, inputs.resolution
     resolver = DataResolver(
-        registry.providers, registry.last_data, registry.failure_log, shared
+        registry.providers, registry.last_data, registry.failure_log, shared, shown
     )
     failures = ItemFailures.of_drawing(
         registry.failure_log,
@@ -976,4 +999,6 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             resolver,
         ),
         unchecked=Unchecked(resolution.unchecked, gate.unloaded),
+        display_data=_display_data(jobs, resolver),
+        is_settled=resolver.is_settled,
     )

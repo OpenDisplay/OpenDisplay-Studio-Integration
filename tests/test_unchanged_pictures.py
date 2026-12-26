@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from copy import deepcopy
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, override
 
 import pytest
@@ -15,12 +16,19 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.opendisplay_studio import devices, sending, sent_pictures
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.data_providers.display_status import (
+    DisplayStatusProvider,
+)
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.sent_pictures import (
     SentPictures,
     async_watch_other_senders,
 )
 
+from . import test_display_health as health
+from .test_battery_mark import measure
+from .test_delivery_status import SleepingDisplays
+from .test_display_data import AFTERNOON, use_reader, with_strip
 from .test_items import text
 from .test_send_dashboard import (
     PORTRAIT,
@@ -31,14 +39,18 @@ from .test_send_dashboard import (
     add_display,
     design,
     entry_of,
+    media_picture,
     save,
     send,
     upload_error,
 )
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
+    from pathlib import Path
 
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
@@ -48,6 +60,7 @@ if TYPE_CHECKING:
 # Which picture goes out is tested here, and not when.
 pytestmark = pytest.mark.usefixtures("unpaced")
 
+heard = health.heard
 UNCHANGED = {"status": "unchanged"}
 SENSOR = "sensor.hall"
 
@@ -332,6 +345,306 @@ class TestTheSamePicture:
 
         assert await status(hass, dashboard["id"]) == "unconfirmed"
         assert await status(hass, dashboard["id"]) == "unchanged"
+
+
+class TestAStatusStrip:
+    """Its time is always new, and that or the signal alone sends nothing."""
+
+    @pytest.fixture(autouse=True)
+    async def afternoon(
+        self,
+        hass: HomeAssistant,
+        freezer: FrozenDateTimeFactory,
+        watched: None,  # noqa: ARG002 - it loads the texts of OpenDisplay first
+        hall: str,  # noqa: ARG002 - its sensor needs the device
+        heard: dict[str, Any],
+    ) -> None:
+        await hass.config.async_set_time_zone("UTC")
+        freezer.move_to(AFTERNOON)
+        measure(hass, "Hall", 80)
+        heard["Hall"] = health.advertisement(signal=-67)
+
+    async def save(
+        self, studio: OpenDisplayStudioData, hall: str, *others: dict[str, Any]
+    ) -> str:
+        value = with_strip(*others, deviceId=hall)
+        return str((await studio.dashboards.async_create(value))["id"])
+
+    async def test_only_the_battery_and_other_changes_send_it(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        uploads: Uploads,
+        hall: str,
+        heard: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        shown = {**text(), "expressions": {"value": f"{{{{ states('{SENSOR}') }}}}"}}
+        dashboard_id = await self.save(studio, hall, shown)
+        hass.states.async_set(SENSOR, "one")
+        assert await status(hass, dashboard_id) == "unconfirmed"
+        first = uploads.pictures[hall]
+
+        for signal in (-67, -95, -40):
+            freezer.tick(timedelta(hours=1))
+            heard["Hall"] = health.advertisement(signal=signal)
+            assert await status(hass, dashboard_id) == "unchanged"
+        # Whoever looks elsewhere sees the time and signal of now.
+        assert await media_picture(hass, dashboard_id) != first
+
+        for change in (
+            lambda: measure(hass, "Hall", 79),
+            lambda: hass.states.async_set(SENSOR, "two"),
+        ):
+            freezer.tick(timedelta(hours=1))
+            change()
+            assert await status(hass, dashboard_id) == "unconfirmed"
+            assert uploads.pictures[hall] == await media_picture(hass, dashboard_id)
+            freezer.tick(timedelta(hours=1))
+            assert await status(hass, dashboard_id) == "unchanged"
+        assert len(uploads.calls) == 3
+
+    @pytest.mark.parametrize("why", ["force", "restart", "another", "other sender"])
+    async def test_what_sends_it_brings_the_new_time(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+        freezer: FrozenDateTimeFactory,
+        why: str,
+    ) -> None:
+        """Another dashboard is what a list or a rule shows in between."""
+        dashboard_id = await self.save(studio, hall)
+        await send(hass, dashboard_id)
+        freezer.tick(timedelta(hours=1))
+        if why == "restart":
+            studio.sent_pictures = SentPictures()
+        elif why == "another":
+            await send(hass, (await save(studio, deviceId=hall))["id"])
+        elif why == "other sender":
+            studio.sent_pictures.note_other_sender([hall])
+
+        assert await status(hass, dashboard_id, force=why == "force") == "unconfirmed"
+
+        assert hacs.pictures[hall] == await media_picture(hass, dashboard_id)
+
+    async def test_a_provider_that_begins_or_ends_to_fail_sends_it_once(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+        freezer: FrozenDateTimeFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        dashboard_id = await self.save(studio, hall)
+        await send(hass, dashboard_id)
+        with monkeypatch.context() as broken:
+            broken.setattr(DisplayStatusProvider, "async_fetch_for_display", fail)
+            statuses = []
+            for _ in range(2):
+                freezer.tick(timedelta(hours=1))
+                statuses.append(await status(hass, dashboard_id))
+        statuses.append(await status(hass, dashboard_id))
+
+        assert statuses == ["unconfirmed", "unchanged", "unconfirmed"]
+        assert hacs.pictures[hall] == await media_picture(hass, dashboard_id)
+
+    async def test_each_display_is_compared_with_its_own(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        kitchen = add_display(hass, "Kitchen")
+        measure(hass, "Kitchen", 50)
+        dashboard_id = await self.save(studio, hall)
+        await send(hass, dashboard_id, hall, kitchen)
+        freezer.tick(timedelta(hours=1))
+        measure(hass, "Kitchen", 49)
+
+        response = await send(hass, dashboard_id, hall, kitchen)
+
+        assert without_confirmation(response) == {
+            hall: UNCHANGED,
+            kitchen: UNCONFIRMED,
+        }
+        assert hacs.displays == [hall, kitchen, kitchen]
+
+    @pytest.mark.usefixtures("watched")
+    async def test_while_it_waits_for_a_sleeping_display(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hall: str,
+        freezer: FrozenDateTimeFactory,
+    ) -> None:
+        displays = SleepingDisplays(hass, freezer)
+        displays.add_entities(hall)
+        displays.asleep.add(hall)
+        dashboard_id = await self.save(studio, hall)
+        await send(hass, dashboard_id)
+        waiting = displays.waiting[hall].picture
+        freezer.tick(timedelta(hours=1))
+
+        await send(hass, dashboard_id)
+        assert (displays.uploads, waiting) == ([hall], displays.waiting[hall].picture)
+
+        measure(hass, "Hall", 79)
+        await send(hass, dashboard_id)
+        assert displays.waiting[hall].picture == await media_picture(hass, dashboard_id)
+
+    @pytest.mark.usefixtures("watched")
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_a_send_during_a_slow_upload_waits_for_its_end(  # noqa: PLR0913
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        drawn: asyncio.Queue[None],
+        hall: str,
+        freezer: FrozenDateTimeFactory,
+        *,
+        fails: bool,
+    ) -> None:
+        """If that fails, the picture goes out with the time of now."""
+        displays = SleepingDisplays(hass, freezer)
+        displays.add_entities(hall)
+        displays.gate = asyncio.Event()
+        dashboard_id = await self.save(studio, hall)
+        first = hass.async_create_task(send(hass, dashboard_id))
+        await displays.started.get()
+        await drawn.get()
+        freezer.tick(timedelta(minutes=5))
+        second = hass.async_create_task(status(hass, dashboard_id))
+        await drawn.get()
+
+        displays.error = upload_error() if fails else None
+        displays.gate.set()
+        [result] = await asyncio.gather(first, return_exceptions=True)
+        displays.error = None
+
+        assert isinstance(result, HomeAssistantError) == fails
+        assert await second == ("unconfirmed" if fails else "unchanged")
+        assert len(displays.uploads) == (2 if fails else 1)
+        is_new = displays.shown[hall] == await media_picture(hass, dashboard_id)
+        assert is_new == fails
+
+
+class TestAPackageThatSettles:
+    """Whatever it does, it may not hold back a picture for ever."""
+
+    @pytest.fixture
+    async def shows(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,  # noqa: ARG002 - the sends need it
+        hall: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        freezer: FrozenDateTimeFactory,
+    ) -> Callable[..., Coroutine[Any, Any, list[str]]]:
+        """Send an Inklet once for each data that its provider returns."""
+        freezer.move_to(AFTERNOON)
+
+        async def shows(hook: str, *values: Any) -> list[str]:
+            body = (
+                "if isinstance(self.value, Exception):\n            raise self.value\n"
+                "        return self.value\n\n    def settled(self, value, shown):\n"
+                f"        {hook}"
+            )
+            registry = use_reader(studio, tmp_path, monkeypatch, body)
+            provider: Any = registry.providers["reader:name"]
+            value = with_strip(deviceId=hall)
+            value["items"] = [widget_item("reader")]
+            dashboard = await studio.dashboards.async_create(value)
+            statuses = []
+            for provider.value in values:
+                statuses.append(await status(hass, dashboard["id"]))
+            return statuses
+
+        return shows
+
+    @pytest.mark.parametrize(
+        "hook",
+        [
+            "raise SystemExit",
+            "return None",
+            "value.update(shown); raise ValueError",
+        ],
+    )
+    async def test_a_wrong_hook_sends_too_often_and_is_logged_once(
+        self, shows: Any, caplog: pytest.LogCaptureFixture, hook: str
+    ) -> None:
+        values = [{"n": 1}, {"n": 2}, {"n": 3}, {"n": 3}]
+
+        assert await shows(hook, *values) == [*["unconfirmed"] * 3, "unchanged"]
+        assert caplog.text.count("ERROR") == 1
+        assert "Could not compare data about a display from reader:name" in caplog.text
+
+    async def test_data_that_an_inklet_cannot_draw_does_not_come_back(
+        self, shows: Any
+    ) -> None:
+        """Else its error would stay on the display, although the data is right now."""
+
+        class Unreadable:
+            def __repr__(self) -> str:
+                raise ValueError("cannot be read")
+
+        assert await shows("return shown", {"n": Unreadable()}, {"n": 1}) == [
+            "unconfirmed",
+            "unconfirmed",
+        ]
+
+    async def test_a_failure_does_not_come_back_either(self, shows: Any) -> None:
+        failure, data = ValueError("no answer"), {"n": 1}
+
+        sent = await shows("return shown", data, failure, failure, data)
+
+        assert sent == ["unconfirmed", "unconfirmed", "unchanged", "unconfirmed"]
+
+    async def test_one_that_changes_what_it_gets_is_still_compared_with_the_picture(
+        self, shows: Any
+    ) -> None:
+        """Small changes may not add up without a new picture."""
+        hook = (
+            "shown['n'], old = value['n'], shown['n']; "
+            "return {'n': old if abs(value['n'] - old) < 3 else value['n']}"
+        )
+
+        sent = await shows(hook, *({"n": n} for n in (1, 2, 3, 4, 5, 6)))
+
+        assert sent == [
+            "unconfirmed",
+            "unchanged",
+            "unchanged",
+            "unconfirmed",
+            "unchanged",
+            "unchanged",
+        ]
+
+    async def test_one_that_holds_everything_back_holds_back_only_its_own(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+        shows: Any,
+    ) -> None:
+        assert await shows("return shown", {"n": 1}, {"n": 2}) == [
+            "unconfirmed",
+            "unchanged",
+        ]
+        [dashboard] = studio.dashboards.list()
+        reading = {**text(), "id": "t", "name": "t"}
+        changed = {**dashboard, "items": [*dashboard["items"], reading]}
+        await studio.dashboards.async_update(dashboard["id"], changed)
+
+        assert await status(hass, dashboard["id"]) == "unconfirmed"
+        assert hacs.pictures[hall] == await media_picture(hass, dashboard["id"])
 
 
 class TestSendingItAnyway:
