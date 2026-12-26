@@ -195,19 +195,25 @@ class TestAPause:
 
 
 class TestTheClockChanges:
-    """Berlin skips 02:30 on 29 March 2026, and has it twice on 25 October."""
+    """
+    Berlin skips 02:30 on 29 March 2026, and has it twice on 25 October.
+
+    Lord Howe goes forward by half an hour only, from 02:00 to 02:30.
+    """
 
     @pytest.mark.parametrize(
-        ("day", "expected"),
+        ("zone", "day", "expected"),
         [
             # No start at 02:30, but "until 02:30" ends at 03:30. The day has 23 hours,
             # so 23:59 of it is 21:59 in UTC.
             (
+                BERLIN,
                 "2026-03-29",
                 [("01:30", "n", "rule_ended"), ("21:59", "e", "E")],
             ),
             # Two starts, and the end at the first 02:30. The day has 25 hours.
             (
+                BERLIN,
                 "2026-10-25",
                 [
                     ("00:30", "l", "L"),
@@ -217,18 +223,29 @@ class TestTheClockChanges:
                     ("22:59", "e", "E"),
                 ],
             ),
+            (
+                ZoneInfo("Australia/Lord_Howe"),
+                "2026-10-04",
+                [
+                    ("15:30", "l", "L"),
+                    ("15:40", "n", "rule_ended"),
+                    ("12:59", "e", "E"),
+                ],
+            ),
         ],
     )
-    def test_starts_and_ends(self, day: str, expected: list[tuple[Any, ...]]) -> None:
-        # Right after midnight in Berlin, on the day before in UTC.
-        begin = datetime.fromisoformat(f"{day}T00:10").replace(tzinfo=BERLIN)
-        berlin = Day(begin.astimezone(UTC), BERLIN)
-        berlin.add("L", "02:30", minutes=10)
-        berlin.add("K", until="02:30")
-        berlin.running = (Running("K", berlin.now),)
-        berlin.add("E", "00:05", "23:59")
+    def test_starts_and_ends(
+        self, zone: ZoneInfo, day: str, expected: list[tuple[Any, ...]]
+    ) -> None:
+        # Soon after midnight there, on the day before in UTC.
+        begin = datetime.fromisoformat(f"{day}T00:45").replace(tzinfo=zone)
+        there = Day(begin.astimezone(UTC), zone)
+        there.add("L", "02:30", minutes=10)
+        there.add("K", until="02:30")
+        there.running = (Running("K", there.now),)
+        there.add("E", "00:05", "23:59")
 
-        assert berlin.lines() == expected
+        assert there.lines() == expected
 
 
 class TestLimits:
@@ -276,3 +293,15 @@ class TestLimits:
         assert day.lines() == [("10:01", "l", "L")]
         assert day.comes().is_cut
         assert day.comes(Paused(at("23:00"))) == Coming((), is_cut=True)
+
+    def test_many_rules_fire_all_day(self) -> None:
+        """At most 1000 starts are looked at, but all of the last moment."""
+        day = Day()
+        clocks = [f"{hour}:{minute:02}" for hour in (11, 12) for minute in range(60)]
+        for number in range(19):
+            day.add(f"R{number}", *clocks[:54], minutes=5)
+        last_look = Paused(at(clocks[52]))
+
+        assert day.comes(last_look).items[0].dashboard_id == "r18"
+        assert day.comes(last_look).is_cut
+        assert day.comes(Paused(at(clocks[53]))) == Coming((), is_cut=True)

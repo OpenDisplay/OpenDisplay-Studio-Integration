@@ -478,13 +478,16 @@ what is shown then, so there is no second copy of the rules.
 
 - A moment gives one line, and only if the dashboard changes. What starts and ends below something
   else counts, but is not told. A dashboard that cannot be shown is never promised.
-- In a pause everything goes on unseen. Its end always is a line, with a `dashboardId` of null if
-  the normal dashboard cannot be shown. Without an end, or with one after today, there are no items.
+- In a pause everything goes on unseen. Its end always is a line, unless there is too much to look
+  at before it. The `dashboardId` is null if the normal dashboard cannot be shown. Without an end, or
+  with one after today, there are no items.
 - They are the times at which a display should change. Uploads, sleep and the shortest interval can
   make a picture later. A picture that somebody sent is no change that comes.
 - A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
-  longer. Unknown are other triggers, a limit that will be reached, and starts that are made up for.
-- At most 30 items are told and 500 moments looked at. With more, `isCut` is true.
+  longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
+  reached, and starts that are made up for.
+- At most 30 items are told, and about 500 moments or 1000 starts looked at. With more, `isCut` is
+  true.
 - A display with a list has no `coming` yet, nor has one for which the calculation failed.
 
 `coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as
@@ -686,7 +689,7 @@ The panel gets all of this with two commands, both for administrators only:
   `pending` has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an
   automation goes before a refresh. `pause` is null, or has the time `until` which the display is
   paused, null if the pause has no end. `coming` is what
-  [comes later today](#rules-of-a-display). The message has the `error` `schedules_unreadable` if the
+  [comes later today](#rules). The message has the `error` `schedules_unreadable` if the
   file with the schedules could not be read. No display has a schedule then, and none can be
   changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `list`,

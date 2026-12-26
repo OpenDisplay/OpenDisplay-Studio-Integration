@@ -61,6 +61,11 @@ class ComingToday:
         coming = self._told[device_id] = self._coming(device_id)
         return {} if coming is None else {"coming": coming.as_dict()}
 
+    def forget_others(self, device_ids: set[str]) -> None:
+        """Forget the displays that are gone."""
+        self._told = {one: self._told[one] for one in device_ids}
+        self._failed &= device_ids
+
     def _coming(self, device_id: str) -> Coming | None:
         """Return what comes, or None if nobody knows."""
         try:

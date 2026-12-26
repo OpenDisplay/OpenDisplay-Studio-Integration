@@ -230,6 +230,7 @@ def websocket_subscribe_displays(
             }
             for display in _describe_displays(hass)
         ]
+        coming.forget_others({display["deviceId"] for display in displays})
         if displays == told:
             return
         told = displays
@@ -272,6 +273,7 @@ def websocket_subscribe_displays(
         studio.running_rules.async_listen(tell),
         studio.running_rules.places.async_listen(tell),
         studio.running_rules.limit.async_listen(tell),
+        studio.running_rules.limit.async_listen_to_reached(tell),
         studio.armed_rules.async_listen(tell),
         studio.pending_sends.async_listen(tell),
         # Studio itself listens since its start, so the new time is known by now.

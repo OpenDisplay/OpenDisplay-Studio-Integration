@@ -38,7 +38,8 @@ type Starts = tuple[datetime, list[Rule]]
 # This is worked out at each news of a display, and a rule can have hundreds of times.
 MOST_ITEMS: Final = 30
 MOST_MOMENTS: Final = 500
-HOUR: Final = timedelta(hours=1)
+MOST_STARTS: Final = 1000
+HALF_AN_HOUR: Final = timedelta(minutes=30)
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +54,6 @@ class Plan:
     normal_id: str | None
     # Until when rules start nothing that changed the display too often.
     limited_until: Mapping[str, datetime]
-
-    def rule(self, rule_id: str) -> Rule | None:
-        """Return a rule that can run."""
-        return next((rule for rule in self.rules if rule.id == rule_id), None)
 
 
 class ComingChange(NamedTuple):
@@ -108,7 +105,8 @@ def coming_changes(
     Return what a display will show after now and before midnight. `now` is in UTC.
 
     Each moment gives one line at most, and only if the dashboard changes. The end of a
-    pause always gives one. During the pause the rules start and end unseen.
+    pause always gives one, unless there is too much before it. During the pause the
+    rules start and end unseen.
     """
     midnight = next_midnight(now, zone)
     resumes_at = now if paused is None else paused.until
@@ -128,7 +126,7 @@ def coming_changes(
         moment = min(moments)
         if moment >= midnight:
             return Coming(tuple(items))
-        if looks == MOST_MOMENTS:
+        if looks == MOST_MOMENTS or day.starts >= MOST_STARTS:
             break
         rules: list[Rule] = []
         if begins is not None and begins[0] == moment:
@@ -155,17 +153,19 @@ class _Day:
         zone: tzinfo,
     ) -> None:
         self._plan = plan
+        self._find_rule = {rule.id: rule for rule in plan.rules}.get
         self._can_show = can_show
         self._zone = zone
-        self._running = still_running(plan.running, plan.rule, now, zone)
+        self._running = still_running(plan.running, self._find_rule, now, zone)
+        # How many were looked at, also those that the limit keeps back.
+        self.starts = 0
         # Numbers for the starts, so that of several at once the last one wins.
         self._asked = max((one.asked for one in self._running), default=0)
         self.dashboard_id = self._shown_by(self._target())
 
     def _target(self) -> Target | None:
-        plan = self._plan
         return what_should_show(
-            self._running, plan.rule, plan.normal_id, self._can_show
+            self._running, self._find_rule, self._plan.normal_id, self._can_show
         )
 
     def _shown_by(self, target: Target | None) -> str | None:
@@ -177,7 +177,7 @@ class _Day:
     def ends(self) -> Iterator[datetime]:
         """Return when each rule ends that runs now."""
         for one in self._running:
-            rule = self._plan.rule(one.rule_id)
+            rule = self._find_rule(one.rule_id)
             if rule is None:
                 continue
             end = ends_at(rule, one.started_at, self._zone)
@@ -187,13 +187,14 @@ class _Day:
     def go_to(self, moment: datetime, starting: list[Rule]) -> ComingChange | None:
         """Take in what ends and what starts at the next moment, and what it changes."""
         self._running = still_running(
-            self._running, self._plan.rule, moment, self._zone
+            self._running, self._find_rule, moment, self._zone
         )
+        self.starts += len(starting)
         for rule in starting:
             if self._may_start(rule, moment):
                 self._asked += 1
                 new = Running(rule.id, moment, asked=self._asked)
-                self._running = with_started(self._running, new, self._plan.rule)
+                self._running = with_started(self._running, new, self._find_rule)
         target, before = self._target(), self.dashboard_id
         self.dashboard_id = self._shown_by(target)
         if target is None or self.dashboard_id in (None, before):
@@ -225,12 +226,13 @@ def _starts(
     """
     Return the rules that start at each moment, in the order of their list.
 
-    That is done hour by hour, so that nothing is worked out in vain if there are many.
+    That is done step by step, so that nothing is worked out in vain if there are many.
     """
     rules = [rule for rule in plan.rules if rule.move is None]
     while after < until:
-        end = min(after + HOUR, until)
-        # Whatever the clock does in an hour, it shows no other ones in between.
+        end = min(after + HALF_AN_HOUR, until)
+        # The clock shows no other hours in between, also if it changes meanwhile. In
+        # a whole hour it could: 01:45 to 03:15, if it skips only half an hour.
         hours = {moment.astimezone(zone).hour for moment in (after, end)}
         found: dict[datetime, list[Rule]] = {}
         for rule in rules:

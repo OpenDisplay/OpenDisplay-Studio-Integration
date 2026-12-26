@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.opendisplay_studio import coming_today
 from custom_components.opendisplay_studio.coming_today import ComingToday
@@ -130,15 +132,27 @@ class TestTheClock:
         assert listener.news == news + 1
         assert listener.lines == [(1560, "L", "L"), (1590, "N", "rule_ended")]
 
-    async def test_the_clock_jumps(self, wall: Wall, listener: Listener) -> None:
-        """No timer runs for longer than a quarter of an hour, whatever it says."""
-        for minute in (120, 150, 180):
-            await wall.kept.until(minute)
-        assert listener.lines == []
-        wall.home.clock.move_to(at(HOUR))
-        await wall.home.settle()
-        listener.coming._look_again(None)
+    async def test_the_clock_jumps(
+        self, wall: Wall, listener: Listener, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Timers do not notice, but a quarter of an hour later the panel is told."""
+        loop, moved = wall.hass.loop, timedelta()
+        time_of_loop = loop.time
+        monkeypatch.setattr(
+            loop, "time", lambda: time_of_loop() - moved.total_seconds()
+        )
 
+        async def jump(minute: float) -> None:
+            nonlocal moved
+            moved += at(minute) - dt_util.utcnow()
+            wall.home.clock.move_to(at(minute))
+            async_fire_time_changed(wall.hass, at(minute + 15))
+            await wall.home.settle()
+
+        # What was missed on the way is not told any more.
+        await jump(1440 + HOUR)
+        assert listener.lines == [(1560, "L", "L"), (1590, "N", "rule_ended")]
+        await jump(HOUR)
         assert listener.lines == [(120, "L", "L"), (150, "N", "rule_ended")]
 
     async def test_another_time_zone(self, wall: Wall, listener: Listener) -> None:
@@ -190,7 +204,15 @@ async def test_one_display_fails(
                 assert coming.describe(wall.hall) == {"coming": {"items": []}}
         assert coming.describe(attic) == {"coming": {"items": []}}
 
-    assert caplog.text.count("Could not work out what a display shows next") == 2
+    text = "Could not work out what a display shows next"
+    assert caplog.text.count(text) == 2
+
+    # Nothing is left of a display that was removed.
+    monkeypatch.setattr(coming_today, "dashboard_problem", fail)
+    coming.describe(attic)
+    coming.forget_others({wall.hall})
+    coming.describe(attic)
+    assert caplog.text.count(text) == 4
 
 
 async def test_a_display_with_a_list(wall: Wall) -> None:

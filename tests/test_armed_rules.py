@@ -39,7 +39,7 @@ from custom_components.opendisplay_studio.running_rules import (
 from . import test_running_rules as rules
 from .test_paced_sends import at
 from .test_running_rules import HOUR, QUIET, be_off, button_of, load_what_runs
-from .test_send_dashboard import HacsUploadError, entry_of
+from .test_send_dashboard import HacsUploadError, add_display, entry_of
 from .test_unchanged_pictures import HacsLatestWins
 
 if TYPE_CHECKING:
@@ -531,15 +531,44 @@ class TestTooOften:
         await wall.add("K", 1)
         for name in "KL":
             wall.hass.states.async_set(button_of(name), "unknown")
+        await wall.change("L", triggers=[*rules.triggers_of("L"), *at_time(30)])
+        bath = add_display(wall.hass, "Bath")
+        await wall.kept.show(wall.dashboards["N"], bath)
+        await wall.add("B", 10, device_id=bath)
         await panel.subscribe()
-        for _ in range(13):
+
+        async def hall() -> dict[str, Any]:
+            displays = await panel.newest()
+            return next(one for one in displays if one["deviceId"] == wall.hall)
+
+        def promised(told: dict[str, Any]) -> list[str | None]:
+            return [item.get("ruleName") for item in told["coming"]["items"]]
+
+        for _ in range(11):
             for name in "KL":
                 await wall.fire(name)
+        await wall.fire("K")
+        # The twelfth change by L waits for another display, and then its drawing takes
+        # long. From then on L may start no more.
+        drawing = {name: asyncio.Event() for name in "BL"}
+        wall.home.held.update(drawing)
+        wall.begin("B", bath)
+        await wall.home.settle_beside_uploads()
+        wall.hass.bus.async_fire(rules.event_of("L"))
+        await wall.home.settle_beside_uploads()
+        told = await hall()
+        assert told["pending"]["reason"] == "other_display"
+        assert "L" in promised(told)
+        drawing["B"].set()
+        await wall.home.settle_beside_uploads()
+        assert "L" not in promised(await hall())
+        drawing["L"].set()
+        for name in "KL":
+            await wall.fire(name)
         await wall.until(1)
 
-        [hall] = await panel.newest()
         # L is shown now and lasts longer. That changes nothing on the display.
-        problems = [rule.get("problem") for rule in hall["rules"]]
+        problems = [rule.get("problem") for rule in (await hall())["rules"]]
         assert problems == [None, "too_often"]
 
     async def test_rules_that_take_turns_while_nothing_can_be_sent(

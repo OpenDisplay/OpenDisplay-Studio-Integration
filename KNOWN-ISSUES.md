@@ -322,9 +322,11 @@ list of rules wins. It can be the other one, and then a display shows that.
 Accepted: Give the rules times that differ by a minute.
 Since: 15.8a
 
-## After a change of the time zone rules still start once at the old time
+## After a change of the time zone or the clock, a rule can start at another time than Studio foresees
 Home Assistant plans the next start of a fixed time when Studio begins to listen, and does not look at
 the time zone again. What comes later today is told in the new one at once. Until Home Assistant is
-restarted or the triggers of the rule are changed, the next start can differ from it.
+restarted or the triggers of the rule are changed, the next start can differ from it. The same is so
+if the clock of the computer is put back: a rule that started today already is foreseen again, but
+Home Assistant starts it tomorrow.
 Planned: before 15.8c
 Since: 15.8a
