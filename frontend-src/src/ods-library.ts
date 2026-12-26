@@ -178,6 +178,7 @@ export class OdsLibrary extends LitElement {
         border: 1px solid var(--warning-color, #ffa600);
         border-radius: 7px;
         font-size: 11px;
+        overflow-wrap: anywhere;
       }
       .widget-errors summary {
         cursor: pointer;

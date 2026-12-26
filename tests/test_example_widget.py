@@ -80,16 +80,25 @@ async def test_the_example_integration_shows_its_number(
             {"entity_id": number, "value": visitors},
             blocking=True,
         )
-    item = widget_item("hello-inklet-visitors", sources={"visitors": [{"id": number}]})
+    # A dashboard from another home can name an entity that is not of this integration.
+    hass.states.async_set("number.guests", "3")
+    items = [
+        widget_item(
+            "hello-inklet-visitors",
+            sources={"visitors": [{"id": entity}]},
+            item_id=entity.replace(".", "-"),
+        )
+        for entity in (number, "number.guests")
+    ]
 
-    validated = validate_dashboard(dashboard([item]), studio.widgets)
+    validated = validate_dashboard(dashboard(items), studio.widgets)
     compiled = await async_compile_dashboard(hass, validated, studio.widgets)
 
     others.forget()
     assert studio.widgets.errors == []
     assert studio.widgets.integrations == {"hello_inklet_visitors": "Hello Inklet"}
     texts = [entry["value"] for entry in compiled.elements if entry["type"] == "text"]
-    assert texts == ["Visitors", "7", "Record: 12"]
+    assert texts == ["Visitors", "7", "Record since start: 12", "No number yet"]
     assert compiled.warnings == []
     # A new number draws the display again.
     assert number in compiled.dependencies.entities

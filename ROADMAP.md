@@ -2761,7 +2761,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
   - [x] **20.4a** The hook for integrations: their packages come, go and win an ID by fixed rules, and
-    one that is broken harms nobody.
+    one that does not load is reported and skipped.
   - [x] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
     authors.
   - [ ] **20.4c** Before a release: a mistake in one Inklet cannot stop the others. A migration that

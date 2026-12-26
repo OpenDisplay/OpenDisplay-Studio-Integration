@@ -3,4 +3,4 @@ palette: bw
 sizes:
   - { name: quadrant, width: 400, height: 240 }
   - { name: default, width: 200, height: 120 }
-  - { name: small, width: 120, height: 80 }
+  - { name: small, width: 160, height: 80 }

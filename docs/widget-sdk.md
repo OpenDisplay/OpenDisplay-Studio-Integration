@@ -470,12 +470,20 @@ followed, also to a file elsewhere.
 ### Ship Inklets with your integration
 
 If you write an integration for Home Assistant, it can bring its own Inklets. Whoever installs it has
-them in the Library at once, without a ZIP file and without a question, and gets their updates with
+them in the Library as soon as it is set up, without a ZIP file and without a question, and gets their updates with
 the integration. The settings say "From" and the name of your integration on their cards.
 
 [`examples/custom_components/hello_inklet/`](../examples/custom_components/hello_inklet) is a complete
-integration that does this. To try it, copy the folder to `/config/custom_components/`, restart Home
-Assistant, add **Hello Inklet** under **Devices & services** and look for **Visitors** in the Library.
+integration that does this. To try it:
+
+1. Copy the folder to `/config/custom_components/` and restart Home Assistant.
+2. Add **Hello Inklet** under **Devices & services**. It has one number, **Visitors**.
+3. Open a dashboard in Studio, add **Visitors** from the Library and pick that number for it.
+4. Change the number in Home Assistant. The Inklet shows the new one, and below it the highest since the
+   integration started. The example does not store this record, so it begins again after a restart or a
+   reload of the integration.
+
+To do the same in your integration:
 
 1. **Put your packages into one folder** of your integration, with one folder for each Inklet. The
    format is the same as for any other package:
@@ -504,19 +512,31 @@ Assistant, add **Hello Inklet** under **Devices & services** and look for **Visi
 
 3. **Begin each `id` with your domain**, such as `hello-inklet-visitors`. If two Inklets have the same
    ID, those of Studio win, then those that the user added, then the integrations by the alphabet of
-   their domains. The other one is listed under **Packages that did not load**.
+   their domains. The other one is listed under **Packages that did not load**. So if you tried your
+   Inklet in `/config/opendisplay_studio/widgets/` before, remove that copy in the settings of Studio.
+   Otherwise the card says "Yours", and the Inklet of your integration is not used.
 
 4. **Read your data in `provider.py`.** An entity of yours needs no provider: use
    [`entity_state`](#read-an-attribute-of-an-entity) and a selector with
    `filter: { integration: hello_inklet }`, so that the user sees only your entities. Write a provider
-   for what only your integration knows:
+   for what only your integration knows. The picked entity leads to its entry:
 
    ```python
-   entries = hass.config_entries.async_loaded_entries("hello_inklet")
-   if not entries:
+   from homeassistant.helpers import entity_registry as er
+
+   entity = er.async_get(hass).async_get(source_id)
+   loaded = hass.config_entries.async_loaded_entries("hello_inklet")
+   entry_id = entity.config_entry_id if entity else None
+   entry = next((one for one in loaded if one.entry_id == entry_id), None)
+   if entry is None:
        return self.placeholder(source_id)
-   most = entries[0].runtime_data.most
+   most = entry.runtime_data.most
    ```
+
+   This works with several entries, and it refuses an entity of another integration, which a dashboard
+   from another home can name. Do not take `loaded[0]` instead: that is only right with
+   `single_config_entry` in `manifest.json`. With two solar plants it would show the data of the first
+   one beside an entity of the second.
 
    Studio draws again when an entity in `entities_read` changes, which is the picked one unless you say
    otherwise. So change your own data first and write the state of the entity after it.
@@ -536,8 +556,9 @@ something from it, import it inside `async_fetch`, with the full name:
 
 **What to expect:**
 
-- **After changing a file, restart Home Assistant.** **Reload widgets** loads again only what failed.
-  For quick work on the picture use the [preview](#5-preview-it-with-simulated-states).
+- **After changing a file, restart Home Assistant.** **Reload widgets** loads again only packages that
+  failed. If `opendisplay_studio.py` itself cannot be imported or lacks the function, that needs a
+  restart too, and the message says so. For quick work on the picture use the [preview](#5-preview-it-with-simulated-states).
 - **At a start your Inklets come after your integration is set up.** Until then a dashboard shows a
   placeholder. Displays that Studio keeps up to date wait two minutes, so they do not get that picture.
 - **They go when the user disables or removes your integration.** Dashboards keep the settings and

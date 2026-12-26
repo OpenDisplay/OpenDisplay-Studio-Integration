@@ -10,7 +10,7 @@ author: OpenDisplay Studio
 
 layout:
   defaultSize: { width: 200, height: 120 }
-  minSize: { width: 120, height: 80 }
+  minSize: { width: 160, height: 80 }
 
 provider: provider.py
 

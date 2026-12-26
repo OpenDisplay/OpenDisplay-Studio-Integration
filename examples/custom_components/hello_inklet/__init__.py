@@ -13,7 +13,11 @@ PLATFORMS = [Platform.NUMBER]
 
 @dataclass
 class Counter:
-    """What only this integration knows, and its Inklet shows."""
+    """
+    What only this integration knows, and its Inklet shows.
+
+    It is not stored: the record begins again after a restart or a reload.
+    """
 
     most: int = 0
 

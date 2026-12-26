@@ -12367,9 +12367,9 @@ var Pg = "\0", Fg = (e, t) => {
 	return r === void 0 ? P`
       ${n}
     ` : P`${n}<bdi>${t}</bdi>${r}`;
-}, Ig = (e) => e.origin === "user", Lg = ({ origin: e, originName: t }) => {
-	let { builtin: n, custom: r, fromIntegration: i } = A.settings.widgets;
-	return t === void 0 ? Fg(() => e === "user" ? r : n, "") : Fg(i, t);
+}, Ig = ({ origin: e, originName: t }) => e === "user" && t === void 0, Lg = (e) => {
+	let { origin: t, originName: n } = e, { builtin: r, custom: i, fromIntegration: a } = A.settings.widgets;
+	return Ig(e) ? i : t === "builtin" && n === void 0 ? r : Fg(a, n ?? t);
 }, Rg = (e) => e.replaceAll("-", "_"), zg = (e) => `/config/opendisplay_studio/widgets/${e}`, Bg = (e) => typeof e == "string" && e !== "" ? e : void 0, L = (e) => {
 	if (typeof e == "object" && e && "code" in e) return Bg(e.code);
 }, Vg = (e) => {
@@ -35997,6 +35997,7 @@ var qF = (e, t) => {
         border: 1px solid var(--warning-color, #ffa600);
         border-radius: 7px;
         font-size: 11px;
+        overflow-wrap: anywhere;
       }
       .widget-errors summary {
         cursor: pointer;

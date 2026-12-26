@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.number import RestoreNumber
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import HelloConfigEntry
@@ -21,7 +22,9 @@ async def async_setup_entry(
 class Visitors(RestoreNumber):
     """How many people are here now."""
 
-    _attr_name = "Hello Inklet visitors"
+    # The name is in `translations`. Home Assistant puts that of the device before it.
+    _attr_has_entity_name = True
+    _attr_translation_key = "visitors"
     _attr_icon = "mdi:account-group"
     _attr_native_min_value = 0
     _attr_native_max_value = 999
@@ -30,6 +33,11 @@ class Visitors(RestoreNumber):
     def __init__(self, entry: HelloConfigEntry) -> None:
         """Begin with nobody."""
         self._attr_unique_id = entry.entry_id
+        self._attr_device_info = DeviceInfo(
+            identifiers={("hello_inklet", entry.entry_id)},
+            name="Hello Inklet",
+            entry_type=DeviceEntryType.SERVICE,
+        )
         self._counter = entry.runtime_data
         self._attr_native_value = 0
 

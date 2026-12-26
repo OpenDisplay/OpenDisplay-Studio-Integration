@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   callCount,
   expectFocusStaysIn,
@@ -39,6 +39,10 @@ const focusedText = (page: Page) =>
     }
     return focused?.textContent?.trim();
   });
+
+/** Whether a text is wider than its place, so that it is cut off or has to be scrolled. */
+const isCutOff = (place: Locator) =>
+  place.evaluate((element) => element.scrollWidth > element.clientWidth);
 
 const copyByHand = async (page: Page, upload = washing()) => {
   await page.evaluate((one) => window.__ODS_E2E__.copyPackage(one), upload);
@@ -377,12 +381,19 @@ test("the packages of an integration have its name and no bin", async ({
   const hello = card(page, "hello-world");
   await expect(hello).toContainText("Yours");
   await expect(hello.getByRole("button", { name: /^Remove/ })).toBeVisible();
+  await page.evaluate(() => window.__ODS_E2E__.installPackage("long-names"));
+  await page.getByRole("button", { name: "Reload widgets" }).click();
+  await expect(solar).toContainText("From Solarstrom");
 
   await page.getByRole("button", { name: "Back to dashboards" }).click();
   await openDashboard(page, "Kitchen display");
   await expect(libraryItem(page, "Hello world")).toContainText("user");
   await expect(libraryItem(page, "Solar today")).toBeVisible();
   await expect(libraryItem(page, "Solar today")).not.toContainText("user");
+  const errors = page.locator("ods-library .widget-errors");
+  await errors.locator("summary").click();
+  await expect(errors.getByRole("listitem")).toContainText("From Solarstrom");
+  expect(await isCutOff(errors)).toBe(false);
 });
 
 test("a package that is installed and did not load is no failure", async ({
@@ -508,7 +519,12 @@ test("long names and many dashboards fit a phone", async ({ page }) => {
     window.__ODS_E2E__.installPackage("long-names");
   });
   await page.getByRole("button", { name: "Reload widgets" }).click();
-  await expect(card(page, "acme-solar-today")).toContainText("From Solarstrom");
+  for (const entry of ["acme-solar-today", "acme_solar_roof"]) {
+    const origin = page
+      .locator(`li[data-widget="${entry}"], li[data-folder="${entry}"]`)
+      .locator(".chip", { hasText: "From Solarstrom" });
+    expect(await isCutOff(origin)).toBe(false);
+  }
   const long = washing({
     name: "Waschmaschinenrestlaufzeitanzeige".repeat(3),
     author: "Donaudampfschifffahrtsgesellschaft".repeat(3),

@@ -6,5 +6,12 @@
         "description": "Adds a number of visitors, and an Inklet that shows it on a display."
       }
     }
+  },
+  "entity": {
+    "number": {
+      "visitors": {
+        "name": "Visitors"
+      }
+    }
   }
 }

@@ -1581,7 +1581,8 @@ The details are in `translation_placeholders` of the error. The message is Engli
   that stopped loading. It takes them from the answer.
 - Remove is on each package of the user, also on one that did not load, and never on a built-in.
 - Each card, also that of a package that did not load, says where it comes from: "Built in", "Yours" or
-  "From" and the name of the integration.
+  "From" and the name of the integration. An origin that the panel does not know is shown as "From" and
+  its key, without Remove. An `origin` of `user` with an `originName` is an integration with that domain.
 
 ### What the panel receives and shows
 

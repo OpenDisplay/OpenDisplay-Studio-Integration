@@ -53,8 +53,8 @@ LIBRARY: Final = "odl-layout"
 NEW_VERSION: Final = "999.0.0"
 DOMAIN: Final = "opendisplay_studio"
 EXAMPLE: Final = "hello_inklet"
-# Its Inklet draws this only while it can read the entity of the integration.
-EXAMPLE_TEXT: Final = "Visitors"
+# Its Inklet draws these only while it can read the entity of the integration.
+EXAMPLE_TEXTS: Final = frozenset({"Visitors", "0"})
 START: Final = Path(__file__).with_name("home_assistant_start.py")
 SYSTEM_PATH: Final = "/usr/bin:/bin"
 RUST_PROGRAMS: Final = ("cargo", "rustc", "rustup", "rustup-init")
@@ -277,7 +277,7 @@ def working_start_problems(state: dict[str, Any], installed: str) -> list[str]:
         f"Studio is {state['studio']}": state["studio"] == ["loaded"],
         "the stored dashboard is not drawn": state["picture size"] > 0,
         "the Inklet of the example integration is not drawn": (
-            EXAMPLE_TEXT in state["texts"]
+            EXAMPLE_TEXTS.issubset(state["texts"])
         ),
         f"the native engine does not load: {state['native engine']}": (
             state["native engine"] == "loaded"

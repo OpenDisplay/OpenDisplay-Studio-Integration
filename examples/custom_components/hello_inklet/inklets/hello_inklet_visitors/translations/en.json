@@ -4,6 +4,6 @@
   "categories.Examples": "Examples",
   "sources.visitors": "Number of visitors",
   "runtime.title": "Visitors",
-  "runtime.most": "Record: {count}",
+  "runtime.most": "Record since start: {count}",
   "runtime.no_number": "No number yet"
 }

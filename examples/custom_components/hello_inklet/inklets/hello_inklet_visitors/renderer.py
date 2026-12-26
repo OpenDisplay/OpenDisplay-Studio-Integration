@@ -1,4 +1,4 @@
-"""The number of visitors in large digits, with the record below it."""
+"""The number of visitors in large digits, with the record since the start below it."""
 
 from __future__ import annotations
 
