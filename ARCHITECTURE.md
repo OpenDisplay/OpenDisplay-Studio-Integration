@@ -309,15 +309,23 @@ Instead of it `show.move` is `next` or `previous`. Such a rule has no end, so `f
 - `Schedule.as_dict` leaves the rules out. A change of a schedule that cannot be used starts from
   the defaults, but keeps the rules beside it.
 
-Two commands, both for administrators only:
+Three commands, all for administrators only:
 
 - `opendisplay_studio/set_display_rule` takes `device_id` and `rule`. Without an `id` it is a new
   one and gets an ID, else it takes the place of the rule with that ID. The answer is
-  `{rule: {...}}`. A dashboard and triggers that stay the same are not checked again, so a rule can
+  `{rule: {...}}`. The panel also sends `based_on`, the rule that the edit started from. The store
+  compares it while it holds its lock. If another rule is stored by now, the error is
+  `rule_changed`, unless that is the sent one already. `based_on: null` stores a new rule under the
+  ID that it brings. So a save without an answer can be sent again and never makes a second rule. A dashboard and triggers that stay the same are not checked again, so a rule can
   be turned off when its dashboard is a Draft or an integration is gone. The errors are
   `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`, `dashboard_draft`,
   `dashboard_broken`, `no_normal_dashboard`, `invalid_rule`, `invalid_trigger` (with the words of
-  Home Assistant), `rule_unknown`, `too_many_rules` and `save_unconfirmed`.
+  Home Assistant), `rule_unknown`, `rule_changed`, `too_many_rules` and
+  `save_unconfirmed`.
+- `opendisplay_studio/turn_display_rule` takes `device_id`, `rule_id` and `enabled`, and changes
+  nothing else of the stored rule. The 16 KB that a rule may have are measured without `enabled`, so
+  each one can be turned off. The errors are `display_unknown`, `rule_unknown`, `invalid_rule` (it is
+  damaged) and `save_unconfirmed`.
 - `opendisplay_studio/delete_display_rule` takes `device_id` and `rule_id`. The errors are
   `display_unknown`, `rule_unknown` and `save_unconfirmed`.
 

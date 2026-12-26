@@ -188,17 +188,6 @@ Send the dashboard again for a picture with current data.
 Accepted: All displays share 16 MiB of memory for pictures. The log is stored separately.
 Since: 15.16a
 
-## Switching a rule on or off can undo another edit
-Two people changing the same rule at once can overwrite each other. Refresh before switching.
-Planned: 15.2d
-Since: 15.2c
-
-## You may be unable to switch off a rule at the size limit
-At exactly 16 KiB, changing `true` to `false` can put the rule one byte over the limit.
-Pause updates on the display if you need to stop automatic sends.
-Planned: 15.2d
-Since: 15.2c
-
 ## Focus can move off screen after deleting a rule
 On a small screen the heading may be above the visible rules. Scroll up to find it.
 Accepted: Studio focuses the heading without scrolling the page.
@@ -324,12 +313,6 @@ Since: 15.2d1
 ## What was typed for a rule that somebody else deleted cannot be saved
 The page keeps the input and says that the rule is gone, but offers no way to store it.
 Planned: 15.2d2 saves it as a new rule.
-Since: 15.2d1
-
-## Two people who save the same rule at the same moment can undo each other
-A save carries the whole rule as the page knew it. What somebody else stored while it was on its way
-is replaced without a word, also by a switch in the list.
-Planned: 15.2d2, where the backend checks what the edit started from and gets a command for the switch.
 Since: 15.2d1
 
 ## Reloading or the sidebar of Home Assistant loses an edited rule without asking

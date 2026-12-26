@@ -38,13 +38,17 @@ const slowHass = () => {
   return { hass: { callWS } as unknown as HomeAssistant, callWS, answers };
 };
 const turn = (one: DisplayRule, enabled: boolean) =>
-  ({ type: "store", rule: { ...one, enabled } }) as const;
+  ({ type: "turn", id: one.id, name: one.name, enabled }) as const;
 const enabledIn = (display: ScheduledDisplay) =>
   display.rules.map((one) => "enabled" in one && one.enabled);
 
 it("sends each command with what it needs", () => {
   const saves = new RuleSaves(vi.fn());
   const { hass, callWS } = slowHass();
+  const [before, edited] = [rule("a"), rule("a", { name: "Edited" })];
+  const store = { type: "store", rule: edited, basedOn: before } as const;
+  void saves.send(hass, "hall", store);
+  void saves.send(hass, "hall", { ...store, basedOn: null });
   void saves.send(hass, "hall", turn(rule("a"), false));
   void saves.send(hass, "hall", { type: "delete", id: "a", name: "Rule a" });
   void saves.send(hass, "hall", { type: "end" });
@@ -54,7 +58,24 @@ it("sends each command with what it needs", () => {
       {
         type: "opendisplay_studio/set_display_rule",
         device_id: "hall",
-        rule: rule("a", { enabled: false }),
+        rule: edited,
+        based_on: before,
+      },
+    ],
+    [
+      {
+        type: "opendisplay_studio/set_display_rule",
+        device_id: "hall",
+        rule: edited,
+        based_on: null,
+      },
+    ],
+    [
+      {
+        type: "opendisplay_studio/turn_display_rule",
+        device_id: "hall",
+        rule_id: "a",
+        enabled: false,
       },
     ],
     [
@@ -149,6 +170,21 @@ it("still says that a rule was deleted once it is gone, until that is forgotten"
   expect(saves.of("hall").failures).toEqual([text]);
   saves.forgetFailure("hall");
   expect(saves.of("hall").failures).toEqual([]);
+});
+
+it("still says that a rule was changed elsewhere when the news of that come", async () => {
+  const saves = new RuleSaves(vi.fn());
+  const { hass, answers } = slowHass();
+  const before = rule("a");
+  saves.noteDisplays([hall([before])]);
+  const edited = rule("a", { name: "Edited" });
+  const change = { type: "store", rule: edited, basedOn: before } as const;
+  const send = saves.send(hass, "hall", change);
+  answers[0].refuse({ code: "rule_changed" });
+  await send;
+  saves.noteDisplays([hall([rule("a", { forMinutes: 5 })])]);
+
+  expect(saves.ofRule("hall", "a").code).toBe("rule_changed");
 });
 
 it("forgets another failure once the rule is another or gone", async () => {

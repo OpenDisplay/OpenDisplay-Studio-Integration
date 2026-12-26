@@ -534,6 +534,8 @@ export const strings = {
         invalid_rule: "Studio cannot store this rule. Nothing changed.",
         invalid_trigger:
           "Home Assistant does not accept what starts this rule. Nothing changed.",
+        rule_changed:
+          "This rule was changed meanwhile, so nothing was saved. Edit it again.",
         rule_unknown: "This rule was already deleted.",
         too_many_rules:
           "A display can have at most 20 rules. Delete one of them first.",
@@ -550,6 +552,8 @@ export const strings = {
         stays: "When this rule starts and ends stays as it is.",
         changed:
           "This rule was changed meanwhile. If you save, what you chose here counts.",
+        changedMeanwhile:
+          "This rule was changed meanwhile, so nothing was saved yet. What you chose here is still there. Look at the rule and save again: then it counts.",
         deleted:
           "This rule was deleted meanwhile, so what you changed here cannot be saved.",
         noAnswer:

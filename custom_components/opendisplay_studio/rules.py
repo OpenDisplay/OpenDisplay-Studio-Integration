@@ -124,7 +124,9 @@ def parse_rule(name: str, value: object) -> Rule:
     if not isinstance(value, dict):
         fail(f"{name} must be an object")
     check_nesting(value, name)
-    if len(_json(value)) > MAX_RULE_BYTES:
+    # So a rule of the largest size can still be turned off.
+    measured = {key: value[key] for key in value if key != "enabled"}
+    if len(_json(measured)) > MAX_RULE_BYTES:
         fail(f"{name} must be at most {MAX_RULE_BYTES // 1024} KB")
     _check_keys(value, KEYS, name)
     for_minutes = value.get("forMinutes")

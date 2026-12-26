@@ -13,6 +13,7 @@ import {
   isSameRule,
   isUsable,
   ruleSentence,
+  storableRule,
 } from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import { focusWhenDrawn, inputValue, nameFrom } from "./dom";
@@ -186,7 +187,10 @@ export class OdsRulePage extends LitElement {
   private store(): void {
     if (!this.canSave || this.isSaving) return;
     this.sent = this.edited;
-    emit(this, "rule-change", { change: { type: "store", rule: this.sent } });
+    const basedOn = storableRule(this.told);
+    emit(this, "rule-change", {
+      change: { type: "store", rule: this.sent, basedOn },
+    });
   }
 
   /** Why the dashboard that is chosen now was refused. */
@@ -199,8 +203,9 @@ export class OdsRulePage extends LitElement {
   private get otherFailure(): string {
     const { sent, save } = this;
     if (!sent || !save.failure || isAboutDashboard(save.code)) return "";
-    const isUnanswered = save.code === undefined;
-    return isUnanswered ? strings.displays.rules.page.noAnswer : save.failure;
+    const { noAnswer, changedMeanwhile } = strings.displays.rules.page;
+    if (save.code === undefined) return noAnswer;
+    return save.code === "rule_changed" ? changedMeanwhile : save.failure;
   }
 
   private renderAlert(
@@ -320,7 +325,8 @@ export class OdsRulePage extends LitElement {
   private renderNews(): TemplateResult | typeof nothing {
     const { changed, deleted } = strings.displays.rules.page;
     if (this.isDeleted) return this.renderAlert("warning", deleted);
-    const isReplacing = replacesChange(this.told, this.draft);
+    const isRefused = this.save.code === "rule_changed";
+    const isReplacing = !isRefused && replacesChange(this.told, this.draft);
     return this.renderAlert("warning", isReplacing ? changed : "");
   }
 

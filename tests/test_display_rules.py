@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from homeassistant.helpers.storage import Store
 from custom_components.opendisplay_studio import rule_triggers
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.rule_changes import async_set_rule
+from custom_components.opendisplay_studio.rules import MAX_RULE_BYTES
 from custom_components.opendisplay_studio.schedule_store import (
     SCHEDULES_KEY,
     ScheduleStore,
@@ -40,6 +42,7 @@ call = paced.call
 panel = commands.panel
 
 SET = "set_display_rule"
+TURN = "turn_display_rule"
 DELETE = "delete_display_rule"
 SCHEDULE = "set_display_schedule"
 VALIDATE = (
@@ -176,6 +179,59 @@ class TestAChange:
         schedule = home.studio.schedules.get(home.hall)
         assert schedule is not None
         assert schedule.rules == tuple(rules)
+
+    async def test_a_save_that_began_from_an_older_rule(
+        self, home: Home, call: Call, panel: Panel
+    ) -> None:
+        """Two people edit the same rule. The second one has to see the first change."""
+        await panel.subscribe()
+        rule = (await call(SET, device_id=home.hall, rule=LAUNDRY))["result"]["rule"]
+        one = {**rule, "forMinutes": 20}
+        other = {**rule, "name": "Washer"}
+
+        async def save(value: dict[str, Any], based_on: dict[str, Any] | None) -> Any:
+            return await call(SET, device_id=home.hall, rule=value, based_on=based_on)
+
+        assert (await save(one, rule))["success"]
+        # Without an answer the panel sends it again.
+        assert (await save(one, rule))["success"]
+        assert (await save(other, rule))["error"]["code"] == "rule_changed"
+        assert await told(home, panel) == [one]
+        assert (await save({**one, "name": "Washer"}, one))["success"]
+
+    async def test_a_new_one_with_an_id_is_never_there_twice(
+        self, home: Home, call: Call, panel: Panel
+    ) -> None:
+        await panel.subscribe()
+        rule = {**LAUNDRY, "id": "deleted-before"}
+        for _ in range(2):
+            answer = await call(SET, device_id=home.hall, rule=rule, based_on=None)
+            assert answer["result"] == {"rule": rule}
+        other = {**rule, "name": "Washer"}
+        answer = await call(SET, device_id=home.hall, rule=other, based_on=None)
+
+        assert answer["error"]["code"] == "rule_changed"
+        assert await told(home, panel) == [rule]
+
+    async def test_a_switch_changes_nothing_else(
+        self, home: Home, call: Call, panel: Panel
+    ) -> None:
+        """Also for a rule of exactly 16 KB, though `false` is longer than `true`."""
+        await panel.subscribe()
+        rule = {**LAUNDRY, "id": "large", "triggers": [{**WASHER, "alias": ""}]}
+        length = len(json.dumps(rule, ensure_ascii=False).encode())
+        rule["triggers"][0]["alias"] = "x" * (MAX_RULE_BYTES - length)
+        answer = await call(SET, device_id=home.hall, rule=rule, based_on=None)
+        assert answer["success"]
+
+        for enabled in (False, True):
+            answer = await call(
+                TURN, device_id=home.hall, rule_id="large", enabled=enabled
+            )
+            assert (answer["success"], answer["result"]) == (True, None)
+            assert await told(home, panel) == [{**rule, "enabled": enabled}]
+        answer = await call(TURN, device_id=home.hall, rule_id="gone", enabled=True)
+        assert answer["error"]["code"] == "rule_unknown"
 
     async def test_nothing_happens_when_it_fires(
         self, hass: HomeAssistant, home: Home, call: Call
@@ -354,7 +410,12 @@ class TestAChange:
 
 @pytest.mark.usefixtures("home")
 @pytest.mark.parametrize(
-    ("command", "fields"), [(SET, {"rule": LAUNDRY}), (DELETE, {"rule_id": "9c1e"})]
+    ("command", "fields"),
+    [
+        (SET, {"rule": LAUNDRY}),
+        (TURN, {"rule_id": "9c1e", "enabled": False}),
+        (DELETE, {"rule_id": "9c1e"}),
+    ],
 )
 async def test_only_for_administrators(
     hass_ws_client: Callable[..., Coroutine[Any, Any, Any]],
@@ -422,6 +483,9 @@ class TestTheFile:
         rules = displays(hass_storage)[home.hall]["rules"]
         assert (rules[0], rules[2]) == self.DAMAGED
         assert [rules[1]["name"], rules[3]["name"]] == ["Washer", "Laundry"]
+        turned = {"rule_id": first["id"], "enabled": False}
+        answer = await call(TURN, device_id=home.hall, **turned)
+        assert answer["error"]["code"] == "invalid_rule"
         # Only the user can take it out.
         await call(DELETE, device_id=home.hall, rule_id=first["id"])
         rules = displays(hass_storage)[home.hall]["rules"]

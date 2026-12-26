@@ -1,5 +1,6 @@
 import { refusal } from "./dev-refusal";
 import { roomProblem } from "./display-margins";
+import { isSameRule, isUsable } from "./display-rules";
 import type {
   Dashboard,
   DisplayDevice,
@@ -10,6 +11,7 @@ import type {
   Margins,
   Pause,
   ScheduledDisplay,
+  StoredRule,
   UsualDashboard,
 } from "./types";
 
@@ -138,13 +140,34 @@ export class MockDisplays {
     return { pause };
   }
 
-  /** Stores a rule in place of the one with its ID. */
+  /** Stores a rule in place of the one with its ID, unless that is another one by now. */
   public setRule(message: Record<string, unknown>): { rule: DisplayRule } {
-    const { rule } = message as { rule: DisplayRule };
+    const { rule, based_on: basedOn } = message as {
+      rule: DisplayRule;
+      based_on: DisplayRule | null;
+    };
     const unknown = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
     if (unknown) throw refusal("invalid_rule", `${unknown} is not a setting`);
-    this.replaceRule(message, rule.id, [rule]);
+    const { deviceId, rules } = this.named(message);
+    const known = rules.filter(isUsable).find(({ id }) => id === rule.id);
+    const isExpected = [basedOn, rule].some(
+      (one) => known && one && isSameRule(known, one)
+    );
+    if (known && !isExpected) throw refusal("rule_changed", "Another rule");
+    if (!known && !basedOn) this.change(deviceId, { rules: [...rules, rule] });
+    else this.replaceRule(message, rule.id, [rule]);
     return { rule };
+  }
+
+  public turnRule(message: Record<string, unknown>): null {
+    const { rule_id: id, enabled } = message as {
+      rule_id: string;
+      enabled: boolean;
+    };
+    const { rules } = this.named(message);
+    const known = rules.filter(isUsable).find((rule) => rule.id === id);
+    this.replaceRule(message, id, known ? [{ ...known, enabled }] : []);
+    return null;
   }
 
   public deleteRule(message: Record<string, unknown>): null {
@@ -161,7 +184,7 @@ export class MockDisplays {
   private replaceRule(
     message: Record<string, unknown>,
     ruleId: string,
-    replacement: DisplayRule[]
+    replacement: StoredRule[]
   ): void {
     const { deviceId, rules } = this.named(message);
     const place = rules.findIndex(({ id }) => id === ruleId);

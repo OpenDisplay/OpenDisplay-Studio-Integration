@@ -520,6 +520,8 @@ export const german: StringsOverride = {
           "Studio kann diese Regel nicht speichern. Es wurde nichts geändert.",
         invalid_trigger:
           "Home Assistant akzeptiert nicht, was diese Regel startet. Es wurde nichts geändert.",
+        rule_changed:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Bearbeite sie noch einmal.",
         rule_unknown: "Diese Regel wurde schon gelöscht.",
         too_many_rules:
           "Ein Display kann höchstens 20 Regeln haben. Lösche zuerst eine davon.",
@@ -534,6 +536,8 @@ export const german: StringsOverride = {
         stays: "Wann diese Regel beginnt und endet, bleibt, wie es ist.",
         changed:
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
+        changedMeanwhile:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
         deleted:
           "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
         noAnswer:
