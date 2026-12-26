@@ -1291,6 +1291,14 @@ serves it on `127.0.0.1:4173` for four Playwright workers. Each worker runs a se
 headless Chromium process with its own clipboard. For manual testing with live updates,
 use `npm run dev:e2e` and stop it before running the browser tests.
 
+Only GitHub measures the test coverage every time. To see locally which lines the tests of a
+file reach, add two options, here for the schedules:
+
+```bash
+python -m pytest tests/test_schedules.py \
+  --cov=custom_components.opendisplay_studio --cov-report=term-missing
+```
+
 After adding, renaming or removing a Python file of the integration, also of an Inklet, run
 `python -m scripts.shipped_files`. The problem report names only the files on that list.
 

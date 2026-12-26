@@ -20,6 +20,10 @@ from scripts.integration.skipped_tests import main as refuse_skipped_tests
 RUST_VERSION = wheels._rust_version
 
 WORKFLOWS = Path(__file__).parents[1] / ".github/workflows"
+COVERAGE = [
+    "--cov=custom_components.opendisplay_studio",
+    "--cov-report=term-missing",
+]
 CONSTRAINTS = """\
 # Packages that Home Assistant ships
 habluetooth==7.2.1
@@ -428,6 +432,12 @@ def test_validate_shares_frontend_dependencies() -> None:
     assert any(step.get("run") == command for step in browser["steps"])
 
 
+def test_a_release_measures_the_coverage_too() -> None:
+    steps = _workflow("validate.yml")["jobs"]["quality"]["steps"]
+
+    assert steps[_position(steps, "pytest --")]["run"].split() == ["pytest", *COVERAGE]
+
+
 def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> None:
     assert Path(hass.config.path()).is_relative_to(tmp_path)
 
@@ -456,6 +466,7 @@ def test_one_job_has_all_checks_and_runs_the_suite_in_parallel() -> None:
         "worksteal",
         "--basetemp=build/pytest",
         f"--junitxml={report}",
+        *COVERAGE,
     ]
     guard = steps[_position(steps, "scripts.integration.skipped_tests")]
     assert report in guard["run"]

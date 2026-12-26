@@ -140,6 +140,7 @@ jobs:
         run: >-
           python -m pytest -n 4 --dist worksteal
           --basetemp=build/pytest --junitxml=build/results/pytest.xml
+          --cov=custom_components.opendisplay_studio --cov-report=term-missing
       - name: Refuse skipped tests
         if: ${{ !cancelled() && steps.test.outcome == 'success' }}
         run: python -m scripts.integration.skipped_tests build/results/pytest.xml
