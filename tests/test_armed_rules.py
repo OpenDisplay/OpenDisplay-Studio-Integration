@@ -27,6 +27,7 @@ from custom_components.opendisplay_studio import (
     rule_limit,
     rule_triggers,
 )
+from custom_components.opendisplay_studio.coming_today import ComingToday
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.rule_checks import RuleChecks
 from custom_components.opendisplay_studio.rule_triggers import CAN_ARM_BEFORE_THE_START
@@ -485,8 +486,20 @@ class TestTooOften:
         heard: list[str] = []
         wall.studio.running_rules.limit.async_listen(heard.append)
         wall.hass.states.async_set(button_of("L"), "unknown")
+        # They come while it is ignored, and right after that.
+        more = at_time(45, 80)
+        await wall.change("L", triggers=[*rules.triggers_of("L"), *more])
+        coming = ComingToday(wall.hass, lambda: None)
+
+        def starts() -> list[str]:
+            items = coming.describe(wall.hall)["coming"]["items"]
+            return [item["at"] for item in items if item["cause"] == "rule"]
+
         for minute in range(20, 78, 2):
             await wall.until(minute)
+            # Nothing was ignored yet after the start at 42, but the next one will be.
+            is_free = [45] if minute <= 42 else []
+            assert starts() == [at(one).isoformat() for one in [*is_free, 80]]
             [rule] = await told(wall)
             assert ("problem" in rule) == (minute > 44)
             await wall.fire("L")
@@ -1037,14 +1050,49 @@ class TestATriggerDoesNotWork:
     ) -> None:
         await wall.show_normal()
         await panel.subscribe()
-        await wall.add("L", 10, triggers=[BROKEN])
+        await wall.add("L", 10, triggers=[BROKEN, *at_time(30)])
         [hall] = await panel.newest()
         assert hall["rules"][0]["problem"] == "invalid_trigger"
+        # Its other trigger works.
+        assert [line["at"] for line in hall["coming"]["items"]] == [
+            at(30).isoformat(),
+            at(40).isoformat(),
+        ]
 
         breaking.clear()
         await wall.change("L", for_minutes=11)
         [hall] = await panel.newest()
         assert "problem" not in hall["rules"][0]
+
+    async def test_the_panel_hears_when_a_time_is_known(
+        self, wall: Wall, panel: Panel, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Home Assistant takes longer to listen than the panel to hear of the rule."""
+        await wall.show_normal()
+        await panel.subscribe()
+        may_go_on = asyncio.Event()
+        listen = rule_triggers.async_initialize_triggers
+
+        async def wait(*args: Any, **more: Any) -> Any:
+            await may_go_on.wait()
+            return await listen(*args, **more)
+
+        monkeypatch.setattr(rule_triggers, "async_initialize_triggers", wait)
+        adding = wall.hass.async_create_task(wall.add("L", 10, triggers=at_time(30)))
+        await wall.home.settle_beside_uploads()
+        [hall] = await panel.newest()
+        assert (len(hall["rules"]), hall["coming"]) == (1, {"items": []})
+
+        may_go_on.set()
+        await adding
+        [hall] = await panel.newest()
+        first, _ = hall["coming"]["items"]
+        assert first == {
+            "at": at(30).isoformat(),
+            "dashboardId": wall.dashboards["L"]["id"],
+            "cause": "rule",
+            "ruleName": "L",
+        }
 
     async def test_it_is_tried_again_when_the_rule_is_saved(
         self, wall: Wall, breaking: list[Exception], caplog: pytest.LogCaptureFixture

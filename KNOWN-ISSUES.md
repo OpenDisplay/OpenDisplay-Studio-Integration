@@ -315,3 +315,16 @@ The full tests run on the newest version that the test plugin supports. Older su
 not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
+
+## Two rules at the same time of the day may start in another order than Studio foresees
+Home Assistant waits a random part of a second before each. Studio says that the one that is later in the
+list of rules wins. It can be the other one, and then a display shows that.
+Accepted: Give the rules times that differ by a minute.
+Since: 15.8a
+
+## After a change of the time zone rules still start once at the old time
+Home Assistant plans the next start of a fixed time when Studio begins to listen, and does not look at
+the time zone again. What comes later today is told in the new one at once. Until Home Assistant is
+restarted or the triggers of the rule are changed, the next start can differ from it.
+Planned: before 15.8c
+Since: 15.8a

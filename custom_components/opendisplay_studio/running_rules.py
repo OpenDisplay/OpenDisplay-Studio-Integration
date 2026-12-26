@@ -42,6 +42,7 @@ from .send_history import Cause
 from .send_rules import OTHERS
 from .stored_file import SparingSave
 from .what_runs import (
+    AGAIN_TIME,
     Running,
     Target,
     ends_at,
@@ -70,8 +71,6 @@ SAVE_DELAY: Final = timedelta(seconds=1)
 SAVE_INTERVAL: Final = timedelta(minutes=1)
 # Whose turn it is follows from an older file too, so that is not written at each turn.
 SAVE_TURNS_INTERVAL: Final = timedelta(minutes=15)
-# A rule whose dashboard is shown and that fires again so soon only lasts longer.
-AGAIN_TIME: Final = timedelta(hours=1)
 # A touch is told many times a second. Of those only the first one draws anew.
 PRESS_TIME: Final = timedelta(seconds=10)
 # A trigger can fire at the begin and at the end of a press, or a rule can have two for
@@ -289,7 +288,8 @@ class RunningRules:
         rule = schedule.rule(rule_id) if schedule else None
         return rule if isinstance(rule, Rule) and rule.is_enabled else None
 
-    def _still_running(self, owner: str) -> tuple[Running, ...]:
+    def still_running(self, owner: str) -> tuple[Running, ...]:
+        """Return what runs now, the newest last."""
         return self._not_over(owner, self._running.get(owner, ()))
 
     def _not_over(
@@ -312,7 +312,7 @@ class RunningRules:
 
         None if it has no normal dashboard and no rule runs.
         """
-        return self._target_of(device_id, self._still_running(device_id))
+        return self._target_of(device_id, self.still_running(device_id))
 
     def _target_of(self, device_id: str, running: tuple[Running, ...]) -> Target | None:
         return what_should_show(
@@ -327,7 +327,7 @@ class RunningRules:
     def may_return(self, device_id: str) -> set[str]:
         """Return the dashboards that a display can go back to when a rule ends."""
         normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        shown = self._dashboards_of(device_id, self._still_running(device_id))
+        shown = self._dashboards_of(device_id, self.still_running(device_id))
         return {*shown, normal_id} if normal_id else shown
 
     def decides_about(self, device_id: str) -> bool:
@@ -661,7 +661,7 @@ class RunningRules:
     @callback
     def end_what_is_over(self, owner: str) -> None:
         """Do the same if the time of a rule or a turn is over, and tell of it."""
-        is_over = self._still_running(owner) != self._running.get(owner, ())
+        is_over = self.still_running(owner) != self._running.get(owner, ())
         if (is_over or self.places.is_over(owner)) and self.look_again(owner):
             self._listeners.tell(owner)
 
@@ -1195,7 +1195,7 @@ class RunningRules:
         The normal one is among them only if a rule that just ended showed it.
         """
         normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        wanted = self._dashboards_of(device_id, self._still_running(device_id))
+        wanted = self._dashboards_of(device_id, self.still_running(device_id))
         if normal_id and normal_id not in self._dashboards_of(device_id, ended):
             wanted.add(normal_id)
         shown = self._showing(device_id).dashboards

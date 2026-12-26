@@ -61,7 +61,7 @@ class RuleLimit:
         changes = self._changes.setdefault(source, deque(maxlen=MOST_CHANGES))
         changes.append(dt_util.utcnow())
 
-    def _ends_at(self, source: Source) -> datetime | None:
+    def ends_at(self, source: Source) -> datetime | None:
         """Return until when a rule may change nothing, or None if it may."""
         now = dt_util.utcnow()
         changes = self._changes.get(source, ())
@@ -73,12 +73,12 @@ class RuleLimit:
 
     def is_reached(self, source: Source) -> bool:
         """Return whether a rule brought too many changes within an hour."""
-        return self._ends_at(source) is not None
+        return self.ends_at(source) is not None
 
     @callback
     def ignores(self, source: Source, name: str) -> bool:
         """Return whether a rule that fires now is ignored. `name` is for the log."""
-        until = self._ends_at(source)
+        until = self.ends_at(source)
         if until is None:
             return False
         self._log(source, name, until)

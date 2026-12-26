@@ -81,6 +81,12 @@ class Schedule:
             return frozenset([self.dashboard_id])
         return frozenset(entry.dashboard_id for entry in self.entries)
 
+    @property
+    def enabled_rules(self) -> tuple[Rule, ...]:
+        """The rules that can start, in the order in which they were made."""
+        rules = (rule for rule in self.rules if isinstance(rule, Rule))
+        return tuple(rule for rule in rules if rule.is_enabled)
+
     def rule(self, rule_id: str) -> Rule | DamagedRule | None:
         """Return a rule by its ID."""
         return next((rule for rule in self.rules if rule.id == rule_id), None)
