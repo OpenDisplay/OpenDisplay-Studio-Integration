@@ -1433,6 +1433,10 @@ display there is only the time.
 display that sleeps gets it a little later, when it wakes up. It is not a clock, and tells how old
 everything on the display is.
 
+A new time or another signal alone does not update the display. The strip changes with the next
+update, for example when the battery has another number or something else on the dashboard changes.
+A Clock and date widget beside it still updates the display each time.
+
 **The battery** is low from 15 % on, until it has 20 % again, as for the mark in the corner of the
 picture. The symbol then has an exclamation mark. That mark is over the dashboard, in the top right
 corner. If it covers a part of the strip, put the strip at another edge.

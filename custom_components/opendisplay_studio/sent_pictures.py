@@ -360,6 +360,25 @@ class SentPictures:
         """Return whether a display still has this picture, as far as Studio knows."""
         return self._displays[device_id].accepted == (picture, image_states)
 
+    def current(
+        self, device_id: str, dashboard_id: str, image_states: tuple[str, ...]
+    ) -> Delivery | None:
+        """
+        Return the picture of this dashboard that a display has or gets, if any.
+
+        The time or signal in the picture of another one says nothing about this one.
+        """
+        latest = self.latest(device_id)
+        if latest is None or latest.dashboard_id != dashboard_id:
+            return None
+        if (
+            self.is_shown(device_id, latest.picture, image_states)
+            or self.queued(device_id, latest.picture)
+            or self.running(device_id, latest.picture)
+        ):
+            return latest
+        return None
+
     def is_newest(self, delivery: Delivery) -> bool:
         """Return whether nothing else was sent to the display since."""
         display = self._displays[delivery.device_id]
@@ -406,6 +425,8 @@ class SentPictures:
             request=drawing.request,
             asked=drawing.asked,
             loaded=loaded,
+            digest=drawing.digest,
+            display_data=drawing.display_data,
         )
         upload = Upload(delivery)
         display.open_uploads.append(upload)

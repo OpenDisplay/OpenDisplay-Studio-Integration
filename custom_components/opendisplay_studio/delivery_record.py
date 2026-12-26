@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE
 
+    from .data_providers.resolver import DisplayData
     from .send_rules import Origin
 
 type Status = Literal[
@@ -80,6 +81,9 @@ class Delivery:
     # What OpenDisplay kept for the display at the start, see `loaded_display`. It is
     # needed only until the status is final.
     loaded: object | None = None
+    # The digest of the picture and what it says about its display, to compare the next.
+    digest: str = ""
+    display_data: DisplayData = field(default_factory=dict)
 
     status: Status = "sending"
     reason: DropReason | None = None

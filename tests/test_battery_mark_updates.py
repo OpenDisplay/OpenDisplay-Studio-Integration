@@ -94,6 +94,10 @@ async def test_a_status_strip_makes_nothing_due(kept: Kept, uploads: Uploads) ->
     assert uploads.pictures[kept.home.hall] != shown
     assert causes(kept)[0] == "longest_interval"
 
+    # The checks after that find nothing new but the time.
+    await pass_time(kept, 122)
+    assert len(uploads.calls) == 2
+
 
 async def test_a_change_of_the_dashboard_brings_it_too(
     kept: Kept, uploads: Uploads
