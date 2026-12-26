@@ -24,11 +24,15 @@ from custom_components.opendisplay_studio.sent_pictures import (
     SentPictures,
     async_watch_other_senders,
 )
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    WidgetRegistry,
+)
 
 from . import test_display_health as health
 from .test_battery_mark import measure
 from .test_delivery_status import SleepingDisplays
-from .test_display_data import AFTERNOON, use_reader, with_strip
+from .test_display_data import AFTERNOON, READER, use_reader, with_strip
 from .test_items import text
 from .test_send_dashboard import (
     PORTRAIT,
@@ -44,7 +48,7 @@ from .test_send_dashboard import (
     send,
     upload_error,
 )
-from .test_widgets import widget_item
+from .test_widgets import HELLO_MANIFEST, package, widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -61,6 +65,14 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.usefixtures("unpaced")
 
 heard = health.heard
+# Ends the hook of a provider, and hides it behind one that cannot even be found.
+LOOKUP_FAILS = """return value
+
+    class Broken:
+        def __get__(self, *_):
+            raise RuntimeError("no hook")
+
+    settled = Broken()"""
 UNCHANGED = {"status": "unchanged"}
 SENSOR = "sensor.hall"
 
@@ -414,14 +426,15 @@ class TestAStatusStrip:
         freezer: FrozenDateTimeFactory,
         why: str,
     ) -> None:
-        """Another dashboard is what a list or a rule shows in between."""
+        """Another dashboard, here one that looks alike, comes from a list or rule."""
         dashboard_id = await self.save(studio, hall)
         await send(hass, dashboard_id)
         freezer.tick(timedelta(hours=1))
         if why == "restart":
             studio.sent_pictures = SentPictures()
         elif why == "another":
-            await send(hass, (await save(studio, deviceId=hall))["id"])
+            await send(hass, await self.save(studio, hall))
+            freezer.tick(timedelta(hours=1))
         elif why == "other sender":
             studio.sent_pictures.note_other_sender([hall])
 
@@ -451,6 +464,38 @@ class TestAStatusStrip:
         assert statuses == ["unconfirmed", "unchanged", "unconfirmed"]
         assert hacs.pictures[hall] == await media_picture(hass, dashboard_id)
 
+    async def test_beside_an_inklet_that_cannot_draw_the_same_data(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        hacs: HacsUploads,
+        hall: str,
+        heard: dict[str, Any],
+        freezer: FrozenDateTimeFactory,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """That one gets the signal of now, or its error would stay for ever."""
+        manifest = HELLO_MANIFEST.format(widget_id="broken")
+        manifest += "displayData:\n  display: display_status\n"
+        code = READER.replace("    [things]", "    1 / display['signal']\n    [things]")
+        code = code.replace("{context.now:%H:%M:%S.%f}", "")
+        code = code.replace("{display}", "{display['signal']}")
+        package(tmp_path, "broken", manifest, code)
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+        assert registry.errors == []
+        monkeypatch.setattr(studio, "widgets", registry)
+        heard["Hall"] = health.advertisement(signal=-95)
+        dashboard_id = await self.save(studio, hall, widget_item("broken", item_id="b"))
+        await send(hass, dashboard_id)
+
+        freezer.tick(timedelta(hours=1))
+        assert await status(hass, dashboard_id) == "unchanged"
+
+        heard["Hall"] = health.advertisement(signal=-40)
+        assert await status(hass, dashboard_id) == "unconfirmed"
+        assert hacs.pictures[hall] == await media_picture(hass, dashboard_id)
+
     async def test_each_display_is_compared_with_its_own(
         self,
         hass: HomeAssistant,
@@ -462,8 +507,11 @@ class TestAStatusStrip:
         kitchen = add_display(hass, "Kitchen")
         measure(hass, "Kitchen", 50)
         dashboard_id = await self.save(studio, hall)
-        await send(hass, dashboard_id, hall, kitchen)
-        freezer.tick(timedelta(hours=1))
+        for device_id in (hall, kitchen):
+            await send(hass, dashboard_id, device_id)
+            freezer.tick(timedelta(hours=1))
+        response = await send(hass, dashboard_id, hall, kitchen)
+        assert response["results"] == {hall: UNCHANGED, kitchen: UNCHANGED}
         measure(hass, "Kitchen", 49)
 
         response = await send(hass, dashboard_id, hall, kitchen)
@@ -520,6 +568,7 @@ class TestAStatusStrip:
         freezer.tick(timedelta(minutes=5))
         second = hass.async_create_task(status(hass, dashboard_id))
         await drawn.get()
+        freezer.tick(timedelta(minutes=5))
 
         displays.error = upload_error() if fails else None
         displays.gate.set()
@@ -552,7 +601,9 @@ class TestAPackageThatSettles:
 
         async def shows(hook: str, *values: Any) -> list[str]:
             body = (
-                "if isinstance(self.value, Exception):\n            raise self.value\n"
+                'self.reads = getattr(self, "reads", 0) + 1\n'
+                "        if isinstance(self.value, Exception):\n"
+                "            raise self.value\n"
                 "        return self.value\n\n    def settled(self, value, shown):\n"
                 f"        {hook}"
             )
@@ -564,6 +615,8 @@ class TestAPackageThatSettles:
             statuses = []
             for provider.value in values:
                 statuses.append(await status(hass, dashboard["id"]))
+            # A second reading could differ from what was compared.
+            assert provider.reads == len(values)
             return statuses
 
         return shows
@@ -574,6 +627,7 @@ class TestAPackageThatSettles:
             "raise SystemExit",
             "return None",
             "value.update(shown); raise ValueError",
+            LOOKUP_FAILS,
         ],
     )
     async def test_a_wrong_hook_sends_too_often_and_is_logged_once(
@@ -584,20 +638,6 @@ class TestAPackageThatSettles:
         assert await shows(hook, *values) == [*["unconfirmed"] * 3, "unchanged"]
         assert caplog.text.count("ERROR") == 1
         assert "Could not compare data about a display from reader:name" in caplog.text
-
-    async def test_data_that_an_inklet_cannot_draw_does_not_come_back(
-        self, shows: Any
-    ) -> None:
-        """Else its error would stay on the display, although the data is right now."""
-
-        class Unreadable:
-            def __repr__(self) -> str:
-                raise ValueError("cannot be read")
-
-        assert await shows("return shown", {"n": Unreadable()}, {"n": 1}) == [
-            "unconfirmed",
-            "unconfirmed",
-        ]
 
     async def test_a_failure_does_not_come_back_either(self, shows: Any) -> None:
         failure, data = ValueError("no answer"), {"n": 1}

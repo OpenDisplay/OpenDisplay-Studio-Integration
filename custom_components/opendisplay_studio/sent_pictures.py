@@ -366,7 +366,7 @@ class SentPictures:
         """
         Return the picture of this dashboard that a display has or gets, if any.
 
-        That of another dashboard mostly differs, so comparing it would be in vain.
+        The time or signal in the picture of another one says nothing about this one.
         """
         latest = self.latest(device_id)
         if latest is None or latest.dashboard_id != dashboard_id:

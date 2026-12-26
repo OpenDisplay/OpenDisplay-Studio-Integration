@@ -1,4 +1,4 @@
-"""What the pictures of one dashboard for several displays have in common."""
+"""What is read once for all pictures of a dashboard that are drawn for one send."""
 
 from __future__ import annotations
 
@@ -16,7 +16,10 @@ if TYPE_CHECKING:
 
 class SharedReadings:
     """
-    The time and the data that all of these pictures show.
+    The time and the data that these pictures show.
+
+    There is one for each display, and a second one if the first was only compared. The
+    data about a display has its ID in the key, so another one never gets it.
 
     Data is copied on its way in and out, because an Inklet can change what it is given.
     """

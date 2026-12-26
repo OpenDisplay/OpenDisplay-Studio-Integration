@@ -611,18 +611,24 @@ that in the picture that the display has or gets. It returns `value` with those 
 that may change unnoticed. The default returns `value`.
 
 - Before a send without `force`, the dashboard is first drawn with that. The same picture as before
-  sends nothing. For any other one it is drawn again with `value`, and that goes out. So a display
-  never gets data from `settled`, and `shown` is always what its picture was drawn with.
+  sends nothing. For any other one it is drawn again with `value`, and that goes out. The provider is
+  read once for both, unless its data cannot be copied. If the send waited for an upload of the same
+  picture and that failed, everything is read anew. A display never gets data from `settled`, and
+  `shown` is always what its picture was drawn with.
 - It is asked only if the display has or gets a picture of the same dashboard, as far as Studio
   knows. Nothing of this is stored, so after a restart each display gets one picture. The preview and
   the Media Source never ask.
 - It is not asked when the provider failed now but not for the shown picture, or the other way round.
-  Both send a picture. While the provider goes on failing, it gets two placeholders.
-- It has to return the same type as `value`, at once. Both arguments are copies. If it raises
+  Then the picture has the new data, and goes out if it differs. While the provider goes on failing,
+  the hook gets two placeholders.
+- It must be quick and only compute: Studio calls it in the event loop, and nothing stops it. See
+  [Limits and known gaps](#limits-and-known-gaps).
+- It has to return the same type as `value`. Both arguments are copies. If it raises
   anything or returns another type, `value` is used, so the picture goes out more often. This is
   logged once.
-- Data that `copy.deepcopy` cannot copy, and data with which an Inklet could not be drawn, is not
-  compared. The next picture is drawn with the new data.
+- Data that `copy.deepcopy` cannot copy is not compared. An Inklet that could not be drawn gets the
+  new data the next time. Others that use the same data are still compared.
+- Only the pixels count. A new battery level that a narrow Inklet leaves out sends nothing.
 - What it always takes from `shown` never sends a picture. Studio cannot know that this is wrong.
   Other changes, `force` and a send from the editor still bring the new data.
 
@@ -1875,7 +1881,8 @@ All have English and German translations. Texts without a Polish translation are
   placeholder.
 - **A provider that blocks the event loop holds all of Home Assistant up**, and with it every
   picture. Pictures, sources and history are read one after the other, each kind for at most 10 s, so a
-  render can wait 30 s. See [Failure behaviour](#failure-behaviour).
+  render can wait 30 s. That goes for all its functions, also for `settled`, which has no time limit.
+  See [Failure behaviour](#failure-behaviour).
 - **An optional option cannot return to Auto in the panel.** `optionsFromForm` drops `null`
   ([`widget-fields.ts`][widget-fields]), so clearing Text size or resetting its section keeps the
   old value. Read from the code, not tried in a browser.

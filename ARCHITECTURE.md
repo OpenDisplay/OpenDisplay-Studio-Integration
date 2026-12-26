@@ -698,10 +698,11 @@ An Inklet with `displayData` shows something about the display itself, such as S
 battery and signal. A dashboard with one is compiled and drawn for each display of a send
 (`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
 
-`SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
-no source of an Inklet is asked twice. Each compile gets copies, because a renderer may change what
-it is given. Images, templates and the history of plots are read for each display, so they can
-differ when something changes in between.
+`SharedReadings` keeps the time and all readings of the first compile for the next ones. The data of
+a display has its ID in the key. So no source of an Inklet is asked twice in a send, unless its data
+cannot be copied, or an upload that it waited for failed. Each compile gets copies, because a
+renderer may change what it is given. Images, templates and the history of plots are read for each
+display, so they can differ when something changes in between.
 
 `DataResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
 for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
@@ -717,9 +718,11 @@ A new time or signal alone sends nothing. The pixels decide, and `sending.py` kn
   in memory only. `SentPictures.current` returns the newest one if the display has it or gets it.
 - `_async_render_for_each` then draws with `DataProvider.settled`, which puts the old time and signal
   into the new data. The same picture is compared as any other, and ends as `unchanged`. For another
-  one it draws again with the new data. So a send that is needed costs a second drawing.
+  one it draws again with the data as it was read. So a send that is needed costs a second drawing.
+- This is done for each Inklet. One that could not be drawn has nothing to compare and gets the new
+  data, so that it can recover. The others beside it are still compared.
 - `is_settled` marks a picture with an old time. It never goes out: if the upload that it waited for
-  fails, the dashboard is drawn again first.
+  fails, the dashboard is read and drawn again first.
 
 ### Condition of a display
 

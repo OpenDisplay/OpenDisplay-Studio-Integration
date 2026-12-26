@@ -69,26 +69,21 @@ class RenderedDashboard:
         """
         Return what this picture says about its display, to compare the next with it.
 
-        What an Inklet got that could not be drawn is left out. If it was the reason and
-        came back with each comparison, that Inklet would fail for ever.
+        An Inklet that could not be drawn is left out. If the data was the reason and
+        came back with each comparison, it would fail for ever.
         """
+        data = self.compiled.display_data
+        if not data:
+            return {}
         failed = {
             warning.item_id
             for warning in self.compiled.warnings
             if warning.code is WarningCode.WIDGET_FAILED
         }
-        by_item = self.compiled.display_data
-        spoiled = {
-            key
-            for item_id, data in by_item.items()
-            if item_id in failed
-            for key in data
-        }
         return {
-            key: reading
-            for data in by_item.values()
-            for key, reading in data.items()
-            if key not in spoiled
+            item_id: readings
+            for item_id, readings in data.items()
+            if item_id not in failed
         }
 
 
@@ -219,15 +214,14 @@ async def _async_render_for_each(
 
     The time or the signal alone is no reason for a new picture. So the dashboard is
     first drawn with those that the display shows. Only if that is another picture, it
-    is drawn again with the new ones.
+    is drawn again with the new ones, from the same readings.
     """
     shared = SharedReadings()
 
-    async def draw(device_id: str, shown: DisplayData | None) -> RenderedDashboard:
+    async def draw(
+        device_id: str, traits: PictureTraits, shown: DisplayData | None
+    ) -> RenderedDashboard:
         started = monotonic()
-        # Read just before the data of an Inklet, which follows the same rule. They only
-        # differ if the battery changes in between.
-        traits = picture_traits(hass, dashboard, device_id)
         compiled = await _async_compile(
             hass, dashboard, device_id=device_id, shared=shared, shown=shown
         )
@@ -237,14 +231,17 @@ async def _async_render_for_each(
 
     rendered = {}
     for device_id in device_ids:
+        # Read just before the data of an Inklet, which follows the same rule. They only
+        # differ if the battery changes in between.
+        traits = picture_traits(hass, dashboard, device_id)
         shown = shown_on(device_id)
-        picture = await draw(device_id, shown and shown.display_data)
+        picture = await draw(device_id, traits, shown and shown.display_data)
         if (
             shown is not None
             and picture.compiled.is_settled
             and png_digest(picture.picture.png) != shown.digest
         ):
-            picture = await draw(device_id, None)
+            picture = await draw(device_id, traits, None)
         rendered[device_id] = picture
     return rendered
 

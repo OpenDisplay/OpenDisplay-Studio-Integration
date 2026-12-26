@@ -251,6 +251,8 @@ def settled(self, value, shown):
 return. If the picture is the same, the display is left alone. Else it gets one with the new `value`.
 Take only what nobody would miss from `shown`: a change of it stays unseen until something else sends
 a picture. Do not use `context.now` for such a time, because `settled` cannot change that.
+`settled` must be quick and only compute. It is called in the event loop of Home Assistant, so
+reading a file or waiting there would hold everything up.
 
 ## 3. Draw inside the box
 

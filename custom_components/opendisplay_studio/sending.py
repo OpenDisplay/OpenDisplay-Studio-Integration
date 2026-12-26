@@ -532,21 +532,24 @@ async def _async_send_due(
     rendered = await async_render_for_displays(
         hass, dashboard, device_ids=sends, shown_on=shown_on
     )
-    digest_of = cache(png_digest)
 
-    def drawing_for(device_id: str) -> Drawing:
-        png = rendered[device_id].picture.png
+    @cache
+    def drawing_of(png: bytes) -> Drawing:
         return Drawing(
             png,
-            digest_of(png),
+            png_digest(png),
             settings,
             dashboard_id,
             dashboard["name"],
             number,
             request.origin,
             request.asked,
-            rendered[device_id].display_data,
         )
+
+    def drawing_for(device_id: str) -> Drawing:
+        drawing = drawing_of(rendered[device_id].picture.png)
+        data = rendered[device_id].display_data
+        return drawing._replace(display_data=data) if data else drawing
 
     drawings = {device_id: drawing_for(device_id) for device_id in sends}
     # Before the first upload, so that also those that are stopped or fail have it.

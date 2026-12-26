@@ -6,7 +6,7 @@ import asyncio
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -90,8 +90,8 @@ class _Reading:
     is_placeholder: bool = False
 
 
-# What a picture shows about its display, by request.
-type DisplayData = dict[RequestKey, _Reading]
+# What the Inklets of a picture were told about its display, by item ID.
+type DisplayData = dict[str, dict[RequestKey, _Reading]]
 
 
 def _placeholder(provider: DataProvider, source_id: str) -> Any:
@@ -131,24 +131,16 @@ class DataResolver:
         last_data: LastData,
         log: FailureLog,
         shared: SharedReadings | None = None,
-        shown: DisplayData | None = None,
     ) -> None:
         """
         Resolve requests through `providers`, keyed by name.
 
-        What is in `shared` is not read again, except data about the display. `shown` is
-        that data in the picture that the display has, see `DataProvider.settled`.
+        What is in `shared` is not read again.
         """
         self._providers = providers
         self._last_data = last_data
         self._log = log
         self._shared = shared
-        self._shown = shown or {}
-        # What was read about the display, for the next picture. An Inklet can change
-        # what it is given, so these are copies. What cannot be copied is missing.
-        self.display_data: DisplayData = {}
-        # Whether a provider could use something of `shown`, so that it may be old.
-        self.is_settled = False
         self._keys: set[RequestKey] = set()
         self._readings: dict[RequestKey, _Reading] = {}
         # When the reading of the sources began.
@@ -184,30 +176,37 @@ class DataResolver:
         self._readings = dict(zip(keys, readings, strict=True))
         # Asked now, because an Inklet can change the value that it is given.
         self._next_changes = {key: self._ask_next_change(key) for key in keys}
-        for key in keys:
-            if key.is_about_display:
-                self._readings[key] = self._settle(key, self._readings[key])
 
-    def _settle(self, key: RequestKey, reading: _Reading) -> _Reading:
+    def shown_about_display(self, key: RequestKey) -> _Reading | None:
+        """
+        Return what was read about the display, to compare the next picture with it.
+
+        It is as it was read, although an Inklet can change what it is given. None if it
+        cannot be copied, or if the picture is not one to send.
+        """
+        shared = self._shared
+        return None if shared is None else cast("_Reading | None", shared.get(key))
+
+    def settled(self, key: RequestKey, shown: _Reading) -> _Reading | None:
         """
         Return data about the display without what alone sends no picture.
 
-        If anything is wrong with that, this is the data as it was read. A picture that
-        is sent once too often is better than one that is held back.
+        `shown` is that data in the picture that the display has. None says to compare
+        with the data as it was read. That is also done if anything goes wrong here: a
+        picture that is sent once too often is better than one that is held back.
         """
-        known: _Reading | None = copy_of(reading)
-        if known is None:
-            return reading
-        self.display_data[key] = known
-        provider = self._providers[key.provider_name]
-        shown: _Reading | None = copy_of(self._shown.get(key))
+        reading = self._readings[key]
         # That a provider begins to fail, or no longer does, is always a reason.
-        if shown is None or shown.is_placeholder != reading.is_placeholder:
-            return reading
-        if type(provider).settled is DataProvider.settled:
-            return reading
+        if shown.is_placeholder != reading.is_placeholder:
+            return None
+        provider = self._providers[key.provider_name]
+        copies = copy_of((reading.value, shown.value))
+        if copies is None:
+            return None
         try:
-            value = provider.settled(copy_of(reading.value), shown.value)
+            if type(provider).settled is DataProvider.settled:
+                return None
+            value = provider.settled(*copies)
             if type(value) is not type(reading.value):
                 raise TypeError("settled must return data of the same type")  # noqa: TRY301
         # The provider of a package can raise anything.
@@ -218,8 +217,7 @@ class DataResolver:
                 error_text(err),
                 err,
             )
-            return reading
-        self.is_settled = True
+            return None
         return replace(reading, value=value)
 
     def _ask_next_change(self, key: RequestKey) -> datetime | None:
@@ -248,8 +246,8 @@ class DataResolver:
     async def _read_once(
         self, hass: HomeAssistant, key: RequestKey, language: str
     ) -> _Reading:
-        """Read one source, unless that was done for the picture of another display."""
-        if self._shared is None or key.is_about_display:
+        """Read one source, unless that was done for another picture of this send."""
+        if self._shared is None:
             return await self._read(hass, key, language)
         known: _Reading | None = self._shared.get(key)
         if known is None:
