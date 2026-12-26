@@ -1,10 +1,13 @@
-"""The example package in `examples/widgets/hello_world` works when dropped in."""
+"""The examples for authors work when they are copied to Home Assistant."""
 
 from __future__ import annotations
 
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER
 
 from custom_components.opendisplay_studio.compiler import async_compile_dashboard
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -13,6 +16,7 @@ from custom_components.opendisplay_studio.widgets import (
     WidgetRegistry,
 )
 
+from .other_integrations import OtherIntegrations
 from .test_items import dashboard
 from .test_widgets import widget_item
 
@@ -20,6 +24,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "widgets" / "hello_world"
+INTEGRATION = EXAMPLE.parents[1] / "custom_components" / "hello_inklet"
 
 
 def install(tmp_path: Path) -> WidgetRegistry:
@@ -52,3 +57,39 @@ async def test_the_example_renders_in_the_language_of_the_dashboard(
     greeting = next(e for e in compiled.elements if e["type"] == "text")
     assert greeting["value"] == "Witaj, Ola!"
     assert compiled.warnings == []
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_the_example_integration_shows_its_number(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hass.config.config_dir = str(tmp_path)
+    others = OtherIntegrations(hass, tmp_path, monkeypatch)
+    others.copy(INTEGRATION)
+    studio = await others.set_up_studio()
+    flow = await hass.config_entries.flow.async_init(
+        INTEGRATION.name, context={"source": SOURCE_USER}
+    )
+    await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    await hass.async_block_till_done()
+    number = "number.hello_inklet_visitors"
+    for visitors in (12, 7):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": number, "value": visitors},
+            blocking=True,
+        )
+    item = widget_item("hello-inklet-visitors", sources={"visitors": [{"id": number}]})
+
+    validated = validate_dashboard(dashboard([item]), studio.widgets)
+    compiled = await async_compile_dashboard(hass, validated, studio.widgets)
+
+    others.forget()
+    assert studio.widgets.errors == []
+    assert studio.widgets.integrations == {"hello_inklet_visitors": "Hello Inklet"}
+    texts = [entry["value"] for entry in compiled.elements if entry["type"] == "text"]
+    assert texts == ["Visitors", "7", "Record: 12"]
+    assert compiled.warnings == []
+    # A new number draws the display again.
+    assert number in compiled.dependencies.entities

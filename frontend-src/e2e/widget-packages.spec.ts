@@ -366,14 +366,16 @@ test("the packages of an integration have its name and no bin", async ({
   const solar = card(page, "acme-solar-today");
   const roof = page.locator('li[data-folder="acme_solar_roof"]');
 
-  await expect(solar).toContainText("Acme Solar");
+  await expect(solar).toContainText("From Acme Solar");
   await expect(solar).not.toContainText("Yours");
   await expect(solar).not.toContainText("Built in");
-  await expect(roof).toContainText("From Acme Solar: No module named roof");
+  await expect(roof).toContainText("From Acme Solar");
+  await expect(roof).toContainText("No module named roof");
   for (const entry of [solar, roof]) {
     await expect(entry.getByRole("button")).toHaveCount(0);
   }
   const hello = card(page, "hello-world");
+  await expect(hello).toContainText("Yours");
   await expect(hello.getByRole("button", { name: /^Remove/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Back to dashboards" }).click();
@@ -501,6 +503,12 @@ test("a panel opened later has it too", async ({ page }) => {
 test("long names and many dashboards fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await openPackages(page);
+  await page.evaluate(() => {
+    window.__ODS_E2E__.installPackage("acme");
+    window.__ODS_E2E__.installPackage("long-names");
+  });
+  await page.getByRole("button", { name: "Reload widgets" }).click();
+  await expect(card(page, "acme-solar-today")).toContainText("From Solarstrom");
   const long = washing({
     name: "Waschmaschinenrestlaufzeitanzeige".repeat(3),
     author: "Donaudampfschifffahrtsgesellschaft".repeat(3),

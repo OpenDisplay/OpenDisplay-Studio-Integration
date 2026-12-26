@@ -1854,6 +1854,7 @@ export const german: StringsOverride = {
       reload: "Widgets neu laden",
       builtin: "Eingebaut",
       custom: "Eigenes",
+      fromIntegration: (integration: string): string => `Von ${integration}`,
       version: (version: string): string => `Version ${version}`,
       defaultSize: "Standardgröße",
       errors: "Pakete, die nicht geladen wurden",

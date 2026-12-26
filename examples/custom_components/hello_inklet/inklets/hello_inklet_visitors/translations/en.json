@@ -1,0 +1,9 @@
+{
+  "name": "Visitors",
+  "description": "How many people are here, from the integration Hello Inklet.",
+  "categories.Examples": "Examples",
+  "sources.visitors": "Number of visitors",
+  "runtime.title": "Visitors",
+  "runtime.most": "Record: {count}",
+  "runtime.no_number": "No number yet"
+}

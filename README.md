@@ -1189,6 +1189,11 @@ To take a package away, press the bin on its card. If dashboards still use it, S
 first. They keep their settings and show a placeholder. How to make a package is in the
 [guide for authors](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
 
+Another integration can bring widgets too. They are in the Library as soon as it is set up, and go
+when you disable or remove it. The card of each widget says where it comes from: built in, yours, or
+the name of the integration. If you write an integration, the guide says
+[how to add widgets to it](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#ship-inklets-with-your-integration).
+
 ## Installation
 
 1. Click **Open this integration in HACS**, download OpenDisplay Studio, and

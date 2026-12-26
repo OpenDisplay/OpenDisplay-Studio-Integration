@@ -1301,12 +1301,17 @@ const helloWidget = (): WidgetDefinition => ({
   options: [],
 });
 
-const fromAcme = { origin: "acme_solar", originName: "Acme Solar" };
+const fromAcme = () => ({
+  origin: "acme_solar",
+  originName: packages.has("long-names")
+    ? "Solarstromerzeugungsanlage".repeat(4)
+    : "Acme Solar",
+});
 
 /** An Inklet of another integration. */
 const solarWidget = (): WidgetDefinition => ({
   ...helloWidget(),
-  ...fromAcme,
+  ...fromAcme(),
   id: "acme-solar-today",
   name: "Solar today",
 });
@@ -1352,9 +1357,9 @@ const widgetErrors = (): WidgetLoadError[] => [
   ...(packages.has("acme")
     ? [
         {
-          ...fromAcme,
+          ...fromAcme(),
           folder: "acme_solar_roof",
-          message: "From Acme Solar: No module named roof",
+          message: "No module named roof",
         },
       ]
     : []),

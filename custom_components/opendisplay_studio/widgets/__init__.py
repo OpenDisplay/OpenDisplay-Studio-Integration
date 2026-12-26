@@ -320,9 +320,8 @@ def load_error(
     files: dict[Path, str] | None = None,
 ) -> LoadError:
     """Return what to tell of a package that did not load."""
-    message = origin.explain(load_message(error))
     reason = describe_error(error, files or {}, MANIFEST_KEYS)
-    return LoadError(folder, message, origin, reason)
+    return LoadError(folder, load_message(error), origin, reason)
 
 
 def load_for_good(directory: Path, origin: Origin) -> LoadedPackage:

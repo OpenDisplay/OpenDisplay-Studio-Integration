@@ -8,6 +8,9 @@ PyPI, and Home Assistant gets no other index, so nothing else can be installed i
 Only the first start uses PyPI, where a new Home Assistant gets its own packages. Rust
 is hidden from Home Assistant, as in its container.
 
+The example integration for authors is beside Studio, and each start that works has to
+draw its Inklet.
+
 `environment` is one made by `environment.py` without the test plugin. It is changed:
 the library is upgraded and removed in it. `work` must not exist yet. It keeps the
 messages of every start in `results`.
@@ -49,6 +52,9 @@ from scripts.integration.wheels import find_wheel
 LIBRARY: Final = "odl-layout"
 NEW_VERSION: Final = "999.0.0"
 DOMAIN: Final = "opendisplay_studio"
+EXAMPLE: Final = "hello_inklet"
+# Its Inklet draws this only while it can read the entity of the integration.
+EXAMPLE_TEXT: Final = "Visitors"
 START: Final = Path(__file__).with_name("home_assistant_start.py")
 SYSTEM_PATH: Final = "/usr/bin:/bin"
 RUST_PROGRAMS: Final = ("cargo", "rustc", "rustup", "rustup-init")
@@ -270,6 +276,9 @@ def working_start_problems(state: dict[str, Any], installed: str) -> list[str]:
     checks = {
         f"Studio is {state['studio']}": state["studio"] == ["loaded"],
         "the stored dashboard is not drawn": state["picture size"] > 0,
+        "the Inklet of the example integration is not drawn": (
+            EXAMPLE_TEXT in state["texts"]
+        ),
         f"the native engine does not load: {state['native engine']}": (
             state["native engine"] == "loaded"
         ),
@@ -358,7 +367,7 @@ class MissingWheelTest:
     def take_all_starts(self, old_version: str, old_binding: str) -> None:
         """Take a user from an older version and from none to the new one."""
         require_version(self.config, old_version)
-        self.with_wheel("1-older-version", old_binding, "add-studio")
+        self.with_wheel("1-older-version", old_binding, "add-example", "add-studio")
         self.use_local_index()
         require_version(self.config, NEW_VERSION)
         self.without_wheel("2-upgrade-without-wheel", old_binding)
@@ -403,6 +412,8 @@ def run_test(
     _fill_index(python, index, source, wheel, (renderer, layout))
     studio = Path("custom_components") / DOMAIN
     shutil.copytree(ROOT / studio, work / "config" / studio)
+    example = Path("custom_components") / EXAMPLE
+    shutil.copytree(ROOT / "examples" / example, work / "config" / example)
     write_configuration(work / "config")
     old_version = find_wheel(wheels, LIBRARY).name.split("-")[1]
     with package_index(index) as address:

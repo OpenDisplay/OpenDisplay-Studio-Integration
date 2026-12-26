@@ -315,3 +315,9 @@ The full tests run on the newest version that the test plugin supports. Older su
 not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
+
+## The check for authors does not know the integration of an Inklet
+`widget_devkit` cannot load a `provider.py` that imports its own integration at the top of the file.
+Import it inside the function, as the guide for authors says.
+Accepted: The check runs without Home Assistant, where that integration is not installed.
+Since: 20.4b

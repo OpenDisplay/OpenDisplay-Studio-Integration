@@ -42,7 +42,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"examples/**" = ["INP001"]
+"examples/**" = ["ARG001", "ARG002", "INP001"]
 "tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
 "custom_components/opendisplay_studio/compiler.py" = ["E501", "EM102"]
 "custom_components/opendisplay_studio/media_source.py" = ["D103", "D107"]

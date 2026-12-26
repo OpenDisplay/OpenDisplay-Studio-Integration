@@ -7,7 +7,7 @@ import { commandById, commandView, type CommandId } from "./commands";
 import { inputValue } from "./dom";
 import { emit } from "./events";
 import { findTemplates, templateName } from "./group-templates";
-import { belongsToUser } from "./installed-packages";
+import { belongsToUser, originText } from "./installed-packages";
 import { strings } from "./strings";
 import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -569,7 +569,7 @@ export class OdsLibrary extends LitElement {
             (error) => html`
               <li>
                 <strong>${error.folder}</strong>
-                ${error.message}
+                (${originText(error)}) ${error.message}
               </li>
             `
           )}

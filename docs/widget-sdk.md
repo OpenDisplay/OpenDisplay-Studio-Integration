@@ -467,6 +467,90 @@ and items on a dashboard keep their settings and show the placeholder of a missi
 file into the folder, correct the path and reload. A link in a package that you copied by hand is
 followed, also to a file elsewhere.
 
+### Ship Inklets with your integration
+
+If you write an integration for Home Assistant, it can bring its own Inklets. Whoever installs it has
+them in the Library at once, without a ZIP file and without a question, and gets their updates with
+the integration. The settings say "From" and the name of your integration on their cards.
+
+[`examples/custom_components/hello_inklet/`](../examples/custom_components/hello_inklet) is a complete
+integration that does this. To try it, copy the folder to `/config/custom_components/`, restart Home
+Assistant, add **Hello Inklet** under **Devices & services** and look for **Visitors** in the Library.
+
+1. **Put your packages into one folder** of your integration, with one folder for each Inklet. The
+   format is the same as for any other package:
+
+   ```text
+   custom_components/hello_inklet/
+   ├── __init__.py, manifest.json, …     # your integration as it is
+   ├── opendisplay_studio.py             # new: tells Studio where the Inklets are
+   └── inklets/
+       └── hello_inklet_visitors/        # widget.yml, renderer.py, provider.py, …
+   ```
+
+2. **Add `opendisplay_studio.py`** beside `__init__.py`, with this function:
+
+   ```python
+   from pathlib import Path
+
+
+   def async_get_widget_folder(hass):
+       """Return the folder with the packages, one folder for each Inklet."""
+       return Path(__file__).parent / "inklets"
+   ```
+
+   Only Studio reads this file. Your integration works without Studio, and `manifest.json` stays as it
+   is. The function runs in the event loop, so only return the path: do not read files or wait.
+
+3. **Begin each `id` with your domain**, such as `hello-inklet-visitors`. If two Inklets have the same
+   ID, those of Studio win, then those that the user added, then the integrations by the alphabet of
+   their domains. The other one is listed under **Packages that did not load**.
+
+4. **Read your data in `provider.py`.** An entity of yours needs no provider: use
+   [`entity_state`](#read-an-attribute-of-an-entity) and a selector with
+   `filter: { integration: hello_inklet }`, so that the user sees only your entities. Write a provider
+   for what only your integration knows:
+
+   ```python
+   entries = hass.config_entries.async_loaded_entries("hello_inklet")
+   if not entries:
+       return self.placeholder(source_id)
+   most = entries[0].runtime_data.most
+   ```
+
+   Studio draws again when an entity in `entities_read` changes, which is the picked one unless you say
+   otherwise. So change your own data first and write the state of the entity after it.
+
+5. **Draw something when there is no data.** Your entry can be starting, or not reach its device. The
+   example then draws "No number yet".
+
+**Check it** as described [below](#6-test-it), with your folder as `--root`:
+
+```bash
+python -m scripts.widget_devkit check --root examples/custom_components/hello_inklet/inklets
+```
+
+Your integration is not installed there. So do not import it at the top of `provider.py`. If you need
+something from it, import it inside `async_fetch`, with the full name:
+`from custom_components.hello_inklet import …`. Relative imports do not work in a package.
+
+**What to expect:**
+
+- **After changing a file, restart Home Assistant.** **Reload widgets** loads again only what failed.
+  For quick work on the picture use the [preview](#5-preview-it-with-simulated-states).
+- **At a start your Inklets come after your integration is set up.** Until then a dashboard shows a
+  placeholder. Displays that Studio keeps up to date wait two minutes, so they do not get that picture.
+- **They go when the user disables or removes your integration.** Dashboards keep the settings and
+  show a placeholder until it is back. An entry that only fails to start changes nothing.
+- **If something is wrong**, the settings show it under **Packages that did not load**, with the name of
+  your integration, and so does the log. Your other Inklets still load.
+- **To rename or remove an option**, add a migration, as for [any package](#change-an-option-later).
+  Do not remove an Inklet that dashboards may use.
+- `minStudioVersion` is only needed for what is newer than this feature. An older Studio does not look
+  for the file.
+
+The [reference](inklet-spec.md#inklets-of-other-integrations) has all rules and limits.
+
 ### Change an option later
 
 Dashboards store the options and sources of your widget. If a new version renames, removes or
