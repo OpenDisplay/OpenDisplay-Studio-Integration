@@ -200,6 +200,10 @@ def test_colors_inside_an_element_are_ink_too() -> None:
         ("bwr", "black", "#800000", False),
         ("spectra6", "white", "#00ffff", False),
         ("grayscale4", "red", "#555555", False),
+        # Two grays that become the same one.
+        ("grayscale4", "#555555", "#777777", False),
+        # Yellow text becomes black, but stays yellow without a library for the colors.
+        ("bw", "yellow", "yellow", False),
         ("bw", "#ffffff00", "black", False),
         ("bw", "black", "#00000000", True),
     ],

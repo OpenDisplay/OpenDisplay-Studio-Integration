@@ -79,7 +79,7 @@ class Look:
 
     def text_on(self, fill: str, preferred: str, display: DisplayContext) -> str:
         """Return `preferred` or, if that is hard to read on `fill`, another color."""
-        colors = (preferred, self.ink, self.paper, BLACK, WHITE)
+        colors = dict.fromkeys((preferred, self.ink, self.paper, BLACK, WHITE))
         accent, palette = display.accent_color, display.palette
         readable = (c for c in colors if is_readable(c, fill, accent, palette))
         return next(readable, preferred)

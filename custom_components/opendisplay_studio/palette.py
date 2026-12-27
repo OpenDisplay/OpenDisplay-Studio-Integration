@@ -101,3 +101,8 @@ def light_on_paper(color: Rgb) -> float:
 def light_of_dots(share: float) -> float:
     """Return the same for black with this share of white dots."""
     return _BLACK_ON_PAPER + (1 - _BLACK_ON_PAPER) * share
+
+
+def contrast_of(light: float, other: float) -> float:
+    """Return the contrast of what reflects this much light, as in WCAG."""
+    return (max(light, other) + 0.05) / (min(light, other) + 0.05)
