@@ -95,7 +95,8 @@ export class MockPhotos {
   public async check(text: string, left: number): Promise<CheckedDrawing> {
     if (this.drawingRefusal) throw refusal(this.drawingRefusal, "refused");
     const shown = await this.preview();
-    const url = `data:image/svg+xml;base64,${btoa(text)}`;
+    const bytes = String.fromCharCode(...new TextEncoder().encode(text));
+    const url = `data:image/svg+xml;base64,${btoa(bytes)}`;
     if (url.length > left) throw refusal("image_too_large", "too large");
     return { ...shown, url, ignored: this.ignored };
   }

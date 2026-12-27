@@ -7,11 +7,13 @@ from base64 import b64decode
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, get_args
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
 
-from custom_components.opendisplay_studio.svg_cleaning import Refusal
+from custom_components.opendisplay_studio import svg_pictures
+from custom_components.opendisplay_studio.svg_cleaning import Refusal, cleaned_svg
 from custom_components.opendisplay_studio.svg_drawings import Problem, SvgDrawings
 from custom_components.opendisplay_studio.svg_styles import Ignored
 
@@ -36,8 +38,10 @@ def svg(content: str = '<path d="M0 0h3v1H0z" fill="red"/>', width: float = 3) -
 async def test_a_drawing_is_cleaned_and_shown_as_a_png(call: Call) -> None:
     text = svg('<path d="M0 0h3v1H0z" fill="red"/><script>secret()</script><text/>')
 
-    checked = (await call("check_drawing", text=text, left=LIMIT))["result"]
+    with patch.object(svg_pictures, "cleaned_svg", wraps=cleaned_svg) as cleaning:
+        checked = (await call("check_drawing", text=text, left=LIMIT))["result"]
 
+    cleaning.assert_called_once_with(text)
     assert checked.keys() == {"url", "picture", "width", "height", "ignored"}
     assert (checked["width"], checked["height"]) == (3, 1)
     assert checked["ignored"] == ["text", "scripts"]

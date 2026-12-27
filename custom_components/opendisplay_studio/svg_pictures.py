@@ -105,7 +105,7 @@ async def async_checked_drawing(
     url = f"data:image/svg+xml;base64,{b64encode(clean.text.encode()).decode()}"
     if len(url) > left:
         raise DrawingError("image_too_large", "the drawing is too large to be kept")
-    picture = await async_png_address(hass, url, SHOWN)
+    picture = await _async_png_address(hass, clean, SHOWN)
     width, height = clean.size
     size = {"width": width, "height": height}
     return {"url": url, "picture": picture, **size, "ignored": clean.ignored}
@@ -119,12 +119,18 @@ async def async_png_address(
 
     Without a frame it has the size of the drawing. Raises `ImageSourceError`.
     """
-    studio = hass.data[DOMAIN]
+    # Always, because a file or a template can bring one that was never cleaned.
+    clean = await hass.data[DOMAIN].renderer.async_run_job(_cleaned, url)
+    return await _async_png_address(hass, clean, element)
+
+
+async def _async_png_address(
+    hass: HomeAssistant, clean: CleanSvg, element: dict[str, Any]
+) -> str:
+    drawings = hass.data[DOMAIN].svg_drawings
     try:
-        # Again, because a file or a template can bring one that was never cleaned.
-        clean = await studio.renderer.async_run_job(_cleaned, url)
         size = _size_in_frame(clean.size, element)
-        png: bytes = await studio.svg_drawings.async_png(_resized(clean, size), size)
+        png: bytes = await drawings.async_png(_resized(clean, size), size)
     except SvgDrawingError as err:
         raise DrawingError("drawing_" + err.problem, PROBLEMS[err.problem]) from None
     except ImageSourceError:

@@ -1584,8 +1584,9 @@ The Code view has the PNG too, because ODL knows no SVG.
 `check_drawing {text, left}` (`websocket_images.py`, administrators only) is for a drawing that is
 pasted. It cleans it, draws it once with at most 640 px and stores nothing. The answer has the
 address for the Image, a PNG to show, the size and what was left out. The code of a refusal is
-`drawing_` with the reason, or `image_too_large`, and `svg-drawing.ts` has the sentences. The panel
-never shows the SVG itself, and sends none that is too long.
+`drawing_` with the reason, `image_too_large`, or `image_failed` for an unexpected failure, and
+`svg-drawing.ts` has the sentences. The panel never shows the SVG itself, and sends none that is too
+long.
 
 About the process:
 

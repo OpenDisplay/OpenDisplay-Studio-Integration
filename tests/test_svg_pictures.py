@@ -255,17 +255,17 @@ def test_a_drawing_much_too_long_to_cover_its_frame_is_refused() -> None:
 async def shown_message(
     hass: HomeAssistant, studio: OpenDisplayStudioData, root: Path, url: str
 ) -> RenderedDashboard:
-    """Show an Inklet with a picture instead of its example, which cannot be drawn."""
+    """Show two Inklets with a picture instead of an example that cannot be drawn."""
     element = image_element(url) | {"x": 0, "y": 0, "xsize": 80, "ysize": 40}
     refused = {"type": "text", "value": "No", "x": 0, "y": 0, "anchor": "no"}
     code = f"{refused!r} if context.data['readings'] else {element!r}"
     registry_with(root, code, SOURCE)
     (root / "note" / "states.yml").write_text(EXAMPLE, encoding="utf-8")
     studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, root)
-    result = await async_render_dashboard(
-        hass, validated(studio.widgets), for_device=False, examples=True
-    )
-    # The example is gone, and the message took its place.
+    value = validated(studio.widgets)
+    value["items"].append({**value["items"][0], "id": "other"})
+    result = await async_render_dashboard(hass, value, for_device=False, examples=True)
+    # The examples are gone, and the messages took their place.
     assert result.compiled.example_messages == {}
     assert result.compiled.warnings == []
     return result
@@ -292,6 +292,7 @@ async def test_the_pictures_of_a_message_are_loaded_like_all_others(
 
     result = await shown_message(hass, studio, tmp_path, WEB)
 
+    # Both have the same picture, so nobody waits twice for it.
     assert aioclient_mock.call_count == 1
     image = picture(result.picture.png)
     assert color(image, 10, 20) == RED

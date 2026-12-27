@@ -966,15 +966,17 @@ async def _async_passed_messages(
     """
     Return the messages behind the examples without pictures that may not be loaded.
 
-    They take the place of an example that the renderer cannot draw.
+    They take the place of an example that the renderer cannot draw. All are loaded
+    together, so that an address that does not answer is waited for only once.
     """
-    passed = {}
-    for item_id, message in messages.items():
-        elements = await gate.async_pass(_marked(item_id, message))
-        # Hardly ever is one drawn, so a picture that fails in it is no warning.
-        elements = await async_without_drawings(hass, elements, language, [])
-        loaded = await async_load_images(hass, elements, [])
-        passed[item_id], _ = _without_marks(loaded)
+    marked = [part for item in messages.items() for part in _marked(*item)]
+    elements = await gate.async_pass(marked)
+    # Hardly ever is one drawn, so a picture that fails in it is no warning.
+    elements = await async_without_drawings(hass, elements, language, [])
+    loaded = await async_load_images(hass, elements, [])
+    passed: dict[str, list[dict[str, Any]]] = {item_id: [] for item_id in messages}
+    for element, item_id in zip(*_without_marks(loaded), strict=True):
+        passed[item_id].append(element)
     return passed
 
 

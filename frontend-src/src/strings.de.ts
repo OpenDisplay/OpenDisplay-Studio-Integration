@@ -2610,9 +2610,11 @@ export const german: StringsOverride = {
       too_many_shapes:
         "Die Zeichnung hat zu viele Formen. Möglich sind 2.000, und wiederholte zählen jedes Mal.",
       too_many_effects:
-        "Die Zeichnung hat zu viele Filter, Masken und Muster. Möglich sind zusammen 50.",
+        "Die Zeichnung hat zu viele Effekte: Filter, Masken, Muster, Beschneidungspfade und " +
+        "Markierungen. Möglich sind zusammen 50.",
       no_size:
-        "Die Größe der Zeichnung ist nicht bekannt, oder sie ist sehr lang und schmal. Sie braucht eine „viewBox“.",
+        "Die Zeichnung braucht eine „viewBox“ oder eine Breite und eine Höhe. " +
+        "Keine Seite darf mehr als 1.000-mal so lang sein wie die andere.",
       nothing_to_draw:
         "Es bleibt nichts zu zeichnen. Studio zeichnet keinen Text: Wandle ihn in deinem Zeichenprogramm in Pfade um.",
       unavailable: "Dieses Home Assistant kann kein SVG zeichnen.",

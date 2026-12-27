@@ -2635,9 +2635,11 @@ export const strings = {
       too_many_shapes:
         "The drawing has too many shapes. It can have 2,000, and repeated ones count each time.",
       too_many_effects:
-        "The drawing has too many filters, masks and patterns. It can have 50 together.",
+        "The drawing has too many effects: filters, masks, patterns, clipping paths and markers. " +
+        "It can have 50 together.",
       no_size:
-        "The size of the drawing is not known, or it is very long and narrow. It needs a “viewBox”.",
+        "The drawing needs a “viewBox”, or a width and a height. " +
+        "No side can be more than 1,000 times as long as the other.",
       nothing_to_draw:
         "Nothing is left to draw. Studio draws no text: turn it into paths in your drawing program.",
       unavailable: "This Home Assistant cannot draw SVG.",
