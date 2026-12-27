@@ -24,6 +24,8 @@ import type {
   InstalledCatalog,
   Margins,
   PauseChange,
+  ProposalReview,
+  ProposalsNews,
   RuleChange,
   SavedDashboard,
   SendingPreview,
@@ -344,11 +346,13 @@ export const composePreview = (
 /** Draws what a display would get now, of a dashboard that is stored or not. */
 export const previewSending = (
   hass: HomeAssistant,
-  dashboard: Dashboard
+  dashboard: ProposalReview["dashboard"],
+  withoutWeb = false
 ): Promise<SendingPreview> =>
   hass.callWS<SendingPreview>({
     type: "opendisplay_studio/preview_sending",
     dashboard: structuredClone(dashboard),
+    ...(withoutWeb ? { without_web: true } : {}),
   });
 
 /** The OpenDisplay devices a dashboard can be made for, and those out of reach. */
@@ -660,6 +664,41 @@ export const subscribeGroupTemplates = (
     { type: "opendisplay_studio/subscribe_group_templates" },
     { resubscribe: false }
   );
+
+/** Tells which proposals of AI assistants wait, as `subscribeDelivery` does. */
+export const subscribeProposals = (
+  connection: HomeAssistant["connection"],
+  tell: (news: ProposalsNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<ProposalsNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_proposals" },
+    { resubscribe: false }
+  );
+
+/** What a proposal would change in the open dashboard, or without one in the saved. */
+export const reviewProposal = (
+  hass: HomeAssistant,
+  proposalId: string,
+  dashboard?: Dashboard
+): Promise<ProposalReview> =>
+  hass.callWS<ProposalReview>({
+    type: "opendisplay_studio/review_proposal",
+    proposal_id: proposalId,
+    ...(dashboard && { dashboard }),
+  });
+
+/** Forgets a proposal, unless it was corrected after this revision. */
+export const discardProposal = (
+  hass: HomeAssistant,
+  proposalId: string,
+  revision: number
+): Promise<void> =>
+  hass.callWS<void>({
+    type: "opendisplay_studio/discard_proposal",
+    proposal_id: proposalId,
+    revision,
+  });
 
 /** Stores the group of a file as a template, with what was chosen when it was inserted. */
 export const saveGroupTemplate = async (

@@ -1010,6 +1010,65 @@ export const german: StringsOverride = {
     },
   },
 
+  proposals: {
+    listTitle: "Vorschläge von KI-Assistenten",
+    review: "Prüfen",
+    hint: "Ein KI-Assistent schlägt Änderungen an diesem Dashboard vor.",
+    somethingChanged:
+      "Etwas hat sich geändert. Prüfe den Vorschlag noch einmal.",
+    gone: "Dieser Vorschlag wartet nicht mehr.",
+    loadFailed: "Der Vorschlag konnte nicht geladen werden",
+    discardFailed: "Der Vorschlag konnte nicht verworfen werden",
+    title: "Vorschlag eines KI-Assistenten",
+    changesTo: (name: string): string => `Änderungen an „${name}“`,
+    newOne: (name: string): string => `Neues Dashboard „${name}“`,
+    note: "Der Assistent schreibt:",
+    loading: "Vorschlag wird geladen…",
+    current: "Jetzt",
+    asRead: "Als der Assistent es gelesen hat",
+    proposed: "Vorschlag",
+    withoutWeb:
+      "Im vorgeschlagenen Bild fehlen Bilder aus dem Internet, bis du sie erlaubst.",
+    listLabel: "Änderungen",
+    nothingNew: "Dein Dashboard hat das alles schon.",
+    doesNotFit:
+      "Das passt nicht mehr zu deinem Dashboard. Du kannst es als eigenen Entwurf öffnen.",
+    notSaved:
+      "Übernehmen speichert nicht. Anzeigen behalten ihr Bild, bis du speicherst.",
+    draftIsSaved:
+      "Ein Entwurf wird sofort gespeichert. Er ist noch auf keiner Anzeige.",
+    discard: "Verwerfen",
+    separate: "Als eigenen Entwurf öffnen",
+    draft: "Als Entwurf öffnen",
+    quoted: (text: string): string => `„${text}“`,
+    of: (element: string, setting: string): string => `${element}, ${setting}`,
+    now: (setting: string, after: string, before: string): string =>
+      `${setting}: ${after} (vorher: ${before})`,
+    changed: (setting: string): string => `${setting}: geändert`,
+    template: (setting: string): string => `${setting} (Vorlage)`,
+    added: (element: string): string => `Hinzugefügt: ${element}`,
+    removed: (element: string): string => `Entfernt: ${element}`,
+    reordered: "neuer Platz in der Reihenfolge",
+    isIn: "Container",
+    otherContainer: (name: string): string =>
+      `in einen anderen Container namens ${name} verschoben`,
+    noContainer: "keiner",
+    yes: "ja",
+    no: "nein",
+    notSet: "nicht gesetzt",
+    settings: {
+      name: "Name",
+      locked: "Gesperrt",
+      hidden: "Ausgeblendet",
+      region: "Bereich",
+    },
+    more: (count: number): string => `und ${count} weitere`,
+    failed: {
+      title: "Ein Teil ist nicht mehr möglich",
+      help: "Dein Dashboard hat sich geändert, seit der Assistent es gelesen hat. Änderungen an diesen Elementen fallen weg:",
+    },
+  },
+
   versions: {
     title: "Frühere Versionen",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
