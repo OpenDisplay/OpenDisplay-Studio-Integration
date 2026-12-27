@@ -1699,6 +1699,9 @@ export const german: StringsOverride = {
     fullWidth: "Ganze Breite",
     fullHeight: "Ganze Höhe",
     rotation: "Drehung",
+    shrink: "Verkleinern, bis es passt",
+    shrinkHelp: "Der Text wird kleiner, bis er in sein Feld passt.",
+    notDrawn: "Möglich, sobald der Text im Bild ist.",
     beforeTurning: "Position und Größe gelten vor dem Drehen.",
     fullSideHelp:
       "Passt sich an, wenn du das Display drehst oder ein anderes wählst. Der äußere Rand bleibt frei.",
@@ -2080,6 +2083,10 @@ export const german: StringsOverride = {
     pictureWidth: "Bildbreite",
     pictureHeight: "Bildhöhe",
     innerPadding: "Innerer Rand",
+    boxWidth: "Feldbreite",
+    boxHeight: "Feldhöhe",
+    largestSize: "Größte Schrift",
+    smallestSize: "Kleinste Schrift",
   },
 
   customDisplay: { manufacturer: "Eigenes", name: "Eigenes Display" },
@@ -2562,6 +2569,24 @@ export const german: StringsOverride = {
       "Die Größe des Elements ist nicht bekannt: Es ist ausgeblendet, hat keinen Platz oder ist noch nicht gezeichnet.",
     changed:
       "Das Foto oder sein Element wurde inzwischen geändert, deshalb wurde kein Teil gewählt.",
+  },
+  keptPicture: {
+    keep: "Im Dashboard behalten",
+    help: "Speichert das jetzige Bild mit dem Dashboard, gerade groß genug für seinen Rahmen.",
+    loading: "Das Bild wird geladen…",
+    place: "Im Dashboard",
+    size: (size, left) => `Im Dashboard, ${size} KB. Noch ${left} KB frei.`,
+    locked:
+      "Das Element ist gesperrt. Entsperre es, um sein Bild im Dashboard zu behalten.",
+    fromTemplate: (field) =>
+      `Eine Vorlage bestimmt „${field}“. Entferne sie, um das Bild im Dashboard zu behalten.`,
+    crop: "„Crop“ zeigt vom kleineren Bild einen anderen Teil. Nimm „Cover“, um es zu behalten.",
+    tooLarge: (left) =>
+      `Das Bild passt nicht ins Dashboard, das noch ${left} KB für Bilder frei hat. Mach ` +
+      "sein Element kleiner oder entferne ein anderes Bild, das im Dashboard ist.",
+    changed:
+      "Das Bild wurde nicht behalten: Inzwischen wurde etwas geändert oder geöffnet. " +
+      "Versuche es noch einmal.",
   },
   photo: {
     upload: "Foto hochladen",

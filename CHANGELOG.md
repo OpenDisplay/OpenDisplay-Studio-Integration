@@ -17,6 +17,11 @@
   below a color of an element and add up to four rules, such as "is above 25" with red. The normal
   color stays there for when no rule fits. "Show only when …" below the visibility shows an element,
   a container or an Inklet of an Advanced dashboard only in one state, such as while a door is open.
+- Let a text get smaller when its value gets longer. Turn on "Shrink to fit" in the properties of a
+  Text in an Advanced dashboard. It gets a box around what it shows now, and its squares change the
+  box instead of the letters. The letters are always as large as they fit, between the smallest and
+  the largest size. In a row, a column, a grid or a masonry the text also shrinks to its place there.
+  If it does not fit in its smallest size, Studio says how many pixels are missing.
 - A number or a text that you typed in the properties counts for its element when you press another
   one on the canvas. It was given to the other element, or was lost.
 - A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
@@ -44,6 +49,11 @@
 - Make a photo look better on your display. An Image element has the sliders Brightness, Contrast and
   Color strength in its properties, from -100 to 100. The arrow beside a slider goes back to 0, and
   another photo starts at 0 again, but not with a template for the picture. A display without colors has no slider for the color strength.
+- Keep a picture in the dashboard itself. Press "Keep in the dashboard" below the picture of an Image
+  element. Studio makes it as small as it is shown and stores it with the dashboard, so it is still
+  there after an export to another Home Assistant, or when the file is gone. All pictures of a
+  dashboard have 400 KB together, and the properties say how much is left. For a larger element, undo
+  it or choose the picture again. The button does not work with "crop"; use "cover".
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.

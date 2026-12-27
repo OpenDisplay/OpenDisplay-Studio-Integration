@@ -23,7 +23,12 @@ from .dashboards import (
     validate_dashboard,
 )
 from .delivery import PictureTraits, RenderedDashboard, async_render_dashboard
-from .devices import is_damaged, list_display_devices, list_unavailable_displays
+from .devices import (
+    is_damaged,
+    list_display_devices,
+    list_unavailable_displays,
+    pixels_per_mm,
+)
 from .display_change import change_display
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .palette import PALETTE_COLORS
@@ -34,6 +39,7 @@ from .send_checks import known_name, refusal
 from .send_history import Cause
 from .sending import log_refused
 from .stored_file import SaveUnconfirmedError
+from .touch_areas import fingertip, reach_of
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
 from .websocket_automatic import async_register_automatic_commands
@@ -394,6 +400,28 @@ def _describe_traits(traits: PictureTraits) -> dict[str, Any]:
     return {**told, "batteryMark": True} if traits.has_battery_mark else told
 
 
+def _describe_touch_areas(
+    hass: HomeAssistant, dashboard: Dashboard, rendered: RenderedDashboard
+) -> list[dict[str, Any]]:
+    """Return the touch areas, with how far each reaches for a finger on the display."""
+    if not rendered.touch_areas:
+        return []
+    display = dashboard["display"]
+    size = (display["width"], display["height"])
+    device_id = display.get("deviceId")
+    density = None if device_id is None else pixels_per_mm(hass, device_id)
+    finger = fingertip(density, rendered.traits.fit, size)
+    return [
+        {
+            "itemId": area.item_id,
+            "name": area.name,
+            "box": area.box.as_dict(),
+            "reach": reach_of(area.box, size, finger).as_dict(),
+        }
+        for area in rendered.touch_areas
+    ]
+
+
 def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     """
     Return the battery whose changes make the editor draw again, if there is one.
@@ -442,6 +470,7 @@ async def websocket_compose_preview(
             "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
             "itemRotations": compiled.template_rotations,
+            "touchAreas": _describe_touch_areas(hass, dashboard, rendered),
             "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": compiled.dependencies.as_dependencies(
                 _followed_battery(hass, dashboard)

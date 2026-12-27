@@ -138,6 +138,7 @@ def private_primitive(primitive_type: str) -> dict[str, Any]:
     definition = DEFAULT_PRIMITIVES.definition(primitive_type)
     return {
         "id": marker(),
+        "touch": {"name": marker()},
         "name": marker(),
         "kind": "primitive",
         "primitive": {"type": primitive_type, **private_fields(definition["fields"])},
@@ -423,7 +424,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
 ) -> None:
     dashboard = dashboard_with(
         [
-            text("a", anchor="mm") | {"expressions": {"value": "{{ 1 }}"}},
+            text("a", anchor="mm")
+            | {"expressions": {"value": "{{ 1 }}"}, "touch": {"name": "Next"}},
             container("c", [text("b", x=3, y=4)], fillsWidth=True, fillsHeight=False)
             | {"hidden": True},
             widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80})
@@ -448,6 +450,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert label["anchor"] == "mm"
     assert label["font"] == "bundled"
     assert label["templates"] == ["value"]
+    assert label["isTouchArea"] is True
+    assert "isTouchArea" not in box
     assert box["kind"] == "container"
     assert box["hidden"] is True
     assert (box["fillsWidth"], box["fillsHeight"]) == (True, False)

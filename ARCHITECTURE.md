@@ -120,6 +120,22 @@ that cannot be drawn at all, and of what Studio reads of a display, for the user
 error of a single item or source keeps its text and traceback (`item_failures.py`), because the
 author of an Inklet needs them.
 
+A picture can be inside the dashboard: the `url` of an image is then a `data:` address, in capital
+or small letters. With a PNG, JPEG, WebP or GIF in base64 it may be longer than any other address,
+but all `data:` addresses of images together have at most 400,000 characters in one dashboard
+(`MAX_EMBEDDED_LENGTH`, counted in `items.py`). `versions.py` still keeps at most 5 MB for a
+dashboard: measured with one such picture and a short text, ten versions had 4.0 MB; with much
+else in the dashboard fewer are kept. The error names the element and how many characters are
+left. A picture in an option of an Inklet is not counted and keeps the limit of that option.
+`embed_image {url, width, height, left}` (`websocket_images.py`, administrators only) makes such an
+address with the loader of `image_preview` and stores nothing. The picture is upright, whole and
+just large enough to cover a frame of that size, as WebP with quality 80, 70 or 60: the first that
+has at most `left` characters. The panel counts what is left (`kept-picture.ts`), because the command
+does not know the dashboard; saving checks the sum again. If none fits, the code is
+`image_too_large`. A side above 16,383 pixels, the limit of WebP, is refused. Warnings and
+the address list of an import show only the kind of such a picture (`without_picture_data` in
+`validation.py`); addresses are still compared whole. The Code view shows it whole.
+
 For both preview and Media Source resolution, the backend performs the same
 steps:
 
@@ -282,6 +298,35 @@ In the panel, `ods-display-margins` has the fields and `margin-saves.ts` stores 
 stays in pixels of the dashboard. Only the picture is larger, so that the dashboard in it is where
 it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
+
+### Touch areas
+
+Any item can have `touch: {name}`, which makes it a touch area (R 21.1). Areas with the same name do
+the same, so a name need not be unique. A dashboard has at most 50 areas, and the names of swipes
+and of the states `unknown` and `unavailable` cannot be used, in small or capital letters. The mark
+is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not. Nothing
+reacts to a tap yet.
+
+`touch_areas.py` is pure. It returns the areas of one picture after that is drawn, so templates,
+layouts and what failed are known. They are part of the `RenderedDashboard`, because a display goes on
+to show a picture when the dashboard is changed.
+
+- What is hidden, failed, draws nothing or lies outside of the display has no area. An Inklet that
+  asks for a source has one, and so has an empty container.
+- `box` is the upright box around what is seen of the item, after its own turn and those of the
+  containers around it, cut at the edge of the display. It is in pixels of the dashboard, before the
+  [margins](#margins) and the rotation of the display. For a primitive with a turn of its own,
+  `TurnedItems.async_seen_box` takes the element as the renderer gets it. Without a `pivot` there it
+  measures the ink, also that of an image or a plot, because the renderer turns about its middle.
+- `reach` is the box made at least 9 mm wide and high, but at most a quarter of the shorter side.
+  `pixels_per_mm` in `devices.py` reads how fine a display is. One that does not say it counts as 230
+  pixels per inch. The reach depends on the display and not on the picture, so it is not kept with it.
+- `area_at` says which area a point belongs to: of the boxes there the one drawn last, so a child
+  before its container. Only where there is no box it is the area with the nearest box whose reach
+  holds the point.
+
+`compose_preview` answers `touchAreas` with `itemId`, `name`, `box` and `reach`, for the display that
+the dashboard is linked to.
 
 ### Group templates
 

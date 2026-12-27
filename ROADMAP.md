@@ -2138,8 +2138,8 @@ or a Home Assistant automation of the user's own.
 - [x] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
   the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
   as today. Sending passes them on. Once Studio dithers itself
-  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the
-  refresh mode.
+  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on `none`
+  with the refresh mode.
 - [x] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
   Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
   action and have the same size. Only saved Ready dashboards qualify for automations and
@@ -2611,8 +2611,14 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
 - [ ] **17.1 Prepare.** `py-opendisplay` offers `get_palette_for_display` publicly. Dithering is
   timed on available hardware, alone and together with drawing.
 - [ ] **17.2 Studio dithers.** One module talks to `epaper-dithering`. Each dashboard has `Use only
-  native colors`, on by default. Preview, Media Source and send have the same pixels. Without a
-  fitting library Studio sends full color, as today, and says so.
+  native colors`, on by default. Preview, Media Source and send have the same pixels. Unless
+  OpenDisplay has loaded a library from 7.1 on, below 8, Studio sends full color, as today, and
+  says so. **No picture uses it yet.**
+  - [x] **17.2a-1** The module that turns a picture into native colors, and finds a fitting library.
+  - [x] **17.2a-2** The renderer can do it in the same job as drawing, with dots only in photos.
+  - [ ] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
+  - [ ] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
+  - [ ] **17.2b** The option in the dashboard settings, free colors, and what the panel says.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
   container. The closest setting wins, and Image elements start with it on.
 - [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
@@ -2630,9 +2636,11 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
     picture. Without a choice every picture stays as it is.
   - [x] **17.7b** The dialog in which the user chooses the part.
 - [x] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
-- [ ] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
+- [x] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
   in the Code view. There is a limit for one dashboard, set after measuring how it affects saving.
+  - [x] **17.9a** Stored, drawn and limited, and the backend gives the shrunk picture.
+  - [x] **17.9b** The button in the editor, with what is left of the limit.
 - [ ] **17.10 SVG drawings.** Pasted as an element and drawn in the backend, within the
   [SVG limits](FEATURES.md#svg-limits). Compare the libraries against those limits. If none
   keeps the limits, ask the maintainers before going on.
@@ -2808,13 +2816,13 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **c4** Take elements out of something turned, and put them into it. What was there before
       keeps its look. A new element is turned with the container (decided by the maintainer).
     - [x] **c5** Copy, paste, ungroup, templates and files there.
-- [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
+- [x] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
   - [x] **a** Fit, draw and export it. `fit_height` in the YAML tab gives a Text a box, as wide as
     its `max_width`. `size` is then the largest size and `min_size` the smallest.
   - [x] **b** In automatic layouts: the box is the size it asks for, and it shrinks to its frame.
   - [x] **c** Show and resize the box in the editor.
-  - [ ] **d** The switch and its fields in the properties.
+  - [x] **d** The switch and its fields in the properties.
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
   dashboards. Waits for [styles and presets](LAYOUT_BACKLOG.md#step-4-styles-and-responsive-variants).
 
@@ -2883,6 +2891,9 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
 - [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
   are at least as large as a fingertip on that display.
+  - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
+    something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
+    does not show areas, and no tap does anything.
 - [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.

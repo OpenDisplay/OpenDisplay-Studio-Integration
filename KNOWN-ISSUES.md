@@ -1023,6 +1023,65 @@ helps. A paste by a step keeps the place.
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
 
+## The touch area of something at an angle is larger than what is seen
+
+At any other angle than a quarter turn, the area is the upright box around the element. So a tap
+beside a corner of it counts too, unless another area is drawn above it there.
+
+Accepted: a finger is not that exact. No step changes it yet.
+Since: 21.1a
+
+## An older version of Studio drops newer settings of a dashboard when it saves
+
+Studio stores only the settings that it knows. After going back to an older version, a dashboard that
+is saved there loses what came later, such as a touch area or the box of a text. The version before
+that save is kept, and can be restored after the update.
+
+Accepted: no setting is protected from this. No step changes it yet.
+Since: before 21.1a
+## A picture inside a dashboard looks soft in a larger frame
+
+Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot
+make it sharp again when the frame grows later. Put it in again from its source at the new size.
+
+Accepted: the small size is what lets it travel with the dashboard.
+Since: 17.9
+
+## "Crop" shows more of a picture that was put into the dashboard
+
+"Crop" does not scale, so the part it shows depends on the size of the picture, and Studio has shrunk
+that. "Cover", "Contain" and "Stretch" show the same part as before. Use "Cover".
+
+Accepted: the button "Keep in the dashboard" is off for "Crop" and says why. This is only seen when
+"Crop" is chosen afterwards.
+Since: 17.9
+
+## The panel opens slowly with many pictures inside dashboards
+
+The panel loads all dashboards whole when it opens, with the pictures inside them. Many dashboards
+with some hundred kilobytes each take long on a slow connection. Pictures in the media folder do not
+have this effect.
+
+Accepted: few dashboards have such pictures. No step changes it yet.
+Since: 17.9
+
+## Pictures in the options of Inklets do not count for the limit of a dashboard
+
+Only the pictures of Image elements count for the 400,000 characters of a dashboard. One in an option
+of an Inklet has the limit of that option, 4,096 characters for a text.
+
+Accepted: such a picture is small.
+Since: 17.9
+
+## A dashboard with extremely much text cannot be saved or previewed
+
+Home Assistant cuts the connection when the panel sends it more than 4 MB at once. A dashboard comes
+near that only with hundreds of the longest texts, above all with emoji, and a picture inside it adds
+up to 400 KB. The panel then loses its connection, and what was not saved stays unsaved. Fewer or
+shorter texts help, or a smaller picture.
+
+Accepted: it was nearly possible without pictures before. No step changes it yet.
+Since: before 17.9
 ## An assistant gets the names of all displays and dashboards
 
 While AI assistants may use Studio, the names go to them as they are, also those of displays and
@@ -1088,3 +1147,45 @@ Assistant under "Voice assistants" if the assistant should see it.
 
 Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
 Since: 22.1c
+## A copy of a picture inside a dashboard can go over the limit
+
+Pasting or duplicating an Image does not check the room for pictures. If the 400,000 characters are
+exceeded, the dashboard cannot be saved until a picture is removed or the step is undone. The message
+names the element and how much was left.
+
+Accepted: the limit of 256 elements works the same way.
+Since: 17.9
+## A text can move by some pixels when "Shrink to fit" is switched
+
+A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
+can move by some pixels when "Shrink to fit" is turned on or off. With it the box decides about the
+place, and without it the letters do. One that no container arranges can be moved back by hand. Undo
+restores either one.
+
+Accepted: the letters keep their size, and the shift is seen at once. No step changes it yet.
+Since: 19.8
+
+## A text does not go back to its old look when "Shrink to fit" is turned off
+
+Turned off later, the text has its largest size again and wraps at the width that its box had. A long
+value can then need more room than before. Empty "Wrap width" to have it in one line. Undo right
+after turning it on brings the old text back.
+
+Accepted: the size that was drawn last fits only one value. No step changes it yet.
+Since: 19.8
+## Two drawings that never end stop all pictures
+
+At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a
+drawing, that place stays taken until Home Assistant restarts, and two such drawings stop all
+previews and sends. Only Inklets are stopped after a while.
+
+Accepted: it has not been seen yet. No step changes it yet.
+Since: before 17.2
+
+## Two open tabs of Studio can have different copies
+
+Each tab keeps what was copied in it. What is copied in another tab later is only pasted after a
+reload, or if nothing was copied here yet.
+
+Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
+Since: before 17.9

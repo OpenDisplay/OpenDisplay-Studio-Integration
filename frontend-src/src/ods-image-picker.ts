@@ -2,6 +2,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
 import { imageKind, mediaReference } from "./image-source";
+import { isKeptPicture } from "./kept-picture";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant } from "./types";
@@ -89,6 +90,7 @@ export class OdsImagePicker extends LitElement {
 
   protected render(): TemplateResult {
     const kind = imageKind(this.value);
+    const isKept = isKeptPicture(this.value);
     return html`
       <label>
         <span class="field-label">${strings.imagePicker.address}</span>
@@ -97,7 +99,8 @@ export class OdsImagePicker extends LitElement {
             class="mono"
             type="text"
             aria-label=${strings.imagePicker.address}
-            .value=${this.value}
+            .value=${isKept ? "" : this.value}
+            placeholder=${isKept ? strings.keptPicture.place : ""}
             @change=${this.onAddress}
           />
         </span>

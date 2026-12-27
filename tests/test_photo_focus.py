@@ -301,11 +301,15 @@ async def test_only_one_photo_is_loaded_for_a_dialog_at_a_time(
     assert most == 1
 
 
+@pytest.mark.parametrize(
+    ("command", "frame"),
+    [("image_preview", {}), ("embed_image", {"width": 50, "height": 40, "left": 400})],
+)
 async def test_only_an_administrator_gets_a_photo(
-    call: Call, hass_admin_user: User
+    call: Call, hass_admin_user: User, command: str, frame: dict[str, int]
 ) -> None:
     hass_admin_user.groups = []
 
-    answer = await call("image_preview", url="camera.door")
+    answer = await call(command, url="camera.door", **frame)
 
     assert answer["error"]["code"] == "unauthorized"

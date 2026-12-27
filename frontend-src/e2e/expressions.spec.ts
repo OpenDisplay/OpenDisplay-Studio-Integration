@@ -368,10 +368,41 @@ test.describe("the value of an entity", () => {
       page.getByRole("button", { name: "Stattdessen Text schreiben" })
     ).toBeFocused();
 
+    const shrink = page.getByRole("switch", {
+      name: "Verkleinern, bis es passt",
+    });
+    await shrink.click();
+    // The narrowest that the panel gets beside the canvas.
+    await page.setViewportSize({ width: 340, height: 740 });
+    for (const name of [
+      "Feldbreite",
+      "Feldhöhe",
+      "Größte Schrift",
+      "Kleinste Schrift",
+    ]) {
+      const label = page.locator("ods-property-field label", { hasText: name });
+      await expect(label).toBeVisible();
+      const isShortened = await label.evaluate((element) =>
+        [element, ...element.querySelectorAll("*")].some(
+          ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth
+        )
+      );
+      expect(isShortened, name).toBe(false);
+      // The step buttons take some of the room for the number.
+      const input = label.locator("input");
+      await input.focus();
+      await expect(label.locator(".steppers")).toBeVisible();
+      const room = await input.evaluate(({ clientWidth }) => clientWidth);
+      expect(room, name).toBeGreaterThan(30);
+    }
+
     const isCutOff = await page
       .locator("ods-inspector .properties")
       .evaluate((panel) => panel.scrollWidth > panel.clientWidth);
     expect(isCutOff).toBe(false);
+    await page
+      .getByRole("button", { name: "Stattdessen Text schreiben" })
+      .focus();
     await page.keyboard.press("Enter");
     await expect(
       page.getByRole("textbox", { name: "Text", exact: true })

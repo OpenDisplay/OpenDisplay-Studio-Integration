@@ -640,6 +640,30 @@ whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
 
+A `data:` address with a PNG, JPEG, WebP or GIF in base64 can be longer than the 2,048 characters of
+other addresses. All `data:` addresses of Image elements in one dashboard have at most 400,000
+characters together. The error names the element and how much is left, and a stored dashboard above
+the limit is shown as broken.
+
+**Keep in the dashboard** below the picture of an Image element puts the picture itself into such an
+address (`embed_image`).
+
+- The backend loads the picture as it is now and makes it just large enough to cover the size that the
+  element is drawn with, also a turned one. It takes the best of three qualities that fits into what is
+  left. If none fits, Studio says how much is left, and the dashboard stays as it is.
+- It is one undo step. The visible part, brightness, contrast and color strength stay.
+- The properties then say "In the dashboard, 48 KB. 352 KB left." The field, its tooltip and its picker
+  do not show the long address. A template that is started for a small picture has the whole address
+  in it. A KB has 1,000 characters here.
+- The button is off, with the reason, for **Resize** "crop", which would show another part of the
+  smaller picture, while a template decides the picture, **Resize** or **Rotate**, until the preview
+  shows the element as it is now, for a locked element, and when nothing is left. An element that has its
+  picture in the dashboard already, or none, has no button.
+- If the element is deleted or locked, or gets another picture, size, **Resize** or **Rotate**, before
+  the picture is there, it is not used, and Studio says so. The same is true after an undo or a redo,
+  when another view or a dialog was opened, and while the preview is behind a change. When the
+  dashboard was left there is no message.
+
 A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
 with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
 without a value the middle stays. The photo counts as it stands after the EXIF mark and **Rotate**.

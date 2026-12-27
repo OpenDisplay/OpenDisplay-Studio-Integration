@@ -409,6 +409,102 @@ test.describe("Text", () => {
 
     await expect(selectedChip(page)).toHaveText("141 × 90");
   });
+
+  test("shrinks to a box that its squares change", async ({ page }) => {
+    const shrink = page.getByRole("switch", { name: "Shrink to fit" });
+    const undo = page.getByRole("button", { name: "Undo" });
+    const chip = selectedChip(page);
+    const field = (label: string) => page.getByLabel(label, { exact: true });
+    await libraryItem(page, "Text").click();
+    await expect(chip).toHaveText("70 × 45");
+
+    await test.step("waits until the text is in the picture", async () => {
+      await page.getByRole("button", { name: "Hide text_1" }).click();
+      await expect(shrink).toBeDisabled();
+      await expect(
+        page.getByText("Possible once the text is in the picture.")
+      ).toBeVisible();
+      await undo.click();
+      await expect(shrink).toBeEnabled();
+    });
+
+    await test.step("begins as large as the text, in one undo step", async () => {
+      await shrink.click();
+      // A little wider, or the letters would shrink at once.
+      await expect(chip).toHaveText("76 × 45");
+      await expect(field("Largest size")).toHaveValue("32");
+      await expect(field("Smallest size")).toHaveValue("12");
+      await expect(field("Wrap width")).toHaveCount(0);
+      await expect(shrink).toBeFocused();
+      await undo.click();
+      await expect(chip).toHaveText("70 × 45");
+      await expect(shrink).not.toBeChecked();
+      await expect(shrink).toBeEnabled();
+      await expect(field("Wrap width")).toHaveValue("");
+      await shrink.click();
+    });
+
+    await test.step("a square changes the box and not the letters", async () => {
+      const square = page.locator(
+        '.selection.selected [data-resize-handle="e"]'
+      );
+      const { x, y, width, height } = (await square.boundingBox())!;
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y + height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect(chip).not.toHaveText("76 × 45");
+      await expect(chip).toHaveText(/ × 45\s*$/);
+      await expect(field("Largest size")).toHaveValue("32");
+    });
+
+    await test.step("an emptied field is unset or keeps its number", async () => {
+      const clear = async (label: string) => {
+        await field(label).fill("");
+        await field(label).press("Tab");
+      };
+      await clear("Smallest size");
+      await expect(field("Smallest size")).toHaveValue("");
+      await undo.click();
+      await expect(field("Smallest size")).toHaveValue("12");
+      await clear("Box width");
+      await expect(field("Box width")).toHaveValue("");
+      // As wide as the letters now.
+      await expect(field("Box width")).toHaveAttribute("placeholder", "70");
+      await undo.click();
+      for (const label of ["Box height", "Largest size"]) {
+        const before = await field(label).inputValue();
+        await clear(label);
+        await expect(field(label)).toHaveValue(before);
+      }
+    });
+
+    const size = await chip.innerText();
+    const text = page.getByRole("textbox", { name: "Text", exact: true });
+    await test.step("a longer text keeps the box", async () => {
+      await text.fill("Living room and kitchen");
+      await text.press("Tab");
+      await expect(text).toHaveValue("Living room and kitchen");
+      await expect(chip).toHaveText(size);
+    });
+
+    await test.step("undo goes back past both", async () => {
+      await undo.click();
+      await expect(text).toHaveValue("Text");
+      await expect(chip).toHaveText(size);
+      await undo.click();
+      await expect(chip).toHaveText("76 × 45");
+    });
+
+    await test.step("off leaves an ordinary text with a wrap width", async () => {
+      await shrink.click();
+      await expect(field("Size")).toHaveValue("32");
+      await expect(field("Wrap width")).toHaveValue("76");
+      await expect(field("Box height")).toHaveCount(0);
+      await undo.click();
+      await expect(field("Box height")).toHaveValue("45");
+    });
+  });
 });
 
 test("an arc keeps an angle with a fraction", async ({ page }) => {

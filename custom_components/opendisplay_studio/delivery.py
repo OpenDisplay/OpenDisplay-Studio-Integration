@@ -21,6 +21,7 @@ from .pivots import async_find_middles, async_sharp
 from .raw_yaml import TurnedCode
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
+from .touch_areas import TouchArea, touch_areas
 from .turned_items import margin_with_room
 
 if TYPE_CHECKING:
@@ -66,6 +67,8 @@ class RenderedDashboard:
     margin: int = 0
     # Where the renderer turns each rotated primitive about; only the preview needs it.
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
+    # They belong to this very picture, whatever the dashboard is later.
+    touch_areas: tuple[TouchArea, ...] = ()
 
     @property
     def display_data(self) -> DisplayData:
@@ -397,6 +400,8 @@ async def _async_draw(  # noqa: PLR0913
         source_prompts=drawing.source_prompts,
         next_changes=drawing.next_changes,
     )
+    size = (display["width"], display["height"])
+    areas = touch_areas(compiled, drawing.replaced, drawing.seen_boxes, size)
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "
@@ -415,5 +420,5 @@ async def _async_draw(  # noqa: PLR0913
     )
     shown_margin = margin if with_margin else 0
     return RenderedDashboard(
-        compiled, picture, pipeline_ms, traits, shown_margin, pivots
+        compiled, picture, pipeline_ms, traits, shown_margin, pivots, areas
     )
