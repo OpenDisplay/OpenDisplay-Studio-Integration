@@ -115,7 +115,12 @@ async def test_a_dashboard_for_a_display_has_its_size_and_colors(
         ),
         ("items: []", {"mode": "basic"}, "layout"),
         ("items: []", {"note": "(hidden)"}, "(hidden) stands for something"),
-        ("items: []", {"proposal_id": "gone"}, "This proposal does not wait"),
+        (r'items: ["(hid\u0064en)"]', {}, "(hidden) stands for something"),
+        ("items: []", {"width": 400.9}, "This tool cannot use these inputs."),
+        pytest.param(
+            f"items: []\n? {'z' * 33_000}\n: 1", {}, "dashboard.zzz", id="too long"
+        ),
+        ("items: []", {"proposal_id": "gone"}, "No such proposal waits"),
         (write_yaml({"items": [text(sise=1)]}), {}, "t.sise is not a setting"),
         (write_yaml({"items": [widget("acme", {})]}), {}, "There is no Inklet of"),
     ],
@@ -126,6 +131,7 @@ async def test_what_is_wrong_is_told_and_nothing_is_kept(
     answer = await propose(reader, yaml, **inputs)
 
     assert answer["message"].startswith(message)
+    assert len(answer["message"]) <= 2000
     assert waiting(reader) == []
 
 
@@ -165,14 +171,36 @@ async def test_an_entity_that_is_not_shared_is_refused_as_one_that_does_not_exis
     ("item", "codes"),
     [
         (text(expressions={"value": "{{ states('sen' ~ 'sor.a') }}"}), ["entities"]),
+        (
+            {
+                "id": "plot",
+                "kind": "primitive",
+                "primitive": {
+                    "type": "plot",
+                    "data": [{"entity": SHARED}],
+                    "x_start": 0,
+                    "y_start": 0,
+                    "x_end": 99,
+                    "y_end": 99,
+                },
+                "expressions": {"data": "{{ [dict(entity='sen' ~ 'sor.secret')] }}"},
+            },
+            ["entities"],
+        ),
         (widget("device-card", {"device": [{"id": "a"}]}), ["entities"]),
         (image(), ["web_address"]),
         (
             image(expressions={"url": "https://a.example/{{ now() }}"}),
-            ["web_address", "address"],
+            ["entities", "web_address", "address"],
         ),
     ],
-    ids=["template", "device", "address", "address from a template"],
+    ids=[
+        "template",
+        "template for entities",
+        "device",
+        "address",
+        "address from a template",
+    ],
 )
 async def test_what_the_user_should_look_at_is_a_warning(
     reader: Assistant, item: Item, codes: list[str]
@@ -188,8 +216,13 @@ async def test_what_the_user_should_look_at_is_a_warning(
     assert "nas.example" not in str(answer)
 
 
+@pytest.mark.parametrize(
+    ("is_on_again", "code"),
+    [(False, "turned_off"), (True, "proposals_forgotten")],
+    ids=["off", "off and on"],
+)
 async def test_turning_off_forgets_all_also_what_is_being_checked(
-    reader: Assistant, monkeypatch: pytest.MonkeyPatch
+    reader: Assistant, monkeypatch: pytest.MonkeyPatch, code: str, *, is_on_again: bool
 ) -> None:
     await propose(reader, "items: []")
     assert len(waiting(reader)) == 1
@@ -198,6 +231,7 @@ async def test_turning_off_forgets_all_also_what_is_being_checked(
     async def check_while_turned_off(*arguments: Any) -> Any:
         await reader.turn(on=False)
         assert waiting(reader) == []
+        await reader.turn(on=is_on_again)
         return await check(*arguments)
 
     monkeypatch.setattr(
@@ -206,8 +240,30 @@ async def test_turning_off_forgets_all_also_what_is_being_checked(
 
     answer = await propose(reader, "items: []")
 
-    assert answer["error"] == "turned_off"
+    assert answer["error"] == code
     assert waiting(reader) == []
+
+
+async def test_an_answer_does_not_tell_which_domains_the_home_has(
+    hass: HomeAssistant, reader: Assistant
+) -> None:
+    item = text(expressions={"value": "{{ 'acme.a' }}{{ states('valve.' ~ 'a') }}"})
+    yaml = write_yaml({"items": [item]})
+
+    before = await propose(reader, yaml)
+    hass.states.async_set("acme.b", "on")
+    after = await propose(reader, yaml)
+
+    assert before.pop("proposal_id") != after.pop("proposal_id")
+    assert before == after
+
+
+async def test_a_size_can_be_a_decimal_number_without_a_part_of_a_pixel(
+    reader: Assistant,
+) -> None:
+    answer = await propose(reader, "items: [] # (hidden)", width=400.0)
+
+    assert answer["warnings"] == []
 
 
 def test_an_assistant_knows_that_the_tool_does_not_only_read() -> None:

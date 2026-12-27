@@ -72,7 +72,7 @@ class _Loader(yaml.SafeLoader):
 
 
 class _Dumper(yaml.SafeDumper):
-    """Writes for readers of YAML 1.1 and of 1.2."""
+    """Writes for `read_yaml` and for the loader of PyYAML."""
 
 
 def _text_node(dumper: _Dumper, text: str) -> yaml.ScalarNode:

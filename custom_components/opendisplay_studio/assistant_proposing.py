@@ -47,6 +47,12 @@ STATUS: Final = (
     "Waits for the user in Studio. Nothing was saved. It is gone after "
     f"{KEPT_FOR.days} days or a restart of Home Assistant."
 )
+# As long as the id of a proposal.
+NO_ID: Final = "0" * 36
+FORGOTTEN: Final = Refusal(
+    "proposals_forgotten",
+    "Studio was turned off meanwhile and forgot all proposals. Propose it again.",
+)
 # By their codes, what the user or the assistant should look at.
 WARNINGS: Final = {
     "entities_unclear": "Studio cannot tell which entities or devices these elements "
@@ -55,6 +61,16 @@ WARNINGS: Final = {
     "address_from_template": "A template makes the address that these elements load. "
     "This could send values from the home to that server. The user has to allow it.",
 }
+
+
+def _whole(value: Any) -> Any:
+    """Refuse a part of a pixel, which `int` would leave out."""
+    if isinstance(value, float) and not value.is_integer():
+        raise vol.Invalid("not a whole number")
+    return value
+
+
+WHOLE_PIXELS: Final = vol.All(_whole, vol.Coerce(int))
 
 
 class Checked(NamedTuple):
@@ -75,21 +91,22 @@ class ProposingTool(StudioTool):
     async def async_answer(
         self, hass: HomeAssistant, inputs: dict[str, Any], llm_context: llm.LLMContext
     ) -> dict[str, Any]:
+        proposals: Proposals = hass.data[DOMAIN].proposals
         try:
-            if any(HIDDEN in str(value) for value in inputs.values()):
-                fail(f"{HIDDEN} stands for something that you cannot see. Leave it out")
             checked = await self.async_checked(hass, inputs)
-            answer = within_limit({"status": STATUS, "warnings": checked.warnings})
-            # Turning the assistants off meanwhile has forgotten all proposals.
+            # The id counts for the limit before there is one.
+            answer = {"proposal_id": NO_ID, "status": STATUS}
+            answer = within_limit({**answer, "warnings": checked.warnings})
             refusal = await async_refusal(hass, llm_context.context)
+            if refusal is None and hass.data[DOMAIN].proposals is not proposals:
+                refusal = FORGOTTEN
             if refusal is not None:
                 raise RefusedError(refusal)
-            proposals: Proposals = hass.data[DOMAIN].proposals
             draft = Draft(llm_context.platform, inputs["note"], checked.content)
             proposal = proposals.keep(draft, inputs.get("proposal_id"))
         except (DashboardFileError, DashboardValidationError, YamlReadError) as err:
             raise RefusedError(Refusal(err.code, without_secret(str(err)))) from None
-        return {"proposal_id": proposal.proposal_id, **answer}
+        return {**answer, "proposal_id": proposal.proposal_id}
 
     @abstractmethod
     async def async_checked(
@@ -125,10 +142,10 @@ class ProposeDashboard(ProposingTool):
             ): str,
             vol.Optional(
                 "width", description="Optional. Without display_id, in pixels."
-            ): vol.Coerce(int),
+            ): WHOLE_PIXELS,
             vol.Optional(
                 "height", description="Optional. Without display_id, in pixels."
-            ): vol.Coerce(int),
+            ): WHOLE_PIXELS,
             vol.Optional(
                 "palette", description="Optional. Without display_id, the colors."
             ): vol.In(sorted(PALETTES)),
@@ -152,6 +169,9 @@ class ProposeDashboard(ProposingTool):
         written = await hass.async_add_executor_job(read_yaml, inputs["yaml"])
         if not isinstance(written, dict):
             fail("The YAML has to be a dashboard")
+        # Not in the text, where a comment can have it and an escape can stand for it.
+        if HIDDEN in str({**inputs, "yaml": written}):
+            fail(f"{HIDDEN} stands for something that you cannot see. Leave it out")
         display = written.get("display", {})
         if not isinstance(display, dict):
             fail("display must be an object")
@@ -208,7 +228,7 @@ def _checked(
         installation.widgets,
         installation.primitives,
     )
-    entity_ids, unclear = _used(content["items"], installation)
+    entity_ids, unclear = _used(hass, content["items"], installation)
     unshared = [one for one in entity_ids if not is_shared(hass, one)]
     if unshared:
         # The same for both, so nothing tells what the home has.
@@ -220,14 +240,20 @@ def _checked(
 
 
 def _used(
-    items: list[Element], installation: Installation
+    hass: HomeAssistant, items: list[Element], installation: Installation
 ) -> tuple[list[str], list[str]]:
     """Return the entities that elements name, and the ids of unclear elements."""
     places = EntityPlaces(installation.widgets, installation.primitives)
-    reader = TemplateReader(installation.entities.domains)
+    # Not all domains of the home, because the answer would tell which it has.
+    known = installation.entities.entity_ids
+    reader = TemplateReader(
+        {one.split(".")[0] for one in known if is_shared(hass, one)}
+    )
     entity_ids: list[str] = []
     unclear = [
-        item["id"] for item in every_item(items) if places.uses_other_things(item)
+        item["id"]
+        for item in every_item(items)
+        if places.uses_other_things(item) or places.has_entities_from_template(item)
     ]
 
     def note_entity(entity_id: str, _config: Element, _item: Element) -> str:

@@ -60,3 +60,17 @@ def test_a_proposal_is_gone_after_7_days_and_makes_room(
 
     assert error.value.code == "proposal_unknown"
     assert names(proposals) == ["corrected", "new"]
+
+
+@pytest.mark.parametrize("dashboard_id", [None, "hall"])
+def test_a_correction_for_another_dashboard_leaves_the_proposal(
+    dashboard_id: str | None,
+) -> None:
+    proposals = Proposals()
+    kept = proposals.keep(draft("kept", "kitchen"))
+
+    with pytest.raises(RefusedError) as error:
+        proposals.keep(draft("other", dashboard_id), kept.proposal_id)
+
+    assert error.value.code == "proposal_unknown"
+    assert proposals.waiting() == [kept]

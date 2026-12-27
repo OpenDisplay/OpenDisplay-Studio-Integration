@@ -59,6 +59,7 @@ TOO_MUCH: Final = Refusal(
 )
 # The most bytes of an answer.
 MAX_ANSWER: Final = 32 * 1024
+LONGEST_MESSAGE: Final = 2000
 # Of a design, before anything of it is hidden. A larger one is not looked through.
 MAX_DESIGN: Final = 4 * MAX_ANSWER
 # What a display and the picture for it have in common.
@@ -83,7 +84,9 @@ def within_limit(answer: dict[str, Any], refusal: Refusal = TOO_MUCH) -> dict[st
 
 
 def _refused(refusal: Refusal) -> llm.ToolResult:
-    data: JsonObjectType = {"error": refusal.code, "message": refusal.message}
+    # A message can quote what the assistant wrote.
+    message = refusal.message[:LONGEST_MESSAGE]
+    data: JsonObjectType = {"error": refusal.code, "message": message}
     return llm.ToolResult(data, error=True)
 
 

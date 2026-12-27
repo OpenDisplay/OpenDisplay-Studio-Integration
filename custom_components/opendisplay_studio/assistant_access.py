@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.importlib import async_import_module
 
+from .assistant_proposals import Proposals
 from .const import CONF_ASSISTANTS, DOMAIN, LOGGER
 from .private_errors import traceback_without_addresses
 
@@ -110,7 +111,8 @@ class _Offer:
             self._withdraw()
 
     def _withdraw(self) -> None:
-        self._hass.data[DOMAIN].proposals.clear()
+        # Another object, so that a call that has begun before does not add to it.
+        self._hass.data[DOMAIN].proposals = Proposals()
         unregister, self._unregister = self._unregister, None
         if unregister is not None:
             unregister()

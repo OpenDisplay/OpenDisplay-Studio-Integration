@@ -70,8 +70,11 @@ class Proposals:
         """Add a proposal, or put a corrected one in the place of an earlier one."""
         others = [one for one in self.waiting() if one.proposal_id != replaced_id]
         replaced = self._waiting.get(replaced_id) if replaced_id else None
-        if replaced_id is not None and replaced is None:
-            message = "This proposal does not wait any more. Leave out proposal_id."
+        is_same = replaced and replaced.draft.dashboard_id == draft.dashboard_id
+        if replaced_id is not None and not is_same:
+            message = (
+                "No such proposal waits for this dashboard. Leave out proposal_id."
+            )
             raise RefusedError("proposal_unknown", message)
         dashboard_ids = [one.draft.dashboard_id for one in others]
         is_full = len(others) >= MAX_PROPOSALS or (
@@ -88,7 +91,3 @@ class Proposals:
         )
         self._waiting[proposal.proposal_id] = proposal
         return proposal
-
-    def clear(self) -> None:
-        """Forget all of them, because the user turned the assistants off."""
-        self._waiting.clear()

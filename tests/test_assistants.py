@@ -19,7 +19,6 @@ from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.opendisplay_studio import assistant_access
-from custom_components.opendisplay_studio.assistant_proposals import Draft
 from custom_components.opendisplay_studio.assistant_tools import ReadingTool
 from custom_components.opendisplay_studio.const import DOMAIN
 
@@ -123,16 +122,6 @@ async def test_the_switch_works_without_a_reload_and_is_off_at_first(
 
     assert states == [(on, on) for on in (False, True, False, True)]
     assert unloads == []
-
-
-async def test_turning_off_forgets_what_was_proposed(assistant: Assistant) -> None:
-    await assistant.turn(on=True)
-    proposals = assistant.hass.data[DOMAIN].proposals
-    proposals.keep(Draft("anthropic", "", {}))
-
-    await assistant.turn(on=False)
-
-    assert proposals.waiting() == []
 
 
 async def test_turned_off_while_the_tools_load_nothing_is_offered(
