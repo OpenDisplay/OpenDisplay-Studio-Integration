@@ -418,8 +418,9 @@ Studio then checks both against the manifest, and fills missing options with the
 **Rules**
 
 - It is a pure function like a renderer: no Home Assistant, files, network or clock.
-- It is fast and always returns. It runs in the event loop without a time limit, each time an item
-  in the old form is checked. See [Limits and known gaps](#limits-and-known-gaps).
+- It is fast and always returns. It runs in a thread, each time an item in the old form is checked.
+  All conversions of one package together get 30 seconds. See
+  [Limits and known gaps](#limits-and-known-gaps).
 - It copes with options that already have the new form, as in the example. Two things store an old
   `version` beside new options: Studio kept the `version` when options were saved again before
   migrations existed, and a save with an older package writes the older version.
@@ -1285,6 +1286,7 @@ Sources: [`widgets/__init__.py`][registry], [`compiler.py`][compiler], [`resolve
 | Nothing is picked | No error. `context.sources[key]` and `context.data[key]` are `[]`, and the renderer has to draw a message |
 | `migrations.py` does not run, has no dictionary `MIGRATIONS`, or a key in it is no version, longer than 64 characters or newer than the package, or a value is no function | The package fails to load, as above |
 | A migration raises anything, `SystemExit` included, or returns something that is no `config` | Like invalid options. The error names the item, the Inklet, both versions and the migration. The traceback is logged once |
+| The migrations of a package take longer than 30 s | Like invalid options, for the items of this package only. The error says so. No migration of this code begins again until that thread ends or changed code is loaded |
 | Migrated sources or options are invalid | Like invalid options. The error names the item, the Inklet and both versions |
 | An item from a newer version than the installed one | It is used if its sources and options fit. Otherwise like invalid options, and the error names the newer version |
 | Stored sources or options are invalid | `DashboardValidationError`. Saving or preview is refused. At startup and after a reload the dashboard is kept unchanged and shown as broken |
@@ -1355,9 +1357,24 @@ connection was lost. It first waits until the user has ended a drag, closed a di
 finished a text with Enter or by leaving the field. A search does not count. It also waits while the
 user is in a field of an Inklet that has other options or another version now. It shows no notice.
 
-**Per package**, in order: read `widget.yml`, check the manifest, check the folder name, load the
-renderer, load the provider, load translations, read `preview.png`, load `migrations.py`, check that
-the `data` of every source exists, check that the id is free.
+**What is stored is converted before the swap**, each package in a thread of its own
+([`widget_conversions.py`][conversions]). A command that checks a dashboard, a group or a file does
+the same first. So no migration runs in the event loop, and one that hangs delays a start or a
+reload by 30 seconds once, until Home Assistant is restarted.
+
+**Per package**, in order: check that each file that Studio reads is a regular one, read
+`widget.yml`, check the manifest, check the folder name, load the renderer, load the provider, load
+translations, read `preview.png`, load `migrations.py`, check that the `data` of every source
+exists, check that the id is free.
+
+**What the panel cannot get** keeps a package from loading, because one such value would keep the
+panel from getting any Inklet. That is a translation that is no text, a text with half of a
+surrogate pair, a whole number over 64 bits and a number that is not finite. The message names the
+file and the key. **Files** that are none, such as a pipe, a device or a folder with the name of a
+file, are not read. This goes for `widget.yml`, `states.yml`, `preview.png`, `*.py` and
+`translations/*.json`. A link to a regular file is followed. **Messages** of errors of a package are
+cut to one line of 300 characters, without control and direction characters, for the panel and the
+log. A traceback in the log has the whole one.
 
 **Module names.** A user package's file is run from source under
 `opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers the path of the folder
@@ -1455,7 +1472,7 @@ and one warning in the log that names it too. `message` does not repeat the name
 
 An integration may take 30 seconds for all of it. Its packages are loaded beside each other, so each
 that hangs has its own entry, and the others load. Within this time a package with migrations also
-converts what is stored, so that a migration that hangs does not do it in the event loop. What is not
+converts what is stored, so that one with a migration that hangs has an entry too. What is not
 done then is given up, and is not begun again as long as it runs. A function that does not return at all
 stops Home Assistant, as any other code in the event loop does.
 
@@ -1484,15 +1501,17 @@ command accepts a package does not mean that it is safe.
   The list of the widgets gives these texts in the same way, also the translated ones
   ([`strangers_text.py`][strangers]).
 - `replaces` is `null` when the folder of the package is free. Otherwise it is
-  `{"version", "author", "change", "fingerprint", "isCheckout", "usedBy"}`. It is read from the disk,
-  so a package that did not load is told too. `version` is `null` when its `widget.yml` does not say it.
+  `{"version", "author", "change", "fingerprint", "isCheckout", "path", "usedBy"}`. It is read from
+  the disk, so a package that did not load is told too. `version` is `null` when its `widget.yml`
+  does not say it.
 - `change` is `newer`, `older`, `same` for the same version with other files, `identical` for the
   same files, or `unknown` without an installed version.
 - `fingerprint` is a hash over the paths and contents of the installed files. A link in the package
   counts with its target and is not followed. What cannot be read counts as such. `usedBy` lists
   the `id` and `name` of each stored dashboard with this Inklet, also of a broken one.
 - `isCheckout` is `true` when the installed folder itself has a `.git`. Such a folder is neither
-  replaced nor removed, see below. It is `false` for a link to a checkout.
+  replaced nor removed, see below. It is `false` for a link to a checkout. `path` is that of the
+  folder on the disk.
 
 **The ZIP file** holds one package, at any depth: the folder of its only `widget.yml`, which can have
 any name. What is beside that folder is left out, and so are `__pycache__`, `__MACOSX`, `*.pyc` and
@@ -1881,9 +1900,9 @@ All have English and German translations. Texts without a Polish translation are
   browser. It keeps the fields of the old version until **Reload widgets** is pressed there or the
   page is loaded again. An option changed in between, after a save that returned the new form, can
   be refused by the next save.
-- **A migration that never returns stops Home Assistant.** It runs in the event loop without a time
-  limit, when Studio starts and at each reload. After a restart it stops it again, until the folder
-  of the package is removed. A slow one delays everything else in Home Assistant.
+- **A migration that never returns keeps its thread** until Home Assistant restarts. It delays each
+  start by 30 s, and then the dashboards with the old form of its Inklet are shown as broken. They
+  return with a reload after the package is repaired.
 - **A renderer that never returns keeps its thread**, and a loop also keeps using the processor,
   until Home Assistant restarts. It delays the first picture with it by 30 s, and then only shows a
   placeholder.
@@ -2045,6 +2064,7 @@ _To be written._
 [widget-fit]: ../custom_components/opendisplay_studio/widget_fit.py
 [render-warnings]: ../custom_components/opendisplay_studio/render_warnings.py
 [compose]: ../custom_components/opendisplay_studio/sdk/compose.py
+[conversions]: ../custom_components/opendisplay_studio/widget_conversions.py
 [contract-12]: ../WIDGET_CONTRACT.md#L12
 [contract-58]: ../WIDGET_CONTRACT.md#L58
 [contract-98]: ../WIDGET_CONTRACT.md#L98

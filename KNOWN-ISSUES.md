@@ -690,3 +690,37 @@ after 24 hours that the dashboard cannot be drawn and asks you to open it. It is
 dashboard may be fine. "Last sends" says that it was a message.
 Accepted: A message that cannot be drawn is very rare. No step removes it yet.
 Since: 15.12d
+
+## A migration of an Inklet that never returns keeps a thread of Home Assistant
+Python cannot stop a thread, so it goes on until Home Assistant restarts. Each start, and the first
+reload with this code, waits 30 seconds for it, and all dashboards wait with it. Then only the
+dashboards and templates with the old form of this Inklet are shown as broken. A way around: repair or
+remove the package, then choose "Reload widgets", or restart Home Assistant.
+Accepted: Python cannot stop a thread. No step changes it.
+Since: 20.4c
+
+## A package of the user that hangs while Home Assistant starts holds up Studio
+This is about code that hangs as soon as it is loaded, not about migrations. A reload gives it up
+after 60 seconds, but the start has no such limit, so the panel does not come. A way around: remove
+the folder of the package by hand and restart Home Assistant. An upload is tried first, so this
+needs a package that was copied by hand or that hangs only sometimes.
+Accepted: It needs a mistake that an upload finds before. No step changes it.
+Since: 20.4c
+
+## The traceback in the log has the whole message of an error of an Inklet
+Only the message itself is cut to one line of 300 characters, for the panel and the log. The lines
+below it are those of Python.
+Accepted: Only Python itself writes it, and an author needs it. No step changes it.
+Since: 20.4c
+
+## Long labels of a package are shown whole
+The name, the description and the author are cut, but not the category and the labels of options,
+choices and sources.
+Accepted: It harms only the look of its own card and properties. No step changes it.
+Since: 20.4c
+
+## A very large file in a package is read whole
+Studio leaves out pipes, devices and folders, but has no limit for the size of a regular file that
+was copied by hand. An upload has one.
+Accepted: It is a mistake that is hard to make. No step changes it.
+Since: 20.4c

@@ -218,7 +218,7 @@ async def _async_check_unused(
 ) -> None:
     """Refuse to remove an Inklet that a dashboard, template or other Inklet needs."""
     # With `force` too: the reload converts everything for a package of an integration
-    # that takes over, and in the event loop nobody could stop a migration that hangs.
+    # that takes over, and each reload would wait for a migration that hangs.
     data: OpenDisplayStudioData = hass.data[DOMAIN]
     catalog = data.widgets.without(widget_id)
     folder = package_folder(widget_id)
@@ -317,8 +317,8 @@ def _try(data: OpenDisplayStudioData, directory: Path) -> tuple[WidgetRegistry, 
     """
     Load the package in `directory`, and return the catalog with it and what breaks.
 
-    This converts everything that is stored, as the reload does it later in the event
-    loop. So a migration that hangs does it here, and not there.
+    This converts everything that is stored, as the reload does it later. So a package
+    with a migration that hangs is refused.
     """
     # The folder may be deleted before this ends.
     places = (directory, directory.resolve())

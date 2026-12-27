@@ -45,12 +45,12 @@ from .validation import (
     string,
 )
 from .versions import (
-    StoredVersion,
     StoredVersions,
     VersionNotFoundError,
     VersionNotKeptError,
     VersionStore,
 )
+from .widget_conversions import async_with_conversions
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
@@ -333,7 +333,11 @@ class DashboardStore:
                 # panel left open from naming another record by accident.
                 record_id = str(uuid4())
             self._records[record_id] = record
-        self.revalidate(self._registry)
+        self.revalidate(await self._async_registry_for(self.stored()))
+
+    async def _async_registry_for(self, value: object) -> WidgetRegistry:
+        """Return the catalog to check `value` with, right after this."""
+        return await async_with_conversions(self._hass, self._registry, value)
 
     def _reclaim_ids(self) -> None:
         """Name a record by its stored id again once no other record has that id."""
@@ -361,6 +365,10 @@ class DashboardStore:
                     record.error,
                 )
         self._listeners.tell()
+
+    def stored(self) -> tuple[Any, ...]:
+        """Return every record as the storage holds it, to be read only."""
+        return tuple(record.stored for record in self._records.values())
 
     def unusable_with(self, registry: WidgetRegistry) -> list[dict[str, str]]:
         """
@@ -457,9 +465,10 @@ class DashboardStore:
         async with self._lock:
             if len(self._records) >= MAX_DASHBOARDS:
                 raise DashboardValidationError("dashboard limit reached")
-            dashboard = validate_dashboard(value, self._registry)
+            registry = await self._async_registry_for(value)
+            dashboard = validate_dashboard(value, registry)
             if advanced and dashboard["mode"] == "basic":
-                dashboard = validate_dashboard(as_advanced(dashboard), self._registry)
+                dashboard = validate_dashboard(as_advanced(dashboard), registry)
             now = datetime.now(UTC).isoformat()
             dashboard.update({"id": str(uuid4()), "createdAt": now, "updatedAt": now})
             return await self._async_put(dashboard)
@@ -489,7 +498,8 @@ class DashboardStore:
                 raise DashboardConflictError(
                     "the dashboard was saved since this version was opened"
                 )
-            dashboard = validate_dashboard(value, self._registry)
+            registry = await self._async_registry_for(value)
+            dashboard = validate_dashboard(value, registry)
             if current.mode() not in (None, dashboard["mode"]):
                 raise ModeIsFixedError(
                     f"the dashboard is {current.mode()} and stays so; create a new one "
@@ -542,10 +552,16 @@ class DashboardStore:
         ]
         return await self._versions.async_limit(earlier)
 
-    def _checked(self, dashboard_id: str, version: StoredVersion) -> _Record:
-        record = _Record({**version, "id": dashboard_id})
-        record.check(dashboard_id, self._registry)
-        return record
+    async def _async_checked(
+        self, dashboard_id: str, versions: StoredVersions
+    ) -> tuple[_Record, ...]:
+        registry = await self._async_registry_for(versions)
+        records = tuple(
+            _Record({**version, "id": dashboard_id}) for version in versions
+        )
+        for record in records:
+            record.check(dashboard_id, registry)
+        return records
 
     async def async_versions(self, dashboard_id: str) -> DashboardVersions:
         """
@@ -553,10 +569,8 @@ class DashboardStore:
 
         `error` says why a version cannot be used any more; it is empty for the others.
         """
-        records = [
-            self._checked(dashboard_id, version)
-            for version in await self._async_earlier(dashboard_id)
-        ]
+        earlier = await self._async_earlier(dashboard_id)
+        records = await self._async_checked(dashboard_id, earlier)
         return [
             {
                 "updatedAt": record.text("updatedAt"),
@@ -571,7 +585,7 @@ class DashboardStore:
         """Return the earlier version saved at `version`, if it can still be used."""
         for stored in await self._async_earlier(dashboard_id):
             if _text(stored, "updatedAt") == version:
-                record = self._checked(dashboard_id, stored)
+                [record] = await self._async_checked(dashboard_id, [stored])
                 if record.dashboard is None:
                     raise DashboardValidationError(record.error)
                 return record.dashboard

@@ -65,7 +65,8 @@ async def test_it_is_what_a_dashboard_with_that_widget_gets(
     if fallback_size:
         item["widget"]["fallbackSize"] = fallback_size
     dashboard = dashboard_with([container("box", [item])])
-    checked = validate_dashboard(dashboard, hass.data[DOMAIN].widgets)
+    widgets = hass.data[DOMAIN].widgets
+    checked = await hass.async_add_executor_job(validate_dashboard, dashboard, widgets)
 
     [answer] = await answers(call, item["widget"])
 

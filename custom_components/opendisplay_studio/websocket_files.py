@@ -15,6 +15,7 @@ from .home_entities import HomeEntities, checked_config
 from .primitives import DEFAULT_PRIMITIVES
 from .source_slots import MAX_SLOTS
 from .web_addresses import MAX_WEB_ADDRESSES
+from .widget_conversions import async_with_conversions
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -45,8 +46,12 @@ def choices_from(raw: dict[str, Any]) -> Choices:
     )
 
 
-async def async_installation(hass: HomeAssistant) -> Installation:
-    """Return what is installed here, read from the disk where it has to be."""
+async def async_installation(hass: HomeAssistant, checked: object) -> Installation:
+    """
+    Return what is installed here, read from the disk where it has to be.
+
+    `checked` is what somebody checks against it right after this.
+    """
     widgets: WidgetRegistry = hass.data[DOMAIN].widgets
 
     def read_files() -> set[str]:
@@ -56,4 +61,5 @@ async def async_installation(hass: HomeAssistant) -> Installation:
         return names
 
     fonts = await hass.async_add_executor_job(read_files)
+    widgets = await async_with_conversions(hass, widgets, checked)
     return Installation(widgets, DEFAULT_PRIMITIVES, fonts, HomeEntities(hass))

@@ -624,6 +624,8 @@ export interface PackageReplaced {
   fingerprint: string;
   /** Its folder has a `.git`, so it is not replaced. */
   isCheckout: boolean;
+  /** Of its folder, for those who have to go there by hand. */
+  path: string;
   usedBy: Array<{ id: string; name: string }>;
 }
 

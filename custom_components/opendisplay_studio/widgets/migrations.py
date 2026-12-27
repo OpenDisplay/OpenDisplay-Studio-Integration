@@ -7,6 +7,7 @@ the function that brings `options` and `sources` into the form of that version.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ MIGRATIONS_NAME: Final = "MIGRATIONS"
 
 # The `options` and `sources` of one widget, as a dashboard stores them.
 type WidgetConfig = dict[str, Any]
+# A widget, the version that stored it, and what it stored.
+type ConversionKey = tuple[str, str, str]
 
 
 class MigrationsError(ValueError):
@@ -41,6 +44,45 @@ class Migration:
 
     version: str
     convert: Callable[[WidgetConfig], object]
+
+
+# What was converted already, or why it could not be.
+type Conversions = dict[ConversionKey, WidgetConfig | MigrationFailedError]
+
+# The ends of the threads in which a migration takes too long, by the code of its
+# package. It outlives a reload, as the threads do.
+_HANGING: Final[dict[str, threading.Event]] = {}
+
+
+def stored_config(widget: dict[str, Any]) -> WidgetConfig:
+    """Return what a migration gets of a stored widget, not checked yet."""
+    return {
+        "sources": widget.get("sources", {}),
+        "options": widget.get("options", {}),
+    }
+
+
+def conversion_key(
+    widget_type: str, stored: str, config: WidgetConfig
+) -> ConversionKey:
+    """Return what names one conversion in the catalog that it is for."""
+    return widget_type, stored, repr(config)
+
+
+def note_hanging(code: str, ended: threading.Event) -> None:
+    """Remember a thread, so that no other one begins beside it."""
+    _HANGING[code] = ended
+
+
+def check_hanging(code: str) -> None:
+    """Raise `MigrationFailedError` while a migration of this code still hangs."""
+    ended = _HANGING.get(code)
+    if ended is not None and not ended.is_set():
+        message = (
+            "a migration takes too long and still runs. Repair or remove the package, "
+            "then reload the widgets"
+        )
+        raise MigrationFailedError(message)
 
 
 def version_order(version: str) -> tuple[Any, ...]:

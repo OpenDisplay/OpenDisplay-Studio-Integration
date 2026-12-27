@@ -21,6 +21,7 @@ from .listeners import Listeners
 from .primitives import DEFAULT_PRIMITIVES
 from .stored_file import async_save_confirmed
 from .validation import DashboardValidationError, string
+from .widget_conversions import async_with_conversions
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -149,7 +150,14 @@ class GroupTemplates:
                 # Nothing else can name this record.
                 template_id = str(uuid4())
             self._records[template_id] = record
-        self.revalidate(self._registry)
+        stored = self.all_stored()
+        self.revalidate(
+            await async_with_conversions(self._hass, self._registry, stored)
+        )
+
+    def all_stored(self) -> list[Any]:
+        """Return every record as the storage holds it, to be read only."""
+        return [record.stored for record in self._records.values()]
 
     def _give_up(self, reason: str) -> None:
         self._is_readable = False
@@ -300,7 +308,8 @@ class GroupTemplates:
         self, template_id: str, stored: dict[str, Any]
     ) -> TemplateEntry:
         record = _Record(stored)
-        record.check(template_id, self._installation(self._registry))
+        registry = await async_with_conversions(self._hass, self._registry, stored)
+        record.check(template_id, self._installation(registry))
         await self._async_save({**self._records, template_id: record})
         return record.entry(template_id)
 

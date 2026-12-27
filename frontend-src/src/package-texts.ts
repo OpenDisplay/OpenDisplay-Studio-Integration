@@ -1,4 +1,3 @@
-import { folderOf, pathOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import type { PackageQuestion, Successor } from "./package-work";
 import { strings } from "./strings";
@@ -13,10 +12,12 @@ export interface QuestionText {
 
 const texts = () => strings.settings.widgets.packages;
 
-const textOfChange = (
-  id: string,
-  { change, version, isCheckout }: PackageReplaced
-): QuestionText => {
+const textOfChange = ({
+  change,
+  version,
+  isCheckout,
+  path,
+}: PackageReplaced): QuestionText => {
   const text = texts();
   if (change === "identical") {
     return { heading: text.identicalTitle, note: text.identicalNote };
@@ -24,7 +25,7 @@ const textOfChange = (
   if (isCheckout) {
     return {
       heading: text.checkoutTitle,
-      note: text.checkoutNote(pathOf(folderOf(id))),
+      note: text.checkoutNote(path),
     };
   }
   if (change === "newer") {
@@ -44,9 +45,9 @@ const textOfChange = (
   };
 };
 
-export const reviewText = ({ id, replaces }: PackageReview): QuestionText => {
+export const reviewText = ({ replaces }: PackageReview): QuestionText => {
   const { installTitle, install } = texts();
-  if (replaces) return textOfChange(id, replaces);
+  if (replaces) return textOfChange(replaces);
   return { heading: installTitle, confirm: install };
 };
 

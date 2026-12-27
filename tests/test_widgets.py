@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 import yaml  # type: ignore[import-untyped]
 from homeassistant.core import ServiceCall, SupportsResponse
+from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
@@ -54,6 +56,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
+GERMAN = "translations/de.json"
 FRAME = {"x": 20, "y": 20, "width": 360, "height": 240}
 
 
@@ -445,7 +448,7 @@ class TestLoading:
         )
         for language, texts in {
             "de": {"name": "Uhr\u202e " * 100, "description": "Wort\n" * 500},
-            "fr": {"name": "\u200b", "description": 7},
+            "fr": {"name": "\u200b", "description": "Mot"},
         }.items():
             (directory / "translations" / f"{language}.json").write_text(
                 json.dumps(texts), encoding="utf-8"
@@ -467,7 +470,6 @@ class TestLoading:
         assert len(german["description"]) == MAX_DESCRIPTION_SHOWN
         # A name that shows nothing would leave a card without one.
         assert shown("fr")["name"] == "loud"
-        assert shown("fr")["description"] == "7"
 
     def test_built_in_texts_are_shown_as_they_are(self) -> None:
         for widget_id in DEFAULT_REGISTRY.widget_types:
@@ -512,6 +514,84 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert "en.json" in registry.errors[0].message
+
+    @pytest.mark.parametrize(
+        ("file", "content", "reason"),
+        [
+            (
+                GERMAN,
+                r'{"categories.General": "\ud800"}',
+                "categories.General: must be",
+            ),
+            (GERMAN, '{"runtime.now": 5}', "runtime.now: must be a text"),
+            (GERMAN, "[]", "must contain an object"),
+            ("widget.yml", "default: 1" + "0" * 30, "options: has a value that"),
+            ("widget.yml", "default: .inf", "options: has a value that"),
+            ("widget.yml", r'default: "\ud800"', "options: has a value that"),
+        ],
+        ids=["half a pair", "a number", "a list", "huge", "infinite", "a default"],
+    )
+    def test_what_cannot_be_sent_harms_only_its_package(
+        self, tmp_path: Path, file: str, content: str, reason: str
+    ) -> None:
+        """One such value would keep the panel from getting any Inklet."""
+        for widget_id in ("good", "bad"):
+            manifest = HELLO_MANIFEST.format(widget_id=widget_id)
+            directory = package(tmp_path, widget_id, manifest, HELLO_RENDERER)
+        if file == "widget.yml":
+            option = "{ key: size, label: Size, selector: { text: {} }, " + content
+            content = (
+                f"{manifest}options:\n  - {{ section: x, fields: [{option} }}] }}\n"
+            )
+        (directory / file).write_text(content, "utf-8")
+
+        registry = WidgetRegistry.from_directories(tmp_path / "none", tmp_path)
+
+        assert registry.widget_types == {"good"}
+        [error] = [entry.as_dict() for entry in registry.errors]
+        assert error["folder"] == "bad"
+        assert f"{file}: {reason}" in error["message"]
+        assert json_bytes([registry.definitions("de"), error])
+
+    @pytest.mark.parametrize(
+        ("name", "kind"),
+        [
+            ("widget.yml", "pipe"),
+            ("helper.py", "device"),
+            (GERMAN, "pipe"),
+            ("states.yml", "folder"),
+            ("preview.png", "folder"),
+        ],
+    )
+    def test_a_file_that_is_none_is_reported_and_never_read(
+        self, tmp_path: Path, name: str, kind: str
+    ) -> None:
+        """Reading a pipe waits for ever, and reading `/dev/zero` never ends."""
+        manifest = HELLO_MANIFEST.format(widget_id="hello")
+        path = package(tmp_path, "hello", manifest, HELLO_RENDERER) / name
+        path.unlink(missing_ok=True)
+        if kind == "pipe":
+            os.mkfifo(path)
+        elif kind == "device":
+            path.symlink_to("/dev/zero")
+        else:
+            path.mkdir()
+
+        [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        assert (error.folder, error.message) == (
+            "hello",
+            f"{name} is not a regular file",
+        )
+
+    def test_a_folder_whose_name_is_no_text_is_reported(self, tmp_path: Path) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="bad")
+        package(tmp_path, "bad\udcff\n", manifest, HELLO_RENDERER)
+
+        [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        assert error.folder == r"'bad\udcff\n'"
+        assert json_bytes(error.as_dict())
 
     def test_changed_code_is_really_loaded_again(self, tmp_path: Path) -> None:
         directory = package(

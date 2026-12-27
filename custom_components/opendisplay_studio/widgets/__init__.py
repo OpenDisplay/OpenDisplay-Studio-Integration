@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 import sys
@@ -18,6 +19,7 @@ from uuid import uuid4
 
 import voluptuous as vol
 import yaml  # type: ignore[import-untyped]
+from homeassistant.helpers.json import json_bytes
 
 from custom_components.opendisplay_studio.const import INTEGRATION_VERSION
 from custom_components.opendisplay_studio.data_providers import (
@@ -53,19 +55,34 @@ from .manifest import (
 from .migrations import (
     MIGRATIONS_FILE,
     MIGRATIONS_NAME,
+    Conversions,
     Migration,
+    MigrationFailedError,
+    WidgetConfig,
+    check_hanging,
+    conversion_key,
     is_newer,
+    migrated,
+    migrations_since,
     read_migrations,
 )
 from .options import option_defaults
 from .origin import BUILT_IN, USER, Origin
-from .preview import read_preview
-from .states import ExampleStates
+from .preview import PREVIEW_FILE, read_preview
+from .states import STATES_FILE, ExampleStates
 
 BUILTIN_WIDGET_DIRECTORY: Final = Path(__file__).parent
 # Words every widget shares (Appearance, Show frame ...); a package may override them.
 COMMON_TRANSLATIONS: Final = BUILTIN_WIDGET_DIRECTORY / "translations"
 DEFAULT_LANGUAGE: Final = "en"
+# Everything that is read of a package. A renderer in a folder is checked by its name.
+READ_FILES: Final = (
+    MANIFEST_FILE,
+    STATES_FILE,
+    PREVIEW_FILE,
+    "*.py",
+    "translations/*.json",
+)
 SDK_ALIAS: Final = "opendisplay_studio"
 
 type WidgetRenderer = Callable[[WidgetContext], list[dict[str, Any]]]
@@ -138,6 +155,14 @@ class LoadProgress:
     folder: Path | None = None
 
 
+def _is_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 def _expose_sdk() -> None:
     """Let user packages write `from opendisplay_studio.sdk import ...`."""
     package = importlib.import_module(__package__.rsplit(".", 1)[0])
@@ -185,8 +210,40 @@ def _load_module(directory: Path, file_name: str, *, builtin: bool) -> Any:
 def _read_translations(folder: Path) -> dict[str, dict[str, str]]:
     translations: dict[str, dict[str, str]] = {}
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
-        translations[path.stem] = json.loads(path.read_text(encoding="utf-8"))
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        _check_texts(texts, f"translations/{path.name}")
+        translations[path.stem] = texts
     return translations
+
+
+def _check_texts(texts: object, file: str) -> None:
+    if not isinstance(texts, dict):
+        message = f"{file}: must contain an object"
+        raise WidgetPackageError(message)
+    for key, text in texts.items():
+        if not isinstance(text, str) or not _can_be_sent([key, text]):
+            message = f"{file}: {key}: must be a text that can be sent"
+            raise WidgetPackageError(message)
+
+
+def _can_be_sent(value: object) -> bool:
+    """Return whether the panel can get a value. One it cannot would keep back all."""
+    try:
+        json_bytes(value)
+        # The other one sends a number that is not finite as nothing.
+        json.dumps(value, allow_nan=False, default=str)
+    except TypeError, ValueError:
+        return False
+    return True
+
+
+def _check_shown(package: WidgetPackage) -> None:
+    """Raise unless the panel can get the package, also if its labels cannot be made."""
+    shown = WidgetRegistry.localized(package, DEFAULT_LANGUAGE)
+    for key, value in shown.items():
+        if not _can_be_sent(value):
+            message = f"{MANIFEST_FILE}: {key}: has a value that cannot be sent"
+            raise WidgetPackageError(message)
 
 
 def _load_translations(directory: Path) -> dict[str, dict[str, str]]:
@@ -248,7 +305,18 @@ def check_studio_version(raw: object) -> None:
         raise ManifestError(message, key)
 
 
+def _check_files(directory: Path) -> None:
+    """Raise if a file is none. Reading a pipe or a device could take for ever."""
+    for pattern in READ_FILES:
+        for path in directory.glob(pattern):
+            if not path.is_file():
+                name = path.relative_to(directory).as_posix()
+                message = f"{name} is not a regular file"
+                raise WidgetPackageError(message)
+
+
 def _read_manifest(directory: Path) -> dict[str, Any]:
+    _check_files(directory)
     raw = yaml.safe_load((directory / MANIFEST_FILE).read_text(encoding="utf-8"))
     check_studio_version(raw)
     manifest = parse_manifest(raw, directory.name)
@@ -272,7 +340,7 @@ def _load_package(
     if hasattr(module, "NEXT_CHANGE") and not callable(next_change):
         message = f"{manifest['renderer']}: NEXT_CHANGE must be a function"
         raise WidgetPackageError(message)
-    return WidgetPackage(
+    package = WidgetPackage(
         manifest=manifest,
         renderer=cast("WidgetRenderer", renderer),
         providers=_load_provider(directory, manifest, builtin=builtin),
@@ -290,6 +358,8 @@ def _load_package(
             else f"{directory.name}:{_package_digest(directory)}"
         ),
     )
+    _check_shown(package)
+    return package
 
 
 def package_directories(root: Path) -> list[Path]:
@@ -297,7 +367,7 @@ def package_directories(root: Path) -> list[Path]:
     return [
         directory
         for directory in sorted(root.iterdir())
-        if directory.is_dir() and (directory / MANIFEST_FILE).is_file()
+        if directory.is_dir() and (directory / MANIFEST_FILE).exists()
     ]
 
 
@@ -321,7 +391,9 @@ def load_error(
 ) -> LoadError:
     """Return what to tell of a package that did not load."""
     reason = describe_error(error, files or {}, MANIFEST_KEYS)
-    return LoadError(folder, load_message(error), origin, reason)
+    # A name on the disk need not be text that can be sent.
+    name = folder if folder.isprintable() else ascii(folder)
+    return LoadError(name, load_message(error), origin, reason)
 
 
 def load_for_good(directory: Path, origin: Origin) -> LoadedPackage:
@@ -433,6 +505,8 @@ class WidgetRegistry:
         self.providers: dict[str, DataProvider] = built_in_providers()
         # What other integrations bring, also what is not used now.
         self._provided: tuple[WidgetPackage, ...] = ()
+        # See `widget_conversions.py`.
+        self.conversions: Conversions = {}
 
     @classmethod
     def from_directories(
@@ -617,6 +691,27 @@ class WidgetRegistry:
         """Return the manifest of an installed widget."""
         return self.package(widget_type).manifest
 
+    def converted(
+        self, widget_type: str, stored: str, config: WidgetConfig
+    ) -> WidgetConfig:
+        """
+        Return what the version `stored` of a widget stored, in the form of this one.
+
+        In the event loop nothing could end a migration that hangs. So there it only
+        finds what a thread did before. Raises `MigrationFailedError`.
+        """
+        done = self.conversions.get(conversion_key(widget_type, stored, config))
+        if isinstance(done, MigrationFailedError):
+            raise MigrationFailedError(str(done)) from done.__cause__
+        if done is not None:
+            return deepcopy(done)
+        if _is_event_loop():
+            message = "the widgets were loaded again in this moment. Try it again"
+            raise MigrationFailedError(message)
+        package = self.package(widget_type)
+        check_hanging(package.code)
+        return migrated(migrations_since(package.migrations, stored), config)
+
     def renderer(self, widget_type: str) -> WidgetRenderer:
         """Return the ODL renderer of an installed widget."""
         return self.package(widget_type).renderer
@@ -628,19 +723,20 @@ class WidgetRegistry:
     def definitions(self, language: str = DEFAULT_LANGUAGE) -> list[dict[str, Any]]:
         """Return every widget as the panel needs it, with labels in `language`."""
         return [
-            self._localized(package, language)
+            self.localized(package, language)
             for _, package in sorted(self._packages.items())
         ]
 
-    def _localized(self, package: WidgetPackage, language: str) -> dict[str, Any]:
+    @staticmethod
+    def localized(package: WidgetPackage, language: str) -> dict[str, Any]:
+        """Return one widget as the panel needs it."""
         manifest = deepcopy(package.manifest)
 
         def label(key: str, fallback: str) -> str:
             return _translate(package.translations, language, key, fallback)
 
         def shown(key: str, limit: int) -> str:
-            # Nobody checked whether a translation is a text.
-            return shown_text(str(label(key, manifest[key])), limit)
+            return shown_text(label(key, manifest[key]), limit)
 
         for source in manifest["sources"]:
             prefix = f"sources.{source['key']}"

@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.components.media_source import MediaSourceItem
 
+from custom_components.opendisplay_studio import widget_conversions
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_import import Installation
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
 from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
@@ -37,6 +43,7 @@ from .test_broken_dashboards import (
     stored_records,
 )
 from .test_dashboard_file_versions import with_items
+from .test_install_package import Pause
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
 from .test_versions import go_back, listed, save
@@ -44,7 +51,7 @@ from .test_web_addresses import addresses, new
 from .test_widgets import package, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine
+    from collections.abc import Callable, Collection, Coroutine, Iterator
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -533,6 +540,154 @@ class TestFailing:
         message = refusal(notice(), registry_with(tmp_path, "3.0.0", code))
 
         assert "the migration to 2.5.0 failed" in message
+
+
+@pytest.fixture
+def pause(tmp_path: Path) -> Iterator[Pause]:
+    created = Pause(tmp_path)
+    yield created
+    created.end()
+
+
+def pausing(pause: Pause) -> str:
+    """Return the usual migrations, which wait until the test ends them."""
+    wait = pause.code().rstrip().replace("\n", "\n    ")
+    hangs = f"def to_2(config):\n    {wait}\n    return to_2_0_0(config)\n"
+    return f'{TO_2}\n\n{hangs}\n\nMIGRATIONS = {{"2.0.0": to_2}}\n'
+
+
+def let_the_time_be_over(
+    is_over: Callable[[], bool], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Give up the last conversion that still waits, as soon as this is true."""
+    waiting: set[asyncio.Future[Any]] = set()
+
+    async def wait(futures: Collection[asyncio.Future[Any]], *, timeout: float) -> None:  # noqa: ASYNC109
+        assert 0 < timeout <= 30
+        waiting.update(futures)
+        while any(not future.done() for future in futures):
+            if is_over() and len(waiting) == 1:
+                break
+            await asyncio.wait(futures, timeout=0.005)
+        waiting.difference_update(futures)
+
+    # Only this module gets the other `wait`.
+    changed = SimpleNamespace(**{**vars(asyncio), "wait": wait})
+    monkeypatch.setattr(widget_conversions, "asyncio", changed)
+
+
+def commands(studio: OpenDisplayStudioData) -> dict[str, dict[str, Any]]:
+    """Return every command that checks a widget as an older version stored it."""
+    old = hall()
+    group = {**old["items"][0], "grouped": True, "name": "box"}
+    display = old["display"]
+    [current] = [entry for entry in studio.dashboards.stored() if entry["id"] == "hall"]
+    file = {
+        "format": "opendisplay-studio-dashboard",
+        "version": 2,
+        "dashboard": {**old, "mode": "advanced"},
+    }
+    return {
+        "migrate_widgets": {"widgets": [notice()["widget"]]},
+        "compose_preview": {"dashboard": old},
+        "create_dashboard": {"dashboard": old},
+        "update_dashboard": {"dashboard_id": "hall", "dashboard": current},
+        "export_group": {"group": group, "display": display},
+        "change_display": {"dashboard": old, "display": display},
+        "read_dashboard_file": {"file": file},
+        "free_container": {"dashboard": old, "container_id": "box"},
+        "convert_widget": {"dashboard": old, "item_id": "notice"},
+        "send_to_displays": {"dashboard": old, "device_ids": ["none"]},
+    }
+
+
+class TestInThreads:
+    """A migration that hangs in the event loop would stop Home Assistant."""
+
+    async def test_one_that_hangs_harms_only_its_dashboards(
+        self,
+        hass: HomeAssistant,
+        call: Call,
+        storage: dict[str, Any],
+        pause: Pause,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        memo = notice()
+        memo["widget"]["type"] = "memo"
+        records = hall(), stored("study", [memo]), stored("kitchen", [text()])
+        before = json.dumps(records)
+        store_records(storage, *records)
+        root = Path(hass.config.path(DOMAIN, "widgets"))
+        manifest = MANIFEST.format(version="2.0.0", option="headline", source="subject")
+        manifest = manifest.replace("id: notice", "id: memo")
+        directory = package(root, "memo", manifest, RENDERER)
+        (directory / "migrations.py").write_text(MIGRATIONS["2.0.0"], "utf-8")
+        await install(hass, "2.0.0", pausing(pause))
+        let_the_time_be_over(pause.has_begun, monkeypatch)
+
+        await restart(hass)
+
+        names, [broken] = await library(call)
+        assert names == ["Kitchen", "Study"]
+        assert broken["id"] == "hall"
+        assert "did not finish within 30 seconds" in broken["error"]
+        assert pause.began_again()
+
+        # Nothing begins a second thread beside the first one.
+        studio = hass.data[DOMAIN]
+        for command, fields in commands(studio).items():
+            response = await call(command, **fields)
+            assert "2.0.0: a migration" in json.dumps(response), command
+        await async_get_config_entry_diagnostics(hass, None)  # type: ignore[arg-type]
+        await async_reload_widgets(hass)
+        assert (await library(call))[0] == ["Kitchen", "Study"]
+        # As the trial of another package does it.
+        trial = studio.dashboards.unusable_with, studio.widgets.without("clock")
+        assert await hass.async_add_executor_job(*trial) == []
+        assert not pause.has_begun()
+        assert json.dumps(stored_records(storage)) == json.dumps(json.loads(before))
+
+        pause.end()
+        async with asyncio.timeout(10):
+            while studio.dashboards.broken():
+                await async_reload_widgets(hass)
+        assert widget_of(studio.dashboards.get("hall"))["version"] == "2.0.0"
+
+    async def test_every_command_converts_what_it_gets(
+        self, hass: HomeAssistant, call: Call, storage: dict[str, Any]
+    ) -> None:
+        store_records(storage, hall())
+        await install(hass, "2.0.0")
+        await restart(hass)
+        old = commands(hass.data[DOMAIN])
+
+        for command, fields in old.items():
+            assert "not converted" not in json.dumps(await call(command, **fields))
+        file = (await call("export_group", **old["export_group"]))["result"]["file"]
+        file["group"] = old["export_group"]["group"]
+        display = old["export_group"]["display"]
+        assert (await call("prepare_group", file=file, display=display))["success"]
+        saved = await call("save_group_template", name="Box", file=file)
+        assert saved["success"], saved
+
+    async def test_what_is_saved_during_a_reload_is_converted_too(
+        self, hass: HomeAssistant, call: Call, storage: dict[str, Any], pause: Pause
+    ) -> None:
+        await install(hass, "1.0.0")
+        store_records(storage, hall())
+        await restart(hass)
+        await install(hass, "2.0.0", pausing(pause))
+        reloading = hass.async_create_task(async_reload_widgets(hass))
+        await pause.begins()
+
+        other = {**hall(), "name": "Attic"}
+        other["items"][0]["children"][0]["widget"]["options"]["message"] = "Late"
+        assert (await call("create_dashboard", dashboard=other))["success"]
+        assert not reloading.done()
+        pause.end()
+        await reloading
+
+        assert await library(call) == (["Attic", "Hall"], [])
 
 
 class TestLoading:

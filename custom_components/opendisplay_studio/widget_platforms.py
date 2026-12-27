@@ -139,8 +139,8 @@ def _load(
     """
     Load a package, and convert everything that is stored with its migrations.
 
-    The next reload does this in the event loop. So a migration that hangs does it here,
-    and not there.
+    So one whose migration hangs is told as a package that did not load, and never waits
+    in the way of a reload.
     """
     package = load_for_good(directory, origin)
     if isinstance(package, WidgetPackage) and package.migrations:

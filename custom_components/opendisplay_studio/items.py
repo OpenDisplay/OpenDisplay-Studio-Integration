@@ -39,8 +39,8 @@ from .widgets.manifest import MAX_VERSION_LENGTH, SIZE_SCHEMA
 from .widgets.migrations import (
     MigrationFailedError,
     is_newer,
-    migrated,
     migrations_since,
+    stored_config,
 )
 from .widgets.options import normalize_options, normalize_sources
 
@@ -215,10 +215,7 @@ def _installed_body(
     stored = string(
         widget.get("version", installed), "widget.version", MAX_VERSION_LENGTH
     )
-    config = {
-        "sources": widget.get("sources", {}),
-        "options": widget.get("options", {}),
-    }
+    config = stored_config(widget)
     migrations = migrations_since(package.migrations, stored)
     not_converted = (
         f"widget: {widget_type} was not converted from {stored} to {installed}"
@@ -226,7 +223,7 @@ def _installed_body(
     try:
         # A part of the wrong type is refused below, and no migration has to expect it.
         if migrations and all(isinstance(part, dict) for part in config.values()):
-            config = migrated(migrations, config)
+            config = registry.converted(widget_type, stored, config)
         return {
             "type": widget_type,
             "version": installed,

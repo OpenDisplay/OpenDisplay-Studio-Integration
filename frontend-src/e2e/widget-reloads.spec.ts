@@ -422,13 +422,15 @@ test("the settings show only how the last reload ended", async ({ page }) => {
   for (const folder of ["slow_one", "slow_two"]) {
     await onCommand(page, RELOAD, {
       code: "reload_failed",
-      translation_placeholders: { folder, seconds: "60" },
+      translation_placeholders: {
+        folder,
+        seconds: "60",
+        path: `/srv/home/${folder}`,
+      },
     });
     await button(page, "Reload widgets").click();
     // The package has no card to remove it with.
-    await expect(failure.last()).toContainText(
-      `/config/opendisplay_studio/widgets/${folder}`
-    );
+    await expect(failure.last()).toContainText(`/srv/home/${folder}`);
   }
 
   await expect(failure).toHaveCount(1);

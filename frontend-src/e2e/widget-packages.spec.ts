@@ -248,7 +248,7 @@ test("a checkout is not replaced", async ({ page }) => {
   await choose(page, fileOf(washing({ version: "2.0.0" })));
 
   await expect(packageDialog(page)).toContainText(
-    "/config/opendisplay_studio/widgets/washing_machine"
+    "/srv/home/widgets/washing_machine"
   );
   await expect(packageDialog(page).locator("footer ha-button")).toHaveText([
     "Close",

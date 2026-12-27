@@ -22,6 +22,7 @@ from .sending import (
     without_addresses,
 )
 from .validation import DashboardValidationError
+from .widget_conversions import async_with_conversions
 
 if TYPE_CHECKING:
     from .dashboards import Dashboard
@@ -103,8 +104,11 @@ async def websocket_send_to_displays(
     Each has a result of its own, in the order asked. One that fails does not stop the
     others. It is one send, so all pictures show the data of the same moment.
     """
+    dashboard = msg["dashboard"]
+    registry = hass.data[DOMAIN].widgets
+    registry = await async_with_conversions(hass, registry, dashboard)
     try:
-        dashboard = validate_dashboard(msg["dashboard"], hass.data[DOMAIN].widgets)
+        dashboard = validate_dashboard(dashboard, registry)
     except DashboardValidationError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return

@@ -11,8 +11,11 @@ from typing import Any, Final
 from .const import LOGGER
 from .hanging_runs import HangingRunError
 from .render_warnings import RenderWarning, WarningCode, item_warning
+from .strangers_text import shown_text
 
 MAX_MESSAGE_LENGTH: Final = 300
+# Of a longer one nothing after this is looked at.
+MAX_MESSAGE_READ: Final = 10 * MAX_MESSAGE_LENGTH
 MAX_ITEMS: Final = 1024
 MAX_KINDS: Final = 20
 
@@ -38,14 +41,15 @@ def _traceback_of(error: BaseException) -> TracebackType | None:
 
 
 def message_of(error: BaseException) -> str:
-    """Return the message of an error, or nothing when it cannot be read."""
+    """Return the message of an error in one line, or nothing if it cannot be read."""
     try:
         message = str(error)
     # An Inklet can define an error that cannot be read, or that exits when it is.
     except BaseException:  # noqa: BLE001
         message = ""
     # Half of a surrogate pair could not be sent to the panel.
-    return message.encode("utf-8", "replace").decode()[:MAX_MESSAGE_LENGTH]
+    text = message[:MAX_MESSAGE_READ].encode("utf-8", "replace").decode()
+    return shown_text(text, MAX_MESSAGE_LENGTH)
 
 
 def error_text(error: BaseException) -> str:
