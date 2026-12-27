@@ -1019,7 +1019,7 @@ export const german: StringsOverride = {
     gone: "Dieser Vorschlag wartet nicht mehr.",
     loadFailed: "Der Vorschlag konnte nicht geladen werden",
     discardFailed: "Der Vorschlag konnte nicht verworfen werden",
-    eyebrow: "Vorschlag eines KI-Assistenten",
+    title: "Vorschlag eines KI-Assistenten",
     changesTo: (name: string): string => `Änderungen an „${name}“`,
     newOne: (name: string): string => `Neues Dashboard „${name}“`,
     note: "Der Assistent schreibt:",
@@ -1035,6 +1035,8 @@ export const german: StringsOverride = {
       "Das passt nicht mehr zu deinem Dashboard. Du kannst es als eigenen Entwurf öffnen.",
     notSaved:
       "Übernehmen speichert nicht. Anzeigen behalten ihr Bild, bis du speicherst.",
+    draftIsSaved:
+      "Ein Entwurf wird sofort gespeichert. Er ist noch auf keiner Anzeige.",
     discard: "Verwerfen",
     separate: "Als eigenen Entwurf öffnen",
     draft: "Als Entwurf öffnen",

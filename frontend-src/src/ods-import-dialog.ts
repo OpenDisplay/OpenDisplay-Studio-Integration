@@ -93,8 +93,8 @@ export class OdsImportDialog extends LitElement {
   /** The editor of the open dashboard when the import replaces what is in it. */
   @property({ attribute: false }) public replaces?: DashboardMode;
   @property({ type: Boolean }) public busy = false;
-  /** It asks about the edited YAML of the open dashboard, not about a file. */
-  @property({ type: Boolean }) public reviewsYaml = false;
+  /** What it asks about in place of a file, which can bring new web addresses. */
+  @property() public addressesOf = "";
   /** It asks for the sources of a new dashboard that begins with a starter. */
   @property({ type: Boolean }) public forStarter = false;
   /** The group that it asks about, when one is added to the open dashboard. */
@@ -386,7 +386,7 @@ export class OdsImportDialog extends LitElement {
   }
 
   private get confirmLabel(): string {
-    if (this.reviewsYaml) return strings.common.apply;
+    if (this.addressesOf) return strings.common.apply;
     if (this.forStarter) return strings.newDashboard.create;
     if (this.group) return strings.groupFile.confirm;
     return strings.importDialog.confirm;
@@ -394,7 +394,7 @@ export class OdsImportDialog extends LitElement {
 
   /** What the dialog is part of. */
   private get eyebrow(): string {
-    if (this.reviewsYaml) return strings.yaml.title;
+    if (this.addressesOf) return this.addressesOf;
     if (this.forStarter) return strings.newDashboard.title;
     if (this.isTemplate) return strings.templates.title;
     if (this.group) return strings.groupFile.eyebrow;
@@ -403,7 +403,7 @@ export class OdsImportDialog extends LitElement {
 
   private get heading(): string {
     const { heading, entities } = strings.importDialog;
-    if (this.reviewsYaml) return strings.yaml.reviewTitle;
+    if (this.addressesOf) return strings.yaml.reviewTitle;
     if (this.forStarter) return strings.starters.chooseSources;
     if (this.step === "report") {
       return this.group ? strings.groupFile.heading : heading;

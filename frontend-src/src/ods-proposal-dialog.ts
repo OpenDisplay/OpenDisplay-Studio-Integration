@@ -84,6 +84,10 @@ export class OdsProposalDialog extends LitElement {
       (changed.has("error") && this.error);
     if (!isNews) return;
     this.renderRoot.querySelector("[role=status]")?.scrollIntoView();
+    this.focus();
+  }
+
+  public focus(): void {
     this.modal.focus();
   }
 
@@ -121,7 +125,9 @@ export class OdsProposalDialog extends LitElement {
           `
         )}
       </ul>
-      <p class="note" ?hidden=${!this.canApply}>${text.notSaved}</p>
+      <p class="note">
+        ${this.canApply ? text.notSaved : ""} ${text.draftIsSaved}
+      </p>
     `;
   }
 
@@ -196,7 +202,7 @@ export class OdsProposalDialog extends LitElement {
         <section class="dialog">
           <header>
             <div>
-              <span class="eyebrow">${strings.proposals.eyebrow}</span>
+              <span class="eyebrow">${strings.proposals.title}</span>
               <h2 id="proposal-title">${proposalTitle(this.proposal)}</h2>
               <span class="note">
                 ${dashboardTime({ updatedAt: this.proposal.createdAt }, this.language)}

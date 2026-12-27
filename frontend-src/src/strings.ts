@@ -1048,7 +1048,7 @@ export const strings = {
     gone: "This proposal does not wait any more.",
     loadFailed: "Could not load the proposal",
     discardFailed: "Could not discard the proposal",
-    eyebrow: "Proposal of an AI assistant",
+    title: "Proposal of an AI assistant",
     changesTo: (name: string): string => `Changes to “${name}”`,
     newOne: (name: string): string => `New dashboard “${name}”`,
     note: "The assistant says:",
@@ -1064,6 +1064,7 @@ export const strings = {
       "This no longer fits your dashboard. You can open it as a separate Draft.",
     notSaved:
       "Applying does not save. Displays keep their picture until you save.",
+    draftIsSaved: "A Draft is saved at once. It is on no display yet.",
     discard: "Discard",
     separate: "Open as separate Draft",
     draft: "Open as Draft",

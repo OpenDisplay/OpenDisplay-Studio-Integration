@@ -1604,3 +1604,19 @@ list compares only the order before and after, and both say the same.
 
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
+
+## A proposal can still wait after it was applied
+
+If the connection breaks right after Apply or after a Draft was made, the proposal stays in the
+list. Its dialog then says that the dashboard already has all of it. A new one can be made twice.
+
+Accepted: nothing is lost, and Discard removes it.
+Since: 22.2b
+
+## A broken picture in the dialog of a proposal
+
+If the address of a drawn picture does not load, the browser shows a broken picture and not
+the words "No picture".
+
+Accepted: the list of changes is there, and opening the dialog again draws the picture again.
+Since: 22.2b

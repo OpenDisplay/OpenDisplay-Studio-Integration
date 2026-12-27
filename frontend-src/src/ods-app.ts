@@ -354,6 +354,7 @@ import type {
   GroupTemplate,
   ImportPlan,
   ImportReport,
+  ProposalReview,
   WaitingProposal,
   WebAddress,
   GridLayout,
@@ -387,6 +388,7 @@ import { UserActivity } from "./user-activity";
 import { WidgetVersions } from "./widget-versions";
 import type { OdsCanvas } from "./ods-canvas";
 import type { OdsGallery } from "./ods-gallery";
+import type { OdsProposalDialog } from "./ods-proposal-dialog";
 import type { OdsHeader } from "./ods-header";
 import { PackageWork } from "./package-work";
 import { basicStepOf, panelTabs, type PanelTab } from "./panel-tabs";
@@ -539,6 +541,14 @@ interface YamlReview {
   next: () => void;
 }
 
+/** A proposal of an AI assistant with web addresses that the dashboard does not have. */
+interface ProposalAddresses {
+  into: "proposal";
+  report: ImportReport;
+  review: ProposalReview;
+  asDraft: boolean;
+}
+
 /** A starter whose sources are asked for, over the dialog of the new dashboard. */
 interface StarterImport {
   into: "starter";
@@ -568,7 +578,12 @@ interface GroupImport extends GroupSource {
 }
 
 type PendingImport =
-  StarterImport | NewImport | ReplacingImport | YamlReview | GroupImport;
+  | StarterImport
+  | NewImport
+  | ReplacingImport
+  | YamlReview
+  | ProposalAddresses
+  | GroupImport;
 
 /** What must not have changed while the user waits for the group of a file, or a photo. */
 interface GroupMoment {
@@ -991,6 +1006,8 @@ export class OdsApp extends LitElement {
 
   @query("ods-canvas") private canvas?: OdsCanvas;
   @query("ods-gallery") private gallery?: OdsGallery;
+  @query("ods-proposal-dialog")
+  private readonly proposalDialog?: OdsProposalDialog;
   @query("ods-header") private header?: OdsHeader;
   @query(".shell") private editor?: HTMLElement;
   @query("ods-inspector") private inspector?: OdsInspector;
@@ -1825,6 +1842,7 @@ export class OdsApp extends LitElement {
       this.error = "";
     }
     this.importing = undefined;
+    if (into === "proposal") void this.focusProposal();
   }
 
   private onImportConfirm(event: OdsEvent<"import-confirm">): void {
@@ -1846,6 +1864,12 @@ export class OdsApp extends LitElement {
     if (importing?.into === "yaml") {
       this.importing = undefined;
       void this.applyYaml(importing.next, choices);
+    }
+    if (importing?.into === "proposal") {
+      this.importing = undefined;
+      // The choices are about the addresses of this review.
+      if (importing.review !== this.proposals.review) return;
+      void this.takeProposal(importing.asDraft, choices);
     }
   }
 
@@ -3922,10 +3946,10 @@ export class OdsApp extends LitElement {
   /** The user knows the addresses the dashboard has: its picture loads them already. */
   private async addressesToReview(
     hass: HomeAssistant,
-    current: Dashboard,
+    current: Dashboard | null,
     addresses: WebAddress[]
   ): Promise<WebAddress[]> {
-    if (addresses.length === 0) return [];
+    if (addresses.length === 0 || !current) return addresses;
     try {
       const content = dashboardContent(current);
       const { report } = await api.readDashboardFile(hass, content);
@@ -3994,6 +4018,70 @@ export class OdsApp extends LitElement {
     });
   }
 
+  /**
+   * Puts a proposal in the open dashboard as one undo step, which saves nothing, or stores
+   * it as a Draft. First it asks about web addresses that the dashboard does not have.
+   */
+  private async takeProposal(
+    asDraft: boolean,
+    choices?: ImportChoices
+  ): Promise<void> {
+    await this.proposals.decide(
+      async (review) => {
+        const { hass } = this;
+        if (!hass) return false;
+        const { design, report } = await api.readDashboardFile(
+          hass,
+          dashboardContent(review.dashboard),
+          choices,
+          review.dashboard.mode
+        );
+        const addresses = choices
+          ? []
+          : await this.addressesToReview(
+              hass,
+              review.before,
+              report.webAddresses
+            );
+        // What came in the meantime has to be seen first.
+        if (this.proposals.isOutdated) return false;
+        if (addresses.length > 0) {
+          this.importing = {
+            into: "proposal",
+            report: onlyAddresses(addresses),
+            review,
+            asDraft,
+          };
+          return false;
+        }
+        if (asDraft) {
+          await this.createImported(design);
+        } else {
+          this.changeDocument((next) => applyDesign(next, design, next.name));
+        }
+        // It is taken by now. If this fails, it only stays in the list.
+        await this.proposals.discard().catch(() => undefined);
+        return true;
+      },
+      (error) => yamlProblem(error).message
+    );
+    void this.focusLostPage();
+  }
+
+  private applyProposal(): void {
+    void this.takeProposal(false);
+  }
+
+  private draftProposal(): void {
+    void this.takeProposal(true);
+  }
+
+  /** The button with the focus was disabled when the question about addresses came. */
+  private async focusProposal(): Promise<void> {
+    await this.updateComplete;
+    this.proposalDialog?.focus();
+  }
+
   private closeProposal(): void {
     this.proposals.close();
     void this.focusLostPage();
@@ -4030,6 +4118,8 @@ export class OdsApp extends LitElement {
         .notice=${notice}
         .error=${error}
         .busy=${isBusy}
+        @proposal-apply=${this.applyProposal}
+        @proposal-draft=${this.draftProposal}
         @proposal-discard=${this.discardProposal}
         @proposal-close=${this.closeProposal}
       ></ods-proposal-dialog>
@@ -6079,19 +6169,21 @@ export class OdsApp extends LitElement {
         </ods-import-dialog>
       `;
     }
-    // Both others are about the dashboard that is open.
-    if (!current) return nothing;
-    if (importing.into === "yaml") {
+    if (importing.into === "yaml" || importing.into === "proposal") {
+      const { yaml, proposals } = strings;
+      const { title } = importing.into === "yaml" ? yaml : proposals;
       return html`
         <ods-import-dialog
           .hass=${this.hass}
           .report=${importing.report}
-          .reviewsYaml=${true}
+          .addressesOf=${title}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
         ></ods-import-dialog>
       `;
     }
+    // Both others are about the dashboard that is open.
+    if (!current) return nothing;
     const { colorsToMap, sourcePalette, adjusted, report, entities } =
       importing.plan;
     const group = importing.into === "group" ? importing.plan : undefined;
