@@ -17,6 +17,7 @@ from .kept_pictures import KeptPictures
 from .send_failures import DisplayClock, DisplayFailures, restored_failures
 from .send_history import restored
 from .send_log import SendLog
+from .shown_areas import ShownAreas
 from .stored_file import SparingSave
 
 if TYPE_CHECKING:
@@ -68,6 +69,8 @@ class DeliveryTimes:
         self.send_log = SendLog(self.plan_save)
         # Of these sends, and never in the file.
         self.kept_pictures = KeptPictures(self.send_log)
+        # Of what these sends brought, and not in the file either.
+        self.shown_areas = ShownAreas(hass)
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
         self.clocks: defaultdict[str, DisplayClock] = defaultdict(DisplayClock)

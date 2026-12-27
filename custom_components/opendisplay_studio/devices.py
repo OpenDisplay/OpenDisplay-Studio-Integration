@@ -18,6 +18,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
 from .private_errors import traceback_without_addresses
+from .touch_point import PanelSetup
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from .delivery_record import Delivery
     from .send_rules import Origin, Power
     from .sent_pictures import SentPictures, Upload
+    from .touch_point import SentAreas
 
 OPENDISPLAY_DOMAIN: Final = "opendisplay"
 UPLOAD_ACTION: Final = "upload_image"
@@ -61,6 +63,8 @@ class Drawing(NamedTuple):
     asked: int = 0
     # What it says about the display that it is for.
     display_data: DisplayData = {}  # noqa: RUF012 - nobody changes it
+    # None for a picture that is not of a dashboard.
+    areas: SentAreas | None = None
 
 
 def _palette(color_scheme: Any) -> str:
@@ -385,13 +389,20 @@ def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
     return None if panel is None else panel.size
 
 
-def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
-    """Return how far OpenDisplay turns each picture, None if it is not loaded."""
+def panel_setup(hass: HomeAssistant, device_id: str) -> PanelSetup | None:
+    """Return how OpenDisplay has a panel set up, None if it is not loaded."""
     panel = _own_panel(hass, device_id)
     if panel is None:
         return None
     # The library does not turn a picture by a value that it does not know.
-    return int(panel.rotation) if panel.rotation in ROTATIONS else 0
+    rotation = int(panel.rotation) if panel.rotation in ROTATIONS else 0
+    return PanelSetup(panel.width, panel.height, rotation)
+
+
+def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
+    """Return how far OpenDisplay turns each picture, None if it is not loaded."""
+    setup = panel_setup(hass, device_id)
+    return None if setup is None else setup.rotation
 
 
 def power_source(hass: HomeAssistant, device_id: str) -> Power:
