@@ -1707,3 +1707,11 @@ With several elements selected, the properties have no Dithering, and a template
 
 Accepted: a container or group around them sets it for all, except for an Image, which has its own.
 Since: 17.3-2
+
+## Comparing the colors draws the dashboard twice
+
+While "Show without color handling" is on, Studio draws the dashboard a second time after each
+change. The new preview is shown when both pictures are there, so it takes about twice as long.
+
+Accepted: only the user who compares waits, and the two pictures always belong together.
+Since: 17.4

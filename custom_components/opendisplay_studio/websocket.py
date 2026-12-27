@@ -301,6 +301,7 @@ async def _async_draw(
             with_margin=editor,
             examples=editor,
             access=Access.WITHOUT_WEB if msg.get("without_web") else Access.FULL,
+            original_colors=msg.get("original_colors", False),
         )
     except Exception as err:  # noqa: BLE001
         report_failed_drawing(connection, msg, err)
@@ -447,6 +448,8 @@ def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     {
         vol.Required("type"): "opendisplay_studio/compose_preview",
         vol.Required("dashboard"): dict,
+        # The picture before it gets the colors of the display.
+        vol.Optional("original_colors"): bool,
     }
 )
 @websocket_api.require_admin

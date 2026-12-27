@@ -546,6 +546,11 @@ Studio does the colors only if the dashboard has the size of its display, the di
 default "Display mode", and Studio knows its colors. Otherwise, and with the OpenDisplay that comes
 with Home Assistant, Studio sends full color, and OpenDisplay makes the whole picture of dots.
 
+To compare, press **Show without color handling** in the bar above the canvas, the button with the
+two halves. The editor then shows the picture in full color until you press it again or open another
+dashboard. Only the view changes: the display gets the same picture as before. If the picture is in
+full color anyway, the button cannot be pressed, and its tooltip says why.
+
 Three settings are in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML
 tab under `display`. **Use only native colors** and **How dots are placed** are under **Colors**, and
 **Refresh mode** is under **Sending**:

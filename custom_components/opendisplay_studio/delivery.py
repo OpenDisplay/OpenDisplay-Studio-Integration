@@ -174,6 +174,7 @@ async def async_render_dashboard(  # noqa: PLR0913
     with_margin: bool = False,
     examples: bool = False,
     access: Access = Access.FULL,
+    original_colors: bool = False,
 ) -> RenderedDashboard:
     """
     Compile and render a validated dashboard for the display that it is linked to.
@@ -196,6 +197,9 @@ async def async_render_dashboard(  # noqa: PLR0913
 
     Without full `access` the picture is for a proposal of an assistant, see `Access`. A
     check raises `DashboardCheckError` for whatever goes wrong with all of it.
+
+    With `original_colors` the picture stays in full color. Only the editor asks for
+    that, to compare.
     """
     started = monotonic()
 
@@ -205,6 +209,8 @@ async def async_render_dashboard(  # noqa: PLR0913
             if access.reads_home
             else NO_TRAITS
         )
+        if original_colors:
+            traits = traits._replace(colors=None)
         compiled = await _async_compile(
             hass,
             dashboard,

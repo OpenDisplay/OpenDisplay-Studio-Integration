@@ -312,6 +312,9 @@
   display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
   OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
   "Sending". Without them the defaults apply.
+- Compare the picture with what your display makes of it. The button "Show without color handling"
+  above the canvas shows it in full color until you press it again. Only the view changes. This needs
+  OpenDisplay from HACS.
 - Give an element, a container, a rule or the background any color. Turn off "Use only native colors"
   and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
   The color stays stored if you turn the switch on again. The color picker now also shows a color

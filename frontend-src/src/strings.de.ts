@@ -2016,6 +2016,7 @@ export const german: StringsOverride = {
     alignToParent: "Am Container oder Arbeitsbereich ausrichten",
     grid: "Raster",
     gridTitle: "Punkte des Einrastrasters zeigen",
+    originalColors: "Ohne Farbumwandlung zeigen",
     pan: "Verschieben",
     panTitle:
       "Verschieben: Mausrad bewegt die Ansicht, Strg + Mausrad zoomt. Aus: Mausrad zoomt.",

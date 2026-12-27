@@ -2062,6 +2062,7 @@ export const strings = {
     alignToParent: "Align to the container or the working area",
     grid: "Grid",
     gridTitle: "Show the dots of the snap grid",
+    originalColors: "Show without color handling",
     pan: "Pan",
     panTitle:
       "Pan: the wheel moves the view; Ctrl + wheel zooms. Off: the wheel zooms.",

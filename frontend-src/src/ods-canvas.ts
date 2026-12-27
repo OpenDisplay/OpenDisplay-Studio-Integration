@@ -298,33 +298,33 @@ export class OdsCanvas extends LitElement {
        * Each width is what the longest language needs for all that is still shown. The layers
        * go first, because the structure panel counts them too.
        */
-      @container (max-width: 994px) {
+      @container (max-width: 1038px) {
         .layer-count {
           display: none;
         }
       }
-      @container (max-width: 914px) {
+      @container (max-width: 958px) {
         .free .try-display span {
           display: none;
         }
       }
-      @container (max-width: 759px) {
+      @container (max-width: 803px) {
         .free .padding {
           display: none;
         }
       }
-      @container (max-width: 664px) {
+      @container (max-width: 708px) {
         .free .icon-if-narrow span,
         .basic .try-display span {
           display: none;
         }
       }
-      @container (max-width: 524px) {
+      @container (max-width: 568px) {
         .basic .padding {
           display: none;
         }
       }
-      @container (max-width: 434px) {
+      @container (max-width: 478px) {
         .basic .icon-if-narrow span {
           display: none;
         }
@@ -343,6 +343,11 @@ export class OdsCanvas extends LitElement {
         font-size: 10px;
         line-height: 1;
         white-space: nowrap;
+      }
+      @container (max-width: 560px) {
+        .free .tool-toggle {
+          padding: 0 8px;
+        }
       }
       .arrange-bar {
         display: flex;
@@ -1006,6 +1011,12 @@ export class OdsCanvas extends LitElement {
   /** The group whose children can be selected one by one. */
   @property() public enteredGroupId = "";
   @property({ type: Boolean }) public snapEnabled = true;
+  /** Whether the user wants the picture before it gets the colors of the display. */
+  @property({ type: Boolean }) public showsOriginalColors = false;
+  /** Where that picture is, once it is drawn. */
+  @property() public originalUrl?: string;
+  /** Why the picture has all its colors anyway; there is nothing to compare then. */
+  @property() public fullColorReason?: string;
   /** What aligning and spacing out measure against. */
   @property() public alignTo: AlignTarget = "selection";
   /** True while a catalog drag is in progress, so the stage shows it accepts a drop. */
@@ -2091,6 +2102,10 @@ export class OdsCanvas extends LitElement {
     emit(this, "snap-toggle");
   }
 
+  private toggleOriginalColors(): void {
+    emit(this, "original-colors-toggle");
+  }
+
   private deselect(): void {
     emit(this, "item-select", { itemId: "" });
   }
@@ -3032,6 +3047,22 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  private renderOriginalColorsToggle(): TemplateResult {
+    const { showsOriginalColors: isOn, fullColorReason } = this;
+    return html`
+      <button
+        class=${classMap({ "tool-toggle": true, active: isOn })}
+        aria-label=${strings.canvas.originalColors}
+        aria-pressed=${isOn}
+        title=${fullColorReason ?? strings.canvas.originalColors}
+        ?disabled=${fullColorReason !== undefined}
+        @click=${this.toggleOriginalColors}
+      >
+        <ha-icon icon="mdi:compare"></ha-icon>
+      </button>
+    `;
+  }
+
   private renderHistoryControls(): TemplateResult {
     return html`
       <div class="history-controls">
@@ -3115,7 +3146,7 @@ export class OdsCanvas extends LitElement {
         ${this.narrow ? nothing : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderGridToggle()}
         ${this.renderSnapToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
     `;
   }
@@ -3129,8 +3160,31 @@ export class OdsCanvas extends LitElement {
         <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.narrow ? nothing : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
+    `;
+  }
+
+  /** It covers the picture that is sent, which stays loaded: its address is soon gone. */
+  private renderOriginalColors({
+    fit,
+    margin = 0,
+  }: PreviewState): TemplateResult | typeof nothing {
+    const { originalUrl } = this;
+    if (!originalUrl || !this.showsOriginalColors) return nothing;
+    return html`
+      ${keyed(
+        originalUrl,
+        html`
+          <img
+            class="original-colors"
+            draggable="false"
+            src=${originalUrl}
+            alt=""
+            style=${styleMap(this.pixelBox(fit, margin))}
+          />
+        `
+      )}
     `;
   }
 
@@ -3156,7 +3210,7 @@ export class OdsCanvas extends LitElement {
           />
         `
       )}
-      ${this.renderExampleBadges(preview)}
+      ${this.renderOriginalColors(preview)} ${this.renderExampleBadges(preview)}
       ${this.renderClipFrame(margin > 0 || preview.fit !== undefined)}
       ${this.renderFrameCover(preview)}
     `;

@@ -95,6 +95,11 @@ A physical display is optional for design and Media Source use.
   The eight palette choices span monochrome, red and/or yellow, Spectra 6, seven colors and
   4- or 16-level grayscale. A new dashboard takes the colors of its device, and a profile offers
   its own.
+- **Show without color handling** in the bar above the canvas shows the picture before it gets the
+  colors of the display. The panel then asks `compose_preview` a second time, with `original_colors`,
+  and lays that picture over the first one. Warnings and the places of the elements come from the
+  first. The switch is not stored and is off when a dashboard is opened. It is disabled, with the
+  reason as its tooltip, where the picture stays in full color.
 - The button in the header shows the size and the device of the open dashboard and opens
   Dashboard settings, from every tab. Dashboard settings in the menu of a card opens the
   dashboard first. The dialog has the name, language, time format, the choice of a display and

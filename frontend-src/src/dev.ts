@@ -1982,6 +1982,9 @@ const hass: HomeAssistant = {
       if (!layoutFits(dashboard)) return refuseLayout();
       const problem = dashboardErrors.get(dashboard.id);
       if (problem) throw { code: "invalid_dashboard", message: problem };
+      const drawn = drawnOnDisplay(dashboard);
+      // The stand-in draws in black, so any other color shows that nothing was changed.
+      const originalUrl = drawn.imageUrl.replaceAll("black", "%23b34700");
       const yaml = allItems(dashboard.items)
         .filter((item) => item.kind !== "container")
         .map((item) =>
@@ -1991,7 +1994,8 @@ const hass: HomeAssistant = {
         )
         .join("\n");
       return {
-        ...drawnOnDisplay(dashboard),
+        ...drawn,
+        ...(message.original_colors === true && { imageUrl: originalUrl }),
         ...(displays.needsBatteryMark(dashboard.display.deviceId) && {
           batteryMark: true,
         }),

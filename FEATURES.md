@@ -111,7 +111,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | A picture fails to load | Only that picture is left out, with a warning, wherever it comes from. Each has 10 s to load | Keep |
 | **Rendering** | | |
 | Preview | Drawn by the backend, with the same pixels the display is sent except for labeled example data | Keep |
-| Photos in the preview | Made of dots, as on the display, with OpenDisplay from HACS. Otherwise in full color, so they can look very different on the display | The editor shows the picture as it is sent, already dithered. A switch shows it without that, for comparison ([color spec](docs/color-spec.md), R 17.4) |
+| Photos in the preview | Made of dots, as on the display, with OpenDisplay from HACS. A switch above the canvas shows the picture before color handling, for comparison ([color spec](docs/color-spec.md)). Otherwise in full color, so they can look very different on the display | Keep |
 | Low contrast | No warning when colors are hard to tell apart | Warn when text or icons are hard to distinguish from their background in the colors of the display being previewed (R 17.12) |
 | Display calibration | No built-in calibration pictures | Preview and send test pictures for colors, shades, text, alignment and the visible edges of a display (R 17.13) |
 | Dithering only parts | With OpenDisplay from HACS only photos and light fills are made of dots by default. Dithering can be turned on or off for each element, Inklet or container, such as on for a photo and off for a chart: in the properties in Advanced, and in the YAML tab of both. The closest setting wins, and photos start with it on ([color spec](docs/color-spec.md)). Otherwise OpenDisplay dithers the whole picture with one method | Keep |

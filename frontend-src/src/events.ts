@@ -309,6 +309,7 @@ export interface OdsEventMap {
   "help-open": undefined;
   "shortcuts-close": undefined;
   "snap-toggle": undefined;
+  "original-colors-toggle": undefined;
   "align-target-change": { target: AlignTarget };
   /** Run a registered command; `itemId` when it is about a particular item. */
   command: { id: CommandId; itemId?: string };

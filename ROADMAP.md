@@ -2644,7 +2644,7 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   properties show the setting only in Advanced; the YAML tab takes it in both.
   - [x] **17.3-1** The setting in the backend and in the YAML tab.
   - [x] **17.3-2** The setting in the properties.
-- [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
+- [x] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
   dashboard.
