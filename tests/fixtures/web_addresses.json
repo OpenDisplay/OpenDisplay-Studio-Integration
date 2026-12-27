@@ -1,7 +1,7 @@
 {
   "limit": 100,
   "installed": {
-    "photo-frame": {
+    "photo-panel": {
       "address": "",
       "caption": "https://default.example/a.png"
     }
@@ -738,7 +738,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "https://a.example/?next=https://b.example/{{ x }}",
               "caption": ""
@@ -780,7 +780,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "https://a.example/?next=https://b.example/{{ x }}",
               "caption": ""
@@ -1053,7 +1053,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "https://photos.example/garden.png",
               "caption": "Garden"
@@ -1090,7 +1090,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": ""
             },
@@ -1117,7 +1117,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "",
               "caption": "https://photos.example/garden.png"
@@ -1145,7 +1145,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "https://default.example/a.png",
               "caption": "https://photos.example/garden.png"
@@ -1173,7 +1173,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": "",
               "caption": "https://photos.example/garden.png"
@@ -1192,7 +1192,7 @@
             "height": 100
           },
           "widget": {
-            "type": "photo-frame",
+            "type": "photo-panel",
             "options": {
               "address": ""
             },
