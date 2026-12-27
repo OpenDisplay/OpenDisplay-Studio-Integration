@@ -1010,6 +1010,34 @@ export const german: StringsOverride = {
     },
   },
 
+  proposals: {
+    quoted: (text: string): string => `„${text}“`,
+    of: (element: string, setting: string): string => `${element}, ${setting}`,
+    now: (setting: string, after: string, before: string): string =>
+      `${setting}: ${after} (vorher: ${before})`,
+    changed: (setting: string): string => `${setting}: geändert`,
+    template: (setting: string): string => `${setting} (Vorlage)`,
+    added: (element: string): string => `Hinzugefügt: ${element}`,
+    removed: (element: string): string => `Entfernt: ${element}`,
+    reordered: "neuer Platz in der Reihenfolge",
+    isIn: "Container",
+    noContainer: "keiner",
+    yes: "ja",
+    no: "nein",
+    notSet: "nicht gesetzt",
+    settings: {
+      name: "Name",
+      locked: "Gesperrt",
+      hidden: "Ausgeblendet",
+      region: "Bereich",
+    },
+    more: (count: number): string => `und ${count} weitere`,
+    failed: {
+      title: "Ein Teil ist nicht mehr möglich",
+      help: "Dein Dashboard hat sich geändert, seit der Assistent es gelesen hat. Änderungen an diesen Elementen fallen weg:",
+    },
+  },
+
   versions: {
     title: "Frühere Versionen",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",

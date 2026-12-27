@@ -1039,6 +1039,36 @@ export const strings = {
     },
   },
 
+  /** What AI assistants propose, for the user to review. */
+  proposals: {
+    quoted: (text: string): string => `“${text}”`,
+    /** The setting of an element, or what happened to it. */
+    of: (element: string, setting: string): string => `${element}, ${setting}`,
+    now: (setting: string, after: string, before: string): string =>
+      `${setting}: ${after} (before: ${before})`,
+    changed: (setting: string): string => `${setting}: changed`,
+    template: (setting: string): string => `${setting} (template)`,
+    added: (element: string): string => `Added: ${element}`,
+    removed: (element: string): string => `Removed: ${element}`,
+    reordered: "new place in the order",
+    isIn: "Container",
+    noContainer: "none",
+    yes: "yes",
+    no: "no",
+    notSet: "not set",
+    settings: {
+      name: "Name",
+      locked: "Locked",
+      hidden: "Hidden",
+      region: "Region",
+    },
+    more: (count: number): string => `and ${count} more`,
+    failed: {
+      title: "Some of it is not possible any more",
+      help: "Your dashboard has changed since the assistant read it. Changes to these elements are left out:",
+    },
+  },
+
   versions: {
     title: "Earlier versions",
     hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",
