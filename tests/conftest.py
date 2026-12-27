@@ -57,6 +57,7 @@ from custom_components.opendisplay_studio.send_rules import Send
 from custom_components.opendisplay_studio.show_message import (
     async_register_message_action,
 )
+from custom_components.opendisplay_studio.svg_drawings import SvgDrawings
 from custom_components.opendisplay_studio.update_problems import UpdateProblems
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -123,6 +124,7 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
         group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
         fonts=library,
         renderer=renderer,
+        svg_drawings=SvgDrawings(renderer),
         widgets=DEFAULT_REGISTRY,
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),

@@ -13,7 +13,19 @@ import re
 from typing import TYPE_CHECKING, Any, Final
 from unicodedata import category, normalize
 
-from homeassistant.components.homeassistant import async_should_expose
+from homeassistant.components.homeassistant.exposed_entities import (
+    async_get_entity_settings,
+)
+from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS
+from homeassistant.const import (
+    CURRENCY_CENT,
+    CURRENCY_DOLLAR,
+    CURRENCY_EURO,
+    UnitOfEnergy,
+    UnitOfVolume,
+)
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.generated.currencies import ACTIVE_CURRENCIES
 from homeassistant.helpers import entity_registry as er
 from jinja2 import Environment, TemplateSyntaxError
 from odl_renderer.colors import COLOR_TOKEN_PATTERN  # type: ignore[import-untyped]
@@ -57,12 +69,17 @@ _LETTERS: Final = frozenset(["Ll", "Lo", "Lu", "Nd", "Zs"])
 _UNSEEN_LETTERS: Final = frozenset("\u115f\u1160")
 # `[red]` and `[/red]`. Either can be alone, with the value of an entity between them.
 _COLOR_MARK: Final = re.compile(rf"\[/?(?:{COLOR_TOKEN_PATTERN})\]")
-# A day, a time, a version, a number, or an abbreviation such as "e.g.". A letter may be
-# beside it, because it can stand at the end of a line.
-_ORDINARY: Final = re.compile(
-    r"(?<![\d_.:])(?:\d{4}-\d\d-\d\d|\d{1,2}:\d\d(?::\d\d)?|\d{1,2}\.\d{1,2}\.\d{1,4}"
-    r"|\d{1,3}\.\d{3}\.\d{3}|\d{1,6}\.\d{1,3})(?![\d_]|[.:]+\w)|\b[a-z]\.[a-z]\.(?!\w)",
-    re.IGNORECASE,
+# A day, a time, a version, a number, or an abbreviation such as "e.g.".
+_ORDINARY_PARTS: Final = (
+    r"(?:\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d)?)?|\d{1,2}:\d\d(?::\d\d)?"
+    r"|\d{1,2}\.\d{1,2}\.\d{1,4}|\d{1,3}\.\d{3}\.\d{3}|\d{1,6}\.\d{1,3})"
+    r"(?![\d_]|[.:]+\w)|\b[a-z]\.[a-z]\.(?!\w)"
+)
+# A letter before it makes it a part of an entity id or an address, such as `esp32.123`.
+_ORDINARY: Final = re.compile(rf"(?<![\w.:])(?:{_ORDINARY_PARTS})", re.IGNORECASE)
+# Without the line breaks, the letter can be the end of the line before.
+_ORDINARY_IN_ONE_LINE: Final = re.compile(
+    rf"(?<![\d_.:])(?:{_ORDINARY_PARTS})", re.IGNORECASE
 )
 # Parts that belong together, as in an address or an entity id, an escaped character of
 # an address, six bytes, such as a Bluetooth address, and the number of a phone.
@@ -70,6 +87,14 @@ _NOT_PLAIN: Final = re.compile(
     r"\w[.:]+\w|:[^\s)%]|%[0-9a-f]{2}|[0-9a-f]{2}(?:[ _:.-]?[0-9a-f]{2}){5}"
     r"|\d(?:[ ()\u2013-]{0,3}\d){6}",
     re.IGNORECASE,
+)
+_MONEY: Final = (*ACTIVE_CURRENCIES, CURRENCY_CENT, CURRENCY_DOLLAR, CURRENCY_EURO)
+# Many have a slash. Money is there for prices, such as that of energy.
+_UNITS: Final = frozenset(
+    [
+        *(str(unit) for units in DEVICE_CLASS_UNITS.values() for unit in units if unit),
+        *(f"{one}/{per}" for one in _MONEY for per in (*UnitOfEnergy, *UnitOfVolume)),
+    ]
 )
 _JINJA: Final = Environment()  # noqa: S701  # never renders
 _STATE_PATH: Final = re.compile(r"\bstates\.(\w+\.\w+)\.state\b")
@@ -90,20 +115,41 @@ def is_plain(text: str) -> bool:
     """Return whether a text has nothing but words, numbers, times and the like."""
     # Without its color marks, because the picture shows what is left as one text.
     text = normalize("NFKC", _COLOR_MARK.sub("", text))
+    is_ordinary = _NOT_PLAIN.search(_ORDINARY.sub(",", text)) is None
+    return is_ordinary and _is_plain_in_one_line(text)
+
+
+def _is_plain_in_one_line(text: str) -> bool:
+    """Return whether a text is plain after a letter or a line that nobody knows."""
+    # A label can break a line anywhere, also in an address.
+    line = "".join(map(str.strip, text.split("\n")))
     return (
         all(char in _PUNCTUATION or category(char) in _LETTERS for char in text)
         and _UNSEEN_LETTERS.isdisjoint(text)
-        # A label can break a line anywhere, also in an address.
-        and not any(
-            _NOT_PLAIN.search(_ORDINARY.sub(",", lines))
-            for lines in (text, "".join(map(str.strip, text.split("\n"))))
-        )
+        and not _NOT_PLAIN.search(_ORDINARY_IN_ONE_LINE.sub(",", line))
     )
 
 
 def shown_name(name: str) -> str:
-    """Return the name of a dashboard or a display if it is plain."""
+    """Return a name, such as that of a dashboard or an area, if it is plain."""
     return name if is_plain(name) else HIDDEN
+
+
+def is_shared(hass: HomeAssistant, entity_id: str) -> bool:
+    """
+    Return whether an entity exists and the user shares it, in the event loop.
+
+    `async_should_expose` would store a choice for an entity that has none. This only
+    reads, and such an entity is not shared, as the page of Home Assistant shows it.
+    """
+    registered = er.async_get(hass).entities
+    if entity_id not in registered and hass.states.get(entity_id) is None:
+        return False
+    try:
+        settings = async_get_entity_settings(hass, entity_id)
+    except HomeAssistantError:
+        return False
+    return settings.get(ASSISTANT, {}).get("should_expose") is True
 
 
 class SharedThings:
@@ -111,13 +157,10 @@ class SharedThings:
 
     def __init__(self, hass: HomeAssistant, design: str) -> None:
         """Look only at the entities that a design as text names, in the event loop."""
-        registered = er.async_get(hass).entities
         self._shared = {
             entity_id
             for entity_id in {match[1] for match in _ENTITY_ID.finditer(design)}
-            # Home Assistant would share some that do not exist, by their domain.
-            if (entity_id in registered or hass.states.get(entity_id) is not None)
-            and async_should_expose(hass, ASSISTANT, entity_id)
+            if is_shared(hass, entity_id)
         }
         self._understood: set[str] = set()
 
@@ -129,7 +172,7 @@ class SharedThings:
         """Return a text if it is harmless, or a template that was understood."""
         is_icon = text.startswith(MDI_PREFIX) and icon_name(text) in ICON_NAMES
         is_known = is_icon or text in self._shared | self._understood
-        is_known = is_known or text in BUNDLED_FONTS
+        is_known = is_known or text in BUNDLED_FONTS or text in _UNITS
         return text if is_known or is_plain(text) else HIDDEN
 
     def template(self, template: str) -> str:
@@ -156,8 +199,9 @@ class SharedThings:
             elif part.strip() not in _TEMPLATE_CODE:
                 return HIDDEN
         # Each stands beside something else, and in the picture they come together.
-        if not all(
-            is_plain(one) for one in ("".join(texts), *(f"x{t}x" for t in texts))
+        if not is_plain("".join(texts)) or not all(
+            _is_plain_in_one_line(normalize("NFKC", _COLOR_MARK.sub("", f"x{one}x")))
+            for one in texts
         ):
             return HIDDEN
         self._understood.add(template)
@@ -200,6 +244,12 @@ def hide_private(
             _hide_settings(item["widget"], places, registry, shared)
     hidden: list[str] = []
     return _shown(design, "", shared, hidden), hidden
+
+
+def only_harmless(value: Element, shared: SharedThings) -> Element:
+    """Return data that somebody else made with only its harmless texts."""
+    harmless: Element = _shown(value, "", shared, [])
+    return harmless
 
 
 def _shown(value: Any, place: str, shared: SharedThings, hidden: list[str]) -> Any:
