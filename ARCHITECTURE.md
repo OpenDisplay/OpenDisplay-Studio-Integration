@@ -453,18 +453,19 @@ for a drive mode, or if the picture has another size than the display. `native_p
 and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
 worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
-`native_colors.py` makes dots of them afterwards. With `display.nativeColors: false` nothing is
-replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
-`flatten.py` knows the closest `dithering` of each item, and `ContainedDrawing` hands on what
-follows for each element. What is dithered, and what is off by a setting, is drawn once more alone,
-to know its pixels. So are photos that are off, if something else is off too and a light fill gets
-dots. If any of it fails, the picture is drawn again as it was designed. Only if it worked
-`sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of the dashboard. A
-message and the card for hanging ask `colors_of_display` in `delivery.py`, and `settings_of_picture`
-for the same setting. `panel_traits` is what a display is set up as. It is part of `picture_key`,
-and is compared before each upload with what it was when the picture was drawn, in
-`async_send_picture` too. If it differs, the picture is drawn again. See the [color
-spec](docs/color-spec.md).
+`native_colors.py` makes dots of them afterwards: the same 2 x 2 pixels over the whole display for a
+color exactly a quarter, a half or three quarters between two of the palette, and those of the
+method for any other. With `display.nativeColors: false` nothing is replaced, and the whole picture
+is dithered, except for parts whose `dithering` is off. `Placed` in `flatten.py` knows the closest
+`dithering` of each item, and `ContainedDrawing` hands on what follows for each element. What is
+dithered, and what is off by a setting, is drawn once more alone, to know its pixels. So are photos
+that are off, if something else is off too and a light fill gets dots. If any of it fails, the
+picture is drawn again as it was designed. Only if it worked `sending.py` asks for `dither_mode:
+none`. Otherwise the upload has the method of the dashboard. A message and the card for hanging ask
+`colors_of_display` in `delivery.py`, and `settings_of_picture` for the same setting. `panel_traits`
+is what a display is set up as. It is part of `picture_key`, and is compared before each upload with
+what it was when the picture was drawn, in `async_send_picture` too. If it differs, the picture is
+drawn again. See the [color spec](docs/color-spec.md).
 
 If a render `checks_contrast`, `low_contrast.py` finds the texts and icons that are hard to tell from
 what is behind them. They are drawn once more, each in a color that is its number, and compared with

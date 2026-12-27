@@ -527,7 +527,11 @@ class OdlRenderService:
                     if is_plain == is_solid
                     else await _async_alone(elements, picture, is_plain)
                 )
-            if colors.makes_dots and not colors.dithers_all and any(has_dots):
+            if (
+                not colors.dithers_all
+                and any(has_dots)
+                and colors.needs_photo_mask(dots)
+            ):
                 photos = await _async_alone(elements, picture, has_dots)
             painted = await asyncio.to_thread(
                 _paint,

@@ -2648,6 +2648,9 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
   dashboard.
+  - [x] **17.5-1** A fill in the color of a shade has the same even dots everywhere.
+  - [ ] **17.5-2** The color picker offers them for the fills of elements and containers.
+  - [ ] **17.5-3** Also for Inklets, the background of the dashboard and rules.
 - [x] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
   - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source

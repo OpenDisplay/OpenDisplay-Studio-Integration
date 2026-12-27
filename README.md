@@ -563,6 +563,8 @@ display:
   This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
+  With only native colors, a fill halfway or a quarter of the way between two colors of the display,
+  such as `gray`, has the same even dots with each of them.
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
 
