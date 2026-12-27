@@ -1734,3 +1734,22 @@ the right way up.
 
 Accepted: choosing the picture again shows it as it is sent.
 Since: 17.13-3
+
+## Shades are less even if everything is dithered or OpenDisplay makes the colors
+
+A fill such as gray has the same even dots everywhere only while Studio does the colors and the fill
+is not dithered. With "Use only native colors" off, or **Dithering** on for the part, it has the dots
+of the method like everything around it. Without a fitting `epaper-dithering`, OpenDisplay makes the
+dots in its own way.
+
+Accepted: the shade is as light as before, only its dots are less even.
+Since: 17.5-1
+
+## A color close to a shade can look different beside it
+
+Only a color exactly a quarter, a half or three quarters between two colors of the display has the
+even dots. One beside it, such as `#828282` next to `#808080`, has the dots of the method, and with
+"None" it becomes black or white.
+
+Accepted: other colors stay as they were. The color picker is to offer the exact ones (17.5-2).
+Since: 17.5-1

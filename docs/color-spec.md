@@ -5,10 +5,11 @@ default with dots only in its photos and in fills of colors that the display lac
 Media Source, a send, a short message and the card for hanging a display. The option **Use only
 native colors** is in the section **Colors** of Dashboard settings, and `display.nativeColors` in
 the YAML tab. With it off, the color picker has **Custom color…**. The properties in Advanced have
-**Dithering** for a part. Not built yet: the other options below, the measured colors and shades
-made of dots. This spec belongs to the color targets in the [feature targets](../FEATURES.md):
-photos in the preview, dithering only parts, native colors, and shades made of dots. It ranks below
-the [vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
+**Dithering** for a part. A fill in the color of a [shade](#shades-made-of-dots) has its even dots.
+Not built yet: the other options below, the measured colors, and shades in the color picker. This
+spec belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
+dithering only parts, native colors, and shades made of dots. It ranks below the
+[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
 [roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
@@ -103,7 +104,8 @@ first replaces such a color by what it is used for:
 - A rectangle that is at most 2 pixels wide or high is a line, and its fill is ink.
 - Where a photo has exactly the color of a dotted fill, it keeps its own dots.
 - The pattern of the dots belongs to the display and not to the element. It has the method of the
-  dashboard. With the method `none` a fill becomes the nearest color.
+  dashboard. With the method `none` a fill becomes the nearest color. A
+  [shade](#shades-made-of-dots) has its own pattern with every method.
 - `accent` counts as the color that the renderer draws for it.
 - Only the picture changes, never the stored dashboard, its code or an export.
 - The margin around the display has no dots.
@@ -119,6 +121,10 @@ first replaces such a color by what it is used for:
 | Red and yellow, but no orange | Orange |
 | 4 or 16 grays | None are needed |
 
+- A fill is a shade if its color is exactly a quarter, a half or three quarters between two colors of
+  the display, rounded up or down. The dots of a shade repeat every 2 x 2 pixels. If more than two
+  colors would do, the first in `palettes.json` count, so dark yellow is of black and yellow. Every
+  other color has the dots of the method, also a gray that stands for a color such as light blue.
 - Shades are for fills only. Thin lines and text would break up into dots.
 - The pattern is fixed to the display and not to the element, so areas next to each other match.
 - Shades count as native colors, because every dot is one. Dithering does not change them.

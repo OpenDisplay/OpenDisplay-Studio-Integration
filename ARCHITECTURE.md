@@ -452,8 +452,9 @@ for a drive mode, or if the picture has another size than the display. `native_p
 and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
 worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
-`native_colors.py` makes dots of them afterwards. With `display.nativeColors: false` nothing is
-replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
+`native_colors.py` makes dots of them afterwards: the same 2 x 2 pixels over the whole display for a
+color exactly a quarter, a half or three quarters between two of the palette, and those of the
+method for any other. With `display.nativeColors: false` nothing is replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
 `flatten.py` knows the closest `dithering` of each item, and `ContainedDrawing` hands on what
 follows for each element. What is dithered, and what is off by a setting, is drawn once more alone,
 to know its pixels. So are photos that are off, if something else is off too and a light fill gets

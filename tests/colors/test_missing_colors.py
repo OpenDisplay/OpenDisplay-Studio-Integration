@@ -9,7 +9,7 @@ import pytest
 from custom_components.opendisplay_studio.native_colors import NativeColors
 
 from .test_color_step import chart, opened, photo, render
-from .test_native_colors import BLACK, RED, WHITE, YELLOW, colors_in
+from .test_native_colors import BLACK, BLUE, GREEN, RED, WHITE, YELLOW, colors_in
 
 AREA = (0, 0, 30, 30)
 SIX = NativeColors("spectra6", "burkes")
@@ -64,3 +64,52 @@ async def test_without_dots_a_fill_is_black_or_white(
     options: dict[str, Any] = {"colors": NativeColors("bw", "none")}
     picture = opened(await render([chart(0, 0, fill)], **options))
     assert colors_in(picture.crop(AREA)) == {solid}
+
+
+SHADES = [
+    ("bw", "#bfbfbf", {WHITE: 3, BLACK: 1}),
+    ("bw", "#808080", {WHITE: 2, BLACK: 2}),
+    # The name that the renderer has for the same.
+    ("bw", "gray", {WHITE: 2, BLACK: 2}),
+    ("bw", "#404040", {WHITE: 1, BLACK: 3}),
+    ("bwr", "#ff8080", {RED: 2, WHITE: 2}),
+    ("bwr", "#800000", {RED: 2, BLACK: 2}),
+    ("bwry", "#ff8000", {RED: 2, YELLOW: 2}),
+    ("spectra6", "#808080", {WHITE: 2, BLACK: 2}),
+    ("spectra6", "#808000", {YELLOW: 2, BLACK: 2}),
+    ("spectra6", "#80ff80", {GREEN: 2, WHITE: 2}),
+    ("seven_color", "#000080", {BLUE: 2, BLACK: 2}),
+]
+
+
+@pytest.mark.parametrize("method", ["burkes", "none"])
+@pytest.mark.parametrize(("palette", "shade", "inks"), SHADES)
+async def test_a_shade_is_the_same_even_pattern_everywhere(
+    method: str, palette: str, shade: str, inks: dict[tuple[int, int, int], int]
+) -> None:
+    colors = NativeColors(palette, method)
+    areas = [chart(0, 0, shade), chart(33, 11, shade)]
+    alone, moved, both = [
+        opened(await render(drawn, colors)) for drawn in (areas[:1], areas[1:], areas)
+    ]
+
+    # No four neighbors have another share, wherever they are.
+    for left, top in ((4, 4), (5, 4), (4, 5), (17, 9)):
+        square = alone.crop((left, top, left + 2, top + 2)).convert("RGB")
+        assert {color: count for count, color in square.getcolors() or []} == inks
+    # The pattern is that of the display, so two areas fit each other.
+    where = (35, 13, 45, 23)
+    assert moved.crop(where).tobytes() == alone.crop((5, 5, 15, 15)).tobytes()
+    assert both.crop(where).tobytes() == moved.crop(where).tobytes()
+
+
+async def test_a_color_beside_a_shade_has_dots_of_the_method() -> None:
+    pictures = {
+        method: opened(
+            await render([chart(0, 0, "#828282")], NativeColors("bw", method))
+        )
+        for method in ("burkes", "ordered", "none")
+    }
+    areas = {picture.crop(AREA).tobytes() for picture in pictures.values()}
+    assert len(areas) == 3
+    assert colors_in(pictures["none"].crop(AREA)) == {WHITE}

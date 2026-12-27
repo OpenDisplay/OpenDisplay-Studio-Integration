@@ -322,6 +322,9 @@
   OpenDisplay from HACS, Studio suggests the nearest color as before. "Try another display" keeps
   them too. Colors that no display has, written in a text such as `[gray]Warm[/gray]`, are listed
   too.
+- Fills in a shade such as gray or pink have even dots on displays that lack the color. That is so
+  for colors exactly a quarter, a half or three quarters between two colors of the display. Areas
+  next to each other match.
 - Choose what is made of dots. In an Advanced dashboard the properties of an element, an Inklet or a
   container have **Dithering**, also for what is in it. The closest one wins. Photos start with
   "On". In the YAML tab it is `dithering`. An older version of Studio refuses a dashboard file with
