@@ -1,16 +1,19 @@
 import {
   insertionRefusal,
+  moveRefusal,
   type Refusal,
   type TreeMove,
 } from "./automatic-children";
 import { canvasFrames } from "./canvas-frames";
 import { itemBounds } from "./geometry";
 import { insertionSlot, type InsertionSlot } from "./insertion-slot";
+import { seenPlaces } from "./seen-places";
 import {
   ancestors,
   containerAt,
   isAutomatic,
   locate,
+  outermost,
   type MeasuredBounds,
   type Offset,
 } from "./tree";
@@ -55,10 +58,7 @@ export interface CanvasScene extends Pictured {
 const layoutAround = (
   items: StudioItem[],
   id: string
-): StudioItem | undefined =>
-  [...ancestors(items, id).toReversed(), locate(items, id)?.item].find(
-    (item) => item !== undefined && isAutomatic(item)
-  );
+): StudioItem | undefined => outermost(items, id, isAutomatic);
 
 /** Whether the picture still shows where a layout has put everything in it. */
 export const isPictured = (
@@ -126,15 +126,20 @@ export const dropPlaceAt = (
     [item.id],
     scene.enteredGroupId,
     scene.measure,
-    scene.edge
+    scene.edge,
+    seenPlaces(items, scene.preview).boxOf
   );
   const parent = locate(items, item.id)?.parent;
-  const refusal =
-    container && container.id !== parent?.id
-      ? insertionRefusal(dashboard, [item], container.id, definitions, {
-          isMove: true,
-        })
-      : undefined;
+  // A new element has no place in the tree yet, so it cannot leave anything.
+  const refusal = locate(items, item.id)
+    ? moveRefusal(
+        dashboard,
+        { itemId: item.id, targetId: container?.id ?? "", edge: "inside" },
+        definitions
+      )
+    : insertionRefusal(dashboard, [item], container?.id, definitions, {
+        isMove: true,
+      });
   if (refusal) return { kind: "refused", refusal };
   if (container && isAutomatic(container)) {
     return placeInLayout(scene, item, container, point);

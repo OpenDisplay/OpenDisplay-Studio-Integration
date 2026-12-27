@@ -3,6 +3,7 @@ import { columnLines, stepToColumn } from "./column-grid";
 import { boundingBox } from "./container-ops";
 import { itemBounds, outwardRange, translateItem } from "./geometry";
 import type { Direction } from "./region-splits";
+import { ownSeenBox, seenBoxOf, type PicturedTurns } from "./seen-places";
 import type { Axis } from "./snapping";
 import { roomFor, stepWithin } from "./stored-limits";
 import {
@@ -35,16 +36,16 @@ const movingAmong = (
     return found && !found.item.locked && movable(found.item) ? [found] : [];
   });
 
-/** The ones that can move along an axis, with the box around them on the display. */
+/** The ones that can move along an axis, with the box around them as seen on the display. */
 const freeAlong = (
   moving: Location[],
   axis: Axis,
-  measure: MeasuredBounds = () => undefined
+  boxOf: (item: StudioItem) => ItemBounds
 ): { free: Location[]; box?: ItemBounds } => {
   const free = moving.filter(({ item }) => !isFull(item, axis));
   if (free.length === 0) return { free };
   const boxes = free.map(({ item, offset }) =>
-    absoluteBox(itemBounds(item, measure(item)), offset)
+    absoluteBox(boxOf(item), offset)
   );
   return { free, box: boundingBox(boxes) };
 };
@@ -58,14 +59,17 @@ export const snappedStep = (
   ids: string[],
   direction: Direction,
   measure: MeasuredBounds,
-  movable: Movable
+  movable: Movable,
+  picture?: PicturedTurns
 ): number => {
   const { display } = dashboard;
   const columns = columnLines(display);
   const moving = movingAmong(dashboard, ids, movable);
   if (!columns || moving.some(({ parent }) => parent)) return display.snapSize;
   const axis = direction === "left" || direction === "right" ? "x" : "y";
-  const { box } = freeAlong(moving, axis, measure);
+  const { box } = freeAlong(moving, axis, (item) =>
+    ownSeenBox(item, itemBounds(item, measure(item)), picture)
+  );
   // A key that is held stops at the last column instead of leaving it.
   return (box && stepToColumn(box, direction, columns)) ?? 0;
 };
@@ -83,11 +87,14 @@ export const nudgeItems = (
   dy: number,
   area: ItemBounds,
   movable: Movable,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): boolean => {
   const moving = movingAmong(dashboard, ids, movable);
   const stepAlong = (axis: Axis, wanted: number): number => {
-    const { free, box } = freeAlong(moving, axis);
+    const { free, box } = freeAlong(moving, axis, (item) =>
+      seenBoxOf(item, picture)
+    );
     if (!box) return 0;
     const [start, length] = extentOf(box, axis);
     const [first, last] = outwardRange(...extentOf(area, axis), length);

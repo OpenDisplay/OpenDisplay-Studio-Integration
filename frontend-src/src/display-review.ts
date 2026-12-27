@@ -4,8 +4,9 @@ import { hasSameContent, type DashboardSettings } from "./dashboards";
 import { suggestedMapping, type ColorToMap } from "./dashboard-file";
 import { needsNewItems } from "./display-choice";
 import { hasFullSide, isFull } from "./display-fill";
+import { itemBounds } from "./geometry";
 import { PALETTE_SWATCHES } from "./palettes";
-import { pivotOf, rotationOf, type Position } from "./rotation";
+import { seenPlaces, type PicturedTurns, type SeenPlaces } from "./seen-places";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import {
@@ -15,8 +16,8 @@ import {
   isDebugGrid,
   type Offset,
 } from "./tree";
+import { boundsOf, ownRotation } from "./turned-space";
 import type {
-  ComposePreviewResponse,
   ContainerItem,
   Dashboard,
   DisplayChange,
@@ -30,10 +31,7 @@ import type {
 type Canvas = Pick<Dashboard["display"], "width" | "height">;
 
 /** Where the renderer drew the elements of a dashboard. */
-export type DrawnDashboard = Pick<
-  ComposePreviewResponse,
-  "itemBounds" | "itemPivots"
->;
+export type DrawnDashboard = PicturedTurns;
 
 export interface DisplayReview {
   /** The dashboard this was found for. */
@@ -78,38 +76,30 @@ const isGoneFrom = (box: ItemBounds, canvas: Canvas): boolean =>
 const hasRoomFor = (canvas: Canvas, before: Canvas): boolean =>
   canvas.width >= before.width && canvas.height >= before.height;
 
-/** The upright box around a box that is turned clockwise about a point. */
-const turnedBox = (
-  box: ItemBounds,
-  pivot: Position,
-  degrees: number
-): ItemBounds => {
-  const radians = (degrees * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
-  const corners = [box.x, box.x + box.width].flatMap((left) =>
-    [box.y, box.y + box.height].map((top) => ({
-      x: pivot.x + (left - pivot.x) * cos - (top - pivot.y) * sin,
-      y: pivot.y + (left - pivot.x) * sin + (top - pivot.y) * cos,
-    }))
-  );
-  const x = Math.min(...corners.map((corner) => corner.x));
-  const y = Math.min(...corners.map((corner) => corner.y));
-  const right = Math.max(...corners.map((corner) => corner.x));
-  const bottom = Math.max(...corners.map((corner) => corner.y));
-  return { x, y, width: right - x, height: bottom - y };
-};
-
 /** Where an element is on the picture; `undefined` when nothing of it was drawn. */
 const drawnBox = (
   item: StudioItem,
-  drawn: DrawnDashboard
+  drawn: DrawnDashboard,
+  seen: SeenPlaces
 ): ItemBounds | undefined => {
   const box = drawn.itemBounds[item.id];
   if (!box || box.width <= 0 || box.height <= 0) return undefined;
-  const degrees = rotationOf(item);
-  if (degrees === 0) return box;
-  const pivot = drawn.itemPivots?.[item.id];
-  return turnedBox(box, pivotOf(box, pivot && { pivot, box }), degrees);
+  return boundsOf(seen.frameOf(item, box));
+};
+
+/**
+ * Whether a turned Inklet or container gets another frame. Another size moves the point that it
+ * turns about, and so itself and everything in it.
+ */
+const isTurnedAnew = (item: StudioItem, fitted: StudioItem): boolean => {
+  if (item.kind === "primitive" || ownRotation(item) === 0) return false;
+  const [before, after] = [itemBounds(item), itemBounds(fitted)];
+  return (
+    before.x !== after.x ||
+    before.y !== after.y ||
+    before.width !== after.width ||
+    before.height !== after.height
+  );
 };
 
 /** Whether an automatic container places its children anew, so where they were says nothing. */
@@ -121,14 +111,16 @@ const isArrangedAnew = (
   fitted?.kind === "container" &&
   (item.width !== fitted.width || item.height !== fitted.height);
 
-/** The same for any container among `items`; `fitted` are they as the new display takes them. */
+/** Whether that, or a new turn, is so for any of `items`; `fitted` are they as it takes them. */
 const isAnyArrangedAnew = (
   items: StudioItem[],
   fitted: StudioItem[]
 ): boolean =>
   items.some((item, index) => {
     const next = fitted[index];
-    if (!isContainer(item) || !next || !isContainer(next)) return false;
+    if (!next) return false;
+    if (isTurnedAnew(item, next)) return true;
+    if (!isContainer(item) || !isContainer(next)) return false;
     return (
       isArrangedAnew(item, next) ||
       isAnyArrangedAnew(item.children, next.children)
@@ -155,7 +147,8 @@ const boxAfter = (
  * The names of the elements that a new display cuts or does not show, although the display
  * before showed all of them, or that it no longer shows any of. `fitted` are the elements as
  * the new display takes them, and `drawn` is where they are now. Only the picture of the new
- * display, `drawnAnew`, can tell where a container puts its elements that arranges them anew.
+ * display, `drawnAnew`, can tell where a container puts its elements that arranges them anew,
+ * and where something turned is that gets another frame.
  * Of a container that is named as gone, nothing else is named.
  */
 export const leftOutside = (
@@ -165,6 +158,8 @@ export const leftOutside = (
   drawn: DrawnDashboard,
   drawnAnew?: DrawnDashboard
 ): string[] => {
+  const seen = seenPlaces(before.items, drawn);
+  const seenAnew = seenPlaces(fitted, drawnAnew);
   const isGone = (box: ItemBounds | undefined): boolean =>
     box === undefined || isGoneFrom(box, canvas);
   const isLost = (box: ItemBounds, next: ItemBounds | undefined): boolean =>
@@ -181,15 +176,17 @@ export const leftOutside = (
     items.flatMap((item, index) => {
       if (isDebugGrid(item)) return [];
       const next = after[index];
-      const shown = drawnBox(item, drawn);
+      const shown = drawnBox(item, drawn, seen);
+      const isPlacedAnew =
+        isAnew || (next !== undefined && isTurnedAnew(item, next));
       const box =
-        isAnew && drawnAnew
-          ? drawnBox(item, drawnAnew)
+        isPlacedAnew && drawnAnew
+          ? drawnBox(item, drawnAnew, seenAnew)
           : shown && boxAfter(shown, next, shift);
       const isNamed = shown !== undefined && isLost(shown, box);
       const names = isNamed ? [item.name.trim() || item.id] : [];
       if (!isContainer(item) || (isNamed && isGone(box))) return names;
-      const isInsideAnew = isAnew || isArrangedAnew(item, next);
+      const isInsideAnew = isPlacedAnew || isArrangedAnew(item, next);
       if (isInsideAnew && !drawnAnew) return names;
       const children = next?.kind === "container" ? next.children : [];
       const moved =

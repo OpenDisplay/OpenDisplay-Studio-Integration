@@ -1,6 +1,7 @@
 import { canvasFrames } from "./canvas-frames";
 import { drivesGeometry } from "./locks";
 import { remeasured } from "./primitive-shape";
+import type { PicturedTurns } from "./seen-places";
 import { findItem, type MeasuredBox } from "./tree";
 import type {
   Dashboard,
@@ -13,7 +14,7 @@ import type {
 /** A dashboard with the last picture of it, which can be a little older. */
 export interface PicturedDashboard {
   dashboard: Dashboard;
-  preview?: Pick<PreviewState, "composedFrom" | "itemBounds">;
+  preview?: Pick<PreviewState, "composedFrom"> & PicturedTurns;
   primitives: PrimitiveDefinition[];
 }
 

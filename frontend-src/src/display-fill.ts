@@ -2,6 +2,7 @@ import { workingArea } from "./geometry";
 import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
 import type { Axis } from "./snapping";
 import { isContainer, type Offset } from "./tree";
+import { isTurned } from "./turned-space";
 import type { ContainerItem, Dashboard, StudioItem } from "./types";
 
 /**
@@ -27,11 +28,15 @@ export const hasFullSide = (item: StudioItem): boolean =>
 export const isFullSize = (item: StudioItem): boolean =>
   AXES.every((axis) => isFull(item, axis));
 
-/** Whether an element can have the switches: a container directly on the display, no group. */
+/**
+ * Whether an element can have the switches: a container directly on the display, no group and
+ * not turned.
+ */
 export const canFill = (
   item: StudioItem,
   parent?: ContainerItem
-): item is ContainerItem => isContainer(item) && !item.grouped && !parent;
+): item is ContainerItem =>
+  isContainer(item) && !item.grouped && !parent && !isTurned(item);
 
 /** The part of a step that an element can take: none along a full side. */
 export const freeStep = (item: StudioItem, step: Offset): Offset => ({
@@ -58,8 +63,8 @@ const removeSwitches = (item: StudioItem): void => {
 
 /**
  * Gives every full side the place and the size of the working area. A container that cannot
- * have the switches, because it is a group or in another container now, loses them and keeps
- * its size.
+ * have the switches, because it is a group, turned or in another container now, loses them
+ * and keeps its size.
  */
 export const fillDisplay = (
   dashboard: Pick<Dashboard, "display" | "items">

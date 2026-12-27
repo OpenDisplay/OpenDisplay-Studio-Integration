@@ -1,4 +1,6 @@
 import { isSingleExpression, VISIBLE_KEY } from "./expressions";
+import { ROTATION_KEY } from "./rotation";
+import { isTurned } from "./turned-space";
 import type { PrimitiveDefinition, StudioItem } from "./types";
 
 /** What keeps an item from being placed directly in an automatic container. */
@@ -11,6 +13,8 @@ export interface PlacementBlocker {
    */
   wrapperHelps: boolean;
 }
+
+const TURNED: PlacementBlocker = { field: ROTATION_KEY, wrapperHelps: true };
 
 type FindBlocker = (
   item: StudioItem,
@@ -51,14 +55,17 @@ export const containerBlocker: FindBlocker = (item, definitions) => {
  */
 export const directPlacementBlocker: FindBlocker = (item, definitions) => {
   const blocker = containerBlocker(item, definitions);
-  if (blocker || item.kind !== "primitive") return blocker;
+  if (blocker) return blocker;
+  if (item.kind !== "primitive") {
+    return isTurned(item) ? TURNED : undefined;
+  }
   const { primitive } = item;
   const definition = definitions.find(({ type }) => type === primitive.type);
   if (!definition?.automaticPlacement) {
     return { field: "type", wrapperHelps: true };
   }
   if ("rotation" in primitive && primitive.rotation) {
-    return { field: "rotation", wrapperHelps: true };
+    return TURNED;
   }
   const placed = expressedFields(item, definition).find(
     ({ key, shape }) => key === "rotation" || shape === "coordinate"

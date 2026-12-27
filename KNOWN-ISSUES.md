@@ -809,3 +809,46 @@ computer and more on a small one. The result is kept until Home Assistant restar
 changed elements take time, such as a turned clock.
 Accepted: few dashboards turn more than a handful. No step changes it yet.
 Since: 19.7a
+
+## A turned text can shift when its group gets only wider or only higher
+The size of a text is only known from the picture. When the sides of a group are not resized by exactly
+the same factor, a text at 90 or 270 degrees in it can end up beside its place until it is moved back by
+hand. For a long text that can be some pixels, and also when `Shift` keeps the proportions, because the
+sides of the group are whole pixels.
+Accepted: it needs a turned text in a group that is resized. No step changes it yet.
+Since: 19.7b
+
+## An element with a template for its angle can grow along the wrong side in a group
+Scaling a group goes by the stored angle, not by the one that a template gives. When a group gets only
+wider or only higher, an element that a template turns by 90 or 270 degrees grows along its other side.
+Its size can be changed by itself afterwards.
+Accepted: it needs a template for the angle in a group that changes its proportions. No step changes it
+yet.
+Since: 19.7b
+
+## A copy can be too long for a much smaller display
+A copy that is pasted on a smaller display is moved into reach, but not made smaller. One that is more
+than about twice as long as a side of that display is still in the dashboard, but saving is refused until
+it is made smaller. A turned element is not affected more than an upright one.
+Accepted: it was so before elements could be turned. No step changes it yet.
+Since: before 19.7b
+
+## A larger padding makes a group smaller, but not what is in it
+A new padding of the display makes an element shorter that is too long for it. Of a group only the frame
+gets shorter then, and an element at its end can lie outside of it. Undo brings the group back; making
+it smaller by a corner first scales what is in it.
+Accepted: it needs a group that nearly fills the display. No step changes it yet.
+Since: before 19.7b
+
+## A text that was just changed is moved by its old size until the next picture
+Aligning, the arrow keys at the edge of the display and a new padding go by the size that a turned text
+has in the last picture. Right after its size or its words were changed, that is still the old one, and
+the text can end some pixels off. Doing it again once the picture is there puts it right.
+Accepted: it lasts for a moment. No step changes it yet.
+Since: 19.7b
+
+## A copy can take a dashboard above 256 elements
+Duplicating and pasting do not count the elements. With more than 256 of them the dashboard is still
+shown, but saving is refused until some are deleted. Undo takes the copy back too.
+Accepted: it needs a very full dashboard. No step changes it yet.
+Since: before 19.7b

@@ -46,6 +46,7 @@ import {
 } from "./clipboard";
 import { columnLines } from "./column-grid";
 import { nudgeItems, snappedStep } from "./nudge";
+import { ownSeenBox, seenPlaces } from "./seen-places";
 import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
@@ -458,7 +459,7 @@ const writeClipboard = (data: ClipboardData): void => {
 /** Where a group starts when its middle is at a point. */
 const centredAt = (
   { x, y }: Offset,
-  { width, height }: ContainerItem
+  { width, height }: ItemBounds
 ): Offset => ({
   x: Math.round(x - width / 2),
   y: Math.round(y - height / 2),
@@ -2012,7 +2013,10 @@ export class OdsApp extends LitElement {
     group: ContainerItem,
     { parentId }: PasteTarget
   ): Offset {
-    const placed = { ...group, ...centredAt(center, group) };
+    const { x, y, width, height } = group;
+    const seen = ownSeenBox(group, { x, y, width, height });
+    // An upright one that is as large as this is seen, for the columns.
+    const placed = { ...group, ...seen, ...centredAt(center, seen) };
     if (this.current && !parentId && this.snapEnabled) {
       pullToColumns(placed, this.current);
     }
@@ -2909,8 +2913,9 @@ export class OdsApp extends LitElement {
     if (!current) return undefined;
     const frames = this.framesOf(current);
     const entered = this.enteredGroupId || undefined;
-    return containerAt(current.items, x, y, [], entered, ({ id }) => frames[id])
-      ?.id;
+    const { boxOf } = seenPlaces(current.items, this.preview);
+    const measure = ({ id }: StudioItem): ItemBounds | undefined => frames[id];
+    return containerAt(current.items, x, y, [], entered, measure, 0, boxOf)?.id;
   }
 
   private commandContext(
@@ -3023,7 +3028,7 @@ export class OdsApp extends LitElement {
   private copy(itemIds: string[]): void {
     const dashboard = this.current;
     if (!dashboard) return;
-    this.clipboard = copyItems(dashboard, itemIds);
+    this.clipboard = copyItems(dashboard, itemIds, this.preview);
     writeClipboard(this.clipboard);
   }
 
@@ -3265,10 +3270,19 @@ export class OdsApp extends LitElement {
   }
 
   private duplicate(itemIds: string[]): void {
-    const { items } = this.current ?? { items: [] };
+    if (!this.current) return;
+    const { items } = this.current;
     for (const id of itemIds) {
       const found = locate(items, id);
-      if (found && this.isRefused([found.item], found.parent?.id)) return;
+      if (!found) continue;
+      const refusal = insertionRefusal(
+        this.current,
+        [found.item],
+        found.parent?.id,
+        this.primitives,
+        { isBesideItself: true }
+      );
+      if (this.refuse(refusal)) return;
     }
     let created: string[] = [];
     this.mutate((next) => {
@@ -3317,6 +3331,7 @@ export class OdsApp extends LitElement {
     return {
       target: this.alignTo,
       measure: this.measured,
+      picture: this.preview,
       movable: (item) => itemLocks(item, this.primitives).position.length === 0,
     };
   }
@@ -3416,7 +3431,8 @@ export class OdsApp extends LitElement {
         dy,
         workingArea(next),
         this.isMovable,
-        this.primitives
+        this.primitives,
+        this.preview
       );
     });
   }
@@ -3436,7 +3452,8 @@ export class OdsApp extends LitElement {
       itemIds,
       direction,
       ({ id }) => this.preview?.itemBounds[id],
-      this.isMovable
+      this.isMovable,
+      this.preview
     );
   }
 
@@ -4538,12 +4555,13 @@ export class OdsApp extends LitElement {
       this.current,
       itemIds,
       this.primitives,
-      this.measured
+      this.measured,
+      this.preview
     );
     if (this.refuse(refusal)) return;
     let groupId: string | undefined;
     this.mutate((next) => {
-      groupId = groupItems(next, itemIds, this.measured);
+      groupId = groupItems(next, itemIds, this.measured, this.preview);
     });
     if (groupId) this.selectItem(groupId);
   }
@@ -5360,7 +5378,9 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"display-number-change">
   ): void {
     const { key, value } = event.detail;
-    this.mutate((next) => setDisplayNumber(next, key, value, this.primitives));
+    this.mutate((next) =>
+      setDisplayNumber(next, key, value, this.primitives, this.preview)
+    );
   }
 
   private onColumnGridChange(event: OdsEvent<"column-grid-change">): void {
@@ -5588,9 +5608,11 @@ export class OdsApp extends LitElement {
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
     if (!this.policy.allows("align", this.selection)) return;
     const id = this.selectedItemId;
-    const measured = this.preview?.itemBounds[id];
+    const { place } = event.detail;
+    const { preview, primitives } = this;
+    const measured = preview?.itemBounds[id];
     this.mutate((next) =>
-      alignInParent(next, id, event.detail.place, this.primitives, measured)
+      alignInParent(next, id, place, primitives, measured, preview)
     );
   }
 

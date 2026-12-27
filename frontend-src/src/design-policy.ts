@@ -1,5 +1,6 @@
 import type { CommandId } from "./commands";
 import { isChildRule } from "./misplaced-rules";
+import { isTurned } from "./rotation";
 import { isAutomatic, isContainer, isGroup, locate, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -19,9 +20,11 @@ const FIELD_EDITS = [
 export type FieldEdit = (typeof FIELD_EDITS)[number];
 /**
  * Everything else that can change a layout: moving (`drag`) and resizing (`resize`) on the
- * canvas, another order or container in the tree (`structure`), and the commands.
+ * canvas, its round handle (`turn`), another order or container in the tree (`structure`), and
+ * the commands.
  */
-type Operation = CommandId | FieldEdit | "drag" | "resize" | "structure";
+type Operation =
+  CommandId | FieldEdit | "drag" | "resize" | "turn" | "structure";
 
 export interface DesignPolicy {
   allows(operation: Operation, ids: string[]): boolean;
@@ -35,6 +38,8 @@ export interface DesignPolicy {
   isArranged(id: string): boolean;
   /** Whether an element is not in an automatic layout, and has none in it. */
   isAbsolute(id: string): boolean;
+  /** Whether something that these elements usually allow is off because of a turn. */
+  isHeldByRotation(ids: string[]): boolean;
 }
 
 /** What changes no place that is stored: a layout makes room, or closes the gap. */
@@ -100,6 +105,34 @@ const nudges = new Set<Operation>([
   "nudge-down-snap",
 ]);
 
+/**
+ * What does not work yet with a turned Inklet or container. Each step of 19.7c takes something
+ * out here, and the reason that the user is told goes with the last of it. Single primitives
+ * could be turned before, and are not concerned.
+ */
+const waitingItself = new Set<Operation>(["resize"]);
+
+/** The same for what is in something turned, at any depth. */
+const waitingInside = new Set<Operation>([
+  "turn",
+  "resize",
+  "drag",
+  ...nudges,
+  "align",
+  "align-left",
+  "align-center",
+  "align-right",
+  "align-top",
+  "align-middle",
+  "align-bottom",
+  "distribute-horizontal",
+  "distribute-vertical",
+  "copy",
+  "cut",
+  "save-template",
+  "export-group",
+]);
+
 const isFieldEdit = (operation: Operation): operation is FieldEdit =>
   FIELD_EDITS.some((edit) => edit === operation);
 
@@ -142,6 +175,7 @@ export const designPolicy = (
   /** Being locked keeps an element in its place, also when the order decides that. */
   const fixed = new Set<string>();
   const missing = new Set<string>();
+  const waiting = new Map<string, ReadonlySet<Operation>>();
   const refused: Record<FieldEdit, Set<string>> = {
     place: new Set(),
     align: new Set(),
@@ -152,7 +186,17 @@ export const designPolicy = (
   };
   let current: boolean | undefined;
   const placed = withOffsets(items);
-  for (const { item, parent, arranged, concealed } of placed.reverse()) {
+  for (const {
+    item,
+    parent,
+    arranged,
+    isInTurned,
+    concealed,
+  } of placed.reverse()) {
+    if (isInTurned) waiting.set(item.id, waitingInside);
+    else if (item.kind !== "primitive" && isTurned(item)) {
+      waiting.set(item.id, waitingItself);
+    }
     const automatic = isAutomatic(item);
     if (arranged) arrangedIds.add(item.id);
     if (arranged || automatic) {
@@ -200,7 +244,15 @@ export const designPolicy = (
     isInOrder: (id) => inOrder.has(id),
     isArranged,
     isAbsolute,
+    isHeldByRotation: (ids) =>
+      ids.some((id) =>
+        // Several elements have no squares anyway.
+        [...(waiting.get(id) ?? [])].some(
+          (operation) => ids.length === 1 || operation !== "resize"
+        )
+      ),
     allows(operation, ids) {
+      if (ids.some((id) => waiting.get(id)?.has(operation))) return false;
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }
@@ -213,7 +265,9 @@ export const designPolicy = (
         return ids.every((id) => !fixed.has(id));
       }
       if (operation === "drag") return canDrag(ids);
-      if (operation === "resize") return ids.every(canResize);
+      if (operation === "resize" || operation === "turn") {
+        return ids.every(canResize);
+      }
       if (nudges.has(operation)) return !ids.some(isArranged);
       return ids.every(isAbsolute);
     },

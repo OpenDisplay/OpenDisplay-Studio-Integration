@@ -9,9 +9,16 @@ import {
 import { drivesGeometry } from "./locks";
 import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isMeasured } from "./primitive-shape";
-import { ROTATION_KEY, rotationOf } from "./rotation";
-import { placedBox } from "./selection-gesture";
-import { isWithin, locate, withOffsets } from "./tree";
+import { seenPlaces } from "./seen-places";
+import { seenBox } from "./selection-gesture";
+import {
+  ancestors,
+  isWithin,
+  locate,
+  withOffsets,
+  type MeasuredBounds,
+} from "./tree";
+import { isTurned } from "./turned-space";
 import type { ItemBounds, StudioItem, WidgetDefinition } from "./types";
 
 /**
@@ -66,22 +73,26 @@ const modelBox = (scene: MatchScene, id: string): ItemBounds | undefined => {
     ({ item }) => item.id === id
   );
   if (!placed || !hasKnownSize(scene, placed.item)) return undefined;
-  return placedBox(placed, (item, arranged) => {
+  const measure: MeasuredBounds = (item, arranged) => {
     const measured = measuredBox(scene, item, arranged);
     // The fields of a driven one say nothing about its size.
     return measured && isDriven(scene, item)
       ? { ...measured, absolute: true }
       : measured;
-  });
+  };
+  const seen = seenPlaces(scene.dashboard.items, scene.preview);
+  return seenBox(placed, measure, seen);
 };
 
-/** A text is as large as its letters, and the box of a turned element is not what one sees. */
-const hasMatchableShape = (item: StudioItem): boolean => {
+/**
+ * A text is as large as its letters, and the box of what is turned, or in something turned, is
+ * not what one sees.
+ */
+const hasMatchableShape = (items: StudioItem[], item: StudioItem): boolean => {
+  if ([item, ...ancestors(items, item.id)].some(isTurned)) return false;
   if (item.kind !== "primitive") return true;
   const { type } = item.primitive;
-  const isTurned =
-    rotationOf(item) !== 0 || item.expressions?.[ROTATION_KEY] !== undefined;
-  return type !== "text" && type !== "multiline" && !isTurned;
+  return type !== "text" && type !== "multiline";
 };
 
 /** Whether a line goes straight along the other side, so that a size would make it slanted. */
@@ -100,7 +111,7 @@ const canMatch = (
   !isWithin(scene.dashboard.items, modelId, item.id) &&
   !scene.policy.isArranged(item.id) &&
   !isDriven(scene, item) &&
-  hasMatchableShape(item) &&
+  hasMatchableShape(scene.dashboard.items, item) &&
   hasKnownSize(scene, item) &&
   !isStraightAcross(item, side);
 

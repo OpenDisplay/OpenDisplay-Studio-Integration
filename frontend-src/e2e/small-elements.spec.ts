@@ -5,8 +5,10 @@ import {
   button,
   childrenOf,
   container,
+  inklet,
   items,
   outline,
+  placeOf,
   row,
   text,
 } from "./layout-helpers";
@@ -137,7 +139,19 @@ const DASHBOARDS = [
   board("Holders", HOLDERS, { snapSize: 1 }),
   board("Dividers", DIVIDERS, { snapSize: 1 }),
   board("Points", POINTS, { snapSize: 1 }),
-  board("Turned", [text("turned", "Turned", 30)], { snapSize: 1 }),
+  board(
+    "Turned",
+    [
+      text("turned", "Turned", 30),
+      // It is seen at (230, 80) with 40 x 100 pixels.
+      {
+        ...inklet("title", "Title"),
+        frame: { x: 200, y: 110, width: 100, height: 40 },
+        ...{ rotation: 90 },
+      },
+    ],
+    { snapSize: 1 }
+  ),
 ];
 
 const frameOf = async (page: Page, id: string): Promise<ItemBounds> => {
@@ -457,6 +471,14 @@ test("a turned element has no handles and is moved", async ({ page }) => {
   await drag(page, middleOf(await frameOf(page, "turned")), 40, 0);
   const [moved] = await items(page);
   expect(moved.kind === "primitive" && moved.primitive.x).toBeGreaterThan(60);
+
+  await select(page, "title");
+  expect(await placeOf(outline(page, "title"))).toEqual([230, 80, 40, 100]);
+  // Its left side comes close to the middle of the display, which attracts it.
+  await drag(page, middleOf(await frameOf(page, "title")), -14, 0);
+  await expect
+    .poll(() => placeOf(outline(page, "title")))
+    .toEqual([200, 80, 40, 100]);
 });
 
 test("a hidden element is moved, a locked one is not", async ({ page }) => {

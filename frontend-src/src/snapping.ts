@@ -287,16 +287,17 @@ const compare = (first: Candidate, second: Candidate): number =>
   Number(second.source === "parent") - Number(first.source === "parent");
 
 /**
- * How far to move `moved` so it sits on the nearest line, per axis; zero where nothing is
- * within reach. The result is added to the position the pointer asked for.
+ * How far to move `moved` so it sits on the nearest line, per axis; `otherwise` where nothing
+ * is within reach. The result is added to the position the pointer asked for.
  */
 export const snapAdjustment = (
   moved: ItemBounds,
   targets: SnapTargets,
-  sticky?: StickyState
+  sticky?: StickyState,
+  otherwise = { dx: 0, dy: 0 }
 ): { dx: number; dy: number } => ({
-  dx: adjustAxis(moved, targets, "x", sticky),
-  dy: adjustAxis(moved, targets, "y", sticky),
+  dx: adjustAxis(moved, targets, "x", sticky) ?? otherwise.dx,
+  dy: adjustAxis(moved, targets, "y", sticky) ?? otherwise.dy,
 });
 
 /**
@@ -308,7 +309,7 @@ const adjustAxis = (
   targets: SnapTargets,
   axis: Axis,
   sticky?: StickyState
-): number => {
+): number | undefined => {
   const best = bestCandidate(moved, targets, axis);
   const held = sticky?.[axis];
   if (held) {
@@ -331,7 +332,7 @@ const adjustAxis = (
       delete sticky[axis];
     }
   }
-  return best?.offset ?? 0;
+  return best?.offset;
 };
 
 /** The lines of `targets` an edge can be pulled to, with how close it has to be. */

@@ -20,6 +20,12 @@ import {
 import { remeasured } from "./primitive-shape";
 import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
+import {
+  ownSeenBox,
+  seenPlaces,
+  type PicturedTurns,
+  type SeenPlaces,
+} from "./seen-places";
 import { isStorable, roomFor, stepWithin, type Room } from "./stored-limits";
 import {
   absoluteBox,
@@ -85,6 +91,16 @@ export const placedBox = (
     ? arrangedBox(placed, measure)
     : displayBoxOf(placed.item, placed.offset, measure(placed.item));
 
+/** The same for where it is seen, which is another place when it or a container is turned. */
+export const seenBox = (
+  placed: Placed,
+  measure: MeasuredBounds,
+  seen: SeenPlaces
+): ItemBounds | undefined => {
+  const box = placedBox(placed, measure);
+  return box && seen.boxOf(placed.item, box);
+};
+
 /** Whether the backend left an item no room: it draws nothing and cannot be pointed at. */
 export const isZeroSized = (placed: Placed, box: ItemBounds): boolean =>
   placed.arranged && (box.width <= 0 || box.height <= 0);
@@ -95,6 +111,8 @@ export interface MoveTarget {
   /** Where the origin of the container it is in lies on the display. */
   offset: Offset;
   measured?: ItemBounds;
+  /** The picture that it was in then, which says how it was turned. */
+  picture?: PicturedTurns;
   /** How far it can go before the backend refuses its place. */
   room: Room;
 }
@@ -104,7 +122,8 @@ export const moveTargets = (
   dashboard: Dashboard,
   ids: string[],
   measure: MeasuredBounds,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): MoveTarget[] =>
   ids.flatMap((id) => {
     const found = locate(dashboard.items, id);
@@ -114,6 +133,7 @@ export const moveTargets = (
         original: structuredClone(found.item),
         offset: found.offset,
         measured: measure(found.item),
+        picture,
         room: roomFor(found.item, dashboard.display, definitions),
       },
     ];
@@ -165,8 +185,9 @@ const freeAlong = (targets: MoveTarget[], axis: Axis): MoveTarget[] =>
   targets.filter(({ original }) => !isFull(original, axis));
 
 /**
- * The box around the targets on the display, as `items` or else as they were when the drag
- * began. What is as long as the display along an axis does not count there, unless all are.
+ * The box around the targets as they are seen on the display, as `items` or else as they
+ * were when the drag began. What is as long as the display along an axis does not count
+ * there, unless all are.
  */
 const targetsBox = (
   targets: MoveTarget[],
@@ -176,9 +197,11 @@ const targetsBox = (
     const free = freeAlong(targets, axis);
     const counting = free.length > 0 ? free : targets;
     return boundingBox(
-      counting.flatMap(({ original, measured, offset }) => {
+      counting.flatMap(({ original, measured, offset, picture }) => {
         const item = items.find(({ id }) => id === original.id);
-        return item ? [absoluteBox(itemBounds(item, measured), offset)] : [];
+        if (!item) return [];
+        const seen = ownSeenBox(item, itemBounds(item, measured), picture);
+        return [absoluteBox(seen, offset)];
       })
     );
   };
@@ -261,27 +284,27 @@ export const resizeWithSnapping = (
 
 /**
  * What the moved items snap to: the visible siblings of the main item and the box they
- * live in, a container or the working area, all on the display. Directly on the display that
- * includes the column grid.
+ * live in, a container or the working area, all where they are seen on the display. Directly on
+ * the display that includes the column grid.
  */
 export const snapTargetsFor = (
   dashboard: Dashboard,
   movingIds: string[],
   primaryId: string,
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
 ): SnapTargets | undefined => {
   const primary = locate(dashboard.items, primaryId);
   if (!primary) return undefined;
+  const seen = seenPlaces(dashboard.items, picture);
   const parentId = primary.parent?.id;
   const siblings = withOffsets(dashboard.items)
     .filter((placed) => placed.parent?.id === parentId)
     .filter((placed) => !placed.item.hidden)
     .filter((placed) => !movingIds.includes(placed.item.id))
-    .map((placed) =>
-      absoluteBox(itemBounds(placed.item, measure(placed.item)), placed.offset)
-    );
+    .flatMap((placed) => seenBox(placed, measure, seen) ?? []);
   const parent = primary.parent
-    ? parentBox(dashboard, primary.parent.id)
+    ? parentBox(dashboard, primary.parent.id, seen)
     : workingArea(dashboard);
   const columns = primary.parent ? undefined : columnLines(dashboard.display);
   return parent ? { siblings, parent, columns } : undefined;
@@ -289,12 +312,13 @@ export const snapTargetsFor = (
 
 const parentBox = (
   dashboard: Dashboard,
-  id: string
+  id: string,
+  seen: SeenPlaces
 ): ItemBounds | undefined => {
   const found = locate(dashboard.items, id);
-  return found && isContainer(found.item)
-    ? absoluteBox(itemBounds(found.item), found.offset)
-    : undefined;
+  if (!found || !isContainer(found.item)) return undefined;
+  const { item, offset } = found;
+  return seen.boxOf(item, absoluteBox(itemBounds(item), offset));
 };
 
 /**
@@ -331,31 +355,28 @@ export const moveSelection = (
 ): StudioItem[] => {
   const primary = targets.find((target) => target.original.id === primaryId);
   if (!primary) return [];
-  const moved = transformItem(
-    primary.original,
-    { mode: "move" },
-    dx,
-    dy,
-    dashboard,
-    {
-      snapEnabled: snapEnabled && !snap?.columns,
-      offset: primary.offset,
-      measured: primary.measured,
-    }
-  );
-  const before = itemBounds(primary.original, primary.measured);
-  const after = itemBounds(moved, primary.measured);
-  let actualX = after.x - before.x;
-  let actualY = after.y - before.y;
+  const { original, offset, measured, picture } = primary;
+  const before = itemBounds(original, measured);
+  const stepOf = (isOnGrid: boolean): Offset => {
+    const options = { snapEnabled: isOnGrid, offset, measured, picture };
+    const move = { mode: "move" } as const;
+    const moved = transformItem(original, move, dx, dy, dashboard, options);
+    const after = itemBounds(moved, measured);
+    return { x: after.x - before.x, y: after.y - before.y };
+  };
+  let { x: actualX, y: actualY } = stepOf(snapEnabled && !snap?.columns);
   if (snap && snapEnabled && !primary.original.locked) {
     const box = targetsBox(targets);
     const pull = snapAdjustment(
       { ...box, x: box.x + dx, y: box.y + dy },
       snap,
-      sticky
+      sticky,
+      { dx: actualX - dx, dy: actualY - dy }
     );
-    if (pull.dx !== 0) actualX = dx + pull.dx;
-    if (pull.dy !== 0) actualY = dy + pull.dy;
+    // Where nothing pulls it, it goes no farther than any element can.
+    const free = stepOf(false);
+    actualX = pull.dx === 0 ? free.x : dx + pull.dx;
+    actualY = pull.dy === 0 ? free.y : dy + pull.dy;
   }
   const roomsAlong = (axis: Axis): Room[] =>
     freeAlong(targets, axis)
@@ -396,7 +417,7 @@ export const movedSpacing = (
   );
 };
 
-/** The box of an item on the display. */
+/** The upright box of an item on the display. */
 export const displayBox = (
   dashboard: Dashboard,
   id: string,
@@ -408,13 +429,17 @@ export const displayBox = (
   return placed && placedBox(placed, measure);
 };
 
-/** One box around all the items, on the display. */
+/** One box around all the items as they are seen, on the display. */
 export const selectionBox = (
-  dashboard: Dashboard,
+  { items }: Dashboard,
   ids: string[],
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
 ): ItemBounds | undefined => {
-  const boxes = ids.flatMap((id) => displayBox(dashboard, id, measure) ?? []);
+  const seen = seenPlaces(items, picture);
+  const boxes = withOffsets(items)
+    .filter(({ item }) => ids.includes(item.id))
+    .flatMap((placed) => seenBox(placed, measure, seen) ?? []);
   return boxes.length > 0 ? boundingBox(boxes) : undefined;
 };
 
@@ -446,15 +471,18 @@ export const marqueeSelection = (
   dashboard: Dashboard,
   marquee: ItemBounds,
   enteredGroupId: string | undefined,
-  measure: MeasuredBounds
-): string[] =>
-  selectable(dashboard, enteredGroupId)
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
+): string[] => {
+  const seen = seenPlaces(dashboard.items, picture);
+  return selectable(dashboard, enteredGroupId)
     .filter((placed) => {
-      const box = placedBox(placed, measure);
+      const box = seenBox(placed, measure, seen);
       if (!box || isZeroSized(placed, box)) return false;
       return intersects(box, marquee);
     })
     .map((placed) => placed.item.id);
+};
 
 /** The box between two display points, whichever way it was dragged. */
 export const boxBetween = (

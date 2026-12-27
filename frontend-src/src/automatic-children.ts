@@ -10,7 +10,7 @@ import {
   type Measure,
 } from "./container-ops";
 import { moveLayer } from "./dashboard-ops";
-import { layerDestination } from "./design-policy";
+import { layerDestination, type DesignPolicy } from "./design-policy";
 import { VISIBLE_KEY } from "./expressions";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
 import {
@@ -22,6 +22,7 @@ import {
 } from "./layout-controls";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
 import { sizeLimit } from "./primitives";
+import type { PicturedTurns } from "./seen-places";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -34,10 +35,12 @@ import {
   isDebugGrid,
   isWithin,
   locate,
+  outermost,
   removeFromTree,
   slotBeside,
   type Offset,
 } from "./tree";
+import { isTurned } from "./turned-space";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -59,6 +62,7 @@ type Bounds = Record<string, ItemBounds>;
 
 /** Why a container does not take an element, or elements cannot be grouped or ungrouped. */
 export type Refusal =
+  | { reason: "rotated" }
   | { reason: "second-grid" }
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
@@ -100,6 +104,12 @@ const placementRefusal = (
   return element && { reason: "placement", element, layout };
 };
 
+/** What does not work yet with something turned, or in it (19.7c). */
+const ROTATED: Refusal = { reason: "rotated" };
+
+const isInTurned = (items: StudioItem[], id: string): boolean =>
+  outermost(items, id, isTurned) !== undefined;
+
 /** A dashboard with two debug grids cannot be saved, wherever they are in it. */
 const hasSecondGrid = (items: StudioItem[]): boolean =>
   allItems(items).filter(isDebugGrid).length > 1;
@@ -107,14 +117,15 @@ const hasSecondGrid = (items: StudioItem[]): boolean =>
 /**
  * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
  * does not arrange its elements refuses only what no container can have. With `isMove` they
- * are in the dashboard already, and do not come on top of what it has.
+ * are in the dashboard already, and do not come on top of what it has. `isBesideItself` is for
+ * the copies of what is in that container, which are right there whatever is turned.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
   arriving: StudioItem[],
   containerId: string | undefined,
   definitions: PrimitiveDefinition[],
-  { isMove = false } = {}
+  { isMove = false, isBesideItself = false } = {}
 ): Refusal | undefined => {
   const { items } = dashboard;
   if (!isMove && hasSecondGrid([...items, ...arriving])) {
@@ -122,6 +133,7 @@ export const insertionRefusal = (
   }
   const container = containerOf(items, containerId);
   if (!container) return undefined;
+  if (!isBesideItself && isInTurned(items, container.id)) return ROTATED;
   const isArranged = isAutomatic(container);
   if (isArranged && container.locked) {
     return { reason: "locked", container: container.name };
@@ -141,14 +153,16 @@ export const groupRefusal = (
   dashboard: Dashboard,
   ids: string[],
   definitions: PrimitiveDefinition[],
-  measure?: Measure
+  measure?: Measure,
+  picture?: PicturedTurns
 ): Refusal | undefined => {
   const members = ids.flatMap((id) => locate(dashboard.items, id)?.item ?? []);
   if (members.length === 1 && isContainer(members[0])) return undefined;
   const refusal = placementRefusal(members, "absolute", definitions);
   if (refusal) return refusal;
   const grouped = structuredClone(dashboard);
-  const found = locate(grouped.items, groupItems(grouped, ids, measure) ?? "");
+  const groupId = groupItems(grouped, ids, measure, picture);
+  const found = locate(grouped.items, groupId ?? "");
   if (!found) return undefined;
   const { item: group, parent } = found;
   if (isTooDeep(grouped.items, parent?.id, group)) {
@@ -162,12 +176,19 @@ export const groupRefusal = (
   return { reason: isTooLarge ? "group-size" : "group-place" };
 };
 
-/** Why a group cannot be dissolved: outside of it, an element would be too far away. */
+/**
+ * Why a group cannot be dissolved: outside of it, an element would be too far away or lose the
+ * turn of the group. One that was a container before stays one, and keeps its turn.
+ */
 export const ungroupRefusal = (
   dashboard: Dashboard,
   id: string,
   definitions: PrimitiveDefinition[]
 ): Refusal | undefined => {
+  const group = containerOf(dashboard.items, id);
+  if (group && isTurned(group) && group.savedBackground === undefined) {
+    return ROTATED;
+  }
   const ungrouped = structuredClone(dashboard);
   const freed = ungroupItem(ungrouped, id).flatMap(
     (child) => locate(ungrouped.items, child)?.item ?? []
@@ -207,9 +228,24 @@ export const placementText = (
   return sentences.join(" ");
 };
 
+/** Why something is off for what is selected, and what works; empty if nothing is off. */
+export const rotationNotice = (
+  policy: DesignPolicy,
+  ids: string[],
+  isLocked = false
+): string => {
+  if (!policy.isHeldByRotation(ids)) return "";
+  const { partlyRotated, numbersWork } = strings.layoutRules;
+  const hasNumbers =
+    ids.length === 1 && policy.allows("place", ids) && !isLocked;
+  return hasNumbers ? `${partlyRotated} ${numbersWork}` : partlyRotated;
+};
+
 export const refusalText = (refusal: Refusal, isNew = false): string => {
   const text = strings.layoutRules;
   switch (refusal.reason) {
+    case "rotated":
+      return text.rotated;
     case "second-grid":
       return text.secondGrid;
     case "locked":
@@ -412,8 +448,11 @@ export const moveRefusal = (
   definitions: PrimitiveDefinition[]
 ): Refusal | undefined => {
   const item = locate(dashboard.items, move.itemId)?.item;
-  const to = newParent(dashboard.items, move)?.to;
-  if (!item || !to) return undefined;
+  const change = newParent(dashboard.items, move);
+  if (!item || !change) return undefined;
+  const { from, to } = change;
+  if (from && isInTurned(dashboard.items, from.id)) return ROTATED;
+  if (!to) return undefined;
   return insertionRefusal(dashboard, [item], to.id, definitions, {
     isMove: true,
   });

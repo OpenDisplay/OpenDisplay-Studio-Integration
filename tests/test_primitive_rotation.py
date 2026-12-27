@@ -312,6 +312,31 @@ async def test_the_preview_reports_what_a_turned_primitive_turns_about(
     )
 
 
+async def test_the_preview_reports_the_angle_that_a_template_sets(
+    call: Callable[..., Any],
+) -> None:
+    def item(
+        item_id: str, primitive: dict[str, Any], template: str | None = None
+    ) -> dict[str, Any]:
+        expressions = {} if template is None else {"rotation": template}
+        kept = {"id": item_id, "name": item_id, "expressions": expressions}
+        return {**kept, "kind": "primitive", "primitive": primitive}
+
+    label = text_primitive(x=200, y=150, size=40, rotation=90)
+    url = black_picture_url(20, 10)
+    image = {"type": "dlimg", "url": url, "x": 20, "y": 30, "xsize": 50, "ysize": 40}
+    items = [
+        item("image", image, "{{ 90 }}"),
+        item("upright", label, "{{ 0 }}"),
+        item("typed", label),
+        item("failing", label, "{{ 1 / 0 }}"),
+    ]
+
+    answer = await call("compose_preview", dashboard=dashboard_with(items))
+
+    assert answer["result"]["itemRotations"] == {"image": 90, "upright": 0}
+
+
 async def test_nothing_is_reported_for_a_dashboard_that_is_not_turned(
     hass: HomeAssistant,
 ) -> None:
