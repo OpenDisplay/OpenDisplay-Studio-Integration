@@ -387,7 +387,7 @@ export const strings = {
       showAllFor: (time: string): string => `Show each for at least ${time}`,
       /** Said when somebody chooses a shortest interval that is above the time of a dashboard. */
       shorterTurn: (dashboard: string, time: string, wanted: string): string =>
-        `Not changed yet: ${dashboard} is shown for ${time}, which is shorter than ${wanted}.`,
+        `Not changed yet: ${dashboard} is set to ${time}, which is shorter than ${wanted}.`,
       /** Where a list is made and edited. */
       page: {
         help: "Each dashboard is shown for its time, from top to bottom. Then the list begins again.",

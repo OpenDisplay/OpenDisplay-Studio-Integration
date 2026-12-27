@@ -100,7 +100,7 @@ export interface OdsEventMap {
   "display-open": { deviceId: string };
   /** Whether a part of the settings has input that is lost if the user leaves now. */
   "unsaved-input": {
-    part: "margins" | "quietHours" | "rule" | "list";
+    part: "margins" | "quietHours" | "shortestInterval" | "rule" | "list";
     isUnsaved: boolean;
   };
   /** Something was changed for one display; what is left out stays as it is. */

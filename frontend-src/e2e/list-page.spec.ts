@@ -186,8 +186,9 @@ test("a turn that is too short is solved with one of two buttons, and stored in 
   const allow = "Allow updates every 5 minutes";
   await amount(page, "My day").fill("5");
   await amount(page, "Half done (draft)").fill("7");
-  await expect(rows.nth(1)).toContainText("empties the battery sooner");
-  await rows.nth(1).getByRole("button", { name: allow }).press("Enter");
+  await expect(editor(page).getByText("the battery sooner")).toHaveCount(1);
+  await expect(rows.first()).toContainText("the battery sooner");
+  await button(page, `2. Half done (draft): ${allow}`).press("Enter");
   await expect(amount(page, "Half done (draft)")).toBeFocused();
   await expect(editor(page)).toContainText(
     "the shortest interval of this display becomes 5 minutes"
@@ -203,11 +204,11 @@ test("a turn that is too short is solved with one of two buttons, and stored in 
   await edit(page).click();
   await amount(page, "My day").fill("5");
   await amount(page, "Half done (draft)").fill("7");
-  await button(page, "Show it for 15 minutes").first().click();
+  await button(page, "1. My day: Show it for 15 minutes").click();
   await expect(amount(page, "My day")).toHaveValue("15");
   await expect(amount(page, "My day")).toBeFocused();
   await expect(save(page)).toHaveAttribute("disabled");
-  await button(page, allow).click();
+  await button(page, `2. Half done (draft): ${allow}`).click();
   await save(page).click();
   await expect(edit(page)).toBeFocused();
   expect(await callCount(page, SET)).toBe(1);

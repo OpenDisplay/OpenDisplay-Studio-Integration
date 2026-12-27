@@ -88,25 +88,6 @@ export const batteryWarning = (
   return textFor(durationText(limits.batteryMinutes, language));
 };
 
-/** A display as it is with another shortest interval. */
-export const withShortest = (
-  display: ScheduledDisplay,
-  minimumMinutes: number | null
-): ScheduledDisplay => ({
-  ...display,
-  schedule: { ...scheduleOf(display), minimumMinutes },
-});
-
-/** The longest shortest interval on offer that is over before a turn of so many minutes. */
-export const intervalFor = (
-  { limits }: ScheduledDisplay,
-  minutes: number
-): number => {
-  const [first] = limits.minimumMinutes;
-  const fitting = SHORTEST_CHOICES.filter((choice) => choice <= minutes);
-  return Math.max(first, ...fitting);
-};
-
 /**
  * What to store for a change of the user, so that the settings fit together:
  * the first dashboard or list turns the updates on, but not one that replaces another, and
@@ -128,6 +109,21 @@ export const changesToStore = (
     if (before.longestMinutes < shortest) changes.longestMinutes = shortest;
   }
   return changes;
+};
+
+/** A display as it is once another shortest interval is stored. */
+export const withShortest = (
+  display: ScheduledDisplay,
+  minimumMinutes: number | null
+): ScheduledDisplay => {
+  const before = scheduleOf(display);
+  const { longestMinutes = before.longestMinutes } = changesToStore(display, {
+    minimumMinutes,
+  });
+  return {
+    ...display,
+    schedule: { ...before, minimumMinutes, longestMinutes },
+  };
 };
 
 export type TimeUnit = "minute" | "hour" | "day" | "week";
@@ -160,23 +156,45 @@ export interface Choice<Value> {
   label: string;
 }
 
-/** The default comes first; `null` stands for it. A value that is set is always there. */
-const intervalChoices = (
+/** What can be chosen within the limits, and the value that is set. */
+const onOffer = (
   offered: number[],
   [first, last]: MinuteRange,
-  chosen: number | null,
-  byDefault: number,
-  language: string
-): Array<Choice<number | null>> => {
+  chosen: number | null
+): number[] => {
   const values = new Set(
     offered.filter((minutes) => minutes >= first && minutes <= last)
   );
   if (chosen !== null) values.add(chosen);
-  const sorted = [...values].toSorted((one, other) => one - other);
+  return [...values].toSorted((one, other) => one - other);
+};
+
+/** The longest shortest interval on offer that is no longer than a turn, if there is one. */
+export const intervalFor = (
+  display: ScheduledDisplay,
+  minutes: number
+): number | undefined =>
+  onOffer(
+    SHORTEST_CHOICES,
+    display.limits.minimumMinutes,
+    scheduleOf(display).minimumMinutes
+  ).findLast((choice) => choice <= minutes);
+
+/** The default comes first; `null` stands for it. A value that is set is always there. */
+const intervalChoices = (
+  offered: number[],
+  limits: MinuteRange,
+  chosen: number | null,
+  byDefault: number,
+  language: string
+): Array<Choice<number | null>> => {
   const label = strings.displays.byDefault(durationText(byDefault, language));
   return [
     { value: null, label },
-    ...sorted.map((value) => ({ value, label: durationText(value, language) })),
+    ...onOffer(offered, limits, chosen).map((value) => ({
+      value,
+      label: durationText(value, language),
+    })),
   ];
 };
 

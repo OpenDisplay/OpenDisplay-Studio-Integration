@@ -47,14 +47,14 @@ export interface ListDraft {
   first: DraftRow[];
   /** The dashboard that was usual then. Without one the list was in use, or nothing. */
   usual: string | null;
-  /** The shortest interval that the user allowed for a turn that was too short. */
-  minimumMinutes?: number;
+  /** The shortest interval that the user allowed for a turn, and the one that there was then. */
+  allowed?: { minutes: number; insteadOf: number };
 }
 
 const HOUR = 60;
 /** What the backend takes: up to 7 days, and 2 to 20 entries. */
 const TURN_MINUTES: MinuteRange = [1, 7 * 24 * HOUR];
-const LIST_LENGTH = [2, 20] as const;
+export const LIST_LENGTH = [2, 20] as const;
 /** What a row begins with, unless the display may only be updated less often. */
 const FIRST_MINUTES = 30;
 
@@ -175,25 +175,50 @@ const minutesOf = ({ amount, unit }: DraftRow): number | null | undefined => {
 const shortestTurn = ({ rows }: ListDraft): number =>
   Math.min(...rows.flatMap((row) => minutesOf(row) ?? []));
 
+/** The user allows a shorter interval. It is stored with the list. */
+export const allowing = (
+  draft: ListDraft,
+  display: ScheduledDisplay,
+  minutes: number
+): ListDraft => {
+  const { shortest } = intervalsOf(display);
+  return { ...draft, allowed: { minutes, insteadOf: shortest } };
+};
+
 /**
- * The display with the shortest interval that saving gives it. What the user allowed only counts
- * while a turn needs it, and never makes the interval longer.
+ * The shortest interval that is stored with the list, if it changes. It does only while a turn
+ * needs it, or while a number is typed, and not once somebody else stored another one.
  */
+export const newInterval = (
+  { rows, allowed }: ListDraft,
+  display: ScheduledDisplay
+): number | undefined => {
+  const { shortest } = intervalsOf(display);
+  if (allowed?.insteadOf !== shortest) return undefined;
+  const isNeeded = rows.some((row) => {
+    const minutes = minutesOf(row);
+    return minutes === undefined || (minutes !== null && minutes < shortest);
+  });
+  return isNeeded ? allowed.minutes : undefined;
+};
+
+/** Forgets what the user allowed once it is over, so that it never counts for another turn. */
+export const withoutOldInterval = (
+  draft: ListDraft,
+  display: ScheduledDisplay
+): ListDraft =>
+  draft.allowed && newInterval(draft, display) === undefined
+    ? { ...draft, allowed: undefined }
+    : draft;
+
+/** The display with the shortest interval that saving gives it. */
 export const asSaved = (
   draft: ListDraft,
   display: ScheduledDisplay
 ): ScheduledDisplay => {
-  const { shortest } = intervalsOf(display);
-  const { minimumMinutes = shortest } = draft;
-  const isNeeded = minimumMinutes < shortest && shortestTurn(draft) < shortest;
-  return isNeeded ? withShortest(display, minimumMinutes) : display;
+  const minutes = newInterval(draft, display);
+  return minutes === undefined ? display : withShortest(display, minutes);
 };
-
-/** Whether saving lets the display be updated more often than now. */
-export const lowersInterval = (
-  draft: ListDraft,
-  display: ScheduledDisplay
-): boolean => asSaved(draft, display) !== display;
 
 const meaningOf = (rows: DraftRow[]): string =>
   JSON.stringify(
@@ -221,7 +246,7 @@ export const isEdited = (
   draft: ListDraft,
   display: ScheduledDisplay
 ): boolean =>
-  !isSame(draft.rows, draft.first) || lowersInterval(draft, display);
+  !isSame(draft.rows, draft.first) || newInterval(draft, display) !== undefined;
 
 /** Whether saving takes the place of something that somebody else changed meanwhile. */
 export const replacesChange = (
@@ -238,7 +263,7 @@ export const replacesChange = (
 export const hasNews = (draft: ListDraft, display: ScheduledDisplay): boolean =>
   !usesList(display) ||
   !isSame(draft.rows, toldRows(display)) ||
-  lowersInterval(draft, display);
+  newInterval(draft, display) !== undefined;
 
 /** What is told now takes the place of what the user did not change. */
 export const withNews = (
@@ -311,12 +336,12 @@ export const changesOf = (
 ): ListChanges | undefined => {
   const list = sentList(draft, display);
   if (!list) return undefined;
-  const { minimumMinutes } = draft;
+  const minimumMinutes = newInterval(draft, display);
   return {
     list,
     // Somebody may just have chosen a single dashboard, so it always says that the list is used.
     dashboardId: null,
-    ...(lowersInterval(draft, display) && { minimumMinutes }),
+    ...(minimumMinutes !== undefined && { minimumMinutes }),
   };
 };
 
@@ -391,8 +416,8 @@ export const rowProblems = (
 
 /** What solves that a turn is too short. */
 export interface Answers {
-  /** A shortest interval that is short enough for all rows. */
-  interval: number;
+  /** A shortest interval that is short enough for all rows, if one can be chosen. */
+  interval?: number;
   /** The shortest time that this row can have, and what makes it that. */
   minutes: number;
   row: Pick<DraftRow, "amount" | "unit">;

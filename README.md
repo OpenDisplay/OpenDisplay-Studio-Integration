@@ -843,8 +843,8 @@ and the same one can be there more than once.
   page names the dashboard whose time is too short and has two buttons for it: **Allow updates every
   5 minutes**, for example, makes the shortest interval shorter for the whole list, and **Show it for
   15 minutes** gives this dashboard more time. Nothing changes before you save. An interval below 15
-  minutes empties a battery sooner. If you choose a longer shortest interval under **More** than a
-  dashboard is shown, Studio asks there too what to change.
+  minutes empties a battery sooner. If you choose a shortest interval under **More** that is
+  longer than the time of a dashboard, Studio asks there too what to change.
 - **Turns need the switch Keep up to date.** While it is off, the list does not go on by itself.
 - **Turns go on during quiet hours.** In a [pause](#pause-a-display) and while a rule runs, the list
   goes on unseen.
