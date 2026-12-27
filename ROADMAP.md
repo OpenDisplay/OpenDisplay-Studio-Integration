@@ -2445,7 +2445,7 @@ the same display.
   time rules, the end of a running rule, and turns of a list.
   - [x] **15.8a** Studio works out which changes by rules and by a pause are still to come today, and
     proves it against a simulated day. Nothing shows it yet.
-  - [ ] **15.8b** The same for the turns of a list and for rules that move it.
+  - [x] **15.8b** The same for the turns of a list and for rules that move it.
   - [ ] **15.8c** The details of a display list what comes later today, and the overview says what
     comes next.
 - [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and

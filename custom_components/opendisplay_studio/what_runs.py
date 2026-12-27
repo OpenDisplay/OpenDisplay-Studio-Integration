@@ -72,6 +72,11 @@ class Target(NamedTuple):
     running: Running | None = None
     rule: Rule | None = None
 
+    @property
+    def is_from_list(self) -> bool:
+        """Whether the next turn of a list changes it: no rule names a dashboard."""
+        return self.rule is None or self.rule.dashboard_id is None
+
 
 def restored_running(value: object) -> Running | None:
     """Return what is stored about a rule that runs, or None if it is damaged."""

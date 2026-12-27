@@ -762,7 +762,7 @@ class RunningRules:
     def _target_from_list(self, device_id: str) -> Target | None:
         """Return what a display should show if the next turn changes it."""
         target = self._targets.get(device_id)
-        return target if target is not None and _is_from_list(target) else None
+        return target if target is not None and target.is_from_list else None
 
     def _go_on_with_turn(self, delivery: Delivery) -> None:
         """
@@ -956,7 +956,7 @@ class RunningRules:
         `change` is the one that there was for it already.
         """
         place = self.places.outstanding(device_id)
-        if place is None or not _is_from_list(target):
+        if place is None or not target.is_from_list:
             return None
         if change is not None:
             return change
@@ -973,7 +973,7 @@ class RunningRules:
     def next_dashboard_at(self, device_id: str) -> datetime | None:
         """Return when a display gets the next dashboard of its list, if known."""
         target = self._targets.get(device_id)
-        if target is None or not _is_from_list(target):
+        if target is None or not target.is_from_list:
             return None
         return self.places.next_dashboard_at(device_id)
 
@@ -1019,6 +1019,11 @@ class RunningRules:
     def _showing(self, device_id: str) -> Showing:
         logged = self._studio.send_log.last_shown(device_id)
         return showing(self._latest(device_id), logged)
+
+    def shown_dashboard(self, device_id: str) -> str | None:
+        """Return the dashboard that a display shows now, if that is known."""
+        dashboards = self._showing(device_id).dashboards
+        return next(iter(dashboards)) if len(dashboards) == 1 else None
 
     def _is_there(self, device_id: str, target: Target) -> bool:
         """Return whether a display shows a dashboard since before the restart."""
@@ -1306,11 +1311,6 @@ def _change_by(
         rule_id=None if is_press else rule.id,
         context=context,
     )
-
-
-def _is_from_list(target: Target) -> bool:
-    """Return whether the next turn of a list changes it: no rule names a dashboard."""
-    return target.rule is None or target.rule.dashboard_id is None
 
 
 def _cause_of(place: Place) -> Cause:

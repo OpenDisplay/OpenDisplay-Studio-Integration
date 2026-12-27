@@ -156,6 +156,13 @@ class Place:
         return Place(entry_id, at, more=self.more)
 
 
+class Turns(NamedTuple):
+    """The dashboards that take turns, and whose turn it is."""
+
+    entries: tuple[ListEntry, ...]
+    place: Place
+
+
 def restored_place(value: object) -> Place | None:
     """Return a stored place, or None if it is damaged."""
     if not isinstance(value, dict):
@@ -165,6 +172,11 @@ def restored_place(value: object) -> Place | None:
         return None
     more = {key: value[key] for key in value if key not in PLACE_KEYS}
     return Place(entry_id, since, value.get("hasArrived") is True, more=more)
+
+
+def dashboard_of(entries: Sequence[ListEntry], place: Place) -> str | None:
+    """Return the dashboard whose turn it is."""
+    return next((one.dashboard_id for one in entries if one.id == place.entry_id), None)
 
 
 def _index(entries: Sequence[ListEntry], entry_id: str) -> int | None:
@@ -330,3 +342,19 @@ def entry_beside(
         ),
         None,
     )
+
+
+def place_beside(
+    turns: Turns, move: Move, at: datetime, can_show: Callable[[str], bool]
+) -> Place | None:
+    """
+    Return the place after a rule moved the list.
+
+    It is the one of now if no other dashboard can be shown, and None if nothing at all
+    can be.
+    """
+    entries, place = turns
+    if not can_show(dashboard_of(entries, place) or ""):
+        return None
+    entry = entry_beside(entries, place, move, can_show)
+    return place if entry is None else place.moved_to(entry.id, at)

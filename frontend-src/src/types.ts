@@ -1335,9 +1335,12 @@ export interface ComingChange {
   at: string;
   /** `null` if a pause ends and the usual dashboard cannot be shown. */
   dashboardId: string | null;
-  cause: "rule" | "rule_ended" | "pause_ended";
-  /** Only for the start of a rule. */
+  /** `next` and `previous` are rules that move a list. */
+  cause: "rule" | "rule_ended" | "pause_ended" | "turn" | "next" | "previous";
+  /** Only for the start of a rule, also of one that moves a list. */
   ruleName?: string;
+  /** The dashboards of a list go on in turn until then, and that is not told. */
+  inTurnUntil?: string;
 }
 
 /** What is known to change until midnight, by time. Many triggers cannot be foreseen. */
@@ -1409,7 +1412,7 @@ export interface ScheduledDisplay {
   /** What takes the place of the usual dashboard now. */
   running: RunningRule | null;
   pause: Pause | null;
-  /** Unknown for a display with a list, and if it could not be worked out. */
+  /** Left out if it could not be worked out. */
   coming?: ComingChanges;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;

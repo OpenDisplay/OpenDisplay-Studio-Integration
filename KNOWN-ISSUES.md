@@ -373,3 +373,9 @@ Since: 15.2d1
 Studio asks only for its own ways out: back, Escape and the tabs. Save the rule before you go on.
 Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
+
+## The turns of a list can come later than Studio foresees for today
+The time of a dashboard counts from the arrival of its picture, and Studio reckons with none that
+takes time (15.8b). With slow uploads that adds up over the day. The times are corrected at each
+arrival. While a display fails or sleeps, its turns are told as if nothing arrived.
+Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).
