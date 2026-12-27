@@ -2954,8 +2954,10 @@ works without it.
     live values and pictures, and hides addresses, passwords and tokens that it recognizes. It can
     also ask which Inklets and primitives there are and what each can be set to, and find the
     entities that are shared with assistants, without their values. It is told how a dashboard is
-    written, with the limits of the validators. It cannot propose anything yet: the backend can read
-    the YAML of a proposal as the editor does, but no tool uses that.
+    written, with the limits of the validators.
+  - *Prepared so far (22.1d):* the backend can read the YAML of a proposal as the editor does, and
+    keep proposals in memory for the user, apart from the dashboards. No tool uses either of them
+    yet, so an assistant cannot propose anything.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

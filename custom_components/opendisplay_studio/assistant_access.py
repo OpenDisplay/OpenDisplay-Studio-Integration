@@ -110,6 +110,7 @@ class _Offer:
             self._withdraw()
 
     def _withdraw(self) -> None:
+        self._hass.data[DOMAIN].proposals.clear()
         unregister, self._unregister = self._unregister, None
         if unregister is not None:
             unregister()

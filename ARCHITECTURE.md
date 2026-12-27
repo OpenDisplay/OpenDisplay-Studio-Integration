@@ -1473,9 +1473,10 @@ switch (`assistant_access`).
   rules, limits and one example. Each number and each choice is a constant or a definition that the
   validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
   a new limit needs an entry there. Only the sentences are written by hand.
-- `assistant_yaml.py` is for proposals, and no tool uses it yet. It reads YAML 1.2 as the editor does
-  (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json` has cases that both have to read
-  the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
+- `write_yaml` in `assistant_yaml.py` writes what `read_dashboard` gives, so that readers of YAML 1.1
+  and of 1.2 get the same values from it. `read_yaml` is for proposals, and no tool uses it yet. It
+  reads YAML 1.2 as the editor does (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json`
+  has cases that both have to read the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
   result. It refuses more than 65,536 characters, more than 50 levels, and some things that the
   editor reads: a tab after a value, infinite numbers, a name for a reference (`&`) that nothing
   uses, and, unless written as an escape, control characters, the byte order mark and any end of a
@@ -1509,6 +1510,13 @@ switch (`assistant_access`).
   texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
   was found, the order is that of the shown names, and each answer has the same sentence on how to
   share more. Of a state it reads the name, the unit and the device class.
+- Proposals wait in `Proposals` (`assistant_proposals.py`), in memory and apart from the dashboards,
+  so no store, schedule or Media Source knows of them. There are at most 10, and 3 for one dashboard.
+  A new one is refused then, and none is pushed out. A correction takes the place of its proposal
+  and raises its `revision`. They are gone after 7 days, a restart, when the switch goes off, and
+  when an unload of the entry begins. No tool makes one yet.
+- `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
+  that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
