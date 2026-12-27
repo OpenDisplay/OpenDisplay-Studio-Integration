@@ -34,6 +34,7 @@ export const renderHelp = (text: string): TemplateResult | typeof nothing => {
 
 /** What became of a send. `sendStyles` go with it. */
 export const renderSendRow = ({
+  at,
   dashboard,
   time,
   sentence,
@@ -41,7 +42,7 @@ export const renderSendRow = ({
 }: SendRow): TemplateResult => html`
   <p class="what">
     <span class="dashboard">${dashboard}</span>
-    <time>${time}</time>
+    <time datetime=${at}>${time}</time>
   </p>
   <p>${sentence}</p>
   ${

@@ -303,6 +303,7 @@ test.describe("one display", () => {
   }
 
   test("stays open when another one is added", async ({ page }) => {
+    answer(page, true);
     await openDisplays(page);
     await more(page);
     await top(page).fill("15");
@@ -314,6 +315,16 @@ test.describe("one display", () => {
     await expect(back(page)).toBeVisible();
     await expect(top(page)).toHaveValue("15");
     await expect(top(page)).toBeFocused();
+
+    // Nothing is known of its health yet.
+    await back(page).click();
+    const names = overview(page).locator(".name");
+    await expect(names).toHaveText([HALL, KITCHEN]);
+    await changeHealth(page, "kitchen", { isReachable: false });
+    await expect(names).toHaveText([KITCHEN, HALL]);
+    await changeHealth(page, "kitchen", { isReachable: true });
+    await expect(row(page, KITCHEN)).not.toContainText("Bluetooth");
+    await expect(names).toHaveText([KITCHEN, HALL]);
   });
 });
 

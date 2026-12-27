@@ -8,6 +8,8 @@ import type { HomeAssistant, LastPicture, LastSend } from "./types";
  */
 
 export interface SendRow {
+  /** The same as `time`, for programs. */
+  at: string;
   time: string;
   dashboard: string;
   /** What became of it, and for an update why. */
@@ -153,8 +155,10 @@ export const sendRow = (
   clock: Clock
 ): SendRow => {
   const why = causeText(send, states, clock);
+  const at = shownTime(send);
   return {
-    time: momentText(shownTime(send), clock),
+    at,
+    time: momentText(at, clock),
     dashboard: dashboardOf(send),
     sentence: sentenceOf(send, why),
     note: historyOf(send, clock, why),

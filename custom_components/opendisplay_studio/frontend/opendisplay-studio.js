@@ -31057,9 +31057,10 @@ var BI = {
 	let t = (e) => Date.parse(DL(e)) || 0;
 	return e.toSorted((e, n) => t(n) - t(e));
 }, kL = ({ result: e }) => e === "queued" || e === "sending", AL = (e, t, n) => {
-	let r = yL(e, t, n);
+	let r = yL(e, t, n), i = DL(e);
 	return {
-		time: W(DL(e), n),
+		at: i,
+		time: W(i, n),
 		dashboard: EL(e),
 		sentence: SL(e, r),
 		note: wL(e, n, r)
@@ -31296,14 +31297,14 @@ var BI = {
   </button>
 `, LR = (e) => e ? M`
     <p class="field-help">${e}</p>
-  ` : N, RR = ({ dashboard: e, time: t, sentence: n, note: r }) => M`
+  ` : N, RR = ({ at: e, dashboard: t, time: n, sentence: r, note: i }) => M`
   <p class="what">
-    <span class="dashboard">${e}</span>
-    <time>${t}</time>
+    <span class="dashboard">${t}</span>
+    <time datetime=${e}>${n}</time>
   </p>
-  <p>${n}</p>
-  ${r ? M`
-          <p class="note">${r}</p>
+  <p>${r}</p>
+  ${i ? M`
+          <p class="note">${i}</p>
         ` : N}
 `, zR = ({ coming: e }) => e ? [...e.items.flatMap(({ at: e, inTurnUntil: t = e }) => [e, t]), e.validUntil] : [], BR = ({ at: e, inTurnUntil: t }, n) => !wD(t ?? e, n), VR = ({ dashboardId: e, cause: t, ruleName: n, isLikely: r }, i) => {
 	let a = k.displays.coming;
@@ -34952,7 +34953,7 @@ var lB = class extends VI {
 	}
 }, yB = class extends P {
 	constructor(...e) {
-		super(...e), this.dashboards = [], this.firstDeviceId = "", this.openedId = "", this.notice = "", this.hasList = !1, this.openedName = "", this.lastId = "", this.unsaved = /* @__PURE__ */ new Set(), this.hasMoved = !1, this.hadFocus = !1, this.watch = new ZP(this), this.health = new fI(this), this.pictures = new ZI(), this.order = [], this.changes = new Yz(() => this.requestUpdate()), this.marginSaves = new aL(() => this.requestUpdate()), this.markSaves = new HI(() => this.requestUpdate()), this.pauseSaves = new lB(() => this.requestUpdate()), this.ruleSaves = new vB(() => this.requestUpdate()), this.onKeyDown = (e) => {
+		super(...e), this.dashboards = [], this.firstDeviceId = "", this.openedId = "", this.notice = "", this.hasList = !1, this.openedName = "", this.lastId = "", this.unsaved = /* @__PURE__ */ new Set(), this.hasMoved = !1, this.hadFocus = !1, this.watch = new ZP(this), this.health = new fI(this), this.pictures = new ZI(), this.order = [], this.isOrderFinal = !1, this.changes = new Yz(() => this.requestUpdate()), this.marginSaves = new aL(() => this.requestUpdate()), this.markSaves = new HI(() => this.requestUpdate()), this.pauseSaves = new lB(() => this.requestUpdate()), this.ruleSaves = new vB(() => this.requestUpdate()), this.onKeyDown = (e) => {
 			let t = e.composedPath().includes(this) || Zx(), n = !e.defaultPrevented && !e.repeat && !e.isComposing;
 			if (e.key !== "Escape" || !t || !n) return;
 			let r = this.openedPage !== void 0 || this.hasList;
@@ -35021,8 +35022,11 @@ var lB = class extends VI {
 		this.noteNews(), !this.hasUpdated && this.firstDeviceId && this.enter(this.firstDeviceId), this.watch.news && this.chooseLevel(this.watch.news), this.noteOrder(), this.hadFocus = !!this.shadowRoot?.activeElement;
 	}
 	noteOrder() {
-		let { displays: e } = this.watch.news ?? {}, { readings: t, isRefused: n } = this.health, r = e?.every(({ deviceId: e }) => t.has(e));
-		if (!e || !(r || n) || e.length === this.order.length && e.every(({ deviceId: e }) => this.order.includes(e))) return;
+		let { displays: e } = this.watch.news ?? {}, { readings: t, isRefused: n } = this.health;
+		if (!e) return;
+		let r = n || e.every(({ deviceId: e }) => t.has(e));
+		if (e.length === this.order.length && e.every(({ deviceId: e }) => this.order.includes(e)) && (this.isOrderFinal || !r)) return;
+		this.isOrderFinal = r;
 		let i = cI(e, t), a = /* @__PURE__ */ new Set([...i, ...e]);
 		this.order = [...a].map(({ deviceId: e }) => e);
 	}
@@ -35310,9 +35314,7 @@ var lB = class extends VI {
 		return n ? this.renderDetails(n) : this.renderList(e.displays);
 	}
 	renderList(e) {
-		return this.order.length === 0 ? M`
-        <p role="status">${k.displays.loading}</p>
-      ` : M`
+		return M`
       <ul class="list">
         ${hM(this.order.flatMap((t) => e.find(({ deviceId: e }) => e === t) ?? []), ({ deviceId: e }) => e, (e) => this.renderRow(e))}
       </ul>

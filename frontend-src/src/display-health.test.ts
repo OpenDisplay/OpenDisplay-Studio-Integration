@@ -207,6 +207,7 @@ describe("the condition", () => {
       Colors: "Black / white / red",
       "What it has": "2 buttons, light. Unknown: NFC, Wi-Fi",
     });
+    expect(facts(display(), health({ signal: 2 })).Signal).toBe("2 dBm");
   });
 
   it("denies extras only if nothing is unknown", () => {

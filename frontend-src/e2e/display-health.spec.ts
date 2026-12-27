@@ -4,6 +4,7 @@ import {
   callCount,
   changeDisplay,
   changeHealth,
+  lastCall,
   openWithDashboards,
   setLastSends,
 } from "./helpers";
@@ -96,6 +97,8 @@ test("what was dropped does not take the place of what was confirmed", async ({
   await expect(condition(page)).toContainText(
     "Did not reach the display: it did not wake up in time"
   );
+  const time = condition(page).locator("time");
+  await expect(time).toHaveAttribute("datetime", endedAt);
   await expect(condition(page)).toContainText("Last update: 18:10 · My day");
   await expectFirstPicture(page);
 
@@ -198,12 +201,16 @@ test("small pictures are asked for once", async ({ page }) => {
   await expect.poll(() => asked(page)).toBe(2);
 
   await changeHealth(page, "kitchen", { signal: -70 });
-  // The details of this one have no picture to ask for.
-  await changeHealth(page, "hallway", { lastConfirmed: null });
-  await row(page, HALL).click();
+  // The large picture is another one.
+  await row(page, KITCHEN).click();
+  await expect(condition(page).locator("image")).toHaveCount(1);
+  expect(await asked(page)).toBe(3);
+  await expect
+    .poll(() => lastCall(page, "opendisplay_studio/sent_picture"))
+    .not.toHaveProperty("small");
   await back(page).click();
   await expect(image).toHaveCount(1);
-  expect(await asked(page)).toBe(2);
+  expect(await asked(page)).toBe(3);
 
   const lastConfirmed = { ...CONFIRMED, picture: "no_room" };
   await changeHealth(page, "kitchen", { lastConfirmed });

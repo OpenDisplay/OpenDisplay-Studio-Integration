@@ -133,6 +133,8 @@ export class OdsSettingsDisplays extends LitElement {
   private readonly pictures = new KeptPictures();
   /** The IDs as they stand in the list. New news mark a row, but do not move it. */
   private order: string[] = [];
+  /** Whether it was made with all readings. Until then it is made once more. */
+  private isOrderFinal = false;
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
   private readonly markSaves = new BatteryMarkSaves(() => this.requestUpdate());
@@ -161,12 +163,14 @@ export class OdsSettingsDisplays extends LitElement {
   private noteOrder(): void {
     const { displays } = this.watch.news ?? {};
     const { readings, isRefused } = this.health;
-    const isKnown = displays?.every(({ deviceId }) => readings.has(deviceId));
-    if (!displays || !(isKnown || isRefused)) return;
+    if (!displays) return;
+    const isKnown =
+      isRefused || displays.every(({ deviceId }) => readings.has(deviceId));
     const isSame =
       displays.length === this.order.length &&
       displays.every(({ deviceId }) => this.order.includes(deviceId));
-    if (isSame) return;
+    if (isSame && (this.isOrderFinal || !isKnown)) return;
+    this.isOrderFinal = isKnown;
     const first = needingAttention(displays, readings);
     const ordered = new Set([...first, ...displays]);
     this.order = [...ordered].map(({ deviceId }) => deviceId);
@@ -656,11 +660,6 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private renderList(displays: ScheduledDisplay[]): TemplateResult {
-    if (this.order.length === 0) {
-      return html`
-        <p role="status">${strings.displays.loading}</p>
-      `;
-    }
     const rows = this.order.flatMap(
       (id) => displays.find(({ deviceId }) => deviceId === id) ?? []
     );
