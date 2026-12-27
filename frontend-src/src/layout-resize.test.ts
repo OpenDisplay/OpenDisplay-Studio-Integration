@@ -37,6 +37,7 @@ describe("the handles of an element in a layout", () => {
       rectangleItem(),
       circleItem(),
       primitiveItem("dlimg", "Photo"),
+      primitiveItem("text", "Label", { max_width: 80, fit_height: 30 }),
       containerItem("inner", [textItem()], { grouped: true }),
       containerItem("nested", [], { layoutRules: { display: "flex" } }),
     ];

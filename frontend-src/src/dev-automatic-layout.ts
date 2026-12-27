@@ -1,6 +1,7 @@
 import type { LayoutRules } from "./layout-controls";
 import { itemBounds, translateItem } from "./geometry";
 import { hasOwnSize } from "./layout-resize";
+import { hasTextBox } from "./text-box";
 import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
@@ -163,11 +164,18 @@ export const mockAutomaticFrames = (
   return flexFrames(children, inside, gap, direction === "row", naturalSize);
 };
 
-/** Stores a container or an Inklet in a frame; the harness only moves a primitive to it. */
+/**
+ * Stores a container or an Inklet in a frame, which also is the box of a text that has one. The
+ * harness only moves any other primitive to it.
+ */
 const storeFrame = (item: StudioItem, frame: ItemBounds): void => {
   if (item.kind === "widget") item.frame = frame;
   else if (item.kind === "container") Object.assign(item, frame);
   else {
+    if (hasTextBox(item.primitive)) {
+      item.primitive.max_width = frame.width;
+      item.primitive.fit_height = frame.height;
+    }
     const { x, y } = itemBounds(item);
     translateItem(item, frame.x - x, frame.y - y);
   }
@@ -190,7 +198,10 @@ export const mockFreedContainer = (
     const frame = bounds[item.id];
     if (!frame) continue;
     storeFrame(item, { ...frame, x: frame.x - x, y: frame.y - y });
-    const isText = item.kind === "primitive" && item.primitive.type === "text";
+    const isText =
+      item.kind === "primitive" &&
+      item.primitive.type === "text" &&
+      !hasTextBox(item.primitive);
     if (isText && frame.width < naturalSize(item).width) changed.push(item.id);
   }
   return { container, changed };

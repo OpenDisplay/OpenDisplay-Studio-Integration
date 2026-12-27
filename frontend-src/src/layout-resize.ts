@@ -2,6 +2,7 @@ import { layoutChoiceOf, type LayoutRules } from "./layout-controls";
 import { clamp } from "./math";
 import type { ResizeHandle } from "./resize";
 import { knownPixels, type SizeContext } from "./size-rules";
+import { hasTextBox } from "./text-box";
 import { storedStep, type Turn } from "./turned-space";
 import type { ContainerItem, ItemBounds, Primitive, StudioItem } from "./types";
 
@@ -21,7 +22,7 @@ export interface AskedSize {
 
 /**
  * Another frame does not make these larger or smaller (`frame_primitives.py`). In a narrow one, a
- * text wraps and the others hang out.
+ * text wraps and the others hang out. Only a text with a box shrinks to its frame.
  */
 const OWN_SIZE = new Set<Primitive["type"]>([
   "text",
@@ -35,7 +36,9 @@ const OWN_SIZE = new Set<Primitive["type"]>([
 
 /** Whether an element is as large as it is drawn, and not as large as its frame. */
 export const hasOwnSize = (item: StudioItem): boolean =>
-  item.kind === "primitive" && OWN_SIZE.has(item.primitive.type);
+  item.kind === "primitive" &&
+  OWN_SIZE.has(item.primitive.type) &&
+  !hasTextBox(item.primitive);
 
 /** The handles of an element for the sides that the layout around it leaves to it. */
 export const layoutHandles = (

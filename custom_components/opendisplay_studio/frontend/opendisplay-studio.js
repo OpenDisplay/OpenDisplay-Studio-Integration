@@ -19683,7 +19683,7 @@ var pj = (e) => M.warnings.unknown(e.itemName, e.code), mj = (e) => {
 	"qrcode",
 	"line",
 	"polygon"
-]), UN = (e) => e.kind === "primitive" && HN.has(e.primitive.type), WN = (e, t) => {
+]), UN = (e) => e.kind === "primitive" && HN.has(e.primitive.type) && !mt(e.primitive), WN = (e, t) => {
 	if (e.locked || UN(e)) return [];
 	let n = El(t.layoutRules ?? {});
 	if (n === "masonry") return ["s"];
