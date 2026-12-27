@@ -333,6 +333,8 @@
   OpenDisplay from HACS, Studio suggests the nearest color as before. "Try another display" keeps
   them too. Colors that no display has, written in a text such as `[gray]Warm[/gray]`, are listed
   too.
+- Choose **Made of dots** in the color picker for an element fill or a container background.
+  Each shade shows its name and the pattern it keeps even when you choose "None" for dithering.
 - Fills in a shade such as gray or pink have even dots on displays that lack the color. That is so
   for colors exactly a quarter, a half or three quarters between two colors of the display. Areas
   next to each other match.

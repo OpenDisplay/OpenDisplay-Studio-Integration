@@ -76,6 +76,15 @@ export const libraryItem = (page: Page, name: string) =>
     has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }),
   });
 
+/** A field ignores clicks briefly after its picker closes. */
+export const reopenColorPicker = async (field: Locator) => {
+  const picker = field.page().locator("ods-color-picker");
+  await expect(async () => {
+    await field.click();
+    await expect(picker).toBeVisible({ timeout: 100 });
+  }).toPass();
+};
+
 /** The names of the nine anchors as the anchor picker titles them. */
 const ANCHOR_NAMES: Record<string, string> = {
   lt: "Top left",

@@ -9,6 +9,7 @@ import {
   openDashboardMenu,
   openGallery,
   openKitchen,
+  reopenColorPicker,
   openWithWidgets,
   withRedRectangle,
 } from "./helpers";
@@ -1334,7 +1335,7 @@ test.describe("how the dashboard is sent", () => {
     await page.keyboard.press("Escape");
     await switchNative();
 
-    await field.click();
+    await reopenColorPicker(field);
     await custom.click();
     const colorInput = picker.getByLabel("Custom color", { exact: true });
     await expect(colorInput).toBeInViewport({ ratio: 1 });
@@ -1346,7 +1347,7 @@ test.describe("how the dashboard is sent", () => {
       .poll(shownText)
       .toMatchObject({ primitive: { color: "#12ab34" } });
     await switchNative();
-    await field.click();
+    await reopenColorPicker(field);
     await expect(picker.getByRole("button").first()).toHaveText(
       "#12ab34 (not a color of this display)"
     );

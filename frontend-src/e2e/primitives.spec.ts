@@ -6,6 +6,7 @@ import {
   libraryItem,
   openDashboard,
   openKitchen,
+  reopenColorPicker,
   withoutRandomUuid,
 } from "./helpers";
 
@@ -875,6 +876,12 @@ test.describe("the anchor picker", () => {
   });
 });
 
+const lastPreviewItem = async (page: Page) => {
+  const dashboard = (await lastCall(page, "opendisplay_studio/compose_preview"))
+    ?.dashboard as { items: object[] };
+  return dashboard.items.at(-1);
+};
+
 test.describe("the color picker", () => {
   const colorField = (page: Page, name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -904,6 +911,32 @@ test.describe("the color picker", () => {
 
     await expect(page.locator("ods-color-picker")).toHaveCount(0);
     await expect(colorField(page, "Outline")).toContainText("Red");
+  });
+
+  test("offers dots for a fill but not for text", async ({ page }) => {
+    const picker = page.locator("ods-color-picker");
+    await libraryItem(page, "Text").click();
+    await colorField(page, "Color").click();
+    await expect(picker.getByRole("button")).toHaveText([
+      "Black",
+      "White",
+      "Red",
+    ]);
+    await page.keyboard.press("Escape");
+
+    await libraryItem(page, "Rectangle").click();
+    const fill = colorField(page, "Fill");
+    await fill.click();
+    await expect(picker.getByText("Made of dots")).toBeVisible();
+    const pink = picker.getByRole("button", { name: "Pink" });
+    await pink.press("Enter");
+    await expect(fill).toContainText("Pink");
+    await expect
+      .poll(() => lastPreviewItem(page))
+      .toHaveProperty("primitive.fill", "#ff8080");
+    await reopenColorPicker(fill);
+    await expect(pink).toHaveAttribute("aria-pressed", "true");
+    await expect(picker).not.toContainText("#ff8080");
   });
 
   test("clears a color that may be empty", async ({ page }) => {
@@ -1380,23 +1413,21 @@ test("an Image can do without dots, in one step that can be undone", async ({
   page,
 }) => {
   const dithering = page.getByRole("combobox", { name: "Dithering" });
-  const stored = async () => {
-    const dashboard = (
-      await lastCall(page, "opendisplay_studio/compose_preview")
-    )?.dashboard as { items: object[] };
-    return dashboard.items.at(-1);
-  };
   await libraryItem(page, "Image").click();
   await expect(dithering).toHaveValue("on");
 
   await dithering.selectOption("Off");
-  await expect.poll(stored).toHaveProperty("dithering", "off");
+  await expect
+    .poll(() => lastPreviewItem(page))
+    .toHaveProperty("dithering", "off");
   await expect(page.locator(".properties")).toContainText(
     "Light parts can disappear."
   );
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await undo.click();
-  await expect.poll(stored).not.toHaveProperty("dithering");
+  await expect
+    .poll(() => lastPreviewItem(page))
+    .not.toHaveProperty("dithering");
   await expect(dithering).toHaveValue("on");
 
   await test.step("a reset of the section takes it back too", async () => {
@@ -1404,12 +1435,16 @@ test("an Image can do without dots, in one step that can be undone", async ({
     await page.getByRole("button", { name: "cover", exact: true }).click();
     await page.getByTitle("Reset Appearance to the defaults").click();
     await expect(dithering).toHaveValue("on");
-    await expect.poll(stored).not.toHaveProperty("dithering");
+    await expect
+      .poll(() => lastPreviewItem(page))
+      .not.toHaveProperty("dithering");
     await undo.click();
-    await expect.poll(stored).toMatchObject({
-      dithering: "off",
-      primitive: { resize_method: "cover" },
-    });
+    await expect
+      .poll(() => lastPreviewItem(page))
+      .toMatchObject({
+        dithering: "off",
+        primitive: { resize_method: "cover" },
+      });
   });
 
   await page.goto("/?no-color-library");

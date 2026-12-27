@@ -10,8 +10,38 @@ import {
   PALETTE_SWATCHES,
   paletteSchemes,
 } from "./palettes";
+import { shades } from "./shades";
 
 describe("the palettes", () => {
+  it("offers the fill codes drawn in tests/colors/test_missing_colors.py", () => {
+    const gray = ["#bfbfbf", "#808080", "#404040"];
+    const red = ["#ff8080", "#800000"];
+    const yellow = ["#ffff80", "#808000"];
+    const six = [
+      ...gray,
+      ...red,
+      ...yellow,
+      "#8080ff",
+      "#000080",
+      "#80ff80",
+      "#008000",
+    ];
+    const codes = PALETTE_IDS.map((id) => [
+      id,
+      shades(id).map(({ value }) => value),
+    ]);
+    expect(Object.fromEntries(codes)).toEqual({
+      bw: gray,
+      bwr: [...gray, ...red],
+      bwy: [...gray, ...yellow],
+      bwry: [...gray, ...red, ...yellow, "#ff8000"],
+      spectra6: [...six, "#ff8000"],
+      seven_color: [...six, "#ffc080", "#804000"],
+      grayscale4: [],
+      grayscale16: [],
+    });
+  });
+
   it("are those of OpenDisplay, by color scheme", () => {
     const schemes = PALETTE_IDS.flatMap((palette) => paletteSchemes(palette));
 

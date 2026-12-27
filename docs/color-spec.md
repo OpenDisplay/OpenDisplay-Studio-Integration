@@ -6,7 +6,8 @@ Media Source, a send, a short message and the card for hanging a display. The op
 native colors** is in the section **Colors** of Dashboard settings, and `display.nativeColors` in
 the YAML tab. With it off, the color picker has **Custom color…**. The properties in Advanced have
 **Dithering** for a part. A fill in the color of a [shade](#shades-made-of-dots) has its even dots.
-Not built yet: the other options below, the measured colors, and shades in the color picker. This
+The picker offers shades for element fills and container backgrounds. Shades for Inklets, the
+dashboard background and rules, the other options and measured colors are still to come. This
 spec belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
 dithering only parts, native colors, and shades made of dots. It ranks below the
 [vision](../VISION.md) and the feature targets. The steps are in phase 17 of the

@@ -1342,7 +1342,8 @@ export const german: StringsOverride = {
     },
     ditherMode: "Wie Punkte gesetzt werden",
     ditherModeHelp:
-      "„Keine“ setzt keine Punkte und nimmt die nächstliegende Farbe, auch in Fotos.",
+      "„Keine“ nimmt die nächstliegende Farbe, auch in Fotos. " +
+      "Füllfarben aus Punkten behalten ihr Muster.",
     ditherModes: { none: "Keine", ordered: "Geordnet" },
   },
 
@@ -2896,6 +2897,7 @@ export const german: StringsOverride = {
     customField: "Eigene Farbe",
     lacking: (color: string): string =>
       `${color} (keine Farbe dieses Displays)`,
+    madeOfDots: "Aus Punkten",
     gray: (level: number): string => `Grau ${level}`,
     keep: (color: string): string => `${color} behalten`,
     replacementFor: (color: string): string => `Ersatz für ${color}`,
@@ -2907,6 +2909,19 @@ export const german: StringsOverride = {
       blue: "Blau",
       green: "Grün",
       orange: "Orange",
+      light_gray: "Hellgrau",
+      gray: "Grau",
+      dark_gray: "Dunkelgrau",
+      light_red: "Rosa",
+      dark_red: "Dunkelrot",
+      light_yellow: "Hellgelb",
+      dark_yellow: "Dunkelgelb",
+      light_green: "Hellgrün",
+      dark_green: "Dunkelgrün",
+      light_blue: "Hellblau",
+      dark_blue: "Dunkelblau",
+      light_orange: "Hellorange",
+      dark_orange: "Dunkelorange",
     },
   },
 

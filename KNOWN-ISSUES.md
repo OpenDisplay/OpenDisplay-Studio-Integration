@@ -1818,3 +1818,11 @@ even dots. One beside it, such as `#828282` next to `#808080`, has the dots of t
 
 Accepted: other colors stay as they were. The color picker is to offer the exact ones (17.5-2).
 Since: 17.5-1
+
+## A very thin rectangle shows a solid color for a shade
+
+The fill picker offers shades even when the rectangle is only one or two pixels wide or high.
+Studio draws it as a line. Make both dimensions at least three pixels to see the dots.
+
+Accepted: the picker does not check the drawn size of a rectangle.
+Since: 17.5-2

@@ -1372,7 +1372,8 @@ export const strings = {
     },
     ditherMode: "How dots are placed",
     ditherModeHelp:
-      '"None" makes no dots and takes the nearest color, also in photos.',
+      '"None" uses the nearest color, even in photos. ' +
+      'Shades from "Made of dots" keep their dots.',
     ditherModes: {
       none: "None",
       burkes: "Burkes",
@@ -2920,6 +2921,7 @@ export const strings = {
     customField: "Custom color",
     lacking: (color: string): string =>
       `${color} (not a color of this display)`,
+    madeOfDots: "Made of dots",
     gray: (level: number): string => `Gray ${level}`,
     keep: (color: string): string => `Keep ${color}`,
     replacementFor: (color: string): string => `Replacement for ${color}`,
@@ -2931,6 +2933,19 @@ export const strings = {
       blue: "Blue",
       green: "Green",
       orange: "Orange",
+      light_gray: "Light gray",
+      gray: "Gray",
+      dark_gray: "Dark gray",
+      light_red: "Pink",
+      dark_red: "Dark red",
+      light_yellow: "Light yellow",
+      dark_yellow: "Dark yellow",
+      light_green: "Light green",
+      dark_green: "Dark green",
+      light_blue: "Light blue",
+      dark_blue: "Dark blue",
+      light_orange: "Light orange",
+      dark_orange: "Dark orange",
     },
   },
 

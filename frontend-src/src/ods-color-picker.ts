@@ -17,6 +17,7 @@ import {
   sourceColorHex,
   storedColor,
 } from "./palettes";
+import type { Shade } from "./shades";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { HaFormSchema, HomeAssistant, PaletteId } from "./types";
@@ -86,6 +87,11 @@ export class OdsColorPicker extends LitElement {
       [data-color="none"] .name {
         white-space: normal;
       }
+      h3 {
+        grid-column: 1 / -1;
+        margin: 4px 0 0;
+        font-size: 12px;
+      }
       ha-form {
         grid-column: 1 / -1;
         /* Home Assistant loads its field when it is first needed. */
@@ -108,6 +114,7 @@ export class OdsColorPicker extends LitElement {
 
   /** Whether a color of any code can be picked. */
   @property({ type: Boolean }) public anyColor = false;
+  @property({ attribute: false }) public shades: Shade[] = [];
 
   /** What an empty field is called. */
   @property() public emptyLabel = strings.colors.none;
@@ -171,6 +178,7 @@ export class OdsColorPicker extends LitElement {
 
   private renderLacking(): TemplateResult | typeof nothing {
     const { value, palette } = this;
+    if (this.shades.some((shade) => shade.value === value)) return nothing;
     const hex = value && lackingColorHex(value, palette);
     if (!hex) return nothing;
     return this.renderChoice(
@@ -215,19 +223,34 @@ export class OdsColorPicker extends LitElement {
     `;
   }
 
+  private renderSwatch(
+    value: string,
+    id: string,
+    background: string
+  ): TemplateResult {
+    return this.renderChoice(
+      value,
+      colorLabel(id),
+      html`
+        <span class="swatch" style=${`background:${background}`}></span>
+      `
+    );
+  }
+
   protected render(): TemplateResult {
+    const colors = PALETTE_SWATCHES[this.palette];
     return html`
       <div class="grid">
         ${this.renderLacking()} ${this.renderNone()}
-        ${PALETTE_SWATCHES[this.palette].map((color) =>
-          this.renderChoice(
-            color.value,
-            colorLabel(color.id),
-            html`
-              <span class="swatch" style=${`background:${color.hex}`}></span>
-            `
-          )
-        )}
+        ${colors.map(({ value, id, hex }) => this.renderSwatch(value, id, hex))}
+        ${
+          this.shades.length
+            ? html`
+                <h3>${strings.colors.madeOfDots}</h3>
+              `
+            : nothing
+        }
+        ${this.shades.map(({ value, id, background }) => this.renderSwatch(value, id, background))}
         ${this.renderAnyColor()}
       </div>
     `;
