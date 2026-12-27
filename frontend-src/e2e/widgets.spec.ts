@@ -407,9 +407,7 @@ test("a delayed preview of another dashboard cannot show the last example", asyn
 test("any picture chooses a media folder, but not one of another media source", async ({
   page,
 }) => {
-  await page.evaluate(() => window.__ODS_E2E__.installPackage("photos"));
-  await page.getByRole("button", { name: "Reload widgets" }).click();
-  await libraryItem(page, "Photos").click();
+  await libraryItem(page, "Photo frame").click();
   const picture = page.getByLabel("Any picture in the folder");
   const folder = page.getByText(
     'Shows all pictures of the folder "our family".'
@@ -427,9 +425,13 @@ test("any picture chooses a media folder, but not one of another media source", 
   await expect(folder).toBeVisible();
 
   const widget = (await savedWidgets(page)).find(
-    ({ type }) => type === "photos"
+    ({ type }) => type === "photo-frame"
   );
   expect(widget?.sources.folder).toEqual([
     { id: "/media/local/our family/a.jpg" },
   ]);
+
+  await picture.fill("");
+  await expect(refusal).toHaveCount(0);
+  await expect(folder).toHaveCount(0);
 });

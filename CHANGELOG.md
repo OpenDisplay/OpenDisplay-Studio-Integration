@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show pictures from a Home Assistant media folder with Photo frame. Pick any picture in the
+  folder. The next one appears every day by default. You can change the interval, mix the order
+  and choose whether to crop. Automatic updates know when the next picture is due.
+
 - This version needs Home Assistant 2026.10 or newer. HACS offers it only then.
 - Show the value of an entity in a text without a template. Choose "Show an entity" below the text in
   its properties and pick one. You can set the decimals and the unit, and write something before and

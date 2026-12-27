@@ -299,6 +299,8 @@
   "widgets/migrations.py",
   "widgets/options.py",
   "widgets/origin.py",
+  "widgets/photo_frame/__init__.py",
+  "widgets/photo_frame/renderer.py",
   "widgets/preview.py",
   "widgets/room_status/__init__.py",
   "widgets/room_status/renderer.py",

@@ -6,7 +6,6 @@ export type MockPackage =
   | "hello"
   | "broken"
   | "rooms"
-  | "photos"
   | "notice"
   | "notice-2"
   /** An integration with one Inklet that works and one that does not. */

@@ -1350,24 +1350,6 @@ const roomsWidget = (): WidgetDefinition => ({
   })),
 });
 
-/** An Inklet that shows the pictures of a media folder. */
-const photosWidget = (): WidgetDefinition => ({
-  ...helloWidget(),
-  id: "photos",
-  name: "Photos",
-  sources: [
-    {
-      key: "folder",
-      label: "Any picture in the folder",
-      selector: { media: { accept: ["image/*"] } },
-      data: "media_folder",
-      required: true,
-      max: 1,
-      perSource: [],
-    },
-  ],
-});
-
 const noticeWidgets = (): WidgetDefinition[] => {
   if (packages.has("notice-2")) {
     return [noticeWidget(helloWidget(), "2.0.0")];
@@ -1380,7 +1362,6 @@ const installedWidgets = (language: string): WidgetDefinition[] => [
   ...(packages.has("hello") ? [helloWidget()] : []),
   ...(packages.has("acme") ? [solarWidget()] : []),
   ...(packages.has("rooms") ? [roomsWidget()] : []),
-  ...(packages.has("photos") ? [photosWidget()] : []),
   ...noticeWidgets(),
   ...packages.uploads.widgets(helloWidget()),
 ];

@@ -37,6 +37,7 @@ a display with red and yellow you can have yellow on red. A few widgets also hav
 | <a href="#hero-weather"><img src="images/hero-weather-1.png" width="150" alt="Hero weather"></a> | [**Hero weather**](#hero-weather) | The temperature of a weather entity as one large number, with the condition and today's lowest and highest. |
 | <a href="#history-chart"><img src="images/history-chart-1.png" width="150" alt="History chart"></a> | [**History chart**](#history-chart) | Compare the recorded values of up to four entities. |
 | <a href="#hourly-weather-chart"><img src="images/hourly-weather-chart-1.png" width="150" alt="Hourly weather chart"></a> | [**Hourly weather chart**](#hourly-weather-chart) | The temperature of the next hours as a curve, with the rain as bars below it. |
+| <a href="#photo-frame"><img src="images/photo-frame-1.png" width="150" alt="Photo frame"></a> | [**Photo frame**](#photo-frame) | Shows the pictures of a folder, one after another. |
 | <a href="#room-status"><img src="images/room-status-1.png" width="150" alt="Room status"></a> | [**Room status**](#room-status) | Whether a room or a person is free or busy, until when, and what is next, from a calendar. It is the status of the last refresh of the display. |
 | <a href="#school-timetable"><img src="images/school-timetable-1.png" width="150" alt="School timetable"></a> | [**School timetable**](#school-timetable) | A school week of one calendar as a table of days and lesson slots. |
 | <a href="#section-title"><img src="images/section-title-1.png" width="150" alt="Section title"></a> | [**Section title**](#section-title) | A heading for a part of a dashboard, with an icon and a line if you like. |
@@ -937,6 +938,51 @@ or there twice, as on a clock.
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-6.png" alt="A dry day, forecast for every third hour" width="296"><br><sub>A dry day, forecast for every third hour</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-7.png" alt="A few hours without rain data" width="296"><br><sub>A few hours without rain data</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-8.png" alt="The temperature only" width="296"><br><sub>The temperature only</sub></td><td align="center" valign="top"><img src="images/hourly-weather-chart-9.png" alt="In the smallest size" width="200"><br><sub>In the smallest size</sub></td></tr>
 <tr><td align="center" valign="top"><img src="images/hourly-weather-chart-10.png" alt="Nothing chosen yet" width="296"><br><sub>Nothing chosen yet</sub></td></tr>
+</table>
+
+---
+
+## Photo frame
+
+*Shows the pictures of a folder, one after another.*
+
+| Default size | Smallest | Id |
+|---|---|---|
+| 320 × 240 px | 160 × 80 px | `photo-frame` |
+
+<p align="center"><img src="images/photo-frame-1.png" alt="A picture that fills the frame" width="380"><br><sub>A picture that fills the frame</sub></p>
+
+Choose any picture in a folder in Home Assistant’s own media. Photo frame uses that folder even
+if you delete the picture you picked. It skips subfolders. **Fill the frame** crops the edges
+when needed. **Show all of it** keeps the whole picture.
+
+By default the picture changes at local midnight, in order by file name. A week starts on Monday.
+**Mixed** shuffles each round and never shows the same picture twice in a row.
+
+Turn on automatic updates or schedule the dashboard to send the next picture to your display.
+Photos use the dashboard’s dithering settings.
+
+### Sources
+
+| Source | What to pick | Per pick |
+|---|---|---|
+| Any picture in the folder | one media | — |
+
+### Options
+
+**Content**
+
+| Option | Key | Values | Default |
+|---|---|---|---|
+| Change | `change` | one of `hour`, `6_hours`, `day`, `week` | `day` |
+| Order | `order` | one of `name`, `mixed` | `name` |
+| Picture | `fit` | one of `fill`, `whole` | `fill` |
+
+### Examples
+
+<table>
+<tr><td align="center" valign="top"><img src="images/photo-frame-2.png" alt="All of the picture in a tall frame" width="240"><br><sub>All of the picture in a tall frame</sub></td><td align="center" valign="top"><img src="images/photo-frame-3.png" alt="A folder without pictures, in German" width="160"><br><sub>A folder without pictures, in German</sub></td></tr>
+<tr><td align="center" valign="top"><img src="images/photo-frame-4.png" alt="Nothing chosen yet" width="160"><br><sub>Nothing chosen yet</sub></td></tr>
 </table>
 
 ---

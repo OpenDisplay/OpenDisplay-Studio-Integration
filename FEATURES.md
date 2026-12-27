@@ -70,7 +70,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Writing a template | The template editor of Home Assistant, which suggests entities by name and id while typing | Keep |
 | Result of a template | Shown below the field while the cursor is in it, or the error, before the template is stored. It follows the entities that the template reads | Keep |
 | Rules instead of templates | In the properties, up to four simple rules for each color of a primitive, such as "red above 25", and a condition for the visibility of any element of an Advanced dashboard, such as "only when the door is open". In Basic a condition can only be seen and removed. Inklets have alert colors, and Sensor card colors for up to four states. All else needs a template | Keep |
-| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather and the energy of the home | Keep |
+| Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather, media folders and the energy of the home | Keep |
 | Attributes | Sensor card, Sensor list, Gauge and Thermometer can show an attribute instead of the main value of an entity, such as the target temperature of a thermostat. A number has the usual unit, where Studio knows it. Web addresses and secrets, such as the token of a camera, are not shown (R 18.2) | Keep |
 | Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |
 | Example data | Both editors label examples until a source is chosen. The display shows a prompt. After sending, Studio names the Inklets that need sources | Keep |
@@ -82,7 +82,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Weather | One Inklet with current conditions and a forecast, and a large one with the temperature, the condition and today's lowest and highest | Place conditions and forecast separately ([reusable parts](LAYOUT_BACKLOG.md#make-inklets-work-together)) |
 | Hourly weather chart | The temperature of the next 6 to 48 hours as a curve, with the amount or the chance of rain as bars below it | Keep |
 | Energy overview | Solar, grid, battery and home, now and today, from the sources of Home Assistant's energy dashboard, without anything to pick | Keep |
-| Photo frame | An Image element shows one fixed picture | A picture from a media folder, changed daily or at another interval (R 17.11) |
+| Photo frame | Pick any picture in a Home Assistant media folder. Show its pictures by name or mixed, hourly, every six hours, daily or weekly. Fill the frame or show the whole picture (R 17.11) | Keep |
 | Headings and time | Section title, with plain text. Clock and date, with the time of the last refresh | Keep |
 | Countdown | Days until a date the user enters, which can repeat every year, or until the next event of a calendar | Keep |
 | Sun and moon | Sunrise, sunset, day length and moon phase, calculated for the location of Home Assistant without a web service | Keep |

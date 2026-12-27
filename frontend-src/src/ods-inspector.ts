@@ -629,8 +629,10 @@ export class OdsInspector extends LitElement {
     const previous = item.widget.sources[source.key] ?? [];
     let chosen = event.detail.value[source.key];
     if (source.data === MEDIA_FOLDER) {
-      const path = mediaReference(mediaAddress(chosen)) ?? "";
-      this.refusedFor = mediaFolder(path) === undefined ? item : undefined;
+      const address = mediaAddress(chosen);
+      const path = mediaReference(address) ?? "";
+      this.refusedFor =
+        address && mediaFolder(path) === undefined ? item : undefined;
       if (this.refusedFor) return;
       chosen = path;
     }

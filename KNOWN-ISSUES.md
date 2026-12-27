@@ -1758,3 +1758,17 @@ some minutes late.
 
 Accepted: this happens once a year each, and days still begin at midnight.
 Since: 17.11-1
+
+## A broken picture leaves Photo frame empty
+
+The editor shows a warning. Replace or remove the damaged file, or wait for the next picture.
+
+Accepted: Studio does not try other files when a picture fails to load.
+Since: 17.11-3
+
+## Photo frame changes on the display only when the dashboard is sent
+
+Turn on automatic updates or schedule the dashboard to send it at the chosen interval.
+
+Accepted: the display cannot read the media folder itself.
+Since: 17.11-3

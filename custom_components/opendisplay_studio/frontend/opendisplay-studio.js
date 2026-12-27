@@ -42228,9 +42228,9 @@ var DK = "media_folder", OK = 340, kK = 560, AK = () => ({
 	onPicksChange(e, t, n) {
 		let r = n.widget.sources[t.key] ?? [], i = e.detail.value[t.key];
 		if (t.data === DK) {
-			let e = Ak(kk(i)) ?? "";
-			if (this.refusedFor = Ok(e) === void 0 ? n : void 0, this.refusedFor) return;
-			i = e;
+			let e = kk(i), t = Ak(e) ?? "";
+			if (this.refusedFor = e && Ok(t) === void 0 ? n : void 0, this.refusedFor) return;
+			i = t;
 		}
 		U(this, "widget-picks-change", {
 			sourceKey: t.key,

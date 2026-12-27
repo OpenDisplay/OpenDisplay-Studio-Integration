@@ -158,6 +158,7 @@ class TestBuiltInCatalog:
             "sun-and-moon",
             "hero-weather",
             "hourly-weather-chart",
+            "photo-frame",
             "room-status",
             "device-card",
             "todo-list",

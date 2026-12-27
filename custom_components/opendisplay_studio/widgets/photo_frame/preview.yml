@@ -1,0 +1,12 @@
+# Sizes and palette the preview tool draws every state at.
+palette: bw
+sizes:
+  - {name: quadrant, width: 400, height: 240}
+  - {name: default, width: 320, height: 240}
+  - {name: tall, width: 240, height: 400}
+  - {name: minimum, width: 160, height: 80}
+docs:
+  - {title: "A picture that fills the frame", state: picture, size: quadrant, palette: spectra6}
+  - {title: "All of the picture in a tall frame", state: whole, size: tall, palette: spectra6}
+  - {title: "A folder without pictures, in German", state: empty, size: minimum}
+  - {title: "Nothing chosen yet", state: missing-sources, size: minimum}

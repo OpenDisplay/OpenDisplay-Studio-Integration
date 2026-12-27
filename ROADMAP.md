@@ -2672,7 +2672,7 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.10c** Such a drawing is shown in a dashboard, or a placeholder if it fails.
   - [x] **17.10d** The panel can ask what is wrong with a drawing and what was left out.
   - [x] **17.10e** The dialog to paste one, and the entry in the library.
-- [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
+- [x] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.
 - [ ] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
   color conversion for the display being previewed, including a temporary one (16.17).

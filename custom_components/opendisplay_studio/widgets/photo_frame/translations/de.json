@@ -1,0 +1,20 @@
+{
+  "name": "Bilderrahmen",
+  "description": "Zeigt die Bilder eines Ordners nacheinander.",
+  "categories.General": "Allgemein",
+  "sources.folder": "Ein beliebiges Bild aus dem Ordner",
+  "options.change": "Wechsel",
+  "options.change.hour": "Jede Stunde",
+  "options.change.6_hours": "Alle 6 Stunden",
+  "options.change.day": "Jeden Tag",
+  "options.change.week": "Jede Woche",
+  "options.order": "Reihenfolge",
+  "options.order.name": "Nach Namen",
+  "options.order.mixed": "Gemischt",
+  "options.fit": "Bild",
+  "options.fit.fill": "Rahmen füllen",
+  "options.fit.whole": "Ganz zeigen",
+  "runtime.choose_picture": "Bild wählen",
+  "runtime.folder_missing": "Ordner nicht verfügbar",
+  "runtime.no_pictures": "Keine Bilder in diesem Ordner"
+}

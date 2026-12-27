@@ -201,13 +201,19 @@ async def test_an_entity_that_is_not_shared_is_read_but_not_found(
             widget_item("device-card", sources={"device": [{"id": "s3cret"}]}),
             ["items[0].widget.sources.device[0].id"],
         ),
+        (
+            widget_item(
+                "photo-frame", sources={"folder": [{"id": "/media/local/s3cret.png"}]}
+            ),
+            ["items[0].widget.sources.folder[0].id"],
+        ),
         # Nobody knows what the texts of an Inklet are that is not installed.
         (
             widget_item("gone", sources={"a": [{"id": "a"}]}, options={"b": "Anna"}),
             ["items[0].widget.sources", "items[0].widget.options"],
         ),
     ],
-    ids=["device", "not installed"],
+    ids=["device", "media folder", "not installed"],
 )
 async def test_what_an_inklet_cannot_tell_is_hidden(
     reader: Assistant, item: Item, places: list[str]
