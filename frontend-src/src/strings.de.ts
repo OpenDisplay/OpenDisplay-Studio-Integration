@@ -2148,12 +2148,28 @@ export const german: StringsOverride = {
   },
 
   entityRules: {
-    color: (entity: string): string =>
-      `Hängt von ${entity} ab. Passt keine Regel, gilt diese Farbe.`,
+    startColor: "Mit einer Entität ändern",
+    startVisible: "Nur anzeigen, wenn …",
+    normalColor: "Passt keine Regel, gilt diese Farbe.",
     visible: (entity: string): string =>
       `Nur bei manchen Zuständen von ${entity} sichtbar`,
+    comparison: "Vergleich",
+    comparisons: {
+      above: "ist über",
+      below: "ist unter",
+      equal: "ist",
+      not_equal: "ist nicht",
+    },
+    value: "Wert",
+    ruleColor: "Farbe der Regel",
+    rule: (number: number): string => `Regel ${number}`,
+    add: "Regel hinzufügen",
+    removeRule: (number: number): string => `Regel ${number} entfernen`,
+    order: "Die erste Regel, die passt, gilt.",
+    unfinished: "Die Regel gilt, sobald du einen Wert gesetzt hast.",
+    emptyState: "Ohne Wert steht sie für einen leeren Zustand.",
     remove: "Regeln entfernen",
-    removeFrom: (field: string): string => `Regeln entfernen: ${field}`,
+    named: (action: string, field: string): string => `${action}: ${field}`,
   },
 
   entityValue: {

@@ -213,6 +213,15 @@ text you had. For anything more, the `{}` button beside the entity makes a templ
 same entity, with your unit and your texts. Home Assistant writes the value then: without your
 decimals, with numbers and words in English, and with "unknown" or "unavailable" in place of "—".
 
+## Red above 25, or shown only when the door is open
+
+Choose **Change with an entity** below a color. Pick the entity, type a limit and choose a color:
+"is above 25" and red. Up to four rules are possible, and the first that fits counts. If none fits, it
+is the normal color above them. An entity with words, such as a door, offers its states instead.
+
+**Show only when …** below the visibility shows an element, or a container with everything in it, only
+while its entity fits. Both are in Advanced dashboards.
+
 ## Turn anything
 
 Every element except the debug grid can be turned. Select one and drag the round handle

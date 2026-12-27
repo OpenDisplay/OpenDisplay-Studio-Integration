@@ -329,6 +329,8 @@ export interface OdsEventMap {
   "expression-change": { key: string; template: string | null | undefined };
   /** What a field shows without a template, or `null` for its literal again. */
   "binding-change": { key: string; binding: Binding | null };
+  /** The entity that a field of an element depends on. */
+  "entity-pick": { entity: string };
   // confirm dialog
   "confirm-accept": undefined;
   "confirm-cancel": undefined;

@@ -439,11 +439,6 @@ in a group or a container.
 Accepted: Each element would need a copy of it, and has a visibility of its own.
 Since: 19.6a
 
-## Rules for a color or the visibility are only made in the YAML
-The properties say that a field depends on an entity and can remove that, but cannot make or change
-it. The YAML tab can.
-Planned: 19.6b.
-Since: 19.6a
 ## A rule for a button stops working after a change between the two OpenDisplay integrations
 The OpenDisplay integration in Home Assistant and the one from HACS use different words for a press.
 If the user goes from one to the other, a rule that was made for a button no longer starts, and
@@ -466,3 +461,11 @@ button while it was down. The integration from HACS starts the rule at once. A w
 again.
 Accepted: That integration does not tell the begin of each press. No step removes it.
 Since: 15.2e
+
+## A rule for a color cannot be moved past one that compares in another way
+The first rule that fits gives the color. The editor sorts limits only next to others of the same
+kind, because a state can fit two rules that compare in different ways. After "is above 25" and "is
+below 10", a new "is above 30" is the last one and never counts. A way around: remove the rule in
+between and add it again, or change the order in the YAML tab.
+Accepted: The order says which rule wins, so the editor does not guess. No step removes it.
+Since: 19.6b

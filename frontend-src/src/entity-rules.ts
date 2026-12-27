@@ -11,14 +11,14 @@ import type {
 } from "./types";
 
 /** How many rules the backend takes for one color. */
-const MAX_COLOR_RULES = 4;
+export const MAX_COLOR_RULES = 4;
 /** The highest limit, with or without a minus, and the longest word it takes. */
-const MAX_LIMIT = 1e15;
-const MAX_STATE_LENGTH = 255;
+export const MAX_LIMIT = 1e15;
+export const MAX_STATE_LENGTH = 255;
 /** The colors it knows, whichever display has them. */
 const EVERY_COLOR = new Set([ACCENT, ...Object.values(PALETTE_COLORS).flat()]);
 /** What the state of an entity is without a value; then no rule fits. */
-const NO_STATES = ["unknown", "unavailable"];
+export const NO_STATES = ["unknown", "unavailable"];
 
 const partsOf = (value: unknown): Map<string, unknown> =>
   new Map(
