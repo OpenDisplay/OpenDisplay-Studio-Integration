@@ -261,6 +261,37 @@ async def test_no_job_waits_for_a_place_inside_of_another(
     assert one.picture.png == two.picture.png
 
 
+async def test_measuring_keeps_its_place_when_nobody_waits_for_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The renderer draws in a thread, which goes on after its caller is cancelled."""
+    renderer = OdlRenderService(None, concurrency=1)  # type: ignore[arg-type]
+    begun, end = asyncio.Event(), threading.Event()
+
+    async def draw(*_: Any, **_options: Any) -> Any:
+        begun.set()
+        await asyncio.to_thread(end.wait, 10)
+        raise ValueError
+
+    monkeypatch.setattr(rendering, "generate_image", draw)
+    measuring = asyncio.create_task(
+        renderer.async_ink_box(
+            width=9, height=9, element={"type": "text"}, accent_color="red"
+        )
+    )
+    await begun.wait()
+    measuring.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await measuring
+
+    is_taken = renderer._semaphore.locked()
+    end.set()
+
+    assert is_taken
+    # The place is free again once the thread is done.
+    await renderer.async_run_job(str)
+
+
 @pytest.mark.usefixtures("inklets")
 async def test_another_picture_goes_on_between_the_inklets_of_a_slow_one(
     hass: HomeAssistant, studio: OpenDisplayStudioData

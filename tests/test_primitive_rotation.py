@@ -22,6 +22,7 @@ from custom_components.opendisplay_studio.flatten import (
     shift_primitive,
     translate_elements,
 )
+from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.margins import Margins, fit_between
 from custom_components.opendisplay_studio.pivots import (
     UNMEASURED_TYPES,
@@ -435,17 +436,19 @@ def same(left: Image.Image, right: Image.Image) -> bool:
 
 @pytest.mark.usefixtures("studio")
 class TestQuarterTurnsAreSharp:
-    @pytest.mark.parametrize("rotation", [90, -90, 270])
     @pytest.mark.parametrize(
-        "primitive",
-        # The left edge of the second one is cut off by the picture with its margin.
-        [BLURRED_TEXT, black_box(-41, 40, 80, 20)],
-        ids=["text", "cut off by the picture"],
+        "turned",
+        [
+            {**BLURRED_TEXT, "rotation": 90},
+            {**BLURRED_TEXT, "rotation": -90},
+            {**BLURRED_TEXT, "rotation": 270},
+            black_box(-41, 40, 80, 20, rotation=90),
+        ],
+        ids=["90", "-90", "270", "cut off by the picture with its margin"],
     )
     async def test_in_the_preview_and_on_the_display(
-        self, hass: HomeAssistant, primitive: dict[str, Any], rotation: int
+        self, hass: HomeAssistant, turned: dict[str, Any]
     ) -> None:
-        turned = {**primitive, "rotation": rotation}
         assert len(colors_of(await by_the_renderer([turned], MARGIN))) > 2
         value = small_display([own(turned)])
 
@@ -504,6 +507,16 @@ class TestQuarterTurnsAreSharp:
 
         assert same(await drawn(hass, inklet(*elements)), expected)
 
+    async def test_ink_that_nobody_sees_does_not_move_it(
+        self, hass: HomeAssistant, inklet: Callable[..., dict[str, Any]]
+    ) -> None:
+        """The renderer leaves see-through pixels out of the middle, such as these."""
+        turned = black_box(61, 20, 80, 20, outline="#00000000", rotation=90)
+        expected = await by_the_renderer([turned], MARGIN)
+        assert len(colors_of(expected)) == 2
+
+        assert same(await drawn(hass, inklet(turned)), expected)
+
     async def test_a_faulty_one_is_told_as_before(
         self, hass: HomeAssistant, inklet: Callable[..., dict[str, Any]]
     ) -> None:
@@ -552,14 +565,16 @@ class TestTheCodeOfAQuarterTurn:
             assert colors_of(picture) == {(0, 0, 0), (255, 255, 255)}
             assert same(picture, await drawn(hass, value))
 
-    async def test_the_frame_of_the_editor_turns_about_the_same_point(
+    async def test_it_and_the_frame_have_the_middle_rounded_down(
         self, hass: HomeAssistant
     ) -> None:
+        left, top, right, bottom = ink_box(await by_the_renderer([BLURRED_TEXT]))
+        x, y = (left + right) // 2, (top + bottom) // 2
         turned = own({**BLURRED_TEXT, "rotation": 90})
 
         rendered, element = await self.in_code(hass, small_display([turned]))
 
-        x, y = element["pivot"]
+        assert element["pivot"] == [x, y]
         assert rendered.item_pivots == {"own": {"x": x, "y": y}}
 
     async def test_a_template_leaves_the_point_out_unless_it_only_hides(
@@ -571,3 +586,20 @@ class TestTheCodeOfAQuarterTurn:
 
         assert "pivot" not in (await self.in_code(hass, changing))[1]
         assert "pivot" in (await self.in_code(hass, hiding))[1]
+
+
+async def test_a_font_that_was_replaced_is_measured_again(tmp_path: Path) -> None:
+    font = tmp_path / "own.ttf"
+    renderer = OdlRenderService(cast("Any", None), font_dirs=[str(tmp_path)])
+    text = {**BLURRED_TEXT, "font": font.name}
+    picture = {"width": 180, "height": 180, "accent_color": "red"}
+    boxes = []
+
+    for name in ("BarlowCondensed-Bold.ttf", "IBMPlexMono-Medium.ttf"):
+        font.write_bytes((STUDIO_FOLDER / name).read_bytes())
+        boxes.append(await renderer.async_ink_box(element=text, **picture))
+
+    narrow, wide = boxes
+    assert narrow is not None
+    assert wide is not None
+    assert size(wide)[0] > size(narrow)[0]

@@ -803,9 +803,9 @@ at a quarter turn can have mixed colors there. On the canvas and on the display 
 Accepted: none of the Inklets of Studio turns an element. No step changes it yet.
 Since: 19.7a
 
-## Many elements at a quarter turn take longer the first time
-Studio measures each element at 90 or 270 degrees before it draws it, about 0.01 s for each on a fast
+## Many elements at a quarter turn take a little longer the first time
+Studio measures each element at 90 or 270 degrees before it draws it, about 0.001 s for each on a fast
 computer and more on a small one. The result is kept until Home Assistant restarts, so only new or
-changed elements take time. With more than 256 of them the measuring begins again and again.
+changed elements take time, such as a turned clock.
 Accepted: few dashboards turn more than a handful. No step changes it yet.
 Since: 19.7a

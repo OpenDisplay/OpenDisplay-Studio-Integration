@@ -74,7 +74,9 @@ def _can_get_pivot(element: Element) -> bool:
 async def _async_ink(
     element: Element, measure: MeasureInk, margin: int
 ) -> InkBox | None:
-    [upright] = translate_elements([without_turn(element)], margin, margin)
+    upright = without_turn(element)
+    if margin:
+        [upright] = translate_elements([upright], margin, margin)
     return await measure(element=upright)
 
 
