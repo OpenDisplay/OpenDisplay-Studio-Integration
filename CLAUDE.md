@@ -77,7 +77,7 @@ The Home Assistant team reviews all of it, so write it for people to read.
 ## Architecture
 
 ```
-dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute ODL ─▶ odl-renderer ─▶ PNG
+dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute ODL ─▶ odl-renderer ─▶ native colors ─▶ PNG
 ```
 
 - **The backend PNG is the truth.** The browser never draws ODL. It draws only the overlay

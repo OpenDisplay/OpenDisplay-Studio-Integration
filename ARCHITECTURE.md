@@ -398,6 +398,18 @@ change makes a display due that Studio keeps up to date, but only if its battery
 battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so
 that an open editor follows it.
 
+### Native colors of a display
+
+`PictureTraits.colors` has the palette of the display and the dithering method, or None for full
+color: without a fitting `epaper-dithering` in memory, for a color scheme that Studio does not know,
+for a drive mode, or if the picture has another size than the display. `native_palette` in
+`devices.py` keeps the last palette of each display in memory for the time that it is not loaded,
+and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
+worked. Only then `sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of
+the dashboard. `panel_traits` is what a display is set up as. It is part of `picture_key`, and is
+compared before each upload with what it was when the picture was drawn. See the [color
+spec](docs/color-spec.md).
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -1411,6 +1423,11 @@ switch (`assistant_access`).
   or field is in the next answer. A broken package is in neither, nor is one whose type is not plain
   or longer than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever
   of Studio they are. An answer that is larger is refused.
+- With the type `format`, `describe_elements` tells what all dashboards have in common
+  (`assistant_format.py`): the frame, containers, the grid of a Basic dashboard, palettes, layout
+  rules, limits and one example. Each number and each choice is a constant or a definition that the
+  validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
+  a new limit needs an entry there. Only the sentences are written by hand.
 - An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
   through the same rule as a dashboard, with no entity taken as shared, because its maker can write
   anything there. The texts of Studio are given as they are.
