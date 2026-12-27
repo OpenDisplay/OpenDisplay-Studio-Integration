@@ -493,3 +493,10 @@ dashboard in it gets another ID with the second save. If it was shown already, i
 A way around: wait a moment before saving again; the page closes by itself if the list was stored.
 Accepted: The list is right, and only one turn is longer. No step removes it yet.
 Since: 15.7d
+
+## A dashboard changed in another browser looks the same on the page of a list
+If it was deleted, made a Draft or given another size there, the page of the list still offers it. If it
+is new in the list, saving is refused, and the page says why. If it was in the list already, the display
+passes it over. A way around: reload the page.
+Accepted: The panel is only told of changes to displays, not to dashboards. No step removes it yet.
+Since: 15.7d
