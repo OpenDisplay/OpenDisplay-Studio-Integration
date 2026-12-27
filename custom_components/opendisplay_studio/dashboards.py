@@ -62,6 +62,9 @@ type DashboardVersions = list[DashboardVersion]
 
 MAX_DASHBOARDS = 100
 MAX_NAME_LENGTH = 100
+# Of a display.
+SIDE_LIMITS = (64, 4096)
+MAX_PADDING = 1024
 LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
@@ -106,9 +109,9 @@ def _next_version(previous: str) -> str:
 
 def checked_area(display: dict[str, Any]) -> dict[str, int]:
     """Return the size and the padding of a display that a dashboard may have."""
-    width = integer(display.get("width"), "display.width", 64, 4096)
-    height = integer(display.get("height"), "display.height", 64, 4096)
-    padding = integer(display.get("padding", 0), "display.padding", 0, 1024)
+    width = integer(display.get("width"), "display.width", *SIDE_LIMITS)
+    height = integer(display.get("height"), "display.height", *SIDE_LIMITS)
+    padding = integer(display.get("padding", 0), "display.padding", 0, MAX_PADDING)
     if padding * 2 >= min(width, height):
         raise DashboardValidationError("display.padding leaves no working area")
     return {"width": width, "height": height, "padding": padding}

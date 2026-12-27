@@ -1206,6 +1206,26 @@ reload, or if nothing was copied here yet.
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
 
+## Native colors (17.2a-3)
+
+- A picture stays in full color while OpenDisplay is not loaded, for example without any display, and
+  in the first moments after a start of Home Assistant. OpenDisplay then makes the dots, as before.
+- Studio remembers the colors of a display that is not loaded only until Home Assistant restarts.
+  Until it is loaded again, its pictures have the colors that the dashboard is designed for.
+- After the update to native colors each display gets one new picture, also if nothing looks different.
+- A color that the display does not have becomes its nearest one. Light grays become white and
+  disappear, a dark gray becomes red on a display with six colors, and red becomes white on one with
+  black and white. This happens to a dashboard that is made for another display.
+- A picture also stays in full color, in the editor too, if OpenDisplay would not send exactly the
+  pixels that Studio makes. That is so for a dashboard of another size than its display, for a
+  display with a "Display mode" other than the default in OpenDisplay from HACS, and for a color
+  scheme that Studio does not know. OpenDisplay then makes the colors with the settings of the
+  dashboard, as before.
+- Studio reads the display mode from what OpenDisplay 4.2 and 4.3 keep for a display. If a later
+  version keeps it elsewhere, Studio takes the display for one in its default mode.
+- An older picture that is sent again from the last sends keeps the colors and settings it had, also
+  if the display was set to another mode or other colors since.
+
 ## Studio does not notice a picture from the app on a phone
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
@@ -1234,6 +1254,26 @@ in the editor nor in the YAML tab.
 Accepted by the maintainer: at other angles text and lines look rough on small displays, and layouts,
 squares and drops would all need more work.
 Since: 19.7
+
+## An assistant gets no list of elements when there are very many Inklets of others
+
+An answer of `list_elements` or `describe_elements` above 32 KB is refused as a whole. For the list
+that takes about 50 more Inklets whose names and descriptions are as long as allowed, or 130 of usual
+length. One Inklet with a definition above 32 KB cannot be described either.
+Since: 22.1c
+
+## An assistant does not see some units
+
+`find_entities` shows a unit if a device class of Home Assistant has it, if it is a price such as
+`EUR/kWh` or if it is plain text. Any other one with a slash, such as `ct/kWh`, is `(hidden)`.
+Since: 22.1c
+
+## An assistant does not see some harmless things of Studio
+
+A version or a number with a letter directly before it, such as `v1.2`, is `(hidden)`, because it has
+the form of an entity id. An Inklet whose type has the form of a phone number, such as
+`acme-1234567`, or is longer than 64 characters is not listed for assistants.
+Since: 22.1c
 
 ## Studio does not notice the start screen of a display
 
@@ -1286,3 +1326,44 @@ Assistant the event "Touch" still has the right area, but the name and the ID of
 
 Accepted: the file has the areas without their dashboard. The next send corrects it.
 Since: 21.3a
+## Some costly SVG drawings are accepted when pasted and fail only when drawn
+
+Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
+and its memory end it.
+Since: 17.10a
+
+## Some SVG drawings are not as sharp as they could be
+
+An Image that shows a whole drawing on a frame of more than 4 million pixels shows it smaller, in the
+middle: the renderer enlarges no picture for this. A drawing that is stretched has slightly soft
+edges, because it is drawn in its own proportions first.
+
+Accepted: larger pictures take too long on a small computer, and 2560 x 1440 is below the limit.
+Since: 17.10c
+
+## The Code view shows an SVG drawing in its own size if a template gives that of its frame
+
+Accepted: the size is not known then. The display itself has the right one.
+Since: 17.10c
+
+## Several costly SVG drawings hold up a picture
+
+Each may take 2 seconds, and they are drawn one after the other. After a failure it is not tried again for
+10 minutes.
+
+Accepted: a dashboard with many such drawings can only come from a file or from YAML.
+Since: 17.10c
+
+## The Code view keeps an SVG that a template holds
+
+Accepted: a template is shown and exported as it was written, and ODL knows no SVG. So the text of the
+Code view does not draw this Image elsewhere. The display itself shows it.
+Since: 17.10c
+
+## An SVG drawing that is much too long does not cover its frame
+
+If covering the frame takes more than 25 million pixels, such as 1000 to 1 in a square, a gray box
+with a warning is shown.
+
+Accepted: the renderer enlarges the whole drawing before it cuts it.
+Since: 17.10c

@@ -55,6 +55,9 @@ DASHBOARD_BROKEN: Final = Refusal(
 TOO_LARGE: Final = Refusal(
     "answer_too_large", "This dashboard is too large for an assistant."
 )
+TOO_MUCH: Final = Refusal(
+    "answer_too_large", "This answer would be too large. Ask for less at once."
+)
 # The most bytes of an answer.
 MAX_ANSWER: Final = 32 * 1024
 # Of a design, before anything of it is hidden. A larger one is not looked through.
@@ -69,6 +72,13 @@ class RefusedError(Exception):
         """Keep the reason."""
         super().__init__(refusal.code)
         self.refusal = refusal
+
+
+def within_limit(answer: dict[str, Any], refusal: Refusal = TOO_MUCH) -> dict[str, Any]:
+    """Return an answer if it is not too large. One is never cut."""
+    if len(json_bytes(answer)) > MAX_ANSWER:
+        raise RefusedError(refusal)
+    return answer
 
 
 def _refused(refusal: Refusal) -> llm.ToolResult:
@@ -96,13 +106,10 @@ class ReadingTool(llm.Tool):
             refusal = await async_refusal(hass, llm_context.context)
             if refusal is not None:
                 return _refused(refusal)
-            return llm.ToolResult(
-                await self.async_read(hass, self.parameters(tool_input.tool_args))
-            )
-        except RefusedError as err:
-            return _refused(err.refusal)
-        except vol.Invalid:
-            return _refused(INVALID_INPUT)
+            result = await self._async_result(hass, tool_input)
+            # The user can take the right away while a tool works.
+            refusal = await async_refusal(hass, llm_context.context)
+            return result if refusal is None else _refused(refusal)
         except Exception as err:  # noqa: BLE001 - whatever is wrong
             # Its message can name anything, so the log has only its type and place.
             LOGGER.error(
@@ -111,6 +118,17 @@ class ReadingTool(llm.Tool):
                 *kind_of(err),
             )
             return _refused(FAILED)
+
+    async def _async_result(
+        self, hass: HomeAssistant, tool_input: llm.ToolInput
+    ) -> llm.ToolResult:
+        try:
+            inputs = self.parameters(tool_input.tool_args)
+            return llm.ToolResult(await self.async_read(hass, inputs))
+        except RefusedError as err:
+            return _refused(err.refusal)
+        except vol.Invalid:
+            return _refused(INVALID_INPUT)
 
     @abstractmethod
     async def async_read(
@@ -147,7 +165,7 @@ class ListDisplays(ReadingTool):
                     **({} if device is None else _picture(device)),
                 }
             )
-        return {"displays": sorted(displays, key=_by_name)}
+        return {"displays": sorted(displays, key=by_name)}
 
 
 class ListDashboards(ReadingTool):
@@ -177,7 +195,7 @@ class ListDashboards(ReadingTool):
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> dict[str, Any]:
         store: DashboardStore = hass.data[DOMAIN].dashboards
-        dashboards = sorted(map(_described, store.list()), key=_by_name)
+        dashboards = sorted(map(_described, store.list()), key=by_name)
         end = inputs["offset"] + DASHBOARDS_AT_ONCE
         return {
             "dashboards": dashboards[inputs["offset"] : end],
@@ -230,12 +248,10 @@ def _answer(
     """Return a design for an assistant. It takes too long for the event loop."""
     design, hidden = hide_private(shared, design, registry)
     answer = {"version": version, "yaml": dump(design), "hidden": hidden}
-    if len(json_bytes(answer)) > MAX_ANSWER:
-        raise RefusedError(TOO_LARGE)
-    return answer
+    return within_limit(answer, TOO_LARGE)
 
 
-def _by_name(entry: dict[str, Any]) -> tuple[str, str]:
+def by_name(entry: dict[str, Any]) -> tuple[str, str]:
     """Sort by what is shown, because the place would tell how a hidden name begins."""
     return entry["name"].casefold(), entry["id"]
 

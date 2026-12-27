@@ -16,6 +16,7 @@ from .images import (
     async_small_picture,
 )
 from .primitives import DEFAULT_PRIMITIVES
+from .svg_pictures import async_png_address, is_drawing
 from .validation import MAX_EMBEDDED_LENGTH, DashboardValidationError, size_limit
 
 MAX_ADDRESS_LENGTH = DEFAULT_PRIMITIVES.field("dlimg", "url")["maxLength"]
@@ -62,6 +63,8 @@ async def websocket_image_preview(
     if address is None:
         return
     try:
+        if is_drawing(address):
+            address = await async_png_address(hass, address, {})
         small = await async_small_picture(hass, address)
     except ImageSourceError as err:
         connection.send_error(msg["id"], "image_failed", str(err))

@@ -10,7 +10,9 @@ usual test environment. In a copy of that environment:
 Where the library does not fit, the second command fails, because it finds no test.
 """
 
-from importlib import metadata
+from importlib import import_module, metadata
+
+import pytest
 
 from custom_components.opendisplay_studio.native_colors import is_fitting_version
 
@@ -23,3 +25,9 @@ def _library_fits() -> bool:
 
 
 collect_ignore_glob = [] if _library_fits() else ["test_*.py"]
+
+
+@pytest.fixture(autouse=True)
+def color_library_of_opendisplay() -> None:
+    """Load the library in place of OpenDisplay."""
+    import_module("epaper_dithering")

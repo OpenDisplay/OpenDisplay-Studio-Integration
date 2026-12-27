@@ -89,6 +89,8 @@ class OpenDisplayStudioData:
     update_problems: UpdateProblems
     # The last size of each display by its device ID, also while it is not loaded.
     display_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
+    # The same for its palette, None for colors that Studio does not know.
+    display_palettes: dict[str, str | None] = field(default_factory=dict)
     sent_pictures: SentPictures = field(default_factory=SentPictures)
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
     widget_reloads: WidgetReloads = field(default_factory=WidgetReloads)

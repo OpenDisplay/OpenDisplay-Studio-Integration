@@ -187,7 +187,7 @@ async def _async_for_panel[Result](
         except ImageSourceError:
             raise
         except Exception as err:  # noqa: BLE001 - Pillow can raise anything
-            raise _unexpected(err) from None
+            raise unexpected_error(err) from None
 
 
 async def async_load_images(
@@ -206,7 +206,7 @@ async def async_load_images(
     sources = dict(zip(addresses, results, strict=True))
     for url, result in sources.items():
         if isinstance(result, ImageSourceError):
-            details = {"url": _shown_address(url), "message": str(result)}
+            details = {"url": shown_address(url), "message": str(result)}
             warnings.append(RenderWarning(WarningCode.IMAGE_FAILED, details=details))
     loaded: list[dict[str, Any]] = []
     for element in elements:
@@ -250,7 +250,7 @@ def image_entities(elements: list[dict[str, Any]]) -> set[str]:
     return {url for url in addresses if ENTITY_PATTERN.fullmatch(url)}
 
 
-def _shown_address(url: str) -> str:
+def shown_address(url: str) -> str:
     """Return the address for a warning: short, without a password and a query."""
     if is_data_address(url):
         return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
@@ -279,10 +279,10 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
     except TimeoutError:
         return ImageSourceError(f"no answer within {DATA_TIMEOUT_SECONDS} s")
     except Exception as err:  # noqa: BLE001 - a camera or media source can raise anything
-        return _unexpected(err)
+        return unexpected_error(err)
 
 
-def _unexpected(error: Exception) -> ImageSourceError:
+def unexpected_error(error: Exception) -> ImageSourceError:
     """Log an error without its text, which can hold a password, and return another."""
     LOGGER.error(
         "A picture of a dashboard could not be loaded: %s\n%s",
@@ -322,7 +322,7 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     if is_web_address(url):
         return await _async_web_image(hass, url)
     if is_data_address(url):
-        return await hass.async_add_executor_job(_data_in_address, url)
+        return await hass.async_add_executor_job(data_in_address, url)
     if ENTITY_PATTERN.fullmatch(url):
         return await _async_entity_image(hass, url)
     if url.startswith(MEDIA_SOURCE_PREFIX):
@@ -662,7 +662,7 @@ async def _async_web_image(hass: HomeAssistant, url: str) -> bytes:
         raise ImageSourceError("the server cannot be reached") from err
 
 
-def _data_in_address(url: str) -> bytes:
+def data_in_address(url: str) -> bytes:
     """Return the picture that a `data:` address holds itself."""
     _, *content = BASE64_MARK.split(url, maxsplit=1)
     if not content:
