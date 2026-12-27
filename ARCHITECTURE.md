@@ -347,6 +347,8 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
   that is no send of Studio, or one that Studio had given up. The first is heard from its call. Home
   Assistant tells which devices a room, a floor or a label means. If it cannot, no display has areas
   any more.
+- OpenDisplay does not end a `drawcustom` when Studio sends. So there are none on a picture that
+  arrived within five minutes after such a call of something else, if no image entity can tell.
 - If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
   After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
   that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
@@ -370,6 +372,28 @@ rotation and the window of the dashboard, the size of a finger, and the id, name
 - Damaged ones are left out, by the limits of a dashboard: 50 areas, their names, and boxes that are
   on it. In that case the log says for how many displays. An older version of Studio ignores them and
   writes the file without them.
+
+`event.py` has the event entity "Touch" (R 21.3a) of each display for which OpenDisplay from HACS has
+an entity `touch_0`. Home Assistant's own integration has none. `touch_gesture.py` is pure and follows
+the finger from `touch_down` over `touch_move` to `touch_up`:
+
+- A tap moves at most 6 mm and takes at most 5 s, and both ends are on the same area. A swipe goes at
+  least 20 mm, and twice as far along one side as along the other. Anything else is nothing.
+- Without its begin, or after 5 s without news, a touch is nothing. A new begin replaces the old one.
+- The types of the event are the four swipes and the names of the areas in the dashboards that fit the
+  display, and of those that it shows. A trigger of Home Assistant can choose a type, but no attribute.
+  A tap has `area`, `x` and `y`, in pixels of the panel, and both have `dashboard_id` and `dashboard`,
+  which are empty if nobody knows what the display shows.
+- A tap counts only for the areas of `ShownAreas`. A swipe needs no known picture. Its direction is
+  turned back like a point, by the rotation of the display and that of the dashboard if it is known.
+- Nothing counts that begins before the end of an upload or of the wait of a picture, or during an
+  upload. If the entity of OpenDisplay goes away meanwhile, the touch is lost.
+- `dashboard_id` and `dashboard` are kept with the areas, because another dashboard with the same
+  picture can bring its own ones.
+- An entity of OpenDisplay that comes back is no touch, by the same `press_in` as for rules.
+- It is triggered once for each gesture. So a rule takes it for a press and starts at once. A rule for
+  a list knows it by the four swipes among its types, and takes each event for a whole press, also
+  that of an area called `touch_down`.
 
 ### Group templates
 
@@ -1221,11 +1245,13 @@ rest is told at once.
 
 ### Entities
 
-`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display
-that OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share.
+`event.py` has an entity for the displays with [touch](#touch-areas) only. `select.py`, `button.py`
+and `sensor.py` have one entity each and `switch.py` two for every display that OpenDisplay has set
+up, also while it is not loaded. `display_entities.py` has what they share.
 An entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info`
 would make that device one of Studio too, which Home Assistant no longer allows. Their unique ids
-are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
+are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused`, `-last_update`
+and `-touch`.
 
 They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at
 every change and writes a new state only if it shows something else. Home Assistant would keep the

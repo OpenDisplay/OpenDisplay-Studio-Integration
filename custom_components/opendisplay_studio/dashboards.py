@@ -27,7 +27,7 @@ from .dashboard_names import DashboardSummary
 from .dashboard_usage import holds
 from .devices import sent_picture_size
 from .display_fill import fill_display
-from .items import element_label, validate_items
+from .items import TOUCH, element_label, every_item, validate_items
 from .listeners import Listeners
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
@@ -232,6 +232,11 @@ def _apply_mode(normalized: Dashboard, value: dict[str, Any]) -> None:
     )
 
 
+def _touch_names(dashboard: Dashboard) -> frozenset[str]:
+    items = every_item(dashboard["items"])
+    return frozenset(item[TOUCH]["name"] for item in items if TOUCH in item)
+
+
 @dataclass(slots=True)
 class _Record:
     """
@@ -244,6 +249,8 @@ class _Record:
     stored: Any
     dashboard: Dashboard | None = None
     error: str = ""
+    # Found once for each `dashboard`, because it has to be searched for them.
+    touch_names: frozenset[str] = frozenset()
 
     def text(self, key: str) -> str:
         """Return a text of the stored record, or "" when it has none under `key`."""
@@ -268,6 +275,7 @@ class _Record:
             self.dashboard["status"],
             self.dashboard["display"]["deviceId"],
             sent_picture_size(self.dashboard),
+            self.touch_names,
         )
 
     def check(self, record_id: str, registry: WidgetRegistry) -> None:
@@ -289,6 +297,7 @@ class _Record:
                 self.error = "id is missing or belongs to another dashboard"
                 return
             self.dashboard = dashboard
+            self.touch_names = _touch_names(dashboard)
             self.error = ""
 
 
@@ -608,7 +617,12 @@ class DashboardStore:
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
-        records = {**self._records, dashboard["id"]: _Record(dashboard, dashboard)}
+        records = {
+            **self._records,
+            dashboard["id"]: _Record(
+                dashboard, dashboard, touch_names=_touch_names(dashboard)
+            ),
+        }
         await self._async_save(records)
         return deepcopy(dashboard)
 

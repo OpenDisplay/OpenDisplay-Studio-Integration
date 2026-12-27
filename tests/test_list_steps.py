@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.opendisplay_studio.rule_checks import RuleChecks
 from custom_components.opendisplay_studio.schedule_store import SCHEDULES_KEY
+from custom_components.opendisplay_studio.touch_gesture import SWIPES
 
 from . import test_display_commands as commands
 from . import test_list_turns as lists
@@ -762,6 +763,20 @@ class TestOnePress:
         for name in "BCD":
             await self.happen(turns, "button_up", 1.1)
             assert place(turns) == name
+
+    @pytest.mark.parametrize("area", ["press_start", "touch_down", "hold", "release"])
+    async def test_an_area_with_the_name_of_a_part_of_a_press(
+        self, turns: Turns, area: str
+    ) -> None:
+        """The event of Studio tells of a whole tap, whatever its area is called."""
+        await add(turns, triggers=[self.state()])
+        kinds = (*SWIPES, area, "touch_up")
+        await self.happen(turns, area, 1.5, kinds)
+        assert place(turns) == "B"
+
+        await self.happen(turns, "swipe_left", 1.5, kinds)
+
+        assert place(turns) == "C"
 
     async def test_the_end_of_a_press_got_lost(self, turns: Turns) -> None:
         """The next one is a new one, whatever is told of it."""

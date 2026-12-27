@@ -31,6 +31,21 @@
         "name": "Jetzt senden"
       }
     },
+    "event": {
+      "touch": {
+        "name": "Touch",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "swipe_left": "Nach links wischen",
+              "swipe_right": "Nach rechts wischen",
+              "swipe_up": "Nach oben wischen",
+              "swipe_down": "Nach unten wischen"
+            }
+          }
+        }
+      }
+    },
     "select": {
       "dashboard": {
         "name": "Dashboard"

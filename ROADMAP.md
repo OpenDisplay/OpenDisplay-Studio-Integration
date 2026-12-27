@@ -2898,7 +2898,7 @@ tell from a built-in one, and `widget_devkit check` finds a text that is cut off
 
 ### Phase 21 — Touch and slideshow
 
-Touch needs an OpenDisplay integration that reports it; the one from HACS does since 4.3.0.
+Touch needs an OpenDisplay integration that reports it; the one from HACS does.
 
 - [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
@@ -2915,6 +2915,8 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
+  - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
+    each tap on a touch area, by its name, and of each swipe. The editor offers neither yet.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it
