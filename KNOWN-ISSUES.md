@@ -963,3 +963,29 @@ to. On a long, flat display that can be a lot.
 
 Accepted: the shift is seen at once, and one undo takes it back. No step changes it yet.
 Since: 19.7c
+
+## A copy of the ODL of a shrunk text does not shrink
+
+The ODL tab shows a Text with a box in the size it has at that moment. If its value is a template,
+the template stays in the ODL, so a copy of it used outside Studio keeps that size when the value
+changes. The same is true of the point it turns about if a template sets its place.
+
+Accepted: ODL has no setting for a text that shrinks. In Studio the size follows every value.
+Since: 19.8
+
+## The outline of a text can reach out of its box
+
+The letters of a Text with one line and a stroke can stand up to 3 pixels outside of the box they
+shrink to. Make the box a little larger than its place.
+
+Accepted: a text that fits is drawn exactly as without a box, and so is its outline.
+Since: 19.8
+
+## A text does not shrink to its box in an automatic layout
+
+In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
+without a box. When the layout is taken away it shrinks again, and Studio says that it looks
+different. Put the text into a plain container in the layout, and it shrinks there.
+
+Accepted for now: step 19.8b decides it.
+Since: 19.8

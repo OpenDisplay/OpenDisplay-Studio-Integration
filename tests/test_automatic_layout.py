@@ -315,6 +315,26 @@ class TestPrimitives:
         assert placed["long"][3] > 40
         assert placed["b"][1] == placed["long"][1] + placed["long"][3]
 
+    @pytest.mark.parametrize("mode", ["flex", "grid", "masonry"])
+    async def test_a_text_does_not_shrink_to_its_own_box_there(
+        self, draw: Studio, mode: str
+    ) -> None:
+        def tree(**fields: Any) -> list[Item]:
+            label = text("t", value="A long value", size=30, **fields)
+            return [automatic("box", MODES[mode], [label])]
+
+        boxed = tree(fit_height=20, min_size=8)
+        stored = draw.checked(boxed)["items"][0]["children"][0]["primitive"]
+        assert (stored["fit_height"], stored["min_size"]) == (20, 8)
+
+        with_box = await draw.compiled(boxed)
+        plain = await draw.compiled(tree())
+
+        assert with_box.elements == plain.elements
+        assert with_box.yaml == plain.yaml
+        assert with_box.item_bounds == plain.item_bounds
+        assert warnings(with_box) == warnings(plain)
+
     async def test_a_missing_font_is_measured_as_the_font_that_is_drawn(
         self, draw: Studio
     ) -> None:
