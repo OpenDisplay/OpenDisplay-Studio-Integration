@@ -1257,3 +1257,22 @@ The next send corrects it.
 
 Accepted: the file cannot tell that it is old. No step changes it yet.
 Since: 21.2b
+
+## A swipe or a tap can get lost, or be taken for something else
+
+A display tells of a finger by Bluetooth advertisements, and some are not heard. Without the begin, a
+tap or a swipe is lost. So is the first one after a time in which the display was not heard at all. If
+only the begin of a swipe comes late, it can look like a tap. If neither the end of one touch nor the
+begin of the next is heard, both look like one swipe. So do two fingers, because OpenDisplay tells
+only of one.
+
+Accepted: nothing tells what was not heard. Touch is not meant for things such as door locks.
+Since: 21.3a
+
+## The entity "Touch" is silent if that of OpenDisplay is disabled
+
+Studio hears of a finger only through the first touch entity of OpenDisplay. If the user disables
+that, "Touch" stays and never tells of anything. Enable it again.
+
+Accepted: there is no other way to hear of a finger. No step changes it yet.
+Since: 21.3a

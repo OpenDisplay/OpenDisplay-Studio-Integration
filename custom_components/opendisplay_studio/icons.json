@@ -5,6 +5,11 @@
         "default": "mdi:send"
       }
     },
+    "event": {
+      "touch": {
+        "default": "mdi:gesture-tap"
+      }
+    },
     "select": {
       "dashboard": {
         "default": "mdi:view-dashboard"

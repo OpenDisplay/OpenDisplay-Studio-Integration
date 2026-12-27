@@ -371,6 +371,23 @@ rotation and the window of the dashboard, the size of a finger, and the id, name
   on it. In that case the log says for how many displays. An older version of Studio ignores them and
   writes the file without them.
 
+`event.py` has the event entity "Touch" (R 21.3a) of each display for which OpenDisplay from HACS has
+an entity `touch_0`. Home Assistant's own integration has none. `touch_gesture.py` is pure and follows
+the finger from `touch_down` over `touch_move` to `touch_up`:
+
+- A tap moves at most 6 mm and takes at most 5 s, and both ends are on the same area. A swipe goes at
+  least 20 mm, and twice as far along one side as along the other. Anything else is nothing.
+- Without its begin, or after 5 s without news, a touch is nothing. A new begin replaces the old one.
+- The types of the event are the four swipes and the names of the areas in the dashboards that fit the
+  display, and of those that it shows. A trigger of Home Assistant can choose a type, but no attribute.
+  A tap has `area`, `x` and `y`, in pixels of the panel, and both have `dashboard_id` and `dashboard`,
+  which are empty if nobody knows what the display shows.
+- A tap counts only for the areas of `ShownAreas`. A swipe needs no known picture. Its direction is
+  turned back like a point, by the rotation of the display and that of the dashboard if it is known.
+- Nothing counts that begins before the end of an upload, or during one.
+- An entity of OpenDisplay that comes back is no touch, by the same `press_in` as for rules.
+- It is triggered once for each gesture. So a rule takes it for a press and starts at once.
+
 ### Group templates
 
 `group_templates.py` stores the groups that were saved from the editor, in
@@ -1206,11 +1223,13 @@ rest is told at once.
 
 ### Entities
 
-`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display
-that OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share.
+`event.py` has an entity for the displays with [touch](#touch-areas) only. `select.py`, `button.py`
+and `sensor.py` have one entity each and `switch.py` two for every display that OpenDisplay has set
+up, also while it is not loaded. `display_entities.py` has what they share.
 An entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info`
 would make that device one of Studio too, which Home Assistant no longer allows. Their unique ids
-are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
+are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused`, `-last_update`
+and `-touch`.
 
 They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at
 every change and writes a new state only if it shows something else. Home Assistant would keep the

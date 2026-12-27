@@ -27,7 +27,7 @@ from .dashboard_names import DashboardSummary
 from .dashboard_usage import holds
 from .devices import sent_picture_size
 from .display_fill import fill_display
-from .items import element_label, validate_items
+from .items import TOUCH, element_label, every_item, validate_items
 from .listeners import Listeners
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
@@ -435,6 +435,12 @@ class DashboardStore:
         """Return what a list needs to know about every stored dashboard."""
         records = self._records.items()
         return tuple(record.summary(record_id) for record_id, record in records)
+
+    def touch_names(self, dashboard_id: str) -> set[str]:
+        """Return the names of the touch areas in a dashboard, none in a broken one."""
+        record = self._records.get(dashboard_id)
+        items = record.dashboard["items"] if record and record.dashboard else []
+        return {item[TOUCH]["name"] for item in every_item(items) if TOUCH in item}
 
     def list(self, *, ready_only: bool = False) -> list[Dashboard]:
         """Return the dashboards that can be used, by name."""
