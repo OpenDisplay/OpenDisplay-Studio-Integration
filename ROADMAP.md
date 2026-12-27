@@ -2682,7 +2682,7 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   stays distinct, and clear black on white. Changing displays must refresh the warnings.
   - [x] **17.12-1** The check in the backend, which nothing asks for yet.
   - [ ] **17.12-2** The warnings in the editor and the trial of a display, with a button to select.
-- [ ] **17.13 Display calibration pictures.** From display settings, preview native color
+- [x] **17.13 Display calibration pictures.** From display settings, preview native color
   swatches, a gray ramp, solid fills, text at several sizes and an alignment grid with
   numbered edge marks. Let the user compare the grid with and without the margins (16.14)
   to see how many pixels the frame hides. Show the destination and send only on request,

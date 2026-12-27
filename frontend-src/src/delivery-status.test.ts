@@ -471,6 +471,17 @@ describe("a picture that waits", () => {
     );
   });
 
+  it("can be a test picture, which is not called a card", () => {
+    const waiting = queued(1, {
+      dashboardId: "",
+      dashboardName: "calibration_picture",
+    });
+
+    expect(text(told(news(waiting, [waiting])))).toContain(
+      "“Test picture” is waiting for this display."
+    );
+  });
+
   it("can be a message, which is not called a card", () => {
     const waiting = queued(1, message);
 

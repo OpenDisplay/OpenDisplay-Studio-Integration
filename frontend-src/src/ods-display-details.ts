@@ -58,6 +58,7 @@ import "./ods-display-rules";
 import "./ods-last-sends";
 import "./ods-quiet-hours";
 import "./ods-schedule-copy";
+import "./ods-test-pictures";
 import "./ods-value-field";
 
 /** Stands for "not chosen", which a list cannot show. It is never stored. */
@@ -571,6 +572,10 @@ export class OdsDisplayDetails extends LitElement {
             .dashboards=${this.dashboards}
             .save=${this.marginSave}
           ></ods-display-margins>
+          <ods-test-pictures
+            .hass=${this.hass}
+            .display=${this.display}
+          ></ods-test-pictures>
         </div>
       </details>
     `;

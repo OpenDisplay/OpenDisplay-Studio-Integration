@@ -1725,3 +1725,12 @@ With several elements selected, the properties have no Dithering, and a template
 
 Accepted: a container or group around them sets it for all, except for an Image, which has its own.
 Since: 17.3-2
+
+## A test picture that is open while the usual dashboard is turned
+
+If the usual dashboard of a display gets another rotation, or OpenDisplay other colors, while a test
+picture is shown, the picture stays as it was. **Send to …** draws it anew, so the display gets it
+the right way up.
+
+Accepted: choosing the picture again shows it as it is sent.
+Since: 17.13-3

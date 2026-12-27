@@ -494,6 +494,10 @@
 - Start a rule of a display with a tap or a swipe. Choose "A touch area" or "A swipe" when you make
   a rule, or "Make a rule for it" at a touch area in the editor. A swipe can turn the pages of a
   list of dashboards.
+- See what a display can do with test pictures. Under "Displays", choose the display, open "More" and
+  then "Test pictures": all its colors, the shades from black to white, text at several sizes, and
+  numbered marks at the edges. The marks tell about how many pixels the frame hides. Studio sends a picture
+  only when you press the button, and it stays until the next update.
 
 ## 0.3.0
 
