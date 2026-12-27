@@ -18,7 +18,7 @@ from .item_failures import ItemFailures, error_text
 from .odl import Box
 from .pivots import async_sharp
 from .placeholders import failed_widget_elements
-from .render_warnings import RenderWarning, WarningCode
+from .render_warnings import RenderWarning, WarningCode, item_warning
 from .rendering import OdlElementError, OdlRenderResult
 from .turned_items import TurnedItems
 
@@ -125,7 +125,7 @@ class ContainedDrawing:
         self._parts = await self._async_placed(self._compiled_parts)
         while True:
             try:
-                return await draw(
+                picture = await draw(
                     elements=[element for _, element in self._parts],
                     dithering=[self._dithers(*part) for part in self._parts],
                 )
@@ -133,6 +133,22 @@ class ContainedDrawing:
                 if err.index >= len(self._parts):
                     raise
                 await self._async_contain(self._parts[err.index][0], err.reason)
+            else:
+                self._warn_of_low_contrast(picture.low_contrast)
+                return picture
+
+    def _warn_of_low_contrast(self, found: dict[int, WarningCode]) -> None:
+        """Warn once about each item, of the worst that is in it."""
+        codes: dict[str, WarningCode] = {}
+        for position, code in found.items():
+            item_id = self._parts[position][0]
+            # The mark of a low battery is none of the dashboard.
+            if item_id != MARK_ID and codes.get(item_id) != WarningCode.TEXT_INVISIBLE:
+                codes[item_id] = code
+        for item_id, code in codes.items():
+            item = self._placed[item_id].item
+            is_inklet = {"isInklet": True} if item["kind"] == "widget" else {}
+            self.warnings.append(item_warning(item, code, None, **is_inklet))
 
     def _dithers(self, item_id: str, element: dict[str, Any]) -> bool | None:
         if item_id == MARK_ID:

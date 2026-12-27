@@ -38,6 +38,14 @@ class WarningCode(StrEnum):
     RECORDER_NOT_RUNNING = "recorder_not_running"
     HISTORY_EMPTY = "history_empty"
     HISTORY_FAILED = "history_failed"
+    LOW_CONTRAST = "low_contrast"
+    TEXT_INVISIBLE = "text_invisible"
+
+
+# About a text or icon whose colors are hard to tell from what is behind it.
+CONTRAST_CODES: Final = frozenset(
+    {WarningCode.LOW_CONTRAST, WarningCode.TEXT_INVISIBLE}
+)
 
 
 @dataclass(frozen=True, slots=True)

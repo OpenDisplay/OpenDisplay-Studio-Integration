@@ -8,7 +8,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, NamedTuple
+from typing import Any, Final, NamedTuple
 from uuid import uuid4
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
@@ -57,8 +57,8 @@ from .widgets import WidgetRegistry
 type Dashboard = dict[str, Any]
 # What the gallery shows of a dashboard that cannot be used: id, name, date and error.
 type BrokenDashboard = dict[str, str]
-# What the list of versions shows of one: updatedAt, name, status and error.
-type DashboardVersion = dict[str, str]
+# What the list of versions shows of one: updatedAt, name, status, error and the mark.
+type DashboardVersion = dict[str, str | bool]
 type DashboardVersions = list[DashboardVersion]
 
 MAX_DASHBOARDS = 100
@@ -71,6 +71,8 @@ PALETTES = frozenset(PALETTE_COLORS)
 # Advanced: a free canvas. Basic: a grid of regions with a widget in each.
 TIME_FORMATS = ("12", "24")
 MODES = frozenset({"advanced", "basic"})
+# The mark of a version that was saved with changes of an AI assistant.
+ASSISTANT_CHANGES: Final = "assistantChanges"
 
 
 class DashboardConflictError(Exception):
@@ -85,8 +87,19 @@ def _text(record: object, key: str) -> str:
 
 def _content(dashboard: Dashboard) -> Dashboard:
     """Return what the user makes of a dashboard, without what a save adds to it."""
-    added = ("id", "createdAt", "updatedAt")
+    added = ("id", "createdAt", "updatedAt", ASSISTANT_CHANGES)
     return {key: value for key, value in dashboard.items() if key not in added}
+
+
+def _mark(record: object) -> Dashboard:
+    """Return the mark of a record, or nothing when it has none."""
+    is_marked = isinstance(record, dict) and record.get(ASSISTANT_CHANGES) is True
+    return {ASSISTANT_CHANGES: True} if is_marked else {}
+
+
+def _without_mark(dashboard: Dashboard) -> Dashboard:
+    """Return a dashboard to use. The mark is about one save and not about the next."""
+    return {key: dashboard[key] for key in dashboard if key != ASSISTANT_CHANGES}
 
 
 def _next_version(previous: str) -> str:
@@ -215,7 +228,7 @@ def validate_dashboard(
     for key in ("id", "createdAt", "updatedAt"):
         if key in value:
             normalized[key] = value[key]
-    return normalized
+    return {**normalized, **_mark(value)}
 
 
 def _apply_mode(normalized: Dashboard, value: dict[str, Any]) -> None:
@@ -301,7 +314,7 @@ class _Record:
             if dashboard.get("id") != record_id:
                 self.error = "id is missing or belongs to another dashboard"
                 return
-            self.dashboard = dashboard
+            self.dashboard = _without_mark(dashboard)
             self.touch_names = _touch_names(dashboard)
             self.error = ""
 
@@ -538,9 +551,12 @@ class DashboardStore:
                     raise VersionNotKeptError(
                         "the version that would be replaced cannot be stored"
                     )
-            elif not await self._versions.async_clear_staged(dashboard_id, version):
-                # Preserve the timestamp that keeps a possible staged copy hidden.
-                dashboard["updatedAt"] = version
+            else:
+                # The mark is about what was changed, so it stays as it is too.
+                dashboard = {**_without_mark(dashboard), **_mark(current.stored)}
+                if not await self._versions.async_clear_staged(dashboard_id, version):
+                    # Preserve the timestamp that keeps a possible staged copy hidden.
+                    dashboard["updatedAt"] = version
             saved = await self._async_put(dashboard)
             if staged:
                 await self._versions.async_prune(dashboard_id, staged)
@@ -590,18 +606,23 @@ class DashboardStore:
                 "name": record.text("name").strip(),
                 "status": record.text("status"),
                 "error": record.error,
+                ASSISTANT_CHANGES: bool(_mark(record.stored)),
             }
             for record in records
         ]
 
+    def has_assistant_changes(self, dashboard_id: str) -> bool:
+        """Return whether a dashboard was last saved with changes of an assistant."""
+        return bool(_mark(self._records[dashboard_id].stored))
+
     async def async_version(self, dashboard_id: str, version: str) -> Dashboard:
-        """Return the earlier version saved at `version`, if it can still be used."""
+        """Return the earlier version saved at `version` with its mark, if usable."""
         for stored in await self._async_earlier(dashboard_id):
             if _text(stored, "updatedAt") == version:
                 [record] = await self._async_checked(dashboard_id, [stored])
                 if record.dashboard is None:
                     raise DashboardValidationError(record.error)
-                return record.dashboard
+                return {**record.dashboard, **_mark(stored)}
         raise VersionNotFoundError("the dashboard has no such version any more")
 
     async def async_restore(
@@ -622,14 +643,15 @@ class DashboardStore:
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
+        usable = _without_mark(dashboard)
         records = {
             **self._records,
             dashboard["id"]: _Record(
-                dashboard, dashboard, touch_names=_touch_names(dashboard)
+                dashboard, usable, touch_names=_touch_names(dashboard)
             ),
         }
         await self._async_save(records)
-        return deepcopy(dashboard)
+        return deepcopy(usable)
 
     async def _async_save(self, records: dict[str, _Record]) -> None:
         """Publish changes only after reading them back under the same write lock."""

@@ -11,7 +11,7 @@ import type {
   Dashboard,
   DashboardImport,
   DashboardPicture,
-  DashboardVersion,
+  DashboardVersions,
   DeliveryNews,
   DisplayChange,
   FreedContainer,
@@ -49,6 +49,8 @@ import type {
   WidgetConfig,
   WidgetCatalog,
   WidgetsNews,
+  TestPicture,
+  WantedTestPicture,
 } from "./types";
 
 /** The `opendisplay_studio/*` WebSocket commands, one function each. */
@@ -271,16 +273,14 @@ export const getDashboard = (
   });
 
 /** The earlier versions that are kept of a dashboard, newest first. */
-export const listVersions = async (
+export const listVersions = (
   hass: HomeAssistant,
   dashboardId: string
-): Promise<DashboardVersion[]> => {
-  const result = await hass.callWS<{ versions: DashboardVersion[] }>({
+): Promise<DashboardVersions> =>
+  hass.callWS<DashboardVersions>({
     type: "opendisplay_studio/list_versions",
     dashboard_id: dashboardId,
   });
-  return result.versions;
-};
 
 /** The address of a picture of an earlier version, drawn with the data of now. */
 export const previewVersion = async (
@@ -349,12 +349,13 @@ export const composePreview = (
 export const previewSending = (
   hass: HomeAssistant,
   dashboard: ProposalReview["dashboard"],
-  withoutWeb = false
+  { withoutWeb = false, checksContrast = false } = {}
 ): Promise<SendingPreview> =>
   hass.callWS<SendingPreview>({
     type: "opendisplay_studio/preview_sending",
     dashboard: structuredClone(dashboard),
     ...(withoutWeb ? { without_web: true } : {}),
+    ...(checksContrast ? { checks_contrast: true } : {}),
   });
 
 /** The OpenDisplay devices a dashboard can be made for, and those out of reach. */
@@ -371,6 +372,31 @@ export const sendOrientationCard = async (
     device_id: deviceId,
   });
 };
+
+const calibrationPicture = <Answer>(
+  hass: HomeAssistant,
+  wanted: WantedTestPicture,
+  send: boolean
+): Promise<Answer> =>
+  hass.callWS<Answer>({
+    type: "opendisplay_studio/calibration_picture",
+    ...wanted,
+    language: hass.language,
+    send,
+  });
+
+/** Draws a test picture as the display would get it, and sends nothing. */
+export const testPicture = (
+  hass: HomeAssistant,
+  wanted: WantedTestPicture
+): Promise<TestPicture> => calibrationPicture(hass, wanted, false);
+
+/** Sends that test picture to the display, or tells that a newer one took its place. */
+export const sendTestPicture = (
+  hass: HomeAssistant,
+  wanted: WantedTestPicture
+): Promise<Pick<SentDashboard, "isReplaced"> | null> =>
+  calibrationPicture(hass, wanted, true);
 
 /** Renders the dashboard as the device shows it and uploads it to the device. */
 export const sendToDevice = (

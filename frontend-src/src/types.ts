@@ -533,6 +533,8 @@ export interface Dashboard {
     refreshMode?: RefreshMode;
   };
   items: StudioItem[];
+  /** Unsaved changes of an AI assistant are in it. What is loaded never has this. */
+  assistantChanges?: true;
   createdAt: string;
   updatedAt: string;
 }
@@ -1092,9 +1094,17 @@ export interface SizeWarning extends AboutItem {
   partsDropped?: boolean;
 }
 
+/** A text or icon whose color is close to what is behind it, or the same. */
+export interface ContrastWarning extends AboutItem {
+  code: "low_contrast" | "text_invisible";
+  /** Set if it is something in an Inklet, whose other parts can be clear. */
+  isInklet?: true;
+}
+
 /** What the backend tells about a render; `render_warnings.py` lists the same codes. */
 export type RenderWarning =
   | SizeWarning
+  | ContrastWarning
   | (AboutItem & { code: "elements_dropped" })
   | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
   | (AboutItem & { code: "widget_not_installed"; widget: string })
@@ -1179,6 +1189,8 @@ export interface SendingPreview {
   imageUrl: string;
   /** The names of the widgets that ask for a source in the picture. */
   sourcePrompts: string[];
+  /** What is hard to see in the picture. It is empty if nobody asked for the check. */
+  contrastWarnings: ContrastWarning[];
 }
 
 /** A dashboard that uses a font. */
@@ -1245,6 +1257,14 @@ export interface DashboardVersion {
   status: string;
   /** Why it cannot be used any more, or an empty string. */
   error: string;
+  /** Whether it was saved with changes of an AI assistant. */
+  assistantChanges: boolean;
+}
+
+/** The earlier versions, newest first, and the same mark of the version in use. */
+export interface DashboardVersions {
+  versions: DashboardVersion[];
+  assistantChanges: boolean;
 }
 
 /** The installed widgets, and the dashboards that depend on them. */
@@ -1643,6 +1663,7 @@ export interface DisplaysNews {
 export type SendCause =
   | "person"
   | "orientation_card"
+  | "calibration_picture"
   | "automation"
   | "entity"
   | "content_time"
@@ -1734,6 +1755,21 @@ export interface SentPicture {
   digest: string;
   /** When it was sent first. The entry can have begun before that. */
   at: string;
+}
+
+export type TestPictureKind = "colors" | "shades" | "text" | "edges";
+
+export interface WantedTestPicture {
+  device_id: string;
+  picture: TestPictureKind;
+  /** Only the edges can be drawn beside what the frame hides. */
+  beside_frame: boolean;
+}
+
+/** A test picture as the display would get it. */
+export interface TestPicture extends Pick<SentPicture, "picture" | "rotation"> {
+  /** Why Studio cannot make the colors of this display. */
+  fullColor: "no_library" | FullColorReason | null;
 }
 
 /** The last sends to one display, the newest first, told at first and at each change. */

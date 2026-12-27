@@ -491,6 +491,33 @@ export const german: StringsOverride = {
       refused:
         "Diese Pixel passen nicht zum Display. Es wurde nichts geändert.",
     },
+    testPictures: {
+      title: "Testbilder",
+      name: "Testbild",
+      intro:
+        "Sieh dir an, was dieses Display zeigen kann. Gesendet wird erst, wenn du auf den Knopf drückst.",
+      kinds: {
+        colors: "Farben",
+        shades: "Graustufen",
+        text: "Text",
+        edges: "Ränder",
+      },
+      help: {
+        colors: "Jede Farbe dieses Displays, jeweils als ganze Fläche.",
+        shades: "Von Schwarz nach Weiß. So sehen Fotos hier aus.",
+        text: "Suche die kleinste Größe, die du von deinem üblichen Platz aus lesen kannst.",
+        edges:
+          "Suche an jeder Kante die kleinste Zahl, deren Linie du siehst. Trage sie unter „Vom Rahmen verdeckt“ ein.",
+      },
+      besideFrame: "Neben dem Rahmen",
+      besideFrameHelp:
+        "Du solltest die äußere Linie an allen vier Seiten sehen.",
+      picture: (kind: string): string => `Testbild: ${kind}`,
+      replaces:
+        "Es ersetzt das Bild auf dem Display bis zur nächsten Aktualisierung.",
+      send: (display: string): string => `An ${display} senden`,
+      sent: "Gesendet. Ein schlafendes Display kann einige Minuten brauchen.",
+    },
     quietHours: "Ruhezeit",
     quietFrom: "Von",
     quietTo: "Bis",
@@ -884,6 +911,7 @@ export const german: StringsOverride = {
       causes: {
         person: "jemand das wollte",
         orientation_card: "jemand wissen wollte, wo beim Display oben ist",
+        calibration_picture: "jemand ein Testbild sehen wollte",
         automation: "eine Automation das wollte",
         content_time: "etwas darin von der Zeit abhängt",
         longest_interval: "der längste Abstand um war",
@@ -1069,8 +1097,22 @@ export const german: StringsOverride = {
     },
   },
 
+  assistantSave: {
+    title: "Änderungen des KI-Assistenten speichern?",
+    shown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich, und ebenso diese Displays, wenn sie das Dashboard das nächste Mal zeigen:",
+    notShown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Kein Display zeigt das Dashboard von selbst.",
+    unknown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Studio konnte nicht feststellen, welche Displays das Dashboard von selbst zeigen.",
+    usual: "übliches Dashboard",
+    inList: "in der Liste",
+    rule: (name: string): string => `Regel „${name}“`,
+  },
+
   versions: {
     title: "Frühere Versionen",
+    assistantChanges: "Mit Änderungen eines KI-Assistenten.",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
     current: (time: string): string =>
       `Die aktuelle Version wurde am ${time} gespeichert.`,
@@ -2096,6 +2138,18 @@ export const german: StringsOverride = {
       height: (name: string, excess: number): string =>
         `${name}: Der Text braucht ${excess} px mehr Höhe`,
     },
+    lowContrast: (name: string): string =>
+      `${name}: auf diesem Display schwer zu lesen. Die Farbe ist der dahinter zu ähnlich.`,
+    lowContrastInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display schwer zu lesen. ` +
+      "Die Farbe ist der dahinter zu ähnlich.",
+    invisible: (name: string): string =>
+      `${name}: auf diesem Display kaum zu sehen. Die Farbe ist fast dieselbe wie dahinter.`,
+    invisibleInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display kaum zu sehen. ` +
+      "Die Farbe ist fast dieselbe wie dahinter.",
+    select: "Auswählen",
+    selectNamed: (name: string): string => `${name} auswählen`,
     withDroppedParts: (text: string): string =>
       `${text}. Einige Teile werden nicht gezeichnet.`,
     elementsDropped: (name: string): string =>

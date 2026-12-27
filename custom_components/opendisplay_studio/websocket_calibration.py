@@ -46,7 +46,7 @@ async def websocket_calibration_picture(
         async_draw_calibration_picture, hass, *wanted, beside_frame=msg["beside_frame"]
     )
     if msg["send"]:
-        await async_answer_sending(hass, connection, msg, "person", draw)
+        await async_answer_sending(hass, connection, msg, "calibration_picture", draw)
         return
 
     async def show() -> dict[str, Any]:

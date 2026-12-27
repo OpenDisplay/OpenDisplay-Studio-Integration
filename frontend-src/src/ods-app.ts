@@ -296,8 +296,10 @@ import { ProposalDesk } from "./proposal-desk";
 import { TemplateLibrary, type TemplateQuestion } from "./template-library";
 import "./ods-template-dialog";
 import { strings } from "./strings";
+import { selectWarnedButton } from "./select-warned";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
+import { type AssistantSave, assistantSave } from "./assistant-save";
 import {
   applyMoves,
   planAlign,
@@ -868,6 +870,12 @@ export class OdsApp extends LitElement {
   /** Why the open dashboard could not be saved, until the user chose what to do. */
   @state() private conflict?: SaveConflict;
   @state() private conflictError = "";
+  /** The question before changes of an AI assistant are saved, once the displays are read. */
+  @state() private assistantSave?: {
+    dashboard: Dashboard;
+    save: () => Promise<void>;
+    question?: AssistantSave;
+  };
   @state() private error = "";
   /** Kept apart from `error`, which composing the preview sets and clears by itself. */
   @state() private galleryFailure?: GalleryFailure;
@@ -1502,6 +1510,49 @@ export class OdsApp extends LitElement {
     // It can be changed and saved while its first preview is drawn.
     await this.composePreview();
   }
+  /** Changes of an AI assistant go into a Ready dashboard only after a question. */
+  private async askToSave(save = () => this.saveDashboard()): Promise<void> {
+    const { hass, current } = this;
+    if (!current?.assistantChanges || current.status !== "ready") {
+      await save();
+      return;
+    }
+    if (!hass || this.assistantSave?.dashboard === current) return;
+    const asked = { dashboard: current, save };
+    this.assistantSave = asked;
+    const question = await assistantSave(hass, current.id);
+    if (this.assistantSave === asked) {
+      this.assistantSave = { ...asked, question };
+    }
+  }
+
+  private closeAssistantSave(): void {
+    this.assistantSave = undefined;
+  }
+
+  /** The answer counts only for the dashboard as it was when the user was asked. */
+  private acceptAssistantSave(): void {
+    const { assistantSave: asked } = this;
+    this.closeAssistantSave();
+    if (asked?.dashboard === this.current) void asked?.save();
+  }
+
+  private renderAssistantSave(): TemplateResult | typeof nothing {
+    const { dashboard, question } = this.assistantSave ?? {};
+    if (!question || dashboard !== this.current) return nothing;
+    return html`
+      <ods-confirm-dialog
+        eyebrow=${this.current?.name ?? ""}
+        heading=${strings.assistantSave.title}
+        body=${question.body}
+        .names=${question.names}
+        confirmLabel=${strings.common.save}
+        @confirm-accept=${this.acceptAssistantSave}
+        @confirm-cancel=${this.closeAssistantSave}
+      ></ods-confirm-dialog>
+    `;
+  }
+
   private async saveDashboard(): Promise<void> {
     if (!this.current) return;
     if (this.saving) {
@@ -1513,7 +1564,7 @@ export class OdsApp extends LitElement {
     await this.storeChanges(this.current.updatedAt);
     // Only what was changed after the first save is left to save.
     if (this.saveAgain && this.dirty && !this.conflict) {
-      await this.saveDashboard();
+      await this.askToSave();
     }
   }
 
@@ -1619,7 +1670,8 @@ export class OdsApp extends LitElement {
     }
     if (conflict.kind === "deleted") return;
     if (choice === "overwrite") {
-      void this.storeChanges(conflict.dashboard.updatedAt, true);
+      const { updatedAt } = conflict.dashboard;
+      void this.askToSave(() => this.storeChanges(updatedAt, true));
     } else if (conflict.kind === "newer") {
       this.openNewer(conflict.dashboard);
     }
@@ -1746,10 +1798,13 @@ export class OdsApp extends LitElement {
     }
   }
 
-  private async createImported(design: DashboardDesign): Promise<void> {
-    await this.createAndEdit(
-      dashboardFromFile(design, this.dashboards, this.language)
-    );
+  private async createImported(
+    design: DashboardDesign,
+    ofAssistant = false
+  ): Promise<void> {
+    const dashboard = dashboardFromFile(design, this.dashboards, this.language);
+    if (ofAssistant) dashboard.assistantChanges = true;
+    await this.createAndEdit(dashboard);
   }
 
   private async createAndEdit(dashboard: Dashboard): Promise<void> {
@@ -2711,6 +2766,12 @@ export class OdsApp extends LitElement {
     this.triedDashboard = undefined;
   }
 
+  /** What is hard to see on the tried display is changed in the editor. */
+  private selectTried(event: OdsEvent<"warned-select">): void {
+    this.closeDisplayTrial();
+    this.onWarnedSelect(event);
+  }
+
   /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
   private async pictureOf(
     hass: HomeAssistant,
@@ -2797,6 +2858,7 @@ export class OdsApp extends LitElement {
         .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
+        @warned-select=${this.selectTried}
       ></ods-display-trial>
     `;
   }
@@ -2959,7 +3021,7 @@ export class OdsApp extends LitElement {
       this.renameRequestId = itemId;
       if (this.studioWidth.isNarrow) this.showPanel("elements");
     },
-    save: () => void this.saveDashboard(),
+    save: () => void this.askToSave(),
     toggleCode: () => this.changeTab(this.view === "code" ? "design" : "code"),
     tryDisplay: () => void this.openDisplayTrial(),
     zoom: (how) => this.zoom(how),
@@ -4082,9 +4144,11 @@ export class OdsApp extends LitElement {
         }
         if (!(await this.proposals.isConfirmed())) return false;
         if (asDraft) {
-          await this.createImported(design);
+          await this.createImported(design, true);
         } else {
-          this.changeDocument((next) => applyDesign(next, design, next.name));
+          this.changeDocument((next) => {
+            applyDesign(next, design, next.name).assistantChanges = true;
+          });
         }
         // It is taken by now. If this fails, it only stays in the list.
         await this.proposals.discard().catch(() => undefined);
@@ -5193,6 +5257,26 @@ export class OdsApp extends LitElement {
     const without = this.selection.filter((id) => id !== itemId);
     const toggledOff = without.length !== this.selection.length;
     this.setSelection(toggledOff ? without : [...this.selection, itemId]);
+  }
+
+  private onWarnedSelect(event: OdsEvent<"warned-select">): void {
+    this.selectWarned(event.detail.itemId);
+  }
+
+  /** A warning stays until the next picture, so its element can be gone. */
+  private readonly selectWarned = (itemId: string): void => {
+    const item = this.current && findItem(this.current.items, itemId);
+    if (!item) return;
+    if (item.kind === "widget" && item.region) this.selectRegion(item.region);
+    else this.selectItem(itemId);
+    void this.focusSelected();
+  };
+
+  /** The button that selected it is gone by now, or belongs to another warning. */
+  private async focusSelected(): Promise<void> {
+    await this.updateComplete;
+    if (this.inspector?.showsProperties) this.inspector.focusPart("properties");
+    else await this.focusPage();
   }
 
   private onSelectionChange(event: OdsEvent<"selection-change">): void {
@@ -6523,6 +6607,7 @@ export class OdsApp extends LitElement {
         @inspector-collapse=${this.onInspectorCollapse}
         @inspector-resize=${this.onInspectorResize}
         @layers-reorder=${this.onLayersReorder}
+        @warned-select=${this.onWarnedSelect}
         @item-number-change=${this.onItemNumberChange}
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
@@ -6903,6 +6988,7 @@ export class OdsApp extends LitElement {
     if (!first || this.hintPlace?.isOverSheet) {
       return nothing;
     }
+    // The button is not the action of the alert, because it would take the place of the X.
     return html`
       <div class="hint narrow-warning">
         <ha-alert
@@ -6915,6 +7001,13 @@ export class OdsApp extends LitElement {
               warnings.length === 1
                 ? warningText(first)
                 : strings.warnings.several(warnings.length)
+            }
+          </div>
+          <div>
+            ${
+              warnings.length === 1
+                ? selectWarnedButton(first, this.selectWarned, this.selection)
+                : nothing
             }
           </div>
         </ha-alert>
@@ -7012,7 +7105,7 @@ export class OdsApp extends LitElement {
           @dashboard-settings-open=${this.openDashboardSettings}
           @view-change=${this.onViewChange}
           @toggle-ready=${this.toggleReady}
-          @dashboard-save=${this.saveDashboard}
+          @dashboard-save=${() => void this.askToSave()}
           @send-to-device=${this.sendToDevice}
           @send-menu-open=${this.checkDisplay}
           @send-menu-gone=${this.focusPage}
@@ -7036,7 +7129,7 @@ export class OdsApp extends LitElement {
   protected render(): TemplateResult {
     return html`
       ${this.renderView()} ${this.renderConflictDialog()}
-      ${this.renderProposalDialog()}
+      ${this.renderProposalDialog()} ${this.renderAssistantSave()}
     `;
   }
 

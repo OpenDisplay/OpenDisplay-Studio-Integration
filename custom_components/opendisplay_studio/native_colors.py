@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import sys
 from functools import lru_cache
-from itertools import chain
+from itertools import chain, combinations
 from types import ModuleType
 from typing import Final, NamedTuple
 
@@ -29,6 +29,8 @@ _NEEDED_NAMES: Final = ("DitherOptions", "Palette", "dither_image")
 _WITHOUT_DOTS: Final = "none"
 # The darkest gray that is nearer to white than to black for the library.
 _WHITE_FROM: Final = 100
+# How far four times a channel is at most from its exact value: a half was rounded.
+_ROUNDED: Final = 2
 # As OpenDisplay does it for a dashboard that does not say.
 DEFAULT_METHOD: Final = "burkes"
 
@@ -47,6 +49,12 @@ class NativeColors(NamedTuple):
     def makes_dots(self) -> bool:
         """Return whether a photo looks different from everything else."""
         return self.method != _WITHOUT_DOTS
+
+    def needs_photo_mask(self, dots: dict[Rgb, Dots]) -> bool:
+        """Even with "none", a photo keeps its pixels beside a matching shade."""
+        return self.makes_dots or any(
+            _tile(color, fill) for color, fill in dots.items()
+        )
 
 
 class Dots(NamedTuple):
@@ -104,18 +112,59 @@ def in_native_colors(  # noqa: PLR0913
     dithered = _dithered_part(picture, photos, solid)
     native = _in_two_ways(library, picture, colors, dithered, solid)
     for color, imitated in (dots or {}).items():
-        where = _where(picture, color)
+        where = pixels_of(picture, color)
         if dithered is not None and photos is not None:
-            own = ImageChops.darker(dithered, _where(photos, color))
+            own = ImageChops.darker(dithered, pixels_of(photos, color))
             where = ImageChops.subtract(where, own)
         if plain_photos is not None:
-            own = ImageChops.darker(_covered(plain_photos), _where(plain_photos, color))
+            covered = _covered(plain_photos)
+            own = ImageChops.darker(covered, pixels_of(plain_photos, color))
             where = ImageChops.subtract(where, own)
         if where.getbbox() is None:
             continue
-        sheet = _sheet(library, picture.size, imitated, colors.method)
+        tile = _tile(color, imitated)
+        sheet = (
+            _repeated(tile, picture.size)
+            if tile
+            else _sheet(library, picture.size, imitated, colors.method)
+        )
         native.paste(sheet, mask=where)
     return native
+
+
+def _tile(color: Rgb, dots: Dots) -> tuple[Rgb, ...] | None:
+    """
+    Return the 2 x 2 pixels, row by row, of a shade between two colors of the display.
+
+    That is a color exactly a quarter, a half or three quarters between them, rounded up
+    or down. For any other it is None. The first two that fit count, so dark yellow is
+    of black and yellow and not of red and green.
+    """
+    # A gray that stands for another color is no shade that somebody chose.
+    if dots.color != color:
+        return None
+    for one, other in combinations(palette_inks(dots.palette).values(), 2):
+        for tile in (
+            (one, other, other, other),
+            (one, other, other, one),
+            (one, one, other, one),
+        ):
+            sums = map(sum, zip(*tile, strict=True))
+            pairs = zip(dots.color, sums, strict=True)
+            if all(abs(4 * channel - total) <= _ROUNDED for channel, total in pairs):
+                return tile
+    return None
+
+
+def _repeated(tile: tuple[Rgb, ...], size: tuple[int, int]) -> Image.Image:
+    """Return a whole display of a tile, which then stays where it is like a sheet."""
+    width, height = size
+    rows = [
+        (bytes(chain(*pixels)) * (width // 2 + 1))[: 3 * width]
+        for pixels in (tile[:2], tile[2:])
+    ]
+    pixels = b"".join(rows) * (height // 2 + 1)
+    return Image.frombytes("RGB", size, pixels[: 3 * width * height])
 
 
 # Each takes up to a sixth of a second and 6 MB, and the editor draws after each change.
@@ -131,7 +180,7 @@ def _sheet(
     return _in_inks(library, Image.new("RGB", size, dots.color), dots.palette, method)
 
 
-def _where(picture: Image.Image, color: Rgb) -> Image.Image:
+def pixels_of(picture: Image.Image, color: Rgb) -> Image.Image:
     """Return a mask of the pixels that have exactly this color."""
     return _where_same(picture, Image.new("RGB", picture.size, color))
 
