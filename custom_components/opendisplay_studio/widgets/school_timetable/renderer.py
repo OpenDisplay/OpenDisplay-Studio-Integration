@@ -253,6 +253,9 @@ def _lesson_cell(
     if any(lesson.start <= context.now < lesson.end for lesson in found):
         highlight = context.options["highlightColor"]
         cell["background"] = highlight
+        if highlight == "accent" and context.display.palette == "bw":
+            # The display shows it in black.
+            highlight = "black"
         ink = look.paper if highlight == look.ink else look.ink
     room = width - 2 * CELL_PADDING - CELL_MARGIN
     title = _clip(_cell_title(found), room, text_size, lines)

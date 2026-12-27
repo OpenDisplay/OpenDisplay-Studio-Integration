@@ -145,6 +145,8 @@ def _cell(
     name_size, due_size = sizes
     soon = bin_ is not None and bin_.due_soon(context.options["highlightDays"])
     ink = look.paper if soon else look.ink
+    if soon and bin_ and bin_.color == "yellow":
+        ink = "black"
     cell: dict[str, Any] = {
         "type": "column",
         "justify": "center",
