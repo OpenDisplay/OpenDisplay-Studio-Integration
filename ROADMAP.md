@@ -1062,8 +1062,8 @@ fixture.
     `scripts.widget_docs`; a package of the user's brings its own), its description,
     size and origin, the packages that did not load, and the reload button. Adding and removing a
     package came with 20.1.
-  - *(done)* **Overview:** dashboards, elements, widgets and fonts, and which widgets the
-    dashboards use.
+  - *(done)* **Overview:** dashboards, elements, widgets and fonts, which widgets the dashboards
+    use, and whether AI assistants may use Studio, with a link to the page where that is changed.
   - *(open)* Turning widgets on and off, adding a widget to a dashboard straight from the list
     and more statistics.
 
@@ -2933,8 +2933,9 @@ works without it.
     Studio.
   - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
-    dashboards there are. It cannot read what is on a dashboard yet: that comes with the hiding of
-    entities that are not shared with assistants.
+    dashboards there are. The overview of Studio's settings says whether it is on, with a link to
+    the page of the integration. An assistant cannot read what is on a dashboard yet: that comes
+    with the hiding of entities that are not shared with assistants.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

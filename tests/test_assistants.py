@@ -25,9 +25,13 @@ from .test_devices import ColorScheme, add_device
 from .test_send_dashboard import design
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 TOOLS_MODULE = "custom_components.opendisplay_studio.assistant_api"
 ONLY_ADMINISTRATORS = (
@@ -100,17 +104,22 @@ async def assistant(
 
 
 async def test_the_switch_works_without_a_reload_and_is_off_at_first(
-    assistant: Assistant,
+    assistant: Assistant, call: Call
 ) -> None:
+    async def seen() -> tuple[bool, bool]:
+        """Return what the assistants get, and what the settings of Studio say."""
+        answer = await call("assistant_access")
+        return assistant.is_offered, answer["result"]["isOn"]
+
     assert TOOLS_MODULE not in sys.modules
     unloads: list[bool] = []
     assistant.entry.async_on_unload(lambda: unloads.append(True))
-    offered = [assistant.is_offered]
+    states = [await seen()]
     for on in (True, False, True):
         await assistant.turn(on=on)
-        offered.append(assistant.is_offered)
+        states.append(await seen())
 
-    assert offered == [False, True, False, True]
+    assert states == [(on, on) for on in (False, True, False, True)]
     assert unloads == []
 
 

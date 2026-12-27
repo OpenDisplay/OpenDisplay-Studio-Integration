@@ -4934,15 +4934,15 @@ export class OdsApp extends LitElement {
   private onCatalogDrag(event: OdsEvent<"catalog-drag">): void {
     const { detail } = event;
     this.draggingCatalog = detail.active;
-    this.canvas?.showDropPlace(
+    this.canvas?.followNew(
       detail.active
-        ? this.layoutPlaceAt(detail.value, detail.clientX, detail.clientY)
+        ? () => this.newPlaceAt(detail.value, detail.clientX, detail.clientY)
         : undefined
     );
   }
 
-  /** The place in a layout that an element of the library gets when it is let go there. */
-  private layoutPlaceAt(
+  /** The place that an element of the library gets when it is let go there, as in `landing`. */
+  private newPlaceAt(
     value: string,
     clientX: number,
     clientY: number
@@ -4950,11 +4950,10 @@ export class OdsApp extends LitElement {
     const { current } = this;
     const point = this.canvas?.displayPointAt(clientX, clientY);
     if (!current || !point || this.isBasic) return undefined;
-    const place = this.catalogPlace(
+    return this.catalogPlace(
       value,
       this.catalogPoint(current, point, this.snapEnabled)
     );
-    return place?.kind === "layout" ? place : undefined;
   }
 
   private onCatalogDrop(event: OdsEvent<"catalog-drop">): void {

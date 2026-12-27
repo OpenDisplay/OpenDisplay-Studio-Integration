@@ -55,6 +55,16 @@ export const bootstrap = (hass: HomeAssistant): Promise<BootstrapResponse> =>
     language: hass.language,
   });
 
+/** Whether the user lets AI assistants of Home Assistant use Studio. */
+export const loadAssistantsOn = async (
+  hass: HomeAssistant
+): Promise<boolean> => {
+  const access = await hass.callWS<{ isOn: boolean }>({
+    type: "opendisplay_studio/assistant_access",
+  });
+  return access.isOn;
+};
+
 /** Where the cells and regions of a layout are on a display, laid out by the backend. */
 export const layoutFrames = (
   hass: HomeAssistant,

@@ -269,8 +269,17 @@ test.describe("containers", () => {
   }) => {
     const source = await centerOf(libraryItem(page, "Circle"));
     const target = await displayPoint(page, 1000, 300);
+    const beside = await displayPoint(page, 400, 300);
 
-    await dragBetween(page, source, target);
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 10 });
+    await expect(item(page, "panel")).toHaveClass(/drop-target/);
+    await page.mouse.move(beside.x, beside.y);
+    await expect(page.locator(".drop-target")).toHaveCount(0);
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.up();
+    await expect(page.locator(".drop-target")).toHaveCount(0);
 
     const panel = find(await saved(page), "panel");
     expect(panel?.children).toHaveLength(3);
