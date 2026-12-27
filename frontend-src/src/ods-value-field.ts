@@ -12,6 +12,7 @@ import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
 import "./ods-property-field";
+import "./ods-slider-field";
 import { ANCHOR_POSITIONS, isAnchorPosition } from "./ods-anchor-picker";
 import "./ods-color-picker";
 import "./ods-icon-field";
@@ -300,6 +301,16 @@ export class OdsValueField extends LitElement {
         .disabled=${this.disabled}
         @field-change=${this.onNumberChange}
       ></ods-property-field>
+    `;
+  }
+
+  private renderSlider(): TemplateResult {
+    return html`
+      <ods-slider-field
+        .field=${this.field}
+        .value=${Number(this.value ?? 0)}
+        .disabled=${this.disabled}
+      ></ods-slider-field>
     `;
   }
 
@@ -609,6 +620,7 @@ export class OdsValueField extends LitElement {
       this.field.shape === "font" ||
       this.field.shape === "image" ||
       this.field.shape === "number" ||
+      this.field.shape === "slider" ||
       this.field.shape === "coordinate" ||
       this.field.shape === "boolean" ||
       this.field.shape === "object" ||
@@ -621,6 +633,8 @@ export class OdsValueField extends LitElement {
       case "number":
       case "coordinate":
         return this.renderNumber();
+      case "slider":
+        return this.renderSlider();
       case "boolean":
         return this.renderBoolean();
       case "enum":

@@ -7,7 +7,7 @@ import { fingersOn, moveFingers } from "./touch-helpers";
 import { findItem } from "../src/tree";
 import type { DlimgPrimitive, PrimitiveItem, StudioItem } from "../src/types";
 
-/** Choosing which part of a photo stays. The photo has 1200 × 800 pixels. */
+/** Choosing which part of a photo stays, and its look. The photo has 1200 × 800 pixels. */
 
 const image = (
   id: string,
@@ -350,4 +350,54 @@ test("a tiny part at the edge is shown and moved from anywhere on the photo", as
   await page.keyboard.press("ArrowUp");
   const moved = await boxOf(page.locator("ods-photo-part .part"));
   expect(moved.width).toBeCloseTo(inside.width, 1);
+});
+
+test("the look of a photo follows a slider, one undo step for a drag", async ({
+  page,
+}) => {
+  const dashboard = board("Photos", [
+    image("one", { resize_method: "stretch", brightness: 60 }),
+  ]);
+  const openOn = async (palette: string) => {
+    await openWithDashboards(page, [
+      { ...dashboard, display: { ...dashboard.display, palette } },
+    ] as unknown as Array<ReturnType<typeof storedDashboard>>);
+    await page.locator(".dashboard-card").first().click();
+    await outline(page, "one").click();
+  };
+  const slider = (name: string) => page.getByRole("slider", { name });
+  const strength = slider("Color strength");
+  const shown = page.locator("ods-slider-field output").last();
+  const stored = async () => {
+    const item = findItem(await items(page), "one");
+    return item?.kind === "primitive" ? item.primitive : undefined;
+  };
+
+  await openOn("bwr");
+  await expect(slider("Contrast")).toHaveValue("0");
+
+  await strength.scrollIntoViewIfNeeded();
+  const start = middleOf(await boxOf(strength));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y, { steps: 3 });
+  await expect(shown).toHaveText(/^\+[1-9]/);
+  await expect(button(page, "Undo")).toBeDisabled();
+  await page.mouse.move(start.x + 400, start.y, { steps: 3 });
+  await page.mouse.up();
+  await expect(shown).toHaveText("+100");
+  expect(await stored()).toMatchObject({ color_strength: 100, brightness: 60 });
+
+  await button(page, "Undo").click();
+  await expect(shown).toHaveText("0");
+  await expect(button(page, "Undo")).toBeDisabled();
+
+  await button(page, "Set Brightness back to 0").click();
+  await expect(slider("Brightness")).toHaveValue("0");
+  await expect(slider("Brightness")).toBeFocused();
+  expect(await stored()).not.toHaveProperty("brightness");
+
+  await openOn("grayscale4");
+  await expect(slider("Brightness")).toHaveValue("60");
+  await expect(strength).toHaveCount(0);
 });

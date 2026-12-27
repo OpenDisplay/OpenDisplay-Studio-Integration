@@ -83,6 +83,33 @@ fields:
     default: 0
     unit: "°"
     section: appearance
+  # Done by Studio (images.py), in this order, once the picture has the size of its frame.
+  - key: brightness
+    label: Brightness
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    section: appearance
+  - key: contrast
+    label: Contrast
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    section: appearance
+  - key: color_strength
+    label: Color strength
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    # Not shown for a display that has only black, white and grays.
+    needsColors: true
+    section: appearance
   - key: rotation
     label: Rotation
     shape: number

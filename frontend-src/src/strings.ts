@@ -1541,6 +1541,7 @@ export const strings = {
     advanced: "Advanced",
     reset: "reset",
     resetTitle: (section: string): string => `Reset ${section} to the defaults`,
+    resetSlider: (field: string): string => `Set ${field} back to 0`,
     changed: "Changed from the default",
     alignInParent: "Align in Parent",
     expand: "Expand inspector",

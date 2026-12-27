@@ -26,7 +26,7 @@ from aiohttp import ClientError, ClientResponseError, InvalidURL
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.hass_dict import HassKey
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, ImageEnhance, ImageStat
 
 from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
@@ -89,6 +89,8 @@ PREVIEWING: HassKey[asyncio.Lock] = HassKey(f"{DOMAIN}.previewing")
 # How much of what is cut off goes on the left and at the top, in percent.
 type Focus = tuple[float, float]
 MIDDLE: Final[Focus] = (50, 50)
+# How much brighter, richer in contrast and more colorful, from -100 to 100.
+type Adjustments = tuple[float, float, float]
 
 
 def is_web_address(url: str) -> bool:
@@ -164,9 +166,12 @@ async def async_load_images(
             continue
         plain = DEFAULT_PRIMITIVES.without_studio_fields(element)
         upright = _upright(plain, source.turn)
-        if element.get("resize_method") in FILLING_METHODS:
-            fill = partial(_filling_if_possible, upright, source, _focus(element))
-            loaded.append(await _async_decode(hass, fill))
+        adjustments = _adjustments(element)
+        if adjustments or element.get("resize_method") in FILLING_METHODS:
+            finish = partial(
+                _finished_if_possible, upright, source, _focus(element), adjustments
+            )
+            loaded.append(await _async_decode(hass, finish))
         else:
             loaded.append({**upright, "url": source.for_renderer})
     return loaded
@@ -384,17 +389,37 @@ def _focus(element: dict[str, Any]) -> Focus | None:
     return None if focus == MIDDLE else focus
 
 
-def _filling_if_possible(
-    element: dict[str, Any], source: _Source, focus: Focus | None
+def _adjustments(element: dict[str, Any]) -> Adjustments | None:
+    """Return how the user changed the look of a picture, or None if not at all."""
+    brightness, contrast, color_strength = (
+        element.get(key) or 0 for key in ("brightness", "contrast", "color_strength")
+    )
+    if not (brightness or contrast or color_strength):
+        return None
+    return brightness, contrast, color_strength
+
+
+def _finished_if_possible(
+    element: dict[str, Any],
+    source: _Source,
+    focus: Focus | None,
+    adjustments: Adjustments | None,
 ) -> dict[str, Any]:
     """
-    Return the element with a picture that fills its frame, if one can be made.
+    Return the element with its picture cut and adjusted, if such a one can be made.
 
     An Inklet can ask for an endless size or turn. The renderer refuses such an element,
     and only there is it known which item has to be left out.
     """
     try:
-        return _filling(element, source, focus)
+        if adjustments is None:
+            return _filling(element, source, focus)
+        # In the size of the frame, so that a large photo does not take long.
+        if element["resize_method"] in FILLING_METHODS:
+            framed = _filling(element, source, focus or MIDDLE)
+        else:
+            framed = _in_frame(element, source)
+        return {**framed, "url": _adjusted(framed["url"], adjustments)}
     except Exception:  # noqa: BLE001 - the renderer reports what is wrong
         return {**element, "url": source.for_renderer}
 
@@ -433,6 +458,58 @@ def _filling(
     else:
         cut = _scaled_cut(turned, (width, height), MIDDLE)
     return {**element, "url": cut, "rotate": 0}
+
+
+def _in_frame(element: dict[str, Any], source: _Source) -> dict[str, Any]:
+    """Return the element with its whole picture, scaled as the renderer does it."""
+    frame = (int(element["xsize"]), int(element["ysize"]))
+    turn = element.get("rotate", 0)
+    picture: Image.Image = Image.open(BytesIO(source.content))
+    # Before it is scaled, or Pillow decodes a JPEG in another size than the renderer.
+    picture.load()
+    if turn:
+        picture = picture.rotate(-turn, expand=True)
+    if element["resize_method"] == "contain":
+        picture = _between_bars(picture, frame)
+    elif picture.size != frame:
+        picture = picture.resize(frame)
+    return {**element, "url": picture, "rotate": 0, "resize_method": "stretch"}
+
+
+def _between_bars(picture: Image.Image, frame: tuple[int, int]) -> Image.Image:
+    """Return a whole picture in the middle of its frame, with nothing beside it."""
+    picture.thumbnail(frame, Image.Resampling.LANCZOS)
+    framed = Image.new("RGBA", frame, (255, 255, 255, 0))
+    left = ceil((frame[0] - picture.width) / 2)
+    top = ceil((frame[1] - picture.height) / 2)
+    framed.paste(picture, (left, top))
+    return framed
+
+
+def _adjusted(picture: Image.Image, adjustments: Adjustments) -> Image.Image:
+    """Return a picture with another look. What is transparent in it stays so."""
+    brightness, contrast, color_strength = (1 + value / 100 for value in adjustments)
+    whole = picture.convert("RGBA")
+    transparency = whole.getchannel("A")
+    colors = ImageEnhance.Brightness(whole.convert("RGB")).enhance(brightness)
+    colors = _with_contrast(colors, transparency, contrast)
+    colors = ImageEnhance.Color(colors).enhance(color_strength)
+    colors.putalpha(transparency)
+    return colors
+
+
+def _with_contrast(
+    colors: Image.Image, transparency: Image.Image, factor: float
+) -> Image.Image:
+    """
+    Do what `ImageEnhance.Contrast` does, but without what is transparent.
+
+    Pillow takes the average of all pixels, also of those that nobody sees, such as the
+    bars beside a photo.
+    """
+    average = int(ImageStat.Stat(colors.convert("L"), transparency).mean[0] + 0.5)
+    gray = Image.new("RGB", colors.size, (average, average, average))
+    return Image.blend(gray, colors, factor)
 
 
 def _scaled_cut(

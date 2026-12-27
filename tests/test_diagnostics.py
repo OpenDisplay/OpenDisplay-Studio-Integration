@@ -89,6 +89,7 @@ PRIVATE_VALUES: dict[str, Callable[[], Any] | None] = {
     "image": lambda: f"https://{MARKER}.example/{next(_numbers)}.png?key={MARKER}",
     "entity": lambda: f"sensor.{MARKER}_{next(_numbers)}",
     "number": None,
+    "slider": None,
     "coordinate": None,
     "boolean": None,
     "enum": None,
@@ -142,7 +143,7 @@ def private_primitive(primitive_type: str) -> dict[str, Any]:
         "primitive": {"type": primitive_type, **private_fields(definition["fields"])},
         "expressions": {
             key: f"{{{{ states('sensor.{MARKER}_{next(_numbers)}') }}}}"
-            for key in ("visible", *(field["key"] for field in definition["fields"]))
+            for key in ("visible", *DEFAULT_PRIMITIVES.template_keys(primitive_type))
         },
     }
 

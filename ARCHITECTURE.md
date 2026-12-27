@@ -93,7 +93,10 @@ that `images.py` reads, and nothing else is stored.
 `dlimg.yml` marks them: they are stored only when set, `PrimitiveRegistry.without_studio_fields`
 takes them out of the Code view and, in `images.py`, of images before the renderer gets them, and `visible: false` keeps them out
 of the inspector. `images.py` cuts such a picture itself, right after loading. Without them nothing
-changes for the renderer. `image_preview` (`websocket_images.py`, administrators only) gives the
+changes for the renderer. `brightness`, `contrast` and `color_strength` are such fields too, but with
+controls of their own: the shape `slider` is a whole number around 0 that is not stored at 0 and has no
+template, and `needsColors: true` hides a field for a display without colors. `images.py` scales a
+picture with one of them to its frame as the renderer would, and then changes it. `image_preview` (`websocket_images.py`, administrators only) gives the
 panel the whole picture, upright and at most 640 px, through the same loader and its limits, one at
 a time. The browser never loads the address itself, because it can be a camera or need a password.
 So no answer and no log repeats an address: a warning names it without password and query, a message

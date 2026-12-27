@@ -305,7 +305,7 @@ describe("a corner with a template across from it", () => {
     const item = primitiveItem("line", "l", line);
     item.expressions = { x_start: "{{ 1 }}" };
     const dashboard = dashboardWith([item]);
-    resetPrimitiveFields(dashboard, "l", { x_start: 800 });
+    resetPrimitiveFields(dashboard, "l", { x_start: 800 }, definitions);
     expect(valuesOf(dashboard, "l")).toMatchObject({
       x_start: 799,
       x_end: 800,

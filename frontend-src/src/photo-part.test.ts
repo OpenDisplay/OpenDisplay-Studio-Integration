@@ -39,7 +39,9 @@ const imageWith = (values: Record<string, unknown>) =>
 
 const chosenIn = ({ items: [item] }: ReturnType<typeof dashboardWith>) =>
   item.kind === "primitive"
-    ? Object.entries(item.primitive).filter(([key]) => key.startsWith("focus_"))
+    ? Object.entries(item.primitive).filter(
+        ([key]) => key.startsWith("focus_") || key === "brightness"
+      )
     : [];
 
 describe("the part of a photo in the dialog", () => {
@@ -141,22 +143,31 @@ describe("the stored part of a photo", () => {
     expect(chosenIn(dashboard)).toEqual([]);
   });
 
-  it("goes with another photo, and stays with any other change", () => {
+  it("goes with another photo like its look, and stays with any other change", () => {
     const dashboard = imageWith({ url: "/local/a.png", focus_x: 20 });
     const set = (key: string, value: unknown) =>
       setPrimitiveField(dashboard, "i", key, value, definitions);
 
     set("resize_method", "crop");
     set("url", "/local/a.png");
+    set("brightness", 40);
+    expect(chosenIn(dashboard)).toEqual([
+      ["focus_x", 20],
+      ["brightness", 40],
+    ]);
+    set("brightness", null);
     expect(chosenIn(dashboard)).toEqual([["focus_x", 20]]);
+    set("brightness", -40);
     set("url", "/local/b.png");
     expect(chosenIn(dashboard)).toEqual([]);
   });
 
   it("leaves nothing behind after a reset", () => {
-    const dashboard = imageWith({ focus_x: 20, focus_y: 30 });
+    const values = { focus_x: 20, focus_y: 30, brightness: 40 };
+    const dashboard = imageWith(values);
+    const unset = { focus_x: null, focus_y: null, brightness: null };
 
-    resetPrimitiveFields(dashboard, "i", { focus_x: null, focus_y: null });
+    resetPrimitiveFields(dashboard, "i", unset, definitions);
 
     expect(chosenIn(dashboard)).toEqual([]);
   });

@@ -44,6 +44,10 @@ export const PALETTE_SWATCHES: Record<PaletteId, PaletteColor[]> =
     PaletteColor[]
   >;
 
+/** Whether a display has more than black, white and grays. */
+export const hasColors = (palette: PaletteId): boolean =>
+  data[palette].colors.some(({ hex }) => !/^#(..)\1\1$/.test(hex));
+
 /** The OpenDisplay color schemes a palette is used for. */
 export const paletteSchemes = (palette: PaletteId): string[] =>
   data[palette].schemes;

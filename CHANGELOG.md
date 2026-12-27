@@ -31,6 +31,9 @@
   below a photo that is set to cover or crop. You see the whole photo and drag on it to move
   the bright part, or use the arrow keys. The choice stays when you change the size of the element. Another photo
   begins in the middle again.
+- Make a photo look better on your display. An Image element has the sliders Brightness, Contrast and
+  Color strength in its properties, from -100 to 100. The arrow beside a slider goes back to 0, and
+  another photo starts at 0 again. A display without colors has no slider for the color strength.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.

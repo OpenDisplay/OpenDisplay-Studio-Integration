@@ -1509,6 +1509,7 @@ export const german: StringsOverride = {
     boundingBox: "Begrenzungsrahmen",
     advanced: "Erweitert",
     reset: "zurücksetzen",
+    resetSlider: (field: string): string => `${field} auf 0 zurücksetzen`,
     resetTitle: (section: string): string =>
       `${section} auf Standard zurücksetzen`,
     changed: "Vom Standard abweichend",

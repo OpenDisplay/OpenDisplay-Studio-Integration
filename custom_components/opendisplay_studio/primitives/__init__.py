@@ -40,6 +40,9 @@ COMMON: Final = "common"
 SHAPES: Final = frozenset(
     {
         "number",
+        # A whole number around 0, which changes nothing and is not stored. The user
+        # moves it by eye, so it has no template.
+        "slider",
         "coordinate",
         "boolean",
         "enum",
@@ -111,7 +114,7 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _malformed(f"{where}: needs required, a default, nullable or optional")
     if shape == "coordinate" and field.get("axis") not in {"x", "y"}:
         _malformed(f"{where}: a coordinate needs axis x or y")
-    if shape == "number":
+    if shape in {"number", "slider"}:
         _check_number_limits(field, where)
     if shape in {"enum", "flags"} and not (
         isinstance(field.get("options"), list) and field["options"]
@@ -249,6 +252,10 @@ class PrimitiveRegistry:
     def field_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of the fields a type defines; none for an unknown type."""
         return self._keys(primitive_type, lambda _field: True)
+
+    def template_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of the fields of a type that a template can give."""
+        return self._keys(primitive_type, lambda field: field["shape"] != "slider")
 
     def keys_of_shape(self, primitive_type: str, shape: str) -> frozenset[str]:
         """Return the keys of a type's fields of one shape; none for an unknown type."""
@@ -476,6 +483,16 @@ def _check_number(
     return integer(value, name, minimum, maximum)
 
 
+def _check_slider(
+    field: dict[str, Any],
+    value: object,
+    name: str,
+    display: tuple[int, int],
+    relative: bool,  # noqa: FBT001
+) -> float | None:
+    return _check_number(field, value, name, display, relative) or None
+
+
 def _check_coordinate(
     field: dict[str, Any],
     value: object,
@@ -514,6 +531,7 @@ def _check_color(
 
 _CHECKS: dict[str, Check] = {
     "number": _check_number,
+    "slider": _check_slider,
     "coordinate": _check_coordinate,
     "boolean": lambda _f, value, name, _d, _r: boolean(value, name),
     "enum": _check_enum,

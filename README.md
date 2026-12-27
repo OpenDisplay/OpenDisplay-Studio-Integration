@@ -273,6 +273,10 @@ A photo that fills its frame, with **cover** or **crop** under **Resize**, keeps
 the visible part** below it if a head is cut off. You see the whole photo; drag on it until the bright
 part is where it belongs, or use the arrow keys, and press **Use this part**. **Center** goes back to the middle.
 
+If a photo looks pale or too dark on your display, move **Brightness**, **Contrast** and **Color strength**
+under **Appearance**. In the middle, at 0, the photo is as it was, and the arrow beside a slider goes back
+there. Another photo in the same element starts at 0 again.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
 </p>

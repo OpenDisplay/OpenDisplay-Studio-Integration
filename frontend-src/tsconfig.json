@@ -190,6 +190,7 @@
     "src/ods-anchor-picker.ts",
     "src/ods-color-picker.ts",
     "src/ods-value-field.ts",
+    "src/ods-slider-field.ts",
     "src/ods-icon-field.ts",
     "src/ods-points-field.ts",
     "src/ods-import-dialog.ts",

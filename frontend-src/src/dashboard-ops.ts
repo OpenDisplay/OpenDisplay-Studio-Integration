@@ -458,9 +458,23 @@ const dropDriven = (
   if (Object.keys(driven).length === 0) delete item[name];
 };
 
-/** The part that was chosen in one photo means nothing in another one. */
-const centerPhoto = ({ primitive }: PrimitiveItem): void => {
-  if (primitive.type === "dlimg") storePart(primitive);
+/**
+ * The primitive without the fields that only Studio knows and that have no value: they are missing
+ * until the user chooses something. With another photo all of them go, because the part and the
+ * look that suited one photo mean nothing in another one.
+ */
+const withoutUnchosen = (
+  item: PrimitiveItem,
+  definitions: PrimitiveDefinition[],
+  isAnotherPhoto = false
+): Primitive => {
+  const values: Record<string, unknown> = { ...item.primitive };
+  for (const { key, studio } of definitionFor(item, definitions)?.fields ??
+    []) {
+    if (studio && (isAnotherPhoto || values[key] === null)) delete values[key];
+  }
+  // Only fields that may be missing are gone.
+  return values as unknown as Primitive;
 };
 
 /**
@@ -487,9 +501,10 @@ const setValues = (
     (key) => item.bindings?.[key]?.kind === "entity"
   );
   dropDriven(item, "bindings", replaced);
-  if (changed.includes(PICTURE_KEY)) centerPhoto(item);
   // The values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...limited } as Primitive;
+  const isAnotherPhoto = changed.includes(PICTURE_KEY);
+  item.primitive = withoutUnchosen(item, definitions, isAnotherPhoto);
   keepCornersApart(item, Object.keys(values), display);
 };
 
@@ -531,14 +546,14 @@ export const setPrimitiveField = (
 export const resetPrimitiveFields = (
   dashboard: Dashboard,
   itemId: string,
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  definitions: PrimitiveDefinition[]
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive" || item.locked) return;
   // The values are the defaults of the definition, which decided what a field may hold.
   item.primitive = { ...item.primitive, ...values } as Primitive;
-  // Without a value it would not be the same as before a part was chosen.
-  if ("focus_x" in values || "focus_y" in values) centerPhoto(item);
+  item.primitive = withoutUnchosen(item, definitions);
   dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
   dropDriven(item, "expressions", Object.keys(values));
