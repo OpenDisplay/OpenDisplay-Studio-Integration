@@ -215,6 +215,15 @@ export const inDrawingOrder = (
     .map((item) => item.id);
 };
 
+/** The selected items that are not inside another selected item, in drawing order. */
+export const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
+  inDrawingOrder(dashboard.items, ids).filter(
+    (id) =>
+      !ancestors(dashboard.items, id).some((container) =>
+        ids.includes(container.id)
+      )
+  );
+
 /** The item to select when the user clicks on `id`: its outermost group, unless entered. */
 export const selectionTarget = (
   items: StudioItem[],

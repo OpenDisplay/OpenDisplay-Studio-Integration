@@ -103,6 +103,7 @@ import { displayBox, shownArea } from "./framed-picture";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
 import { clamp } from "./math";
+import { turnableIds } from "./turn-items";
 import { sizeMatching } from "./match-size";
 import { measuredBox, type Measurement } from "./measured-box";
 import { isResizable } from "./primitive-resize";
@@ -382,7 +383,7 @@ export class OdsCanvas extends LitElement {
         flex: none;
         width: 1px;
         height: 18px;
-        margin: 0 8px;
+        margin: 0 6px;
         background: var(--studio-border);
       }
       .arrange-bar button[aria-pressed="true"] {
@@ -2814,6 +2815,7 @@ export class OdsCanvas extends LitElement {
       policy: this.policy,
       alignTo: this.alignTo,
       matching: sizeMatching(this, this.selectedItemIds),
+      isTurnable: turnableIds(this.dashboard, this.selectedItemIds).length > 0,
     };
   }
 
@@ -2855,7 +2857,7 @@ export class OdsCanvas extends LitElement {
         <span class="separator"></span>
         ${this.renderArrangeGroup(DISTRIBUTE_COMMANDS)}
         <span class="separator"></span>
-        ${this.renderArrangeGroup(MATCH_COMMANDS)}
+        ${this.renderArrangeGroup([...MATCH_COMMANDS, "turn-right"])}
         <span class="separator"></span>
         ${this.renderAlignTargetButton(
           "selection",

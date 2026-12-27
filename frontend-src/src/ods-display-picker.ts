@@ -612,7 +612,7 @@ export class OdsDisplayPicker extends LitElement {
       >
         <div class="preview-stage">
           ${this.renderTurnButton(-1, text.turnLeft, "mdi:rotate-left")}
-          ${this.renderTurnButton(1, text.turnRight, "mdi:rotate-right")}
+          ${this.renderTurnButton(1, strings.common.turnRight, "mdi:rotate-right")}
           ${this.renderDrawing()} ${this.renderDrawingNote()}
         </div>
         <div class="preview-meta">

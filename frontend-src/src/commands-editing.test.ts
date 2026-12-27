@@ -282,12 +282,19 @@ describe("menus", () => {
       "delete-item",
       "bring-to-front",
       "send-to-back",
+      "turn-right",
       "ungroup",
       "enter-group",
     ]);
     expect(
       entries.filter((entry) => entry.separatorBefore).map((entry) => entry.id)
-    ).toEqual(["select-all", "delete-item", "bring-to-front", "ungroup"]);
+    ).toEqual([
+      "select-all",
+      "delete-item",
+      "bring-to-front",
+      "turn-right",
+      "ungroup",
+    ]);
   });
 
   it("show the shortcut of each command, and dim the ones that cannot run", () => {

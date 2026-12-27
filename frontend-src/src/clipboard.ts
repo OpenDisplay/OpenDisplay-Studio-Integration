@@ -24,12 +24,11 @@ import {
   displayOrigin,
   absoluteBox,
   allItems,
-  ancestors,
-  inDrawingOrder,
   isAutomatic,
   isContainer,
   locate,
   outermost,
+  topmost,
   type Offset,
 } from "./tree";
 import { isTurned } from "./turned-space";
@@ -63,15 +62,6 @@ export interface ClipboardData {
   /** The copies are called as the items, as a template or a file is known by its name. */
   keepsNames?: boolean;
 }
-
-/** The selected items that are not inside another selected item, in drawing order. */
-const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
-  inDrawingOrder(dashboard.items, ids).filter(
-    (id) =>
-      !ancestors(dashboard.items, id).some((container) =>
-        ids.includes(container.id)
-      )
-  );
 
 /** Whether an element shows something that this version of Studio does not know, so cannot save. */
 export const hasUnknownBindings = (

@@ -7,8 +7,10 @@ import {
 } from "./helpers";
 import {
   board,
+  button,
   container,
   inklet,
+  items,
   outline,
   placeOf,
   pointAt,
@@ -296,4 +298,57 @@ test("a turned container does not take a new element yet, and says so", async ({
   await row(page, "free").click({ modifiers: ["Shift"] });
   await expect(selection(page)).toHaveCount(2);
   await expect(page.locator(".turned-lock")).toHaveCount(0);
+});
+
+/** Opens a dashboard with one upright Inklet and selects it. */
+const selectUprightInklet = async (page: Page) => {
+  const frame = { x: 100, y: 100, width: 80, height: 40 };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Upright", [{ ...inklet("clock", "Clock"), frame }])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Upright");
+  await row(page, "clock").click();
+};
+
+test("the button turns an Inklet by 90 degrees, and one undo takes it back", async ({
+  page,
+}) => {
+  await selectUprightInklet(page);
+  const frame = outline(page, "clock");
+  expect(await placeOf(frame)).toEqual([100, 100, 80, 40]);
+
+  await button(page, "Turn 90° to the right").click();
+
+  await expect.poll(() => placeOf(frame)).toEqual([120, 80, 40, 80]);
+  await button(page, "Undo").click();
+  await expect.poll(() => placeOf(frame)).toEqual([100, 100, 80, 40]);
+  await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("the properties turn an Inklet, and turn it back", async ({ page }) => {
+  await selectUprightInklet(page);
+  const choose = (degrees: string) =>
+    page
+      .getByRole("group", { name: "Rotation" })
+      .getByRole("button", { name: degrees, exact: true })
+      .click();
+  const hint = page.getByText("Position and size are those before turning.");
+  await expect(hint).toHaveCount(0);
+
+  await choose("270°");
+
+  await expect
+    .poll(() => placeOf(outline(page, "clock")))
+    .toEqual([120, 80, 40, 80]);
+  await expect(hint).toBeVisible();
+  await expect(page.locator("ods-inspector").getByLabel("Width")).toHaveValue(
+    "80"
+  );
+  await choose("0°");
+  await expect(hint).toHaveCount(0);
+  expect((await items(page))[0]).not.toHaveProperty("rotation");
 });

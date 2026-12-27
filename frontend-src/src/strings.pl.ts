@@ -25,6 +25,7 @@ const keepUpToDate = "Aktualizuj automatycznie";
  */
 export const polish: StringsOverride = {
   common: {
+    turnRight: "Obróć o 90° w prawo",
     increase: "Zwiększ",
     decrease: "Zmniejsz",
     cancel: "Anuluj",
@@ -703,7 +704,6 @@ export const polish: StringsOverride = {
     create: "Utwórz dashboard",
     previewLabel: "Podgląd wyświetlacza",
     turnLeft: "Obróć o 90° w lewo",
-    turnRight: "Obróć o 90° w prawo",
     creating: "Tworzenie…",
   },
 

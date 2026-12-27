@@ -50,6 +50,7 @@ export type CommandId =
   | `distribute-${DistributeAxis}`
   | `match-${MatchedSide}`
   | `split-${CutDirection}`
+  | "turn-right"
   | "rename"
   | "save"
   | "toggle-code"
@@ -84,6 +85,8 @@ export interface CommandContext {
   alignTo?: AlignTarget;
   /** What the selection can be matched to in size, if there is something. */
   matching?: SizeMatching;
+  /** Whether something of the selection can be turned. */
+  isTurnable?: boolean;
   /** Whether there is something that can be seen where the user edits. */
   canSelectAll?: boolean;
   /** Whether something is on the clipboard. */
@@ -133,6 +136,7 @@ export interface CommandActions {
   distribute(itemIds: string[], direction: DistributeAxis): void;
   /** Gives the items the width or the height of the first one. */
   matchSize(itemIds: string[], side: MatchedSide): void;
+  turnRight(itemIds: string[]): void;
   rename(itemId: string): void;
   save(): void;
   toggleCode(): void;
@@ -537,6 +541,20 @@ const EDITOR_COMMANDS: Command[] = [
   ...nudgeCommands(),
   ...splitCommands(),
   {
+    id: "turn-right",
+    group: "arrange",
+    label: () => strings.common.turnRight,
+    tooltip: (context) =>
+      hasTargets(context) && !context.isTurnable
+        ? strings.commands.cannotTurn
+        : undefined,
+    icon: () => "mdi:rotate-right",
+    shortcuts: [],
+    isEnabled: (context) => Boolean(context.isTurnable),
+    run: (context, actions) =>
+      withTargets(context, (ids) => actions.turnRight(ids)),
+  },
+  {
     id: "group",
     group: "group",
     label: () => strings.commands.group,
@@ -912,12 +930,14 @@ export const CANVAS_MENU: MenuLayout = [
   ["select-all"],
   ["delete-item"],
   ["bring-to-front", "send-to-back"],
+  ["turn-right"],
   GROUP_MENU,
 ];
 
 export const TREE_MENU: MenuLayout = [
   ["copy", "cut", "paste"],
   ["move-up", "move-down"],
+  ["turn-right"],
   ["toggle-hidden", "toggle-locked"],
   ["delete-item"],
   ["rename"],

@@ -220,6 +220,8 @@ import {
   regionInPlaceOf,
   type Direction,
 } from "./region-splits";
+import { withRotation } from "./rotation";
+import { turnableIds, turnRight } from "./turn-items";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import { keepInReach, snapToGrid, workingArea } from "./geometry";
 import { canvasFrames } from "./canvas-frames";
@@ -2865,6 +2867,7 @@ export class OdsApp extends LitElement {
     align: (itemIds, edge) => this.align(itemIds, edge),
     distribute: (itemIds, direction) => this.distribute(itemIds, direction),
     matchSize: (itemIds, side) => this.matchSize(itemIds, side),
+    turnRight: (itemIds) => this.mutate((next) => turnRight(next, itemIds)),
     rename: (itemId) => {
       this.renameRequestId = itemId;
       if (this.studioWidth.isNarrow) this.showPanel("elements");
@@ -2940,6 +2943,7 @@ export class OdsApp extends LitElement {
       entered: this.enteredGroupId !== "",
       canConvert: primary?.kind === "widget" && this.showsValues(primary),
       matching: this.matchingOf(ids),
+      isTurnable: dashboard ? turnableIds(dashboard, ids).length > 0 : false,
       canSelectAll: this.selectableIds.length > 0,
       canPaste: (this.clipboard?.items.length ?? 0) > 0,
       dirty: this.dirty,
@@ -5596,6 +5600,13 @@ export class OdsApp extends LitElement {
     this.mutate((next) => setFullSide(next, this.selectedItemId, side, isFull));
   }
 
+  private onRotationChange(event: OdsEvent<"rotation-change">): void {
+    const item = this.selectedItem;
+    if (!item || !this.policy.allows("turn-right", [item.id])) return;
+    const { degrees } = event.detail;
+    this.mutate((next) => replaceItem(next, withRotation(item, degrees)));
+  }
+
   private onContainerBackgroundChange(
     event: OdsEvent<"container-background-change">
   ): void {
@@ -6096,6 +6107,7 @@ export class OdsApp extends LitElement {
         @photo-part-open=${this.openPhotoPart}
         @align-in-parent=${this.onAlignInParent}
         @full-side-change=${this.onFullSideChange}
+        @rotation-change=${this.onRotationChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
         @binding-change=${this.onBindingChange}

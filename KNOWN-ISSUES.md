@@ -908,3 +908,12 @@ Studio draws all of this right, but Home Assistant can draw the copied text diff
   about the middle of their box.
 Accepted: ODL has no turned group, so each element is turned by itself. No step changes it yet.
 Since: 19.7a
+
+## No "Rotation" field in a group that a layout has placed
+
+An Inklet or a container in a group shows no "Rotation" in the properties when that group is in a
+container that arranges its elements. The other numbers of its place are missing there too. The
+button "Turn 90° to the right" and the context menus turn it.
+
+Accepted: the panel has no place fields there at all. No step changes it yet.
+Since: 19.7b
