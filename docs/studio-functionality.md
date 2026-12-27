@@ -609,14 +609,14 @@ The choice holds at any size of the frame.
 - The backend loads the photo and makes it small (`image_preview`). The browser never loads its
   address. If that fails, the dialog says why and offers to try again. Of a camera or image entity it
   shows the picture of now.
-- The bright part has the shape that the element is drawn with, also in an automatic layout. It is
-  dragged, or moved with the arrow keys by 1 %, with Shift by 10 %. Escape takes back a drag. Where
+- The bright part has the shape that the element is drawn with, also in an automatic layout. A
+  drag anywhere on the photo moves it, and so do the arrow keys, by 1 %, or 10 % with Shift. Escape takes back a drag. Where
   the photo is no longer than its frame, there is nothing to choose, and what is stored stays.
 - **Use this part** stores the choice in one undo step, with one decimal. The middle is never stored.
 - Another photo, also an uploaded one, and the reset of the section remove the choice.
 - The button is off, with the reason, while a template decides the picture, **Resize**, **Rotate** or
-  the part itself, and while the size of the element is not known.
-- If the element gets another photo, is locked or deleted while the dialog is open, it closes, says
+  the part itself, while the size of the element is not known, and for a locked element.
+- If the element gets another photo or another part, is locked or deleted while the dialog is open, it closes, says
   so and changes nothing.
 
 A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a

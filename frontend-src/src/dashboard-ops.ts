@@ -37,7 +37,7 @@ import { pointsOf } from "./polygon-points";
 import { PALETTE_COLORS } from "./palettes";
 import { clamp } from "./math";
 import { definitionFor, primitiveValuesFromForm } from "./item-fields";
-import { MIDDLE_PART, storePart, type PhotoPart } from "./photo-part";
+import { storePart, type PhotoPart } from "./photo-part";
 import { PICTURE_KEY } from "./photo-target";
 import {
   isBoxPrimitive,
@@ -460,7 +460,7 @@ const dropDriven = (
 
 /** The part that was chosen in one photo means nothing in another one. */
 const centerPhoto = ({ primitive }: PrimitiveItem): void => {
-  if (primitive.type === "dlimg") storePart(primitive, MIDDLE_PART);
+  if (primitive.type === "dlimg") storePart(primitive);
 };
 
 /**
@@ -545,11 +545,11 @@ export const resetPrimitiveFields = (
   keepCornersApart(item, Object.keys(values), dashboard.display);
 };
 
-/** Chooses which part of a photo stays when it is cut to its frame. */
+/** Chooses which part of a photo stays when it is cut to its frame; without one the middle. */
 export const setPhotoPart = (
   dashboard: Dashboard,
   itemId: string,
-  part: PhotoPart
+  part?: PhotoPart
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive" || item.locked) return;

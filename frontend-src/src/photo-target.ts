@@ -50,8 +50,10 @@ export const replaceablePicture = (
 ): string | undefined =>
   item && !photoRefusal(item) ? imageOf(item)?.url : undefined;
 
+const METHOD_KEY = "resize_method";
 /** What the dialog has to know of a photo to show it as it is drawn. */
-const SHOWN_BY_DIALOG = [PICTURE_KEY, "resize_method", "rotate"];
+const SHOWN_BY_DIALOG = [PICTURE_KEY, METHOD_KEY, "rotate"];
+const SIZE_KEYS = ["xsize", "ysize"];
 
 /** A photo in whose element the user can choose the part that stays. */
 export interface PhotoToCut {
@@ -60,13 +62,14 @@ export interface PhotoToCut {
   frame: ItemBounds;
 }
 
-/** Why no part can be chosen: what a template gives is only known to the backend. */
+/** Why no part can be chosen. What a template gives is only known to the backend. */
 const cutRefusal = (
   item: PrimitiveItem,
   { primitives }: PicturedDashboard
 ): string | undefined => {
-  const { partFromTemplate, fromTemplate } = strings.photoPart;
+  const { locked, partFromTemplate, fromTemplate } = strings.photoPart;
   const { expressions = {} } = item;
+  if (item.locked) return locked;
   if ("focus_x" in expressions || "focus_y" in expressions) {
     return partFromTemplate;
   }
@@ -74,6 +77,19 @@ const cutRefusal = (
     ({ key }) => SHOWN_BY_DIALOG.includes(key) && key in expressions
   );
   return field && fromTemplate(field.label);
+};
+
+/** Whether the size comes from a template that is not in the last picture. */
+const isSizeUnknown = (
+  { id, expressions = {} }: PrimitiveItem,
+  { preview }: PicturedDashboard
+): boolean => {
+  const drawn = findItem(preview?.composedFrom.items ?? [], id)?.expressions;
+  const isMeasured = preview?.itemBounds[id] !== undefined;
+  return SIZE_KEYS.some(
+    (key) =>
+      key in expressions && !(isMeasured && drawn?.[key] === expressions[key])
+  );
 };
 
 /**
@@ -86,15 +102,16 @@ export const photoToCut = (
 ): PhotoToCut | string | undefined => {
   const item = findItem(scene.dashboard.items, itemId);
   const image = imageOf(item);
-  if (item?.kind !== "primitive" || !image || !isCutToFrame(image)) {
-    return undefined;
-  }
+  if (item?.kind !== "primitive" || !image) return undefined;
+  const isMethodDriven = METHOD_KEY in (item.expressions ?? {});
+  if (!isCutToFrame(image) && !isMethodDriven) return undefined;
   const refusal = cutRefusal(item, scene);
   if (refusal) return refusal;
   const frame = displayBox(scene.dashboard, itemId, (measured, arranged) =>
     measuredBox(scene, measured, arranged)
   );
-  if (!frame || frame.width < 1 || frame.height < 1) {
+  const hasRoom = frame && frame.width >= 1 && frame.height >= 1;
+  if (!hasRoom || isSizeUnknown(item, scene)) {
     return strings.photoPart.noFrame;
   }
   return { image, frame };

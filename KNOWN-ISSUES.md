@@ -496,3 +496,10 @@ Since: 15.7c
 behind the element there. The part itself is right. A way around: none is needed.
 Accepted: The small picture for the dialog is a JPEG, which has no transparency. No step removes it.
 Since: 17.7b
+
+## The dialog for the visible part of a photo was not tried with a screen reader
+The photo in "Choose the visible part" is one control for both directions. Its number tells only one
+of them, from left to right if there is room for it. Its text tells both, but nobody has checked that
+every screen reader says it after each key. A way around: "Center" goes back to a known place.
+Accepted: Two controls would make the dialog harder for everybody else. No step changes it.
+Since: 17.7b

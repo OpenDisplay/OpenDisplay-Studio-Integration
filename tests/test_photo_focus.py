@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from PIL import Image
+from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio import images
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -40,11 +40,14 @@ if TYPE_CHECKING:
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 
-def numbered() -> Image.Image:
-    """Return a picture of 200 x 100 whose red and green say where a pixel was."""
-    across = Image.linear_gradient("L").rotate(90).crop((0, 0, 200, 100))
-    down = Image.linear_gradient("L").crop((0, 0, 200, 100))
-    return Image.merge("RGB", [across, down, Image.new("L", across.size)])
+def numbered(size: tuple[int, int] = (200, 100)) -> Image.Image:
+    """Return a picture whose red and green say where a pixel was, in equal steps."""
+    gain = 255 // max(size)
+    picture = Image.new("RGB", size)
+    for x in range(size[0]):
+        for y in range(size[1]):
+            picture.putpixel((x, y), (x * gain, y * gain, 0))
+    return picture
 
 
 # `frontend-src/src/photo-part.test.ts` keeps these the parts that the dialog shows.
@@ -53,29 +56,31 @@ PARTS = json.loads(
 )
 
 
-def corners(
-    picture: Image.Image, first: tuple[int, int], size: tuple[int, int]
-) -> list[Any]:
-    """Return where the first and the last pixel of a part were in `numbered`."""
-    left, top = first
-    places = [first, (left + size[0] - 1, top + size[1] - 1)]
-    return [picture.convert("RGB").getpixel(place)[:2] for place in places]
+def part_in_frame(photo: Image.Image, wanted: dict[str, Any]) -> Image.Image:
+    """Return the part that a case names, as it has to look in its frame."""
+    left, top, width, height = wanted["part"].values()
+    frame = tuple(wanted["frame"])
+    is_scaled = wanted["method"] == "cover" or (width < frame[0] and height < frame[1])
+    if is_scaled:
+        box = (left, top, left + width, top + height)
+        return photo.resize(frame, Image.Resampling.LANCZOS, box=box)
+    expected = Image.new("RGB", frame)
+    beside = ((frame[0] - width) // 2, (frame[1] - height) // 2)
+    expected.paste(photo.crop((left, top, left + width, top + height)), beside)
+    return expected
 
 
 @pytest.mark.parametrize("wanted", PARTS, ids=lambda wanted: wanted["case"])
 async def test_the_chosen_part_is_drawn(
     hass: HomeAssistant, wanted: dict[str, Any]
 ) -> None:
-    method, turn, part = wanted["method"], wanted["rotate"], wanted["part"]
+    photo = numbered(tuple(wanted["photo"]))
     width, height = wanted["frame"]
-    focus_x, focus_y = wanted["focus"]
-    photo = numbered()
-    assert list(photo.size) == wanted["photo"]
     changes = {
-        "focus_x": focus_x,
-        "focus_y": focus_y,
-        "resize_method": method,
-        "rotate": turn,
+        "focus_x": wanted["focus"][0],
+        "focus_y": wanted["focus"][1],
+        "resize_method": wanted["method"],
+        "rotate": wanted["rotate"],
         "x": 0,
         "y": 0,
         "xsize": width,
@@ -84,21 +89,22 @@ async def test_the_chosen_part_is_drawn(
 
     picture, loaded = await drawn(hass, encoded(photo), **changes)
 
-    expected = corners(
-        photo.rotate(-turn, expand=True),
-        (part["x"], part["y"]),
-        (part["width"], part["height"]),
+    turned = photo.rotate(-wanted["rotate"], expand=True)
+    expected = part_in_frame(turned, wanted)
+    difference = ImageChops.difference(
+        picture.convert("RGB").crop((0, 0, width, height)), expected
     )
-    is_exact = (part["width"], part["height"]) == (width, height)
-    for corner, place in zip(
-        corners(picture, (0, 0), (width, height)), expected, strict=True
-    ):
-        assert corner == pytest.approx(place, abs=0 if is_exact else 1)
+    assert max(most for _, most in difference.getextrema()) <= 1
     # A display whose frame hides some pixels makes the element smaller after loading.
     smaller = (width - 5, height - 5)
     shrunk = await render([{**loaded, "xsize": smaller[0], "ysize": smaller[1]}])
-    for corner, place in zip(corners(shrunk, (0, 0), smaller), expected, strict=True):
-        assert corner == pytest.approx(place, abs=2)
+    for place, shown in (
+        ((0, 0), (0, 0)),
+        ((width // 2, height // 2), (smaller[0] // 2, smaller[1] // 2)),
+        ((width - 1, height - 1), (smaller[0] - 1, smaller[1] - 1)),
+    ):
+        color = shrunk.convert("RGB").getpixel(shown)
+        assert color == pytest.approx(expected.getpixel(place), abs=2)
 
 
 @pytest.mark.parametrize("method", ["cover", "crop"])

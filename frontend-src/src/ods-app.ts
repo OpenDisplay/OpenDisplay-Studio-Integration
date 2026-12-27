@@ -24,7 +24,7 @@ import {
   type Refusal,
   type TreeMove,
 } from "./automatic-children";
-import { lookFields } from "./item-fields";
+import { primitiveFields } from "./item-fields";
 import { VISIBLE_KEY } from "./expressions";
 import { loadHomeAssistantElements } from "./home-assistant-elements";
 import { applyLanguage } from "./i18n";
@@ -241,6 +241,8 @@ import {
   replaceablePicture,
   showsPicture,
 } from "./photo-target";
+import { isSamePart, storedPart, type PhotoPart } from "./photo-part";
+import type { PicturedDashboard } from "./measured-box";
 import { PhotoUpload } from "./photo-upload";
 import { gesturesEnded } from "./pointer-gesture";
 import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
@@ -544,6 +546,7 @@ interface PhotoInDialog {
   dashboardId: string;
   itemId: string;
   address: string;
+  part: PhotoPart;
 }
 
 /** The dialog with the settings of the open dashboard; another object after every answer. */
@@ -3959,29 +3962,29 @@ export class OdsApp extends LitElement {
 
   private openPhotoPart(): void {
     const { current, selectedItemId: itemId } = this;
-    const photo = current && this.photoToCut(current, itemId);
-    if (!photo) return;
+    const photo = current && photoToCut(this.pictured(current), itemId);
+    if (!photo || typeof photo === "string") return;
     const { url: address } = photo.image;
-    this.photoInDialog = { dashboardId: current.id, itemId, address };
+    const part = storedPart(photo.image);
+    this.photoInDialog = { dashboardId: current.id, itemId, address, part };
   }
 
-  private photoToCut(
-    dashboard: Dashboard,
-    itemId: string
-  ): PhotoToCut | undefined {
+  private pictured(dashboard: Dashboard): PicturedDashboard {
     const { preview, primitives } = this;
-    const photo = photoToCut({ dashboard, preview, primitives }, itemId);
-    const isLocked = findItem(dashboard.items, itemId)?.locked;
-    return typeof photo === "string" || isLocked ? undefined : photo;
+    return { dashboard, preview, primitives };
   }
 
-  /** What the dialog shows, as long as the element has the photo that it was opened for. */
+  /** What the dialog shows, as long as the element has the photo and part of before. */
   private get cutPhoto(): PhotoToCut | undefined {
     const { photoInDialog: asked, current } = this;
     const isOpen = this.view === "design" && current?.id === asked?.dashboardId;
     if (!asked || !current || !isOpen) return undefined;
-    const photo = this.photoToCut(current, asked.itemId);
-    return photo?.image.url === asked.address ? photo : undefined;
+    const photo = photoToCut(this.pictured(current), asked.itemId);
+    if (!photo || typeof photo === "string") return undefined;
+    const isSame =
+      photo.image.url === asked.address &&
+      isSamePart(storedPart(photo.image), asked.part);
+    return isSame ? photo : undefined;
   }
 
   private closePhotoPart(): void {
@@ -5070,7 +5073,11 @@ export class OdsApp extends LitElement {
   ): boolean {
     if (!item) return false;
     const appearance =
-      item.kind === "primitive" ? lookFields(item, this.primitives) : [];
+      item.kind === "primitive"
+        ? primitiveFields(item, this.primitives, "appearance", {
+            withStudio: true,
+          })
+        : [];
     return keys.every(
       (key) =>
         key === VISIBLE_KEY ||

@@ -43,5 +43,23 @@
     "frame": [300, 300],
     "focus": [25, 0],
     "part": { "x": 25, "y": 0, "width": 100, "height": 100 }
+  },
+  {
+    "case": "a turned photo has whole pixels, 214 across, so crop does not enlarge it for 213",
+    "photo": [200, 100],
+    "rotate": 45,
+    "method": "crop",
+    "frame": [213, 400],
+    "focus": [100, 0],
+    "part": { "x": 1, "y": 0, "width": 213, "height": 214 }
+  },
+  {
+    "case": "less than a pixel of a tiny photo is a choice when it is enlarged",
+    "photo": [3, 2],
+    "rotate": 0,
+    "method": "cover",
+    "frame": [400, 300],
+    "focus": [100, 0],
+    "part": { "x": 0.33333333, "y": 0, "width": 2.66666667, "height": 2 }
   }
 ]

@@ -12,9 +12,16 @@ import type { Size } from "./display-shape";
 import { messageFrom } from "./error-message";
 import { emit } from "./events";
 import { imageKind } from "./image-source";
-import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import {
+  dialogStyles,
+  ModalDialog,
+  modalStyles,
+  pictureDialogStyles,
+} from "./modal-dialog";
+import {
+  chosenPart,
   draggedPart,
+  isSamePart,
   MIDDLE_PART,
   partBox,
   photoView,
@@ -43,6 +50,8 @@ const DIRECTIONS: Record<string, [number, number]> = {
 const share = (length: number, whole: number): string =>
   `${(length / whole) * 100}%`;
 
+const hasChoice = ({ room }: PhotoView): boolean => room.x > 0 || room.y > 0;
+
 /**
  * Shows the whole photo of an Image element and lets the user choose which part stays when it is
  * cut to its frame. It reports the part with `photo-part-choose` and changes nothing before.
@@ -54,50 +63,32 @@ export class OdsPhotoPart extends LitElement {
     chromeStyles,
     modalStyles,
     dialogStyles,
+    pictureDialogStyles,
     css`
-      /* The buttons stay in view on a phone. */
-      .dialog {
-        display: flex;
-        flex-direction: column;
-        width: min(620px, 100%);
-        overflow: hidden;
-      }
-      .dialog > header {
-        gap: 10px;
-      }
-      .content {
-        display: grid;
-        gap: 12px;
-        min-height: 0;
-        overflow: auto;
-        padding: 6px 20px 16px;
-        font-size: 13px;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
-      }
-      p {
-        margin: 0;
-      }
-      .note {
-        color: var(--studio-muted);
-        font-size: 12px;
-      }
-      .place {
-        display: grid;
-        place-items: center;
-        min-height: 160px;
-        color: var(--studio-muted);
-      }
       .photo {
         position: relative;
         justify-self: center;
         /* As high as fits, and no wider than its shape allows then. */
         width: min(100%, min(46vh, 420px) * var(--shape));
         aspect-ratio: var(--shape);
-        overflow: hidden;
-        /* What the backend draws in the corners beside a photo that is turned a little. */
-        background: black;
+        outline: none;
         user-select: none;
+      }
+      .photo.movable {
+        cursor: grab;
+        touch-action: none;
+      }
+      .photo.movable:active {
+        cursor: grabbing;
+      }
+      .picture {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      /* What the backend draws in the corners beside a photo that is turned a little. */
+      .picture.slanted {
+        background: black;
       }
       img {
         position: absolute;
@@ -105,40 +96,23 @@ export class OdsPhotoPart extends LitElement {
         left: 50%;
         max-width: none;
       }
-      .part {
+      .part,
+      .rest {
         position: absolute;
-        border: 2px solid var(--studio-accent);
-        outline: none;
-        /* What is cut off is darker. */
+      }
+      /* What is cut off is darker. */
+      .rest {
         box-shadow: 0 0 0 9999px rgba(8, 15, 24, 0.62);
       }
-      .part.movable {
-        cursor: grab;
-        touch-action: none;
+      /* Around the part, so that it takes nothing from a small one, also at the edge. */
+      .part {
+        outline: 2px solid var(--studio-accent);
       }
-      .part.movable:active {
-        cursor: grabbing;
-      }
-      .part:focus-visible {
-        border-width: 5px;
+      .photo:focus-visible .part {
+        outline-width: 5px;
       }
       .center {
         margin-inline-end: auto;
-      }
-      header,
-      footer {
-        flex: none;
-      }
-      @media (max-width: 600px) {
-        .scrim {
-          padding: 10px;
-        }
-      }
-      @media (max-height: 520px) {
-        .dialog {
-          display: block;
-          overflow: auto;
-        }
       }
     `,
   ];
@@ -149,10 +123,12 @@ export class OdsPhotoPart extends LitElement {
   @property({ attribute: false }) public frame!: Size;
 
   @state() private chosen = MIDDLE_PART;
+  /** "Center" was pressed, so no side keeps what the element has. */
+  private isCentered = false;
   @state() private shown?: SmallPicture;
   @state() private failure = "";
 
-  @query(".part") private partElement?: HTMLElement;
+  @query(".photo") private photo?: HTMLElement;
 
   /** Ends a drag under way and puts the part back to where it was. */
   private takeDragBack?: () => void;
@@ -178,7 +154,7 @@ export class OdsPhotoPart extends LitElement {
     // The button that tried again is gone.
     if (!focused) this.modal.focus();
     const isFree = !focused || focused.matches("dialog");
-    if (changed.has("shown") && isFree) this.partElement?.focus();
+    if (changed.has("shown") && isFree) this.photo?.focus();
   }
 
   private async load(): Promise<void> {
@@ -206,17 +182,25 @@ export class OdsPhotoPart extends LitElement {
   }
 
   private choose(): void {
-    if (this.shown) emit(this, "photo-part-choose", { part: this.chosen });
+    const { view, image, isCentered } = this;
+    if (!view) return;
+    const rest = isCentered ? MIDDLE_PART : storedPart(image);
+    const part = chosenPart(view, this.chosen, rest);
+    const isRemoved = isCentered && isSamePart(part, MIDDLE_PART);
+    emit(this, "photo-part-choose", { part: isRemoved ? undefined : part });
   }
 
   private center(): void {
+    this.isCentered = true;
     this.chosen = MIDDLE_PART;
   }
 
+  /** The part follows the pointer from wherever on the photo that is pressed. */
   private onPointerDown(event: PointerEvent, view: PhotoView): void {
-    const photo = this.partElement?.parentElement;
-    if (event.button !== 0 || !photo) return;
+    if (event.button !== 0 || !this.photo) return;
     const start = this.chosen;
+    // Kept for the whole drag: another size of the photo must not move the part.
+    const scale = view.photo.width / this.photo.getBoundingClientRect().width;
     const putBack = (): void => {
       this.takeDragBack = undefined;
       this.chosen = start;
@@ -224,8 +208,6 @@ export class OdsPhotoPart extends LitElement {
     const stop = trackPointerGesture({
       origin: event,
       onMove: (move) => {
-        // The photo can get another size meanwhile, when a phone is turned.
-        const scale = view.photo.width / photo.getBoundingClientRect().width;
         this.chosen = draggedPart(
           view,
           start,
@@ -264,27 +246,52 @@ export class OdsPhotoPart extends LitElement {
     return room.y === 0 ? text.across(first) : text.place(first, second);
   }
 
-  private renderPart(view: PhotoView): TemplateResult {
-    const { photo, room } = view;
+  /** The photo turned as the element says, with the part. The backend has put it upright. */
+  private renderPicture(
+    { picture, width, height }: SmallPicture,
+    view: PhotoView
+  ): TemplateResult {
+    const { photo } = view;
+    const isSlanted = this.image.rotate % 90 !== 0;
     const box = partBox(view, this.chosen);
-    const style = styleMap({
+    const place = styleMap({
       left: share(box.x, photo.width),
       top: share(box.y, photo.height),
       width: share(box.width, photo.width),
       height: share(box.height, photo.height),
     });
-    if (room.x === 0 && room.y === 0) {
+    const turn = styleMap({
+      width: share(width, photo.width),
+      height: share(height, photo.height),
+      transform: `translate(-50%, -50%) rotate(${this.image.rotate}deg)`,
+    });
+    return html`
+      <div class=${isSlanted ? "picture slanted" : "picture"}>
+        <img src=${picture} alt="" draggable="false" style=${turn} />
+        <div class="rest" style=${place}></div>
+      </div>
+      <div class="part" style=${place}></div>
+    `;
+  }
+
+  private renderPhoto(shown: SmallPicture, view: PhotoView): TemplateResult {
+    const { photo, room } = view;
+    const shape = `--shape: ${photo.width / photo.height}`;
+    if (!hasChoice(view)) {
       return html`
-        <div class="part" style=${style}></div>
+        <div class="photo" style=${shape}>
+          ${this.renderPicture(shown, view)}
+        </div>
       `;
     }
     return html`
       <div
-        class="part movable"
-        style=${style}
+        class="photo movable"
+        style=${shape}
         role="slider"
         tabindex="0"
         aria-label=${strings.photoPart.frame}
+        aria-describedby="photo-part-help"
         aria-orientation=${room.x > 0 ? "horizontal" : "vertical"}
         aria-valuemin="0"
         aria-valuemax="100"
@@ -292,25 +299,8 @@ export class OdsPhotoPart extends LitElement {
         aria-valuetext=${this.placeText(view, this.chosen)}
         @pointerdown=${(event: PointerEvent) => this.onPointerDown(event, view)}
         @keydown=${(event: KeyboardEvent) => this.onKeyDown(event, view)}
-      ></div>
-    `;
-  }
-
-  /** The photo turned as the element says. The backend has already put it upright. */
-  private renderPhoto(
-    { picture, width, height }: SmallPicture,
-    view: PhotoView
-  ): TemplateResult {
-    const { photo } = view;
-    const style = styleMap({
-      width: share(width, photo.width),
-      height: share(height, photo.height),
-      transform: `translate(-50%, -50%) rotate(${this.image.rotate}deg)`,
-    });
-    return html`
-      <div class="photo" style=${`--shape: ${photo.width / photo.height}`}>
-        <img src=${picture} alt="" draggable="false" style=${style} />
-        ${this.renderPart(view)}
+      >
+        ${this.renderPicture(shown, view)}
       </div>
     `;
   }
@@ -335,12 +325,12 @@ export class OdsPhotoPart extends LitElement {
         <p class="place" role="status">${loading}</p>
       `;
     }
-    const hasChoice = view.room.x > 0 || view.room.y > 0;
+    const isMovable = hasChoice(view);
     return html`
-      <p>${hasChoice ? help : fits}</p>
+      <p id="photo-part-help">${isMovable ? help : fits}</p>
       ${this.renderPhoto(shown, view)}
       ${
-        hasChoice && imageKind(image.url) === "entity"
+        isMovable && imageKind(image.url) === "entity"
           ? html`
               <p class="note">${changing(image.url)}</p>
             `
@@ -365,7 +355,7 @@ export class OdsPhotoPart extends LitElement {
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </header>
-          <div class="content">${this.renderContent()}</div>
+          <div class="body">${this.renderContent()}</div>
           <footer>
             <ha-button
               class="center"

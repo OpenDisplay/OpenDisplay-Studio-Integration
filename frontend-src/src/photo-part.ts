@@ -1,4 +1,4 @@
-import type { Size } from "./display-shape";
+import { turnedBounds, type Size } from "./display-shape";
 import { clamp } from "./math";
 import type { DlimgPrimitive, ItemBounds } from "./types";
 
@@ -25,8 +25,8 @@ export interface PhotoView {
   room: { x: number; y: number };
 }
 
-/** Less than this is no choice, only the rounding of a photo that fits. */
-const SMALLEST_ROOM = 0.5;
+/** Less than this comes from the arithmetic, and is no choice. */
+const ROUNDING_NOISE = 1e-6;
 
 type PhotoLook = Pick<DlimgPrimitive, "resize_method" | "rotate">;
 
@@ -34,13 +34,18 @@ type PhotoLook = Pick<DlimgPrimitive, "resize_method" | "rotate">;
 export const isCutToFrame = ({ resize_method: method }: PhotoLook): boolean =>
   method === "cover" || method === "crop";
 
-const turned = ({ width, height }: Size, degrees: number): Size => {
-  const angle = (degrees * Math.PI) / 180;
-  const across = Math.abs(Math.cos(angle));
-  const down = Math.abs(Math.sin(angle));
+/** Pillow gives a turned photo whole pixels, the same on both sides of its middle. */
+const wholePixels = (whole: number, before: number): number => {
+  const exact = (value: number): number => Math.round(value * 1e9) / 1e9;
+  const end = Math.ceil(exact((before + whole) / 2));
+  return end - Math.floor(exact((before - whole) / 2));
+};
+
+const turned = (size: Size, degrees: number): Size => {
+  const { width, height } = turnedBounds(size, degrees);
   return {
-    width: width * across + height * down,
-    height: width * down + height * across,
+    width: wholePixels(width, size.width),
+    height: wholePixels(height, size.height),
   };
 };
 
@@ -61,7 +66,7 @@ const partSize = (photo: Size, look: PhotoLook, frame: Size): Size => {
 };
 
 const roomFor = (whole: number, part: number): number =>
-  whole - part < SMALLEST_ROOM ? 0 : whole - part;
+  whole - part < ROUNDING_NOISE ? 0 : whole - part;
 
 /** What there is to choose of an upright photo in the frame that its element is drawn with. */
 export const photoView = (
@@ -85,6 +90,19 @@ export const partBox = (
   x: (room.x * across) / 100,
   y: (room.y * down) / 100,
   ...part,
+});
+
+export const isSamePart = (first: PhotoPart, second: PhotoPart): boolean =>
+  first.across === second.across && first.down === second.down;
+
+/** What is chosen on the sides with room, and `rest` on one that the user could not move. */
+export const chosenPart = (
+  { room }: PhotoView,
+  chosen: PhotoPart,
+  rest: PhotoPart
+): PhotoPart => ({
+  across: room.x > 0 ? chosen.across : rest.across,
+  down: room.y > 0 ? chosen.down : rest.down,
 });
 
 const percent = (value: number): number =>
@@ -117,12 +135,15 @@ export const storedPart = (image: DlimgPrimitive): PhotoPart => {
   return { across, down };
 };
 
-/** Stores a part. The middle is what every photo has without one, so it is never stored. */
-export const storePart = (image: DlimgPrimitive, part: PhotoPart): void => {
-  const { across, down } = storedPart(image);
-  if (across === part.across && down === part.down) return;
+/**
+ * Stores a part, or removes the choice without one. The middle is what every photo has then, so
+ * it is never stored. A part that looks as before changes nothing.
+ */
+export const storePart = (image: DlimgPrimitive, part?: PhotoPart): void => {
+  if (part && isSamePart(part, storedPart(image))) return;
   delete image.focus_x;
   delete image.focus_y;
+  if (!part) return;
   if (part.across !== MIDDLE) image.focus_x = part.across;
   if (part.down !== MIDDLE) image.focus_y = part.down;
 };

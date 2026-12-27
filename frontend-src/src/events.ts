@@ -186,7 +186,8 @@ export interface OdsEventMap {
   /** The dialog for the visible part of the selected photo is opened, or closed again. */
   "photo-part-open": undefined;
   "photo-part-close": undefined;
-  "photo-part-choose": { part: PhotoPart };
+  /** Without a part, the choice is removed. */
+  "photo-part-choose": { part?: PhotoPart };
   "photo-news-close": undefined;
   "align-in-parent": { place: string };
   "anchor-change": { anchor: string };

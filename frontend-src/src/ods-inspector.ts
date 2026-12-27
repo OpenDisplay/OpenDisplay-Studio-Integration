@@ -31,7 +31,6 @@ import { strings } from "./strings";
 import {
   hasCornerFields,
   layoutFields,
-  lookFields,
   primitiveFields,
   type LayoutField,
 } from "./item-fields";
@@ -1563,7 +1562,7 @@ export class OdsInspector extends LitElement {
         class="text-button"
         aria-haspopup="dialog"
         aria-describedby="photo-part-refusal"
-        .disabled=${item.locked || refusal !== ""}
+        .disabled=${refusal !== ""}
         @click=${this.openPhotoPart}
       >
         ${strings.photoPart.choose}
@@ -1579,9 +1578,9 @@ export class OdsInspector extends LitElement {
   }
 
   private renderAppearance(item: PrimitiveItem): TemplateResult {
-    const resettable = lookFields(item, this.primitives).filter(
-      (field) => !field.required || field.default !== undefined
-    );
+    const resettable = primitiveFields(item, this.primitives, "appearance", {
+      withStudio: true,
+    }).filter((field) => !field.required || field.default !== undefined);
     const changed = changedFields(
       resettable,
       { ...item.primitive },

@@ -2332,7 +2332,7 @@ export const strings = {
 
   photoPart: {
     choose: "Choose the visible part",
-    help: "The bright part stays, the rest is cut off. Drag it, or move it with the arrow keys.",
+    help: "The bright part stays, the rest is cut off. Drag anywhere on the photo to move it, or use the arrow keys.",
     fits: "The whole photo fits in its frame. Nothing is cut off, so there is nothing to choose.",
     changing: (entity: string): string =>
       `This is the picture that “${entity}” has now. The same place stays in every later one.`,
@@ -2347,6 +2347,7 @@ export const strings = {
     tryAgain: "Try again",
     center: "Center",
     use: "Use this part",
+    locked: "The element is locked. Unlock it to choose the visible part.",
     fromTemplate: (field: string): string =>
       `A template decides about “${field}”. Remove it to choose the visible part.`,
     partFromTemplate:

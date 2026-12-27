@@ -43,6 +43,7 @@ const open = async (page: Page, content: StudioItem[]) => {
 
 const CHOOSE = "Choose the visible part";
 const dialog = (page: Page) => page.locator("ods-photo-part dialog");
+/** The photo, on which the part is moved. */
 const part = (page: Page) => page.getByRole("slider", { name: "Visible part" });
 const photo = (page: Page) => page.locator("ods-photo-part .photo");
 const hints = (page: Page) => page.locator("ods-app .hints");
@@ -145,6 +146,14 @@ test("with the keyboard, in a layout, turned and cut in its own size", async ({
   await openDialog(page, "one");
   // 200 × 60 of a turned photo of 800 × 1200, and not the stored 100 × 80.
   expect(await placeOf(page)).toEqual([38, 19, 25, 5]);
+  // The picture itself is turned as well: a quarter, clockwise.
+  const turn = await photo(page)
+    .locator("img")
+    .evaluate((picture) => {
+      const { a, b } = new DOMMatrix(getComputedStyle(picture).transform);
+      return [Math.round(a), Math.round(b)];
+    });
+  expect(turn).toEqual([0, 1]);
 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Shift+ArrowUp");
@@ -174,6 +183,11 @@ test("the button is only there for a photo that is cut, and says why it is off",
     image("stretched", { resize_method: "stretch" }),
     image("template", { x: 140 }, { expressions: { url: "{{ 'a' }}" } }),
     image("camera", { x: 260, url: "camera.door" }),
+    image(
+      "resize",
+      { y: 160, resize_method: "stretch" },
+      { expressions: { resize_method: "{{ 'cover' }}" } }
+    ),
   ]);
 
   await outline(page, "stretched").click();
@@ -185,6 +199,10 @@ test("the button is only there for a photo that is cut, and says why it is off",
   await expect(button(page, CHOOSE)).toHaveAccessibleDescription(
     "A template decides about “Image”. Remove it to choose the visible part."
   );
+
+  await outline(page, "resize").click();
+  await expect(button(page, CHOOSE)).toBeDisabled();
+  await expect(button(page, CHOOSE)).toHaveAccessibleDescription(/“Resize”/);
 
   await openDialog(page, "camera");
   await expect(dialog(page)).toContainText("that “camera.door” has now");
@@ -293,4 +311,43 @@ test("on a phone the dialog fits in German, and a second finger takes back a dra
     "aria-valuetext",
     "0 % von links nach rechts"
   );
+});
+
+test("a tiny part at the edge is shown and moved from anywhere on the photo", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const tiny = { xsize: 40, ysize: 40, focus_x: 100, focus_y: 100 };
+  await open(page, [image("one", { ...tiny, resize_method: "crop" })]);
+  await page.evaluate(() => {
+    window.__ODS_E2E__.photos.previewSize = { width: 4000, height: 3000 };
+  });
+  await outline(page, "one").click();
+  await tab(page, "Properties").click();
+  await button(page, CHOOSE).click();
+  await expect(part(page)).toBeFocused();
+  await expect(part(page)).toHaveAccessibleDescription(/Drag anywhere/);
+  const whole = await boxOf(photo(page));
+  const inside = await boxOf(page.locator("ods-photo-part .part"));
+  expect(inside.width).toBeCloseTo(whole.width / 100, 1);
+  expect(inside.x + inside.width).toBeCloseTo(whole.x + whole.width, 1);
+  /** What is just beside the corner of the photo, where only the outline can be. */
+  const corner = () =>
+    page.screenshot({
+      clip: { x: whole.x + whole.width, y: inside.y, width: 2, height: 2 },
+    });
+  const atEdge = await corner();
+
+  const start = { x: whole.x + 60, y: whole.y + 60 };
+  const touch = await fingersOn(page);
+  await touch("touchStart", start);
+  await expect(part(page)).toHaveAttribute("aria-valuenow", "100");
+  await moveFingers(touch, [start], [{ x: start.x - 30, y: start.y }]);
+  await touch("touchEnd");
+
+  await expect(part(page)).toHaveAttribute("aria-valuenow", /^(89|90)/);
+  expect((await corner()).equals(atEdge)).toBe(false);
+  await page.keyboard.press("ArrowUp");
+  const moved = await boxOf(page.locator("ods-photo-part .part"));
+  expect(moved.width).toBeCloseTo(inside.width, 1);
 });

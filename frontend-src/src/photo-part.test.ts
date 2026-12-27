@@ -6,12 +6,14 @@ import {
   setPrimitiveField,
 } from "./dashboard-ops";
 import {
+  chosenPart,
   draggedPart,
   MIDDLE_PART,
   partBox,
   photoView,
   steppedPart,
 } from "./photo-part";
+import { photoToCut } from "./photo-target";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { dashboardWith, primitiveItem } from "./test-support";
 import type { DlimgPrimitive } from "./types";
@@ -62,6 +64,12 @@ describe("the part of a photo in the dialog", () => {
     const view = viewOf("crop", [100, 150]);
 
     expect(view.room).toEqual({ x: 100, y: 0 });
+    // What is stored for that side is not lost, because the user does not see it.
+    const stored = { across: 10, down: 80 };
+    expect(chosenPart(view, { across: 30, down: 5 }, stored)).toEqual({
+      across: 30,
+      down: 80,
+    });
     expect(partBox(view, { across: 30, down: 80 })).toEqual({
       x: 30,
       y: 0,
@@ -91,6 +99,26 @@ describe("the part of a photo in the dialog", () => {
   });
 });
 
+describe("the photo for the dialog", () => {
+  it("has no size while a template for it was not measured, only a reason", () => {
+    const dashboard = imageWith({ xsize: 160, ysize: 120 });
+    const [item] = dashboard.items;
+    item.expressions = { xsize: "{{ 40 }}" };
+    const itemBounds = { i: { x: 0, y: 0, width: 40, height: 120 } };
+    const cut = (preview?: Parameters<typeof photoToCut>[0]["preview"]) =>
+      photoToCut({ dashboard, preview, primitives: definitions }, "i");
+    const before = imageWith({});
+
+    expect(cut()).toEqual(expect.stringContaining("not known"));
+    expect(cut({ composedFrom: before, itemBounds })).toEqual(
+      expect.stringContaining("not known")
+    );
+    expect(cut({ composedFrom: dashboard, itemBounds })).toMatchObject({
+      frame: { width: 40, height: 120 },
+    });
+  });
+});
+
 describe("the stored part of a photo", () => {
   it("is never the middle, and does not change anything when it is the same", () => {
     const dashboard = imageWith({ focus_y: 20 });
@@ -101,6 +129,15 @@ describe("the stored part of a photo", () => {
     setPhotoPart(dashboard, "i", { across: 50, down: 12.5 });
     expect(JSON.stringify(dashboard)).toBe(before);
     setPhotoPart(dashboard, "i", MIDDLE_PART);
+    expect(chosenIn(dashboard)).toEqual([]);
+  });
+
+  it("is removed with the center, also a middle from an import", () => {
+    const dashboard = imageWith({ focus_x: 50, focus_y: 50 });
+
+    setPhotoPart(dashboard, "i", MIDDLE_PART);
+    expect(chosenIn(dashboard)).toHaveLength(2);
+    setPhotoPart(dashboard, "i");
     expect(chosenIn(dashboard)).toEqual([]);
   });
 

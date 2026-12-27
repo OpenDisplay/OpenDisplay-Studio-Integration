@@ -2312,7 +2312,7 @@ export const german: StringsOverride = {
 
   photoPart: {
     choose: "Sichtbaren Teil wählen",
-    help: "Der helle Teil bleibt, der Rest wird abgeschnitten. Zieh ihn, oder bewege ihn mit den Pfeiltasten.",
+    help: "Der helle Teil bleibt, der Rest wird abgeschnitten. Zieh irgendwo auf dem Foto, um ihn zu bewegen, oder nimm die Pfeiltasten.",
     fits: "Das ganze Foto passt in seinen Rahmen. Es wird nichts abgeschnitten, also gibt es nichts zu wählen.",
     changing: (entity) =>
       `Das ist das Bild, das „${entity}“ jetzt hat. In jedem späteren bleibt dieselbe Stelle.`,
@@ -2327,6 +2327,8 @@ export const german: StringsOverride = {
     tryAgain: "Erneut versuchen",
     center: "Zur Mitte",
     use: "Diesen Teil verwenden",
+    locked:
+      "Das Element ist gesperrt. Entsperre es, um den sichtbaren Teil zu wählen.",
     fromTemplate: (field) =>
       `Eine Vorlage bestimmt „${field}“. Entferne sie, um den sichtbaren Teil zu wählen.`,
     partFromTemplate:

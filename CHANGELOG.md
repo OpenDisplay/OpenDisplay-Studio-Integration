@@ -28,8 +28,8 @@
   folder "opendisplay_studio" under My media, and gives each file a name of its own. It takes JPEG,
   PNG, WebP, GIF and BMP files up to 16 MB.
 - Choose which part of a photo stays when it is cut to fill its frame. Press "Choose the visible part"
-  below a photo that is set to cover or crop. You see the whole photo and drag the bright part, or
-  move it with the arrow keys. The choice stays when you change the size of the element. Another photo
+  below a photo that is set to cover or crop. You see the whole photo and drag on it to move
+  the bright part, or use the arrow keys. The choice stays when you change the size of the element. Another photo
   begins in the middle again.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.

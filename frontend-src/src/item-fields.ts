@@ -297,28 +297,20 @@ export const fieldFormSchema = (
 /**
  * The fields of a primitive the panel shows as controls of their own, from its definition.
  * Numbers in the layout section have inputs in the layout grid; anything else in that
- * section, such as the anchor, is listed with `layout`. Fields the backend fixes are left out.
+ * section, such as the anchor, is listed with `layout`. Fields the backend fixes are left out,
+ * and so are those that a dialog chooses, unless `withStudio` asks for them.
  */
 export const primitiveFields = (
   item: PrimitiveItem,
   definitions: PrimitiveDefinition[],
-  section: PrimitiveField["section"]
+  section: PrimitiveField["section"],
+  { withStudio = false } = {}
 ): PrimitiveField[] =>
   (definitionFor(item, definitions)?.fields ?? []).filter(
     (field) =>
-      field.visible !== false &&
+      (field.visible !== false || (withStudio && field.studio)) &&
       field.section === section &&
       (section === "appearance" || !isGridField(field))
-  );
-
-/** What the look of a primitive consists of: its controls, and what a dialog chooses. */
-export const lookFields = (
-  item: PrimitiveItem,
-  definitions: PrimitiveDefinition[]
-): PrimitiveField[] =>
-  (definitionFor(item, definitions)?.fields ?? []).filter(
-    ({ section, visible, studio }) =>
-      section === "appearance" && (visible !== false || studio)
   );
 
 /** Turn what the appearance form reports back into primitive values. */
