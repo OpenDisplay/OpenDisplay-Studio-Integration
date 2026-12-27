@@ -17,7 +17,7 @@ from .display_settings import fit_on, needs_battery_mark
 from .items import every_item
 from .outside_access import Access
 from .palette import accent_color_for_palette
-from .pivots import async_find_pivots, async_sharp
+from .pivots import async_find_middles, async_sharp
 from .raw_yaml import TurnedCode
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
@@ -372,9 +372,9 @@ async def _async_draw(  # noqa: PLR0913
     )
     pivots = {}
     if with_margin:
-        turned = compiled.turned_primitives
-        moves = drawing.turned.moves_inside(turned)
-        pivots = await async_find_pivots(turned, measure, margin, moves)
+        measured = compiled.measured_primitives
+        moves = drawing.turned.moves_inside(measured)
+        pivots = await async_find_middles(measured, measure, margin, moves)
     picture = await drawing.async_draw(
         partial(
             data.renderer.async_render,

@@ -7,7 +7,13 @@
  */
 
 import { entryFor, keptPerPicture } from "./canvas-frames";
-import { ownRotation, wrapDegrees, type Position } from "./rotation";
+import {
+  ownRotation,
+  positive,
+  QUARTER,
+  wrapDegrees,
+  type Position,
+} from "./rotation";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -29,14 +35,7 @@ export interface TurnedFrame {
   degrees: number;
 }
 
-const QUARTER = 90;
-const FULL_TURN = 360;
-
 export const NO_TURN: Turn = { degrees: 0, x: 0, y: 0 };
-
-/** An angle from 0 up to 359 degrees; `%` alone keeps a negative one negative. */
-const positive = (degrees: number): number =>
-  ((degrees % FULL_TURN) + FULL_TURN) % FULL_TURN;
 
 export const isQuarterTurn = (degrees: number): boolean =>
   degrees % QUARTER === 0;
