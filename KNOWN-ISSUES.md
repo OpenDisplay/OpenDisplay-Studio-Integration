@@ -1621,6 +1621,7 @@ native colors. They cannot always know how the highlight looks on the display:
 
 Accepted: the colors offered for the display work with native colors, and another color helps.
 Since: the repair of the two Inklets, 2026-12-27
+
 ## A test picture has no text in color and one kind of dots
 
 The test pictures of a display show text only in black and white. The shades are made of dots with
