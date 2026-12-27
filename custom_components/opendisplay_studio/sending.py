@@ -43,6 +43,7 @@ from .send_rules import (
     decide,
     is_stuck,
 )
+from .shown_areas import sent_areas
 from .upload_settings import async_accepted_settings, async_only_offered
 
 if TYPE_CHECKING:
@@ -518,9 +519,11 @@ async def _async_send_due(
         )
 
     def drawing_for(device_id: str) -> Drawing:
-        drawing = drawing_of(rendered[device_id].picture.png)
-        data = rendered[device_id].display_data
-        return drawing._replace(display_data=data) if data else drawing
+        its = rendered[device_id]
+        return drawing_of(its.picture.png)._replace(
+            display_data=its.display_data,
+            areas=sent_areas(hass, device_id, dashboard, its),
+        )
 
     drawings = {device_id: drawing_for(device_id) for device_id in sends}
     # Before the first upload, so that also those that are stopped or fail have it.
@@ -548,6 +551,7 @@ async def _async_send_due(
                 )
             else:
                 outcomes[device_id] = settled
+                _studio(hass).shown_areas.note_same_picture(device_id, drawing)
                 _note_served(hass, device_id, request, settled)
         except Exception as error:  # noqa: BLE001
             # Something in Studio itself failed. The next displays still get it.
@@ -578,6 +582,7 @@ def _keep_picture(
         display_size(hass, send.device_id),
         dashboard["display"]["rotation"],
         send.at,
+        drawing.areas,
     )
     _studio(hass).kept_pictures.keep(send, picture)
 
@@ -632,6 +637,7 @@ async def async_send_picture(  # noqa: PLR0913
             dashboard_name=shown["name"],
             request=number,
             origin=request.origin,
+            areas=picture.areas,
         )
         outcome = await _async_upload(hass, send, drawing, request, Shutdown(hass))
         _log_end(hass, send, outcome)

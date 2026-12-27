@@ -1206,6 +1206,24 @@ reload, or if nothing was copied here yet.
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
 
+## Studio does not notice a picture from the app on a phone
+
+The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
+takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
+that is gone.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a
+
+## A picture of another sender that arrives late can go unnoticed
+
+Something else sends to several displays, one after the other. If Studio sends to one of them
+meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
+tells of it. If that is disabled, a tap still counts for the picture of Studio.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a
+
 ## Inklets and containers only turn by 90, 180 and 270 degrees
 
 Elements such as a text or a rectangle can have any angle. An Inklet or a container cannot, neither
@@ -1214,3 +1232,12 @@ in the editor nor in the YAML tab.
 Accepted by the maintainer: at other angles text and lines look rough on small displays, and layouts,
 squares and drops would all need more work.
 Since: 19.7
+
+## Studio does not notice the start screen of a display
+
+After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
+tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
+again.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a
