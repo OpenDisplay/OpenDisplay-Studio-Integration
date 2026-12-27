@@ -1070,10 +1070,9 @@ Since: 19.8
 
 ## An assistant can read what your own texts say about something private
 
-Studio hides entities that you did not share with assistants, but it cannot know what a text or a name
-means. "Anna is at the doctor" or a label such as "Alarm code 1234" goes to the assistant when it reads
-the dashboard. The ID of an entity in such a text is hidden, except one of an integration that is no
-longer there.
+Studio hides entities that you did not share with assistants, but it cannot know what a text or a
+name means. "Anna is at the doctor" or a label such as "Alarm code 1234" goes to the assistant when
+it reads the dashboard.
 
 Accepted: texts and names are what an assistant is asked to work with, and the page with the switch
 says that they are sent. No step changes it yet.
@@ -1081,10 +1080,11 @@ Since: 22.1c
 
 ## An assistant finds harmless texts hidden
 
-In doubt Studio hides a whole text from an assistant, for example "Open 7.30/8.30", which looks like an
-address, or a template that looks for entities by their name. All texts of an Inklet with an entity
-that is not shared are hidden too. Share the entity in Home Assistant under "Voice assistants" if the
-assistant should see it.
+Studio shows an assistant only texts that it recognizes as harmless. So it hides others too, for
+example "km/h" and "Open 7.30/8.30" with a slash, "[red]Hot[/red]" with color marks, an emoji, and
+templates with variables, loops, `+` or `format`. Of Inklets that are not from Studio it hides all
+texts, and of an Inklet with an entity that is not shared as well. Share the entity in Home
+Assistant under "Voice assistants" if the assistant should see it.
 
 Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
 Since: 22.1c

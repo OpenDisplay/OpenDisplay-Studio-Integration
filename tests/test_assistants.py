@@ -263,7 +263,7 @@ async def test_displays_are_listed_without_addresses(
     assert all(display.pop("id") for display in displays)
     assert displays == [
         {
-            "name": "<address>",
+            "name": "(hidden)",
             "loaded": True,
             "width": 296,
             "height": 128,
@@ -298,7 +298,7 @@ async def test_dashboards_are_listed_in_parts_without_their_content(
     [stored] = [one for one in studio.dashboards.list() if one["id"] == last["id"]]
     assert last == {
         "id": stored["id"],
-        "name": "See <address>",
+        "name": "(hidden)",
         "mode": "advanced",
         "status": stored["status"],
         "width": stored["display"]["width"],
@@ -340,7 +340,7 @@ async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) 
     assert (offset["type"], offset["minimum"], offset["default"]) == ("integer", 0, 0)
 
 
-async def test_a_failure_is_an_answer_and_the_log_has_no_address(
+async def test_a_failure_is_an_answer_and_the_log_does_not_quote_it(
     assistant: Assistant,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -354,5 +354,5 @@ async def test_a_failure_is_an_answer_and_the_log_has_no_address(
     answer = await assistant.ask("list_dashboards")
 
     assert answer["error"] == "failed"
-    assert "no answer of <address>" in caplog.text
-    assert "secret" not in caplog.text
+    assert "list_dashboards for assistants failed: ValueError in" in caplog.text
+    assert "no answer" not in caplog.text

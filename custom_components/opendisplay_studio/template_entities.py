@@ -191,10 +191,6 @@ class TemplateReader:
         # The start of an entity id somewhere in a text, but not in a path or a server.
         self._id_start = re.compile(rf"(?<![\w./-])(?:{names})\.[a-z0-9_%{{]")
 
-    def knows_domain_of(self, text: str) -> bool:
-        """Return whether a text with the form of an entity id can be one."""
-        return text.partition(".")[0] in self._domains
-
     def read(self, template: str) -> TemplateEntities:
         """Find the entities of a template, which is not run."""
         result = TemplateEntities(template)
