@@ -9,6 +9,7 @@ import threading
 from collections import Counter
 from contextlib import suppress
 from copy import deepcopy
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -24,7 +25,10 @@ from homeassistant.setup import ATTR_COMPONENT, async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.opendisplay_studio as studio_module
-from custom_components.opendisplay_studio import package_installation, widget_platforms
+from custom_components.opendisplay_studio import (
+    widget_conversions,
+    widget_platforms,
+)
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import STORAGE_KEY
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
@@ -38,6 +42,7 @@ from custom_components.opendisplay_studio.widget_reload import (
 )
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
+from .migration_gate import GATED, Gate, Limits
 from .other_integrations import HOOK, HOOK_FILE, SETUP, OtherIntegrations
 from .test_install_package import (
     DRAWS,
@@ -1428,7 +1433,7 @@ class TestInstallingBesideAnIntegration:
         await add_dashboard(hass.data[DOMAIN], greeting="Hello")
 
         with monkeypatch.context() as patch:
-            give_up_once(pause.has_begun, package_installation, patch)
+            give_up_once(pause.has_begun, widget_conversions, patch)
             hangs = await call("remove_widget_package", folder=FOLDER)
         assert hangs["error"]["code"] == "load_failed"
         assert "washing_machine of Zeta did not" in hangs["error"]["message"]
@@ -1512,14 +1517,14 @@ class TestInstallingBesideAnIntegration:
         hass: HomeAssistant,
         others: OtherIntegrations,
         call: Call,
-        pause: Pause,
+        gate: Gate,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Else it would hang in the event loop, right after the removal."""
         await copy_by_hand(hass, GOOD)
         await async_reload_widgets(hass)
         studio = hass.data[DOMAIN]
-        package = usable(version("2.0.0"), migrations=hanging_migration(pause))
+        package = usable(version("2.0.0"), migrations=GATED.format(version="2.0.0"))
         others.add(ACME, {FOLDER: package})
         entry = await others.set_up(ACME)
         # Nothing had to be converted when the integration came.
@@ -1527,12 +1532,14 @@ class TestInstallingBesideAnIntegration:
         assert "already used" in errors(studio)[0]["message"]
         await add_dashboard(studio)
 
-        for force in (False, True):
-            with monkeypatch.context() as patch:
-                give_up_once(pause.began_again, package_installation, patch)
-                removal = await call(
-                    "remove_widget_package", folder=FOLDER, force=force
-                )
+        limits = Limits(hass, monkeypatch)
+        remove = partial(call, "remove_widget_package", folder=FOLDER)
+        first = asyncio.create_task(remove())
+        await gate.reached.wait()
+        await limits.end(FOLDER)
+        await asyncio.wait({first})
+        second = asyncio.create_task(remove(force=True))
+        for removal in (await first, await gate.lets_nobody_in(second)):
             assert removal["error"]["code"] == "load_failed"
             message = removal["error"]["message"]
             assert message.startswith("washing_machine of Acme Solar did not finish")

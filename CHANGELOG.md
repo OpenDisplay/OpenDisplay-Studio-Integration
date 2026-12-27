@@ -57,6 +57,10 @@
   keep their settings and show a placeholder until it is back. The settings say on each card where an
   Inklet comes from: built in, yours or the name of the integration, also for one that did not load.
   Authors find an example and a guide in "Writing a widget".
+- A mistake in one Inklet no longer stops the others. If its conversion for a new version never ends,
+  only the dashboards that need it are shown as broken, and Home Assistant goes on. A text or number
+  that cannot be sent, or a file that nobody can read, leaves out only that package, and the settings
+  say which one it is. A message about a folder names the place where it really is.
 - Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
   copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
   or drag it to the display with a mouse. It has the entities it had. You can rename, export and

@@ -35,6 +35,7 @@ from homeassistant.setup import ATTR_COMPONENT
 
 from .const import DOMAIN, LOGGER
 from .strangers_text import MAX_NAME_SHOWN, shown_text
+from .widget_conversions import async_on_trial
 from .widgets import (
     LoadedPackage,
     LoadError,
@@ -45,6 +46,7 @@ from .widgets import (
     load_for_good,
     package_directories,
 )
+from .widgets.migrations import MigrationHangsError
 from .widgets.origin import Origin
 
 if TYPE_CHECKING:
@@ -53,7 +55,6 @@ if TYPE_CHECKING:
     from homeassistant.loader import Integration
     from homeassistant.setup import EventComponentLoaded
 
-    from . import OpenDisplayStudioData
 
 FUNCTION: Final = "async_get_widget_folder"
 # After this time, what an integration has not done yet is given up. It is one limit for
@@ -131,23 +132,6 @@ def _package_folders(folder: Path) -> list[Path]:
         message = f"{folder} has no folder with a widget.yml"
         raise WidgetPackageError(message)
     return found
-
-
-def _load(
-    data: OpenDisplayStudioData, directory: Path, origin: Origin
-) -> LoadedPackage:
-    """
-    Load a package, and convert everything that is stored with its migrations.
-
-    The next reload does this in the event loop. So a migration that hangs does it here,
-    and not there.
-    """
-    package = load_for_good(directory, origin)
-    if isinstance(package, WidgetPackage) and package.migrations:
-        catalog = WidgetRegistry.only(package)
-        data.dashboards.unusable_with(catalog)
-        data.group_templates.unusable_with(catalog)
-    return package
 
 
 def _name_of(integration: Integration) -> str:
@@ -345,14 +329,27 @@ class _Provider:
     async def _async_load_one(
         self, hass: HomeAssistant, directory: Path, deadline: float
     ) -> LoadedPackage:
+        """
+        Load a package, and convert everything that is stored with its migrations.
+
+        So one whose migration hangs is told as a package that did not load, and never
+        waits in the way of a reload.
+        """
         name = f"package {directory.name}"
-        job = partial(_load, hass.data[DOMAIN], directory, self._origin)
+        job = partial(load_for_good, directory, self._origin)
         try:
-            return await self._async_in_thread(hass, name, job, deadline)
+            package = await self._async_in_thread(hass, name, job, deadline)
+            if isinstance(package, WidgetPackage):
+                catalog = WidgetRegistry.only(package)
+                trial = async_on_trial(hass, catalog, package.manifest["id"])
+                await _async_in_time(hass.async_create_task(trial), deadline)
         except asyncio.CancelledError:
             raise
+        except MigrationHangsError:
+            return load_error(directory.name, _GaveUpError(), self._origin)
         except BaseException as err:  # noqa: BLE001 - one broken package must not stop the rest
             return load_error(directory.name, err, self._origin)
+        return package
 
     async def _async_in_thread[Answer](
         self,

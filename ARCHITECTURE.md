@@ -41,11 +41,15 @@ display that is only tried, and asks `preview_sending` for the picture.
 A container with the full width or height gets the size of the display from `display_fill.py`, before
 each validation, and from `display-fill.ts` after each edit. The document keeps the result in pixels.
 
-Only the backend converts Inklets to a new version, in `items.py`. When the packages are
-reloaded, the editor sends those of the open dashboard and its undo and redo steps to
-`opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.
-`widget-versions.ts` puts the answers in place by content, so a late one never changes
-something that was edited meanwhile.
+Only the backend converts Inklets to a new version, in `items.py`. That check runs in the event
+loop, where nothing can end a migration that hangs. So whatever is checked goes through
+`widget_conversions.py`, which runs the migrations in threads with a limit of time and gives the
+check a catalog with their results. A store takes its lock only after that, and a reload replaces
+the catalog only while it holds the locks of the stores. So nothing is saved with an old catalog.
+When the packages are reloaded, the editor sends those of the open dashboard and its undo and redo
+steps to `opendisplay_studio/migrate_widgets`, and those on the clipboard when they are pasted.
+`widget-versions.ts` puts the answers in place by content, so a late one never changes something
+that was edited meanwhile.
 
 `widget_reload.py` lets one reload run at a time, and those who ask meanwhile share the next one.
 `subscribe_widgets` tells every panel the revision of the packages after each reload. A panel with

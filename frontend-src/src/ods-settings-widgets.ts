@@ -289,7 +289,7 @@ export class OdsSettingsWidgets extends LitElement {
           <ha-icon icon="mdi:package-variant-remove"></ha-icon>
           <bdi>${folder}</bdi>
           ${
-            belongsToUser(error)
+            belongsToUser(error) && !error.cannotRemove
               ? this.renderRemove({ folder, name: folder })
               : nothing
           }

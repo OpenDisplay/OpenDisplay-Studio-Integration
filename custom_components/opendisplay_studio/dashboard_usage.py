@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from typing import TYPE_CHECKING, Any
 
 from .items import every_item
@@ -23,21 +23,24 @@ def dashboards_with(
 
 
 def holds(value: object, is_it: Callable[[object], bool]) -> bool:
+    """Return whether `is_it` accepts a value anywhere inside `value`, or itself."""
+    return any(map(is_it, every_value(value)))
+
+
+def every_value(value: object) -> Iterator[object]:
     """
-    Return whether `is_it` accepts a value anywhere inside `value`, or itself.
+    Yield `value` and everything anywhere inside it.
 
     A broken record can be nested too deeply for functions that call themselves.
     """
     rest = [value]
     while rest:
         entry = rest.pop()
-        if is_it(entry):
-            return True
+        yield entry
         if isinstance(entry, dict):
             rest.extend(entry.values())
-        elif isinstance(entry, list):
+        elif isinstance(entry, (list, tuple)):
             rest.extend(entry)
-    return False
 
 
 def is_widget_of(widget_ids: Collection[str]) -> Callable[[object], bool]:

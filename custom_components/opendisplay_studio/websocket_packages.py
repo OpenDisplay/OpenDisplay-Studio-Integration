@@ -39,13 +39,15 @@ def _report(
     upload = read_package_text(text)
     check_not_provided(upload, installed_root, provided)
     manifest = upload.manifest
-    installed = read_installed(installed_root / upload.folder)
+    place = installed_root / upload.folder
+    installed = read_installed(place)
     replaces = installed and {
         "version": installed.version,
         "author": shown_text(installed.author, MAX_NAME_SHOWN),
         "change": change_by(upload, installed),
         "fingerprint": installed.fingerprint,
         "isCheckout": installed.is_checkout,
+        "path": str(place),
     }
     return {
         "digest": upload.digest,

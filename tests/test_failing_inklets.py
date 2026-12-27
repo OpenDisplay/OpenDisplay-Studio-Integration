@@ -812,6 +812,12 @@ class TestLog:
     def test_a_long_message_is_cut(self) -> None:
         assert len(error_text(ValueError("x" * 5000))) < 400
 
+    def test_a_message_stays_in_one_line(self) -> None:
+        """Else an Inklet could write lines of its own into the log."""
+        error = ValueError("no key\r\n2026-01-01 ERROR\x1b[31m \u202eall \ud83d")
+
+        assert error_text(error) == "ValueError: no key 2026-01-01 ERROR[31m all ?"
+
 
 class TestLoading:
     @pytest.mark.parametrize(

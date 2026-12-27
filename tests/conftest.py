@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from math import inf
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -59,8 +60,10 @@ from custom_components.opendisplay_studio.update_problems import UpdateProblems
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
+from .migration_gate import GATE_MODULE, Gate
+
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterator
+    from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 
     from homeassistant.core import HomeAssistant
 
@@ -129,6 +132,14 @@ async def studio(hass: HomeAssistant) -> OpenDisplayStudioData:
     await async_pace_sends(hass)
     async_register_commands(hass)
     return data
+
+
+@pytest.fixture
+async def gate(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Gate]:
+    created = Gate()
+    monkeypatch.setitem(sys.modules, GATE_MODULE, created)  # type: ignore[arg-type]
+    yield created
+    created.open()
 
 
 @pytest.fixture

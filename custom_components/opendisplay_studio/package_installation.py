@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Callable, Collection, Coroutine, Mapping
+from collections.abc import Coroutine, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -36,9 +36,11 @@ from .installed_packages import (
 )
 from .package_folders import PackageFolders, writing
 from .package_upload import PackageError, PackageUpload
+from .widget_conversions import async_compared
 from .widget_reload import WidgetReloads
 from .widgets import WidgetRegistry, load_message
 from .widgets.manifest import package_folder
+from .widgets.migrations import MigrationHangsError
 from .widgets.origin import USER
 
 if TYPE_CHECKING:
@@ -119,7 +121,10 @@ async def _install(hass: HomeAssistant, confirmed: ConfirmedUpload) -> str:
         try:
             await run(room.write, upload.folder, upload.files)
             await _async_try(
-                hass, room.new(upload.folder), accept_broken=confirmed.accept_broken
+                hass,
+                room.new(upload.folder),
+                upload.manifest["id"],
+                accept_broken=confirmed.accept_broken,
             )
         # Not when Home Assistant stops, which its next start tidies up.
         except Exception:
@@ -217,21 +222,21 @@ async def _async_check_unused(
     hass: HomeAssistant, widget_id: str, *, force: bool
 ) -> None:
     """Refuse to remove an Inklet that a dashboard, template or other Inklet needs."""
-    # With `force` too: the reload converts everything for a package of an integration
-    # that takes over, and in the event loop nobody could stop a migration that hangs.
     data: OpenDisplayStudioData = hass.data[DOMAIN]
     catalog = data.widgets.without(widget_id)
     folder = package_folder(widget_id)
     successor = catalog.integrations.get(folder)
     # As long as one brings it, also one that did not load, it cannot be added again.
     integration = successor or data.widget_platforms.names_by_folder(hass).get(folder)
-    losses = await _async_in_time(
-        hass,
-        partial(_losses_without, data, catalog, widget_id),
-        f"{folder} of {successor}" if successor else folder,
-        "Nothing was removed",
-        {"integration": successor} if successor else None,
-    )
+    # With `force` too: the reload converts everything for a package of an integration
+    # that takes over, and each reload would wait for a migration that hangs.
+    try:
+        compare = partial(_losses_without, data, widget_id)
+        _, losses = await async_compared(hass, catalog, widget_id, compare)
+    except MigrationHangsError as err:
+        package = f"{folder} of {successor}"
+        origin = {"integration": successor}
+        raise _gave_up(package, "Nothing was removed", origin) from err
     if any(losses.values()) and not force:
         message = f"{widget_id} is needed by {_names(losses)}"
         details: dict[str, Any] = dict(losses)
@@ -241,7 +246,7 @@ async def _async_check_unused(
 
 
 def _losses_without(
-    data: OpenDisplayStudioData, catalog: WidgetRegistry, widget_id: str
+    data: OpenDisplayStudioData, widget_id: str, catalog: WidgetRegistry
 ) -> Losses:
     """
     Return what a removal takes away or breaks, with the catalog after it.
@@ -272,64 +277,56 @@ def _names(details: Losses) -> str:
 
 
 async def _async_try(
-    hass: HomeAssistant, directory: Path, *, accept_broken: bool
+    hass: HomeAssistant, directory: Path, widget_id: str, *, accept_broken: bool
 ) -> None:
-    """Load a package for the first time, and see what could not be used with it."""
+    """
+    Load a package for the first time, and see what could not be used with it.
+
+    This converts everything that is stored, as the reload does it later. So a package
+    with a migration that hangs is refused.
+    """
     data: OpenDisplayStudioData = hass.data[DOMAIN]
-    job = partial(_try, data, directory)
-    catalog, broken = await _async_in_time(
-        hass, job, directory.name, "Nothing was installed"
-    )
+    run = hass.async_add_executor_job
+    try:
+        async with asyncio.timeout(TRIAL_LIMIT_SECONDS):
+            catalog = await run(_loaded, data.widgets, directory)
+        compare = partial(_broken_with, data)
+        catalog, broken = await async_compared(hass, catalog, widget_id, compare)
+    except (TimeoutError, MigrationHangsError) as err:
+        raise _gave_up(directory.name, "Nothing was installed") from err
+    finally:
+        # A migration can import something too.
+        await run(_forget_modules, directory)
     details = _with_lost_widgets(data, catalog, broken)
     if any(details.values()) and not accept_broken:
         message = f"With this version these cannot be used: {_names(details)}"
         raise PackageError("dashboards_would_break", message, details)
 
 
-async def _async_in_time[Answer](
-    hass: HomeAssistant,
-    job: Callable[[], Answer],
-    package: str,
-    result: str,
-    details: dict[str, Any] | None = None,
-) -> Answer:
-    """Run code of a package in a thread, or give up and say what the `result` is."""
-    try:
-        async with asyncio.timeout(TRIAL_LIMIT_SECONDS):
-            return await hass.async_add_executor_job(job)
-    except TimeoutError as err:
-        # The thread goes on until the code of the package ends or Home Assistant does.
-        LOGGER.warning(
-            "The widget package %s did not finish loading within %s seconds. %s, but "
-            "its code goes on until it ends or Home Assistant is restarted",
-            package,
-            TRIAL_LIMIT_SECONDS,
-            result,
-        )
-        message = (
-            f"{package} did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
-            f"{result}. Its code goes on until it ends or Home Assistant is restarted"
-        )
-        raise PackageError("load_failed", message, details) from err
+def _gave_up(
+    package: str, result: str, details: dict[str, Any] | None = None
+) -> PackageError:
+    """Return the refusal of a package that takes too long, and log it."""
+    # The thread goes on until the code of the package ends or Home Assistant does.
+    LOGGER.warning(
+        "The widget package %s did not finish loading within %s seconds. %s, but "
+        "its code goes on until it ends or Home Assistant is restarted",
+        package,
+        TRIAL_LIMIT_SECONDS,
+        result,
+    )
+    message = (
+        f"{package} did not finish loading within {TRIAL_LIMIT_SECONDS} seconds. "
+        f"{result}. Its code goes on until it ends or Home Assistant is restarted"
+    )
+    return PackageError("load_failed", message, details)
 
 
-def _try(data: OpenDisplayStudioData, directory: Path) -> tuple[WidgetRegistry, Losses]:
-    """
-    Load the package in `directory`, and return the catalog with it and what breaks.
-
-    This converts everything that is stored, as the reload does it later in the event
-    loop. So a migration that hangs does it here, and not there.
-    """
-    # The folder may be deleted before this ends.
-    places = (directory, directory.resolve())
-    try:
-        catalog = _loaded(data.widgets, directory)
-        return catalog, {
-            "dashboards": data.dashboards.unusable_with(catalog),
-            "templates": data.group_templates.unusable_with(catalog),
-        }
-    finally:
-        _forget_modules(places)
+def _broken_with(data: OpenDisplayStudioData, catalog: WidgetRegistry) -> Losses:
+    return {
+        "dashboards": data.dashboards.unusable_with(catalog),
+        "templates": data.group_templates.unusable_with(catalog),
+    }
 
 
 def _with_lost_widgets(
@@ -363,10 +360,13 @@ def _loaded(widgets: WidgetRegistry, directory: Path) -> WidgetRegistry:
     # cancellation can arrive here.
     except BaseException as err:
         raise PackageError("load_failed", load_message(err)) from err
+    finally:
+        _forget_modules(directory)
 
 
-def _forget_modules(places: Collection[Path]) -> None:
+def _forget_modules(directory: Path) -> None:
     """Forget every module from a folder that is about to go away, by any path to it."""
+    places = (directory, directory.resolve())
     for name, module in tuple(sys.modules.items()):
         # A package may put there whatever it wants.
         file = vars(module).get("__file__") if isinstance(module, ModuleType) else None

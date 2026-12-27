@@ -1,4 +1,3 @@
-import { pathOf } from "./installed-packages";
 import { strings } from "./strings";
 
 const textOf = (value: unknown): string | undefined =>
@@ -32,7 +31,8 @@ const reloadFailure = (error: unknown): string => {
   const seconds = details.get("seconds");
   const { reloadBusy, reloadFailed, reloadHangs } = strings.library;
   if (folder !== undefined) {
-    return reloadHangs(folder, seconds ?? "60", pathOf(folder));
+    const path = details.get("path") ?? folder;
+    return reloadHangs(folder, seconds ?? "60", path);
   }
   return seconds === undefined ? reloadFailed : reloadBusy(seconds);
 };

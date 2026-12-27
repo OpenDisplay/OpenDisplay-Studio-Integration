@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.items import MAX_ITEMS
+from custom_components.opendisplay_studio.widget_conversions import async_checked
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 
 from .test_items import container
@@ -65,7 +66,8 @@ async def test_it_is_what_a_dashboard_with_that_widget_gets(
     if fallback_size:
         item["widget"]["fallbackSize"] = fallback_size
     dashboard = dashboard_with([container("box", [item])])
-    checked = validate_dashboard(dashboard, hass.data[DOMAIN].widgets)
+    check = partial(validate_dashboard, dashboard)
+    checked, _ = await async_checked(hass, dashboard, check)
 
     [answer] = await answers(call, item["widget"])
 

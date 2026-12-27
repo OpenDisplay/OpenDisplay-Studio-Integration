@@ -85,6 +85,7 @@ export class MockUploads {
             change: this.changeFrom(old, { version, data }),
             fingerprint: old.data,
             isCheckout: old.upload.isCheckout ?? false,
+            path: `/srv/home/widgets/${id.replaceAll("-", "_")}`,
             usedBy: usedBy(id),
           }
         : null,

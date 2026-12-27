@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, Final, cast
 
 import voluptuous as vol
@@ -46,7 +47,7 @@ from .websocket_delivery import (
 from .websocket_displays import async_register_display_commands
 from .websocket_expressions import async_register_expression_commands
 from .websocket_failures import report_failed_drawing
-from .websocket_files import FILE_CHOICES, async_installation, choices_from
+from .websocket_files import FILE_CHOICES, async_checked_file, choices_from
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
 from .websocket_health import async_register_health_commands
 from .websocket_images import async_register_image_commands
@@ -59,6 +60,7 @@ from .websocket_starters import async_register_starter_commands
 from .websocket_templates import async_register_template_commands
 from .websocket_thumbnails import async_register_thumbnail_commands
 from .websocket_widgets import async_register_widget_commands, widget_catalog
+from .widget_conversions import async_checked
 from .widgets import WidgetRegistry
 
 ERROR_CODES: Final[dict[type[Exception], str]] = {
@@ -256,17 +258,19 @@ async def websocket_delete_dashboard(
     connection.send_result(msg["id"], {})
 
 
-def _valid_dashboard(
+async def _async_valid_dashboard(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> Dashboard | None:
     """Return the dashboard of a message; None once the user was told what is wrong."""
+    check = partial(validate_dashboard, msg["dashboard"])
     try:
-        return validate_dashboard(msg["dashboard"], _widgets(hass))
+        dashboard, _ = await async_checked(hass, msg["dashboard"], check)
     except DashboardValidationError as err:
         _error(connection, msg, err)
-    return None
+        return None
+    return dashboard
 
 
 async def _async_draw(
@@ -419,7 +423,7 @@ async def websocket_compose_preview(
     msg: dict[str, Any],
 ) -> None:
     """Compile and render the canvas, as designed, for the editor."""
-    dashboard = _valid_dashboard(hass, connection, msg)
+    dashboard = await _async_valid_dashboard(hass, connection, msg)
     if dashboard is None:
         return
     rendered = await _async_draw(hass, connection, msg, dashboard, editor=True)
@@ -467,7 +471,7 @@ async def websocket_preview_sending(
     msg: dict[str, Any],
 ) -> None:
     """Draw what a display would get now, upright and without example data."""
-    dashboard = _valid_dashboard(hass, connection, msg)
+    dashboard = await _async_valid_dashboard(hass, connection, msg)
     if dashboard is None:
         return
     rendered = await _async_draw(hass, connection, msg, dashboard)
@@ -496,7 +500,7 @@ async def websocket_send_to_device(
     msg: dict[str, Any],
 ) -> None:
     """Render the dashboard as the device shows it and upload it to the device."""
-    dashboard = _valid_dashboard(hass, connection, msg)
+    dashboard = await _async_valid_dashboard(hass, connection, msg)
     if dashboard is None:
         return
     device_id = dashboard["display"]["deviceId"]
@@ -577,13 +581,14 @@ def websocket_list_icons(
     }
 )
 @websocket_api.require_admin
-def websocket_export_dashboard(
+@websocket_api.async_response
+async def websocket_export_dashboard(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Return the file for the dashboard as the panel has it, saved or not."""
-    dashboard = _valid_dashboard(hass, connection, msg)
+    dashboard = await _async_valid_dashboard(hass, connection, msg)
     if dashboard is None:
         return
     connection.send_result(msg["id"], {"file": export_file(dashboard)})
@@ -627,15 +632,15 @@ async def websocket_prepare_import(
     msg: dict[str, Any],
 ) -> None:
     """Check a dashboard file against the open dashboard and bring its colors over."""
-    installation = await async_installation(hass)
+    check = partial(
+        prepare_import,
+        msg["file"],
+        msg["mode"],
+        msg["display"],
+        choices_from(msg["choices"]),
+    )
     try:
-        result = prepare_import(
-            msg["file"],
-            msg["mode"],
-            msg["display"],
-            choices_from(msg["choices"]),
-            installation,
-        )
+        result = await async_checked_file(hass, msg["file"], check)
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return
@@ -650,7 +655,8 @@ async def websocket_prepare_import(
     }
 )
 @websocket_api.require_admin
-def websocket_export_group(
+@websocket_api.async_response
+async def websocket_export_group(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
@@ -662,8 +668,9 @@ def websocket_export_group(
         "display": msg["display"],
         "items": [msg["group"]],
     }
+    check = partial(validate_dashboard, alone)
     try:
-        file = export_group_file(validate_dashboard(alone, _widgets(hass)))
+        file = export_group_file((await async_checked(hass, alone, check))[0])
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -686,11 +693,10 @@ async def websocket_prepare_group(
     msg: dict[str, Any],
 ) -> None:
     """Return the group of a file, ready to be put in the open dashboard."""
-    installation = await async_installation(hass)
+    choices = choices_from(msg["choices"])
+    check = partial(prepare_group, msg["file"], msg["display"], choices)
     try:
-        result = prepare_group(
-            msg["file"], msg["display"], choices_from(msg["choices"]), installation
-        )
+        result = await async_checked_file(hass, msg["file"], check)
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return
@@ -718,11 +724,10 @@ async def websocket_change_display(
     Only the result is validated: a layout that no longer fits the display it has may
     be the reason to choose a larger one.
     """
-    installation = await async_installation(hass)
+    dashboard = msg["dashboard"]
+    check = partial(change_display, dashboard, msg["display"], msg["colorMap"])
     try:
-        result = change_display(
-            msg["dashboard"], msg["display"], msg["colorMap"], installation
-        )
+        result = await async_checked_file(hass, dashboard, check)
     except DashboardValidationError as err:
         _error(connection, msg, err)
         return
@@ -746,14 +751,14 @@ async def websocket_read_dashboard_file(
     msg: dict[str, Any],
 ) -> None:
     """Return the whole design of a file, new or of the open one; nothing is saved."""
-    installation = await async_installation(hass)
+    check = partial(
+        prepare_new,
+        msg["file"],
+        choices=choices_from(msg["choices"]),
+        open_mode=msg.get("mode"),
+    )
     try:
-        result = prepare_new(
-            msg["file"],
-            installation,
-            choices_from(msg["choices"]),
-            open_mode=msg.get("mode"),
-        )
+        result = await async_checked_file(hass, msg["file"], check)
     except (DashboardFileError, DashboardValidationError) as err:
         _error(connection, msg, err)
         return

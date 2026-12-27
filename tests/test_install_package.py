@@ -20,8 +20,12 @@ from zipfile import ZipFile, ZipInfo
 
 import pytest
 
-from custom_components.opendisplay_studio import package_installation, widget_reload
+from custom_components.opendisplay_studio import (
+    package_installation,
+    widget_reload,
+)
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.dashboard_import import NO_CHOICES
 from custom_components.opendisplay_studio.dashboards import STORAGE_KEY
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.group_templates import (
@@ -30,11 +34,13 @@ from custom_components.opendisplay_studio.group_templates import (
 )
 from custom_components.opendisplay_studio.package_folders import PackageFolders
 from custom_components.opendisplay_studio.package_upload import PackageError
+from custom_components.opendisplay_studio.websocket_files import async_installation
 from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
     installed_widgets_path,
 )
 
+from .migration_gate import GATED, SAFETY_SECONDS, Gate, Limits
 from .test_basic_layout import basic
 from .test_group_templates import exported, record
 from .test_group_templates import store as store_templates
@@ -111,7 +117,6 @@ def version(number: str, manifest: str = PLAIN) -> str:
 
 # Code that hangs ends by itself after this time, with an error. No test needs that as
 # long as Studio gives up. Without it a test of a missing limit would never end.
-SAFETY_SECONDS = 20
 
 
 class Pause:
@@ -636,11 +641,10 @@ class TestTheTrial:
         studio: OpenDisplayStudioData,
         storage: dict[str, Any],
         monkeypatch: pytest.MonkeyPatch,
-        pause: Pause,
+        gate: Gate,
         stored: str,
     ) -> None:
-        """A reload converts in the event loop, and so does each start."""
-        monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.3)
+        """The next trial of it finds the thread, which still runs."""
         await installer.copy_by_hand(usable(version("1.0.0")))
         if stored == "template":
             await store_template(installer, storage)
@@ -651,17 +655,49 @@ class TestTheTrial:
             kept.stored["items"].append({"id": "?", "kind": "?"})
             studio.dashboards.revalidate(studio.widgets)
             assert len(studio.dashboards.broken()) == 1
-        hangs = pause.code().replace("\n", "\n    ").rstrip()
-        migrations = (
-            f"def convert(config):\n    {hangs}\n    return config\n"
-            "MIGRATIONS = {'1.2.0': convert}\n"
-        )
+        files = usable(migrations=GATED.format(version="1.2.0"))
+        limits = Limits(installer.hass, monkeypatch)
+        first = asyncio.create_task(installer.install(files))
+        await gate.reached.wait()
+        await limits.end(FOLDER)
 
-        response = await installer.install(usable(migrations=migrations))
-
-        assert code(response) == "load_failed"
-        await pause.begins()
+        assert code(await first) == "load_failed"
+        second = asyncio.create_task(installer.install(files))
+        assert code(await gate.lets_nobody_in(second)) == "load_failed"
         assert installer.installed() == as_bytes(usable(version("1.0.0")))
+
+    @pytest.mark.parametrize("kind", ["dashboard", "template"])
+    async def test_what_is_saved_during_the_trial_does_not_count_as_broken(
+        self,
+        installer: Installer,
+        studio: OpenDisplayStudioData,
+        monkeypatch: pytest.MonkeyPatch,
+        kind: str,
+    ) -> None:
+        await installer.copy_by_hand(usable(version("1.0.0")))
+        file = exported({**container("g", [widget()]), "grouped": True, "name": "g"})
+        here = await async_installation(installer.hass)
+        find = package_installation._broken_with
+        saves = [
+            studio.group_templates.async_save("Late", file, NO_CHOICES, here)
+            if kind == "template"
+            else add_dashboard(studio)
+        ]
+
+        def after_a_save(*fields: Any) -> Any:
+            while saves:
+                saving = asyncio.run_coroutine_threadsafe(
+                    saves.pop(), installer.hass.loop
+                )
+                saving.result(SAFETY_SECONDS)
+            return find(*fields)
+
+        monkeypatch.setattr(package_installation, "_broken_with", after_a_save)
+        migrations = "MIGRATIONS = {'1.2.0': lambda config: config}\n"
+
+        answer = await installer.install(usable(migrations=migrations))
+
+        assert answer["success"], answer
 
     async def test_it_takes_no_module_of_the_installed_one_with_the_same_code(
         self, installer: Installer, studio: OpenDisplayStudioData
