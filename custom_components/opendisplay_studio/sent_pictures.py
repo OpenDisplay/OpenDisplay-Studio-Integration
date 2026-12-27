@@ -163,7 +163,7 @@ class SentPictures:
         self._listeners: Listeners[Delivery, bool] = Listeners(
             "Could not tell of a sent picture"
         )
-        self._other_listeners: Listeners[()] = Listeners(
+        self._other_listeners = Listeners[list[str] | None](
             "Could not tell of another sender"
         )
         self._sender_listeners = Listeners[str]("Could not tell who sends to a display")
@@ -180,8 +180,10 @@ class SentPictures:
         return self._listeners.add(listener)
 
     @callback
-    def async_listen_to_others(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
-        """Call `listener` when something else sends to a display."""
+    def async_listen_to_others(
+        self, listener: Callable[[list[str] | None], None]
+    ) -> CALLBACK_TYPE:
+        """Call `listener` with the displays to which something else sends, or None."""
         return self._other_listeners.add(listener)
 
     @callback
@@ -427,6 +429,7 @@ class SentPictures:
             loaded=loaded,
             digest=drawing.digest,
             display_data=drawing.display_data,
+            areas=drawing.areas,
         )
         upload = Upload(delivery)
         display.open_uploads.append(upload)
@@ -574,7 +577,7 @@ class SentPictures:
             self._change(device_id).called_by_others_at = now
         for device_id in device_ids or ():
             self._displays[device_id].changed_by_others_at = dt_util.utcnow()
-        self._other_listeners.tell()
+        self._other_listeners.tell(device_ids)
 
     def _change(self, device_id: str) -> _Display:
         """Stop relying on what a display showed."""

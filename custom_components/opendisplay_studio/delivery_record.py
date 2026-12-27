@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from .data_providers.resolver import DisplayData
     from .send_rules import Origin
+    from .touch_point import SentAreas
 
 type Status = Literal[
     "sending", "delivered", "queued", "unconfirmed", "dropped", "failed"
@@ -84,6 +85,8 @@ class Delivery:
     # The digest of the picture and what it says about its display, to compare the next.
     digest: str = ""
     display_data: DisplayData = field(default_factory=dict)
+    # Where it can be touched, None if it is not of a dashboard.
+    areas: SentAreas | None = None
 
     status: Status = "sending"
     reason: DropReason | None = None

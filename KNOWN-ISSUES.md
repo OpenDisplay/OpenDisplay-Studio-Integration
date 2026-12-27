@@ -1169,3 +1169,12 @@ reload, or if nothing was copied here yet.
 
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
+
+## Studio does not notice a picture from the app on a phone
+
+The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
+takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
+that is gone.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a
