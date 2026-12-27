@@ -1995,7 +1995,7 @@ const hass: HomeAssistant = {
         .join("\n");
       return {
         ...drawn,
-        ...(message.original_colors === true && { imageUrl: originalUrl }),
+        ...(message.original_colors === true && { originalUrl }),
         ...(displays.needsBatteryMark(dashboard.display.deviceId) && {
           batteryMark: true,
         }),

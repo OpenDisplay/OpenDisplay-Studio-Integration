@@ -1027,8 +1027,6 @@ export class OdsApp extends LitElement {
   private hasPreviewFailed = false;
   /** Whether the user wants to see the picture before it gets the colors of the display. */
   @state() private comparesColors = false;
-  /** Where that picture is. It belongs to `preview`. */
-  @state() private originalUrl?: string;
   /** The display that the view of the canvas was made for, by its size. */
   private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
@@ -3740,12 +3738,14 @@ export class OdsApp extends LitElement {
     const { hass } = this;
     const composedFrom = structuredClone(this.current);
     try {
-      const result = await api.composePreview(hass, composedFrom);
-      const originalUrl = await this.originalPicture(composedFrom, request);
+      const result = await api.composePreview(
+        hass,
+        composedFrom,
+        this.showsOriginalColors
+      );
       if (request === this.previewRequest) {
         this.keepClosedWarnings(composedFrom.id, result.warnings);
         this.preview = { ...result, composedFrom };
-        this.originalUrl = originalUrl;
         this.scheduleClockRefresh();
         // Only now it is known what this picture reads, so a change on the way was missed.
         this.refreshOnStateChange(hass);
@@ -3753,23 +3753,6 @@ export class OdsApp extends LitElement {
     } catch (error) {
       this.error = messageFrom(error, strings.app.previewFailed);
       if (request === this.previewRequest) this.hasPreviewFailed = true;
-    }
-  }
-  /** The picture to compare with. If it fails, the user goes back to the one that is sent. */
-  private async originalPicture(
-    dashboard: Dashboard,
-    request: number
-  ): Promise<string | undefined> {
-    if (!this.hass || !this.showsOriginalColors) return undefined;
-    if (request !== this.previewRequest) return undefined;
-    try {
-      return await api.composeOriginalColors(this.hass, dashboard);
-    } catch (error) {
-      if (request === this.previewRequest && this.comparesColors) {
-        this.comparesColors = false;
-        this.error = messageFrom(error, strings.app.previewFailed);
-      }
-      return undefined;
     }
   }
   private get fullColorReason(): string | undefined {
@@ -3784,7 +3767,8 @@ export class OdsApp extends LitElement {
   }
   private toggleOriginalColors(): void {
     this.comparesColors = !this.comparesColors;
-    this.originalUrl = undefined;
+    // Its address may be gone by the time it is wanted again.
+    if (this.preview) this.preview.originalUrl = undefined;
     if (this.comparesColors) void this.composePreview();
   }
   /** The open dashboard gets a new picture. Nothing in it changes, so it stays saved. */
@@ -6466,7 +6450,6 @@ export class OdsApp extends LitElement {
         .enteredGroupId=${this.enteredGroupId}
         .snapEnabled=${this.snapEnabled}
         .showsOriginalColors=${this.showsOriginalColors}
-        .originalUrl=${this.originalUrl}
         .fullColorReason=${this.fullColorReason}
         .alignTo=${this.alignTo}
         .acceptingDrop=${this.draggingCatalog}

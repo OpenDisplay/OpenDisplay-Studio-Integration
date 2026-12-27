@@ -1013,8 +1013,6 @@ export class OdsCanvas extends LitElement {
   @property({ type: Boolean }) public snapEnabled = true;
   /** Whether the user wants the picture before it gets the colors of the display. */
   @property({ type: Boolean }) public showsOriginalColors = false;
-  /** Where that picture is, once it is drawn. */
-  @property() public originalUrl?: string;
   /** Why the picture has all its colors anyway; there is nothing to compare then. */
   @property() public fullColorReason?: string;
   /** What aligning and spacing out measure against. */
@@ -1072,6 +1070,8 @@ export class OdsCanvas extends LitElement {
   @state() private gridVisible = true;
   /** Whether the touch areas are shown at all times. */
   @state() private keepsTouch = false;
+  /** The picture in its original colors that can be seen, so that it hides the other one. */
+  @state() private loadedOriginalUrl = "";
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
   /** What the view was fitted to last. */
@@ -3165,23 +3165,34 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
-  /** It covers the picture that is sent, which stays loaded: its address is soon gone. */
-  private renderOriginalColors({
-    fit,
-    margin = 0,
-  }: PreviewState): TemplateResult | typeof nothing {
-    const { originalUrl } = this;
-    if (!originalUrl || !this.showsOriginalColors) return nothing;
+  /** One that was replaced may still fail, and says nothing about the picture shown now. */
+  private onOriginalFailed({ target }: Event): void {
+    if (target instanceof Element && target.isConnected) {
+      this.toggleOriginalColors();
+    }
+  }
+
+  /**
+   * A reused img can show the old pixels while the next URL loads, so each has its own. In its
+   * original colors it covers the one that is sent, which stays loaded: its address is soon gone.
+   */
+  private renderPicture(
+    url: string,
+    place: Record<string, string>,
+    isOriginal = false
+  ): TemplateResult {
     return html`
       ${keyed(
-        originalUrl,
+        url,
         html`
           <img
-            class="original-colors"
+            class=${isOriginal ? "original-colors" : ""}
             draggable="false"
-            src=${originalUrl}
-            alt=""
-            style=${styleMap(this.pixelBox(fit, margin))}
+            src=${url}
+            alt=${strings.canvas.previewAlt}
+            style=${styleMap(place)}
+            @load=${isOriginal ? () => (this.loadedOriginalUrl = url) : nothing}
+            @error=${isOriginal ? this.onOriginalFailed : nothing}
           />
         `
       )}
@@ -3196,21 +3207,15 @@ export class OdsCanvas extends LitElement {
     }
     const preview = this.preview;
     const margin = preview.margin ?? 0;
-    // A reused img can show the old pixels while the next URL loads. Replace the
-    // image with its own labels, positioned by the same preview even during edits.
+    const place = this.pixelBox(preview.fit, margin);
+    const originalUrl = this.showsOriginalColors ? preview.originalUrl : "";
+    const isCovered = originalUrl && originalUrl === this.loadedOriginalUrl;
+    const visibility = isCovered ? "hidden" : "visible";
+    // The labels are positioned by the same preview even during edits.
     return html`
-      ${keyed(
-        preview.imageUrl,
-        html`
-          <img
-            draggable="false"
-            src=${preview.imageUrl}
-            alt=${strings.canvas.previewAlt}
-            style=${styleMap(this.pixelBox(preview.fit, margin))}
-          />
-        `
-      )}
-      ${this.renderOriginalColors(preview)} ${this.renderExampleBadges(preview)}
+      ${this.renderPicture(preview.imageUrl, { ...place, visibility })}
+      ${originalUrl ? this.renderPicture(originalUrl, place, true) : nothing}
+      ${this.renderExampleBadges(preview)}
       ${this.renderClipFrame(margin > 0 || preview.fit !== undefined)}
       ${this.renderFrameCover(preview)}
     `;

@@ -336,25 +336,14 @@ export const deleteDashboard = async (
 /** Renders a dashboard on the backend; the canvas shows exactly this image. */
 export const composePreview = (
   hass: HomeAssistant,
-  dashboard: Dashboard
+  dashboard: Dashboard,
+  withOriginalColors = false
 ): Promise<ComposePreviewResponse> =>
   hass.callWS<ComposePreviewResponse>({
     type: "opendisplay_studio/compose_preview",
     dashboard: structuredClone(dashboard),
+    ...(withOriginalColors && { original_colors: true }),
   });
-
-/** Draws the same picture before it gets the colors of the display, and returns its address. */
-export const composeOriginalColors = async (
-  hass: HomeAssistant,
-  dashboard: Dashboard
-): Promise<string> => {
-  const { imageUrl } = await hass.callWS<ComposePreviewResponse>({
-    type: "opendisplay_studio/compose_preview",
-    dashboard: structuredClone(dashboard),
-    original_colors: true,
-  });
-  return imageUrl;
-};
 
 /** Draws what a display would get now, of a dashboard that is stored or not. */
 export const previewSending = (

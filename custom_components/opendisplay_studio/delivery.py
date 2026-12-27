@@ -73,6 +73,8 @@ class RenderedDashboard:
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
     # They belong to this very picture, whatever the dashboard is later.
     touch_areas: tuple[TouchArea, ...] = ()
+    # The same before it got the colors of the display, if that is another picture.
+    original_png: bytes | None = None
 
     @property
     def display_data(self) -> DisplayData:
@@ -198,7 +200,7 @@ async def async_render_dashboard(  # noqa: PLR0913
     Without full `access` the picture is for a proposal of an assistant, see `Access`. A
     check raises `DashboardCheckError` for whatever goes wrong with all of it.
 
-    With `original_colors` the picture stays in full color. Only the editor asks for
+    With `original_colors` it is also drawn in full color. Only the editor asks for
     that, to compare.
     """
     started = monotonic()
@@ -209,8 +211,6 @@ async def async_render_dashboard(  # noqa: PLR0913
             if access.reads_home
             else NO_TRAITS
         )
-        if original_colors:
-            traits = traits._replace(colors=None)
         compiled = await _async_compile(
             hass,
             dashboard,
@@ -227,6 +227,7 @@ async def async_render_dashboard(  # noqa: PLR0913
             for_device=for_device,
             with_margin=with_margin,
             access=access,
+            original_colors=original_colors,
         )
 
     if access.reads_home:
@@ -392,6 +393,7 @@ async def _async_draw(  # noqa: PLR0913
     for_device: bool,
     with_margin: bool = False,
     access: Access = Access.FULL,
+    original_colors: bool = False,
 ) -> RenderedDashboard:
     """Draw a compiled dashboard, see `async_render_dashboard`."""
     data = hass.data[DOMAIN]
@@ -423,22 +425,30 @@ async def _async_draw(  # noqa: PLR0913
         measured = compiled.measured_primitives
         moves = drawing.turned.moves_inside(measured)
         pivots = await async_find_middles(measured, measure, margin, moves)
-    picture = await drawing.async_draw(
-        partial(
-            data.renderer.async_render,
-            width=display["width"] + 2 * margin,
-            height=display["height"] + 2 * margin,
-            history=compiled.history,
-            background=display["background"],
-            accent_color=accent_color,
-            rotation=display["rotation"] if for_device else 0,
-            margin=margin,
-            show_margin=with_margin,
-            window=fit and fit.window,
-            uses_web=access is Access.FULL,
-            colors=traits.colors,
-        )
+    render = partial(
+        data.renderer.async_render,
+        width=display["width"] + 2 * margin,
+        height=display["height"] + 2 * margin,
+        history=compiled.history,
+        background=display["background"],
+        accent_color=accent_color,
+        rotation=display["rotation"] if for_device else 0,
+        margin=margin,
+        show_margin=with_margin,
+        window=fit and fit.window,
+        uses_web=access is Access.FULL,
     )
+    original_png = None
+
+    async def draw(**parts: Any) -> OdlRenderResult:
+        nonlocal original_png
+        shown: OdlRenderResult = await render(**parts, colors=traits.colors)
+        if original_colors and traits.colors is not None:
+            original = await render(**parts)
+            original_png = original.png if original.png != shown.png else None
+        return shown
+
+    picture = await drawing.async_draw(draw)
     compiled = replace(
         compiled,
         warnings=drawing.warnings,
@@ -468,5 +478,12 @@ async def _async_draw(  # noqa: PLR0913
     )
     shown_margin = margin if with_margin else 0
     return RenderedDashboard(
-        compiled, picture, pipeline_ms, traits, shown_margin, pivots, areas
+        compiled,
+        picture,
+        pipeline_ms,
+        traits,
+        shown_margin,
+        pivots,
+        areas,
+        original_png,
     )
