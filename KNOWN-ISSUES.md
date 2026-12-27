@@ -1142,9 +1142,9 @@ Since: 22.1c
 
 Studio also hides what it does not understand, for example "km/h" and "Open 7.30/8.30" with a slash,
 an emoji, a number with seven digits or more, a sentence that ends right before a new line, and
-templates with variables, loops, square brackets, `+` or `format`. Of Inklets that are not from
-Studio it hides all texts, and of an Inklet with an entity that is not shared as well. Share the
-entity in Home Assistant under "Voice assistants" if the assistant should see it.
+templates with variables, loops, square brackets or `format`. Of Inklets that are not from Studio it
+hides all texts, and of an Inklet with an entity that is not shared as well. Share the entity in
+Home Assistant under "Voice assistants" if the assistant should see it.
 
 Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
 Since: 22.1c

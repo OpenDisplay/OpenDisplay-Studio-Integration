@@ -1387,13 +1387,14 @@ nor anything of `helpers.llm` is loaded.
 - Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
   signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
   digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
-  breaks and without them. The color marks of the renderer, such as `[red]`, are taken out before
-  that. The names in both lists follow the same rule, and the lists are sorted by what is shown.
-  Known icons, the fonts of Studio and the random id of an element are shown too.
-- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts that
-  are plain on their own and together, and functions in `_READING` that begin with the written-out
-  id of a shared entity. A hidden template or binding goes as a whole, with the value stored beside
-  it.
+  breaks and without them and the blanks around them. The color marks of the renderer, such as
+  `[red]`, are taken out before that. The names in both lists follow the same rule, and the lists
+  are sorted by what is shown. Known icons, the fonts of Studio and the random id of an element are
+  shown too.
+- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
+  numbers that are plain on their own and together, and functions in `_READING` that begin with the
+  written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
+  stored beside it.
 - Of an Inklet of Studio, only selectors in `SAME_IN_EVERY_HOME` (`entity_places.py`) and entities
   are shown. Of any other Inklet, only `VALUE_SELECTORS` and entities, because its texts can be ids
   of anything. Whatever the selector is, the id of a source and a field with `data` are shown only

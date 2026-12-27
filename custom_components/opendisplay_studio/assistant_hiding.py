@@ -81,7 +81,7 @@ _TEMPLATE_CODE: Final = frozenset(
     is_number now rounded with_unit
     abs capitalize default float int lower round title trim upper
     if elif else endif and or not in true false none True False None
-    ( ) , = | == != < > <= >= - * / {{ }} {% %} {{- -}} {%- -%}
+    ( ) , = | == != < > <= >= + - * / {{ }} {% %} {{- -}} {%- -%}
     """.split()  # noqa: SIM905
 )
 
@@ -96,7 +96,7 @@ def is_plain(text: str) -> bool:
         # A label can break a line anywhere, also in an address.
         and not any(
             _NOT_PLAIN.search(_ORDINARY.sub(",", lines))
-            for lines in (text, text.replace("\n", ""))
+            for lines in (text, "".join(map(str.strip, text.split("\n"))))
         )
     )
 
@@ -151,9 +151,9 @@ class SharedThings:
             elif kind in {"data", "string"}:
                 if index not in entities:
                     texts.append(part if kind == "data" else part[1:-1])
-            elif (
-                kind not in {"float", "integer"} and part.strip() not in _TEMPLATE_CODE
-            ):
+            elif part.replace(".", "").isdecimal():
+                texts.append(_written_number(code, index))
+            elif part.strip() not in _TEMPLATE_CODE:
                 return HIDDEN
         # Each stands beside something else, and in the picture they come together.
         if not all(
@@ -162,6 +162,16 @@ class SharedThings:
             return HIDDEN
         self._understood.add(template)
         return template
+
+
+def _written_number(code: list[tuple[str, str]], index: int) -> str:
+    """Return a number of a template as a text, apart if it is only calculated with."""
+    before = index - 1
+    while code[before][1] in {"(", "+", "-"}:
+        before -= 1
+    is_shown = code[before][0] == "variable_begin" or code[before][1] in {"else", "or"}
+    number = code[index][1]
+    return number if is_shown else f",{number.replace('.', '')},"
 
 
 def leave_out_pictures(design: Element) -> None:
