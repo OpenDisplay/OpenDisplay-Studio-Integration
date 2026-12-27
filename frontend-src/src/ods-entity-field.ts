@@ -168,6 +168,7 @@ export class OdsEntityField extends LitElement {
   private renderControl(): TemplateResult {
     return html`
       <ods-expression-field
+        .itemId=${this.itemId}
         .label=${this.label}
         .fieldKey=${this.fieldKey}
         .expression=${this.showsEntity ? undefined : this.expression}

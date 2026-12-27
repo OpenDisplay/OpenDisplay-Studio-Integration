@@ -13,12 +13,16 @@ const STYLES = `
 
 /**
  * The harness's stand-in for `ha-code-editor`, which is CodeMirror. Like that one it cannot be
- * typed in at first, suggests entities by name and id, keeps every key to itself, and has a
- * meaning of its own for Escape, Enter with Ctrl and Tab.
+ * typed in at first, suggests entities by name and id where a template takes one, keeps every
+ * key to itself, and has a meaning of its own for Escape, Enter with Ctrl and Tab. Its undo
+ * takes back every change of the text, also one from outside.
  */
 class DemoTemplateEditor extends HTMLElement {
   public readonly updateComplete: Promise<void>;
   public codemirror?: object;
+  private selected = { anchor: 0, head: 0 };
+  private text = "";
+  private readonly earlier: string[] = [];
   private readonly root = this.attachShadow({ mode: "open" });
   private readonly dom = document.createElement("div");
   private readonly contentDOM = document.createElement("div");
@@ -34,7 +38,10 @@ class DemoTemplateEditor extends HTMLElement {
     this.list.role = "listbox";
     this.dom.append(this.contentDOM);
     this.root.append(styles, this.dom);
-    this.contentDOM.addEventListener("input", () => this.suggest());
+    this.contentDOM.addEventListener("input", () => {
+      this.remember();
+      this.suggest();
+    });
     this.contentDOM.addEventListener("keydown", (event) => this.onKey(event));
     this.addEventListener("keydown", (event) => event.stopPropagation());
     this.updateComplete = isHeld ? this.load() : Promise.resolve(this.start());
@@ -44,7 +51,17 @@ class DemoTemplateEditor extends HTMLElement {
     return this.contentDOM.textContent;
   }
   set value(value: string) {
-    if (value !== this.value) this.contentDOM.textContent = value;
+    const text = value.replaceAll("\r\n", "\n");
+    if (text === this.value) return;
+    this.contentDOM.textContent = text;
+    // The first text is there from the start.
+    if (this.text) this.remember();
+    else this.text = text;
+  }
+
+  private remember(): void {
+    this.earlier.push(this.text);
+    this.text = this.value;
   }
 
   private async load(): Promise<void> {
@@ -58,20 +75,34 @@ class DemoTemplateEditor extends HTMLElement {
     this.codemirror = {
       dom: this.dom,
       contentDOM: this.contentDOM,
-      focus: () => this.contentDOM.focus(),
-      dispatch: ({ selection }: { selection: { anchor: number } }) =>
-        this.moveTo(selection.anchor),
+      focus: () => {
+        this.contentDOM.focus();
+        this.select();
+      },
+      dispatch: isBroken
+        ? undefined
+        : ({ selection }: { selection: { anchor: number; head?: number } }) => {
+            const { anchor, head = anchor } = selection;
+            this.selected = { anchor, head };
+            if (this.root.activeElement) this.select();
+          },
     };
   }
 
-  private moveTo(place: number): void {
+  /** It is only there for the browser while the editor has the focus. */
+  private select(): void {
     const text = this.contentDOM.firstChild;
-    if (text) getSelection()?.collapse(text, place);
+    const { anchor, head } = this.selected;
+    if (text) getSelection()?.setBaseAndExtent(text, anchor, text, head);
   }
 
-  /** What is typed after the last quote, in any case. */
+  /** What is typed inside the quotes of `states('…')`, in any case. */
   private get word(): string {
-    return /'([^']+)$/.exec(this.value)?.[1].toLowerCase() ?? "";
+    const suggests =
+      this.getAttribute("mode") === "jinja2" &&
+      this.hasAttribute("autocomplete-entities");
+    if (!suggests) return "";
+    return /\{\{ *states\('([^']+)$/.exec(this.value)?.[1].toLowerCase() ?? "";
   }
 
   private suggest(): void {
@@ -105,6 +136,11 @@ class DemoTemplateEditor extends HTMLElement {
     } else if (event.key === "Enter" && event.ctrlKey) {
       event.preventDefault();
       this.write(`${this.value}\n`);
+    } else if (event.key === "z" && event.ctrlKey) {
+      event.preventDefault();
+      const text = this.earlier.pop() ?? this.text;
+      this.contentDOM.textContent = text;
+      this.text = text;
     } else if (event.key === "Tab") {
       event.preventDefault();
       this.write(`  ${this.value}`);
@@ -113,16 +149,20 @@ class DemoTemplateEditor extends HTMLElement {
 
   private write(text: string): void {
     this.contentDOM.textContent = text;
-    this.moveTo(text.length);
+    this.remember();
+    this.selected = { anchor: text.length, head: text.length };
+    this.select();
   }
 }
 
 /**
  * Only with `?template-editor`. Without it a template has its plain text box, as when Home
- * Assistant has no such element. `hold` keeps it from being ready until an event comes.
+ * Assistant has no such element. `hold` keeps it from being ready until an event comes, and
+ * `broken` is one of another version, which cannot do all that is asked of it.
  */
 const wanted = new URLSearchParams(location.search).get("template-editor");
 const isHeld = wanted === "hold";
+const isBroken = wanted === "broken";
 if (wanted !== null && !customElements.get("ha-code-editor")) {
   customElements.define("ha-code-editor", DemoTemplateEditor);
 }

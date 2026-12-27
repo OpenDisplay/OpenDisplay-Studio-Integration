@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { emit } from "./events";
 import { isExpressionValue } from "./expressions";
 import { CODE_EDITOR, type CodeEditor } from "./home-assistant-elements";
@@ -14,9 +15,13 @@ import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 
 const EMPTY_EXPRESSION = "{{  }}";
-/** Marks the places of a suggested function that Tab goes through, as in `state_attr`. */
+/** Another value of these, and what was typed belongs to something else. */
+const OWNERS = ["itemId", "fieldKey", "disabled"];
+/**
+ * Private to Home Assistant's editor: its list, and the places of a suggested function that
+ * Tab goes through. Without them the list is not scrolled into view and Tab leaves the field.
+ */
 const LIST = ".cm-tooltip-autocomplete";
-const DETAILS = ".completion-info-popover";
 const PLACES = '[class*="cm-snippetField"]';
 
 /**
@@ -80,6 +85,9 @@ export class OdsExpressionField extends LitElement {
         border-radius: 7px;
         font-size: 12px;
       }
+      ha-code-editor[hidden] {
+        display: none;
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -107,6 +115,7 @@ export class OdsExpressionField extends LitElement {
 
   @property() public label = "";
   @property() public fieldKey = "";
+  @property() public itemId = "";
   /** The expression, or undefined while the field holds its literal. */
   @property({ reflect: true }) public expression?: string;
   @property({ type: Boolean }) public disabled = false;
@@ -118,72 +127,99 @@ export class OdsExpressionField extends LitElement {
   @query(CODE_EDITOR) private editor?: CodeEditor;
   @query(".toggle") private toggleButton!: HTMLButtonElement;
   private takesFocus = false;
+  /** Goes up for new controls, whose own undo knows nothing from before. */
+  private round = 0;
+  private needsNewControls = false;
+  /** What the control had before anything was typed, with its own line ends. */
+  private untouched?: string;
+  /** What was saved here and has not come back as the expression yet. */
+  private saved?: string;
 
-  protected willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("expression") && this.expression === undefined) {
-      this.hasSuggestions = false;
-    }
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Home Assistant makes another CodeMirror when the same panel comes back.
+    this.needsNewControls = this.hasUpdated;
+    if (this.hasUpdated) this.requestUpdate();
   }
 
-  protected updated(changed: PropertyValues<this>): void {
+  protected willUpdate(changed: PropertyValues): void {
+    const isOther = OWNERS.some((name) => changed.has(name));
+    const isOutside =
+      changed.has("expression") && this.expression !== this.saved;
+    if (changed.has("expression")) this.saved = undefined;
+    if (!isOther && !isOutside && !this.needsNewControls) return;
+    this.needsNewControls = false;
+    this.round += 1;
+    this.untouched = undefined;
+    this.saved = undefined;
+    this.hasSuggestions = false;
+  }
+
+  protected updated(): void {
     this.fitBox();
+    if (this.box && this.untouched === undefined) {
+      this.untouched = this.box.value;
+      void this.loadEditor();
+    }
     if (this.takesFocus && this.box) {
       this.takesFocus = false;
       this.box.focus();
       const inside = this.box.value.length - 3;
       this.box.setSelectionRange(inside, inside);
     }
-    if (changed.has("expression") && changed.get("expression") === undefined) {
-      void this.loadEditor();
-    }
   }
 
-  /** The text box stays until every key would reach the editor. What was typed moves along. */
   private async loadEditor(): Promise<void> {
     await customElements.whenDefined(CODE_EDITOR);
     this.requestUpdate();
     await this.updateComplete;
     const { box, editor } = this;
+    if (!box || !editor) return;
     try {
-      await editor?.updateComplete;
+      await this.takeOver(box, editor);
     } catch {
-      // A part of it could not be loaded. The text box does the work.
-      return;
+      // A part of it did not load or works in another way now, so the text box stays.
+      if (!box.isConnected) return;
+      this.hasSuggestions = false;
+      editor.hidden = true;
     }
-    if (!box?.isConnected || !editor?.codemirror) return;
-    const hadFocus = this.shadowRoot?.activeElement === box;
-    const anchor = box.selectionStart;
-    editor.value = box.value;
-    this.hasSuggestions = true;
-    await Promise.all([this.updateComplete, editor.updateComplete]);
-    this.followEditor(editor);
-    if (!hadFocus) return;
-    editor.codemirror?.focus();
-    editor.codemirror?.dispatch({ selection: { anchor } });
   }
 
   /**
-   * Gives the editor its name, which has no property for that, and shows all of its list. The
-   * list looks for room in the window, but the part of the panel that scrolls can end before.
-   * The details of what is chosen in it would cover it. A narrow window has none, either.
+   * The text box stays until every key reaches the editor. What was typed, what is selected
+   * and the focus move along. Everything that can fail comes before the box goes.
    */
-  private followEditor(editor: CodeEditor): void {
-    const showParts = (): void => {
-      const { contentDOM, dom } = editor.codemirror ?? {};
-      if (contentDOM) contentDOM.ariaLabel = this.label;
-      const details = editor.shadowRoot?.querySelector<HTMLElement>(DETAILS);
-      if (details) details.style.display = "none";
-      const list = dom?.querySelector(LIST);
-      const reveal = (): void => list?.scrollIntoView({ block: "nearest" });
-      // It gets its place in the next frame.
-      if (list) requestAnimationFrame(() => requestAnimationFrame(reveal));
-    };
-    showParts();
-    if (!editor.shadowRoot) return;
-    new MutationObserver(showParts).observe(editor.shadowRoot, {
-      childList: true,
-      subtree: true,
+  private async takeOver(
+    box: HTMLTextAreaElement,
+    editor: CodeEditor
+  ): Promise<void> {
+    await editor.updateComplete;
+    editor.value = box.value;
+    await editor.updateComplete;
+    const { codemirror } = editor;
+    if (!box.isConnected || !codemirror || editor.value !== box.value) return;
+    codemirror.contentDOM.ariaLabel = this.label;
+    codemirror.dispatch({
+      selection: { anchor: box.selectionStart, head: box.selectionEnd },
     });
+    this.showWholeList(codemirror.dom);
+    const hasFocus = this.shadowRoot?.activeElement === box;
+    this.hasSuggestions = true;
+    if (!hasFocus) return;
+    editor.hidden = false;
+    codemirror.focus();
+  }
+
+  /**
+   * The list looks for room in the window, but the part of the panel that scrolls can end
+   * before. It is added to the editor itself, and gets its place in the next frame.
+   */
+  private showWholeList(dom: HTMLElement): void {
+    const reveal = (): void =>
+      dom.querySelector(LIST)?.scrollIntoView({ block: "nearest" });
+    new MutationObserver(() => {
+      requestAnimationFrame(() => requestAnimationFrame(reveal));
+    }).observe(dom, { childList: true });
   }
 
   private fitBox(): void {
@@ -220,10 +256,13 @@ export class OdsExpressionField extends LitElement {
 
   /** A text without delimiters is a literal again. */
   private save(): void {
-    const { draft, expression } = this;
     // The browser reports a blur, too, when a control is taken away.
-    if (expression === undefined || draft === expression) return;
-    this.change(isExpressionValue(draft) ? draft : null);
+    if (this.expression === undefined || this.untouched === undefined) return;
+    const { draft } = this;
+    if (draft === this.untouched) return;
+    this.untouched = draft;
+    this.saved = isExpressionValue(draft) ? draft : undefined;
+    this.change(this.saved ?? null);
   }
 
   /** What is typed is not finished when the editor takes the place of the box. */
@@ -303,8 +342,13 @@ export class OdsExpressionField extends LitElement {
     return html`
       <div class="expression" @keydown=${this.keysBeforeEditor}>
         <span>${this.label}</span>
-        ${this.hasSuggestions ? nothing : this.renderBox(expression)}
-        ${this.renderEditor(expression)}
+        ${keyed(
+          this.round,
+          html`
+            ${this.hasSuggestions ? nothing : this.renderBox(expression)}
+            ${this.renderEditor(expression)}
+          `
+        )}
       </div>
     `;
   }

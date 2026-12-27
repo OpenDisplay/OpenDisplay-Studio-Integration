@@ -34,7 +34,7 @@ export interface CodeEditor extends HTMLElement {
     dom: HTMLElement;
     contentDOM: HTMLElement;
     focus(): void;
-    dispatch(change: { selection: { anchor: number } }): void;
+    dispatch(change: { selection: { anchor: number; head: number } }): void;
   };
 }
 

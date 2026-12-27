@@ -703,8 +703,10 @@ It is there for a single line, too, and takes some of the width.
 Accepted: Home Assistant's editor has no setting for it.
 Since: 19.4
 
-## A template that was locked suggests nothing at first
-If you unlock an element while its properties are open, you can type in its templates, but nothing
-is suggested until you select the element again.
-Accepted: Home Assistant's editor adds its suggestions only when it is created, and this is rare.
+## Details of an entity cover the top of the list of suggestions
+While you write a template in a wide window, Home Assistant shows the state and the name of the
+marked entity beside its list. The properties have no room beside it, so the first two rows are
+covered. The arrow keys move the details along with the marked row, and typing more of the name
+makes the list shorter. A window of a phone does not show them.
+Accepted: Home Assistant's editor has no setting for it, and the list can be used with the keyboard.
 Since: 19.4

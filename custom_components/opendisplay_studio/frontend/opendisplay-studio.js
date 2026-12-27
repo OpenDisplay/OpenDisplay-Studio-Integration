@@ -37909,9 +37909,13 @@ var xV = (e, t, n) => {
 J([L({ attribute: !1 })], NV.prototype, "hass", void 0), J([L()], NV.prototype, "itemId", void 0), J([L()], NV.prototype, "value", void 0), J([L({ type: Boolean })], NV.prototype, "disabled", void 0), J([z("ha-entity-picker")], NV.prototype, "picker", void 0), NV = J([I("ods-entity-choice")], NV);
 //#endregion
 //#region src/ods-expression-field.ts
-var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popover", LV = "[class*=\"cm-snippetField\"]", RV = class extends N {
+var PV = "{{  }}", FV = [
+	"itemId",
+	"fieldKey",
+	"disabled"
+], IV = ".cm-tooltip-autocomplete", LV = "[class*=\"cm-snippetField\"]", RV = class extends N {
 	constructor(...e) {
-		super(...e), this.label = "", this.fieldKey = "", this.disabled = !1, this.hasSuggestions = !1, this.takesFocus = !1, this.keysBeforeEditor = {
+		super(...e), this.label = "", this.fieldKey = "", this.itemId = "", this.disabled = !1, this.hasSuggestions = !1, this.takesFocus = !1, this.round = 0, this.needsNewControls = !1, this.keysBeforeEditor = {
 			capture: !0,
 			handleEvent: (e) => {
 				e.key === "Enter" && (e.ctrlKey || e.metaKey) && (e.preventDefault(), e.stopPropagation(), Be(this.draft) ? this.save() : this.leave());
@@ -37971,6 +37975,9 @@ var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popov
         border-radius: 7px;
         font-size: 12px;
       }
+      ha-code-editor[hidden] {
+        display: none;
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -37995,42 +38002,46 @@ var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popov
       }
     `];
 	}
-	willUpdate(e) {
-		e.has("expression") && this.expression === void 0 && (this.hasSuggestions = !1);
+	connectedCallback() {
+		super.connectedCallback(), this.needsNewControls = this.hasUpdated, this.hasUpdated && this.requestUpdate();
 	}
-	updated(e) {
-		if (this.fitBox(), this.takesFocus && this.box) {
+	willUpdate(e) {
+		let t = FV.some((t) => e.has(t)), n = e.has("expression") && this.expression !== this.saved;
+		e.has("expression") && (this.saved = void 0), !(!t && !n && !this.needsNewControls) && (this.needsNewControls = !1, this.round += 1, this.untouched = void 0, this.saved = void 0, this.hasSuggestions = !1);
+	}
+	updated() {
+		if (this.fitBox(), this.box && this.untouched === void 0 && (this.untouched = this.box.value, this.loadEditor()), this.takesFocus && this.box) {
 			this.takesFocus = !1, this.box.focus();
 			let e = this.box.value.length - 3;
 			this.box.setSelectionRange(e, e);
 		}
-		e.has("expression") && e.get("expression") === void 0 && this.loadEditor();
 	}
 	async loadEditor() {
 		await customElements.whenDefined(zm), this.requestUpdate(), await this.updateComplete;
 		let { box: e, editor: t } = this;
-		try {
-			await t?.updateComplete;
+		if (!(!e || !t)) try {
+			await this.takeOver(e, t);
 		} catch {
-			return;
+			if (!e.isConnected) return;
+			this.hasSuggestions = !1, t.hidden = !0;
 		}
-		if (!e?.isConnected || !t?.codemirror) return;
-		let n = this.shadowRoot?.activeElement === e, r = e.selectionStart;
-		t.value = e.value, this.hasSuggestions = !0, await Promise.all([this.updateComplete, t.updateComplete]), this.followEditor(t), n && (t.codemirror?.focus(), t.codemirror?.dispatch({ selection: { anchor: r } }));
 	}
-	followEditor(e) {
-		let t = () => {
-			let { contentDOM: t, dom: n } = e.codemirror ?? {};
-			t && (t.ariaLabel = this.label);
-			let r = e.shadowRoot?.querySelector(IV);
-			r && (r.style.display = "none");
-			let i = n?.querySelector(FV), a = () => i?.scrollIntoView({ block: "nearest" });
-			i && requestAnimationFrame(() => requestAnimationFrame(a));
-		};
-		t(), e.shadowRoot && new MutationObserver(t).observe(e.shadowRoot, {
-			childList: !0,
-			subtree: !0
-		});
+	async takeOver(e, t) {
+		await t.updateComplete, t.value = e.value, await t.updateComplete;
+		let { codemirror: n } = t;
+		if (!e.isConnected || !n || t.value !== e.value) return;
+		n.contentDOM.ariaLabel = this.label, n.dispatch({ selection: {
+			anchor: e.selectionStart,
+			head: e.selectionEnd
+		} }), this.showWholeList(n.dom);
+		let r = this.shadowRoot?.activeElement === e;
+		this.hasSuggestions = !0, r && (t.hidden = !1, n.focus());
+	}
+	showWholeList(e) {
+		let t = () => e.querySelector(IV)?.scrollIntoView({ block: "nearest" });
+		new MutationObserver(() => {
+			requestAnimationFrame(() => requestAnimationFrame(t));
+		}).observe(e, { childList: !0 });
 	}
 	fitBox() {
 		this.box && (this.box.style.height = "auto", this.box.style.height = `${this.box.scrollHeight}px`);
@@ -38052,8 +38063,9 @@ var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popov
 		return (this.hasSuggestions ? this.editor : this.box)?.value ?? "";
 	}
 	save() {
-		let { draft: e, expression: t } = this;
-		t !== void 0 && e !== t && this.change(Be(e) ? e : null);
+		if (this.expression === void 0 || this.untouched === void 0) return;
+		let { draft: e } = this;
+		e !== this.untouched && (this.untouched = e, this.saved = Be(e) ? e : void 0, this.change(this.saved ?? null));
 	}
 	onBoxBlur() {
 		this.hasSuggestions || this.save();
@@ -38101,8 +38113,10 @@ var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popov
 		return j`
       <div class="expression" @keydown=${this.keysBeforeEditor}>
         <span>${this.label}</span>
-        ${this.hasSuggestions ? M : this.renderBox(e)}
-        ${this.renderEditor(e)}
+        ${Ij(this.round, j`
+            ${this.hasSuggestions ? M : this.renderBox(e)}
+            ${this.renderEditor(e)}
+          `)}
       </div>
     `;
 	}
@@ -38129,7 +38143,7 @@ var PV = "{{  }}", FV = ".cm-tooltip-autocomplete", IV = ".completion-info-popov
     `;
 	}
 };
-J([L()], RV.prototype, "label", void 0), J([L()], RV.prototype, "fieldKey", void 0), J([L({ reflect: !0 })], RV.prototype, "expression", void 0), J([L({ type: Boolean })], RV.prototype, "disabled", void 0), J([R()], RV.prototype, "hasSuggestions", void 0), J([z("textarea")], RV.prototype, "box", void 0), J([z(zm)], RV.prototype, "editor", void 0), J([z(".toggle")], RV.prototype, "toggleButton", void 0), RV = J([I("ods-expression-field")], RV);
+J([L()], RV.prototype, "label", void 0), J([L()], RV.prototype, "fieldKey", void 0), J([L()], RV.prototype, "itemId", void 0), J([L({ reflect: !0 })], RV.prototype, "expression", void 0), J([L({ type: Boolean })], RV.prototype, "disabled", void 0), J([R()], RV.prototype, "hasSuggestions", void 0), J([z("textarea")], RV.prototype, "box", void 0), J([z(zm)], RV.prototype, "editor", void 0), J([z(".toggle")], RV.prototype, "toggleButton", void 0), RV = J([I("ods-expression-field")], RV);
 //#endregion
 //#region src/ods-entity-field.ts
 var zV = ({ shape: e }) => e !== "enum", BV = class extends N {
@@ -38236,6 +38250,7 @@ var zV = ({ shape: e }) => e !== "enum", BV = class extends N {
 	renderControl() {
 		return j`
       <ods-expression-field
+        .itemId=${this.itemId}
         .label=${this.label}
         .fieldKey=${this.fieldKey}
         .expression=${this.showsEntity ? void 0 : this.expression}
@@ -40406,6 +40421,7 @@ var EH = 340, DH = 560, OH = () => ({
 	renderExpressible(e, t, n, r) {
 		return j`
       <ods-expression-field
+        .itemId=${e.id}
         .label=${n}
         .fieldKey=${t}
         .expression=${e.expressions?.[t]}
