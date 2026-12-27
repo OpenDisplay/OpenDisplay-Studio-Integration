@@ -1571,6 +1571,8 @@ switch (`assistant_access`).
   that is not possible any more is left out and named in `failed`. If the dashboard is gone, or the
   result is not valid, `canApply` is false and the answer is about the version that the assistant
   read. Whether entities are shared is not checked again, because the user may use all of them.
+- `changes` compares both dashboards field by field, without a list of fields, so a new setting has a
+  line without any work. The backend sends paths and values, and the sentences are for the panel.
 - `preview_sending` with `without_web` draws with `Access.WITHOUT_WEB`, for the picture of a proposal
   whose web addresses the user has not allowed yet.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was

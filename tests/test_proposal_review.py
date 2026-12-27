@@ -8,14 +8,19 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.proposal_review import design_changes
+from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from . import test_assistant_hiding, test_assistants
 from .test_assistant_changing import change, saved, text
 from .test_assistant_hiding import share, store
 from .test_assistant_proposing import EXAMPLE, image, propose, waiting
 from .test_basic_layout import basic, in_region
+from .test_embedded_pictures import address_of, picture_item
 from .test_items import container
 from .test_items import dashboard as dashboard_of
+from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -166,6 +171,12 @@ async def test_the_newest_work_of_the_user_stays_and_nothing_is_saved(
     assert [item["id"] for item in after["items"]] == ["a", "c"]
     fields = after["items"][0]["primitive"]
     assert [fields[key] for key in ("x", "y", "size")] == [40, 41, 33]
+    [first, *_] = [one for one in of_unsaved["changes"] if one.get("id") == "a"]
+    assert (first["field"], first["before"], first["after"]) == (
+        ["primitive", "x"],
+        7,
+        40,
+    )
 
 
 async def test_what_needs_a_failed_operation_fails_too(
@@ -229,7 +240,7 @@ async def test_a_new_dashboard_has_nothing_before(
     reviewed = await review(call, await propose(reader, EXAMPLE))
 
     assert reviewed["canApply"]
-    assert reviewed["before"] is None
+    assert (reviewed["before"], reviewed["changes"]) == (None, [])
     assert reviewed["dashboard"] == waiting(reader)[0].draft.content
 
 
@@ -245,3 +256,118 @@ async def test_the_picture_for_the_review_loads_no_web_address(
 
     assert drawn["success"]
     assert (calls, aioclient_mock.call_count) == (0, 1)
+
+
+def lines(old: list[Item], new: list[Item], **changes: Any) -> list[Item]:
+    before = validate_dashboard(dashboard_of(old), DEFAULT_REGISTRY)
+    after = {**dashboard_of(new), **changes}
+    return design_changes(before, validate_dashboard(after, DEFAULT_REGISTRY))
+
+
+def test_elements_that_are_added_removed_and_moved_have_a_line() -> None:
+    a, b, c, d = (text(item_id, name=item_id.upper()) for item_id in "abcd")
+    box = container("box", [d], name="Box")
+
+    changes = lines(
+        [a, b, c, box], [b, c, a, {**box, "children": []}, {**d, "name": "New"}]
+    )
+
+    moved = {"code": "moved", "before": None, "after": None}
+    assert changes == [
+        {**moved, "id": "a", "name": "A"},
+        {**moved, "id": "d", "name": "D", "before": "Box"},
+        {
+            "code": "changed",
+            "id": "d",
+            "name": "D",
+            "field": ["name"],
+            "before": "D",
+            "after": "New",
+        },
+    ]
+    assert lines([a], [b]) == [
+        {"code": "added", "id": "b", "name": "B"},
+        {"code": "removed", "id": "a", "name": "A"},
+    ]
+
+
+def every_setting(value: Item, path: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
+    found = []
+    for key, inner in value.items():
+        if isinstance(inner, dict) and inner:
+            found += every_setting(inner, (*path, key))
+        elif (*path, key) != ("id",):
+            found.append((*path, key))
+    return found
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        text("a", expressions={"x": "{{ 1 }}"}, visible=False),
+        {**widget_item("sensor-card", item_id="a"), "locked": True},
+        container("a", [], layout={"mode": "row"}),
+    ],
+    ids=["primitive", "widget", "container"],
+)
+def test_every_setting_has_a_line_of_its_own(item: Item) -> None:
+    before = validate_dashboard(dashboard_of([item]), DEFAULT_REGISTRY)
+    [stored] = before["items"]
+    settings = [one for one in every_setting(stored) if one != ("children",)]
+    assert len(settings) > 5
+
+    for *groups, key in settings:
+        after = deepcopy(before)
+        inner = after["items"][0]
+        for group in groups:
+            inner = inner[group]
+        old = inner[key]
+        inner[key] = ["another"]
+
+        [line] = design_changes(before, after)
+
+        assert line["field"] == [*groups, key]
+        assert (line["before"], line["after"]) == (old, ["another"])
+
+
+def test_a_setting_that_is_new_or_gone_has_only_one_value() -> None:
+    template = {"value": "{{ 1 }}", "x": "{{ 2 }}"}
+    plain, computed = text("a"), text("a", expressions=template)
+
+    new, gone = lines([plain], [computed]), lines([computed], [plain])
+
+    fields = [["expressions", "value"], ["expressions", "x"]]
+    assert [one["field"] for one in new] == [one["field"] for one in gone] == fields
+    assert [one["after"] for one in new] == list(template.values())
+    assert [one["before"] for one in gone] == list(template.values())
+    assert not any("before" in one for one in new)
+    assert not any("after" in one for one in gone)
+
+
+def test_settings_of_the_dashboard_have_no_element() -> None:
+    [line] = lines([], [], timeFormat="24")
+
+    assert line == {"code": "changed", "field": ["timeFormat"], "after": "24"}
+
+
+def test_a_basic_dashboard_tells_of_the_region_and_not_of_the_frame() -> None:
+    before, after = (
+        validate_dashboard(
+            {**dashboard_of([]), **basic([]), "items": [{**in_region("a"), **region}]},
+            DEFAULT_REGISTRY,
+        )
+        for region in ({}, {"region": "b"})
+    )
+
+    [line] = design_changes(before, after)
+
+    assert (line["field"], line["before"], line["after"]) == (["region"], "a", "b")
+
+
+def test_the_content_of_a_picture_is_in_no_line() -> None:
+    old, new = (picture_item("a", address_of(size)) for size in (4000, 4004))
+
+    changes = lines([old], [new])
+
+    assert changes
+    assert max(len(str(one)) for one in changes) < 500

@@ -1003,6 +1003,28 @@ export interface WaitingProposal {
   name: string;
 }
 
+/** One difference that a proposal makes. Without `id` it is about the dashboard itself. */
+export type ProposalChange =
+  | { code: "added" | "removed"; id: string; name: string }
+  /** The names of the containers, `null` for the display. Both are the same for a new order. */
+  | {
+      code: "moved";
+      id: string;
+      name: string;
+      before: string | null;
+      after: string | null;
+    }
+  | {
+      code: "changed";
+      id?: string;
+      name?: string;
+      /** The keys that lead to the setting, such as `["primitive", "x"]`. */
+      field: string[];
+      /** Missing if the setting was or is not there. */
+      before?: unknown;
+      after?: unknown;
+    };
+
 /** What a proposal does to the newest work of the user. */
 export interface ProposalReview {
   revision: number;
@@ -1012,6 +1034,7 @@ export interface ProposalReview {
   /** `null` for a new dashboard. */
   before: Dashboard | null;
   dashboard: Dashboard;
+  changes: ProposalChange[];
   /** What is not possible any more and was left out, with the name of the element if known. */
   failed: Array<{
     operation: "set" | "add" | "remove" | "dashboard";
