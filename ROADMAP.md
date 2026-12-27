@@ -2891,6 +2891,9 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
 - [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
   are at least as large as a fingertip on that display.
+  - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
+    something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
+    does not show areas, and no tap does anything.
 - [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.

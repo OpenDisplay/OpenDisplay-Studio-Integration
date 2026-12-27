@@ -1023,6 +1023,22 @@ helps. A paste by a step keeps the place.
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
 
+## The touch area of something at an angle is larger than what is seen
+
+At any other angle than a quarter turn, the area is the upright box around the element. So a tap
+beside a corner of it counts too, unless another area is drawn above it there.
+
+Accepted: a finger is not that exact. No step changes it yet.
+Since: 21.1a
+
+## An older version of Studio drops newer settings of a dashboard when it saves
+
+Studio stores only the settings that it knows. After going back to an older version, a dashboard that
+is saved there loses what came later, such as a touch area or the box of a text. The version before
+that save is kept, and can be restored after the update.
+
+Accepted: no setting is protected from this. No step changes it yet.
+Since: before 21.1a
 ## A picture inside a dashboard looks soft in a larger frame
 
 Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot

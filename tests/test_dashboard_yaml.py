@@ -341,6 +341,20 @@ class TestUnknownSettings:
 
         assert (await refusal(call, file)).startswith(f"{message} is not a setting")
 
+    async def test_a_touch_area_is_read_and_has_nothing_but_a_name(
+        self, call: Call
+    ) -> None:
+        file = stored_yaml("three-layouts")
+        heading = element_at(file, (0, 0))
+        heading["touch"] = {"name": "Next"}
+
+        read = await call("read_dashboard_file", file=file, mode="advanced")
+
+        [row, *_] = read["result"]["design"]["items"]
+        assert row["children"][0]["touch"] == {"name": "Next"}
+        heading["touch"]["size"] = 9
+        assert (await refusal(call, file)).startswith("Heading.touch.size is not")
+
     async def test_a_turn_is_one_only_of_inklets_and_containers(
         self, call: Call
     ) -> None:

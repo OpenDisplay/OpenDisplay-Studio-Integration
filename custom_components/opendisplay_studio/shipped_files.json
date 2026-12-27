@@ -184,6 +184,7 @@
   "switch.py",
   "template_entities.py",
   "thumbnails.py",
+  "touch_areas.py",
   "turned_items.py",
   "turns.py",
   "unknown_settings.py",

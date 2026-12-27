@@ -80,6 +80,8 @@ export interface ItemState {
   bindings?: ItemBindings;
   /** What the item asks of the automatic container it is in; never a calculated frame. */
   layoutRules?: LayoutChildRules;
+  /** Makes the item a touch area. Areas with the same name do the same. */
+  touch?: { name: string };
 }
 
 /** What an item stores for its widget, in the form that `version` of the package has. */
@@ -1040,6 +1042,16 @@ export interface PictureFit {
   height: number;
 }
 
+/** Where an item can be touched, in pixels of the dashboard and after all turns. */
+export interface TouchArea {
+  itemId: string;
+  name: string;
+  /** What is seen of the item, as an upright box cut at the edge of the display. */
+  box: ItemBounds;
+  /** The box at least as large as a fingertip. It counts only where no box is. */
+  reach: ItemBounds;
+}
+
 export interface ComposePreviewResponse {
   imageUrl: string;
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
@@ -1060,6 +1072,8 @@ export interface ComposePreviewResponse {
   itemPivots?: Record<string, { x: number; y: number }>;
   /** The angle of each shown primitive that gets it from a template, 0 too. */
   itemRotations?: Record<string, number>;
+  /** The touch areas that are shown, in drawing order. */
+  touchAreas?: TouchArea[];
   warnings: RenderWarning[];
   /** What the preview's expressions read; a change in any of it makes the preview stale. */
   dependencies: PreviewDependencies;
