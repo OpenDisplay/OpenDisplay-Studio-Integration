@@ -429,8 +429,9 @@ export const strings = {
           "When you save, the display shows this list instead of its usual dashboard.",
         endsRules: "A rule runs now. When you save, all rules that run end.",
         /** At a dashboard without a time. */
-        needsRule:
-          "This needs a rule that goes to the next dashboard. After saving, you can add one on the page of this display.",
+        needsRule: "This needs a rule that goes to the next dashboard.",
+        addRuleLater:
+          "After saving, you can add one on the page of this display.",
         /** Said while the switch is off. */
         needsUpdates:
           `The list does not go on by itself while “${keepUpToDate}” is off. ` +

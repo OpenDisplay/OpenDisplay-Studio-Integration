@@ -9,8 +9,8 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { entryLabel, picturesText } from "./display-lists";
-import { hasNextRule } from "./display-rules";
+import { entryLabel, lacksMove, picturesText } from "./display-lists";
+import { hasAllRules } from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import {
   batteryWarning,
@@ -493,6 +493,19 @@ export class OdsListPage extends LitElement {
     `;
   }
 
+  /** What is missing for a dashboard that stays until a rule moves on. */
+  private ruleHelp({ unit, dashboardId }: DraftRow): string {
+    const { draft, display, dashboards } = this;
+    const isStuck =
+      unit === "stays" &&
+      lacksMove(dashboardId, draft.rows, display, dashboards);
+    if (!isStuck) return "";
+    const { list, rules } = strings.displays;
+    const { needsRule, addRuleLater } = list.page;
+    const { too_many_rules: isFull } = rules.failures;
+    return `${needsRule} ${hasAllRules(display) ? isFull : addRuleLater}`;
+  }
+
   private renderRow(row: DraftRow, place: number): TemplateResult {
     const { display, dashboards } = this;
     const { list } = strings.displays;
@@ -501,7 +514,6 @@ export class OdsListPage extends LitElement {
     const name = `${place + 1}. ${label}`;
     const { dashboard, time } = this.problemsOf(row);
     const isUnseen = isPassedOver(row, display, dashboards);
-    const needsRule = row.unit === "stays" && !hasNextRule(display);
     return html`
       <li data-key=${row.key}>
         ${this.renderDashboard(row, place, dashboard)}
@@ -511,7 +523,7 @@ export class OdsListPage extends LitElement {
           ${this.renderButtons(row, place, name)}
         </div>
         ${renderHelp(isUnseen ? list.passedOver : "")}
-        ${renderHelp(needsRule ? list.page.needsRule : "")}
+        ${renderHelp(this.ruleHelp(row))}
         ${renderAlert("error", time, `time-${row.key}`)}
         ${this.renderAnswers(row, name)}
       </li>

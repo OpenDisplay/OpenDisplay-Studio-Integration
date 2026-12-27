@@ -211,6 +211,29 @@ describe("a rule that goes to the next dashboard of a list", () => {
     const again = withShow(withEnd(shows, told, end), told, next);
     expect(isEndLost(told, again)).toBe(false);
     expect(isEdited(told, again)).toBe(false);
+    // So what somebody else chooses later is followed.
+    const news: DisplayRule = { ...told, show: { move: "previous" } };
+    expect(isEdited(news, again)).toBe(false);
+    expect(replacedKeys(news, again)).toEqual([]);
+    const weather = withShow(again, told, { dashboardId: "weather" });
+    expect(editedRule(told, weather).forMinutes).toBe(20);
+  });
+
+  it("says when saving removes an end that somebody else changed meanwhile", () => {
+    const longer = { ...RULE, forMinutes: 30 };
+    const draft = withShow({}, RULE, next);
+    expect(replacedKeys(RULE, draft)).toEqual([]);
+    expect(replacedKeys(longer, draft)).toEqual(["end"]);
+    const other = withShow(draft, longer, { move: "previous" });
+    expect(replacedKeys(longer, other)).toEqual(["end"]);
+    expect(replacedKeys(longer, rebased(draft, longer))).toEqual([]);
+    // With the stored dashboard again nothing is removed.
+    expect(withShow(other, longer, RULE.show)).toEqual({});
+    // An end that was typed here is no less replaced.
+    const typed = withShow(withEnd({}, RULE, end), RULE, next);
+    expect(replacedKeys(longer, typed)).toEqual(["end"]);
+    const back = withShow(typed, longer, { dashboardId: "weather" });
+    expect(replacedKeys(longer, back)).toEqual(["end"]);
   });
 });
 

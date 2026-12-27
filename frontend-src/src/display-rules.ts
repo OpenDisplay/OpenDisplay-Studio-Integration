@@ -6,7 +6,7 @@ import {
 } from "./display-schedules";
 import { codeFrom } from "./error-message";
 import { momentText, timeOfDayText, type Clock } from "./moment-text";
-import { hasTimeOfDay } from "./rule-triggers";
+import { hasTimeOfDay, working } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { shortText } from "./stored-limits";
 import { strings } from "./strings";
@@ -77,11 +77,13 @@ const MOST_RULES = 20;
 export const hasAllRules = ({ rules }: ScheduledDisplay): boolean =>
   rules.length >= MOST_RULES;
 
-/** Whether a rule moves the list on. One that is turned off does not. */
-export const hasNextRule = ({ rules }: ScheduledDisplay): boolean =>
-  rules.some(
-    (rule) => isUsable(rule) && rule.enabled && moveOf(rule) === "next"
-  );
+/** Whether anything can start a rule. If one of several was refused, the others still do. */
+const canStart = ({ enabled, triggers, problem }: UsableRule): boolean =>
+  enabled && working(triggers).length > (problem === "invalid_trigger" ? 1 : 0);
+
+/** Whether a rule moves the list, whatever the direction. Both go round. */
+export const hasMoveRule = ({ rules }: ScheduledDisplay): boolean =>
+  rules.some((rule) => isUsable(rule) && canStart(rule) && moveOf(rule));
 
 /** What a rule shows, and for how long. */
 export const ruleSentence = (

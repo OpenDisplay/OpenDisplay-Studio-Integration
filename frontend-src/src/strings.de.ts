@@ -412,7 +412,9 @@ export const german: StringsOverride = {
         endsRules:
           "Gerade läuft eine Regel. Wenn du speicherst, enden alle laufenden Regeln.",
         needsRule:
-          "Dafür braucht es eine Regel, die zum nächsten Dashboard geht. Nach dem Speichern kannst du sie auf der Seite dieses Displays hinzufügen.",
+          "Dafür braucht es eine Regel, die zum nächsten Dashboard geht.",
+        addRuleLater:
+          "Nach dem Speichern kannst du sie auf der Seite dieses Displays hinzufügen.",
         needsUpdates:
           `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter. ` +
           "Der Schalter ist auf der Seite dieses Displays.",

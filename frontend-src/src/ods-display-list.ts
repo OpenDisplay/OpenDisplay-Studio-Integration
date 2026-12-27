@@ -7,15 +7,19 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import { listRows, picturesText, turnEnd, type ListRow } from "./display-lists";
-import { hasAllRules, hasNextRule } from "./display-rules";
 import {
-  activeEntries,
+  lacksMove,
+  listRows,
+  picturesText,
+  turnEnd,
+  type ListRow,
+} from "./display-lists";
+import { hasAllRules } from "./display-rules";
+import {
   choicesHelp,
   dashboardChoices,
   durationText,
   scheduleOf,
-  shownInTurn,
   usesList,
 } from "./display-schedules";
 import { emit, type OdsEvent } from "./events";
@@ -170,10 +174,8 @@ export class OdsDisplayList extends LitElement {
   }
 
   /** What is missing where only a rule moves on. */
-  private renderStuck(row: ListRow): TemplateResult | typeof nothing {
+  private renderStuck(): TemplateResult {
     const { display } = this;
-    const isStuck = row.minutes === null && !hasNextRule(display);
-    if (!isStuck || !row.canBeShown) return nothing;
     const { nothingMovesOn, addNextRule } = strings.displays.list;
     return html`
       <span class="note">
@@ -190,10 +192,14 @@ export class OdsDisplayList extends LitElement {
     `;
   }
 
-  private renderRow(row: ListRow): TemplateResult {
+  private renderRow(row: ListRow, rows: ListRow[]): TemplateResult {
+    const { display, dashboards } = this;
     const { stays } = strings.displays.list;
     const { language } = this.hass;
     const note = this.noteFor(row);
+    const isStuck =
+      row.minutes === null &&
+      lacksMove(row.dashboardId, rows, display, dashboards);
     return html`
       <li aria-current=${row.isTurn ? "true" : nothing}>
         <span class="name">${row.label}</span>
@@ -207,7 +213,7 @@ export class OdsDisplayList extends LitElement {
               `
             : nothing
         }
-        ${this.renderStuck(row)}
+        ${isStuck ? this.renderStuck() : nothing}
       </li>
     `;
   }
@@ -266,16 +272,15 @@ export class OdsDisplayList extends LitElement {
     }
     const { display, dashboards, hass } = this;
     const rows = listRows(display, dashboards);
-    const entries = activeEntries(display);
-    const pictures = picturesText(entries, display, dashboards, hass.language);
-    const isAnyShown = shownInTurn(this.display, this.dashboards) > 0;
-    const { automatic } = scheduleOf(this.display);
+    const pictures = picturesText(rows, display, dashboards, hass.language);
+    const isAnyShown = rows.some(({ canBeShown }) => canBeShown);
+    const { automatic } = scheduleOf(display);
     const stopped = automatic ? "" : list.stopped;
     const help = isAnyShown ? stopped : list.noneShown;
     return html`
       <span class="field-label" id="title">${list.count(rows.length)}</span>
       <ol aria-labelledby="title">
-        ${rows.map((row) => this.renderRow(row))}
+        ${rows.map((row) => this.renderRow(row, rows))}
       </ol>
       <p class="field-help" ?hidden=${!help}>${help}</p>
       ${renderHelp(automatic ? pictures : "")}

@@ -828,7 +828,8 @@ displays also names the dashboard of the rule that runs, and until when.
   come. After a restart Studio also makes up for such times. It cannot do that for anything else that
   starts a rule.
 - A display can have up to 20 rules, and a rule up to 10 things that start it. A rule that changes the
-  display 12 times in an hour is ignored until the hour is over. Presses of a button do not count.
+  display 12 times in an hour is ignored until the hour is over. Presses of a button do not count. A
+  rule for the next or the previous dashboard goes on moving the list, but then waits for the shortest interval.
 - **A picture that you send while a rule runs** stays until the next update, also when the rule ends
   before that. **Show the usual dashboard** brings that one back at once.
 - For conditions or several actions, write an automation that
@@ -858,8 +859,8 @@ have a time: a press moves on before that is over.
 - **On a battery, fewer turns are better.** Studio says about how many pictures a day the turns cost, if
   each dashboard has a time and the display is not known to be on a cable. What changes in a dashboard
   and what rules show comes on top.
-- **Each press of a button counts once**, and ends all rules that run. In a pause a press does nothing,
-  also not later.
+- **Each press of a button counts once**, and ends all rules that run. A second press of the same
+  button within one second does not count. In a pause a press does nothing, also not later.
 - **Turns need the switch Keep up to date.** While it is off, the list does not go on by itself.
 - **Turns go on during quiet hours.** In a [pause](#pause-a-display) and while a rule runs, the list
   goes on unseen.

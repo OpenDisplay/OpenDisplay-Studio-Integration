@@ -8,6 +8,7 @@ import {
   scheduleOf,
   usualLabel,
 } from "./display-schedules";
+import { hasMoveRule } from "./display-rules";
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import type {
@@ -94,6 +95,32 @@ export const longerTurns = (
     minutes: minutes === null ? null : Math.max(minutes, interval),
   }));
 
+/** The entries that are not passed over. */
+const shownOf = <Entry extends Pick<ListEntry, "dashboardId">>(
+  list: Entry[],
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): Entry[] =>
+  list.filter(
+    ({ dashboardId: id }) =>
+      describedDashboard(id, display, dashboards).state === "ready"
+  );
+
+/**
+ * Whether a list cannot go on from a dashboard without a time, but could with a rule. If no other
+ * dashboard can be shown, a rule would change nothing.
+ */
+export const lacksMove = (
+  dashboardId: string,
+  list: Array<Pick<ListEntry, "dashboardId">>,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): boolean => {
+  const shown = shownOf(list, display, dashboards);
+  const ids = new Set(shown.map((entry) => entry.dashboardId));
+  return ids.has(dashboardId) && ids.size > 1 && !hasMoveRule(display);
+};
+
 const DAY = 24 * 60;
 
 /**
@@ -107,10 +134,7 @@ export const picturesText = (
   language: string
 ): string => {
   if (display.power === "external") return "";
-  const shown = list.filter(
-    ({ dashboardId: id }) =>
-      describedDashboard(id, display, dashboards).state === "ready"
-  );
+  const shown = shownOf(list, display, dashboards);
   const changes = shown.filter(
     ({ dashboardId }, place) =>
       dashboardId !== shown[(place + 1) % shown.length].dashboardId

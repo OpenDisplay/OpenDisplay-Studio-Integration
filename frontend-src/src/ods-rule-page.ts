@@ -312,12 +312,13 @@ export class OdsRulePage extends LitElement {
     return save.code === "rule_changed" ? changedMeanwhile : save.failure;
   }
 
-  /** What is stored of a field that somebody else changed too. */
+  /** What is stored of something that somebody else changed too. */
   private renderStored(
-    key: keyof RuleInput,
-    text: string
+    text: string,
+    ...keys: Array<keyof RuleInput>
   ): TemplateResult | typeof nothing {
-    const isReplaced = replacedKeys(this.told, this.draft).includes(key);
+    const replaced = replacedKeys(this.told, this.draft);
+    const isReplaced = keys.some((key) => replaced.includes(key));
     const { storedNow } = strings.displays.rules.page;
     return renderHelp(isReplaced ? storedNow(text) : "");
   }
@@ -392,11 +393,12 @@ export class OdsRulePage extends LitElement {
     if (!move && shownBy(edited) === undefined) return nothing;
     const { page, problems } = strings.displays.rules;
     const isStuck = move !== undefined && !usesList(display);
+    const stored = this.storedSentence(clock);
     return html`
       <div class="field">
         <label class="field-label" for="show">${page.shows}</label>
         ${this.renderSelect()}
-        ${this.renderStored("show", this.storedSentence(clock))}
+        ${this.renderStored(stored, "show", ...(move ? ["end" as const] : []))}
         ${renderAlert("error", this.dashboardFailure, "show-refused")}
         ${renderAlert("warning", isStuck ? problems.no_list : "")}
         ${renderHelp(move ? page.movesHelp : choicesHelp(display, dashboards))}
@@ -422,7 +424,7 @@ export class OdsRulePage extends LitElement {
         @rule-end-change=${this.onEnd}
         @keydown=${this.onKey}
       ></ods-rule-end>
-      ${this.renderStored("end", this.storedSentence(clock))}
+      ${this.renderStored(this.storedSentence(clock), "end")}
     `;
   }
 
@@ -500,7 +502,7 @@ export class OdsRulePage extends LitElement {
             @keydown=${this.onKey}
           />
         </div>
-        ${this.renderStored("name", this.told.name)}
+        ${this.renderStored(this.told.name, "name")}
         ${renderAlert(
           "error",
           isMissing ? page.nameMissing : "",

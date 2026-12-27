@@ -149,6 +149,13 @@ test("each row says what is wrong with it, and nothing is lost unasked", async (
   await unit(page, "My day").selectOption("Until a rule moves on");
   await expect(amount(page, "My day")).toHaveCount(0);
   await expect(row).toContainText(needsRule);
+  await expect(row).toContainText("you can add one on the page");
+  // Those that are off fill the display all the same.
+  const isOff = { ...NEXT, enabled: false };
+  const twenty = Array.from({ length: 20 }, (_, id) => ({ ...isOff, id }));
+  await changeDisplay(page, "hallway", { rules: twenty });
+  await expect(row).toContainText(`${needsRule} A display can have at most 20`);
+  await expect(row).not.toContainText("you can add one");
   await changeDisplay(page, "hallway", { rules: [NEXT] });
   await expect(row).not.toContainText(needsRule);
   await unit(page, "My day").selectOption("minutes");

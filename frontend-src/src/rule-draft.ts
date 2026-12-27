@@ -44,10 +44,13 @@ interface Edit<Value> {
 }
 
 type Edits = { [Key in EditedKey]?: Edit<RuleInput[Key]> };
+type Befores = { [Key in EditedKey]?: { before: RuleInput[Key] } };
 
 export interface RuleDraft extends Edits {
   /** The end that was typed last, also if that is the stored one again. */
   typed?: RuleEnd;
+  /** The end that a step in the list took away. `value` is there if it was typed. */
+  hiddenEnd?: { before: RuleEnd; value?: RuleEnd };
 }
 
 const KEYS: EditedKey[] = ["triggers", "show", "end", "urgent", "name"];
@@ -99,9 +102,12 @@ export const withEnd = (
   typed: end,
 });
 
+const isStep = (told: DisplayRule, { show }: RuleDraft): boolean =>
+  moveOf({ show: show ? show.value : told.show }) !== undefined;
+
 /**
- * The same for what it shows. A step in the list has no end. One that was typed stays for another
- * choice, and so does the step itself, because nobody else took that end away.
+ * The same for what it shows. A step in the list has no end. What is taken away then is no edit,
+ * but one that was typed comes back with a dashboard.
  */
 export const withShow = (
   draft: RuleDraft,
@@ -109,13 +115,22 @@ export const withShow = (
   show: RuleTarget,
   mayBeStored = false
 ): RuleDraft => {
-  const hidesEnd = draft.end !== undefined && moveOf({ show }) !== undefined;
-  return withEdit(draft, told, "show", show, mayBeStored || hidesEnd);
+  const { hiddenEnd, ...others } = draft;
+  const hidden = isStep(told, draft) ? hiddenEnd : undefined;
+  const changed = withEdit(others, told, "show", show, mayBeStored);
+  if (moveOf({ show })) {
+    const { end, ...withoutEnd } = changed;
+    const before = inputOf(told).end;
+    return { ...withoutEnd, hiddenEnd: end ?? hidden ?? { before } };
+  }
+  if (!hidden?.value) return changed;
+  const end = { value: hidden.value, before: hidden.before };
+  return withEdit({ ...changed, end }, told, "end", end.value, mayBeStored);
 };
 
 /** The same changes, but of the rule as it is now. */
 export const rebased = (draft: RuleDraft, told: DisplayRule): RuleDraft => {
-  const { name, show, triggers, end, urgent } = draft;
+  const { name, show, triggers, end, hiddenEnd, urgent } = draft;
   const before = inputOf(told);
   return {
     ...draft,
@@ -123,6 +138,7 @@ export const rebased = (draft: RuleDraft, told: DisplayRule): RuleDraft => {
     ...(show && { show: { ...show, before: before.show } }),
     ...(triggers && { triggers: { ...triggers, before: before.triggers } }),
     ...(end && { end: { ...end, before: before.end } }),
+    ...(hiddenEnd && { hiddenEnd: { ...hiddenEnd, before: before.end } }),
     ...(urgent && { urgent: { ...urgent, before: before.urgent } }),
   };
 };
@@ -147,7 +163,7 @@ export const hasEnd = ({ forMinutes, until }: DisplayRule): boolean =>
 
 /** Whether somebody else made it a rule that cannot have the end that the user typed. */
 export const isEndLost = (told: DisplayRule, draft: RuleDraft): boolean =>
-  draft.end !== undefined && !draft.show && typedEnd(told, draft) === undefined;
+  draft.end !== undefined && typedEnd(told, draft) === undefined;
 
 /** Whether the user chose an end, and not that the rule stays. */
 const hasChosenEnd = ({ typed }: RuleDraft): boolean =>
@@ -164,7 +180,7 @@ export const editedRule = (
   const edited = {
     ...told,
     ...(end && storedEnd(end)),
-    ...(moveOf({ show: shown }) && { forMinutes: null, until: null }),
+    ...(isStep(told, draft) && { forMinutes: null, until: null }),
     name: name ? name.value.trim() : told.name,
     show: shown,
     triggers: triggers ? triggers.value : told.triggers,
@@ -210,7 +226,8 @@ export const replacedKeys = (
   told: DisplayRule,
   draft: RuleDraft
 ): EditedKey[] => {
-  const edits: Edits = draft;
+  const end = draft.end ?? draft.hiddenEnd;
+  const edits: Befores = { ...draft, end };
   const stored = inputOf(told);
   const edited = inputOf(editedRule(told, draft));
   const isReplaced = <Key extends EditedKey>(key: Key): boolean => {

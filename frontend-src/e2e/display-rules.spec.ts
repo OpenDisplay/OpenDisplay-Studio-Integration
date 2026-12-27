@@ -1406,20 +1406,21 @@ test("where nothing moves a list on, a link leads to a rule that does", async ({
   await expect(editor(page).getByRole("alert")).toHaveCount(0);
   await shown(page).selectOption("Weather");
   await expect(minutes(page)).toHaveValue("25");
-  await shown(page).selectOption("The next dashboard of the list");
-  await expect(nameField(page)).toHaveValue("The next dashboard of the list");
+  const previous = "The previous dashboard of the list";
+  await shown(page).selectOption(previous);
+  await expect(nameField(page)).toHaveValue(previous);
   await save(page).click();
 
-  await expect(edit(page, "The next dashboard of the list")).toBeFocused();
+  await expect(edit(page, previous)).toBeFocused();
   expect(await lastCall(page, SET)).toMatchObject({
-    rule: { show: { move: "next" }, forMinutes: null, until: null },
+    rule: { show: { move: "previous" }, forMinutes: null, until: null },
   });
-  await expect(rule(page, "The next dashboard of the list")).toContainText(
-    "Goes to the next dashboard"
+  await expect(rule(page, previous)).toContainText(
+    "Goes to the previous dashboard"
   );
   await expect(details(page)).not.toContainText(stuck);
   // One that is turned off moves nothing.
-  await turn(page, "The next dashboard of the list").click();
+  await turn(page, previous).click();
   await expect(details(page)).toContainText(stuck);
 
   const timed = [list[0], { ...list[1], minutes: 10 }];
@@ -1427,6 +1428,19 @@ test("where nothing moves a list on, a link leads to a rule that does", async ({
     schedule: { ...schedule, list: timed },
   });
   await expect(details(page)).toContainText("about 72 pictures a day");
+
+  // Somebody else changes the end that a step takes away.
+  await setRules(page, [LAUNDRY]);
+  await edit(page, "Washing machine").click();
+  await shown(page).selectOption("The next dashboard of the list");
+  await expect(editor(page).getByRole("alert")).toHaveCount(0);
+  await setRules(page, [{ ...LAUNDRY, forMinutes: 30 }]);
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "This rule was changed meanwhile."
+  );
+  await expect(editor(page)).toContainText(
+    "Stored now: Shows Weather for 30 minutes"
+  );
 });
 
 test("it fits a phone in German", async ({ page }) => {
