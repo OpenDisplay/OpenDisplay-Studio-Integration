@@ -17,6 +17,7 @@ from homeassistant.components.homeassistant.exposed_entities import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+from .data_providers.resolver import OPTION_REFERENCE_PREFIX, PICK_REFERENCE_PREFIX
 from .entity_places import EntityPlaces
 from .home_entities import ENTITY_SELECTOR
 from .items import every_item
@@ -36,18 +37,20 @@ HIDDEN: Final = "(hidden)"
 ASSISTANT: Final = "conversation"
 _SECRET: Final = re.compile(
     rf"""
-    {ADDRESS_SIGN} | ^// | \\\\\w
-    | (?<![\w.-])(?:[\w-]{{1,63}}\.){{1,8}}[a-z]{{2,}}(?::\d{{2,5}}\b | (?::\d+)?/[a-z])
+    {ADDRESS_SIGN} | (?:^|["'(])//\w | \\\\\w
+    | (?<![\w.-])(?:[\w-]{{1,63}}\.){{1,8}}[a-z]{{2,}}
+      (?::\d{{2,5}}\b | (?::\d+)?/(?:[a-z_] | \d+[a-z_/]))
+    | (?<![\w.-])[a-z][\w-]{{0,62}}:\d{{2,5}}/[a-z_] | \[[\da-f:]*::[\da-f:]*\](?:/|:\d)
     | (?<![\d.])\d{{1,3}}(?:\.\d{{1,3}}){{3}}(?![\d.])
     # The content of a file, such as a picture.
     | \bdata:[\w/+.-]*[;,]
     # A name with its value, a login before a host, and the code for a wireless network.
-    | (?:passw(?:or[dt]|d)|passphrase|pwd|token|secret|api[ _-]?key|user(?:name)?|login)
-      ["']?\s*[:=]\s*[^\s=]
-    | [^\s:@/]{{1,64}}:[^\s@/]{{1,64}}@\w
+    | (?:passw(?:or[dt]|d)|passphrase|pwd|\bpass(?=\s*=)|token|secret|api[ _-]?key
+      |user(?:[_-]?name)?|login)["']?\s*[:=]\s*[^\s=]
+    | [^\s:@/]{{1,64}}(?<!mailto):[^\s@/]{{1,64}}@\w
     | \bwifi:[a-z]:
     # A token has a usual beginning, or is a long row of letters and digits.
-    | \bbearer\s+\S{{8}} | \beyj[\w-]+\.[\w-]+\.
+    | \bbearer\s+\S | \bbasic\s+(?=\S*[\d=])[\w+/=]{{4}} | \beyj[\w-]+\.[\w-]+\.
     | (?<![\w.-])(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{{32,}}
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -130,6 +133,8 @@ def _hide_settings(
         # Nobody knows what its settings mean.
         widget.update(sources=HIDDEN, options=HIDDEN)
         return
+    data = registry.package(widget["type"]).manifest["data"]
+    parameters = {str(value) for params in data.values() for value in params.values()}
     for fields, values in places.settings(widget):
         for field in fields:
             key, [(kind, config)] = field["key"], field["selector"].items()
@@ -138,6 +143,9 @@ def _hide_settings(
                 (config or {}).get("type") == "password"
                 or without_secret(f"{key}:x") == HIDDEN
             )
-            is_unclear = "data" in field and kind != ENTITY_SELECTOR
+            is_parameter = kind == "text" and not parameters.isdisjoint(
+                {OPTION_REFERENCE_PREFIX + key, PICK_REFERENCE_PREFIX + key}
+            )
+            is_unclear = is_parameter or ("data" in field and kind != ENTITY_SELECTOR)
             if values.get(key) and (is_secret or is_unclear):
                 values[key] = HIDDEN

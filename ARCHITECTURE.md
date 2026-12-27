@@ -1469,8 +1469,8 @@ switch (`assistant_access`).
   rule, and the lists are sorted by what is shown.
 - Of an Inklet, a text setting is hidden too if its selector is for a password or its key says that
   it is a secret, such as `apiKey`. So is what a data source gets (the id of a source, or a field
-  with `data`) unless it is an entity, because only that source knows what it means. Of an Inklet
-  that is not installed, no source and no option is shown.
+  with `data`, or a text that a parameter of it refers to) unless it is an entity, because only that
+  source knows what it means. Of an Inklet that is not installed, no source and no option is shown.
 - `find_entities` gives only entities that are shared. `is_shared` only reads the choice that Home
   Assistant has stored. It does not use `async_should_expose`, which stores the default of Home
   Assistant for an entity without a choice. Such an entity counts as not shared, and the page

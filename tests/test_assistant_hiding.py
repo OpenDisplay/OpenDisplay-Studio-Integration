@@ -91,6 +91,10 @@ SECRET_TEXTS = (
     "//nas/s3cret",
     "\\\\nas\\s3cret",
     "nas.example/s3cret",
+    "nas.local/2026/s3cret.jpg",
+    "nas:8123/s3cret",
+    "[fd00::1]/s3cret",
+    "{{ '//nas/s3cret' }}",
     "s3cret.example:8123",
     "At 192.168.47.11, s3cret",
     "aa:bb:cc:dd:ee:ff s3cret",
@@ -100,8 +104,11 @@ SECRET_TEXTS = (
     "WIFI:S:Home;T:WPA;P:s3cret;;",
     "WLAN-Passwort: s3cret",
     "username=s3cret",
+    "user_name=s3cret",
+    "pass=s3cret",
     "api_key=s3cret",
-    "Bearer s3cret-s3cret",
+    "Bearer s3cret",
+    "Authorization: Basic s3cret==",
     "eyJhbGciOi.s3cret.abc",
     "0a1b2c3d4e5f60718293a4b5c6s3cret",
     "{{ 'https://nas/s3cret' }}",
@@ -114,7 +121,8 @@ SHOWN_TEXTS = (
     "Open 7.30/8.30, ct/kWh, km/h, 21.5 °C \U0001f3e0",
     "Studio v1.10.0, 24.12.2026 19:30:00, 2026-12-24T19:30:00",
     "8:00 Math\n9:45 Art",
-    "Anna@example.org",
+    "mailto:anna@example.org",
+    "A basic dashboard of 2026, [12:30:15] or Mon:10/12",
     "nas.local",
     "Our data: 5 tokens, no password",
     "[red]Hot[/red]",
@@ -123,6 +131,7 @@ SHOWN_TEXTS = (
     f"{{{{ states('{ALARM}') }}}}",
     "{% for one in states.person %}{{ one.attributes['name'] }}{% endfor %}",
     "{{ states('sensor.kitchen') | float / 1000 // 2 }}",
+    "{{ value.power/1000 }}{{ items[::2] }}",
     "{{ state_attr('camera.door', 'access_token') }}",
 )
 
@@ -149,12 +158,12 @@ async def test_texts_and_templates_are_shown_unless_they_have_a_secret(
     assert dict(zip(both, shown, strict=True)) == expected
     assert [item["name"] for item in plain] == shown
     templates = [one for one in both if "{" in one]
-    evaluated = [item["expressions"]["value"] for item in templated]
-    assert dict(zip(templates, evaluated, strict=True)) == {
+    templates_shown = [item["expressions"]["value"] for item in templated]
+    assert dict(zip(templates, templates_shown, strict=True)) == {
         one: expected[one] for one in templates
     }
     assert hidden[:2] == ["items[0].name", "items[0].primitive.value"]
-    assert len(hidden) == 2 * len(SECRET_TEXTS) + 3
+    assert len(hidden) == 2 * len(SECRET_TEXTS) + 4
 
 
 async def test_an_entity_that_is_not_shared_is_read_but_not_found(
@@ -185,22 +194,28 @@ async def test_an_entity_that_is_not_shared_is_read_but_not_found(
 
 
 @pytest.mark.parametrize(
-    "item",
+    ("item", "places"),
     [
         # Only its data source knows what this is.
-        widget_item("device-card", sources={"device": [{"id": "s3cret"}]}),
+        (
+            widget_item("device-card", sources={"device": [{"id": "s3cret"}]}),
+            ["items[0].widget.sources.device[0].id"],
+        ),
         # Nobody knows what the texts of an Inklet are that is not installed.
-        widget_item("gone", sources={"a": [{"id": "s3cret"}]}, options={"b": "Anna"}),
+        (
+            widget_item("gone", sources={"a": [{"id": "a"}]}, options={"b": "Anna"}),
+            ["items[0].widget.sources", "items[0].widget.options"],
+        ),
     ],
     ids=["device", "not installed"],
 )
 async def test_what_an_inklet_cannot_tell_is_hidden(
-    reader: Assistant, item: Item
+    reader: Assistant, item: Item, places: list[str]
 ) -> None:
     [found], hidden = await read(reader, item)
 
     assert found["widget"]["type"] == item["widget"]["type"]
-    assert hidden
+    assert sorted(hidden) == sorted(places)
 
 
 async def test_a_picture_inside_a_dashboard_makes_it_not_too_large(
@@ -245,9 +260,12 @@ options:
   - section: content
     fields:
       - {key: note, label: Note, selector: {text: {}}}
+      - {key: account, label: Account, selector: {text: {}}}
       - {key: apiKey, label: Key, selector: {text: {}}}
       - {key: code, label: Code, selector: {text: {type: password}}}
       - {key: bars, label: Bars, selector: {number: {}}}
+data:
+  device_entities: {login: "@options.account", bars: "@options.bars"}
 """
 
 
@@ -264,7 +282,11 @@ async def test_an_inklet_of_somebody_else_shows_what_is_clear_and_no_secret(
             "device": [{"id": "s3cret", "label": "Anna"}],
             "meter": [{"id": SHARED, "account": "4711", "size": 3}],
         },
-        options={"note": "Anna", "apiKey": "s3cret", "code": "s3cret", "bars": 4},
+        options={
+            "note": "Anna",
+            "bars": 4,
+            **dict.fromkeys(("apiKey", "code", "account"), "s3cret"),
+        },
     )
 
     [found], hidden = await read(reader, item)
@@ -273,8 +295,11 @@ async def test_an_inklet_of_somebody_else_shows_what_is_clear_and_no_secret(
         "device": [{"id": HIDDEN, "label": "Anna"}],
         "meter": [{"id": SHARED, "account": HIDDEN, "size": 3}],
     }
-    shown = {"note": "Anna", "apiKey": HIDDEN, "code": HIDDEN, "bars": 4}
-    assert found["widget"]["options"] == shown
+    assert found["widget"]["options"] == {
+        "note": "Anna",
+        "bars": 4,
+        **dict.fromkeys(("apiKey", "code", "account"), HIDDEN),
+    }
     assert "items[0].widget.options.apiKey" in hidden
 
 

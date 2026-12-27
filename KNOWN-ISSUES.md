@@ -1332,3 +1332,11 @@ with a warning is shown.
 
 Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c
+
+## An assistant can see a value in the name of a shared entity
+
+Home Assistant can give an entity a name from a template, such as "Kitchen 21.5 °C". An assistant
+that searches entities gets the names of those that you share, so it gets such a value too.
+
+Accepted: a name is what the assistant finds an entity by, and Studio cannot tell how it was made.
+Since: 22.1c
