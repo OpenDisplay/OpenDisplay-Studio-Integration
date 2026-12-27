@@ -77,6 +77,15 @@ describe("the size of the element that was selected first", () => {
     });
   });
 
+  it("goes to the box of a text", () => {
+    const values = { x: 50, y: 60, max_width: 40, fit_height: 30, size: 20 };
+    const text = primitiveItem("text", "a", values);
+
+    expect(matched("width", [clock, text])).toEqual({
+      a: { x: 50, y: 60, width: 120, height: 30 },
+    });
+  });
+
   it("is that of the first in the selection, not of the lowest layer", () => {
     const items = [box("a", [1, 2, 30, 20]), box("b", [50, 60, 40, 30])];
 

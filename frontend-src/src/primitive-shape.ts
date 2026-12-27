@@ -1,4 +1,5 @@
 import { anchorFraction, anchoredBox } from "./anchor";
+import { hasTextBox } from "./text-box";
 import type { ItemBounds, Primitive } from "./types";
 
 /** A primitive given by two opposite corners. */
@@ -27,8 +28,12 @@ interface Size {
   height: number;
 }
 
-/** Primitives whose size the backend measures: it depends on data and fonts. */
+/**
+ * Primitives whose size the backend measures: it depends on data and fonts. A text with a box
+ * is as large as that, but as wide as its letters without a width.
+ */
 export const isMeasured = (primitive: Primitive): boolean =>
+  !(hasTextBox(primitive) && primitive.max_width) &&
   ["text", "multiline", "qrcode", "debug_grid"].includes(primitive.type);
 
 const estimatedText = (value: string, size: number): Size => {
@@ -40,17 +45,33 @@ const estimatedText = (value: string, size: number): Size => {
   };
 };
 
+const textSize = (
+  primitive: Extract<Primitive, { type: "text" }>,
+  measured?: ItemBounds
+): Size => {
+  const estimated = estimatedText(primitive.value, primitive.size);
+  if (hasTextBox(primitive)) {
+    const { width } = measured ?? estimated;
+    return {
+      width: primitive.max_width ?? width,
+      height: primitive.fit_height,
+    };
+  }
+  return (
+    measured ?? {
+      width: primitive.max_width
+        ? Math.min(estimated.width, primitive.max_width)
+        : estimated.width,
+      height: estimated.height,
+    }
+  );
+};
+
 const textBounds = (
   primitive: Extract<Primitive, { type: "text" }>,
   measured?: ItemBounds
 ): ItemBounds => {
-  const estimated = estimatedText(primitive.value, primitive.size);
-  const size = measured ?? {
-    width: primitive.max_width
-      ? Math.min(estimated.width, primitive.max_width)
-      : estimated.width,
-    height: estimated.height,
-  };
+  const size = textSize(primitive, measured);
   return anchoredBox(
     primitive.x,
     primitive.y,
@@ -201,13 +222,14 @@ const scaledBounds = (measured: ItemBounds, factor: number): ItemBounds => ({
  * What the backend measured for `composed`, brought up to date for `current`, the same
  * primitive after edits the backend has not rendered yet (a resize in progress, a new
  * font size). Text grows with its size and a QR code with its module size and quiet
- * zone; anything else keeps its measurement.
+ * zone; anything else keeps its measurement, also a text whose box says how large it is.
  */
 export const remeasured = (
   composed: Primitive,
   current: Primitive,
   measured: ItemBounds
 ): ItemBounds => {
+  if (hasTextBox(current)) return measured;
   if (
     (composed.type === "text" || composed.type === "multiline") &&
     current.type === composed.type

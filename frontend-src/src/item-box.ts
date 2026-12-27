@@ -3,6 +3,7 @@ import {
   primitiveBounds,
   translatePrimitive,
 } from "./primitive-shape";
+import { withDrawnBox } from "./text-box";
 import type { ItemBounds, StudioItem } from "./types";
 
 /**
@@ -21,7 +22,7 @@ export const itemBounds = (
     return { x: item.x, y: item.y, width: item.width, height: item.height };
   }
   return primitiveBounds(
-    item.primitive,
+    withDrawnBox(item, measured),
     isMeasured(item.primitive) ? measured : undefined
   );
 };

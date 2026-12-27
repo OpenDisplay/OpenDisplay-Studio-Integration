@@ -14,10 +14,10 @@ import {
   type Position,
 } from "./rotation";
 import {
-  framePoint,
   turnAbout,
   turnBack,
   turnPoint,
+  turnsAboutFrame,
   type Turn,
 } from "./turned-space";
 import type { PrimitiveDefinition, StudioItem } from "./types";
@@ -27,7 +27,8 @@ import type { PrimitiveDefinition, StudioItem } from "./types";
  * `from` and `to` are the turns around it, as `turnsAround` gives them.
  *
  * Its coordinates are those of the upright display, before and after. `middle` is the middle
- * of the ink of a primitive there, from `itemPivots`; without it that of its box counts.
+ * of the ink of a primitive there, from `itemPivots`, or that of the frame of anything else;
+ * without it that of its box counts.
  */
 export const rehung = <Item extends StudioItem>(
   item: Item,
@@ -36,9 +37,9 @@ export const rehung = <Item extends StudioItem>(
   middle: Position = centerOf(itemBounds(item))
 ): Item => {
   const pointAt = (degrees: number): Position =>
-    item.kind === "primitive"
-      ? turningPoint(middle, degrees)
-      : framePoint(itemBounds(item));
+    turnsAboutFrame(item)
+      ? { x: Math.floor(middle.x), y: Math.floor(middle.y) }
+      : turningPoint(middle, degrees);
   const before = ownRotation(item);
   const after = before + from.degrees - to.degrees;
   // One point is enough to see how far the turn at the new place would miss the old one.

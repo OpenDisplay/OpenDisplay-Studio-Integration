@@ -38,6 +38,7 @@ import {
   containerItem,
   dashboardWith,
   primitiveDefinitions as definitions,
+  primitiveItem,
   textItem,
   widgetItem,
 } from "./test-support";
@@ -586,6 +587,26 @@ describe("a copy of something in something turned", () => {
     expect(copyItems(board(), ["text"], picture).items[0]).not.toEqual(
       copyItems(board(), ["text"]).items[0]
     );
+  });
+
+  it("goes by the box of a text that a template has made wider", () => {
+    const text = primitiveItem("text", "text", {
+      ...{ x: 70, y: 40, anchor: "lt" },
+      ...{ max_width: 101, fit_height: 41 },
+    });
+    text.expressions = { max_width: "{{ 161 }}" };
+    const picture = {
+      itemBounds: { text: boxOf([170, 90, 161, 41]) },
+      itemPivots: { text: { x: 190, y: 105 } },
+    };
+    // Its middle (250, 110) is seen at (240, 200), and it turns about that from now on.
+    const outside = { primitive: { x: 160, y: 180, rotation: 90 } };
+
+    const { items } = copyItems(inQuarter([text]), ["text"], picture);
+    expect(items[0]).toMatchObject(outside);
+    const dashboard = inQuarter([text]);
+    dissolveGroup(dashboard, "box", picture);
+    expect(findItem(dashboard.items, "text")).toMatchObject(outside);
   });
 
   it("takes a whole group along, for a template or a file", () => {

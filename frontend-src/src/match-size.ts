@@ -11,6 +11,7 @@ import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isMeasured } from "./primitive-shape";
 import { seenPlaces } from "./seen-places";
 import { seenBox } from "./selection-gesture";
+import { hasTextBox } from "./text-box";
 import {
   ancestors,
   isWithin,
@@ -85,14 +86,16 @@ const modelBox = (scene: MatchScene, id: string): ItemBounds | undefined => {
 };
 
 /**
- * A text is as large as its letters, and the box of what is turned, or in something turned, is
- * not what one sees.
+ * A text without a box is as large as its letters, and the box of what is turned, or in something
+ * turned, is not what one sees.
  */
 const hasMatchableShape = (items: StudioItem[], item: StudioItem): boolean => {
   if ([item, ...ancestors(items, item.id)].some(isTurned)) return false;
   if (item.kind !== "primitive") return true;
   const { type } = item.primitive;
-  return type !== "text" && type !== "multiline";
+  return (
+    hasTextBox(item.primitive) || (type !== "text" && type !== "multiline")
+  );
 };
 
 /** Whether a line goes straight along the other side, so that a size would make it slanted. */

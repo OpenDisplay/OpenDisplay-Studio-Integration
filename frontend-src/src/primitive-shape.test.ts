@@ -7,6 +7,7 @@ import {
 } from "./geometry";
 import { reanchored, remeasured } from "./primitive-shape";
 import { dashboardWith, primitiveItem } from "./test-support";
+import type { StudioItem } from "./types";
 
 const dashboard = dashboardWith([], { width: 800, height: 480 });
 
@@ -48,6 +49,21 @@ describe("the box of each primitive", () => {
         y_repeat: 3,
       })
     ).toEqual({ x: 20, y: 30, width: 191, height: 73 });
+  });
+
+  // `exact_text.py` halves the sides in whole pixels: 101 x 41 about (170, 90) is at (120, 70).
+  it.each([
+    ["mm", 120, 70],
+    ["rt", 69, 90],
+    ["lb", 170, 49],
+  ])("covers the box of a text by its anchor %s", (anchor, x, y) => {
+    const place = { x: 170, y: 90, anchor };
+    const text = { ...place, max_width: 101, fit_height: 41 };
+    const letters = { x: 0, y: 0, width: 30, height: 20 };
+    const item = primitiveItem("text", "item", text);
+
+    const box = { x, y, width: 101, height: 41 };
+    expect(itemBounds(item, letters)).toEqual(box);
   });
 
   it("covers an image by its size", () => {
@@ -260,6 +276,50 @@ describe("resizing a primitive", () => {
     expect(text.primitive).toMatchObject({ size: 40 });
     expect(after.width).toBeGreaterThan(before.width);
     expect(after.x).toBe(before.x);
+  });
+});
+
+describe("resizing a text with a box", () => {
+  const pulledBy = (handle: "e" | "nw", values = {}): StudioItem => {
+    const text = { x: 170, y: 90, anchor: "mm", size: 30, fit_height: 41 };
+    const item = primitiveItem("text", "t", { ...text, ...values });
+    const options = { snapEnabled: false, measured: MEASURED };
+    resizeItem(item, handle, 10, 5, false, dashboard, options);
+    return item;
+  };
+  const MEASURED = { x: 0, y: 0, width: 60, height: 41 };
+
+  it("changes the box and not the letters", () => {
+    const wider = pulledBy("e", { max_width: 101 });
+    expect(wider).toMatchObject({ primitive: { size: 30, max_width: 111 } });
+    expect(itemBounds(wider)).toEqual({
+      x: 120,
+      y: 70,
+      width: 111,
+      height: 41,
+    });
+
+    const smaller = pulledBy("nw", { max_width: 101 });
+    expect(itemBounds(smaller)).toEqual({
+      x: 130,
+      y: 75,
+      width: 91,
+      height: 36,
+    });
+  });
+
+  it("can be one pixel wide or high, as the backend allows", () => {
+    const item = primitiveItem("text", "t", { max_width: 9, fit_height: 9 });
+    const options = { snapEnabled: false };
+    resizeItem(item, "se", -20, -20, false, dashboard, options);
+    expect(itemBounds(item)).toMatchObject({ width: 1, height: 1 });
+  });
+
+  it("begins with the width of its letters where it has none", () => {
+    expect(itemBounds(pulledBy("e", { max_width: null }))).toEqual({
+      ...{ x: 140, y: 70 },
+      ...{ width: 70, height: 41 },
+    });
   });
 });
 

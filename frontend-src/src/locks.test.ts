@@ -51,6 +51,17 @@ describe("itemLocks", () => {
     expect(locks(item).handles).toHaveLength(8);
   });
 
+  it("locks the handles of a text with a box by what they write, and not by its size", () => {
+    const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
+    const handlesWith = (key: string) =>
+      locks(withExpressions(text, { [key]: "{{ 50 }}" })).handles;
+
+    expect(handlesWith("size")).toEqual([]);
+    for (const key of ["max_width", "fit_height", "x", "y", "anchor"]) {
+      expect(handlesWith(key), key).toHaveLength(8);
+    }
+  });
+
   it("locks only the handles that would write an expression-driven edge", () => {
     const item = withExpressions(rectangleItem(), { x_end: "{{ 300 }}" });
 
@@ -123,6 +134,14 @@ describe("a group", () => {
     });
 
     expect(locks(group).handles).toHaveLength(8);
+    expect(locks(group).scalingBlockedBy).toEqual(["t"]);
+  });
+
+  it("cannot be resized with a template for the size of a text with a box", () => {
+    const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
+    const driven = withExpressions(text, { size: "{{ 30 }}" });
+    const group = containerItem("g", [driven], { grouped: true });
+
     expect(locks(group).scalingBlockedBy).toEqual(["t"]);
   });
 

@@ -985,7 +985,9 @@ Since: 19.8
 
 In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
 without a box. When the layout is taken away it shrinks again, and Studio says that it looks
-different. Put the text into a plain container in the layout, and it shrinks there.
+different. Put the text into a plain container in the layout, and it shrinks there. With an angle of
+its own its frame can be drawn some pixels beside it in the layout: the text turns about its letters
+there, and the editor goes by the middle of the frame.
 
 Accepted for now: step 19.8b decides it.
 Since: 19.8
@@ -1006,3 +1008,28 @@ turns about the middle of its box. It can then be some pixels beside its place. 
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: 19.7c
+
+## The box of a text in a group does not follow one side
+
+When a group is made only wider or only higher, the box of a Text in it grows or shrinks evenly, as
+the size of its letters does. Resize the box by itself afterwards.
+
+Accepted: a group scales every size that names no direction in this way.
+Since: 19.8
+
+## The squares of some elements stay free with a template for their place
+
+A Circle, an Icon and a Text without a box keep their squares when a template gives `x` or `y`.
+Pulling a square then writes a new place beside the template, which the template overrides, so the
+opposite side moves on the display. Change the size in the properties instead.
+
+Accepted: it is older than 19.8, and the size is still right. No step changes it yet.
+Since: before 19.8
+
+## A Text without a width can be pasted some pixels beside the pointer
+
+Its width is estimated when it is pasted at a point, so it can land some pixels beside it. Moving it
+helps. A paste by a step keeps the place.
+
+Accepted: the shift is small and is seen at once. No step changes it yet.
+Since: before 19.8

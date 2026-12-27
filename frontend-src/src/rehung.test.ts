@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import shared from "../../tests/fixtures/rehung_items.json";
 import { itemBounds } from "./item-box";
 import { canRehang, rehung } from "./rehung";
-import { seenPlaces } from "./seen-places";
+import { inkMiddle, seenPlaces } from "./seen-places";
 import {
   containerItem,
   primitiveDefinitions,
@@ -10,6 +10,7 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
+import type { Position } from "./rotation";
 import { NO_TURN, turnAbout, turnsAround, type Turn } from "./turned-space";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -25,16 +26,24 @@ const surroundings = (frames: Frame[]): Turn => {
   return turnsAround([item], {}).get("deep") ?? NO_TURN;
 };
 
+/** The middle as the panel has it from the picture, which reports that of the letters. */
+const middleOf = (item: StudioItem, pivot?: Position): Position =>
+  inkMiddle(item, {
+    itemBounds: { [item.id]: itemBounds(item) },
+    itemPivots: pivot && { [item.id]: pivot },
+  });
+
 const cases = shared.map(({ case: name, from, to, ...stored }) => {
   const before = stored.before as unknown as StudioItem;
+  const after = { ...before, ...stored.after } as StudioItem;
   return {
     name,
     from: surroundings(from),
     to: surroundings(to),
     before,
-    after: { ...before, ...stored.after } as StudioItem,
-    middle: stored.middle,
-    middleAfter: stored.middleAfter,
+    after,
+    middle: middleOf(before, stored.middle),
+    middleAfter: middleOf(after, stored.middleAfter),
   };
 });
 

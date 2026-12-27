@@ -23,12 +23,27 @@ import type { ItemBounds, StudioItem } from "./types";
 const dashboard = dashboardWith([]);
 /** The backend reports the middle of a rectangle or a circle, the only primitives here. */
 const picture = (item: StudioItem): PicturedTurns => {
+  if (item.id === "label") return picturedLetters(item);
   const box = itemBounds(item);
   return {
     itemBounds: { [item.id]: box },
     itemPivots: { [item.id]: centerOf(box) },
   };
 };
+/** A text with a box of odd sides, whose letters are not in its middle. */
+const boxedText = (degrees: number): StudioItem =>
+  withRotation(
+    primitiveItem("text", "label", {
+      ...{ x: 170, y: 90, anchor: "mm" },
+      ...{ max_width: 101, fit_height: 64 },
+    }),
+    degrees
+  );
+/** The backend reports the middle of the letters. */
+const picturedLetters = (item: StudioItem): PicturedTurns => ({
+  ...{ itemBounds: { [item.id]: itemBounds(item) } },
+  itemPivots: { [item.id]: { x: 140, y: 80 } },
+});
 const seen = (item: StudioItem): ItemBounds =>
   ownSeenBox(item, itemBounds(item), picture(item));
 
@@ -75,6 +90,7 @@ describe("resizing something at a quarter turn", () => {
         oddInklet(degrees),
         withRotation(containerItem("box"), degrees),
         withRotation(box, degrees),
+        boxedText(degrees),
       ]) {
         const before = seen(item);
 
@@ -253,6 +269,7 @@ describe("resizing something at a quarter turn", () => {
     expect(has(rectangleItem(), 45)).toBe(false);
     expect(has(driven)).toBe(false);
     expect(has(textItem())).toBe(false);
+    expect(has(boxedText(90))).toBe(true);
     expect(has(primitiveItem("multiline", "lines"))).toBe(false);
   });
 });
