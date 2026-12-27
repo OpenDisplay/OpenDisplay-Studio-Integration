@@ -1,10 +1,11 @@
 # Color and dithering
 
-Written 23 December 2026. **No picture uses it yet.** Only the module that talks to the library is
-built, `native_colors.py`. This spec belongs to the color targets in the
-[feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
-colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
-The steps are in phase 17 of the [roadmap](../ROADMAP.md).
+Written 23 December 2026. **No picture uses it yet.** The module that talks to the library,
+`native_colors.py`, and the step in the renderer are built, but nothing asks for them. This spec
+belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
+dithering only parts, native colors, and shades made of dots. It ranks below the
+[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
+[roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.

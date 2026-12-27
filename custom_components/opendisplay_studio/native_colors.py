@@ -11,6 +11,7 @@ OpenDisplay turns them into dots.
 from __future__ import annotations
 
 import sys
+from asyncio import CancelledError
 from itertools import chain
 from types import ModuleType
 from typing import Final, NamedTuple
@@ -26,6 +27,10 @@ _FIRST_UNKNOWN_VERSION: Final = (8, 0)
 _WITHOUT_DOTS: Final = "none"
 
 
+class NativeColorsError(RuntimeError):
+    """The library could not do its work."""
+
+
 class NativeColors(NamedTuple):
     """The colors that a display can show, and how its photos are made of them."""
 
@@ -33,6 +38,11 @@ class NativeColors(NamedTuple):
     palette: str
     # One of `DITHER_MODES`.
     method: str
+
+    @property
+    def makes_dots(self) -> bool:
+        """Return whether a photo looks different from everything else."""
+        return self.method != _WITHOUT_DOTS
 
 
 def color_library() -> ModuleType | None:
@@ -64,11 +74,28 @@ def in_native_colors(
 
     Each pixel gets the nearest one. Where the mask `photos` is not black the picture is
     made of dots instead, but what has exactly a color of the display stays solid there
-    too. This takes a while for a large picture, so call it from a thread.
+    too. This takes a while for a large picture, so call it from a thread. Whatever goes
+    wrong in the library raises `NativeColorsError`.
     """
+    try:
+        return _converted(library, picture, colors, photos)
+    except KeyboardInterrupt, SystemExit, CancelledError:
+        raise
+    # A Rust panic is not even an `Exception`.
+    except BaseException as err:
+        reason = f"{type(err).__name__}: {err}"
+        raise NativeColorsError(reason) from err
+
+
+def _converted(
+    library: ModuleType,
+    picture: Image.Image,
+    colors: NativeColors,
+    photos: Image.Image | None,
+) -> Image.Image:
     solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
     box = None if photos is None else photos.getbbox()
-    if photos is None or box is None or colors.method == _WITHOUT_DOTS:
+    if photos is None or box is None or not colors.makes_dots:
         return solid
     # A photo with a soft edge must not be mixed with the solid colors.
     is_photo = photos.crop(box).point(lambda opacity: 255 if opacity else 0)

@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import Callable
 from copy import deepcopy
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Final, NoReturn
 
@@ -188,6 +189,8 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
         _malformed(f"{where}: unknown geometry {raw.get('geometry')!r}")
     if not isinstance(raw.get("automaticPlacement"), bool):
         _malformed(f"{where}: automaticPlacement must be true or false")
+    if not isinstance(raw.get("dithering", False), bool):
+        _malformed(f"{where}: dithering must be true or false")
     fields = raw.get("fields")
     if not isinstance(fields, list) or not fields:
         _malformed(f"{where} requires fields")
@@ -300,6 +303,15 @@ class PrimitiveRegistry:
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
+
+    @cached_property
+    def dithered_types(self) -> frozenset[str]:
+        """Return the types that are made of dots, such as photos."""
+        return frozenset(
+            primitive_type
+            for primitive_type, definition in self._definitions.items()
+            if definition.get("dithering", False)
+        )
 
     def allows_automatic_placement(self, primitive_type: str) -> bool:
         """Return whether an automatic container can place a type directly."""
