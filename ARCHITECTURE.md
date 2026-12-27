@@ -1562,6 +1562,20 @@ switch (`assistant_access`).
 - Directly before the proposal is kept, the version of the saved dashboard is compared again.
 - The proposal keeps the saved dashboard and the operations (`Change`), so that they can be applied
   again to newer work.
+- The user reviews with the commands in `websocket_proposals.py`. `subscribe_proposals` lists what
+  waits, `review_proposal` tells what one would change, and `discard_proposal` forgets it. None of
+  them saves: the panel takes the `dashboard` of a review as unsaved work. `discard_proposal` names
+  the `revision` that the user saw, so one that was corrected meanwhile still waits.
+- `review_proposal` (`proposal_review.py`) applies the operations to the dashboard that it is given,
+  the work of the user as it is now, and `before` is that work. An operation that is not possible any
+  more is left out and named in `failed`, with each later one about an element that it would add. If
+  the saved dashboard is gone or broken, or the result is not valid, `canApply` is false. Then
+  `before` is the version that the assistant read, which can be older. Whether entities are shared
+  is not checked again, because the user may use all of them.
+- `changes` compares both dashboards field by field, without a list of fields, so a new setting has a
+  line without any work. The backend sends paths and values, and the sentences are for the panel.
+- `preview_sending` with `without_web` draws with `Access.WITHOUT_WEB`, for the picture of a proposal
+  whose web addresses the user has not allowed yet.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

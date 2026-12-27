@@ -31,17 +31,14 @@ from .assistant_tools import (
 from .assistant_yaml import YamlReadError, read_yaml
 from .const import DOMAIN, SCHEMA_VERSION
 from .dashboard_files import (
-    DESIGN_KEYS,
-    FILE_FORMAT,
-    FILE_VERSION,
     DashboardFileError,
     export_file,
 )
-from .dashboard_import import prepare_new
-from .dashboards import MODES, PALETTES, validate_dashboard
+from .dashboards import MODES, PALETTES
 from .devices import QUARTER_TURNS, list_display_devices
 from .entity_places import EntityPlaces
 from .items import every_item
+from .proposal_review import dashboard_with
 from .template_entities import TemplateReader
 from .validation import DashboardValidationError, fail
 from .web_addresses import address_uses
@@ -308,23 +305,7 @@ def _checked(
     hass: HomeAssistant, design: Element, base: Dashboard, installation: Installation
 ) -> Checked:
     """Check a design as the editor does, and what it uses that its base does not."""
-    file = {"format": FILE_FORMAT, "version": FILE_VERSION, "dashboard": design}
-    prepared = prepare_new(file, installation, open_mode=design["mode"])
-    had = {
-        one["widget"]["type"] for one in every_item(base["items"]) if "widget" in one
-    }
-    missing = [one for one in prepared["report"]["missingWidgets"] if one not in had]
-    if missing:
-        fail(f"There is no Inklet of the type {missing[0]}. Use list_elements")
-    design = prepared["design"]
-    display = {**design["display"], "deviceId": base["display"]["deviceId"]}
-    # The status, the id and the dates.
-    others = {key: value for key, value in base.items() if key not in DESIGN_KEYS}
-    content = validate_dashboard(
-        {**others, **design, "display": display},
-        installation.widgets,
-        installation.primitives,
-    )
+    content = dashboard_with(design, base, installation)
     had_entities = _entity_ids(base["items"], installation)
     unshared = [
         one
