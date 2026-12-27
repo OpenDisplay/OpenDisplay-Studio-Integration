@@ -349,11 +349,10 @@ def _touchable(
     """
     Return the touch areas that are shown.
 
-    `widgets` are the items of the Inklets that were drawn, and `elements` all that have
-    something in the picture. A failed Inklet has its placeholder there. An empty
-    container without a background can be touched too.
+    `elements` are the items that have something in the picture. For a failed Inklet that
+    is its placeholder, so `widgets` are those that did not fail. Only a container can be
+    touched without drawing anything.
     """
-    drawn = {"widget": widgets, "primitive": elements}
     return tuple(
         placed
         for placed in placed_items
@@ -361,7 +360,10 @@ def _touchable(
         and not placed.hidden
         and (
             placed.item["kind"] == CONTAINER_KIND
-            or placed.item["id"] in drawn[placed.item["kind"]]
+            or (
+                placed.item["id"] in elements
+                and (placed.item["kind"] != "widget" or placed.item["id"] in widgets)
+            )
         )
     )
 
@@ -1096,7 +1098,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         turns={
             placed.item["id"]: placed.turns for placed in placed_items if placed.turns
         },
-        touchable=_touchable(placed_items, widget_elements, element_items),
+        touchable=_touchable(placed_items, widget_elements, set(element_items)),
         warnings=warnings,
         dependencies=resolution,
         yaml="",

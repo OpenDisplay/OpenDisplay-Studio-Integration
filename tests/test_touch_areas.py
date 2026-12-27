@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from base64 import b64encode
 from io import BytesIO
+from math import nan
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -11,9 +13,10 @@ from PIL import Image, ImageChops
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.odl import Box
+from custom_components.opendisplay_studio.outside_access import Access
 from custom_components.opendisplay_studio.touch_areas import (
-    TouchArea,
     area_at,
+    fingertip,
     reach_of,
 )
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -23,7 +26,7 @@ from .test_display_margins import hide
 from .test_failing_inklets import DEEP_PICTURE
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
-from .test_primitive_rotation import black_box, black_picture_url
+from .test_primitive_rotation import black_box
 from .test_send_dashboard import add_display, entry_of
 from .test_turned_items import primitive
 from .test_widgets import widget_item
@@ -38,6 +41,7 @@ if TYPE_CHECKING:
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
     type Item = dict[str, Any]
+    type Place = Callable[[Item], Item]
 
 SIZE = (800, 480)
 FINGERTIP = 80
@@ -61,14 +65,30 @@ def in_two_turned(child: Item) -> Item:
     return container("outer", [inner], x=150, y=60, width=401, height=301, rotation=270)
 
 
+def in_an_upright_one(child: Item) -> Item:
+    return container("outer", [child], x=200, y=150, width=300, height=200)
+
+
+def picture_with_a_corner(width: int, height: int) -> str:
+    """Return the address of a picture that only has 10 black pixels each way."""
+    picture = Image.new("RGBA", (width, height))
+    picture.paste("black", (0, 0, 10, 10))
+    buffer = BytesIO()
+    picture.save(buffer, format="PNG")
+    return "data:image/png;base64," + b64encode(buffer.getvalue()).decode()
+
+
 async def drawn(
-    hass: HomeAssistant, items: list[Item], rotation: int = 0
+    hass: HomeAssistant,
+    items: list[Item],
+    rotation: int = 0,
+    access: Access = Access.FULL,
 ) -> RenderedDashboard:
     """Return what a display gets of a dashboard that is turned for it."""
     value = dashboard_with(items)
     value["display"]["rotation"] = rotation
     checked = validate_dashboard(value, DEFAULT_REGISTRY)
-    return await async_render_dashboard(hass, checked, for_device=True)
+    return await async_render_dashboard(hass, checked, for_device=True, access=access)
 
 
 def boxes(rendered: RenderedDashboard) -> dict[str, Box]:
@@ -113,22 +133,9 @@ class TestWhereAnAreaIs:
                 height=151,
                 rotation=90,
             ),
-            # Nothing measures the ink of an image.
-            touchable(
-                primitive(
-                    "area",
-                    "dlimg",
-                    url=black_picture_url(20, 10),
-                    x=190,
-                    y=95,
-                    xsize=60,
-                    ysize=30,
-                    rotation=90,
-                )
-            ),
             touchable(black("area", 700, 300, 200, 60, rotation=90)),
         ],
-        ids=["a container", "in a layout", "an image", "cut by the display"],
+        ids=["a container", "in a layout", "cut by the display"],
     )
     async def test_what_is_turned_in_another_way(
         self, hass: HomeAssistant, item: Item
@@ -136,6 +143,49 @@ class TestWhereAnAreaIs:
         rendered = await drawn(hass, [item])
 
         assert boxes(rendered) == {"area": seen_black(rendered)}
+
+    @pytest.mark.parametrize(
+        ("content", "access"),
+        [
+            ({"type": "dlimg", "xsize": 60, "ysize": 30}, Access.FULL),
+            # Without the home it shows the data of its example.
+            (
+                {
+                    "type": "plot",
+                    "x_end": 189,
+                    "y_end": 134,
+                    "data": [{"entity": "a.b"}],
+                },
+                Access.NOTHING,
+            ),
+        ],
+        ids=["an image", "a plot"],
+    )
+    @pytest.mark.parametrize("place", [in_an_upright_one, in_two_turned])
+    async def test_what_is_drawn_in_a_part_of_it(
+        self, hass: HomeAssistant, place: Place, content: Item, access: Access
+    ) -> None:
+        """It turns about the middle of what is drawn, not about that of its box."""
+        start = (
+            {"x_start": 30, "y_start": 15} if "x_end" in content else {"x": 30, "y": 15}
+        )
+        fields = {**start, **content}
+        if content["type"] == "dlimg":
+            fields["url"] = picture_with_a_corner(60, 30)
+        area = {"id": "area", "kind": "primitive", "primitive": fields}
+        upright = await drawn(hass, [touchable(area)], access=access)
+        [box] = boxes(upright).values()
+        ink = seen_black(upright)
+        area["primitive"] = {**fields, "rotation": 90}
+
+        turned = await drawn(hass, [place(touchable(area))], access=access)
+
+        [seen] = boxes(turned).values()
+        turned_ink = seen_black(turned)
+        assert (seen.width, seen.height) == (box.height, box.width)
+        # Its left side is at the top now, and its top at the right.
+        assert turned_ink.y - seen.y == ink.x - box.x
+        assert seen.right - turned_ink.right == ink.y - box.y
 
     async def test_at_any_angle_it_is_the_upright_box_around_it(
         self, hass: HomeAssistant
@@ -174,6 +224,14 @@ class TestWhereAnAreaIs:
                     xsize=9,
                     ysize=30,
                     resize_method="contain",
+                )
+            ),
+            # It has no room for a letter, so it draws nothing.
+            touchable(
+                widget_item(
+                    "section_title",
+                    item_id="tiny",
+                    frame={"x": 20, "y": 40, "width": 5, "height": 20},
                 )
             ),
             # It asks for a sensor.
@@ -223,12 +281,17 @@ async def test_the_preview_tells_how_far_a_finger_reaches(
     usual = {"x": 165, "y": 100, "width": 81, "height": 300}
     assert await reach(None) == usual
     assert await reach(hall) == usual
-    panel.active_width_mm, panel.active_height_mm = 0, 0
-    assert await reach(hall) == usual
+    for broken in (0, nan, "9"):
+        panel.active_width_mm, panel.active_height_mm = broken, 98
+        assert await reach(hall) == usual
 
     # 933 pixels on 190.2 mm: 9 mm are 44.1 pixels.
     panel.active_width_mm, panel.active_height_mm = 163, 98
     assert await reach(hall) == {"x": 184, "y": 100, "width": 44, "height": 300}
+
+    panel.pixel_width = 0
+    assert await reach(hall) == usual
+    panel.pixel_width = 800
 
     # The dashboard is smaller on the glass now, by 452 / 480.
     await hide(studio, hall)
@@ -238,22 +301,27 @@ async def test_the_preview_tells_how_far_a_finger_reaches(
 @pytest.mark.parametrize(
     ("box", "reach"),
     [
-        (Box(5, 200, 20, 100), Box(0, 200, 80, 100)),
-        (Box(799, 479, 1, 1), Box(720, 400, 80, 80)),
+        (Box(5, 50, 8, 40), Box(0, 50, 32, 40)),
+        (Box(295, 127, 1, 1), Box(264, 96, 32, 32)),
     ],
     ids=["left", "a corner"],
 )
-def test_a_reach_stays_on_the_display(box: Box, reach: Box) -> None:
-    assert reach_of(box, SIZE, FINGERTIP) == reach
+def test_a_reach_is_a_quarter_of_a_small_display_and_stays_on_it(
+    box: Box, reach: Box
+) -> None:
+    size = (296, 128)
+
+    assert reach_of(box, size, fingertip(None, None, size)) == reach
 
 
 @pytest.mark.parametrize(
     ("point", "name"),
     [
         ((150, 150), "child"),
-        ((110, 110), "container"),
+        ((230, 230), "later"),
+        ((110, 110), "outer"),
         # The enlarged button would hold it too, and is drawn later.
-        ((299, 299), "container"),
+        ((299, 299), "outer"),
         ((300, 299), "button"),
         # Between two small ones it is the nearest.
         ((314, 285), "button"),
@@ -261,17 +329,17 @@ def test_a_reach_stays_on_the_display(box: Box, reach: Box) -> None:
         ((600, 285), None),
     ],
 )
-def test_which_area_a_point_belongs_to(point: tuple[int, int], name: str) -> None:
-    areas = tuple(
-        TouchArea(item, item, Box(*box))
-        for item, box in {
-            "container": (100, 100, 200, 200),
-            "child": (140, 140, 100, 100),
-            "button": (300, 290, 10, 10),
-            "other": (330, 290, 10, 10),
-        }.items()
+@pytest.mark.usefixtures("studio")
+async def test_which_area_a_point_belongs_to(
+    hass: HomeAssistant, point: tuple[int, int], name: str | None
+) -> None:
+    children = [black("child", 40, 40, 100, 100), black("later", 120, 120, 60, 60)]
+    outer = container(
+        "outer", list(map(touchable, children)), x=100, y=100, width=200, height=200
     )
+    buttons = [black("button", 300, 290, 10, 10), black("other", 330, 290, 10, 10)]
+    rendered = await drawn(hass, list(map(touchable, [outer, *buttons])))
 
-    found = area_at(areas, point, SIZE, FINGERTIP)
+    found = area_at(rendered.touch_areas, point, SIZE, FINGERTIP)
 
-    assert (found and found.name) == name
+    assert (found and found.item_id) == name

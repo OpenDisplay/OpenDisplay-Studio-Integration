@@ -356,6 +356,7 @@ class OdlRenderService:
         height: int,
         element: dict[str, Any],
         accent_color: str,
+        history: DataProvider | None = None,
     ) -> InkBox | None:
         """
         Return where one element leaves ink, or None when it draws nothing.
@@ -363,11 +364,12 @@ class OdlRenderService:
         The renderer turns an element about the middle of what it drew, so a sharp
         quarter turn and the editor need that very box. Like the renderer, this draws on
         nothing, where only what can be seen counts. Results are kept, because turning
-        an element changes neither its ink nor this box.
+        an element changes neither its ink nor this box. Only that of a plot with its
+        `history` is measured each time.
         """
         picture = {"width": width, "height": height, "accent_color": accent_color}
         key = await asyncio.to_thread(self._ink_key, element, picture)
-        if key in self._ink_boxes:
+        if history is None and key in self._ink_boxes:
             return self._ink_boxes[key]
 
         async def measure() -> InkBox | None:
@@ -377,6 +379,7 @@ class OdlRenderService:
                     background=SEE_THROUGH,
                     session=self._session,
                     font_dirs=self._font_dirs,
+                    data_provider=history,
                     **picture,
                 )
             except TypeError, ValueError, OSError:
@@ -385,6 +388,8 @@ class OdlRenderService:
             return box
 
         ink = await self._async_in_slot(measure)
+        if history is not None:
+            return ink
         if len(self._ink_boxes) >= INK_BOX_CACHE_LIMIT:
             self._ink_boxes.clear()
         self._ink_boxes[key] = ink

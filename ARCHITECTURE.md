@@ -282,18 +282,21 @@ composes the open dashboard again.
 
 Any item can have `touch: {name}`, which makes it a touch area (R 21.1). Areas with the same name do
 the same, so a name need not be unique. A dashboard has at most 50 areas, and the names of swipes
-and of the states `unknown` and `unavailable` cannot be used. The mark is part of the dashboard, so
-copies, templates, files and the YAML have it. The ODL does not. Nothing reacts to a tap yet.
+and of the states `unknown` and `unavailable` cannot be used, in small or capital letters. The mark
+is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not. Nothing
+reacts to a tap yet.
 
 `touch_areas.py` is pure. It returns the areas of one picture after that is drawn, so templates,
 layouts and what failed are known. They are part of the `RenderedDashboard`, because a display goes on
 to show a picture when the dashboard is changed.
 
-- What is hidden, failed or lies outside of the display has no area. An Inklet that asks for a source
-  has one, and so has an empty container.
+- What is hidden, failed, draws nothing or lies outside of the display has no area. An Inklet that
+  asks for a source has one, and so has an empty container.
 - `box` is the upright box around what is seen of the item, after its own turn and those of the
   containers around it, cut at the edge of the display. It is in pixels of the dashboard, before the
-  [margins](#margins) and the rotation of the display.
+  [margins](#margins) and the rotation of the display. For a primitive with a turn of its own,
+  `TurnedItems.async_seen_box` takes the element as the renderer gets it. Without a `pivot` there it
+  measures the ink, also that of an image or a plot, because the renderer turns about its middle.
 - `reach` is the box made at least 9 mm wide and high, but at most a quarter of the shorter side.
   `pixels_per_mm` in `devices.py` reads how fine a display is. One that does not say it counts as 230
   pixels per inch. The reach depends on the display and not on the picture, so it is not kept with it.

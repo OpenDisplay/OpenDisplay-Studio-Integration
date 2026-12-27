@@ -8,13 +8,10 @@ of a display, and before it is turned for the display.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import product
-from math import ceil, cos, floor, radians, sin
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 from .items import DEBUG_GRID, TOUCH
 from .odl import Box
-from .pivots import given_point, own_degrees, turning_point
 from .quarter_turn import overlap, turn_of_frames
 
 if TYPE_CHECKING:
@@ -28,8 +25,8 @@ if TYPE_CHECKING:
 FINGERTIP_MM: Final = 9
 # The known displays with touch have 230 pixels per inch. Some do not say so.
 USUAL_PIXELS_PER_MM: Final = 230 / 25.4
-# An area never gets larger than this share of the shorter side because of a finger.
-MOST_OF_SIDE: Final = 1 / 4
+# A finger never counts as more than this part, one quarter, of the shorter side.
+MOST_OF_SIDE: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,21 +42,21 @@ class TouchArea:
 def touch_areas(
     compiled: CompiledDashboard,
     failed: Collection[str],
-    middles: Mapping[str, Mapping[str, float]],
+    own_turned: Mapping[str, Box],
     size: Size,
 ) -> tuple[TouchArea, ...]:
     """
     Return the touch areas of a picture in the order in which they are drawn.
 
-    `failed` are the items that the renderer could not draw. `middles` says what the
-    turned primitives turn about, see `async_find_middles`.
+    `failed` are the items that the renderer could not draw. `own_turned` says
+    where primitives with a turn of their own are seen, see `TurnedItems`.
     """
     display = Box(0, 0, *size)
     areas = (
         TouchArea(
             placed.item["id"],
             placed.item[TOUCH]["name"],
-            overlap(_seen_box(placed, compiled, middles), display),
+            overlap(_seen_box(placed, compiled, own_turned), display),
         )
         for placed in compiled.touchable
         if placed.item["id"] not in failed
@@ -68,50 +65,17 @@ def touch_areas(
 
 
 def _seen_box(
-    placed: Placed,
-    compiled: CompiledDashboard,
-    middles: Mapping[str, Mapping[str, float]],
+    placed: Placed, compiled: CompiledDashboard, own_turned: Mapping[str, Box]
 ) -> Box:
     """Return the upright box around an item where it is seen."""
     item_id = placed.item["id"]
+    if item_id in own_turned:
+        return own_turned[item_id]
     box = Box(**compiled.item_bounds[item_id])
     if placed.item.get("primitive", {}).get("type") == DEBUG_GRID:
         # It shows places of the display, so it is not turned with what it is in.
         return box
-    element = compiled.measured_primitives.get(item_id)
-    if element is not None and (degrees := own_degrees(element)):
-        box = _turned_box(box, _own_point(element, box, middles.get(item_id)), degrees)
     return turn_of_frames(placed.turns).box(box)
-
-
-def _own_point(
-    element: dict[str, Any], box: Box, middle: Mapping[str, float] | None
-) -> tuple[float, float]:
-    """Return what a primitive turns about. Without a `middle` it is that of its box."""
-    if middle is None:
-        x, y = (box.x + box.right) / 2, (box.y + box.bottom) / 2
-    else:
-        x, y = middle["x"], middle["y"]
-    return given_point(element) or turning_point(element, (x, y))
-
-
-def _turned_box(box: Box, point: tuple[float, float], degrees: float) -> Box:
-    """Return the whole pixels around a box that is turned clockwise about a point."""
-    middle_x, middle_y = point
-    cosine, sine = cos(radians(degrees)), sin(radians(degrees))
-    corners = [
-        (
-            middle_x + (x - middle_x) * cosine - (y - middle_y) * sine,
-            middle_y + (x - middle_x) * sine + (y - middle_y) * cosine,
-        )
-        for x, y in product((box.x, box.right), (box.y, box.bottom))
-    ]
-    # Not exact, a quarter turn could take in one pixel more.
-    across, down = (
-        [round(place, 6) for place in axis] for axis in zip(*corners, strict=True)
-    )
-    x, y = floor(min(across)), floor(min(down))
-    return Box(x, y, ceil(max(across)) - x, ceil(max(down)) - y)
 
 
 def fingertip(pixels_per_mm: float | None, fit: Fit | None, size: Size) -> int:
@@ -119,7 +83,7 @@ def fingertip(pixels_per_mm: float | None, fit: Fit | None, size: Size) -> int:
     pixels = FINGERTIP_MM * (pixels_per_mm or USUAL_PIXELS_PER_MM)
     if fit is not None:
         pixels /= fit.scale
-    return min(round(pixels), floor(min(size) * MOST_OF_SIDE))
+    return round(min(pixels, min(size) // MOST_OF_SIDE))
 
 
 def reach_of(box: Box, size: Size, finger: int) -> Box:

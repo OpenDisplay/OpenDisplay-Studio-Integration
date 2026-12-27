@@ -404,6 +404,8 @@ def _describe_touch_areas(
     hass: HomeAssistant, dashboard: Dashboard, rendered: RenderedDashboard
 ) -> list[dict[str, Any]]:
     """Return the touch areas, with how far each reaches for a finger on the display."""
+    if not rendered.touch_areas:
+        return []
     display = dashboard["display"]
     size = (display["width"], display["height"])
     device_id = display.get("deviceId")

@@ -128,7 +128,7 @@ def turned_element(
     below the one before it, the element is not moved. A turn may then put it one pixel
     beside its place, and a turn that is only a move leaves it where it is.
     """
-    corner = _corner(element)
+    corner = corner_of(element)
     move = (0, 0)
     moved = element
     if corner is not None:
@@ -139,7 +139,7 @@ def turned_element(
     return {**moved, "rotation": turn.degrees, "pivot": _pivot(turn, move)}
 
 
-def _corner(element: dict[str, Any]) -> Point | None:
+def corner_of(element: dict[str, Any]) -> Point | None:
     """Return the whole pixel at which an element begins, if it says that plainly."""
     places = [(element.get(x_key), element.get(y_key)) for x_key, y_key in CORNER_KEYS]
     for x, y in chain(places, element.get("points", ())):

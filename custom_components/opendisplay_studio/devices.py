@@ -72,6 +72,10 @@ def known_palette(color_scheme: Any) -> str | None:
     return PALETTE_BY_COLOR_SCHEME.get(str(getattr(color_scheme, "name", None)))
 
 
+# The configuration has 16 bits for the size of a panel.
+MOST_IN_CONFIGURATION: Final = 0xFFFF
+
+
 class _Panel(NamedTuple):
     """What the configuration of a display says about its panel."""
 
@@ -111,11 +115,12 @@ def _read_pixels_per_mm(runtime: Any) -> float | None:
     That is measured along the diagonal, so it does not depend on which side is which.
     """
     panel = runtime.device_config.displays[0]
-    width = getattr(panel, "active_width_mm", 0)
-    height = getattr(panel, "active_height_mm", 0)
-    if width <= 0 or height <= 0:
+    pixels = (panel.pixel_width, panel.pixel_height)
+    size = tuple(getattr(panel, f"active_{side}_mm", 0) for side in ("width", "height"))
+    # This also refuses what is no number.
+    if not all(0 < value <= MOST_IN_CONFIGURATION for value in (*pixels, *size)):
         return None
-    return hypot(panel.pixel_width, panel.pixel_height) / hypot(width, height)
+    return hypot(*pixels) / hypot(*size)
 
 
 def _read_power_mode(runtime: Any) -> object:

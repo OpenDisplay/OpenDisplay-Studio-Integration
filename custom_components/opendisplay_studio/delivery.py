@@ -65,8 +65,7 @@ class RenderedDashboard:
     traits: PictureTraits
     # Pixels of the picture beyond each edge of the display; 0 for one of its size.
     margin: int = 0
-    # Where the renderer turns each rotated primitive about. Only the preview has it for
-    # all of them, any other picture just for its touch areas.
+    # Where the renderer turns each rotated primitive about; only the preview needs it.
     item_pivots: dict[str, dict[str, float]] = field(default_factory=dict)
     # They belong to this very picture, whatever the dashboard is later.
     touch_areas: tuple[TouchArea, ...] = ()
@@ -374,14 +373,11 @@ async def _async_draw(  # noqa: PLR0913
         mark=mark,
         is_check=not access.reads_home,
     )
-    touchable = {placed.item["id"] for placed in compiled.touchable}
-    measured = {
-        item_id: element
-        for item_id, element in compiled.measured_primitives.items()
-        if with_margin or item_id in touchable
-    }
-    moves = drawing.turned.moves_inside(measured)
-    pivots = await async_find_middles(measured, measure, margin, moves)
+    pivots = {}
+    if with_margin:
+        measured = compiled.measured_primitives
+        moves = drawing.turned.moves_inside(measured)
+        pivots = await async_find_middles(measured, measure, margin, moves)
     picture = await drawing.async_draw(
         partial(
             data.renderer.async_render,
@@ -405,7 +401,7 @@ async def _async_draw(  # noqa: PLR0913
         next_changes=drawing.next_changes,
     )
     size = (display["width"], display["height"])
-    areas = touch_areas(compiled, drawing.replaced, pivots, size)
+    areas = touch_areas(compiled, drawing.replaced, drawing.seen_boxes, size)
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "

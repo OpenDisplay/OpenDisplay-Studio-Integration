@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from math import ceil, floor
+from functools import partial
+from itertools import product
+from math import ceil, cos, floor, radians, sin
 from typing import TYPE_CHECKING, Any, Final
 
 from .flatten import translate_elements, without_turn
@@ -12,8 +14,6 @@ from .pivots import (
     PLACE_KEYS,
     UNMEASURED_TYPES,
     async_ink,
-    given_point,
-    middle_of,
     own_degrees,
     turning_point,
 )
@@ -21,6 +21,7 @@ from .quarter_turn import (
     QUARTER,
     Turn,
     combined_turn,
+    corner_of,
     frame_point,
     is_plain_number,
     turned_element,
@@ -79,6 +80,34 @@ def _with_parts(bounds: Box, element: dict[str, Any]) -> Box:
         return bounds
     x, y, right, bottom = ink
     return union([bounds, Box(x, y, right - x, bottom - y)])
+
+
+def _given_point(element: dict[str, Any]) -> tuple[float, float] | None:
+    """Return the point that an element says it turns about, if it gives two numbers."""
+    pivot = element.get("pivot")
+    if not isinstance(pivot, list | tuple) or len(pivot) != 2:
+        return None
+    x, y = pivot
+    return (x, y) if is_plain_number(x) and is_plain_number(y) else None
+
+
+def _turned_box(box: Box, point: tuple[float, float], degrees: float) -> Box:
+    """Return the whole pixels around a box that is turned clockwise about a point."""
+    middle_x, middle_y = point
+    cosine, sine = cos(radians(degrees)), sin(radians(degrees))
+    corners = [
+        (
+            middle_x + (x - middle_x) * cosine - (y - middle_y) * sine,
+            middle_y + (x - middle_x) * sine + (y - middle_y) * cosine,
+        )
+        for x, y in product((box.x, box.right), (box.y, box.bottom))
+    ]
+    # Not exact, a quarter turn could take in one pixel more.
+    across, down = (
+        [round(place, 6) for place in axis] for axis in zip(*corners, strict=True)
+    )
+    x, y = floor(min(across)), floor(min(down))
+    return Box(x, y, ceil(max(across)) - x, ceil(max(down)) - y)
 
 
 def _turned_in_place(
@@ -142,6 +171,7 @@ class TurnedItems:
         `measure` finds the ink of an element in that picture.
         """
         self._measure = measure
+        self._history = compiled.history
         self._margin = margin
         self._fit = fit
         self._picture_size = (size[0] + 2 * margin, size[1] + 2 * margin)
@@ -183,7 +213,7 @@ class TurnedItems:
             return element
         if not own and not element.get("mirror"):
             return turned_element(element, turn, bounds, self._picture_size)
-        given = given_point(element)
+        given = _given_point(element)
         point = given or await self._async_middle(loaded or element, bounds)
         is_exact = (
             own % QUARTER == 0
@@ -197,6 +227,29 @@ class TurnedItems:
                 upright, turn.after(own_turn), bounds, self._picture_size
             )
         return _turned_in_place(element, turn, own, point)
+
+    async def async_seen_box(
+        self, box: Box, before: dict[str, Any], drawn: dict[str, Any]
+    ) -> Box:
+        """
+        Return where the box of a primitive with a turn of its own is seen.
+
+        `before` is its element in the picture before all turns, and `drawn` the one
+        that the renderer gets. So the box goes and turns with it, whatever decided
+        that. Both boxes are in pixels of the dashboard.
+        """
+        start, end = corner_of(before) or (0, 0), corner_of(drawn) or (0, 0)
+        moved = self._box_in_picture(box).moved(end[0] - start[0], end[1] - start[1])
+        point = _given_point(drawn)
+        if point is None:
+            measure = self._measure
+            if drawn["type"] == "plot":
+                measure = partial(measure, history=self._history)
+            ink = await async_ink(drawn, measure, (0, 0))
+            x, y, right, bottom = ink or (moved.x, moved.y, moved.right, moved.bottom)
+            point = (x + right) / 2, (y + bottom) / 2
+        turned = _turned_box(moved, point, own_degrees(drawn) or 0)
+        return self._on_dashboard(turned)
 
     def moves_inside(self, elements: dict[str, dict[str, Any]]) -> dict[str, Point]:
         """Return the moves from the display to where these are measured, if turned."""
@@ -221,13 +274,25 @@ class TurnedItems:
             ink = await async_ink(element, self._measure, move)
         if ink is None and element["type"] in UNMEASURED_TYPES:
             ink = _measured_box(element)
-        return ink and turning_point(element, middle_of(ink))
+        return ink and turning_point(element, ink)
 
     def _in_picture(self, point: Point) -> Point:
         x, y = point
         if self._fit is not None:
             x, y = self._fit.across(x), self._fit.down(y)
         return x + self._margin, y + self._margin
+
+    def _on_dashboard(self, box: Box) -> Box:
+        """Return the pixels of the dashboard that a box in the picture touches."""
+        box = box.moved(-self._margin, -self._margin)
+        if self._fit is None:
+            return box
+        window, (width, height) = self._fit.window, self._fit.size
+        across, down = width / window.width, height / window.height
+        x, y = floor((box.x - window.x) * across), floor((box.y - window.y) * down)
+        right = ceil((box.right - window.x) * across)
+        bottom = ceil((box.bottom - window.y) * down)
+        return Box(x, y, right - x, bottom - y)
 
     def _box_in_picture(self, box: Box) -> Box:
         x, y = self._in_picture((box.x, box.y))

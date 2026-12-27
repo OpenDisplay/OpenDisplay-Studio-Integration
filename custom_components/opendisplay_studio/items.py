@@ -20,6 +20,7 @@ from .bindings import (
 from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
+from .strangers_text import is_printable
 from .validation import (
     DashboardValidationError,
     boolean,
@@ -161,7 +162,9 @@ def _touch(value: object, walk: _Walk) -> dict[str, str]:
         fail(f"{TOUCH} must be an object")
     field_name = f"{TOUCH}.name"
     name = string(value.get("name"), field_name, MAX_TOUCH_NAME_LENGTH)
-    if name in RESERVED_TOUCH_NAMES:
+    if not is_printable(name):
+        fail(f"{field_name} has characters that cannot be shown")
+    if name.casefold() in RESERVED_TOUCH_NAMES:
         fail(f"{field_name} cannot be {name}, which has another meaning")
     walk.touch_areas += 1
     if walk.touch_areas > MAX_TOUCH_AREAS:

@@ -141,8 +141,9 @@ class TestTouchAreas:
             ({}, r"^t\.touch\.name must be a string"),
             ({"name": "x" * 51}, r"^t\.touch\.name must contain 1-50"),
             # These names are the events of a swipe, or states of an entity.
-            ({"name": "swipe_left"}, r"^t\.touch\.name .*swipe_left"),
+            ({"name": "SWIPE_left"}, r"^t\.touch\.name .*SWIPE_left"),
             ({"name": "unavailable"}, r"^t\.touch\.name .*unavailable"),
+            ({"name": "a\0b"}, r"^t\.touch\.name has characters"),
         ],
     )
     def test_a_wrong_one_is_refused(self, touch: Any, message: str) -> None:
