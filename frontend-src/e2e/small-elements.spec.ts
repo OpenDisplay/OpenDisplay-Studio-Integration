@@ -12,7 +12,7 @@ import {
   row,
   text,
 } from "./layout-helpers";
-import { dragWithFinger, tap } from "./touch-helpers";
+import { doubleTap, dragWithFinger, tap } from "./touch-helpers";
 import { RESIZE_HANDLES } from "../src/resize";
 import type { ItemBounds, StudioItem } from "../src/types";
 
@@ -409,7 +409,7 @@ test("a finger that taps a small polygon twice adds and removes no point", async
     { x: x - 6, y: y - 6 },
     { x, y: y - 6 },
   ]) {
-    await tap(page, at, 2);
+    await doubleTap(page, at);
     await expect(page.locator("[data-point-handle]")).toHaveCount(4);
     await expect(button(page, "Undo")).toBeDisabled();
   }

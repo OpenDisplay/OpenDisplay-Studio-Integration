@@ -321,16 +321,20 @@ test("an unconfirmed save leaves the edit open for a retry", async ({
   await rename(page, "Mine");
   await onCommand(page, UPDATE, "unconfirmed");
   await save(page);
-  await expect(
-    page.getByText(
-      "Couldn’t confirm the save. Your edits are still here. Try again."
-    )
-  ).toBeVisible();
+  const warning = page.getByText(
+    "Couldn’t confirm the save. Your edits are still here. Try again."
+  );
+  await expect(warning).toBeVisible();
+  await onCommand(page, "opendisplay_studio/compose_preview", "refuse");
+  await libraryItem(page, "Circle").click();
+  await expect(page.getByText("dashboard limit reached")).toBeVisible();
+  await expect(warning).toBeVisible();
   await expect(page.locator("ha-alert.version-lost")).toHaveCount(0);
   await expect(nameField(page)).toHaveValue("Mine");
   await expect(saveButton(page)).toBeEnabled();
   await save(page);
   await expect(saveButton(page)).toBeDisabled();
+  await expect(warning).toBeHidden();
   expect(await storedName(page)).toBe("Mine");
 });
 

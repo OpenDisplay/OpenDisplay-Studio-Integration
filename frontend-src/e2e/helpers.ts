@@ -637,3 +637,31 @@ export const defineLater = (page: Page, name: string) =>
       }
     };
   }, name);
+
+/** Presses a key several times at once, however slow the machine is. */
+export const pressAtOnce = (
+  page: Page,
+  key: string,
+  times: number,
+  altKey = false
+): Promise<void> =>
+  page.evaluate(
+    ([name, count, alt]) => {
+      let target = document.activeElement ?? document.body;
+      while (target.shadowRoot?.activeElement) {
+        target = target.shadowRoot.activeElement;
+      }
+      for (let press = 0; press < count; press += 1) {
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: name,
+            altKey: alt,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          })
+        );
+      }
+    },
+    [key, times, altKey] as const
+  );

@@ -21,7 +21,7 @@ export const between = (from: Point, to: Point, share: number): Point => ({
  * Puts fingers down, moves or lifts them. Each call names every finger that is on the screen
  * afterwards, in the same order; one that is missing at the end was lifted.
  */
-export const fingersOn = async (page: Page) => {
+export const fingersOn = async (page: Page, timestamp?: () => number) => {
   const browser = await page.context().newCDPSession(page);
   return (
     type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
@@ -29,6 +29,7 @@ export const fingersOn = async (page: Page) => {
   ) =>
     browser.send("Input.dispatchTouchEvent", {
       type,
+      timestamp: timestamp?.(),
       touchPoints: places.map((place, id) => ({
         ...place,
         id,
@@ -68,10 +69,24 @@ export const dragWithFinger = async (
   await touch("touchEnd");
 };
 
-export const tap = async (page: Page, at: Point, times = 1) => {
-  const touch = await fingersOn(page);
-  for (let count = 0; count < times; count += 1) {
-    await touch("touchStart", at);
-    await touch("touchEnd");
-  }
+const tapWith = async (touch: Fingers, at: Point) => {
+  await touch("touchStart", at);
+  await touch("touchEnd");
+};
+
+export const tap = async (page: Page, at: Point) =>
+  tapWith(await fingersOn(page), at);
+
+const lastPair = new WeakMap<Page, number>();
+
+/** Chromium counts taps by event time in seconds. Separate pairs from any earlier tap. */
+export const doubleTap = async (page: Page, at: Point) => {
+  let time = Math.max(Date.now() / 1000, lastPair.get(page) ?? 0) + 1;
+  const touch = await fingersOn(page, () => {
+    time += 0.05;
+    return time;
+  });
+  await tapWith(touch, at);
+  await tapWith(touch, at);
+  lastPair.set(page, time);
 };

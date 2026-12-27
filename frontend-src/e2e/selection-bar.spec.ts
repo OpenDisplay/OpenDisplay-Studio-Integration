@@ -16,7 +16,7 @@ import {
   tab,
   zoomBar,
 } from "./narrow-helpers";
-import { tap } from "./touch-helpers";
+import { doubleTap, tap } from "./touch-helpers";
 import type { Dashboard, StudioItem } from "../src/types";
 
 /** The bar over the canvas of a narrow Studio, for what is selected. */
@@ -245,10 +245,9 @@ test.describe("the display is clear of the bars", () => {
       expectApart(place, await boxOf(selectionBar(page)));
     }
 
-    await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
     await expect(selectionBar(page)).toHaveCount(0);
-    await tap(page, at, 2);
+    await doubleTap(page, at);
     await expect(outline(page, "pair")).toHaveClass(/entered/);
     expect(await boxOf(display(page))).toEqual(before);
   });
