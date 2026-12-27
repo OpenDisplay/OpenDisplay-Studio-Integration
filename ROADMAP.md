@@ -2564,6 +2564,8 @@ the same display.
   of the same size and choose one member's schedule to share. Show which displays will change
   before confirming. Each display can follow one group at a time. Leaving restores its own
   schedule. Removing a group restores every member's schedule.
+  A display can join later, and a group can be renamed. Comes after phases 17, 21 and 22
+  (decided by the maintainer).
   - Edit the shared schedule once for the group. A rule or a move to the next dashboard
     advances the group once. Each member uses its own rotation, margins and colors.
   - Track delivery, retries and pauses per display. A sleeping, paused or unavailable member
