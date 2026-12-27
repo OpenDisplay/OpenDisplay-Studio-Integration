@@ -19,7 +19,7 @@ from typing import Final, NamedTuple
 
 from PIL import Image, ImageChops
 
-from .palette import Rgb, palette_inks
+from .palette import Rgb, is_gray, palette_inks
 
 _LIBRARY: Final = "epaper_dithering"
 # From 7.1 on, below 8. What is no plain release does not count.
@@ -128,6 +128,9 @@ def _with_photos(
     solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
     if photos is None or photos.getbbox() is None or not colors.makes_dots:
         return solid
+    if all(map(is_gray, palette_inks(colors.palette).values())):
+        # Bright red and orange would count as white.
+        picture = picture.convert("L")
     # A photo with a soft edge must not be mixed with the solid colors.
     is_photo = photos.point(lambda opacity: 255 if opacity else 0)
     solid.paste(picture, mask=is_photo)

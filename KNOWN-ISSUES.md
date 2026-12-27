@@ -1294,6 +1294,13 @@ Since: 21.2a
 - A color inside `pattern` and a color with transparency get the nearest color of the display.
 - Each different light fill color takes one more pass over the picture, up to 0.16 seconds on
   1200×1600. Only the last four are kept, so more of them in one dashboard cost that each time.
+- With the method `none` a photo gets the nearest color, so bright red in it still becomes white on
+  a display without any color.
+
+Accepted: the rule goes by what a color is used for, and not by what is around it. Step 17.12 will
+warn of colors that cannot be told apart.
+Since: 17.2a-3b
+
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 
 Accepted: how long a drawing takes is only known when it is drawn. The limits of its time

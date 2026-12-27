@@ -39,6 +39,8 @@ Turning first would give other dots than the preview shows.
 - The closest setting wins: element, Inklet, container, dashboard.
 - Image elements start with dithering on, everything else with the setting of what it is in. The
   dashboard starts with it off.
+- On a display without any color, such as black and white, photos become gray before they are
+  dithered. Otherwise bright red and orange would count as white and vanish.
 - The method, such as Burkes or ordered, is set once per dashboard (ROADMAP 14.1).
 - Elements on top of a dithered part stay solid when they have native colors. In other colors they
   are dithered together with what is below them.

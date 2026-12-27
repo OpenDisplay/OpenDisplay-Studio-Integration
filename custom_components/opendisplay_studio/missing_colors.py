@@ -18,7 +18,7 @@ from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
-from .palette import Rgb, lightness_of, palette_inks
+from .palette import Rgb, is_gray, lightness_of, palette_inks
 from .primitives import DEFAULT_PRIMITIVES, FILL, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
@@ -26,8 +26,6 @@ BLACK: Final = "#000000"
 WHITE: Final = "#ffffff"
 _LIGHT_INK: Final = 0.9
 _LIGHT_AREA: Final = 0.5
-# How far the channels of a gray are apart at most.
-_GRAY: Final = 15
 # In degrees of the color wheel. Dots of two colors further apart look gray.
 _CLOSE: Final = 30
 _CAN_MIX: Final = 120
@@ -54,16 +52,12 @@ def replace_missing(
 ) -> Replaced:
     """Return the elements without the colors that a palette lacks."""
     inks = [*palette_inks(palette).values()]
-    if any(_is_gray(ink) and 0 < ink[0] < 255 for ink in inks):
+    if any(is_gray(ink) and 0 < ink[0] < 255 for ink in inks):
         # The nearest gray is a good choice there.
         return Replaced(elements, background, {})
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
     background = replacing.color(background, {"colorUse": FILL})
     return Replaced([*map(replacing.element, elements)], background, replacing.dots)
-
-
-def _is_gray(color: Rgb) -> bool:
-    return max(color) - min(color) <= _GRAY
 
 
 def _hue(color: Rgb) -> float:
@@ -83,7 +77,7 @@ class _Replacing:
         self.dots: dict[Rgb, Dots] = {}
         self._palette = palette
         self._inks = inks
-        self._colored = [ink for ink in inks if not _is_gray(ink)]
+        self._colored = [ink for ink in inks if not is_gray(ink)]
         self._resolver = resolver
 
     def element(self, element: dict[str, Any]) -> dict[str, Any]:
@@ -112,7 +106,7 @@ class _Replacing:
         return self._fill(name, color) if use == FILL else self._ink(color)
 
     def _ink(self, color: Rgb) -> str:
-        if not _is_gray(color):
+        if not is_gray(color):
             hue = _hue(color)
             # Between two colors that are as close, the first of the palette.
             by_turn = {_turn(hue, _hue(ink)): ink for ink in reversed(self._colored)}
@@ -122,7 +116,7 @@ class _Replacing:
         return WHITE if lightness_of(color) > _LIGHT_INK else BLACK
 
     def _fill(self, name: str, color: Rgb) -> str:
-        if not _is_gray(color):
+        if not is_gray(color):
             if self._can_mix(_hue(color)):
                 self.dots[color] = Dots(color, self._palette)
                 return name

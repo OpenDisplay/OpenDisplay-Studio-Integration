@@ -16,6 +16,9 @@ from typing import Any, Final
 
 type Rgb = tuple[int, int, int]
 
+# How far the channels of a gray are apart at most.
+_GRAY: Final = 15
+
 _PALETTES: Final[dict[str, dict[str, Any]]] = json.loads(
     (Path(__file__).parent / "palettes.json").read_text(encoding="utf-8")
 )
@@ -57,6 +60,11 @@ def palette_inks(palette: str) -> dict[str, Rgb]:
     return {
         color["id"]: _channels(color["hex"]) for color in _PALETTES[palette]["colors"]
     }
+
+
+def is_gray(color: Rgb) -> bool:
+    """Return whether this is a gray, black or white."""
+    return max(color) - min(color) <= _GRAY
 
 
 def lightness(color: str) -> float:
