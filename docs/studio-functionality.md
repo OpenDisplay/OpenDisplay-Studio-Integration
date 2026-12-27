@@ -59,6 +59,16 @@ A physical display is optional for design and Media Source use.
     `render_failed` or `send_failed` when no card was sent. Nothing is stored.
   - `subscribe_delivery` tells of a card as of any other picture, with an empty `dashboardId` and
     `dashboardName`.
+- `calibration_picture` with a `device_id` and a `picture` answers a test picture for that display, as
+  `picture` (a data URL), and how far it is turned as `rotation`. It has the size and the colors of
+  the display and is upright on it, as a short message is. Nothing is sent. `fullColor` says why
+  OpenDisplay makes its colors: `no_library`, `display_mode` or `unknown_colors`, else `null`.
+  - `colors` has each color of the display as a full area with its name in the `language` that was
+    asked for. A gray has its number instead. `shades` goes from black to white, once smoothly and once in steps of ten percent, made
+    of dots like a photo. `text` has several sizes in two fonts, on white and on black.
+  - With `send: true` it is drawn again and sent, and the answer is empty. A pause and the
+    shortest interval do not hold it back. It stays until the next update, which always goes out.
+  - It answers `no_device`, `render_failed` or `send_failed` as the card above. Nothing is stored.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The

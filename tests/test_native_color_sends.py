@@ -130,7 +130,7 @@ async def test_a_message_and_the_card_have_the_colors_of_the_display(  # noqa: P
     assert is_black == (dither_mode == "none")
 
 
-@pytest.mark.parametrize("command", ["message", "card"])
+@pytest.mark.parametrize("command", ["message", "card", "test picture"])
 @pytest.mark.parametrize("change", ["mode", "scheme", "size"])
 async def test_a_display_that_changes_during_the_drawing_is_drawn_for_again(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
@@ -161,6 +161,9 @@ async def test_a_display_that_changes_during_the_drawing_is_drawn_for_again(  # 
     monkeypatch.setattr(studio.renderer, "async_render", draw_and_change)
     if command == "card":
         assert (await call("send_orientation_card", device_id=hall))["success"]
+    elif command == "test picture":
+        wanted = {"device_id": hall, "picture": "colors", "send": True}
+        assert (await call("calibration_picture", **wanted))["success"]
     else:
         message = partial(async_draw_message, hass, hall, "Dinner")
         request = sending.SendRequest("person", force=True, context=Context())
@@ -197,6 +200,25 @@ async def test_without_native_colors_opendisplay_makes_the_dots(
     assert uploads.pictures[hall] == uploads.pictures[door]
     picture = as_picture(uploads.pictures[hall])
     assert picture.getpixel((100, 100)) == (255, 128, 0)
+
+
+@pytest.mark.parametrize(
+    "reason", ["no_library", "display_mode", "unknown_colors", None]
+)
+async def test_a_test_picture_says_why_opendisplay_makes_the_colors(
+    hass: HomeAssistant, call: Call, reason: str | None
+) -> None:
+    hall = add_display(hass, "Hall")
+    if reason == "no_library":
+        sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
+    if reason == "display_mode":
+        runtime_of(hass, "Hall").drive_mode = "colour16"
+    if reason == "unknown_colors":
+        set_scheme(hass, "Hall", 250)
+
+    answer = await call("calibration_picture", device_id=hall, picture="shades")
+
+    assert answer["result"]["fullColor"] == reason
 
 
 async def test_a_display_that_is_not_loaded_keeps_its_last_colors(

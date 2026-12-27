@@ -1604,3 +1604,11 @@ list compares only the order before and after, and both say the same.
 
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
+
+## A test picture has no text in color and one kind of dots
+
+The test pictures of a display show text only in black and white. The shades are made of dots with
+Burkes, which is the default. A dashboard that chose another method for its dots looks different.
+
+Accepted: the pictures show what a display can do, and a dashboard has its own preview.
+Since: 17.13-1
