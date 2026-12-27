@@ -2174,6 +2174,8 @@ declare global {
         | "previewFailure"
         | "previewSize"
         | "embeddedLength"
+        | "drawingRefusal"
+        | "ignored"
         | "holdPreviews"
         | "releasePreviews"
       >;

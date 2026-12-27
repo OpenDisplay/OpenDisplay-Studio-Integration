@@ -6,10 +6,11 @@ import {
   drawingFailure,
   drawingFrame,
   drawingText,
+  drawnImage,
   ignoredTexts,
   readDrawing,
 } from "./svg-drawing";
-import type { HomeAssistant } from "./types";
+import type { DlimgPrimitive, HomeAssistant, PrimitiveItem } from "./types";
 
 const LIMIT = 100_000;
 const SVG = "<svg>ä</svg>";
@@ -82,5 +83,18 @@ describe("the frame of a new drawing", () => {
     ["a line", { width: 1000, height: 1 }, { width: 160, height: 1 }],
   ])("has the proportions of %s", (_, drawing, frame) => {
     expect(drawingFrame(drawing, { width: 160, height: 120 })).toEqual(frame);
+  });
+
+  it("has the middle of a new Image, and shows all of the drawing", () => {
+    const primitive = { type: "dlimg", x: 20, y: 10, xsize: 160, ysize: 120 };
+    const image = { id: "one", primitive } as PrimitiveItem;
+    const size = { width: 10, height: 20 };
+    const drawing = { ...size, url: "data:", picture: "", ignored: [] };
+
+    const drawn = drawnImage(image, drawing).primitive as DlimgPrimitive;
+
+    const frame = { x: 70, y: 10, xsize: 60, ysize: 120 };
+    const look = { url: "data:", resize_method: "contain" };
+    expect(drawn).toEqual({ type: "dlimg", ...frame, ...look });
   });
 });

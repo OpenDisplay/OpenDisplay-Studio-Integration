@@ -321,6 +321,7 @@
     "src/text-box.ts",
     "src/kept-picture.ts",
     "src/svg-drawing.ts",
+    "src/ods-svg-dialog.ts",
     "src/time-ago.ts",
     "src/tree.ts",
     "src/turned-resize.ts",

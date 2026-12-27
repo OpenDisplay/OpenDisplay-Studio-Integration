@@ -2592,6 +2592,16 @@ export const german: StringsOverride = {
       "Versuche es noch einmal.",
   },
   svgDrawing: {
+    title: "SVG-Zeichnung",
+    description: "Ein Logo oder Symbol, das du als Text einfügst.",
+    help: "Füge den Text einer SVG-Zeichnung ein oder wähle ihre Datei. Studio prüft sie, bevor du sie hinzufügst.",
+    text: "Text der Zeichnung",
+    choose: "Datei wählen",
+    check: "Prüfen",
+    checking: "Wird geprüft…",
+    picture: "Die Zeichnung, wie sie gezeigt wird",
+    leftOut: "Nicht alles kann gezeigt werden",
+    add: "Zum Dashboard hinzufügen",
     noRoom: (left) =>
       `Die Zeichnung passt nicht ins Dashboard, das noch ${left} KB für Bilder frei hat. ` +
       "Entferne ein anderes Bild, das im Dashboard ist, oder vereinfache die Zeichnung.",

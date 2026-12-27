@@ -1,11 +1,16 @@
 import { codeFrom, messageFrom } from "./error-message";
 import { wholeKilobytes } from "./kept-picture";
 import { strings } from "./strings";
+import type { CheckedDrawing, PrimitiveItem } from "./types";
 
 /** SVG drawings that are pasted as text or come from a file. The backend cleans them. */
 
 /** In bytes, as in `svg_cleaning.py`. A much longer text would end the connection. */
 const MAX_DRAWING_BYTES = 100_000;
+
+/** An entry of the library that is no primitive: it asks for a drawing and adds an Image. */
+export const DRAWING_TYPE = "svg";
+export const DRAWING_ENTRY = `primitive:${DRAWING_TYPE}`;
 
 /** For a drawing that is not even sent, with the code that the backend would give. */
 const refusal = (code: string): Error =>
@@ -64,4 +69,19 @@ export const drawingFrame = (drawing: Size, room: Size): Size => {
   const side = (length: number): number =>
     Math.max(1, Math.round(length * scale));
   return { width: side(drawing.width), height: side(drawing.height) };
+};
+
+/** A new Image with a drawing in it, which fits into the room of the Image around its middle. */
+export const drawnImage = (
+  image: PrimitiveItem,
+  drawing: CheckedDrawing
+): PrimitiveItem => {
+  const { primitive } = image;
+  if (primitive.type !== "dlimg") return image;
+  const room = { width: primitive.xsize, height: primitive.ysize };
+  const { width: xsize, height: ysize } = drawingFrame(drawing, room);
+  const x = primitive.x + Math.round((room.width - xsize) / 2);
+  const y = primitive.y + Math.round((room.height - ysize) / 2);
+  const frame = { x, y, xsize, ysize, resize_method: "contain" as const };
+  return { ...image, primitive: { ...primitive, url: drawing.url, ...frame } };
 };

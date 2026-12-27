@@ -284,6 +284,10 @@ A photo that fills its frame, with **cover** or **crop** under **Resize**, keeps
 the visible part** below it if a head is cut off. You see the whole photo; drag on it until the bright
 part is where it belongs, or use the arrow keys, and press **Use this part**. **Center** goes back to the middle.
 
+For a logo, choose **SVG drawing** in the Library of an Advanced dashboard. Paste the text of the
+drawing or choose its file, press **Check** and then **Add to dashboard**. Studio draws no text in it, so turn
+text into paths in your drawing program first. The dialog names everything that is left out.
+
 If a photo looks pale or too dark on your display, move **Brightness**, **Contrast** and **Color strength**
 under **Appearance**. In the middle, at 0, the photo is as it was, and the arrow beside a slider goes back
 there. Another photo in the same element starts at 0 again,

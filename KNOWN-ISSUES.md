@@ -1323,3 +1323,41 @@ with a warning is shown.
 
 Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c
+
+## An SVG drawing has no text and no pictures in it
+
+The dialog names what it leaves out.
+
+Accepted: a drawing loads no fonts and no files. Text can be turned into paths in the drawing program.
+Since: 17.10e
+
+## Some ways to write an SVG drawing are not understood
+
+- Sizes in `em` and the text of old Inkscape files are lost.
+- A color that a style names itself, such as `--icon: red`, is dropped. `var()` takes its replacement, or
+  black without one.
+- A style rule such as `a rect` does nothing, because a link is a group afterwards.
+- If `viewBox` has other proportions than `width` and `height`, the drawing gets those of `viewBox`, also
+  with `preserveAspectRatio="none"`.
+
+Accepted: the dialog shows the result before the drawing is added.
+Since: 17.10e
+
+## An SVG drawing comes only from the dialog
+
+No media file, web address or entity gives an SVG. A drawing cannot be exchanged in its element, only
+added again. What is left out of a drawing in an imported file is not told.
+
+Accepted: a drawing is checked where it is pasted, and the import draws it cleaned.
+Since: 17.10e
+
+## An SVG drawing can pass the check and be too slow later
+
+Accepted: the check draws it with at most 640 pixels. A larger frame that takes too long shows a gray box
+with a warning.
+Since: 17.10e
+
+## An SVG drawing is scaled once more on a display with margins
+
+Accepted: this is the same for photos. Its edges are slightly softer there.
+Since: 17.10e

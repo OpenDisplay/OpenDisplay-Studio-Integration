@@ -2615,6 +2615,16 @@ export const strings = {
       "The picture was not kept: something else was opened or changed meanwhile. Try again.",
   },
   svgDrawing: {
+    title: "SVG drawing",
+    description: "A logo or an icon that you paste as text.",
+    help: "Paste the text of an SVG drawing, or choose its file. Studio checks it before you add it.",
+    text: "Text of the drawing",
+    choose: "Choose a file",
+    check: "Check",
+    checking: "Checking…",
+    picture: "The drawing as it will be shown",
+    leftOut: "Not everything can be shown",
+    add: "Add to dashboard",
     noRoom: (left: string): string =>
       `The drawing does not fit into the dashboard, which has ${left} KB left for pictures. ` +
       "Remove another picture that is in the dashboard, or make the drawing simpler.",

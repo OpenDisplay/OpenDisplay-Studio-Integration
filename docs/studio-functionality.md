@@ -640,7 +640,7 @@ A photo stands upright, whichever way the camera was held (EXIF). The backend le
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
 
-A `data:` address with a PNG, JPEG, WebP or GIF in base64 can be longer than the 2,048 characters of
+A `data:` address with a PNG, JPEG, WebP, GIF or SVG in base64 can be longer than the 2,048 characters of
 other addresses. All `data:` addresses of Image elements in one dashboard have at most 400,000
 characters together. The error names the element and how much is left, and a stored dashboard above
 the limit is shown as broken.
@@ -663,6 +663,18 @@ address (`embed_image`).
   the picture is there, it is not used, and Studio says so. The same is true after an undo or a redo,
   when another view or a dialog was opened, and while the preview is behind a change. When the
   dashboard was left there is no message.
+
+**SVG drawing** in the Library of an Advanced dashboard, by click or by drop, opens a dialog first.
+
+- It takes the text of the drawing, or its file from the button or dropped on the field. **Check** sends
+  the text to the backend (`check_drawing`), which cleans it and draws it once. The dialog shows that
+  picture, never the SVG itself, and names what was left out. A refused drawing says why.
+- Another text or file needs another check, and an answer to the older one does not count.
+- **Add to dashboard** makes an Image with the cleaned drawing in its address, in one undo step. It
+  goes to the same place as any other element from the Library, also in a container. Its frame has the
+  proportions of the drawing, and it is shown whole (`contain`).
+- A drawing counts among the 400,000 characters of the pictures in the dashboard.
+- Cancel and Escape change nothing. A click beside the dialog does not close it.
 
 A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
 with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and

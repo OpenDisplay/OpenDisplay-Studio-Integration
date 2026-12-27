@@ -23,6 +23,7 @@ import type {
   ImportChoices,
   BrokenDashboard,
   ColumnGrid,
+  CheckedDrawing,
   Dashboard,
   DashboardMode,
   DashboardVersion,
@@ -191,6 +192,8 @@ export interface OdsEventMap {
   };
   "photo-cancel": undefined;
   /** The dialog for the visible part of the selected photo is opened, or closed again. */
+  "drawing-add": { drawing: CheckedDrawing };
+  "drawing-close": undefined;
   "photo-part-open": undefined;
   "photo-part-close": undefined;
   /** Without a part, the choice is removed. */
