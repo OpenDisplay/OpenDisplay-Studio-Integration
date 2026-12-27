@@ -161,6 +161,17 @@ export interface OdsEventMap {
   "popover-close": undefined;
   "icon-change": { icon: string };
   "image-change": { image: string };
+  /** Files for the picture of the selected element; only the first one is taken. */
+  "photo-pick": { files: File[] };
+  /** Files were let go over the canvas: on an element with a picture, or beside those. */
+  "photo-drop": {
+    files: File[];
+    itemId?: string;
+    clientX: number;
+    clientY: number;
+  };
+  "photo-cancel": undefined;
+  "photo-news-close": undefined;
   "align-in-parent": { place: string };
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };

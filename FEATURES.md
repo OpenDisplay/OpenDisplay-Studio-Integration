@@ -63,7 +63,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Cropping a photo | A photo cropped to fill its frame gives no choice of which part stays | The user chooses which part of the photo stays (R 17.7) |
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
-| Uploading a photo | The photo must already be in Home Assistant, or have a web address | Upload it from Studio. It is saved in Home Assistant's media folder (R 17.6) |
+| Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |
 | SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |
 | Bar charts | History chart shows the amounts of up to four meters as bars, such as rain or energy per hour, day, week, month or year, also beside the line of a temperature | Keep |
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |

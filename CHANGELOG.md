@@ -16,6 +16,11 @@
   give all selected elements the size of the one you selected first. It has a stronger frame, and
   the tooltip names it. Icons and QR codes keep their proportions. Texts, turned and locked elements
   stay as they are. One undo takes it back.
+- Upload a photo from Studio. Choose "Upload a photo" above the picture of an Image element, also on
+  a phone, or drop a file on that field, on an Image element or on the empty canvas of an Advanced
+  dashboard, which makes a new Image there. Studio saves it in the media of Home Assistant, in the
+  folder "opendisplay_studio" under My media, and never replaces another file. It takes JPEG, PNG,
+  WebP, GIF and BMP files up to 16 MB.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.

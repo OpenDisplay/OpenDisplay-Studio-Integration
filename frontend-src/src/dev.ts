@@ -26,6 +26,7 @@ import { MockConnection } from "./dev-connection";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { framedAnswer, framedPicture } from "./dev-margins";
+import { MockPhotos } from "./dev-photos";
 import { refusal } from "./dev-refusal";
 import { MockTemplates } from "./dev-group-templates";
 import { MockPackages, type MockPackage } from "./dev-packages";
@@ -1036,6 +1037,7 @@ interface PromoHooks {
 }
 
 const promo = window.__ODS_PROMO__;
+const photos = new MockPhotos();
 
 const widgetPlacement = (item: WidgetItem): string => {
   const { x, y, width, height } = item.frame;
@@ -1064,7 +1066,7 @@ const preview = (dashboard: Dashboard): string => {
   if (promoImage) return promoImage;
   if (dashboard.mode === "basic") return basicPreview(dashboard);
   const { width, height } = dashboard.display;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${dashboard.display.background}"/><rect x="8" y="8" width="388" height="149" rx="3" fill="white" stroke="black"/><circle cx="42" cy="94" r="10" fill="black"/><rect x="38" y="45" width="8" height="50" rx="4" fill="black"/><text x="225" y="52" text-anchor="middle" font-family="Roboto" font-size="22">${dashboard.items.length ? "Kitchen" : ""}</text><text x="225" y="116" text-anchor="middle" font-family="Roboto" font-size="58">21.4 °C</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${dashboard.display.background}"/><rect x="8" y="8" width="388" height="149" rx="3" fill="white" stroke="black"/><circle cx="42" cy="94" r="10" fill="black"/><rect x="38" y="45" width="8" height="50" rx="4" fill="black"/><text x="225" y="52" text-anchor="middle" font-family="Roboto" font-size="22">${dashboard.items.length ? "Kitchen" : ""}</text><text x="225" y="116" text-anchor="middle" font-family="Roboto" font-size="58">21.4 °C</text>${photos.drawn(dashboard)}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
@@ -1597,7 +1599,12 @@ const language =
   new URLSearchParams(window.location.search).get("lang") ?? "en";
 
 /** What `hass.fetchWithAuth` gives the panel: the file of a mock font, no icon font. */
-const fetchMockFile = async (path: string): Promise<Response> => {
+const fetchMockFile = async (
+  path: string,
+  init?: RequestInit
+): Promise<Response> => {
+  const uploaded = await photos.answer(path, init);
+  if (uploaded) return uploaded;
   const name = decodeURIComponent(
     path.split("?")[0].replace("/api/opendisplay_studio/fonts/", "")
   );
@@ -2018,6 +2025,9 @@ const hass: HomeAssistant = {
       );
       return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
     }
+    if (message.type === "media_source/browse_media") {
+      return photos.browse() as T;
+    }
     if (message.type === "opendisplay_studio/dashboard_picture") {
       const dashboard = storedDashboard(String(message.dashboard_id));
       if (dashboardErrors.has(dashboard.id)) throw notFound();
@@ -2125,6 +2135,11 @@ declare global {
       >;
       /** The connection to Home Assistant breaks, or is there again. */
       connection: Pick<MockConnection, "lose" | "restore">;
+      /** The local media of Home Assistant, where photos are uploaded to. */
+      photos: Pick<
+        MockPhotos,
+        "folders" | "status" | "hold" | "release" | "waitingUploads" | "saved"
+      >;
       /** The group templates that are stored. */
       templates: Pick<MockTemplates, "set" | "lose" | "listening">;
       /** What the backend remembers of the last sends to each display. */
@@ -2199,6 +2214,7 @@ window.__ODS_E2E__ = {
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
   connection,
+  photos,
   templates,
   lastSends,
 };
