@@ -319,12 +319,12 @@ def _shown_primitives(
 
 
 def _turned_primitives(
-    placed_items: list[Placed], primitives: dict[str, PreparedPrimitive]
+    shown: dict[str, dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     """Return the shown primitives that are turned."""
     return {
         item_id: element
-        for item_id, element in _shown_primitives(placed_items, primitives).items()
+        for item_id, element in shown.items()
         if element.get("rotation")
     }
 
@@ -996,8 +996,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
     # Only widgets lay text out by font name; most dashboards never need the folder.
-    font_dirs = font_directories(hass) if jobs else ()
-    display = _display_context(dashboard["display"], font_dirs)
+    display = _display_context(
+        dashboard["display"], font_directories(hass) if jobs else ()
+    )
     arrangement = await _async_arrange(items, registry, display, run_job)
     warnings.extend(arrangement.warnings)
     placed_items = _place_items(items, arrangement, jobs)
@@ -1044,6 +1045,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         hass, elements, gate, resolution, warnings, registry.failure_log, access
     )
     elements, element_items = _without_marks(elements)
+    shown_primitives = _shown_primitives(placed_items, primitives)
     compiled_done = monotonic()
     return CompiledDashboard(
         elements=elements,
@@ -1072,10 +1074,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned_primitives=_turned_primitives(placed_items, primitives),
-        template_rotations=_template_rotations(
-            dashboard["items"], _shown_primitives(placed_items, primitives)
-        ),
+        turned_primitives=_turned_primitives(shown_primitives),
+        template_rotations=_template_rotations(dashboard["items"], shown_primitives),
         next_changes=_next_changes(
             [
                 jobs[item_id]

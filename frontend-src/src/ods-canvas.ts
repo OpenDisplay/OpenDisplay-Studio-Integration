@@ -105,6 +105,7 @@ import { clamp } from "./math";
 import { sizeMatching } from "./match-size";
 import { measuredBox, type Measurement } from "./measured-box";
 import { isResizable } from "./primitive-resize";
+import { keptPerPicture } from "./canvas-frames";
 import type { ResizeHandle } from "./resize";
 import {
   isTurnable,
@@ -196,6 +197,11 @@ const ORDER_COMMANDS: CommandId[] = [
   "move-down",
   "send-to-back",
 ];
+
+/** Where a picture shows its Inklets. Only for primitives does it say more than the bounds. */
+const inkletPlaces = keptPerPicture((items, itemBounds) =>
+  seenPlaces(items, { itemBounds })
+);
 
 /**
  * The canvas: the rendered PNG, an interaction overlay drawn from the backend's
@@ -2586,10 +2592,10 @@ export class OdsCanvas extends LitElement {
     const box = this.boxOf(placed);
     if (!box) return nothing;
     const selected = this.selectedItemIds.includes(item.id);
-    if (isZeroSized(placed, box)) {
-      return selected ? this.renderZeroSized(item, box) : nothing;
-    }
     const frame = this.seen.frameOf(item, box);
+    if (isZeroSized(placed, box)) {
+      return selected ? this.renderZeroSized(item, box, frame) : nothing;
+    }
     const degrees = drawnRotation(item, this.preview);
     const single = this.selectedItemIds.length === 1;
     return html`
@@ -2612,21 +2618,27 @@ export class OdsCanvas extends LitElement {
   }
 
   /** Shows where a selected item without a size is; there is nothing to point at. */
-  private renderZeroSized(item: StudioItem, box: ItemBounds): TemplateResult {
+  private renderZeroSized(
+    item: StudioItem,
+    box: ItemBounds,
+    frame: TurnedFrame
+  ): TemplateResult {
     const single = this.selectedItemIds.length === 1;
+    const degrees = drawnRotation(item, this.preview);
     const classes = classMap({
       selection: true,
       selected: true,
       model: this.isFirstOfSeveral(item),
       "zero-sized": true,
+      turned: frame.degrees !== 0,
     });
     return html`
       <div
         data-item-id=${item.id}
         class=${classes}
-        style=${styleMap(this.frameStyle(this.seen.frameOf(item, box)))}
+        style=${styleMap(this.frameStyle(frame))}
       >
-        ${single ? this.renderSelectionSize(box) : nothing}
+        ${single ? this.renderSelectionSize(box, degrees) : nothing}
       </div>
     `;
   }
@@ -3023,8 +3035,6 @@ export class OdsCanvas extends LitElement {
     }
     const preview = this.preview;
     const margin = preview.margin ?? 0;
-    const { items } = preview.composedFrom;
-    const { boxOf } = seenPlaces(items, preview);
     // A reused img can show the old pixels while the next URL loads. Replace the
     // image with its own labels, positioned by the same preview even during edits.
     return html`
@@ -3039,18 +3049,28 @@ export class OdsCanvas extends LitElement {
           />
         `
       )}
-      ${preview.exampleItems.map((id) => {
-        const [item, upright] = [findItem(items, id), preview.itemBounds[id]];
-        if (!item || !upright) return nothing;
-        const box = boxOf(item, upright);
-        const position = { left: `${box.x}px`, top: `${box.y + box.height}px` };
-        return html`
-          <ods-example-badge style=${styleMap(position)}></ods-example-badge>
-        `;
-      })}
+      ${this.renderExampleBadges(preview)}
       ${this.renderClipFrame(margin > 0 || preview.fit !== undefined)}
       ${this.renderFrameCover(preview)}
     `;
+  }
+
+  private renderExampleBadges({
+    composedFrom: { items },
+    exampleItems,
+    itemBounds,
+  }: PreviewState): TemplateResult[] {
+    if (exampleItems.length === 0) return [];
+    const { boxOf } = inkletPlaces(items, itemBounds);
+    return exampleItems.flatMap((id) => {
+      const [item, upright] = [findItem(items, id), itemBounds[id]];
+      if (!item || !upright) return [];
+      const box = boxOf(item, upright);
+      const position = { left: `${box.x}px`, top: `${box.y + box.height}px` };
+      return html`
+        <ods-example-badge style=${styleMap(position)}></ods-example-badge>
+      `;
+    });
   }
 
   /**

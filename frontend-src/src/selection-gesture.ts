@@ -290,9 +290,7 @@ export const snapTargetsFor = (
     .filter((placed) => placed.parent?.id === parentId)
     .filter((placed) => !placed.item.hidden)
     .filter((placed) => !movingIds.includes(placed.item.id))
-    .map(({ item, offset }) =>
-      seen.boxOf(item, absoluteBox(itemBounds(item, measure(item)), offset))
-    );
+    .flatMap((placed) => seenBox(placed, measure, seen) ?? []);
   const parent = primary.parent
     ? parentBox(dashboard, primary.parent.id, seen)
     : workingArea(dashboard);

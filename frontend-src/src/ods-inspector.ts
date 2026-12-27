@@ -48,6 +48,7 @@ import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
+import { measuredBox } from "./measured-box";
 import { photoToCut } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -1751,7 +1752,7 @@ export class OdsInspector extends LitElement {
     const box = selectionBox(
       this.dashboard,
       this.selectedItemIds,
-      (item) => this.preview?.itemBounds[item.id],
+      (item, arranged) => measuredBox(this, item, arranged),
       this.preview
     );
     return html`

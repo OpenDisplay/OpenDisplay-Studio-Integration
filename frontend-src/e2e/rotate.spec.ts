@@ -12,6 +12,8 @@ import {
   outline,
   placeOf,
   pointAt,
+  row,
+  text,
 } from "./layout-helpers";
 
 /**
@@ -186,11 +188,28 @@ test("a turned Inklet in a turned container is selected where it is seen", async
     height: 100,
     rotation: 90,
   };
+  const squeezed = inklet("squeezed", "Squeezed");
+  const column = {
+    ...container("column", "Column", 200, { display: "flex" }, [squeezed]),
+    rotation: 90,
+  };
+  const placed = {
+    ...text("placed", "Placed"),
+    expressions: { x: "{{ 300 }}" },
+  };
   await page.addInitScript(
-    (dashboards) => {
-      window.__ODS_PROMO__ = { dashboards };
+    (promo) => {
+      window.__ODS_PROMO__ = promo;
     },
-    [board("Turned", [box])]
+    {
+      dashboards: [board("Turned", [box, column, placed])],
+      // The template and the layout have put them there.
+      bounds: {
+        placed: { x: 300, y: 5, width: 60, height: 20 },
+        column: { x: 40, y: 200, width: 300, height: 60 },
+        squeezed: { x: 40, y: 200, width: 300, height: 0 },
+      },
+    }
   );
   await openGallery(page);
   await openDashboard(page, "Turned");
@@ -206,4 +225,16 @@ test("a turned Inklet in a turned container is selected where it is seen", async
   await press(page);
 
   await expect(selection(page)).toHaveCount(0);
+
+  await row(page, "squeezed").click();
+  const [, , width, height] = await placeOf(
+    outline(page, "squeezed").locator(".selection-size")
+  );
+  expect(width).toBeGreaterThan(height);
+
+  await row(page, "title").click();
+  await row(page, "placed").click({ modifiers: ["Shift"] });
+  const properties = page.locator("ods-inspector .field-grid");
+  await expect(page.locator(".multi-selection")).toContainText("182 × 57");
+  await expect(properties.getByLabel("Width")).toHaveValue("182");
 });

@@ -49,24 +49,27 @@ const turnedBox = (children: StudioItem[], rotation = 90): StudioItem => ({
   rotation,
 });
 
-// Upright it is at (110, 160) with 40 x 20 pixels.
 const INSIDE = box(10, 10, 40, 20);
+/** The same on the display, before the container is turned. */
+const UPRIGHT = box(110, 160, 40, 20);
 
 describe("what is seen of something turned", () => {
   it.each([
-    ["an element", rectangle("in", INSIDE), 90, box(220, 110, 20, 40)],
-    ["an Inklet at 90", inklet(INSIDE, 90), 90, box(210, 120, 40, 20)],
-    // It is upright, but at another place.
-    ["an Inklet at 270", inklet(INSIDE, 270), 90, box(210, 120, 40, 20)],
-    ["an Inklet at 90 in 270", inklet(INSIDE, 90), 270, box(150, 260, 40, 20)],
-  ])("is where %s is selected", (_what, item, rotation, seen) => {
+    ["an element", rectangle("in", INSIDE), 90, box(220, 110, 20, 40), 90],
+    ["an Inklet at 90", inklet(INSIDE, 90), 90, box(210, 120, 40, 20), 180],
+    // These are upright, but at another place.
+    ["an Inklet at 270", inklet(INSIDE, 270), 90, box(210, 120, 40, 20), 0],
+    ["one at 90 in 270", inklet(INSIDE, 90), 270, box(150, 260, 40, 20), 0],
+  ])("is where %s is selected", (_what, item, rotation, seen, degrees) => {
     const dashboard = dashboardWith([turnedBox([item], rotation)]);
     const touchedBy = (marquee: ItemBounds): string[] =>
       marqueeSelection(dashboard, marquee, "box", nothingMeasured);
 
+    const { frameOf } = seenPlaces(dashboard.items);
+    expect(frameOf(item, UPRIGHT).degrees).toBe(degrees);
     expect(selectionBox(dashboard, [item.id], nothingMeasured)).toEqual(seen);
     expect(touchedBy({ ...seen, width: 1, height: 1 })).toEqual([item.id]);
-    expect(touchedBy(box(110, 160, 40, 20))).toEqual([]);
+    expect(touchedBy(UPRIGHT)).toEqual([]);
   });
 
   it("gives the lines that its neighbors snap to", () => {
@@ -85,6 +88,20 @@ describe("what is seen of something turned", () => {
       siblings: [box(220, 110, 20, 40)],
       parent: box(150, 100, 100, 200),
     });
+  });
+
+  it("has the lines of a neighbor that only the picture has placed", () => {
+    const placed = rectangle("placed", INSIDE);
+    const dashboard = dashboardWith([
+      turnedBox([placed, rectangle("other", INSIDE)]),
+    ]);
+    const absolute = { ...UPRIGHT, x: 150, absolute: true };
+    const measure = ({ id }: StudioItem) =>
+      id === "placed" ? absolute : undefined;
+
+    expect(
+      snapTargetsFor(dashboard, ["other"], "other", measure)?.siblings
+    ).toEqual([box(220, 150, 20, 40)]);
   });
 
   it("is where a container takes what is let go", () => {
