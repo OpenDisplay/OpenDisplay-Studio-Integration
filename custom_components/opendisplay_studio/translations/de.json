@@ -110,10 +110,10 @@
       "message": "Wähle zuerst ein übliches Dashboard für das Display „{display}“, damit Studio es nach der Nachricht wieder zeigen kann."
     },
     "too_many_messages": {
-      "message": "Das Display „{display}“ hat innerhalb einer Stunde schon 12 Nachrichten bekommen. Um die Batterie zu schonen, nimmt es die nächste um {time} Uhr an."
+      "message": "Das Display „{display}“ hat innerhalb einer Stunde 12 Nachrichten angenommen. Um die Batterie zu schonen, nimmt es die nächste um {time} Uhr an."
     },
-    "studio_turned_off": {
-      "message": "OpenDisplay Studio ist ausgeschaltet und kann deshalb keine Nachricht zeigen. Aktiviere es wieder unter Geräte & Dienste."
+    "studio_not_running": {
+      "message": "OpenDisplay Studio läuft nicht und kann deshalb keine Nachricht zeigen. Vielleicht startet es noch. Wenn es ausgeschaltet ist, aktiviere es unter Geräte & Dienste."
     }
   },
   "issues": {
@@ -171,7 +171,7 @@
     },
     "show_message": {
       "name": "Nachricht zeigen",
-      "description": "Zeigt für eine Weile einen kurzen Text auf Displays, so groß wie er passt. Danach kommt ihr übliches Dashboard zurück. Er wird sofort gezeigt, auch während der Ruhezeit, aber nicht, solange das Display pausiert ist. Ein Display, das schläft, zeigt ihn beim Aufwachen, falls die Zeit dann noch nicht um ist.",
+      "description": "Sendet einen kurzen Text an Displays, so groß wie er passt. Nach seiner Zeit zeigt das Display wieder, was es zeigen soll. Er wird sofort gesendet, auch während der Ruhezeit, aber nicht, solange das Display pausiert ist. Ein Display, das schläft, bekommt ihn, wenn es in dieser Zeit aufwacht.",
       "fields": {
         "device_id": {
           "name": "Displays",
@@ -183,7 +183,7 @@
         },
         "duration": {
           "name": "Dauer",
-          "description": "Wie lange die Nachricht gezeigt wird, von 1 Minute bis 7 Tage. Ohne Angabe 10 Minuten."
+          "description": "Wie lange die Nachricht ab dem Aufruf der Aktion gilt, von 1 Minute bis 7 Tage. Ohne Angabe 10 Minuten."
         }
       }
     }

@@ -721,7 +721,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Send to other displays | The same, sent to the displays ticked in the menu |
 | Find out which way up | A black and white card with a number in each corner, no part of any dashboard |
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
-| Action `opendisplay_studio.show_message` | A short text as large as it fits, for 1 minute to 7 days. Then the usual dashboard comes back |
+| Action `opendisplay_studio.show_message` | A short text as large as it fits, from 1 minute to 7 days. Then the display goes back to what it should show |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
 | ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |

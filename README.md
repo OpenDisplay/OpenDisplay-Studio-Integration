@@ -1036,8 +1036,8 @@ picture was made.
 
 ## Show a message
 
-Let an automation show a short text on a display for a while, as large as it fits. Then the usual
-dashboard comes back by itself. The display needs a
+Let an automation show a short text on a display for a while, as large as it fits. Then the
+display goes back by itself to what it should show. It needs a
 [usual dashboard](#keep-a-display-up-to-date) for that, but **Keep up to date** can be off.
 
 Add the action **OpenDisplay Studio: Show message** to an automation. This one says for ten minutes
@@ -1073,25 +1073,27 @@ actions:
 - **The text** has up to 500 characters and can have several lines. Emoji, and letters of other
   scripts such as Arabic, Greek and Cyrillic, are not in the font. A box with a cross stands in
   their place.
-- **It is shown at once**, also during quiet hours and before the shortest interval is over. A newer
-  message or a rule that starts takes its place. When that is over, the older message comes back for
-  the rest of its time. If the battery of the display is low, the message has the same small battery
+- **It is sent at once**, also during quiet hours and before the shortest interval is over. A newer
+  message or a rule can take its place. When that is over, the older message comes back for the rest
+  of its time. If the battery of the display is low, the message has the same small battery
   in the corner as your dashboards.
-- **What you send yourself during a message stays**, and the message does not come back. **Show the
+- **What you send yourself during a message stays** until the next update, and the message does not
+  come back. **Show the
   usual dashboard** in Studio's settings ends a message early.
-- **A display that is asleep** shows the message when it wakes up. If its time is over by then, you
-  never see it, so choose a time that is longer than the sleep.
+- **A display that is asleep** gets the message when it wakes up. If its time is over by then, it gets
+  what comes after it instead, so choose a time that is longer than the sleep. Only if you pause the
+  display meanwhile can the message still appear later. It then stays until the pause is over.
 - **A [paused display](#pause-a-display)** gets no message, whoever asks for it, and not later either.
 - **After a restart of Home Assistant** a message stays until its end only if Studio is sure that it
-  is on the display. Else the usual dashboard comes back at once.
+  is on the display. Else the display goes back to what it should show.
 - **A display takes 12 new messages an hour** at most, to spare its battery.
 
 The action answers before the message is sent, with a `status` for each display. What became of it
-stands in **Last sends**, and Studio tries again if it fails:
+stands in **Last sends**:
 
 | `status` | Meaning |
 |---|---|
-| `accepted` | Studio shows the message until `ends_at` |
+| `accepted` | Studio took the message and tries to show it until `ends_at` |
 | `paused` | You paused the display. `resumes_at` says when the pause ends, if it has an end |
 
 If a display cannot take the message, the others still get it. The action then fails and says why,

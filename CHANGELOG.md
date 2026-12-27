@@ -235,8 +235,8 @@
   Pick the dashboard by name. It goes to its own display, or to one or more others of the same
   size.
 - Show a short message on a display from an automation, such as "The laundry is done". The action
-  `opendisplay_studio.show_message` writes it as large as it fits, for 10 minutes or as long as you
-  want. Then the usual dashboard comes back. Studio never stores or logs the text.
+  `opendisplay_studio.show_message` writes it as large as it fits, for 10 minutes or from 1 minute to
+  7 days. Then the display goes back to what it should show. Studio never stores or logs the text.
 - Automations spare the battery: they update a display every 15 minutes at most, or every minute if
   it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
   Studio sends the latest one with current data when the time is over. What you send from the editor

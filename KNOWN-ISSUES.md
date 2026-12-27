@@ -663,9 +663,9 @@ Accepted: OpenDisplay has the picture already, and Studio sends nothing by itsel
 Since: 15.12d
 
 ## 12 short messages an hour can cause more than 12 pictures
-Studio counts new messages and not pictures. The usual dashboard comes back after each one, and an
-earlier message that is not over comes back too. So a busy automation costs more battery than 12
-pictures an hour. A way around: put several news into one message.
+Studio counts new messages and not pictures. After each one the display goes back to what it should
+show: an earlier message, a rule or the usual dashboard. So a busy automation costs more battery than
+12 pictures an hour. A way around: put several news into one message.
 Accepted: Each message has to end, or it would stay on the display. No step changes it.
 Since: 15.12d
 

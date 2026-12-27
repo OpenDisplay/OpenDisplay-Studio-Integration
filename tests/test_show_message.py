@@ -78,6 +78,8 @@ async def test_from_the_call_to_the_return(
 
     response = await show(wall, wall.hall, wall.hall)
 
+    # Each one counts for the limit, also if nobody sees it.
+    assert len(wall.studio.running_rules.still_running(wall.hall)) == 1
     accepted = {"status": "accepted", "ends_at": local(11)}
     assert response == {"results": {wall.hall: accepted}}
     assert uploads.pictures[wall.hall] == await shown.picture()
@@ -85,7 +87,6 @@ async def test_from_the_call_to_the_return(
     assert WORDS not in str(report)
     await wall.until(12)
     assert uploads.pictures[wall.hall] == await wall.picture("N")
-    # Twice the same display is one message, and there is one return.
     assert len(uploads.calls) == 3
     assert WORDS not in logged_by_studio(caplog)
 
@@ -105,21 +106,21 @@ REFUSED = {
     ),
     "not reachable": 'The display "Hall" is not available right now',
     "too many": (
-        'The display "Hall" already got 12 messages within an hour. To spare the '
+        'The display "Hall" took 12 messages within an hour. To spare the '
         "battery it takes the next one at 11:01"
     ),
-    "turned off": (
-        "OpenDisplay Studio is turned off, so it cannot show a message. Enable it "
-        "again under Devices & services"
+    "not running": (
+        "OpenDisplay Studio is not running, so it cannot show a message. It may still "
+        "be starting. If it is turned off, enable it under Devices & services"
     ),
 }
 
 
+@pytest.mark.usefixtures("uploads")
 @pytest.mark.parametrize("why", REFUSED)
-async def test_what_is_refused(  # noqa: PLR0913, PLR0917 - the fixtures
+async def test_what_is_refused(
     wall: Wall,
     shown: Messages,
-    uploads: Uploads,
     problems: Problems,
     caplog: pytest.LogCaptureFixture,
     why: str,
@@ -133,6 +134,8 @@ async def test_what_is_refused(  # noqa: PLR0913, PLR0917 - the fixtures
         await async_change_schedule(wall.hass, wall.hall, nothing)
     elif why == "a draft":
         await wall.draft("N")
+        # Also in a pause, because the message could not be shown after it either.
+        await wall.pause(30)
     elif why == "another size":
         width, height = SMALL
         old = wall.dashboards["N"]
@@ -147,29 +150,40 @@ async def test_what_is_refused(  # noqa: PLR0913, PLR0917 - the fixtures
     else:
         wall.studio.auto_refresh.stop()
     await wall.home.settle()
+    running = wall.studio.running_rules
+    before = running.still_running(wall.hall)
 
     with pytest.raises(HomeAssistantError) as refused:
         await show(wall)
 
     assert str(refused.value) == REFUSED[why]
     assert WORDS not in logged_by_studio(caplog)
-    problems.set_loaded(True)
-    await wall.home.settle()
-    assert uploads.pictures[wall.hall] != await shown.picture()
+    assert running.still_running(wall.hall) == before
 
 
-async def test_one_of_two_displays_is_unknown(
+async def test_only_one_of_four_displays_can_show_it(
     wall: Wall, shown: Messages, uploads: Uploads
 ) -> None:
+    """Each reason names its display."""
     await messages.begin(wall)
+    kitchen, office = (add_display(wall.hass, name) for name in ("Kitchen", "Office"))
+    for name, device_id in {"Y": kitchen, "Z": office}.items():
+        wall.dashboards[name] = await wall.kept.save(name)
+        await wall.kept.show(wall.dashboards[name], device_id, automatic=False)
+    await wall.draft("Y")
+    await wall.studio.dashboards.async_delete(wall.dashboards["Z"]["id"])
     await wall.until(1)
 
     with pytest.raises(HomeAssistantError) as refused:
-        await show(wall, "gone", wall.hall)
+        await show(wall, "gone", kitchen, office, wall.hall)
 
     assert str(refused.value) == (
         "The message could not be shown on these displays:\n"
-        "There is no OpenDisplay display with the ID gone"
+        "There is no OpenDisplay display with the ID gone\n"
+        'Kitchen: The dashboard "Y" is a Draft. Open it in OpenDisplay Studio and set '
+        "it to Ready first\n"
+        'Choose a usual dashboard for the display "Office" first, so that Studio can '
+        "show it again after the message"
     )
     await wall.home.settle()
     assert uploads.pictures[wall.hall] == await shown.picture()
@@ -202,10 +216,10 @@ async def test_a_paused_display_gets_none(
     "wrong",
     [
         {"message": ""},
-        {"message": " \n "},
-        {"message": WORDS * 20},
+        {"message": WORDS.ljust(501, ".")},
         {"duration": {"seconds": 59}},
         {"duration": {"days": 8}},
+        {"duration": {"days": 10**10}},
         {"device_id": []},
     ],
 )
@@ -224,6 +238,13 @@ def test_the_fields_are_those_of_the_editor_for_actions() -> None:
     # Home Assistant makes a number of the template "{{ 5 }}".
     call = SHOW_MESSAGE_SCHEMA({"device_id": "hall", "message": 5})
 
-    assert {name: "required" in one for name, one in fields.items()} == is_required
+    assert {
+        name: one.get("required", False) for name, one in fields.items()
+    } == is_required
+    assert {name: one["selector"] for name, one in fields.items()} == {
+        "device_id": {"device": {"integration": "opendisplay", "multiple": True}},
+        "message": {"text": {"multiline": True}},
+        "duration": {"duration": {"enable_day": True}},
+    }
     assert call["message"] == "5"
     assert call["duration"] == timedelta(**fields["duration"]["default"])

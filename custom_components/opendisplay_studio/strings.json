@@ -110,10 +110,10 @@
       "message": "Choose a usual dashboard for the display \"{display}\" first, so that Studio can show it again after the message."
     },
     "too_many_messages": {
-      "message": "The display \"{display}\" already got 12 messages within an hour. To spare the battery it takes the next one at {time}."
+      "message": "The display \"{display}\" took 12 messages within an hour. To spare the battery it takes the next one at {time}."
     },
-    "studio_turned_off": {
-      "message": "OpenDisplay Studio is turned off, so it cannot show a message. Enable it again under Devices & services."
+    "studio_not_running": {
+      "message": "OpenDisplay Studio is not running, so it cannot show a message. It may still be starting. If it is turned off, enable it under Devices & services."
     }
   },
   "issues": {
@@ -171,7 +171,7 @@
     },
     "show_message": {
       "name": "Show message",
-      "description": "Shows a short text on displays for a while, as large as it fits. Then their usual dashboard comes back. It is shown at once, also during quiet hours, but not while the display is paused. A display that is asleep shows it when it wakes up, if the time is not over by then.",
+      "description": "Sends a short text to displays, as large as it fits. After its time the display goes back to what it should show. It is sent at once, also during quiet hours, but not while the display is paused. A display that is asleep gets it if it wakes up in that time.",
       "fields": {
         "device_id": {
           "name": "Displays",
@@ -183,7 +183,7 @@
         },
         "duration": {
           "name": "Duration",
-          "description": "How long the message is shown, from 1 minute to 7 days. Without it, 10 minutes."
+          "description": "How long the message lasts from the call of the action on, from 1 minute to 7 days. Without it, 10 minutes."
         }
       }
     }
