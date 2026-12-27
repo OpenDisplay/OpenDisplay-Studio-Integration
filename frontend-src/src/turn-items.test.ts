@@ -147,7 +147,22 @@ describe("the command for it", () => {
     expect(TREE_MENU.flat()).toContain("turn-right");
   });
 
-  it("is off inside something turned, and works in a group in a row", () => {
+  it("turns a container four times with something in it selected too", () => {
+    let items: StudioItem[] = [containerItem("box", [widgetItem("inside")])];
+    const angles: number[] = [];
+
+    for (let turn = 0; turn < 4; turn += 1) {
+      const context = contextOf(items, ["box", "inside"]);
+      expect(command.isEnabled(context)).toBe(true);
+      items = afterCommand(items, context).items;
+      angles.push(ownRotation(items[0]));
+    }
+
+    expect(angles).toEqual([90, 180, 270, 0]);
+    expect(findItem(items, "inside")).toEqual(widgetItem("inside"));
+  });
+
+  it("works inside something turned, and in a group in a row", () => {
     const group = (rotation?: 90) =>
       containerItem("group", [widgetItem("inside")], {
         grouped: true,
@@ -157,7 +172,7 @@ describe("the command for it", () => {
       layoutRules: { display: "flex" },
     });
 
-    expect(command.isEnabled(contextOf([group(90)], ["inside"]))).toBe(false);
+    expect(command.isEnabled(contextOf([group(90)], ["inside"]))).toBe(true);
     expect(command.isEnabled(contextOf([group(90)], ["group"]))).toBe(true);
     expect(command.isEnabled(contextOf([row], ["inside"]))).toBe(true);
     expect(command.isEnabled(contextOf([row], ["group"]))).toBe(false);

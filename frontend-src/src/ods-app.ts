@@ -5602,7 +5602,7 @@ export class OdsApp extends LitElement {
 
   private onRotationChange(event: OdsEvent<"rotation-change">): void {
     const item = this.selectedItem;
-    if (!item || !this.policy.allows("turn-right", [item.id])) return;
+    if (!item) return;
     const { degrees } = event.detail;
     this.mutate((next) => replaceItem(next, withRotation(item, degrees)));
   }

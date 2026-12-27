@@ -116,8 +116,6 @@ const waitingItself = new Set<Operation>(["resize"]);
 
 /** The same for what is in something turned, at any depth. */
 const waitingInside = new Set<Operation>([
-  "turn",
-  "turn-right",
   "resize",
   "drag",
   ...nudges,

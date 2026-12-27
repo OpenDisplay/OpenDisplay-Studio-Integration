@@ -226,18 +226,20 @@ while its entity fits. Both are in Advanced dashboards.
 ## Turn anything
 
 Every element except the debug grid can be turned. **Turn 90° to the right** in the arrange bar
-and the context menus turns what is selected, each element about its own middle. Widgets and
-containers turn by quarters, a container with everything in it, also under **Layout → Rotation**.
-Their position and size stay those before turning. What is locked, in an automatic layout or has
-full width or height cannot be turned.
+and the context menus turns what is selected, each element about its own middle. Or select one,
+and drag the round handle above its frame or set the angle under **Layout → Rotation**. What is
+locked, in an automatic layout or has full width or height cannot be turned.
 
-Everything else turns by any angle. Select one and drag the round handle above its frame, or
-type an angle under **Layout → Rotation**. The frame turns with the element, about the point
-the renderer turns it about, so what you see is what the display shows. Hold <kbd>Shift</kbd>
-to turn in steps of 15°, <kbd>Esc</kbd> to cancel; the whole turn is one step of the history.
-Text, icons, lines, shapes, QR codes and charts all turn, and a design made before keeps its
-look until you turn something. While an element is turned its frame has no resize handles; set
-the rotation back to 0 to resize it.
+Widgets and containers turn by quarters, a container with everything in it. Their position and
+size stay those before turning. Everything else turns by any angle, and the handle stops at
+each quarter turn. Hold <kbd>Ctrl</kbd> / <kbd>⌘</kbd> or turn **Snap** off to pass it, hold
+<kbd>Shift</kbd> to turn in steps of 15°, and press <kbd>Esc</kbd> to cancel. The whole turn is
+one step of the history.
+
+The frame turns with the element, about the point the renderer turns it about, so what you see
+is what the display shows. Text, icons, lines, shapes, QR codes and charts all turn, and a
+design made before keeps its look until you turn something. While an element is turned its
+frame has no resize handles; set the rotation back to 0 to resize it.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/rotation.webp" alt="A text, a rectangle, an icon, a QR code, a gauge, an arc and a line, each turned, with the text selected and its rotate handle above it" width="900">

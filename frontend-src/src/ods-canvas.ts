@@ -103,18 +103,17 @@ import { displayBox, shownArea } from "./framed-picture";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
 import { clamp } from "./math";
-import { turnableIds } from "./turn-items";
+import { canTurn, turnableIds } from "./turn-items";
 import { sizeMatching } from "./match-size";
 import { measuredBox, type Measurement } from "./measured-box";
 import { isResizable } from "./primitive-resize";
 import { keptPerPicture } from "./canvas-frames";
 import type { ResizeHandle } from "./resize";
 import {
-  isTurnable,
   originPercent,
-  ROTATION_KEY,
-  rotationOf,
+  ownRotation,
   turnByPointer,
+  type TurnSnap,
   withRotation,
   type Position,
 } from "./rotation";
@@ -1839,7 +1838,7 @@ export class OdsCanvas extends LitElement {
 
   private onRotateHandlePointerDown(
     event: PointerEvent,
-    item: PrimitiveItem
+    item: StudioItem
   ): void {
     if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
@@ -1864,19 +1863,18 @@ export class OdsCanvas extends LitElement {
 
   /**
    * Turn an item by dragging the rotate handle: the item follows the pointer's angle
-   * about the pivot. Shift snaps to steps, Escape cancels, and the whole turn is one
-   * step of the history.
+   * about the pivot. Escape cancels, and the whole turn is one step of the history.
    */
   private beginRotate(
     event: PointerEvent,
-    item: PrimitiveItem,
+    item: StudioItem,
     pivot: Position
   ): void {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
     const stopWatching = this.watchEscape(() => undefined, before);
     const grabbed = { x: event.clientX, y: event.clientY };
-    const startRotation = rotationOf(item);
+    const startRotation = ownRotation(item);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
@@ -1887,7 +1885,7 @@ export class OdsCanvas extends LitElement {
           pivot,
           grabbed,
           pointer,
-          move.shiftKey
+          this.turnSnap(item, move)
         );
         emit(this, "items-transform", { items: [withRotation(item, degrees)] });
       },
@@ -1901,6 +1899,14 @@ export class OdsCanvas extends LitElement {
       stopTracking();
       stopWatching();
     };
+  }
+
+  /** An Inklet and a container have quarter turns only, whatever is held. */
+  private turnSnap(item: StudioItem, move: PointerEvent): TurnSnap {
+    if (item.kind !== "primitive") return "quarters";
+    if (move.shiftKey) return "steps";
+    const isSnapping = this.snapEnabled && !move.ctrlKey && !move.metaKey;
+    return isSnapping ? "stops" : "free";
   }
 
   /** How far the pointer moved since the gesture began, in display pixels. */
@@ -2309,26 +2315,15 @@ export class OdsCanvas extends LitElement {
     const { item, parent } = placed;
     if (parent && isAutomatic(parent)) return nothing;
     const hasSquares = this.showsHandle(item, "resize");
+    const isTurnable = this.showsHandle(item, "turn") && canTurn(item, parent);
     return html`
       ${hasSquares ? this.renderHandles(item, box) : nothing}
-      ${this.showsHandle(item, "turn") ? this.renderRotateHandle(item) : nothing}
+      ${isTurnable ? this.renderRotateHandle(item) : nothing}
       ${hasSquares ? this.renderPointHandles(placed, box) : nothing}
     `;
   }
 
-  /** A primitive the renderer turns, whose turn no expression drives. */
-  private isTurnableByHand(item: StudioItem): item is PrimitiveItem {
-    return (
-      item.kind === "primitive" &&
-      isTurnable(item.primitive) &&
-      item.expressions?.[ROTATION_KEY] === undefined
-    );
-  }
-
-  private renderRotateHandle(
-    item: StudioItem
-  ): TemplateResult | typeof nothing {
-    if (!this.isTurnableByHand(item)) return nothing;
+  private renderRotateHandle(item: StudioItem): TemplateResult {
     return html`
       <button
         data-rotate-handle

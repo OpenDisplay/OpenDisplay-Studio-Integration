@@ -1066,14 +1066,12 @@ export class OdsInspector extends LitElement {
     if (item.kind === "primitive" || this.isBasic) return nothing;
     const degrees = ownRotation(item);
     const isPossible = canTurn(item, parent);
-    // In something turned, the notice above says that it does not work yet.
-    const isHeld = !this.policy.allows("turn-right", [item.id]);
     const help = degrees === 0 ? "" : strings.inspector.beforeTurning;
     return html`
       <ods-value-field
         .field=${rotationField()}
         .value=${String(degrees)}
-        .disabled=${!isPossible || isHeld}
+        .disabled=${!isPossible}
         @primitive-field-change=${this.onRotationChoice}
       ></ods-value-field>
       ${this.renderHelp(isPossible ? "" : strings.commands.cannotTurn)}

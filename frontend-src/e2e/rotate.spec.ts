@@ -88,10 +88,9 @@ test("dragging the rotate handle round to the right turns it a quarter", async (
   await expect(selection(page).locator("[data-resize-handle]")).toHaveCount(8);
   expect(await rotationField(page).inputValue()).toBe("");
 
-  await dragRotateHandle(page, { degrees: 90 });
+  await dragRotateHandle(page, { degrees: 87 });
 
-  expect(await turnOf(page)).toBeGreaterThan(86);
-  expect(await turnOf(page)).toBeLessThan(94);
+  expect(await turnOf(page)).toBe(90);
 });
 
 test("the frame turns with the item", async ({ page }) => {
@@ -172,11 +171,40 @@ test("typing an angle turns the frame about its middle", async ({ page }) => {
   expect(after.y).toBeCloseTo(before.y, 0);
 });
 
-test("a container has no rotate handle", async ({ page }) => {
-  await libraryItem(page, "Container").click();
+test("a container is turned by a quarter, also inside another one", async ({
+  page,
+}) => {
+  const inner = container("inner", "Inner", 60, undefined, [], {
+    x: 70,
+    width: 60,
+  });
+  const outer = container("outer", "Outer", 100, undefined, [inner], {
+    x: 100,
+    width: 200,
+  });
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Nested", [{ ...outer, height: 100 }])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Nested");
+  const angle = (degrees: string) =>
+    page.getByRole("button", { name: degrees, exact: true });
 
-  await expect(selection(page)).toBeVisible();
-  await expect(rotateHandle(page)).toHaveCount(0);
+  await row(page, "outer").click();
+  await dragRotateHandle(page, { degrees: 70 });
+  await expect(angle("90°")).toHaveAttribute("aria-pressed", "true");
+  await expect(rotateHandle(page)).toBeVisible();
+
+  // It is seen at 90 degrees already, and turns from there about the middle that is seen.
+  await row(page, "inner").click();
+  await dragRotateHandle(page, { degrees: 170 });
+  await expect(angle("90°")).toHaveAttribute("aria-pressed", "true");
+  expect(await outline(page, "inner").getAttribute("style")).toContain(
+    "rotate(180deg)"
+  );
 });
 
 test("a turned Inklet in a turned container is selected where it is seen", async ({
@@ -287,7 +315,7 @@ test("a turned container does not take a new element yet, and says so", async ({
   await expect(page.locator("ods-inspector .locked-notice")).toContainText(
     `${reason} Position and size can be changed in the properties.`
   );
-  await expect(rotateHandle(page)).toHaveCount(0);
+  await expect(rotateHandle(page)).toBeVisible();
 
   await page.keyboard.press("Control+d");
   await expect(page.locator(".layer-row")).toHaveCount(5);
