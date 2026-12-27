@@ -267,7 +267,8 @@ export class OdsRulePage extends LitElement {
 
   private store(): void {
     if (!this.canSave || this.isSaving) return;
-    this.sent = this.edited;
+    // The picker can still change its triggers in place.
+    this.sent = structuredClone(this.edited);
     // Each has its ID already, so that sending it twice never makes two.
     const basedOn = this.isKnown ? storableRule(this.told) : null;
     emit(this, "rule-change", {

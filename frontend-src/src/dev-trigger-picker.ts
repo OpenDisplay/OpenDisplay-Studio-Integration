@@ -6,10 +6,13 @@ type Trigger = Record<string, unknown>;
 const KINDS = {
   time: { key: "at", label: "Time", type: "time" },
   state: { key: "entity_id", label: "Entity", type: "text" },
+  event: { key: "event_type", label: "Event", type: "text" },
+  webhook: { key: "webhook_id", label: "Webhook ID", type: "text" },
 } as const;
 
 /** Like Home Assistant, it writes an old trigger as it is written today, in the given object. */
 const migrate = (trigger: Trigger): Trigger => {
+  if (Array.isArray(trigger)) trigger.forEach(migrate);
   if ("platform" in trigger) {
     trigger.trigger ??= trigger.platform;
     delete trigger.platform;
@@ -60,6 +63,9 @@ class DemoTriggerPicker extends HTMLElement {
       this.button("Add time", () => this.add({ trigger: "time", at: "" })),
       this.button("Add entity", () =>
         this.add({ trigger: "state", entity_id: "" })
+      ),
+      this.button("Add webhook", () =>
+        this.add({ trigger: "webhook", webhook_id: "" })
       )
     );
   }
@@ -78,14 +84,21 @@ class DemoTriggerPicker extends HTMLElement {
     const change = (changed: Trigger): void =>
       this.report(this.triggers.with(index, changed));
     const row = document.createElement("div");
-    const input = document.createElement("input");
-    input.type = type;
-    input.value = String(trigger[key]);
-    input.disabled = this.isDisabled;
-    input.setAttribute("aria-label", label);
-    input.addEventListener("input", () =>
-      change({ ...trigger, [key]: input.value })
+    // Home Assistant does that in the object, too, and tells nobody.
+    if (trigger.webhook_id === "") trigger.webhook_id = "made-up";
+    const input = this.input(label, String(trigger[key]), (value) =>
+      change({ ...trigger, [key]: value })
     );
+    input.type = type;
+    const { context } = trigger as { context?: { user_id: string } };
+    if (context) {
+      const user = this.input("User", context.user_id, (value) => {
+        // As in Home Assistant, only the outer object is another one.
+        context.user_id = value;
+        change({ ...trigger });
+      });
+      row.append(user);
+    }
     row.append(
       input,
       this.button("Edit in YAML", () =>
@@ -97,6 +110,19 @@ class DemoTriggerPicker extends HTMLElement {
       })
     );
     return row;
+  }
+
+  private input(
+    label: string,
+    value: string,
+    change: (value: string) => void
+  ): HTMLInputElement {
+    const input = document.createElement("input");
+    input.value = value;
+    input.disabled = this.isDisabled;
+    input.setAttribute("aria-label", label);
+    input.addEventListener("input", () => change(input.value));
+    return input;
   }
 
   private yaml(
@@ -114,7 +140,7 @@ class DemoTriggerPicker extends HTMLElement {
     field.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       const { value } = (event as CustomEvent<{ value?: Trigger }>).detail;
-      if (value) change(value);
+      if (value) change(migrate(value));
     });
     return field;
   }

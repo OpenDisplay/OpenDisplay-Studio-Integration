@@ -550,12 +550,12 @@ what was typed or stored.
 (`hass.loadFragmentTranslation`). After 10 seconds without it the element says so, and still works
 if it comes later. The picker gets the same objects as long as the triggers are the same, because
 new ones would close what is open in it. They are copies, because it changes old triggers in place
-to how they are written today. One that only it changed is reported as it was. It reports triggers
-that are not complete, and only a save checks them. YAML that is wrong it keeps to itself: it stops
-the event of the field (`value-changed` with `isValid`). The element listens while that event goes
-in, and tells `triggers-unread`. Until the YAML is right or its field is gone, the page cannot save
-and asks before it is left. `rule-triggers.ts` is pure and has the limits of the backend, except for
-the exact size.
+to how they are written today. As long as a trigger is the same object there, nobody edited it, and
+it is reported as it was given. It reports triggers that are not complete, and only a save checks
+them. YAML that it cannot use it keeps to itself: it stops the event of the field (`value-changed`
+with `isValid`). The element listens while that event goes in, and tells `triggers-unread` unless
+the picker reports at once. Until it does or the field is gone, the page cannot save and asks before
+it is left. `rule-triggers.ts` is pure and has the limits of the backend, except for the exact size.
 
 ### Lists of dashboards
 

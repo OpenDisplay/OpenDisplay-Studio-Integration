@@ -31601,39 +31601,37 @@ var kF = "ha-selector-trigger", AF = { trigger: {} }, jF = 1e4, MF = 500, NF = c
 		];
 	}
 	constructor() {
-		super(), this.triggers = [], this.disabled = !1, this.hasTexts = !1, this.progress = "loading", this.shown = [], this.given = [], this.unread = /* @__PURE__ */ new Set(), this.wasUnread = !1, this.forgetGone = () => {
+		super(), this.triggers = [], this.disabled = !1, this.hasTexts = !1, this.progress = "loading", this.shown = [], this.known = [], this.originals = /* @__PURE__ */ new WeakMap(), this.unread = /* @__PURE__ */ new Set(), this.wasUnread = !1, this.forgetGone = () => {
 			for (let e of this.unread) e instanceof Node && !e.isConnected && this.unread.delete(e);
 			this.requestUpdate();
 		}, this.onField = (e) => {
-			let { value: t, isValid: n } = e.detail;
-			if (n === void 0) return;
-			let [r] = e.composedPath();
-			n && typeof t == "object" ? this.unread.delete(r) : this.unread.add(r), this.reporting = n ? r : void 0, queueMicrotask(() => {
+			let { isValid: t } = e.detail;
+			if (t === void 0) return;
+			let [n] = e.composedPath();
+			this.unread.add(n), this.reporting = t ? n : void 0, queueMicrotask(() => {
 				this.reporting = void 0;
 			}), this.requestUpdate();
 		}, this.addEventListener("value-changed", this.onField, { capture: !0 });
 	}
 	connectedCallback() {
-		super.connectedCallback(), this.load();
+		super.connectedCallback(), this.forgetGone(), this.lookForGone(), this.load();
 	}
 	disconnectedCallback() {
 		clearTimeout(this.timer), clearInterval(this.look), super.disconnectedCallback();
 	}
 	willUpdate(e) {
 		if (!e.has("triggers")) return;
-		let t = LD(this.triggers);
-		t !== this.known && (this.known = t, this.given = this.triggers.map((e) => ({
-			trigger: e,
-			copy: structuredClone(e)
-		})), this.shown = this.given.map(({ copy: e }) => e));
+		let { triggers: t, known: n } = this;
+		this.known = t, t !== n && LD(t) !== LD(n) && (this.shown = t.map((e) => structuredClone(e)), this.shown.forEach((e, n) => {
+			this.originals.set(e, t[n]);
+		}));
 	}
 	updated() {
 		let e = this.unread.size > 0;
-		e !== this.wasUnread && (this.wasUnread = e, clearInterval(this.look), e && (this.look = setInterval(this.forgetGone, MF)), U(this, "triggers-unread", { isUnread: e }));
+		e !== this.wasUnread && (this.wasUnread = e, this.lookForGone(), U(this, "triggers-unread", { isUnread: e }));
 	}
-	asGiven(e) {
-		let t = LD(e), n = this.given.find(({ copy: e }) => LD(e) === t);
-		return n ? n.trigger : structuredClone(e);
+	lookForGone() {
+		clearInterval(this.look), this.unread.size !== 0 && (this.look = setInterval(this.forgetGone, MF));
 	}
 	async load() {
 		clearTimeout(this.timer), this.timer = setTimeout(() => {
@@ -31650,8 +31648,8 @@ var kF = "ha-selector-trigger", AF = { trigger: {} }, jF = 1e4, MF = 500, NF = c
 		let { value: t } = e.detail;
 		if (!Array.isArray(t)) return;
 		this.reporting && this.unread.delete(this.reporting), this.shown = t;
-		let n = this.shown.map((e) => this.asGiven(e));
-		this.known = LD(n), U(this, "triggers-change", { triggers: n });
+		let n = this.shown.map((e) => this.originals.get(e) ?? e);
+		this.known = n, U(this, "triggers-change", { triggers: n });
 	}
 	renderProgress() {
 		let { loadingPicker: e, pickerMissing: t } = k.displays.rules.page;
@@ -31795,7 +31793,7 @@ var PF = "", FF = (e, t) => LD(e.triggers) === LD(t.triggers), IF = (e) => e ===
 	}
 	store() {
 		if (!this.canSave || this.isSaving) return;
-		this.sent = this.edited;
+		this.sent = structuredClone(this.edited);
 		let e = this.isKnown ? eP(this.told) : null;
 		U(this, "rule-change", { change: {
 			type: "store",

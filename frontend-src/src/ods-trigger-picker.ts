@@ -25,7 +25,6 @@ type Triggers = DisplayRule["triggers"];
 
 /** What a field for YAML reports. Other fields have no `isValid`. */
 interface FieldNews {
-  value: unknown;
   isValid?: boolean;
 }
 
@@ -58,11 +57,13 @@ export class OdsTriggerPicker extends LitElement {
 
   /** What the picker has. With other objects it would close what is open in it. */
   private shown: Triggers = [];
-  /** The same as text, without what the picker itself changed in it. */
-  private known?: string;
-  /** What was given to the picker, each with the copy that it got. */
-  private given: Array<{ trigger: Triggers[number]; copy: Triggers[number] }> =
-    [];
+  /** The same for the page: what it gave last, or what was reported to it. */
+  private known: Triggers = [];
+  /** What the page gave for each copy that the picker got. */
+  private readonly originals = new WeakMap<
+    Triggers[number],
+    Triggers[number]
+  >();
   /** The fields with input that the picker keeps to itself, because it cannot use it. */
   private readonly unread = new Set<EventTarget>();
   private wasUnread = false;
@@ -79,6 +80,8 @@ export class OdsTriggerPicker extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this.forgetGone();
+    this.lookForGone();
     void this.load();
   }
 
@@ -91,27 +94,33 @@ export class OdsTriggerPicker extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     // After a change, the page needs a moment to give it back.
     if (!changed.has("triggers")) return;
-    const json = sortedJson(this.triggers);
-    if (json === this.known) return;
-    this.known = json;
+    const { triggers, known } = this;
+    this.known = triggers;
+    if (triggers === known || sortedJson(triggers) === sortedJson(known)) {
+      return;
+    }
     // The picker changes old triggers in place to how they are written today.
-    this.given = this.triggers.map((trigger) => ({
-      trigger,
-      copy: structuredClone(trigger),
-    }));
-    this.shown = this.given.map(({ copy }) => copy);
+    this.shown = triggers.map((trigger) => structuredClone(trigger));
+    this.shown.forEach((copy, index) => {
+      this.originals.set(copy, triggers[index]);
+    });
   }
 
   protected updated(): void {
     const isUnread = this.unread.size > 0;
     if (isUnread === this.wasUnread) return;
     this.wasUnread = isUnread;
-    clearInterval(this.look);
-    if (isUnread) this.look = setInterval(this.forgetGone, LOOK_MS);
+    this.lookForGone();
     emit(this, "triggers-unread", { isUnread });
   }
 
   /** Nothing tells that a field is gone, such as when its trigger is deleted. */
+  private lookForGone(): void {
+    clearInterval(this.look);
+    if (this.unread.size === 0) return;
+    this.look = setInterval(this.forgetGone, LOOK_MS);
+  }
+
   private readonly forgetGone = (): void => {
     for (const field of this.unread) {
       const isGone = field instanceof Node && !field.isConnected;
@@ -120,14 +129,12 @@ export class OdsTriggerPicker extends LitElement {
     this.requestUpdate();
   };
 
-  /** YAML that is wrong, or a mere word in it, gets no further than its field. */
+  /** What is typed as YAML is unread until the picker reports it, which it does at once. */
   private readonly onField = (event: Event): void => {
-    const { value, isValid } = (event as CustomEvent<FieldNews>).detail;
+    const { isValid } = (event as CustomEvent<FieldNews>).detail;
     if (isValid === undefined) return;
     const [field] = event.composedPath();
-    const isRead = isValid && typeof value === "object";
-    if (isRead) this.unread.delete(field);
-    else this.unread.add(field);
+    this.unread.add(field);
     this.reporting = isValid ? field : undefined;
     // By then the event was everywhere.
     queueMicrotask(() => {
@@ -135,13 +142,6 @@ export class OdsTriggerPicker extends LitElement {
     });
     this.requestUpdate();
   };
-
-  /** One that only the picker itself changed stays as it was. */
-  private asGiven(trigger: Triggers[number]): Triggers[number] {
-    const json = sortedJson(trigger);
-    const same = this.given.find(({ copy }) => sortedJson(copy) === json);
-    return same ? same.trigger : structuredClone(trigger);
-  }
 
   private async load(): Promise<void> {
     clearTimeout(this.timer);
@@ -170,8 +170,12 @@ export class OdsTriggerPicker extends LitElement {
     if (!Array.isArray(value)) return;
     if (this.reporting) this.unread.delete(this.reporting);
     this.shown = value;
-    const triggers = this.shown.map((trigger) => this.asGiven(trigger));
-    this.known = sortedJson(triggers);
+    // Who edits one there makes another object of it. The rest stays as it was given. An object
+    // of the picker is not copied, because the picker still fills in the ID of a new webhook.
+    const triggers = this.shown.map(
+      (trigger) => this.originals.get(trigger) ?? trigger
+    );
+    this.known = triggers;
     emit(this, "triggers-change", { triggers });
   }
 

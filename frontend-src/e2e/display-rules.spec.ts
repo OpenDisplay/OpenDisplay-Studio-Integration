@@ -729,7 +729,11 @@ test("a new rule without an answer is saved again, and is only one", async ({
   await expect(nameField(page)).toHaveValue("Weather");
   await shown(page).selectOption({ label: "The usual dashboard" });
   await expect(nameField(page)).toHaveValue("The usual dashboard");
+  // A name that is empty was emptied by the user.
+  await nameField(page).fill("");
   await shown(page).selectOption({ label: "Weather" });
+  await expect(nameField(page)).toHaveValue("");
+  await nameField(page).fill("Weather");
   await howLong(page).selectOption({ label: "For some minutes" });
   await minutes(page).fill("120");
   await expect(editor(page)).toContainText("Shows Weather for 2 hours");
@@ -838,8 +842,9 @@ test("an old trigger stays as it is until it is changed", async ({ page }) => {
   const old = {
     ...MORNING,
     triggers: [
+      { trigger: "time", at: "07:00" },
       { platform: "time", at: "07:00" },
-      { platform: "time", at: "08:00" },
+      { platform: "event", event_type: "ring", context: { user_id: "one" } },
     ],
   };
   await openRules(page, [old]);
@@ -853,10 +858,16 @@ test("an old trigger stays as it is until it is changed", async ({ page }) => {
     based_on: old,
   });
   await edit(page, "Early").click();
-  await startTime(page).first().fill("06:00");
+  await starts(page).getByLabel("User").fill("two");
+  await press(page, "Add webhook");
   await save(page).click();
   await expect(edit(page, "Early")).toBeFocused();
-  const triggers = [{ trigger: "time", at: "06:00" }, old.triggers[1]];
+  const triggers = [
+    ...old.triggers.slice(0, 2),
+    { trigger: "event", event_type: "ring", context: { user_id: "two" } },
+    // The picker makes up its ID only after it told of the new trigger.
+    { trigger: "webhook", webhook_id: "made-up" },
+  ];
   expect(await lastCall(page, SET)).toMatchObject({ rule: { triggers } });
 });
 
@@ -894,8 +905,16 @@ test("YAML that Home Assistant cannot read is not lost silently", async ({
   await yaml.fill(`${wrong}"06:00"}`);
   await expect(unread).toHaveCount(0);
   await expect(yaml).toBeFocused();
-  await yaml.fill("{");
-  await expect(unread).toHaveCount(1);
+  // It is right as YAML, but no trigger, so the picker fails and tells nothing.
+  await yaml.fill('["word"]');
+  await expect(unread).toContainText("cannot read the YAML");
+  // The stand-in draws itself anew when it comes back, so what was typed is gone.
+  await page.locator("ods-trigger-picker").evaluate((picker) => {
+    const { parentNode, nextSibling } = picker;
+    picker.remove();
+    parentNode!.insertBefore(picker, nextSibling);
+  });
+  await expect(unread).toHaveCount(0);
   await press(page, "Remove");
   await expect(unread).toContainText("Choose at least one thing");
   await press(page, "Add time");

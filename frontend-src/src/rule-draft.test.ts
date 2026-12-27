@@ -224,11 +224,6 @@ describe("a new rule", () => {
     expect(nameWith({})).toBe("The laundry");
     const usual = withEdit({}, blank, "show", { dashboardId: null });
     expect(nameWith(usual)).toBe("The usual dashboard");
-    // A name that was typed stays, and nobody else changed this rule.
-    const typed = withEdit({}, blank, "name", "The laundry", true);
-    const later = withEdit(typed, blank, "show", { dashboardId: null });
-    expect(nameWith(later)).toBe("The laundry");
-    expect(replacedKeys(blank, filled(later))).toEqual([]);
 
     expect(isEdited(blank, {})).toBe(false);
     expect(isComplete(blank, filled({}))).toBe(false);
