@@ -47,6 +47,7 @@ const SAME_IN_EVERY_LANGUAGE = new Set<string>([
   "colorSettings.ditherModes.sierra_lite",
   "colorSettings.ditherModes.jarvis_judice_ninke",
   "colorSettings.ditherModes.dizzy",
+  "dithering.label",
 ]);
 
 // Polish may lack a text, which is shown in English then.

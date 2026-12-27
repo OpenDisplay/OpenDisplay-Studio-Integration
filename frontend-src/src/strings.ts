@@ -1345,6 +1345,24 @@ export const strings = {
     } satisfies Record<DitherMode, string>,
   },
 
+  /** Whether an element is made of dots, in its properties. */
+  dithering: {
+    label: "Dithering",
+    choices: { inherit: "Same as what it is in", on: "On", off: "Off" },
+    help: {
+      on: "Good for photos. Text and lines can be harder to read, unless they have a color of the display.",
+      off: "Text, icons and lines stay solid. Light areas can still be made of dots.",
+      photoOff:
+        "Each point gets the nearest color of the display. Light parts can disappear.",
+    },
+    now: {
+      on: "On now: colors that the display lacks are made of dots.",
+      off: "Off now: text, icons and lines stay solid.",
+      photoOff:
+        "Off now: each point gets the nearest color of the display. Light parts can disappear.",
+    },
+  },
+
   /** How OpenDisplay takes the picture. */
   sending: {
     title: "Sending",

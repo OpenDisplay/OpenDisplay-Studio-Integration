@@ -563,11 +563,16 @@ display:
   This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
-  An element, an Inklet or a container can also differ from the rest: give it `dithering: on` or
-  `dithering: off` in the YAML tab, beside its `id`. It counts for what is in it too, and the
-  closest one wins. Photos start with `on`, and `inherit` makes one like what it is in.
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
+
+An element, an Inklet or a container can differ from the rest. In an Advanced dashboard, select it
+and choose **On** or **Off** under **Dithering** in its properties. This counts for what is in it
+too, and the closest one wins. An Image starts with **On**. Everything else starts with **Same as
+what it is in**, and the text below tells whether that is on or off now. **Off** gives a black or
+red logo clean edges, but light parts of a photo can disappear. This too needs OpenDisplay from
+HACS. In the YAML tab, also of a Basic dashboard, it is `dithering: on`, `off` or `inherit` beside
+the `id`.
 
 Select **Default of OpenDisplay**, or leave the line out, to use its default. Dashboard settings
 list what your OpenDisplay offers, or every value if Studio cannot find that out. Only the one from
