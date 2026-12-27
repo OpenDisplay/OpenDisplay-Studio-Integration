@@ -1,4 +1,6 @@
 import type { CopyReview } from "./schedule-copy";
+import type { TemplateAnswer } from "./template-result";
+import { locate } from "./tree";
 import type {
   BootstrapResponse,
   ComposePreviewResponse,
@@ -220,6 +222,26 @@ export const convertWidget = async (
     language: hass.language,
   });
   return container;
+};
+
+/** What a field gets from a template now, as in the picture; nothing is saved or drawn. */
+export const evaluateTemplate = (
+  hass: HomeAssistant,
+  { display, items }: Dashboard,
+  itemId: string,
+  field: string,
+  template: string
+): Promise<TemplateAnswer> => {
+  const { item, parent } = locate(items, itemId) ?? {};
+  return hass.callWS<TemplateAnswer>({
+    type: "opendisplay_studio/evaluate_template",
+    template,
+    field,
+    primitive_type: item?.kind === "primitive" ? item.primitive.type : "",
+    width: display.width,
+    height: display.height,
+    relative: parent !== undefined,
+  });
 };
 
 /** What is stored for a dashboard now, whatever the panel knows about it. */

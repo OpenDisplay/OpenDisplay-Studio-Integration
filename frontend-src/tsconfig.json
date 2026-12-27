@@ -45,6 +45,7 @@
     "src/ods-broken-dialog.ts",
     "src/ods-shortcuts-dialog.ts",
     "src/ods-expression-field.ts",
+    "src/template-result.ts",
     "src/ods-entity-field.ts",
     "src/ods-gallery.ts",
     "src/ods-guide-dialog.ts",

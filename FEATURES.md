@@ -68,7 +68,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Bar charts | History chart shows the amounts of up to four meters as bars, such as rain or energy per hour, day, week, month or year, also beside the line of a temperature | Keep |
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | The template editor of Home Assistant, which suggests entities by name and id while typing | Keep |
-| Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
+| Result of a template | Shown below the field while the cursor is in it, or the error, before the template is stored. It follows the entities that the template reads | Keep |
 | Rules instead of templates | In the properties, up to four simple rules for each color of a primitive, such as "red above 25", and a condition for the visibility of any element of an Advanced dashboard, such as "only when the door is open". In Basic a condition can only be seen and removed. Inklets have alert colors, and Sensor card colors for up to four states. All else needs a template | Keep |
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather and the energy of the home | Keep |
 | Attributes | Sensor card, Sensor list, Gauge and Thermometer can show an attribute instead of the main value of an entity, such as the target temperature of a thermostat. A number has the usual unit, where Studio knows it. Web addresses and secrets, such as the token of a camera, are not shown (R 18.2) | Keep |

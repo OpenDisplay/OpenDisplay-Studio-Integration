@@ -9,7 +9,10 @@
   text back, and `{}` makes a template from the entity.
 - Write a template with suggestions. The field behind `{}` is now the template editor of Home
   Assistant. Type part of a name or ID inside quotes, as in `states('kitchen')`, and pick the entity
-  with Enter. Ctrl+Enter shows the result without leaving the field, and Escape leaves it.
+  with Enter. Ctrl+Enter draws it without leaving the field, and Escape leaves it.
+- See what a template gives while you write it. Below the field it says "Now: 21.5", or "Now: hidden"
+  for the visibility, or what is wrong. It changes with your entities. Your dashboard changes only
+  when you leave the field.
 - Let a color or the visibility follow an entity without a template. Choose "Change with an entity"
   below a color of an element and add up to four rules, such as "is above 25" with red. The normal
   color stays there for when no rule fits. "Show only when …" below the visibility shows an element,

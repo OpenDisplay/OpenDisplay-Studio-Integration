@@ -1858,6 +1858,9 @@ export const german: StringsOverride = {
     toggleTooltip: "Ausdruck (oder { eingeben)",
     visibleLabel: "Sichtbarkeit",
     alwaysVisible: "Immer sichtbar",
+    now: (value: string): string => `Jetzt: ${value}`,
+    nowShown: "Jetzt: sichtbar",
+    nowHidden: "Jetzt: ausgeblendet",
     positionLocked: (fields: string): string =>
       `Die Position wird von einem Ausdruck bestimmt (${fields})`,
     cornerFields: "Ecken bearbeiten",

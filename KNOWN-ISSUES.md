@@ -710,3 +710,23 @@ covered. The arrow keys move the details along with the marked row, and typing m
 makes the list shorter. A window of a phone does not show them.
 Accepted: Home Assistant's editor has no setting for it, and the list can be used with the keyboard.
 Since: 19.4
+
+## A template with an endless loop holds up Home Assistant while you write it
+The result below the field runs the template after each pause in typing, before it is stored. One
+that counts very far holds up Home Assistant until it is done. The picture always did the same, but
+only after the field was left. Write the limit of a loop first.
+Accepted: the picture has no limit either, and only administrators can edit. No step changes it yet.
+Since: 19.5
+
+## The result of a template does not know the other fields
+Each value can be fine, and the element is still not drawn, for example when a rectangle ends left
+of where it starts. The line below the field shows the value then, and only the picture has the
+warning. The same goes for an element that is hidden in another way: it says "Now: shown".
+Accepted: the result is that of one field. No step changes it yet.
+Since: 19.5
+
+## The result of a template is written as in the template
+A color is "red" and an option is "center", also when Studio shows them in German. Errors are in
+English, as in the warnings of the picture.
+Accepted: these are the words that a template has to give. No step changes it yet.
+Since: 19.5

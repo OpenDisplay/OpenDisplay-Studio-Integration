@@ -12,7 +12,14 @@ import { emit } from "./events";
 import { isExpressionValue } from "./expressions";
 import { CODE_EDITOR, type CodeEditor } from "./home-assistant-elements";
 import { strings } from "./strings";
-import { baseStyles } from "./studio-styles";
+import { evaluateTemplate } from "./studio-api";
+import { baseStyles, settingsStyles } from "./studio-styles";
+import {
+  resultText,
+  TemplateWatch,
+  type TemplateAnswer,
+} from "./template-result";
+import type { Dashboard, HomeAssistant } from "./types";
 
 const EMPTY_EXPRESSION = "{{  }}";
 /** Another value of these, and what was typed belongs to something else. */
@@ -35,6 +42,7 @@ const PLACES = '[class*="cm-snippetField"]';
 export class OdsExpressionField extends LitElement {
   static styles = [
     baseStyles,
+    settingsStyles,
     css`
       :host {
         display: block;
@@ -88,6 +96,12 @@ export class OdsExpressionField extends LitElement {
       ha-code-editor[hidden] {
         display: none;
       }
+      .field-help {
+        margin: 5px 0 0;
+      }
+      .field-help.error {
+        color: var(--error-color, #db4437);
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -113,6 +127,8 @@ export class OdsExpressionField extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public dashboard!: Dashboard;
   @property() public label = "";
   @property() public fieldKey = "";
   @property() public itemId = "";
@@ -123,8 +139,16 @@ export class OdsExpressionField extends LitElement {
   /** Whether the editor of Home Assistant takes keys, which is some time after it is added. */
   @state() private hasSuggestions = false;
 
+  /** Whether the control has the focus. Only then is its result asked for and shown. */
+  @state() private isEditing = false;
+  @state() private answer?: TemplateAnswer;
+  private readonly result = new TemplateWatch((answer) => {
+    this.answer = answer;
+  });
+
   @query("textarea") private box?: HTMLTextAreaElement;
   @query(CODE_EDITOR) private editor?: CodeEditor;
+  @query(".expression") private controls?: HTMLElement;
   @query(".toggle") private toggleButton!: HTMLButtonElement;
   private takesFocus = false;
   /** Goes up for new controls, whose own undo knows nothing from before. */
@@ -142,7 +166,13 @@ export class OdsExpressionField extends LitElement {
     if (this.hasUpdated) this.requestUpdate();
   }
 
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.hideResult();
+  }
+
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("hass")) this.result.update(this.hass);
     const isOther = OWNERS.some((name) => changed.has(name));
     const isOutside =
       changed.has("expression") && this.expression !== this.saved;
@@ -153,6 +183,7 @@ export class OdsExpressionField extends LitElement {
     this.untouched = undefined;
     this.saved = undefined;
     this.hasSuggestions = false;
+    this.hideResult();
   }
 
   protected updated(): void {
@@ -270,6 +301,40 @@ export class OdsExpressionField extends LitElement {
     if (!this.hasSuggestions) this.save();
   }
 
+  /** A text without delimiters becomes a literal, so it has no result. */
+  private showResult(): void {
+    const { draft, dashboard, itemId, fieldKey } = this;
+    this.isEditing = true;
+    this.result.follow(
+      isExpressionValue(draft)
+        ? (hass) => evaluateTemplate(hass, dashboard, itemId, fieldKey, draft)
+        : undefined
+    );
+  }
+
+  private hideResult(): void {
+    this.isEditing = false;
+    this.result.follow(undefined);
+  }
+
+  /** The editor also reports the text that it gets before it is there. */
+  private onTyped(): void {
+    if (this.isEditing) this.showResult();
+  }
+
+  /** What is pressed below the result must not move before the press is a click. */
+  private onFocusOut(): void {
+    const hide = (): void => {
+      if (!this.controls?.matches(":focus-within")) this.hideResult();
+    };
+    if (!document.documentElement.matches(":active")) {
+      hide();
+      return;
+    }
+    const options = { capture: true, once: true };
+    window.addEventListener("click", () => window.setTimeout(hide), options);
+  }
+
   /** The focus must not get lost, or the next key would be a shortcut. This saves, too. */
   private leave(): void {
     this.toggleButton.focus();
@@ -340,7 +405,14 @@ export class OdsExpressionField extends LitElement {
 
   private renderTemplate(expression: string): TemplateResult {
     return html`
-      <div class="expression" @keydown=${this.keysBeforeEditor}>
+      <div
+        class="expression"
+        @keydown=${this.keysBeforeEditor}
+        @focusin=${this.showResult}
+        @focusout=${this.onFocusOut}
+        @input=${this.onTyped}
+        @value-changed=${this.onTyped}
+      >
         <span>${this.label}</span>
         ${keyed(
           this.round,
@@ -350,6 +422,16 @@ export class OdsExpressionField extends LitElement {
           `
         )}
       </div>
+    `;
+  }
+
+  private renderResult(): TemplateResult {
+    const { answer } = this;
+    const look = answer?.error === undefined ? "" : "error";
+    return html`
+      <p class="field-help ${look}" role="status">
+        ${answer && resultText(answer, this.fieldKey)}
+      </p>
     `;
   }
 
@@ -377,6 +459,7 @@ export class OdsExpressionField extends LitElement {
           {}
         </button>
       </div>
+      ${this.isEditing ? this.renderResult() : nothing}
     `;
   }
 }

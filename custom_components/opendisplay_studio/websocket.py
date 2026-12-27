@@ -45,6 +45,7 @@ from .websocket_delivery import (
     source_prompts,
 )
 from .websocket_displays import async_register_display_commands
+from .websocket_expressions import async_register_expression_commands
 from .websocket_failures import report_failed_drawing
 from .websocket_files import FILE_CHOICES, async_installation, choices_from
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
@@ -442,10 +443,8 @@ async def websocket_compose_preview(
             "itemPivots": rendered.item_pivots,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": {
+                **compiled.dependencies.as_dependencies(),
                 "entities": _followed_entities(hass, dashboard, compiled),
-                "domains": sorted(compiled.dependencies.domains),
-                "allStates": compiled.dependencies.all_states,
-                "usesTime": compiled.dependencies.uses_time,
             },
             "timings": {
                 "queue": picture.timings["queue"],
@@ -772,6 +771,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
     async_register_display_commands(hass)
+    async_register_expression_commands(hass)
     async_register_health_commands(hass)
     async_register_image_commands(hass)
     async_register_starter_commands(hass)

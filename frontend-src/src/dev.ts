@@ -34,7 +34,7 @@ import { MockPackages, type MockPackage } from "./dev-packages";
 import type { MockUpload } from "./dev-package-uploads";
 import { MockSends } from "./dev-sends";
 import { takeEarlyProperties } from "./dev-entity-picker";
-import "./dev-template-editor";
+import { evaluatedTemplate } from "./dev-template-editor";
 import "./dev-trigger-picker";
 import {
   mockAutomaticFrames,
@@ -1981,6 +1981,9 @@ const hass: HomeAssistant = {
           pipeline: 9.2,
         },
       } as T;
+    }
+    if (message.type === "opendisplay_studio/evaluate_template") {
+      return evaluatedTemplate(String(message.template), hass.states) as T;
     }
     if (message.type === "opendisplay_studio/free_container") {
       const dashboard = message.dashboard as Dashboard;

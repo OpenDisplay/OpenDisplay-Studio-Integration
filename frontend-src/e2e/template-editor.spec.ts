@@ -97,6 +97,55 @@ test("suggests entities, and its keys are no shortcuts", async ({ page }) => {
   });
 });
 
+test("tells what a template gives while it is written", async ({ page }) => {
+  await openReading(page);
+  const result = page.locator("ods-expression-field").getByRole("status");
+  const setState = (state: string) =>
+    page.evaluate(
+      (value) =>
+        window.__ODS_E2E__.setState("sensor.kitchen_temperature", value),
+      state
+    );
+  await expect(editor(page, "value")).toBeVisible();
+  await expect(result).toHaveCount(0);
+
+  await test.step("from the focus on, with the state of now", async () => {
+    await typing(page, "value").focus();
+    await expect(result).toHaveText("Now: 21.4");
+    await setState("22.5");
+    await expect(result).toHaveText("Now: 22.5");
+  });
+
+  await test.step("the error while something is missing, before it is saved", async () => {
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await expect(result).toHaveText(/unexpected end of template/);
+    await page.keyboard.type("}");
+    await expect(result).toHaveText("Now: 22.5");
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  await test.step("a press on what is below it still counts", async () => {
+    await toggle(page, "color").click();
+    // For a moment, the field that was left still has its own.
+    await expect(result).toHaveCount(1);
+    await expect(result).toHaveText("Now: 'black'");
+    await page.keyboard.press("Escape");
+    await expect(result).toHaveCount(0);
+  });
+
+  await test.step("in words for the visibility", async () => {
+    await toggle(page, "visible").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(
+      "{{ is_state('sensor.kitchen_temperature', 'off') }}"
+    );
+    await expect(result).toHaveText("Now: hidden");
+    await setState("off");
+    await expect(result).toHaveText("Now: shown");
+  });
+});
+
 test("its own undo knows only what was typed in this field since it was drawn", async ({
   page,
 }) => {

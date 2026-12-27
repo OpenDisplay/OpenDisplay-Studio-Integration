@@ -182,6 +182,15 @@ written 10 seconds after a result, at most every 15 minutes, and at a normal sto
 [rules](#rules) it is written 1 second after another dashboard than before got there. What waits
 ends with Home Assistant, or when the config entry of Studio is unloaded for more than a minute.
 
+### The result of a template
+
+`evaluate_template` (`websocket_expressions.py`, administrators only) tells the panel what a field
+gets from a template that somebody writes, or its error, and what the template read. It gets the
+template, the field, the type of the primitive, the size of the display and whether the element is
+in a container. `expressions.py` checks and evaluates it with the code for a picture, so the limits
+and the words are the same. It stores and draws nothing, so it does not wait for the renderer. Like
+the templates of a picture it runs in the event loop, without a limit of its own.
+
 ### Bindings
 
 A field can depend on an entity without a template. How is then stored in the `bindings` map
