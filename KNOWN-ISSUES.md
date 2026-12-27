@@ -1390,6 +1390,7 @@ that searches entities gets the names of those that you share, so it gets such a
 
 Accepted: a name is what the assistant finds an entity by, and Studio cannot tell how it was made.
 Since: 22.1c
+
 ## An SVG drawing has no text and no pictures in it
 
 The dialog names what it leaves out.
