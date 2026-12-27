@@ -347,6 +347,8 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
   that is no send of Studio, or one that Studio had given up. The first is heard from its call. Home
   Assistant tells which devices a room, a floor or a label means. If it cannot, no display has areas
   any more.
+- OpenDisplay does not end a `drawcustom` when Studio sends. So there are none on a picture that
+  arrived within five minutes after such a call of something else, if no image entity can tell.
 - If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
   After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
   that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
@@ -384,9 +386,14 @@ the finger from `touch_down` over `touch_move` to `touch_up`:
   which are empty if nobody knows what the display shows.
 - A tap counts only for the areas of `ShownAreas`. A swipe needs no known picture. Its direction is
   turned back like a point, by the rotation of the display and that of the dashboard if it is known.
-- Nothing counts that begins before the end of an upload, or during one.
+- Nothing counts that begins before the end of an upload or of the wait of a picture, or during an
+  upload. If the entity of OpenDisplay goes away meanwhile, the touch is lost.
+- `dashboard_id` and `dashboard` are kept with the areas, because another dashboard with the same
+  picture can bring its own ones.
 - An entity of OpenDisplay that comes back is no touch, by the same `press_in` as for rules.
-- It is triggered once for each gesture. So a rule takes it for a press and starts at once.
+- It is triggered once for each gesture. So a rule takes it for a press and starts at once. A rule for
+  a list knows it by the four swipes among its types, and takes each event for a whole press, also
+  that of an area called `touch_down`.
 
 ### Group templates
 

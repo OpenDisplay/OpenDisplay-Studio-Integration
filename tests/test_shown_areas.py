@@ -459,6 +459,28 @@ class TestWhichAreasCount:
         finger.displays.clock.tick(A_MOMENT)
         assert finger.touch() is None
 
+    @pytest.mark.parametrize(
+        ("has_image_entity", "seconds", "name"),
+        [(False, 299, None), (False, 301, "Lamp"), (True, 0, "Lamp")],
+    )
+    async def test_none_if_an_earlier_call_of_others_may_still_go_on(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        has_image_entity: bool,  # noqa: FBT001
+        seconds: float,
+        name: str | None,
+    ) -> None:
+        """OpenDisplay ends no `drawcustom`, and only the image entity tells of it."""
+        if not has_image_entity:
+            finger.displays.remove_entity(finger.hall, "image")
+        await call_of_others(hass, device_id=finger.hall)
+        finger.displays.clock.tick(timedelta(seconds=seconds))
+
+        await finger.show("Lamp")
+
+        assert finger.touch() == name
+
     @pytest.mark.parametrize("has_image_entity", [True, False])
     @pytest.mark.parametrize(
         ("target", "is_meant"),

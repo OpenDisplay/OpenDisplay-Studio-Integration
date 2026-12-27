@@ -229,6 +229,11 @@ def _apply_mode(normalized: Dashboard, value: dict[str, Any]) -> None:
     )
 
 
+def _touch_names(dashboard: Dashboard) -> frozenset[str]:
+    items = every_item(dashboard["items"])
+    return frozenset(item[TOUCH]["name"] for item in items if TOUCH in item)
+
+
 @dataclass(slots=True)
 class _Record:
     """
@@ -241,6 +246,8 @@ class _Record:
     stored: Any
     dashboard: Dashboard | None = None
     error: str = ""
+    # Found once for each `dashboard`, because it has to be searched for them.
+    touch_names: frozenset[str] = frozenset()
 
     def text(self, key: str) -> str:
         """Return a text of the stored record, or "" when it has none under `key`."""
@@ -265,6 +272,7 @@ class _Record:
             self.dashboard["status"],
             self.dashboard["display"]["deviceId"],
             sent_picture_size(self.dashboard),
+            self.touch_names,
         )
 
     def check(self, record_id: str, registry: WidgetRegistry) -> None:
@@ -286,6 +294,7 @@ class _Record:
                 self.error = "id is missing or belongs to another dashboard"
                 return
             self.dashboard = dashboard
+            self.touch_names = _touch_names(dashboard)
             self.error = ""
 
 
@@ -435,12 +444,6 @@ class DashboardStore:
         """Return what a list needs to know about every stored dashboard."""
         records = self._records.items()
         return tuple(record.summary(record_id) for record_id, record in records)
-
-    def touch_names(self, dashboard_id: str) -> set[str]:
-        """Return the names of the touch areas in a dashboard, none in a broken one."""
-        record = self._records.get(dashboard_id)
-        items = record.dashboard["items"] if record and record.dashboard else []
-        return {item[TOUCH]["name"] for item in every_item(items) if TOUCH in item}
 
     def list(self, *, ready_only: bool = False) -> list[Dashboard]:
         """Return the dashboards that can be used, by name."""
@@ -611,7 +614,12 @@ class DashboardStore:
 
     async def _async_put(self, dashboard: Dashboard) -> Dashboard:
         """Store what the user saved, which becomes the record that is kept."""
-        records = {**self._records, dashboard["id"]: _Record(dashboard, dashboard)}
+        records = {
+            **self._records,
+            dashboard["id"]: _Record(
+                dashboard, dashboard, touch_names=_touch_names(dashboard)
+            ),
+        }
         await self._async_save(records)
         return deepcopy(dashboard)
 

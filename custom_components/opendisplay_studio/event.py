@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, override
 
 from homeassistant.components.event import EventEntity
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
@@ -63,14 +64,13 @@ class TouchEvent(DisplayEntity[list[str]], EventEntity):
     def _read(self) -> list[str]:
         """Return the swipes, and the areas that the display can show or shows now."""
         size = last_display_size(self.hass, self._device_id)
-        dashboards = self._studio.dashboards
         names = {
             name
-            for dashboard in dashboards.summaries()
+            for dashboard in self._studio.dashboards.summaries()
             if fits(
                 self._device_id, size, dashboard.own_display, dashboard.picture_size
             )
-            for name in dashboards.touch_names(dashboard.id)
+            for name in dashboard.touch_names
         }
         if shown := self._studio.shown_areas.of(self._device_id):
             names.update(area.name for area in shown.areas)
@@ -97,8 +97,12 @@ class TouchEvent(DisplayEntity[list[str]], EventEntity):
         entity_id = find_entity(self.hass, self._device_id, *TOUCH_ENTITY)
         before, now = self._told, self.hass.states.get(entity_id) if entity_id else None
         self._told = now
+        if now is None or now.state == STATE_UNAVAILABLE:
+            # Nobody knows what the finger does meanwhile.
+            self._finger = Finger()
+            return
         fired = {"entity_id": entity_id, "from_state": before, "to_state": now}
-        if now is None or press_in({"trigger": fired}) != "pressed":
+        if press_in({"trigger": fired}) != "pressed":
             return
         kind, x, y = (now.attributes.get(key) for key in ("event_type", "x", "y"))
         if not isinstance(kind, str) or type(x) is not int or type(y) is not int:
@@ -109,7 +113,12 @@ class TouchEvent(DisplayEntity[list[str]], EventEntity):
             return
         stroke = self._finger.note(kind, (x, y), dt_util.utcnow())
         latest = sent_pictures.latest(self._device_id)
-        if stroke and (latest is None or latest.started_at < stroke.began_at):
+        changes = (
+            latest.started_at if latest else None,
+            # Also of a picture that waited.
+            sent_pictures.delivered_at(self._device_id),
+        )
+        if stroke and all(at is None or at < stroke.began_at for at in changes):
             self._tell(stroke)
 
     def _tell(self, stroke: Stroke) -> None:
@@ -121,11 +130,10 @@ class TouchEvent(DisplayEntity[list[str]], EventEntity):
             return
         # Nothing tells when the picture is certain again. Its dashboard may be gone.
         self._shown = self._read()
-        is_known = self._studio.shown_areas.of(self._device_id) is not None
-        send = self._studio.send_log.last_shown(self._device_id) if is_known else None
+        shown = self._studio.shown_areas.dashboard(self._device_id) or (None, None)
         about: dict[str, str | int | None] = {
-            "dashboard_id": send.dashboard_id if send else None,
-            "dashboard": send.dashboard_name if send else None,
+            "dashboard_id": shown[0],
+            "dashboard": shown[1],
         }
         if is_tap:
             about |= {"area": kind, "x": stroke.end[0], "y": stroke.end[1]}

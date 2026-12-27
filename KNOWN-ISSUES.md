@@ -1217,9 +1217,10 @@ Since: 21.2a
 
 ## A picture of another sender that arrives late can go unnoticed
 
-Something else sends to several displays, one after the other. If Studio sends to one of them
-meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio. So it does after a
+Something else sends to a display, and Studio sends meanwhile. The other picture can arrive after that
+of Studio. The image entity of OpenDisplay tells of it. If that is disabled, taps do nothing on a
+picture that Studio sent within five minutes after such a call, until the next picture. If the call
+takes even longer, a tap counts for the picture of Studio although it is gone. So it does after a
 restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
@@ -1275,4 +1276,13 @@ Studio hears of a finger only through the first touch entity of OpenDisplay. If 
 that, "Touch" stays and never tells of anything. Enable it again.
 
 Accepted: there is no other way to hear of a finger. No step changes it yet.
+Since: 21.3a
+
+## After a restart, a tap can name another dashboard with the same picture
+
+Two dashboards with the same picture have different touch areas. If the first one waits for a sleeping
+display and the second one is sent too, the areas of the second one count. After a restart of Home
+Assistant the event "Touch" still has the right area, but the name and the ID of the first dashboard.
+
+Accepted: the file has the areas without their dashboard. The next send corrects it.
 Since: 21.3a

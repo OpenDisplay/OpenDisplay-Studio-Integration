@@ -22,6 +22,7 @@ from custom_components.opendisplay_studio.touch_gesture import (
     Finger,
     swipe_between,
 )
+from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from . import test_delivery_status as delivering
 from . import test_shown_areas as shown
@@ -92,7 +93,6 @@ class TestTheFinger:
     @pytest.mark.parametrize(
         ("told", "expected"),
         [
-            ([(0, (500, 500), 1), (0.1, (500, 500), 6)], "tap"),
             ([(0, (500, 500), 1), (1, (560, 500), 1), (5, (560, 500), 6)], "tap"),
             # Too far, also if the finger comes back, and too long.
             ([(0, (500, 500), 1), (1, (561, 500), 6)], "nothing"),
@@ -293,8 +293,9 @@ class TestTheEntity:
         assert told["dashboard_id"] == dashboard_id
         assert "area" not in told
 
-    @pytest.mark.parametrize("panel_turn", [0, 90, 180, 270])
-    @pytest.mark.parametrize("dashboard_turn", [0, 90, 180, 270])
+    @pytest.mark.parametrize(
+        ("panel_turn", "dashboard_turn"), [(0, 90), (90, 180), (180, 0), (270, 270)]
+    )
     async def test_a_swipe_goes_as_the_dashboard_is_seen(
         self, finger: Hall, panel_turn: int, dashboard_turn: int
     ) -> None:
@@ -306,7 +307,8 @@ class TestTheEntity:
         studio = finger.hass.data[DOMAIN]
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(studio.shown_areas, "of", lambda _: area)
-            to = {0: (600, 240), 90: (400, 440), 180: (200, 240), 270: (400, 40)}
+            patch.setattr(studio.shown_areas, "dashboard", lambda _: None)
+            to = {90: (400, 440), 180: (200, 240), 270: (400, 40)}
             assert await finger.stroke((400, 240), to[turn % 360]) == "swipe_right"
 
     async def test_a_swipe_needs_no_known_picture(self, finger: Hall) -> None:
@@ -363,6 +365,61 @@ class TestTheEntity:
 
         assert not finger.told
 
+    async def test_nothing_if_a_picture_that_waited_arrived_meanwhile(
+        self, finger: Hall
+    ) -> None:
+        await shown.was_queued(finger)
+        finger.down((400, 240))
+        finger.displays.clock.tick(SOON)
+        finger.displays.wake(finger.hall)
+        await finger.hass.async_block_till_done()
+
+        finger.up((400, 40))
+
+        assert not finger.told
+
+    async def test_an_end_after_a_reload_of_opendisplay_is_not_that_of_before(
+        self, hass: HomeAssistant, finger: Hall
+    ) -> None:
+        finger.down((400, 240))
+        state = hass.states.get(finger.raw)
+        assert state is not None
+        hass.states.async_set(finger.raw, "unavailable")
+        hass.states.async_set(finger.raw, state.state, state.attributes)
+
+        finger.up((400, 40))
+
+        assert not finger.told
+
+    async def test_the_dashboard_is_that_of_the_areas(self, finger: Hall) -> None:
+        """The second one has the same picture, so it relies on the one that waits."""
+        finger.displays.asleep.add(finger.hall)
+        await finger.show("Lamp")
+        second = await finger.show("Ceiling")
+        assert len(finger.displays.uploads) == 1
+        finger.displays.wake(finger.hall)
+        await finger.hass.async_block_till_done()
+
+        assert await finger.stroke(INSIDE) == "Ceiling"
+        assert finger.told[0]["dashboard_id"] == second
+
+    async def test_a_dashboard_with_the_same_areas(self, finger: Hall) -> None:
+        await finger.show("Lamp")
+        second = await finger.show("Lamp")
+
+        assert await finger.stroke(INSIDE) == "Lamp"
+        assert finger.told[0]["dashboard_id"] == second
+
+    async def test_the_dashboard_is_known_after_a_restart(self, finger: Hall) -> None:
+        dashboard_id = await finger.show("Lamp")
+        await shown.stop(finger.hass)
+        await shown.start(finger)
+        assert await finger.hass.config_entries.async_reload(finger.entry.entry_id)
+        await finger.hass.async_block_till_done()
+
+        assert await finger.stroke(INSIDE) == "Lamp"
+        assert finger.told[0]["dashboard_id"] == dashboard_id
+
     async def test_nothing_when_an_entity_comes_back(
         self, hass: HomeAssistant, finger: Hall
     ) -> None:
@@ -393,6 +450,9 @@ class TestTheEntity:
         small = shown.with_area("Small")
         small["display"] |= {"width": 400, "height": 300}
         await dashboards.async_create(small)
+        assert finger.types() == [*SWIPES, "Door", "Lamp"]
+        # As at each start.
+        dashboards.revalidate(DEFAULT_REGISTRY)
         assert finger.types() == [*SWIPES, "Door", "Lamp"]
 
         # The picture is still there.

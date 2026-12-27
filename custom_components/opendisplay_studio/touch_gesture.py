@@ -13,6 +13,8 @@ from datetime import timedelta
 from math import dist
 from typing import TYPE_CHECKING, Final
 
+from .items import SWIPES
+
 if TYPE_CHECKING:
     from datetime import datetime
 
@@ -21,8 +23,6 @@ if TYPE_CHECKING:
 # The words of OpenDisplay. The third one is `touch_move`.
 DOWN: Final = "touch_down"
 UP: Final = "touch_up"
-# The types of event for a swipe, by the direction in which the finger moves.
-SWIPES: Final = ("swipe_left", "swipe_right", "swipe_up", "swipe_down")
 # How far the finger may move in a tap, and how far it has to move in a swipe.
 MOST_OF_TAP_MM: Final = 6
 LEAST_OF_SWIPE_MM: Final = 20

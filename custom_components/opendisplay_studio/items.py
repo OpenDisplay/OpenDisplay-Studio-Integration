@@ -57,13 +57,10 @@ MAX_TOUCH_AREAS: Final = 50
 MAX_TOUCH_NAME_LENGTH: Final = 50
 CONTAINER_KIND: Final = "container"
 TOUCH: Final = "touch"
+# The types of event for a swipe, by the direction in which the finger moves.
+SWIPES: Final = ("swipe_left", "swipe_right", "swipe_up", "swipe_down")
 # A tap is told by the name of its area. These say something else in the same place.
-RESERVED_TOUCH_NAMES: Final = frozenset(
-    {
-        *("swipe_left", "swipe_right", "swipe_up", "swipe_down"),
-        *("unknown", "unavailable"),
-    }
-)
+RESERVED_TOUCH_NAMES: Final = frozenset({*SWIPES, "unknown", "unavailable"})
 ROTATION: Final = "rotation"
 # The grid covers the whole display, so a second one would only draw over the first.
 DEBUG_GRID: Final = "debug_grid"
