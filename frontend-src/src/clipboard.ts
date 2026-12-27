@@ -215,11 +215,8 @@ export const pasteTarget = (
   return { parentId: found.parent?.id, afterId: found.item.id };
 };
 
-/**
- * The same for something from the library. It does not go into anything turned by a click, but
- * beside the outermost of that.
- */
-export const targetOfNew = (
+/** The same, but beside the outermost turned thing for what is selected in one. */
+const targetBesideTurned = (
   dashboard: Dashboard,
   selection: string[]
 ): PasteTarget => {
@@ -239,7 +236,7 @@ export const targetOfTemplate = (
   const target = pasteTarget(dashboard, selection);
   const { parentId } = target;
   return pasteRefusal(dashboard, [template], parentId, definitions)
-    ? targetOfNew(dashboard, selection)
+    ? targetBesideTurned(dashboard, selection)
     : target;
 };
 

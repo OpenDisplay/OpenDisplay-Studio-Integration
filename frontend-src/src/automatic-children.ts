@@ -23,6 +23,7 @@ import {
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
 import { sizeLimit } from "./primitives";
 import { canRehang, rehung } from "./rehung";
+import { withRotation, wrapDegrees } from "./rotation";
 import { inkMiddle, turnInside, type PicturedTurns } from "./seen-places";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
@@ -35,7 +36,6 @@ import {
   isDebugGrid,
   isWithin,
   locate,
-  outermost,
   removeFromTree,
   replaceItem,
   slotBeside,
@@ -72,7 +72,6 @@ type Bounds = Record<string, ItemBounds>;
 
 /** Why a container does not take an element, or elements cannot be grouped or ungrouped. */
 export type Refusal =
-  | { reason: "rotated" }
   | { reason: "unturnable"; name: string }
   | { reason: "second-grid" }
   | { reason: "locked"; container: string }
@@ -115,12 +114,6 @@ const placementRefusal = (
   return element && { reason: "placement", element, layout };
 };
 
-/** Nobody has decided yet which way up something new is in there (19.7c). */
-const ROTATED: Refusal = { reason: "rotated" };
-
-const isInTurned = (items: StudioItem[], id: string): boolean =>
-  outermost(items, id, isTurned) !== undefined;
-
 /** A dashboard with two debug grids cannot be saved, wherever they are in it. */
 const hasSecondGrid = (items: StudioItem[]): boolean =>
   allItems(items).filter(isDebugGrid).length > 1;
@@ -128,15 +121,14 @@ const hasSecondGrid = (items: StudioItem[]): boolean =>
 /**
  * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
  * does not arrange its elements refuses only what no container can have. With `isMove` they
- * are in the dashboard already. With `isFitted` they are not, but have the angle that they need
- * there, as a copy of what is in that container. Something new has none.
+ * are in the dashboard already. They have the angle that they get there.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
   arriving: StudioItem[],
   containerId: string | undefined,
   definitions: PrimitiveDefinition[],
-  { isMove = false, isFitted = false } = {}
+  { isMove = false } = {}
 ): Refusal | undefined => {
   const { items } = dashboard;
   if (!isMove && hasSecondGrid([...items, ...arriving])) {
@@ -144,8 +136,6 @@ export const insertionRefusal = (
   }
   const container = containerOf(items, containerId);
   if (!container) return undefined;
-  const isNew = !isMove && !isFitted;
-  if (isNew && isInTurned(items, container.id)) return ROTATED;
   const isArranged = isAutomatic(container);
   if (isArranged && container.locked) {
     return { reason: "locked", container: container.name };
@@ -270,8 +260,6 @@ export const rotationNotice = (policy: DesignPolicy, ids: string[]): string =>
 export const refusalText = (refusal: Refusal, isNew = false): string => {
   const text = strings.layoutRules;
   switch (refusal.reason) {
-    case "rotated":
-      return text.newInRotated;
     case "unturnable":
       return text.unturnable(refusal.name);
     case "second-grid":
@@ -451,6 +439,19 @@ export const degreesIn = (
         0
       )
     : 0;
+
+/**
+ * A new element as it is seen in a container, turned with it about its own middle. A paste takes
+ * that angle off again, so that it has none of its own there.
+ */
+export const turnedWith = (
+  items: StudioItem[],
+  item: StudioItem,
+  containerId: string | undefined
+): StudioItem => {
+  const degrees = degreesIn(items, containerOf(items, containerId));
+  return degrees === 0 ? item : withRotation(item, wrapDegrees(degrees));
+};
 
 /**
  * The turn that counts for the places in a container. Without a frame of the container in the
@@ -654,9 +655,7 @@ export const pasteRefusal = (
   const fitted = copiesFor(dashboard, copies, containerId, definitions);
   return (
     turnRefusal(copies, angle, definitions) ??
-    insertionRefusal(dashboard, fitted, containerId, definitions, {
-      isFitted: true,
-    })
+    insertionRefusal(dashboard, fitted, containerId, definitions)
   );
 };
 
