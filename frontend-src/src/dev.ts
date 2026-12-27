@@ -34,6 +34,7 @@ import { MockPackages, type MockPackage } from "./dev-packages";
 import type { MockUpload } from "./dev-package-uploads";
 import { MockSends } from "./dev-sends";
 import { takeEarlyProperties } from "./dev-entity-picker";
+import "./dev-template-editor";
 import "./dev-trigger-picker";
 import {
   mockAutomaticFrames,

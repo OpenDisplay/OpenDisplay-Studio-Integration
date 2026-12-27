@@ -17,12 +17,25 @@ interface PanelResolver extends HTMLElement {
 const RESOLVER = "partial-panel-resolver";
 const PAGE = "lovelace";
 const ENTITY_PICKER = "ha-entity-picker";
+export const CODE_EDITOR = "ha-code-editor";
 /** The button opens the sidebar, and it is on every page while that is hidden. */
-const NEEDED = ["ha-form", "ha-menu-button", ENTITY_PICKER];
+const NEEDED = ["ha-form", "ha-menu-button", ENTITY_PICKER, CODE_EDITOR];
 
 /** Home Assistant's picker, whose list can be opened from outside. */
 export interface EntityPicker extends HTMLElement {
   open?: () => void | Promise<void>;
+}
+
+/** Home Assistant's editor for templates, with what is used of the CodeMirror in it. */
+export interface CodeEditor extends HTMLElement {
+  value: string;
+  updateComplete: Promise<unknown>;
+  codemirror?: {
+    dom: HTMLElement;
+    contentDOM: HTMLElement;
+    focus(): void;
+    dispatch(change: { selection: { anchor: number } }): void;
+  };
 }
 
 /** Opens the list of a picker once Home Assistant has it, unless nobody waits for it then. */

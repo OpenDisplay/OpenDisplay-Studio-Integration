@@ -690,3 +690,21 @@ after 24 hours that the dashboard cannot be drawn and asks you to open it. It is
 dashboard may be fine. "Last sends" says that it was a message.
 Accepted: A message that cannot be drawn is very rare. No step removes it yet.
 Since: 15.12d
+
+## Entities are suggested only where a template takes one
+Suggestions come inside the quotes of a function, such as `states('…')`, and after `states.sensor.`.
+A name typed anywhere else in the template suggests nothing. Start with the function, which is
+suggested too.
+Accepted: Home Assistant's editor decides this. No step changes it yet.
+Since: 19.4
+
+## The field for a template shows a line number
+It is there for a single line, too, and takes some of the width.
+Accepted: Home Assistant's editor has no setting for it.
+Since: 19.4
+
+## A template that was locked suggests nothing at first
+If you unlock an element while its properties are open, you can type in its templates, but nothing
+is suggested until you select the element again.
+Accepted: Home Assistant's editor adds its suggestions only when it is created, and this is rare.
+Since: 19.4
