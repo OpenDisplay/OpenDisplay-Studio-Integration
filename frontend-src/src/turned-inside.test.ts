@@ -20,13 +20,13 @@ import {
   withPlaces,
   type ClipboardData,
 } from "./clipboard";
-import { insertOnDisplay } from "./container-ops";
+import { centerInTurned, insertOnDisplay } from "./container-ops";
 import { dropPlaceAt, movedBy, moveOutOfLayout } from "./drop-place";
 import { itemBounds, workingArea } from "./geometry";
 import { resizedInLayout } from "./layout-resize";
 import { nudgeItems, stepInOrder } from "./nudge";
 import type { ResizeHandle } from "./resize";
-import { ownRotation } from "./rotation";
+import { ownRotation, type Position } from "./rotation";
 import { seenPlaces, turnAround } from "./seen-places";
 import {
   movedGuides,
@@ -756,6 +756,23 @@ describe("something new in something turned", () => {
     expect(locate(board.items, "new")?.parent?.id).toBe(id);
     expect(findItem(board.items, "new")).toMatchObject({ rotation: undefined });
     expect(seen(board, "new")).toEqual(place);
+  });
+
+  it("is held inside the display with the size that is seen", () => {
+    const letGo = (point: Position, box: Box, id = "box"): Box => {
+      const dashboard = inQuarter([]);
+      const item = inklet("new", box);
+      centerInTurned(dashboard, item, id, point);
+      insertOnDisplay(dashboard, item, id, definitions);
+      return seen(dashboard, "new");
+    };
+    // An upright one was already pushed away from the edge, to 0 and 40.
+    const pushed: Box = [0, 40, 160, 120];
+
+    expect(letGo({ x: 65, y: 100 }, pushed)).toEqual([5, 20, 120, 160]);
+    expect(letGo({ x: 30, y: 100 }, pushed)).toEqual([0, 20, 120, 160]);
+    // An upright container leaves it where it is.
+    expect(letGo({ x: 65, y: 100 }, pushed, "")).toEqual(pushed);
   });
 
   it("is a photo that lies as its container, where a paste keeps its look", () => {

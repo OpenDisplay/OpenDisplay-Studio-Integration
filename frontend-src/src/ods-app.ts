@@ -63,6 +63,7 @@ import {
   canUngroup,
   createContainerItem,
   groupItems,
+  centerInTurned,
   insertOnDisplay,
   setContainerBackground,
 } from "./container-ops";
@@ -3976,7 +3977,9 @@ export class OdsApp extends LitElement {
     const image = this.newItem(PHOTO_ENTRY, x, y, current);
     if (!image) return;
     if (!target.parentId && this.snapEnabled) pullToColumns(image, current);
-    const spot = new PhotoSpot(current, image, target, this.framesOf(current));
+    const frames = this.framesOf(current);
+    centerInTurned(current, image, target.parentId, { x, y }, frames);
+    const spot = new PhotoSpot(current, image, target, frames);
     this.sendPhoto(files, (picture, now, isFree) => {
       const bounds = this.framesOf(now);
       const delta = spot.movedIn(now, bounds);
@@ -4137,6 +4140,7 @@ export class OdsApp extends LitElement {
     if (!added) return;
     if (!parentId && this.snapEnabled) pullToColumns(added, dashboard);
     const bounds = this.framesOf(dashboard);
+    centerInTurned(dashboard, added, parentId, { x, y }, bounds);
     this.mutate((next) =>
       insertOnDisplay(next, added, parentId, this.primitives, bounds)
     );

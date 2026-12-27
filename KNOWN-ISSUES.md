@@ -1033,3 +1033,11 @@ helps. A paste by a step keeps the place.
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
+
+## A new Text lands a little beside the pointer
+
+A new Text that is dropped from the Library lands some pixels beside the pointer (2 to 4 in a test),
+in upright containers too. Its size is only estimated until the first picture after the drop.
+
+Accepted: the backend measures a text, so its real size is known only after the drop.
+Since: before 19.7c
