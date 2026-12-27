@@ -364,8 +364,24 @@ export const german: StringsOverride = {
       kept: (count: number): string =>
         `Dieses Display hat auch eine ${listOf(count)}. Sie bleibt erhalten.`,
       useAgain: "Liste wieder verwenden",
+      makeNew: "Mehrere im Wechsel zeigen",
+      edit: "Liste bearbeiten",
       page: {
+        help: "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Danach beginnt die Liste von vorn.",
+        dashboard: (place: number): string => `Dashboard ${place}`,
+        time: (dashboard: string): string => `Wie lange: ${dashboard}`,
+        unit: (dashboard: string): string => `Einheit: ${dashboard}`,
+        units: {
+          minutes: "Minuten",
+          hours: "Stunden",
+          stays: "Bis eine Regel weiterschaltet",
+        },
+        up: (dashboard: string): string => `Nach oben: ${dashboard}`,
+        down: (dashboard: string): string => `Nach unten: ${dashboard}`,
+        remove: (dashboard: string): string => `Entfernen: ${dashboard}`,
+        add: "Dashboard hinzufügen",
         tooFew: "Eine Liste braucht mindestens 2 Dashboards.",
+        full: "Eine Liste kann höchstens 20 Dashboards haben.",
         wrongAmount: (first: string, last: string): string =>
           `Gib eine ganze Zahl von ${first} bis ${last} ein.`,
         tooShort: (dashboard: string, time: string, shortest: string): string =>
@@ -373,6 +389,19 @@ export const german: StringsOverride = {
           "Wähle eine längere Zeit.",
         missing:
           "Dieses Dashboard wurde gelöscht oder ist defekt. Wähle ein anderes.",
+        begins:
+          "Wenn du speicherst, zeigt das Display diese Liste statt seines üblichen Dashboards.",
+        endsRules:
+          "Gerade läuft eine Regel. Wenn du speicherst, enden alle laufenden Regeln.",
+        needsUpdates:
+          `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter. ` +
+          "Der Schalter ist auf der Seite dieses Displays.",
+        changed:
+          "Diese Liste wurde anderswo geändert. Wenn du speicherst, gilt deine.",
+        oneRefused: (text: string): string =>
+          `Eins der Dashboards, die du hinzugefügt hast, geht nicht. ${text}`,
+        notConnected:
+          "Home Assistant antwortet gerade nicht. Deshalb lässt sich die Liste nicht speichern. Deine Eingaben bleiben hier.",
       },
     },
     more: "Mehr",

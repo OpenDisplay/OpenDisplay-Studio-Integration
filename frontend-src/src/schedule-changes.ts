@@ -3,7 +3,8 @@ import {
   scheduleFailure,
   scheduleOf,
 } from "./display-schedules";
-import { isUnanswered } from "./error-message";
+import type { DisplaySave } from "./display-saves";
+import { codeFrom, isUnanswered } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type {
@@ -26,6 +27,8 @@ interface Failure extends Change {
   text: string;
   /** No answer came, so the change may be stored. */
   isUnsure: boolean;
+  /** What the backend calls that. */
+  code?: string;
 }
 
 /** Only entries that were sent with an ID have to have it: the backend gives it to the others. */
@@ -39,7 +42,7 @@ const isSameList = (stored: ListEntry[], sent: SentListEntry[]): boolean =>
   });
 
 /** Whether a display has everything that was to be changed. */
-const hasAll = (
+export const hasAll = (
   display: ScheduledDisplay,
   { list, ...others }: ScheduleChange
 ): boolean => {
@@ -82,6 +85,16 @@ export class ScheduleChanges {
     return failure.isUnsure ? strings.displays.noAnswerHere : failure.text;
   }
 
+  /** What became of the last list for a display. The page of the list says it in its words. */
+  public listSaveOf(deviceId: string): DisplaySave {
+    const isSaving = this.sent.some(
+      (one) => one.deviceId === deviceId && one.changes.list !== undefined
+    );
+    const failure = this.failures.get(deviceId);
+    if (!failure?.changes.list) return { isSaving, failure: "" };
+    return { isSaving, failure: failure.text, code: failure.code };
+  }
+
   /** For a failure that was told elsewhere. */
   public forgetFailure(deviceId: string): void {
     if (this.failures.delete(deviceId)) this.onChange();
@@ -120,7 +133,8 @@ export class ScheduleChanges {
       const isUnsure = isUnanswered(error);
       if (!isUnsure || !sent.isStored) {
         text = scheduleFailure(error);
-        this.failures.set(deviceId, { ...sent, text, isUnsure });
+        const code = codeFrom(error);
+        this.failures.set(deviceId, { ...sent, text, isUnsure, code });
       }
     }
     this.sent = this.sent.filter((one) => one !== sent);

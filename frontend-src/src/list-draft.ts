@@ -1,5 +1,4 @@
 import { entryLabel } from "./display-lists";
-import { isUsable } from "./display-rules";
 import {
   canShow,
   describedDashboard,
@@ -25,7 +24,7 @@ import type {
  * pure functions.
  */
 
-export const TURN_UNITS = ["minutes", "hours", "stays"] as const;
+const TURN_UNITS = ["minutes", "hours", "stays"] as const;
 export type TurnUnit = (typeof TURN_UNITS)[number];
 
 export interface DraftRow {
@@ -325,12 +324,16 @@ export const rowChoices = (
   return [{ value: dashboardId, label }, ...fitting];
 };
 
-/** Whether a rule can move on from a dashboard that stays. */
-export const hasMovingRule = ({ rules }: ScheduledDisplay): boolean =>
-  rules.some((rule) => {
-    if (!isUsable(rule) || !rule.enabled || !("move" in rule.show)) {
-      return false;
-    }
-    // It has no list to move as long as this one is not in use.
-    return rule.problem === undefined || rule.problem === "no_list";
-  });
+/**
+ * The units that a row can have. Without a time it stays until a rule moves on. The panel cannot
+ * make such a rule, so only an entry that has none already offers that.
+ */
+export const unitsOf = (
+  { entryId }: DraftRow,
+  { before }: ListDraft
+): readonly TurnUnit[] => {
+  const entry = before.find(({ id }) => id === entryId);
+  return TURN_UNITS.filter(
+    (unit) => unit !== "stays" || entry?.minutes === null
+  );
+};

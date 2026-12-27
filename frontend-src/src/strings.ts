@@ -1,3 +1,4 @@
+import type { TurnUnit } from "./list-draft";
 import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
@@ -377,9 +378,25 @@ export const strings = {
       kept: (count: number): string =>
         `This display also has a list of ${dashboardCount(count)}. It is kept.`,
       useAgain: "Use the list again",
+      makeNew: "Show several in turn",
+      edit: "Edit the list",
       /** Where a list is made and edited. */
       page: {
+        help: "Each dashboard is shown for its time, from top to bottom. Then the list begins again.",
+        dashboard: (place: number): string => `Dashboard ${place}`,
+        time: (dashboard: string): string => `How long: ${dashboard}`,
+        unit: (dashboard: string): string => `Unit: ${dashboard}`,
+        units: {
+          minutes: "minutes",
+          hours: "hours",
+          stays: "Until a rule moves on",
+        } satisfies Record<TurnUnit, string>,
+        up: (dashboard: string): string => `Move up: ${dashboard}`,
+        down: (dashboard: string): string => `Move down: ${dashboard}`,
+        remove: (dashboard: string): string => `Remove: ${dashboard}`,
+        add: "Add a dashboard",
         tooFew: "A list needs at least 2 dashboards.",
+        full: "A list can have at most 20 dashboards.",
         wrongAmount: (first: string, last: string): string =>
           `Enter a whole number from ${first} to ${last}.`,
         tooShort: (dashboard: string, time: string, shortest: string): string =>
@@ -387,6 +404,20 @@ export const strings = {
           `${shortest}. ` +
           "Choose a longer time.",
         missing: "This dashboard was deleted or is broken. Choose another one.",
+        begins:
+          "When you save, the display shows this list instead of its usual dashboard.",
+        endsRules: "A rule runs now. When you save, all rules that run end.",
+        /** Said while the switch is off. */
+        needsUpdates:
+          `The list does not go on by itself while “${keepUpToDate}” is off. ` +
+          "The switch is on the page of this display.",
+        changed:
+          "This list was changed elsewhere. If you save, yours takes its place.",
+        /** The backend refused one of several that are new. `text` says why. */
+        oneRefused: (text: string): string =>
+          `One of the dashboards that you added cannot be used. ${text}`,
+        notConnected:
+          "Home Assistant does not answer now, so the list cannot be saved. What you entered stays here.",
       },
     },
     more: "More",

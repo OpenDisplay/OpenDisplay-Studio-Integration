@@ -13,6 +13,7 @@ import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { MarginSaves } from "./margin-saves";
 import "./ods-display-details";
 import "./ods-display-overview";
+import "./ods-list-page";
 import "./ods-rule-page";
 import { PauseSaves } from "./pause-saves";
 import { newRule } from "./rule-draft";
@@ -28,8 +29,10 @@ import type {
   ScheduledDisplay,
 } from "./types";
 
-/** The page of a rule. `start` is there if the rule is new. */
-interface OpenedRule {
+/** The page that is open, of a rule or of the list. `start` is there if the rule is new. */
+interface OpenedPage {
+  part: "rule" | "list";
+  /** The rule, if it is the page of one. */
   id: string;
   start?: DisplayRule;
   hasSent?: boolean;
@@ -101,12 +104,12 @@ export class OdsSettingsDisplays extends LitElement {
   @query("ods-display-details")
   private details?: HTMLElementTagNameMap["ods-display-details"];
 
-  /** The rule whose page is open in place of the details. */
-  @state() private openedRule?: OpenedRule;
-  @query("ods-rule-page")
-  private rulePage?: HTMLElementTagNameMap["ods-rule-page"];
-  /** The rule whose page was just left. Its button gets the focus. */
-  private leftRule?: OpenedRule;
+  /** The page that is open in place of the details. */
+  @state() private openedPage?: OpenedPage;
+  @query("ods-rule-page, ods-list-page")
+  private page?: HTMLElementTagNameMap["ods-rule-page" | "ods-list-page"];
+  /** The page that was just left. The button that opened it gets the focus. */
+  private leftPage?: OpenedPage;
 
   /** With a single display its details are all there is, until another one was there. */
   private hasList = false;
@@ -158,10 +161,11 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   protected updated(): void {
-    if (this.leftRule && this.details) {
-      const { id, start } = this.leftRule;
-      void this.details.focusRule(id, start !== undefined);
-      this.leftRule = undefined;
+    if (this.leftPage && this.details) {
+      const { part, id, start } = this.leftPage;
+      if (part === "list") void this.details.focusList();
+      else void this.details.focusRule(id, start !== undefined);
+      this.leftPage = undefined;
       return;
     }
     const isLost = this.hadFocus && !this.shadowRoot?.activeElement;
@@ -178,7 +182,7 @@ export class OdsSettingsDisplays extends LitElement {
     const opened = displays.find(({ deviceId }) => deviceId === this.openedId);
     if (opened) this.openedName = opened.name;
     if (error) {
-      this.openedRule = undefined;
+      this.openedPage = undefined;
       this.noteLoss();
       return;
     }
@@ -204,7 +208,7 @@ export class OdsSettingsDisplays extends LitElement {
     this.notice = this.openedName && text(this.openedName);
     this.openedId = "";
     this.openedName = "";
-    this.openedRule = undefined;
+    this.openedPage = undefined;
     this.unsaved.clear();
   }
 
@@ -233,50 +237,65 @@ export class OdsSettingsDisplays extends LitElement {
   /** Asks if there are parts whose input is not stored. */
   private mayLose(parts: string[]): boolean {
     if (parts.length === 0) return true;
-    const isOnItsWay = parts.every((part) => part === "rule" && this.isSaving);
+    const isOnItsWay = parts.every(
+      (part) => part === this.openedPage?.part && this.isSaving
+    );
     const { leave, leaveSaving } = strings.displays;
     return window.confirm(isOnItsWay ? leaveSaving : leave(this.openedName));
   }
 
-  /** Whether the rule on the open page is on its way. */
+  /** Whether what was edited on the open page is on its way. */
   private get isSaving(): boolean {
-    const { openedRule, openedId, ruleSaves } = this;
-    if (!openedRule?.hasSent) return false;
-    return ruleSaves.ofRule(openedId, openedRule.id).isSaving;
+    const { openedPage, openedId, ruleSaves, changes } = this;
+    if (!openedPage?.hasSent) return false;
+    const { part, id } = openedPage;
+    return part === "list"
+      ? changes.listSaveOf(openedId).isSaving
+      : ruleSaves.ofRule(openedId, id).isSaving;
   }
 
   private onEditRule(event: OdsEvent<"rule-edit">): void {
-    this.openRule({ id: event.detail.ruleId });
+    this.openPage({ part: "rule", id: event.detail.ruleId });
   }
 
   /** It has its ID from the start, so that sending it twice never makes two. */
   private onAddRule(display: ScheduledDisplay): void {
     const start = newRule(createId(), display, this.dashboards);
-    this.openRule({ id: start.id, start });
+    this.openPage({ part: "rule", id: start.id, start });
   }
 
-  private openRule(rule: OpenedRule): void {
+  private onEditList(): void {
+    this.openPage({ part: "list", id: "" });
+  }
+
+  private openPage(page: OpenedPage): void {
     this.notice = "";
-    this.openedRule = rule;
+    this.openedPage = page;
     this.hasMoved = true;
   }
 
   /** The details behind the page keep what was typed there. */
-  private leaveRule(): void {
-    const isUnsaved = this.unsaved.has("rule");
-    if (this.mayLose(isUnsaved ? ["rule"] : [])) this.closeRule();
+  private leavePage(): void {
+    const mine = [...this.unsaved].filter(
+      (part) => part === this.openedPage?.part
+    );
+    if (this.mayLose(mine)) this.closePage();
   }
 
-  private closeRule(): void {
-    if (!this.openedRule) return;
-    const { id, hasSent } = this.openedRule;
+  private closePage(): void {
+    if (!this.openedPage) return;
+    const { part, id, hasSent } = this.openedPage;
     // The page can close by itself while the user is somewhere else.
     const isHere = this.shadowRoot?.activeElement || hasNoFocus();
-    if (isHere) this.leftRule = this.openedRule;
-    this.openedRule = undefined;
-    this.unsaved.delete("rule");
+    if (isHere) this.leftPage = this.openedPage;
+    this.openedPage = undefined;
+    this.unsaved.delete(part);
+    if (!hasSent) return;
     // Nobody saw the others, and the user gave up only this one.
-    if (hasSent) this.ruleSaves.forgetFailure(this.openedId, id);
+    if (part === "rule") this.ruleSaves.forgetFailure(this.openedId, id);
+    else if (this.changes.listSaveOf(this.openedId).failure) {
+      this.changes.forgetFailure(this.openedId);
+    }
   }
 
   private goBack(): void {
@@ -296,14 +315,14 @@ export class OdsSettingsDisplays extends LitElement {
     const isUnused =
       !event.defaultPrevented && !event.repeat && !event.isComposing;
     if (event.key !== "Escape" || !isHere || !isUnused) return;
-    const hasLevelAbove = this.openedRule !== undefined || this.hasList;
+    const hasLevelAbove = this.openedPage !== undefined || this.hasList;
     if (!this.openedId || !hasLevelAbove) return;
     // A field stores what was typed once it loses the focus.
     const focused = focusedElement();
     focused?.blur();
-    if (this.openedRule) {
-      this.leaveRule();
-      if (this.openedRule) focused?.focus();
+    if (this.openedPage) {
+      this.leavePage();
+      if (this.openedPage) focused?.focus();
       return;
     }
     this.goBack();
@@ -312,7 +331,7 @@ export class OdsSettingsDisplays extends LitElement {
 
   /** The details, what happened to them, or the row that was open. */
   private focusTarget(): LitElement | HTMLElement | undefined {
-    if (this.rulePage) return this.rulePage;
+    if (this.page) return this.page;
     if (this.details) return this.details;
     const root = this.shadowRoot;
     const notice = root?.querySelector<HTMLElement>(".notice");
@@ -342,6 +361,24 @@ export class OdsSettingsDisplays extends LitElement {
     if (!hass) return;
     const failure = await changes.send(hass, display, event.detail.changes);
     this.tellIfLeft(display, failure, changes);
+  }
+
+  /** From the page of the list, which says itself what became of it. */
+  private async onListSave(
+    display: ScheduledDisplay,
+    event: OdsEvent<"schedule-change">
+  ): Promise<void> {
+    const { hass, changes, openedPage } = this;
+    if (!hass || !openedPage) return;
+    openedPage.hasSent = true;
+    const failure = await changes.send(hass, display, event.detail.changes);
+    if (!failure) this.closeIfOpen(openedPage);
+    this.tellIfLeft(display, failure, changes);
+  }
+
+  /** After a save. Meanwhile the user can have left the page, or opened it again. */
+  private closeIfOpen(page: OpenedPage | undefined): void {
+    if (page !== undefined && page === this.openedPage) this.closePage();
   }
 
   private async onMarginsSave(
@@ -386,17 +423,14 @@ export class OdsSettingsDisplays extends LitElement {
     display: ScheduledDisplay,
     event: OdsEvent<"rule-change">
   ): Promise<void> {
-    const { hass, ruleSaves, openedRule } = this;
+    const { hass, ruleSaves, openedPage } = this;
     if (!hass) return;
     // A new change in the list takes the place of what is said there.
-    if (openedRule) openedRule.hasSent = true;
+    if (openedPage) openedPage.hasSent = true;
     else ruleSaves.forgetFailure(display.deviceId);
     const { change } = event.detail;
     const failure = await ruleSaves.send(hass, display.deviceId, change);
-    // Meanwhile the user can have left the page, or opened it again.
-    const isSamePage =
-      openedRule !== undefined && openedRule === this.openedRule;
-    if (!failure && isSamePage) this.closeRule();
+    if (!failure) this.closeIfOpen(openedPage);
     this.tellIfLeft(display, failure, ruleSaves);
   }
 
@@ -469,7 +503,7 @@ export class OdsSettingsDisplays extends LitElement {
     const pauseSave = this.pauseSaves.of(display.deviceId);
     const details = html`
       <ods-display-details
-        ?hidden=${this.openedRule !== undefined}
+        ?hidden=${this.openedPage !== undefined}
         data-display=${display.deviceId}
         .hass=${this.hass}
         .display=${this.asShown(display)}
@@ -484,6 +518,7 @@ export class OdsSettingsDisplays extends LitElement {
         @rule-change=${(event: OdsEvent<"rule-change">) =>
           this.onRuleChange(display, event)}
         @rule-edit=${this.onEditRule}
+        @list-edit=${this.onEditList}
         @rule-add=${() => this.onAddRule(display)}
         @pause-change=${(event: OdsEvent<"pause-change">) =>
           this.onPauseChange(display, event)}
@@ -496,16 +531,42 @@ export class OdsSettingsDisplays extends LitElement {
       ></ods-display-details>
     `;
     return html`
-      ${this.hasList && !this.openedRule ? this.renderBack() : nothing}
-      ${keyed(display.deviceId, details)} ${this.renderRulePage(display)}
+      ${this.hasList && !this.openedPage ? this.renderBack() : nothing}
+      ${keyed(display.deviceId, details)} ${this.renderPage(display)}
+    `;
+  }
+
+  private renderPage(
+    display: ScheduledDisplay
+  ): TemplateResult | typeof nothing {
+    if (!this.openedPage) return nothing;
+    return this.openedPage.part === "list"
+      ? this.renderListPage(display)
+      : this.renderRulePage(display, this.openedPage);
+  }
+
+  /** It compares with what is stored, so it does not see what is on its way. */
+  private renderListPage(display: ScheduledDisplay): TemplateResult {
+    return html`
+      <ods-list-page
+        .hass=${this.hass}
+        .display=${display}
+        .dashboards=${this.dashboards}
+        .isCurrent=${this.watch.isCurrent}
+        .save=${this.changes.listSaveOf(display.deviceId)}
+        @unsaved-input=${this.onUnsaved}
+        @schedule-change=${(event: OdsEvent<"schedule-change">) =>
+          this.onListSave(display, event)}
+        @page-stored=${this.closePage}
+        @page-leave=${this.leavePage}
+      ></ods-list-page>
     `;
   }
 
   private renderRulePage(
-    display: ScheduledDisplay
-  ): TemplateResult | typeof nothing {
-    if (!this.openedRule) return nothing;
-    const { id, start } = this.openedRule;
+    display: ScheduledDisplay,
+    { id, start }: OpenedPage
+  ): TemplateResult {
     return html`
       <ods-rule-page
         .hass=${this.hass}
@@ -517,8 +578,8 @@ export class OdsSettingsDisplays extends LitElement {
         @unsaved-input=${this.onUnsaved}
         @rule-change=${(event: OdsEvent<"rule-change">) =>
           this.onRuleChange(display, event)}
-        @rule-stored=${this.closeRule}
-        @page-leave=${this.leaveRule}
+        @page-stored=${this.closePage}
+        @page-leave=${this.leavePage}
       ></ods-rule-page>
     `;
   }

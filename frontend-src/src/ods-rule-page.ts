@@ -152,7 +152,7 @@ export class OdsRulePage extends LitElement {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "rule", isUnsaved });
     }
-    if (this.isDone) emit(this, "rule-stored");
+    if (this.isDone) emit(this, "page-stored");
   }
 
   /** Whether the display has a rule with this ID now. */

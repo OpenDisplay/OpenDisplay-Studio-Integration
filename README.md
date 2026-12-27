@@ -820,6 +820,26 @@ displays also names the dashboard of the rule that runs, and until when.
 - For conditions or several actions, write an automation that
   [sends a dashboard](#send-a-dashboard-from-an-automation).
 
+### Several dashboards in turn
+
+A display can take turns: weather for 30 minutes, then the calendar for 20, then the weather again.
+In Studio's settings, under **Displays**, choose the display and press **Show several in turn**. The
+list begins with the usual dashboard and 30 minutes. Press **Add a dashboard**, set how long each one
+is shown, and press **Save**. The arrows move a dashboard up or down. A list has 2 to 20 dashboards,
+and the same one can be there more than once.
+
+- **No turn can be shorter than the shortest interval of the display**, which is under **More**. The
+  page names the dashboard whose time is too short, and you can save once that is changed.
+- **Turns need the switch Keep up to date.** While it is off, the list does not go on by itself.
+- **Turns go on during quiet hours.** In a [pause](#pause-a-display) and while a rule runs, the list
+  goes on unseen.
+- A dashboard that cannot be shown now, such as a Draft, stays in the list and is passed over.
+- To change the list, press **Edit the list**. The dashboard of now keeps its turn if only times or
+  places change.
+- **Show only one** lets one dashboard take the place of the list. The list is kept, and **Use the
+  list again** brings it back. So does saving it after **Edit the list**.
+- Saving a new list, or one that was only kept, ends all rules that run. Editing a list in use does not.
+
 ### Keep dashboards clear of the frame
 
 Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,

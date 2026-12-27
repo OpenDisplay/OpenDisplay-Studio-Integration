@@ -9,7 +9,7 @@ import {
 } from "./displays-helpers";
 import { callCount, changeDisplay, lastCall, onCommand } from "./helpers";
 
-/** A display that shows several dashboards in turn. The lists cannot be made in the panel yet. */
+/** A display that shows several dashboards in turn. */
 
 const SET = "opendisplay_studio/set_display_schedule";
 const LIST = [
@@ -17,7 +17,12 @@ const LIST = [
   { id: "b", dashboardId: "draft", minutes: 10 },
   { id: "c", dashboardId: "weather", minutes: null },
 ];
-const IN_TURN = { ...KEPT, dashboardId: null, list: LIST };
+const IN_TURN = {
+  ...KEPT,
+  dashboardId: null,
+  minimumMinutes: 10,
+  list: LIST,
+};
 const TURN = { entryId: "a", endsAt: "2026-12-24T18:40:00+00:00" };
 
 const list = (page: Page) => details(page).locator("ods-display-list");
