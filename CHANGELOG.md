@@ -383,6 +383,8 @@
   a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
   dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
   and deleted.
+- A time and a button of the display have shortcuts in a rule. The list of displays and the messages
+  after a send name the dashboard of the rule that runs, and until when it does.
 
 ## 0.3.0
 

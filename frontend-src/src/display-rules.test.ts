@@ -8,10 +8,10 @@ import {
   problemText,
   ruleFailure,
   ruleSentence,
-  runningText,
   storableRule,
   usualHelp,
 } from "./display-rules";
+import { runningText } from "./display-schedules";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -217,8 +217,8 @@ describe("the rule that runs", () => {
     [{}, "Laundry until 10:10"],
     [{ endsAt: "2026-12-26T09:00:00Z" }, "Laundry until Sat 09:00"],
     [{ endsAt: undefined }, "Laundry"],
-    [{ endsAt: "2026-12-25T09:59:00Z" }, "Laundry"],
-    [{ endsAt: "2026-12-25T10:00:00Z" }, "Laundry"],
+    [{ endsAt: "2026-12-25T09:59:00Z" }, ""],
+    [{ endsAt: "2026-12-25T10:00:00Z" }, ""],
     [{ endsAt: "soon" }, "Laundry"],
     [{ dashboardId: "weather" }, "Weather until 10:10"],
     [{ dashboardId: "0f3a" }, "A dashboard until 10:10"],
@@ -252,6 +252,8 @@ describe("the rule that runs", () => {
       hasOtherTimes(hall(values), CLOCK, reader);
     expect(other({ running: running() })).toBe(true);
     expect(other({ rules: [until] })).toBe(true);
+    const triggers = [{ trigger: "time", at: "07:00:00" }];
+    expect(other({ rules: [{ ...RULE, triggers }] })).toBe(true);
     const ignored = { ignoredUntil: "2026-12-25T10:40:00Z" };
     const often = { ...RULE, problem: "too_often" as const, ...ignored };
     expect(other({ rules: [often] })).toBe(true);

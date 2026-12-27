@@ -8,6 +8,7 @@ import {
 } from "./display-pause";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
+import { dashboardWith } from "./test-support";
 import type { Pause, ScheduledDisplay } from "./types";
 
 const displayWith = (values: Partial<ScheduledDisplay>): ScheduledDisplay =>
@@ -138,10 +139,14 @@ describe("a change without an answer", () => {
   });
 });
 
-describe("after a picture was sent", () => {
-  const sentTo = (values: Partial<ScheduledDisplay>, isThere = true) =>
-    afterSendText(displayWith(values), "day", isThere);
+const LAUNDRY = { ...dashboardWith(), id: "laundry", name: "Laundry" };
+const sentTo = (
+  values: Partial<ScheduledDisplay>,
+  isThere = true,
+  sentId = "day"
+) => afterSendText(displayWith(values), sentId, isThere, [LAUNDRY], CLOCK);
 
+describe("after a picture was sent", () => {
   it("the usual dashboard returns, but not in a pause", () => {
     expect(sentTo({})).toContain("which returns at the next update");
     const text = sentTo({ pause: { until: null } });
@@ -161,8 +166,25 @@ describe("after a picture was sent", () => {
 
 it("does not say that a picture stays which is not there", () => {
   const pause: Pause = { until: null };
-  expect(afterSendText(displayWith({ pause }), "day", false)).toBeUndefined();
-  expect(afterSendText(displayWith({}), "day", false)).toContain("returns");
+  expect(sentTo({ pause }, false)).toBeUndefined();
+  expect(sentTo({}, false)).toBeUndefined();
+});
+
+it("says only which rule runs, and until when", () => {
+  const rule = { kind: "rule", ruleId: "r", dashboardId: "laundry" } as const;
+  const running = { ...rule, endsAt: "2026-12-25T21:40:00Z" };
+  expect(sentTo({ running })).toBe("A rule for “Laundry” runs until 22:40.");
+  expect(sentTo({ running: { ...rule, dashboardId: "weather" } })).toBe(
+    "A rule for “Weather” runs now."
+  );
+  expect(sentTo({ running: { ...rule, dashboardId: "new" } })).toBe(
+    "A rule runs now."
+  );
+  expect(sentTo({ running, pause: { until: null } })).toContain("is paused");
+  expect(sentTo({ running }, false)).toBeUndefined();
+  // Without news, an earlier rule may run after its end.
+  const isOver = { ...rule, endsAt: "2026-12-25T21:30:00Z" };
+  expect(sentTo({ running: isOver })).toBeUndefined();
 });
 
 describe("a pause that was refused", () => {

@@ -11,6 +11,7 @@ import {
   returningDashboard,
   scheduleFailure,
   shortestChoices,
+  shownText,
   usualLabel,
 } from "./display-schedules";
 import { applyLanguage } from "./i18n";
@@ -425,6 +426,56 @@ describe("the next update", () => {
   });
 });
 
+describe("while a rule runs", () => {
+  const ALL = [dashboard("weather"), dashboard("laundry")];
+  const rule = { kind: "rule", ruleId: "r", dashboardId: "laundry" } as const;
+  const running = { ...rule, endsAt: "2026-12-25T10:10:00Z" };
+  const next = (values: Partial<ScheduledDisplay>) =>
+    nextUpdateText(displayWith({}, values), ALL, CLOCK);
+  const shown = (values: Partial<ScheduledDisplay>) =>
+    shownText(displayWith({}, values), ALL, CLOCK);
+  const EVERY =
+    "When something in the dashboard changes. Longest interval: 1 hour.";
+
+  it("the next update keeps its own text, and the rule comes after it", () => {
+    expect(next({ running })).toBe(
+      `${EVERY} A rule for “The laundry” runs until 10:10.`
+    );
+    const isOver = { ...rule, endsAt: "2026-12-25T10:00:00Z" };
+    expect(next({ running: isOver })).toBe(EVERY);
+    // An automation can ask for the same dashboard, after the end of the rule.
+    const sendAt = "2026-12-26T07:00:00Z";
+    const pending = { reason: "quiet_hours", dashboardId: "laundry", sendAt };
+    expect(next({ running, pending } as Partial<ScheduledDisplay>)).toBe(
+      "About Sat 07:00. “The laundry” is waiting for this display. The display has quiet hours now. A rule for “The laundry” runs until 10:10."
+    );
+  });
+
+  it("the display shows its dashboard, but in a pause what it had", () => {
+    expect(shown({})).toBe("The weather");
+    expect(shown({ running })).toBe("The laundry until 10:10");
+    expect(shown({ running: rule })).toBe("The laundry");
+    const pause = { until: null };
+    expect(shown({ running, pause, lastDashboardId: "weather" })).toBe(
+      "The weather"
+    );
+    expect(shown({ pause, lastDashboardId: "laundry" })).toBe("The laundry");
+    // Nobody knows after a restart, or after a send that failed.
+    expect(shown({ running, pause })).toBe("");
+    expect(shown({ pause })).toBe("");
+  });
+
+  it("a list shows the dashboard whose turn it is, unless a rule runs", () => {
+    const list = [{ dashboardId: "weather", minutes: null }];
+    const display = (values: Partial<ScheduledDisplay> = {}) =>
+      displayWith({ dashboardId: null, list }, values);
+    expect(shownText(display(), ALL, CLOCK)).toBe("The weather");
+    expect(shownText(display({ running }), ALL, CLOCK)).toBe(
+      "The laundry until 10:10"
+    );
+  });
+});
+
 describe("the dashboard that comes back", () => {
   it("is the usual one until it is on the display again", () => {
     expect(returningDashboard(displayWith(), "day")).toBe("The weather");
@@ -441,16 +492,15 @@ describe("the dashboard that comes back", () => {
     expect(returningDashboard(displayWith(null), "day")).toBeUndefined();
   });
 
-  it("is not told while a rule shows another one", () => {
-    const rule = { kind: "rule", ruleId: "r" } as const;
-    const isLaundry = { running: { ...rule, dashboardId: "laundry" } };
+  it("is not told while a rule runs", () => {
+    const running = {
+      kind: "rule",
+      ruleId: "r",
+      dashboardId: "laundry",
+    } as const;
     expect(
-      returningDashboard(displayWith({}, isLaundry), "day")
+      returningDashboard(displayWith({}, { running }), "day")
     ).toBeUndefined();
-    const isUsual = { running: { ...rule, dashboardId: "weather" } };
-    expect(returningDashboard(displayWith({}, isUsual), "day")).toBe(
-      "The weather"
-    );
   });
 
   it.each(["draft", "broken", "other_size", "deleted"] as const)(
