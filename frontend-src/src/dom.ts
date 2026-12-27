@@ -197,6 +197,17 @@ export const focusPanelOf = (host: HTMLElement): void => {
   focusOnce(shown ?? host);
 };
 
+/** Whether a drag brings files, and not a text or a link. */
+export const hasFiles = ({ dataTransfer }: DragEvent): boolean =>
+  dataTransfer?.types.includes("Files") ?? false;
+
+/** Nothing takes files here. Without this the browser would open them in place of the page. */
+export const refuseFiles = (event: DragEvent): void => {
+  if (event.defaultPrevented || !hasFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+};
+
 /** The topmost element at a point of the window, also inside of web components. */
 export const elementAt = (x: number, y: number): Element | undefined => {
   let element = document.elementFromPoint(x, y);

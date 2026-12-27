@@ -2589,11 +2589,11 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
   dashboard.
-- [ ] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
+- [x] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
   - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
     and in dashboards that already exist.
-  - [ ] **17.6b** Uploading, by button and by dropping.
+  - [x] **17.6b** Uploading, by button and by dropping.
 - [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.

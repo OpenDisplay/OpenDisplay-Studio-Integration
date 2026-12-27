@@ -543,6 +543,29 @@ whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
 
+A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a
+file on that field, on an Image element of the canvas or beside those on the display.
+
+- It goes to the folder `opendisplay_studio` of the first local media folder, with Home Assistant's
+  own upload, which only administrators can use. The name gets eight random characters, because Home
+  Assistant would replace a file of the same name.
+- Before anything is sent, Studio looks into the file: JPEG, PNG, WebP, GIF or BMP, up to 16 MB. The
+  browser also has to be able to open it, so a damaged file is not sent. Only the first of several
+  files is taken. One photo is uploaded at a time.
+- A dashboard that has 256 elements takes no new Image, but an Image in it can get another picture.
+- On an Image element only the picture changes. Beside them a new Image is made as if it came from
+  the Library, also in a container and in the order of a layout. It fills its frame and keeps its
+  proportions (`cover`). A locked element, or one whose picture is a template, says why it takes none.
+- The dashboard changes only when the photo is there, in one undo step. If the element was deleted,
+  locked, or got another picture or a template meanwhile, the photo is not used, and Studio says where
+  it is. A new Image keeps the place where the file was let go: it moves along with its container, and
+  is not made when the container, its layout or the neighbor there is gone. The same is true after an
+  undo or a redo, because a new step would take the redo away.
+- Leaving the Design tab or the dashboard, or importing another one into it, stops the upload.
+- Studio never deletes an uploaded photo, also not after an undo or when nothing uses it.
+- A Basic dashboard has no place for a photo and says so. A file that is dropped anywhere else in the
+  panel does nothing.
+
 See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [providers](../custom_components/opendisplay_studio/data_providers/),
 [refresh logic](../frontend-src/src/preview-refresh.ts),

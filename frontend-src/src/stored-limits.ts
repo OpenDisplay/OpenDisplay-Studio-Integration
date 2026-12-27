@@ -2,7 +2,7 @@ import { clamp } from "./math";
 import { pointsOf } from "./polygon-points";
 import { isBoxPrimitive } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
-import { isContainer, type Offset } from "./tree";
+import { allItems, isContainer, type Offset } from "./tree";
 import type {
   Dashboard,
   PrimitiveDefinition,
@@ -18,6 +18,9 @@ import type {
 
 /** The most elements in a dashboard, containers and what is in them included. */
 export const MAX_ITEMS = 256;
+/** How many more elements a dashboard can have. */
+export const roomLeft = ({ items }: Dashboard): number =>
+  MAX_ITEMS - allItems(items).length;
 /** How deep containers can be nested. */
 export const MAX_DEPTH = 8;
 /** The most characters in the name of a dashboard or an element. */

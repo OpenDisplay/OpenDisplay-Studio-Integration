@@ -20,8 +20,10 @@ import {
 } from "./commands";
 import { columnLines } from "./column-grid";
 import { isPictureOf } from "./dashboards";
+import { PHOTO_ENTRY, replaceablePicture, showsPicture } from "./photo-target";
 import {
   focusOnce,
+  hasFiles,
   isAdditiveClick,
   isMacPlatform,
   leaveTree,
@@ -1989,14 +1991,66 @@ export class OdsCanvas extends LitElement {
     emit(this, "item-select", { itemId: "" });
   }
 
-  private onStageDragOver(event: DragEvent): void {
-    if (this.acceptingDrop) {
-      event.preventDefault();
+  /** The element under a file whose picture it would replace. */
+  private pictureUnder(target: Element): StudioItem | undefined {
+    const box = target.closest<HTMLElement>("[data-item-id], [data-handles]");
+    const { itemId, handles = "" } = box?.dataset ?? {};
+    const item = locate(this.dashboard.items, itemId ?? handles)?.item;
+    return showsPicture(item) ? item : undefined;
+  }
+
+  /** What a file is over: an element with a picture, or the display. Nothing else takes it. */
+  private photoPlace(event: DragEvent): { item?: StudioItem } | undefined {
+    const { target, clientX, clientY } = event;
+    if (!(target instanceof Element) || target.closest("ods-zoom-bar")) {
+      return undefined;
     }
+    const item = this.pictureUnder(target);
+    const isOnDisplay = this.displayPointAt(clientX, clientY) !== undefined;
+    return item || isOnDisplay ? { item } : undefined;
+  }
+
+  /** A photo beside the elements with a picture goes where an Image of the library would. */
+  private onStageDragOver(event: DragEvent): void {
+    if (!hasFiles(event)) {
+      if (this.acceptingDrop) event.preventDefault();
+      return;
+    }
+    const place = this.photoPlace(event);
+    if (place) event.preventDefault();
+    if (!place || place.item) {
+      this.endFileDrag();
+      // One that takes no picture now has no outline, and says why when it is dropped.
+      if (replaceablePicture(place?.item) === undefined) return;
+      this.showDropPlace({ kind: "absolute", containerId: place?.item?.id });
+      return;
+    }
+    const { clientX, clientY } = event;
+    const value = PHOTO_ENTRY;
+    emit(this, "catalog-drag", { active: true, value, clientX, clientY });
+  }
+
+  private onStageDragLeave(event: DragEvent): void {
+    const { relatedTarget } = event;
+    if (relatedTarget instanceof Node && this.stage?.contains(relatedTarget)) {
+      return;
+    }
+    this.endFileDrag();
+  }
+
+  private endFileDrag(): void {
+    emit(this, "catalog-drag", { active: false });
   }
 
   private onStageDrop(event: DragEvent): void {
     event.preventDefault();
+    const place = hasFiles(event) ? this.photoPlace(event) : undefined;
+    this.endFileDrag();
+    if (!place) return;
+    const { clientX, clientY, dataTransfer } = event;
+    const itemId = place.item?.id;
+    const files = [...(dataTransfer?.files ?? [])];
+    emit(this, "photo-drop", { files, itemId, clientX, clientY });
   }
 
   private onZoomChange(event: OdsEvent<"zoom-change">): void {
@@ -2176,6 +2230,7 @@ export class OdsCanvas extends LitElement {
     return html`
       <div
         class="layout-handles"
+        data-handles=${item.id}
         style=${styleMap(percentBox(box, this.dashboard.display))}
         @contextmenu=${(event: MouseEvent) =>
           this.onItemContextMenu(event, item)}
@@ -3098,6 +3153,7 @@ export class OdsCanvas extends LitElement {
         @wheel=${this.onWheel}
         @pointerdown=${this.onStagePointerDown}
         @dragover=${this.onStageDragOver}
+        @dragleave=${this.onStageDragLeave}
         @drop=${this.onStageDrop}
       >
         <div class="canvas-viewport" style=${viewportStyle}>

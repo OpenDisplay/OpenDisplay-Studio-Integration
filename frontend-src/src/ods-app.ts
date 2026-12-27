@@ -164,6 +164,7 @@ import {
   isInside,
   isMacPlatform,
   isTypingTarget,
+  refuseFiles,
   usesEnter,
 } from "./dom";
 import {
@@ -224,11 +225,19 @@ import {
   moveToSlot,
   type DropPlace,
 } from "./drop-place";
-import type { InsertionSlot } from "./insertion-slot";
 import { dashboardFromStarter, isMadeFor, starterFailure } from "./starters";
 import { DashboardPictures } from "./dashboard-pictures";
 import { NOTICE_MS } from "./delivery-watch";
 import { isDialogOpen } from "./modal-dialog";
+import {
+  PHOTO_ENTRY,
+  photoRefusal,
+  PhotoSpot,
+  PICTURE_KEY,
+  replaceablePicture,
+  showsPicture,
+} from "./photo-target";
+import { PhotoUpload } from "./photo-upload";
 import { gesturesEnded } from "./pointer-gesture";
 import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
 import {
@@ -272,7 +281,7 @@ import {
 import { hasEntityQuestions } from "./entity-questions";
 import { settledChange, type DisplayReview } from "./display-review";
 import { hasGroupReport, hasSomethingToTell } from "./import-notes";
-import { MAX_ITEMS } from "./stored-limits";
+import { MAX_ITEMS, roomLeft } from "./stored-limits";
 import {
   afterConflict,
   asVersion,
@@ -377,6 +386,7 @@ import type { OdsLibrary } from "./ods-library";
 import "./ods-library";
 import type { OdsPanelSheet } from "./ods-panel-sheet";
 import "./ods-panel-sheet";
+import "./ods-photo-progress";
 import type { OdsSelectionBar } from "./ods-selection-bar";
 import "./ods-selection-bar";
 import type { SheetHeight } from "./sheet-heights";
@@ -517,7 +527,7 @@ interface GroupImport extends GroupSource {
 type PendingImport =
   StarterImport | NewImport | ReplacingImport | YamlReview | GroupImport;
 
-/** What must not have changed while the user waits for the group of a file. */
+/** What must not have changed while the user waits for the group of a file, or a photo. */
 interface GroupMoment {
   dashboard: Dashboard;
   openingRound: number;
@@ -951,6 +961,13 @@ export class OdsApp extends LitElement {
   private readonly deliveries = new DisplayDeliveries(() =>
     this.requestUpdate()
   );
+  private readonly photo = new PhotoUpload({
+    hass: () => this.hass,
+    warn: (text) => {
+      this.refusal = text;
+    },
+    changed: () => void this.onPhotoChange(),
+  });
   private readonly guide = new GuideSession({
     hass: () => this.hass,
     dashboards: () => this.dashboards,
@@ -985,6 +1002,8 @@ export class OdsApp extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    this.addEventListener("dragover", refuseFiles);
+    this.addEventListener("drop", refuseFiles);
     this.guardYamlDraft();
     // Home Assistant puts the same panel back after a while; it then listens again.
     this.requestUpdate();
@@ -1036,6 +1055,7 @@ export class OdsApp extends LitElement {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     this.pictures.leave();
+    this.photo.stop();
     this.deliveries.pause();
   }
 
@@ -1909,13 +1929,20 @@ export class OdsApp extends LitElement {
     const isFree = await this.isFreeToAsk(openingRound, typedBefore);
     // Nobody waits for a group in a dashboard that was left.
     if (!this.current || !this.isBeingEdited(dashboard.id)) return false;
-    const isSame =
-      moment.restoreRound === this.restoreRound &&
-      takesSameElements(dashboard.display, this.current.display);
-    if (isFree && isSame) return true;
+    if (isFree && this.isAsBefore(moment, this.current)) return true;
     const { groupFile, templates } = strings;
     this.refusal = spot ? templates.stopped : groupFile.stopped;
     return false;
+  }
+
+  /** Whether it is the same dashboard and display, and no undo would lose its redo. */
+  private isAsBefore(moment: GroupMoment, { id, display }: Dashboard): boolean {
+    return (
+      this.isBeingEdited(id) &&
+      moment.dashboard.id === id &&
+      moment.restoreRound === this.restoreRound &&
+      takesSameElements(moment.dashboard.display, display)
+    );
   }
 
   /** Whether the dashboard has no place for a group, and says why. */
@@ -1925,7 +1952,7 @@ export class OdsApp extends LitElement {
   ): boolean {
     if (!this.current) return true;
     const count = allItems([group]).length;
-    const room = MAX_ITEMS - allItems(this.current.items).length;
+    const room = roomLeft(this.current);
     if (count > room) {
       this.refusal = strings.conversion.tooMany(
         group.name,
@@ -2260,6 +2287,7 @@ export class OdsApp extends LitElement {
     this.pendingLayoutChoice = undefined;
     this.pendingSettings = undefined;
     this.pendingConversion = undefined;
+    this.photo.stop();
     this.templates.close();
     this.dropLayoutChange();
     this.pendingDeleteIds = [];
@@ -2852,9 +2880,9 @@ export class OdsApp extends LitElement {
   }
 
   private containerUnder({ x, y }: Offset): string | undefined {
-    const { current, preview } = this;
+    const { current } = this;
     if (!current) return undefined;
-    const frames = canvasFrames(current.items, preview?.itemBounds ?? {});
+    const frames = this.framesOf(current);
     const entered = this.enteredGroupId || undefined;
     return containerAt(current.items, x, y, [], entered, ({ id }) => frames[id])
       ?.id;
@@ -3044,7 +3072,8 @@ export class OdsApp extends LitElement {
     data: ClipboardData,
     target: PasteTarget,
     placement: PastePlacement,
-    bounds?: Record<string, ItemBounds>
+    bounds?: Record<string, ItemBounds>,
+    isSelected = true
   ): string[] {
     if (!this.current || this.isRefused(data.items, target.parentId)) return [];
     const waiting = this.askAboutPaste(this.current);
@@ -3058,7 +3087,7 @@ export class OdsApp extends LitElement {
     });
     waiting.dashboard = this.current;
     waiting.round = this.layoutRound;
-    if (created.length > 0) this.setSelection(created);
+    if (isSelected && created.length > 0) this.setSelection(created);
     return created;
   }
 
@@ -3823,6 +3852,102 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  // --- photos ------------------------------------------------------------------
+
+  private onPhotoPick(event: OdsEvent<"photo-pick">): void {
+    this.replacePicture(this.selectedItem, event.detail.files);
+  }
+
+  private onPhotoDrop(event: OdsEvent<"photo-drop">): void {
+    const { files, itemId, clientX, clientY } = event.detail;
+    if (this.isBasic) {
+      this.refusal = strings.photo.notInBasic;
+      return;
+    }
+    const point = this.canvas?.displayPointAt(clientX, clientY);
+    const item = findItem(this.current?.items ?? [], itemId ?? "");
+    if (item) this.replacePicture(item, files);
+    else if (point) this.addPhoto(point, files);
+  }
+
+  /** Uploads a photo for an element, which gets it only if it still has the picture of now. */
+  private replacePicture(item: StudioItem | undefined, files: File[]): void {
+    const { current, primitives } = this;
+    if (!current || !item || !showsPicture(item)) return;
+    const refusal = photoRefusal(item);
+    if (refusal) {
+      this.refusal = refusal;
+      return;
+    }
+    if (!this.canEditFields([PICTURE_KEY], item, [item.id])) return;
+    const before = replaceablePicture(item);
+    this.sendPhoto(files, (picture, { items }) => {
+      if (replaceablePicture(findItem(items, item.id)) !== before) return false;
+      this.mutate((next) =>
+        setPrimitiveField(next, item.id, PICTURE_KEY, picture, primitives)
+      );
+      return true;
+    });
+  }
+
+  /** Uploads a photo for a new element, which is made only when the photo is there. */
+  private addPhoto(point: Offset, files: File[]): void {
+    const { current, selection } = this;
+    if (!current) return;
+    if (roomLeft(current) < 1) {
+      this.refusal = strings.photo.noRoom(String(MAX_ITEMS));
+      return;
+    }
+    const dropped = this.landing(PHOTO_ENTRY, point, current);
+    if (!dropped) return;
+    const { target, x, y } = dropped;
+    const image = this.newItem(PHOTO_ENTRY, x, y, current);
+    if (!image) return;
+    if (!target.parentId && this.snapEnabled) pullToColumns(image, current);
+    const spot = new PhotoSpot(current, image, target, this.framesOf(current));
+    this.sendPhoto(files, (picture, now, isFree) => {
+      const bounds = this.framesOf(now);
+      const delta = spot.movedIn(now, bounds);
+      if (!delta) return false;
+      const data = { items: [spot.imageWith(picture)] };
+      // The user can be busy with something else by now, which stays selected.
+      const isSelected = isFree && selection === this.selection;
+      const [added] = this.insert(data, target, { delta }, bounds, isSelected);
+      if (!added) return false;
+      this.announcePlace(added);
+      void this.composePreview();
+      return true;
+    });
+  }
+
+  /** Uploads a photo and uses it, unless the dashboard went another way meanwhile. */
+  private sendPhoto(
+    files: File[],
+    use: (picture: string, now: Dashboard, isFree: boolean) => boolean
+  ): void {
+    if (!this.current) return;
+    const moment = this.groupMoment(this.current);
+    const { openingRound, typedBefore } = moment;
+    void this.photo.send(files, async (picture, isWanted) => {
+      const isFree = await this.isFreeToAsk(openingRound, typedBefore);
+      const now = this.current;
+      if (!isWanted() || !now || !this.isAsBefore(moment, now)) return false;
+      return use(picture, now, isFree);
+    });
+  }
+
+  private framesOf({ items }: Dashboard): Record<string, ItemBounds> {
+    return canvasFrames(items, this.preview?.itemBounds ?? {});
+  }
+
+  /** The progress goes when the photo is there, and with it a button that has the focus. */
+  private async onPhotoChange(): Promise<void> {
+    const hadFocus = isInside(this, focusedElement() ?? document.body);
+    this.requestUpdate();
+    await this.updateComplete;
+    if (hadFocus && focusedElement() === document.body) void this.focusPage();
+  }
+
   // --- adding elements -------------------------------------------------------
 
   /** An element of the library centred on a display point, if this version knows it. */
@@ -3878,8 +4003,7 @@ export class OdsApp extends LitElement {
     const added = this.createFromCatalog(value, x, y, dashboard);
     if (!added) return;
     if (!parentId && this.snapEnabled) pullToColumns(added, dashboard);
-    const { itemBounds: pictured = {} } = this.preview ?? {};
-    const bounds = canvasFrames(dashboard.items, pictured);
+    const bounds = this.framesOf(dashboard);
     this.mutate((next) =>
       insertOnDisplay(next, added, parentId, this.primitives, bounds)
     );
@@ -3901,19 +4025,13 @@ export class OdsApp extends LitElement {
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
-    const { parentId, afterId } = pasteTarget(this.current, this.selection);
-    const parent = findItem(this.current.items, parentId ?? "");
+    const target = pasteTarget(this.current, this.selection);
+    const parent = findItem(this.current.items, target.parentId ?? "");
     // A debug grid covers the display, so it does not belong in a container.
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
     if (parent && isAutomatic(parent) && !isDebugGrid) {
       const added = this.createFromCatalog(value, x, y, this.current);
-      if (added) {
-        this.addToLayout(
-          added,
-          parent.id,
-          afterId ? { id: afterId, edge: "after" } : undefined
-        );
-      }
+      if (added) this.addToLayout(added, target);
       return;
     }
     this.addAt(value, x, y);
@@ -3922,20 +4040,40 @@ export class OdsApp extends LitElement {
   /** Adds a new element to a container that arranges its elements, the last one by default. */
   private addToLayout(
     added: StudioItem,
-    containerId: string,
-    beside?: InsertionSlot["beside"]
+    { parentId = "", afterId, beforeId }: PasteTarget
   ): void {
-    if (this.isRefused([added], containerId, true)) return;
+    if (this.isRefused([added], parentId, true)) return;
     const arrival = newArrival(added, this.widgets);
     this.mutate((next) => {
-      const index =
-        beside && slotBeside(next.items, beside.id, beside.edge)?.index;
-      insertAt(next, [arrival], containerId, index, this.primitives);
+      const besideId = beforeId ?? afterId ?? "";
+      const edge = beforeId ? "before" : "after";
+      const index = slotBeside(next.items, besideId, edge)?.index;
+      insertAt(next, [arrival], parentId, index, this.primitives);
     });
     this.selectItem(added.id);
     this.announcePlace(added.id);
     void this.composePreview();
   }
+  /** Where an element of the library goes from a point of the display. A refusal is told. */
+  private landing(
+    value: string,
+    point: Offset,
+    dashboard: Dashboard
+  ): (TemplateSpot & Offset) | undefined {
+    const place = this.catalogPlace(
+      value,
+      this.catalogPoint(dashboard, point, this.snapEnabled)
+    );
+    if (!place) return undefined;
+    if (place.kind === "refused") {
+      this.refuse(place.refusal, true);
+      return undefined;
+    }
+    const isRounded = place.containerId ? this.snapEnabled : this.usesSnapSize;
+    const at = this.catalogPoint(dashboard, point, isRounded);
+    return { ...this.droppedSpot(dashboard, place, at), ...at };
+  }
+
   private dropFromCatalog(
     value: string,
     clientX: number,
@@ -3948,33 +4086,21 @@ export class OdsApp extends LitElement {
       this.addToRegion(value, this.regionAtPoint(point));
       return;
     }
-    const place = this.catalogPlace(
-      value,
-      this.catalogPoint(dashboard, point, this.snapEnabled)
-    );
-    if (!place) return;
-    if (place.kind === "refused") {
-      this.refuse(place.refusal, true);
-      return;
-    }
-    const { containerId } = place;
-    const isRounded = containerId ? this.snapEnabled : this.usesSnapSize;
-    const { x, y } = this.catalogPoint(dashboard, point, isRounded);
+    const dropped = this.landing(value, point, dashboard);
+    if (!dropped) return;
+    const { target, x, y } = dropped;
     const templateId = templateIdOf(value);
     if (templateId !== undefined) {
-      const spot = this.droppedSpot(dashboard, place, { x, y });
-      void this.insertTemplate(templateId, spot);
+      void this.insertTemplate(templateId, dropped);
       return;
     }
-    const container = findItem(dashboard.items, containerId ?? "");
-    if (!containerId || !container || !isAutomatic(container)) {
-      this.addAt(value, x, y, containerId);
+    const container = findItem(dashboard.items, target.parentId ?? "");
+    if (!container || !isAutomatic(container)) {
+      this.addAt(value, x, y, target.parentId);
       return;
     }
     const added = this.createFromCatalog(value, x, y, dashboard);
-    // Without a picture of the layout nobody knows a better place than the end.
-    const beside = place.kind === "layout" ? place.slot.beside : undefined;
-    if (added) this.addToLayout(added, containerId, beside);
+    if (added) this.addToLayout(added, target);
   }
 
   /** Whether elements directly on the display snap to pixels, and not to columns. */
@@ -4517,7 +4643,12 @@ export class OdsApp extends LitElement {
     this.closeYaml();
     this.dropSettings();
     this.pictures.leave();
-    if (view === "dashboards" || view === "settings") {
+    const isLeavingEditor = view === "dashboards" || view === "settings";
+    if (view !== "design" && this.photo.stop() && isLeavingEditor) {
+      // The lists have no hints as the canvas has.
+      this.showNotice(strings.photo.stopped);
+    }
+    if (isLeavingEditor) {
       this.dropLayoutChange();
       this.sent = undefined;
     }
@@ -4851,8 +4982,11 @@ export class OdsApp extends LitElement {
     this.pendingSettings = undefined;
   }
 
-  private canEditFields(keys: string[]): boolean {
-    const item = this.selectedItem;
+  private canEditFields(
+    keys: string[],
+    item = this.selectedItem,
+    ids = this.selection
+  ): boolean {
     if (!item) return false;
     const appearance =
       item.kind === "primitive"
@@ -4861,7 +4995,7 @@ export class OdsApp extends LitElement {
     return keys.every(
       (key) =>
         key === VISIBLE_KEY ||
-        this.policy.allows(fieldEdit(key), this.selection) ||
+        this.policy.allows(fieldEdit(key), ids) ||
         appearance.some((field) => field.key === key)
     );
   }
@@ -5761,6 +5895,8 @@ export class OdsApp extends LitElement {
         @items-transform=${this.onItemsTransform}
         @item-transform-end=${this.onItemTransformEnd}
         @item-drop=${this.onItemDrop}
+        @catalog-drag=${this.onCatalogDrag}
+        @photo-drop=${this.onPhotoDrop}
         @layout-resize=${this.onLayoutResize}
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
@@ -5817,6 +5953,7 @@ export class OdsApp extends LitElement {
         @primitive-change=${this.onPrimitiveChange}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @primitive-fields-reset=${this.onPrimitiveFieldsReset}
+        @photo-pick=${this.onPhotoPick}
         @align-in-parent=${this.onAlignInParent}
         @full-side-change=${this.onFullSideChange}
         @container-background-change=${this.onContainerBackgroundChange}
@@ -6230,6 +6367,12 @@ export class OdsApp extends LitElement {
           .message=${this.deliveries.message(this.hass)}
           @delivery-status-close=${this.closeDeliveryStatus}
         ></ods-delivery-status>
+        <ods-photo-progress
+          .name=${this.photo.name}
+          .news=${this.photo.news}
+          @photo-cancel=${this.photo.stop}
+          @photo-news-close=${this.photo.closeNews}
+        ></ods-photo-progress>
         ${this.renderDeliveryLines()} ${this.renderUpdateOffer()}
         ${this.guideNews.map((news) => this.renderGuideHint(news))}
         ${this.renderRefusal()} ${this.renderLayoutNote()}

@@ -382,6 +382,31 @@ the next save says that the rule was changed meanwhile. That was your own save. 
 Accepted: Nothing is lost, and Studio cannot tell who stored it.
 Since: 15.2d2
 
+## The bar of an uploaded photo shows no percentage
+While a photo is uploaded, the bar only moves. Home Assistant's own way to send a file tells no
+progress. The upload can be cancelled at any time.
+Since: 17.6b
+
+## An uploaded photo stays when it is not used
+After an undo, when the element was deleted meanwhile, or when the upload was cancelled at the very
+last moment, the photo stays in the media of Home Assistant, in the folder `opendisplay_studio`.
+Studio never deletes one. It can be deleted in the media browser of Home Assistant.
+Since: 17.6b
+
+## An uploaded photo keeps the place where it was taken
+Studio sends the file as it is, with all that the camera noted in it, as Home Assistant's own upload
+does. Only people who can log in to Home Assistant can open the file.
+Since: 17.6b
+
+## HEIC and AVIF photos cannot be uploaded
+Studio says so before it sends anything. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first.
+Since: 17.6b
+
+## Going to the YAML or ODL tab stops an upload
+A photo that is still on its way is not used then, and Studio says that the upload was stopped.
+Upload it again in the Design tab.
+Since: 17.6b
 ## The title of a time in the picker of a rule can be another time
 Beside a time that starts a rule, Home Assistant writes a title such as "When the time is equal to
 1:00 AM". If the browser is in another time zone than Home Assistant, that title is converted and

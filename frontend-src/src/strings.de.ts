@@ -2237,6 +2237,63 @@ export const german: StringsOverride = {
     empty: "Kein Bild",
   },
 
+  photo: {
+    upload: "Foto hochladen",
+    uploading: "Das Foto wird hochgeladen",
+    uploadingFile: (name) => `Wird hochgeladen: „${name}“`,
+    saved: (place) =>
+      `Foto gespeichert. In Home Assistant findest du es unter Medien → ${place}.`,
+    savedOnly: (name, place) =>
+      `„${name}“ wird nicht verwendet, weil das Dashboard inzwischen geändert wurde. Es ` +
+      `ist unter Medien → ${place} gespeichert, du kannst es also noch mit „Aus Medien ` +
+      "wählen“ nehmen.",
+    onlyFirst: "Von mehreren Dateien wird nur die erste hochgeladen.",
+    stopped:
+      "Das Hochladen wurde abgebrochen. Das Dashboard bleibt, wie es ist.",
+    busy: (name) =>
+      `„${name}“ ist noch unterwegs. Warte, bis es da ist, oder brich es ab.`,
+    locked: (name) =>
+      `„${name}“ ist gesperrt. Entsperre es, um ihm ein anderes Bild zu geben.`,
+    template: (name) =>
+      `Eine Vorlage wählt das Bild von „${name}“. Entferne die Vorlage in den ` +
+      "Eigenschaften, um ihm ein Foto zu geben.",
+    notInBasic:
+      "Ein einfaches Dashboard zeigt nur Inklets. Für ein Foto brauchst du ein erweitertes: „Als ‚Erweitert‘ kopieren“ in der Liste der Dashboards macht eines aus diesem.",
+    problems: {
+      tooLarge: (name) =>
+        `„${name}“ ist zu groß. Ein Foto darf höchstens 16 MB haben. Verkleinere es und ` +
+        "versuche es noch einmal.",
+      heic: (name) =>
+        `Studio kann die Art von Foto nicht lesen, die „${name}“ hat (HEIC). Speichere ` +
+        "es als JPEG und versuche es noch einmal.",
+      notAPhoto: (name) =>
+        `„${name}“ ist kein Foto, das Studio zeigen kann. Nimm eine Datei in JPEG, PNG, ` +
+        "WebP, GIF oder BMP.",
+      damaged: (name) =>
+        `„${name}“ lässt sich nicht öffnen. Vielleicht ist die Datei beschädigt oder ` +
+        "unvollständig. Versuche es mit einer anderen.",
+      unreadable: (name) =>
+        `„${name}“ lässt sich nicht lesen. Ein Ordner kann nicht hochgeladen werden, nur ein Foto.`,
+    },
+    noMediaFolder:
+      "Home Assistant findet einen Medienordner nicht, deshalb kann das Foto nicht gespeichert werden. Prüfe, ob es jeden Ordner gibt, der in der Datei configuration.yaml unter „media_dirs“ steht. Ohne diesen Eintrag ist es bei Home Assistant OS der Ordner /media.",
+    notAllowed:
+      "Home Assistant hat das Foto nicht angenommen. Melde dich neu an, oder frage einen Administrator: Nur Administratoren dürfen hochladen.",
+    noRoom: (limit) =>
+      `Das Dashboard hat schon ${limit} Elemente, mehr sind nicht möglich. Lösche eines, ` +
+      "oder lass das Foto auf einem Bild los.",
+    tooLargeForServer:
+      "Das Foto ist zu groß für den Weg zu Home Assistant, etwa für einen Proxy. Verkleinere es, oder lade es zu Hause hoch.",
+    notStored:
+      "Home Assistant konnte das Foto nicht speichern. Vielleicht ist der Speicher voll, oder der Medienordner ist schreibgeschützt. Mehr steht im Protokoll von Home Assistant.",
+    refused: (status) =>
+      `Home Assistant hat das Foto nicht angenommen (Fehler ${status}). Mehr steht in ` +
+      "seinem Protokoll.",
+    offline: (name) =>
+      `„${name}“ konnte nicht hochgeladen werden. Prüfe die Verbindung zu Home Assistant ` +
+      "und versuche es noch einmal.",
+  },
+
   colors: {
     clear: "Farbe entfernen",
     none: "Keine",
