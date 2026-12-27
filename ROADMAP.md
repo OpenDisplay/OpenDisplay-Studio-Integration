@@ -2606,6 +2606,9 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.6b** Uploading, by button and by dropping.
 - [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
+  - [x] **17.7a** The chosen part is stored and drawn, and the backend gives the dialog a small
+    picture. Without a choice every picture stays as it is.
+  - [ ] **17.7b** The dialog in which the user chooses the part.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
 - [ ] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
@@ -2743,15 +2746,16 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
 - [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.
-- [ ] **19.6 Simple rules.** Without a template: a color or the visibility depends on the state of
+- [x] **19.6 Simple rules.** Without a template: a color or the visibility depends on the state of
   an entity, such as red above 25, or shown only when the door is open. The backend evaluates a rule
   the same way as a template, and the Code view shows its result.
   - [x] **19.6a** Store, evaluate, export and import it, in `bindings`. A color has up to four
     rules and takes the first that fits. An element can be shown only in some states. Without a
     state nothing fits: the color stays the normal one, and the element is hidden. The properties
     say that a field depends on an entity, and can remove it.
-  - [ ] **19.6b** Choose the entity and the rules in the properties, for each color and for the
-    visibility.
+  - [x] **19.6b** Choose the entity and the rules in the properties, for each color and for the
+    visibility (`ods-rules-field.ts`). Nothing is stored before a rule has a value. The editor sorts
+    neighboring limits when one of them changes. Basic can only show and remove a condition.
 - [ ] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor. A
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
   Quarter turns come first. The renderer turns each element around its own center today, so other

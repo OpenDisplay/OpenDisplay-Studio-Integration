@@ -456,6 +456,8 @@ export class OdsValueField extends LitElement {
   }
 
   private onTriggerKey(event: KeyboardEvent): void {
+    // The button to clear it is inside, and has keys of its own.
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       this.openColorPicker(event);

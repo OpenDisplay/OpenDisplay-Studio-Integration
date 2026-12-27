@@ -59,7 +59,8 @@ export const isEntityBinding = (value: unknown): value is EntityBinding => {
   );
 };
 
-const choice = (
+/** A field for one of a few words. */
+export const choice = (
   key: string,
   label: string,
   options: string[],

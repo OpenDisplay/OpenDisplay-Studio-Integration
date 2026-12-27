@@ -93,7 +93,7 @@ async def test_a_whole_angle_from_a_template_stays_an_integer(
     assert repr(compiled.elements[0]["end_angle"]) == "90"
 
 
-def test_only_angles_are_not_rounded_after_a_template() -> None:
+def test_only_angles_and_shares_are_not_rounded_after_a_template() -> None:
     decimal = [
         (definition["type"], field["key"])
         for definition in DEFAULT_PRIMITIVES.definitions
@@ -101,7 +101,12 @@ def test_only_angles_are_not_rounded_after_a_template() -> None:
         if field.get("decimal")
     ]
 
-    assert decimal == [("arc", "start_angle"), ("arc", "end_angle")]
+    assert decimal == [
+        ("arc", "start_angle"),
+        ("arc", "end_angle"),
+        ("dlimg", "focus_x"),
+        ("dlimg", "focus_y"),
+    ]
 
 
 async def test_an_expression_inside_a_container_is_relative_to_it(

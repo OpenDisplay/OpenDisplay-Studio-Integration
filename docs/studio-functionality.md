@@ -537,8 +537,13 @@ bindings:
   list, as with `[21.5]` or `21,5`. Only `None` is no text.
 
 A color of a primitive and the visibility of any element can depend on an entity in the same map.
-The properties cannot make this yet. They say which entity it is, also for an Inklet in Basic, and
-**Remove rules** takes the field back to its normal color or to always shown. Until then it is written in the YAML tab:
+**Change with an entity** below a color and **Show only when …** below the visibility pick the entity
+and the rules. An entity that the text of the element shows is filled in already. Nothing is stored
+before a rule has a value, and then each change is one undo step. While a change has no value yet,
+the rule from before applies. The normal color stays above the
+rules. **Remove rules** takes the field back to it, or to always shown. An Inklet in Basic only says
+that it depends on an entity, and has **Remove rules**. A field with a template offers no rules until
+the template is off. The YAML tab shows both like this:
 
 ```yaml
 bindings:
@@ -565,6 +570,14 @@ bindings:
   A limit is at most 10¹⁵, with or without a minus.
 - `equal` and `not_equal` compare the state exactly as Home Assistant stores it, such as `on` and not
   "Open". The word has at most 255 characters and can be empty.
+- The properties name the comparisons "is above", "is below", "is" and "is not". They leave
+  out limits if the state is a word now or the entity has only words to choose from, and offer the
+  states by the names of Home Assistant. A rule that exists stays if another entity is picked. An
+  emptied state stands for an empty one.
+- A changed limit is sorted among its neighbors with the same comparison: "is above" from the highest
+  down, "is below" from the lowest up. It passes a rule with another comparison only if it could
+  never count otherwise: "is above 30" goes before "is above 25". A state can fit both, so no other
+  rule is moved. Rules from the YAML tab keep their order until a limit is changed.
 - If no rule fits, the color is the normal one, which is stored beside the rules and can be changed
   without losing them. A fill that can be empty can also be made empty by a rule (`color: null`).
 - Nothing fits an entity that is missing, `unavailable` or `unknown`, also not `not_equal`: a color
@@ -585,6 +598,11 @@ have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. A photo sta
 whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
+
+A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
+with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
+without a value the middle stays. The photo counts as it stands after the EXIF mark and **Rotate**.
+The choice holds at any size of the frame. The properties have no control for it yet (R 17.7b).
 
 A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a
 file on that field, on an Image element of the canvas or beside those on the display.

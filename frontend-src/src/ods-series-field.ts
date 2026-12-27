@@ -13,7 +13,7 @@ import {
   type Series,
 } from "./series";
 import { strings } from "./strings";
-import { baseStyles, fieldStyles } from "./studio-styles";
+import { baseStyles, fieldListStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
 
 interface FormEvent {
@@ -29,6 +29,7 @@ export class OdsSeriesField extends LitElement {
   static styles = [
     baseStyles,
     fieldStyles,
+    fieldListStyles,
     css`
       :host {
         display: block;
@@ -52,35 +53,9 @@ export class OdsSeriesField extends LitElement {
       .series-header ha-entity-picker {
         min-width: 0;
       }
-      .series button,
-      .add {
-        display: grid;
-        place-items: center;
-        height: 28px;
-        padding: 0;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--studio-muted);
-      }
-      .series button:hover:not(:disabled),
-      .add:hover:not(:disabled) {
-        background: var(--studio-accent-soft);
-        color: var(--studio-text);
-      }
-      button:disabled {
-        opacity: 0.4;
-      }
       .series details > summary {
         cursor: pointer;
         color: var(--studio-muted);
-        font-size: 11px;
-      }
-      .add {
-        grid-auto-flow: column;
-        gap: 4px;
-        width: 100%;
-        border: 1px dashed var(--studio-border);
         font-size: 11px;
       }
     `,
@@ -150,6 +125,7 @@ export class OdsSeriesField extends LitElement {
           ></ha-entity-picker>
           <button
             type="button"
+            class="remove"
             title=${label}
             aria-label=${label}
             .disabled=${this.disabled || !canRemoveSeries(this.field, this.list)}

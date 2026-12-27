@@ -54,13 +54,14 @@ describe("the shipped definitions", () => {
 
 describe("createPrimitive", () => {
   it.each(definitions.map((definition) => definition.type))(
-    "creates a %s with every field of its definition",
+    "creates a %s with every field of ODL, and none that only Studio knows",
     (type) => {
       const primitive = createPrimitive(definitionOf(type), context);
       expect(primitive?.type).toBe(type);
-      for (const field of definitionOf(type).fields) {
-        expect(primitive, `${type}.${field.key}`).toHaveProperty(field.key);
-      }
+      const known = definitionOf(type).fields.filter(({ studio }) => !studio);
+      expect(Object.keys(primitive ?? {}).sort()).toEqual(
+        ["type", ...known.map(({ key }) => key)].sort()
+      );
     }
   );
 

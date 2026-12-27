@@ -294,6 +294,12 @@ export const fieldStyles = css`
     color: var(--studio-muted);
     font-size: 10px;
   }
+  .box .unit {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .box input,
   .box select {
     flex: 1;
@@ -358,6 +364,43 @@ export const fieldStyles = css`
   }
 `;
 
+/** Lists of a field, such as ranges and rules: rows, what removes one, and what adds one. */
+export const fieldListStyles = css`
+  .field-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 6px;
+  }
+  .remove,
+  .add {
+    display: grid;
+    place-items: center;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--studio-muted);
+  }
+  .remove:hover:not(:disabled),
+  .add:hover:not(:disabled) {
+    background: var(--studio-accent-soft);
+    color: var(--studio-text);
+  }
+  .add {
+    grid-auto-flow: column;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    border: 1px dashed var(--studio-border);
+    font-size: 11px;
+  }
+  button:disabled {
+    opacity: 0.4;
+  }
+`;
+
 /** The layout of the settings in a section of the properties: fields, help and more fields. */
 export const settingsStyles = css`
   .disclosure {
@@ -409,6 +452,7 @@ export const settingsStyles = css`
     font-size: 11px;
   }
   .field-help {
+    overflow-wrap: anywhere;
     color: var(--studio-muted);
     font-size: 10px;
     line-height: 1.45;

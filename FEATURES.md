@@ -60,7 +60,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | "Show an entity" in the properties of a Text element: pick the entity, its decimals, its unit and the text before and after it (R 19.3) | Keep |
 | Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the ODL tab. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
-| Cropping a photo | A photo cropped to fill its frame gives no choice of which part stays | The user chooses which part of the photo stays (R 17.7) |
+| Cropping a photo | A photo that fills its frame keeps its middle. Another part can be stored and is drawn, but only in the YAML of a dashboard (R 17.7a) | The user chooses which part of the photo stays (R 17.7) |
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
 | Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |
@@ -69,7 +69,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | A plain text box | Entities are suggested while typing (R 19.4) |
 | Result of a template | Only the drawn picture, or a warning | The result is shown next to the field while editing (R 19.5) |
-| Rules instead of templates | Only alert colors in some Inklets, and colors for up to four states in Sensor card. Rules for a color of a primitive and for the visibility of any element work, but can only be written in the YAML of a dashboard (R 19.6a). All else needs a template | Chosen in the properties: simple rules, such as "red above 25" or "show only when the door is open" (R 19.6) |
+| Rules instead of templates | In the properties, up to four simple rules for each color of a primitive, such as "red above 25", and a condition for the visibility of any element of an Advanced dashboard, such as "only when the door is open". In Basic a condition can only be seen and removed. Inklets have alert colors, and Sensor card colors for up to four states. All else needs a template | Keep |
 | Data for Inklets | Entity state, entity history, devices and their entities, calendars, to-do lists, weather and the energy of the home | Keep |
 | Attributes | Sensor card, Sensor list, Gauge and Thermometer can show an attribute instead of the main value of an entity, such as the target temperature of a thermostat. A number has the usual unit, where Studio knows it. Web addresses and secrets, such as the token of a camera, are not shown (R 18.2) | Keep |
 | Long-term charts | History chart also shows 4 weeks, 3 months, 12 months or 5 years from Home Assistant's long-term statistics, for sensors with a state class. Sensor chart and plots use recorded history, which Home Assistant deletes after 10 days by default | Keep |

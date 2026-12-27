@@ -7,7 +7,6 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { keyed } from "lit/directives/keyed.js";
 import {
   entityValue,
   entityValueFields,
@@ -15,10 +14,11 @@ import {
   type EntityValueField,
 } from "./entity-value";
 import { emit, type OdsEvent } from "./events";
-import { openEntityPicker, type EntityPicker } from "./home-assistant-elements";
+import type { OdsEntityChoice } from "./ods-entity-choice";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type { EntityBinding, HomeAssistant, PrimitiveField } from "./types";
+import "./ods-entity-choice";
 import "./ods-expression-field";
 import "./ods-value-field";
 
@@ -37,10 +37,6 @@ export class OdsEntityField extends LitElement {
     settingsStyles,
     css`
       :host {
-        display: block;
-        min-width: 0;
-      }
-      ha-entity-picker {
         display: block;
         min-width: 0;
       }
@@ -70,7 +66,7 @@ export class OdsEntityField extends LitElement {
   /** The picker is shown and no entity is picked yet, so nothing is stored either. */
   @state() private isChoosing = false;
   private focusesText = false;
-  @query("ha-entity-picker") private picker?: EntityPicker;
+  @query("ods-entity-choice") private choice?: OdsEntityChoice;
 
   protected willUpdate(changed: PropertyValues<this>): void {
     const isOther = (["itemId", "expression", "binding"] as const).some((key) =>
@@ -99,11 +95,7 @@ export class OdsEntityField extends LitElement {
   private async chooseEntity(): Promise<void> {
     this.isChoosing = true;
     await this.updateComplete;
-    const { picker } = this;
-    if (!picker) return;
-    const isWanted = (): boolean =>
-      this.isChoosing && picker === this.picker && picker.isConnected;
-    await openEntityPicker(picker, isWanted);
+    await this.choice?.open();
   }
 
   private writeText(): void {
@@ -116,12 +108,9 @@ export class OdsEntityField extends LitElement {
     }
   }
 
-  private onEntityPicked(event: CustomEvent<{ value?: string }>): void {
+  private onEntityPicked(event: OdsEvent<"entity-pick">): void {
     event.stopPropagation();
-    // It reports only when its list has closed, and may belong to another element by then.
-    if (event.currentTarget !== this.picker) return;
-    const entity = event.detail.value;
-    if (entity) this.change(entityValue(entity, this.binding));
+    this.change(entityValue(event.detail.entity, this.binding));
   }
 
   private onSettingChange(event: OdsEvent<"primitive-field-change">): void {
@@ -141,25 +130,15 @@ export class OdsEntityField extends LitElement {
     this.isChoosing = false;
   }
 
-  /** What is typed to find an entity is no text of the field. */
-  private onSearch(event: Event): void {
-    event.stopPropagation();
-  }
-
-  private renderPicker(): TemplateResult {
-    const picker = html`
-      <ha-entity-picker
-        .hass=${this.hass}
-        .value=${this.binding?.entity ?? ""}
-        .label=${strings.entityValue.entity}
-        .hideClearIcon=${true}
-        .disabled=${this.disabled}
-        @input=${this.onSearch}
-        @value-changed=${this.onEntityPicked}
-      ></ha-entity-picker>
-    `;
+  private renderChoice(): TemplateResult {
     return html`
-      ${keyed(this.itemId, picker)}
+      <ods-entity-choice
+        .hass=${this.hass}
+        .itemId=${this.itemId}
+        .value=${this.binding?.entity ?? ""}
+        .disabled=${this.disabled}
+        @entity-pick=${this.onEntityPicked}
+      ></ods-entity-choice>
     `;
   }
 
@@ -197,7 +176,7 @@ export class OdsEntityField extends LitElement {
       >
         ${
           this.showsEntity
-            ? this.renderPicker()
+            ? this.renderChoice()
             : html`
                 <slot></slot>
               `

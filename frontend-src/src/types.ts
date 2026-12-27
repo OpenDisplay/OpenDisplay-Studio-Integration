@@ -243,6 +243,12 @@ export interface DlimgPrimitive extends Turnable {
   xsize: number;
   ysize: number;
   resize_method: "stretch" | "cover" | "contain" | "crop";
+  /**
+   * Which part stays when `cover` or `crop` cuts the picture: how much of what is cut off goes on
+   * the left and at the top, in percent with one decimal. Missing is the middle.
+   */
+  focus_x?: number;
+  focus_y?: number;
   rotate: number;
 }
 export interface ProgressBarPrimitive extends CornerBox, Turnable {
@@ -677,6 +683,8 @@ export interface PrimitiveField {
   placeholder?: string;
   /** The field can show the value of an entity. */
   entityValue?: boolean;
+  /** Only Studio knows it, not ODL: missing until the user chooses, and not in the ODL tab. */
+  studio?: boolean;
   /** The kinds of entity a field is for. */
   domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */
@@ -692,7 +700,7 @@ export interface PrimitiveField {
   aliases?: Record<string, string>;
   maxLength?: number;
   maxBytes?: number;
-  /** False for fields the backend fixes and the panel never shows. */
+  /** False for fields the backend fixes and those that are not set as a plain value. */
   visible?: boolean;
 }
 
