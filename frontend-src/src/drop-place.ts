@@ -6,8 +6,12 @@ import {
 } from "./automatic-children";
 import { canvasFrames } from "./canvas-frames";
 import { itemBounds } from "./geometry";
-import { insertionSlot, type InsertionSlot } from "./insertion-slot";
-import { seenPlaces } from "./seen-places";
+import {
+  insertionSlot,
+  seenMarker,
+  type InsertionSlot,
+} from "./insertion-slot";
+import { seenPlaces, turnAround, type PicturedTurns } from "./seen-places";
 import {
   ancestors,
   containerAt,
@@ -17,6 +21,7 @@ import {
   type MeasuredBounds,
   type Offset,
 } from "./tree";
+import { storedStep, turnBack, turnPoint } from "./turned-space";
 import type {
   ContainerItem,
   Dashboard,
@@ -105,10 +110,17 @@ const placeInLayout = (
   const parent = locate(dashboard.items, item.id)?.parent;
   const isFromLayout = parent ? isAutomatic(parent) : false;
   const size = expectedSize(item, isFromLayout, frames[item.id]);
-  const slot = insertionSlot(container, { item, size }, frames, point);
-  return slot
-    ? { kind: "layout", containerId: container.id, slot }
-    : { kind: "nothing", containerId: container.id };
+  // Only what is in a turned container already can be let go in it.
+  const around = turnAround(dashboard.items, item.id, preview);
+  const upright = around ? turnPoint(turnBack(around), point) : point;
+  const slot = insertionSlot(container, { item, size }, frames, upright);
+  if (!slot) return { kind: "nothing", containerId: container.id };
+  const marker = around ? seenMarker(around, slot.marker) : slot.marker;
+  return {
+    kind: "layout",
+    containerId: container.id,
+    slot: { ...slot, marker },
+  };
 };
 
 /** What letting go of an element at a point of the display does; a new one is in no container. */
@@ -160,16 +172,19 @@ export const moveToSlot = (
     : { itemId, targetId: containerId, edge: "inside" };
 
 /**
- * The move that takes an element to an absolute container, or to the top level, `by` pixels
+ * The move that takes an element to an absolute container, or to the top level, some pixels
  * from where it was. It lies on top of the others there. One that leaves a container for one
- * around it lies directly on top of the container that it leaves.
+ * around it lies directly on top of the container that it leaves. `onDisplay` is that move as it
+ * is seen.
  */
 export const moveOutOfLayout = (
   items: StudioItem[],
   itemId: string,
   containerId: string | undefined,
-  by: Offset
+  onDisplay: Offset,
+  picture?: PicturedTurns
 ): TreeMove => {
+  const by = storedStep(turnAround(items, itemId, picture), onDisplay);
   const around = ancestors(items, itemId);
   const left = around.find(
     ({ id }) => locate(items, id)?.parent?.id === containerId

@@ -6,8 +6,9 @@ import {
   translateItem,
   workingArea,
 } from "./geometry";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import { ownSeenBox, turnAround, type PicturedTurns } from "./seen-places";
 import { absoluteBox, locate } from "./tree";
+import { seenFrom, storedStep, type Turn } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -44,6 +45,7 @@ export interface ArrangeOptions {
   movable: (item: StudioItem) => boolean;
 }
 
+/** A move of an item in the coordinates that it stores. */
 export interface Move {
   id: string;
   dx: number;
@@ -57,6 +59,8 @@ interface Participant {
   id: string;
   box: ItemBounds;
   area: ItemBounds;
+  /** The turns of the containers around it. */
+  around?: Turn;
 }
 
 /** How many items an operation needs before it can change anything. */
@@ -93,11 +97,15 @@ const sizeOf = (box: ItemBounds, axis: Axis): number =>
 const endOf = (box: ItemBounds, axis: Axis): number =>
   startOf(box, axis) + sizeOf(box, axis);
 
-const moveAlong = (id: string, axis: Axis, delta: number): Move => ({
-  id,
-  dx: axis === "x" ? delta : 0,
-  dy: axis === "y" ? delta : 0,
-});
+/** A step along an axis of the display. */
+const moveAlong = (
+  { id, around }: Participant,
+  axis: Axis,
+  delta: number
+): Move => {
+  const { x, y } = storedStep(around, { x: 0, y: 0, [axis]: delta });
+  return { id, dx: x, dy: y };
+};
 
 /** The box an item lives in, on the display: its container, or the working area. */
 const areaOf = (
@@ -131,12 +139,14 @@ export const participants = (
     if (isFull(found.item, axis)) return [];
     if (hasChosenAncestor(dashboard, id, chosen)) return [];
     const upright = itemBounds(found.item, options.measure(found.item));
+    const around = turnAround(dashboard.items, id, options.picture);
     const local = ownSeenBox(found.item, upright, options.picture);
     return [
       {
         id,
-        box: absoluteBox(local, found.offset),
-        area: areaOf(dashboard, found),
+        box: seenFrom(around, absoluteBox(local, found.offset)),
+        area: seenFrom(around, areaOf(dashboard, found)),
+        around,
       },
     ];
   });
@@ -176,7 +186,7 @@ export const planAlign = (
       const free = sizeOf(area, axis) - sizeOf(item.box, axis);
       const wanted = startOf(area, axis) + free * fraction;
       return moveAlong(
-        item.id,
+        item,
         axis,
         Math.round(wanted - startOf(item.box, axis))
       );
@@ -226,7 +236,7 @@ export const planDistribute = (
   const moves = ordered.map((item, index) => {
     const wanted = Math.round(startOf(span, axis) + covered + gap * index);
     covered += sizeOf(item.box, axis);
-    return moveAlong(item.id, axis, wanted - startOf(item.box, axis));
+    return moveAlong(item, axis, wanted - startOf(item.box, axis));
   });
   return nonZero(moves);
 };

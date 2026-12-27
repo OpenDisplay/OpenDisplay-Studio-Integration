@@ -308,6 +308,68 @@ test("a turned Inklet in a turned container is selected where it is seen", async
   await expect(properties.getByLabel("Width")).toHaveValue("182");
 });
 
+test("a Text in an entered group that is turned follows the pointer", async ({
+  page,
+}) => {
+  const line: StudioItem = {
+    ...text("line", "Line"),
+    primitive: { type: "line", x_start: 20, y_start: 80, x_end: 90, y_end: 90 },
+  };
+  const group = {
+    ...container(
+      "group",
+      "Group",
+      60,
+      undefined,
+      [text("title", "Title"), line],
+      {
+        x: 100,
+        width: 200,
+        grouped: true,
+      }
+    ),
+    height: 100,
+    rotation: 90,
+  };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Turned", [group], { snapSize: 1 })]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Turned");
+  // The top left corner of the group is seen at the top right.
+  const title = outline(page, "title");
+  const [x, y, width, height] = await placeOf(title);
+  const center = [x + width / 2, y + height / 2] as const;
+  await pointAt(page, ...center);
+  await title.dblclick();
+  await title.click();
+  await expect(title).toHaveClass(/selected/);
+
+  // Ctrl keeps the middle of the group from pulling it.
+  await page.mouse.down();
+  await page.keyboard.down("Control");
+  await pointAt(page, center[0] - 23, center[1] + 41);
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+
+  await expect
+    .poll(() => placeOf(title))
+    .toEqual([x - 23, y + 41, width, height]);
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => placeOf(title))
+    .toEqual([x - 22, y + 41, width, height]);
+  await expect(selection(page).locator("[data-resize-handle]")).toHaveCount(8);
+
+  // The points of a line stay off.
+  await row(page, "line").click();
+  await expect(outline(page, "line")).toHaveClass(/selected/);
+  await expect(page.locator("[data-point-handle]")).toHaveCount(0);
+});
+
 test("a turned container does not take a new element yet, and says so", async ({
   page,
 }) => {

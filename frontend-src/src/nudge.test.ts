@@ -78,6 +78,24 @@ describe("Shift and an arrow with columns", () => {
     expect(pressed(dashboard, ["wide", "free"], "right")).toEqual([0, 140]);
   });
 
+  it("moves what is in a selected container only with it", () => {
+    const placesOf = (box: StudioItem): number[] => {
+      const dashboard = dashboardWith([structuredClone(box)]);
+      const ids = ["child", "box"];
+      const area = workingArea(dashboard);
+      nudgeItems(dashboard, ids, 3, 0, area, anyone, definitions);
+      return ids.map((id) => {
+        const item = findItem(dashboard.items, id);
+        return item ? itemBounds(item).x : NaN;
+      });
+    };
+    const box = containerItem("box", [rectangle("child", 20)]);
+
+    expect(placesOf(box)).toEqual([20, 103]);
+    // A locked one stays where it is, and takes nothing with it.
+    expect(placesOf({ ...box, locked: true })).toEqual([23, 100]);
+  });
+
   it("stops at the last column and at the first one", () => {
     const right = boardWith([rectangle("a", 660)]);
     const places = [1, 2, 3, 4].map(() => pressed(right, ["a"], "right")[0]);

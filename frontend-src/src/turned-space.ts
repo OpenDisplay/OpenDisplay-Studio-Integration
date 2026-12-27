@@ -82,7 +82,7 @@ export const turnAbout = (point: Position, degrees: number): Turn => {
 };
 
 /** First `inner` and then `outer`, as one turn. */
-const after = (outer: Turn, inner: Turn): Turn => ({
+export const after = (outer: Turn, inner: Turn): Turn => ({
   ...turnPoint(outer, inner),
   degrees: positive(outer.degrees + inner.degrees),
 });
@@ -93,6 +93,25 @@ export const turnBack = (turn: Turn): Turn => {
   const { x, y } = turnVector(back, turn);
   return { ...back, x: 0 - x, y: 0 - y };
 };
+
+/**
+ * Both ways between the upright space in a turned container and the display, for what moves in
+ * it. `around` are the turns of all containers around it, or nothing if none is turned.
+ */
+export const seenFrom = (
+  around: Turn | undefined,
+  box: ItemBounds
+): ItemBounds => (around ? turnBox(around, box) : box);
+
+/** A step on the display as it is stored. */
+export const storedStep = (
+  around: Turn | undefined,
+  step: Position
+): Position => (around ? turnVector(turnBack(around), step) : step);
+
+/** A stored step as it is seen on the display. */
+export const seenStep = (around: Turn | undefined, step: Position): Position =>
+  around ? turnVector(around, step) : step;
 
 /**
  * The point an Inklet or a container turns about. It is whole for odd sides too, so four

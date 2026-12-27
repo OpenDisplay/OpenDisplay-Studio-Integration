@@ -106,15 +106,10 @@ const nudges = new Set<Operation>([
   "nudge-down-snap",
 ]);
 
-/**
- * What does not work yet with what is in something turned, at any depth. Each step of 19.7c takes
- * something out here, and the reason that the user is told goes with the last of it.
- */
-const waitingInside = new Set<Operation>([
-  "resize",
+/** What moves elements together, and so needs the same turn around all of them. */
+const movingTogether = new Set<Operation>([
   "drag",
   ...nudges,
-  "align",
   "align-left",
   "align-center",
   "align-right",
@@ -123,6 +118,13 @@ const waitingInside = new Set<Operation>([
   "align-bottom",
   "distribute-horizontal",
   "distribute-vertical",
+]);
+
+/**
+ * What does not work yet with what is in something turned, at any depth. Each step of 19.7c takes
+ * something out here, and the reason that the user is told goes with the last of it.
+ */
+const waitingInside = new Set<Operation>([
   "copy",
   "cut",
   "save-template",
@@ -171,7 +173,7 @@ export const designPolicy = (
   /** Being locked keeps an element in its place, also when the order decides that. */
   const fixed = new Set<string>();
   const missing = new Set<string>();
-  const inTurned = new Set<string>();
+  const turnedBy = new Map<string, string>();
   const refused: Record<FieldEdit, Set<string>> = {
     place: new Set(),
     align: new Set(),
@@ -186,10 +188,10 @@ export const designPolicy = (
     item,
     parent,
     arranged,
-    isInTurned,
+    turnedBy: turning,
     concealed,
   } of placed.reverse()) {
-    if (isInTurned) inTurned.add(item.id);
+    if (turning) turnedBy.set(item.id, turning);
     const automatic = isAutomatic(item);
     if (arranged) arrangedIds.add(item.id);
     if (arranged || automatic) {
@@ -230,6 +232,12 @@ export const designPolicy = (
     const isHeld = (id: string): boolean => fixed.has(id) || missing.has(id);
     return ids.length === 1 && !ids.some(isHeld);
   };
+  const isWaiting = (operation: Operation, ids: string[]): boolean => {
+    if (!ids.some((id) => turnedBy.has(id))) return false;
+    const isMixed = new Set(ids.map((id) => turnedBy.get(id))).size > 1;
+    if (isMixed && movingTogether.has(operation)) return true;
+    return waitingInside.has(operation);
+  };
   const canResize = (id: string): boolean =>
     inOrder.has(id) ? !fixed.has(id) && !missing.has(id) : !isArranged(id);
   return {
@@ -237,11 +245,9 @@ export const designPolicy = (
     isInOrder: (id) => inOrder.has(id),
     isArranged,
     isAbsolute,
-    isHeldByRotation: (ids) => ids.some((id) => inTurned.has(id)),
+    isHeldByRotation: (ids) => ids.some((id) => turnedBy.has(id)),
     allows(operation, ids) {
-      if (waitingInside.has(operation) && ids.some((id) => inTurned.has(id))) {
-        return false;
-      }
+      if (isWaiting(operation, ids)) return false;
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }

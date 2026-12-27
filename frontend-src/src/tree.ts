@@ -288,8 +288,8 @@ export interface Placed {
   depth: number;
   /** An automatic container above it, at any depth, decides where it is. */
   arranged: boolean;
-  /** A container above it, at any depth, is turned. */
-  isInTurned: boolean;
+  /** The closest container above it that is turned. What has the same one is turned alike. */
+  turnedBy?: string;
   /** It is hidden itself, or a container above it is. */
   concealed: boolean;
 }
@@ -302,13 +302,12 @@ export const withOffsets = (items: StudioItem[]): Placed[] =>
       offset: ORIGIN,
       depth: 0,
       arranged: false,
-      isInTurned: false,
       concealed: item.hidden,
     })
   );
 
 const withDescendants = (placed: Placed): Placed[] => {
-  const { item, offset, depth, arranged, isInTurned, concealed } = placed;
+  const { item, offset, depth, arranged, turnedBy, concealed } = placed;
   if (!isContainer(item)) return [placed];
   const inside = item.children.flatMap((child) =>
     withDescendants({
@@ -317,7 +316,7 @@ const withDescendants = (placed: Placed): Placed[] => {
       parent: item,
       depth: depth + 1,
       arranged: arranged || isAutomatic(item),
-      isInTurned: isInTurned || isTurned(item),
+      turnedBy: isTurned(item) ? item.id : turnedBy,
       concealed: concealed || child.hidden,
     })
   );

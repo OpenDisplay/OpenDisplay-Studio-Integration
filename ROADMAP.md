@@ -2803,7 +2803,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **b7** The round handle, with quarter turns to snap to.
   - [ ] **19.7c** Resizing and editing inside.
     - [x] **c1** Resize what is turned by its squares.
-    - [ ] **c2** Move, align and resize inside something turned.
+    - [x] **c2** Move, align and resize inside something turned.
     - [x] **c3** The calculation for another container.
     - [ ] **c4** Take elements out of something turned, and put them into it.
     - [ ] **c5** Copy, paste, ungroup, templates and files there.

@@ -14,9 +14,9 @@ import { furthest, isStorable, wayBack } from "./stored-limits";
 import { moveBack, ownTurn, resizedBox } from "./turned-resize";
 import {
   ownRotation,
+  seenFrom,
+  storedStep,
   swapsSides,
-  turnBack,
-  turnPoint,
   type Turn,
 } from "./turned-space";
 import type { Position } from "./rotation";
@@ -133,8 +133,12 @@ export interface ResizeItemOptions {
   measured?: ItemBounds;
   /** What the last picture says about turns, for a move. */
   picture?: PicturedTurns;
-  /** The turn on the display that a turned element had when its resize began. */
+  /** The turns of the containers around the item when the drag began. */
+  around?: Turn;
+  /** The turn of its own that an element had when its resize as it is seen began. */
   turn?: Turn;
+  /** Where the grid begins for that, in the upright space of the element. */
+  gridOrigin?: Position;
   /** The primitive definitions, which say how each field scales inside a group. */
   definitions?: PrimitiveDefinition[];
   /** Smallest size a widget may take; comes from its definition. */
@@ -151,12 +155,6 @@ const unlimitedArea = (
   width: bounds.width + 2 * sizeLimit(width),
   height: bounds.height + 2 * sizeLimit(height),
 });
-
-/** Where the grid begins. For a turned element that is where it is upright. */
-const gridOrigin = (dashboard: Dashboard, turn?: Turn): Position => {
-  const area = workingArea(dashboard);
-  return turn ? turnPoint(turnBack(turn), area) : area;
-};
 
 const DEFAULT_WIDGET_MIN_SIZE = { width: 60, height: 48 };
 
@@ -227,7 +225,7 @@ export const resizeItem = (
     minimumWidth,
     minimumHeight,
     area: areaFor(dashboard.display, before),
-    snapOrigin: gridOrigin(dashboard, options.turn),
+    snapOrigin: options.gridOrigin ?? workingArea(dashboard),
     maximumSize: {
       width: sizeLimit(dashboard.display.width),
       height: sizeLimit(dashboard.display.height),
@@ -371,7 +369,8 @@ const applyGesture = (
   }
   const upright = itemBounds(item, options.measured);
   // The step is a whole number, and the same for the upright box.
-  const before = ownSeenBox(item, upright, options.picture);
+  const own = ownSeenBox(item, upright, options.picture);
+  const before = seenFrom(options.around, own);
   const area = workingArea(dashboard);
   const nextX = clamp(
     snapToGrid(before.x + dx, dashboard, options.snapEnabled),
@@ -381,5 +380,9 @@ const applyGesture = (
     snapToGrid(before.y + dy, dashboard, options.snapEnabled),
     ...outwardRange(area.y, area.height, before.height)
   );
-  translateItem(item, nextX - before.x, nextY - before.y);
+  const { x, y } = storedStep(options.around, {
+    x: nextX - before.x,
+    y: nextY - before.y,
+  });
+  translateItem(item, x, y);
 };

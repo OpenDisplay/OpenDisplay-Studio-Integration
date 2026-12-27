@@ -12,6 +12,7 @@ import {
   boundsOf,
   framePoint,
   isQuarterTurn,
+  isTurned,
   NO_TURN,
   ownRotation,
   turnedFrame,
@@ -19,7 +20,7 @@ import {
   type Turn,
   type TurnedFrame,
 } from "./turned-space";
-import { isDebugGrid } from "./tree";
+import { ancestors, isDebugGrid } from "./tree";
 import type { ComposePreviewResponse, ItemBounds, StudioItem } from "./types";
 
 /** What the last picture says about turns. */
@@ -61,6 +62,19 @@ export const countedRotation = (
 ): number => {
   const degrees = drawnRotation(item, picture);
   return isQuarterTurn(degrees) ? degrees : 0;
+};
+
+/**
+ * The turns of all containers around an element as one, or nothing if none is turned. It is worked
+ * out for these places alone and not kept: whoever asks is about to change them.
+ */
+export const turnAround = (
+  items: StudioItem[],
+  id: string,
+  { itemBounds: pictured }: PicturedTurns = NOT_PICTURED
+): Turn | undefined => {
+  if (!ancestors(items, id).some(isTurned)) return undefined;
+  return turnsAround(items, canvasFrames(items, { ...pictured })).get(id);
 };
 
 const pivotIn = (

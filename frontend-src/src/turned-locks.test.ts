@@ -42,15 +42,14 @@ const board = (box: Partial<ContainerItem> = {}) =>
     textItem("free"),
   ]);
 
-const OF_ITS_PLACE: Operation[] = [
+const TOGETHER: Operation[] = [
   "drag",
-  "resize",
-  "align",
   "align-left",
   "distribute-vertical",
   "nudge-left",
   "nudge-up-snap",
 ];
+const ALONE: Operation[] = ["resize", "align"];
 const COPYING: Operation[] = ["copy", "cut", "save-template", "export-group"];
 const WORKING: Operation[] = [
   "structure",
@@ -64,7 +63,7 @@ const WORKING: Operation[] = [
   "group",
   "paste",
 ];
-const ALL = [...OF_ITS_PLACE, ...COPYING, ...WORKING];
+const ALL = [...TOGETHER, ...ALONE, ...COPYING, ...WORKING];
 
 const refusedFor = (items: StudioItem[], ids: string[]): Operation[] => {
   const policy = designPolicy(items);
@@ -74,11 +73,11 @@ const refusedFor = (items: StudioItem[], ids: string[]): Operation[] => {
 describe("what does not work yet with something turned", () => {
   it.each([
     ["the turned element itself", ["inklet", "box"], []],
-    ["an element in it", ["inside"], [...OF_ITS_PLACE, ...COPYING]],
+    ["elements in it", ["inside", "deep"], COPYING],
     [
       "one in it and one beside it",
       ["free", "deep"],
-      [...OF_ITS_PLACE, ...COPYING],
+      [...TOGETHER, ...COPYING],
     ],
     ["an upright one", ["free", "kept", "upright"], []],
   ])("is off for %s", (_what, ids, refused) => {
@@ -86,6 +85,31 @@ describe("what does not work yet with something turned", () => {
 
     expect(refusedFor(items, ids)).toEqual(refused);
     expect(designPolicy(items).isHeldByRotation(ids)).toBe(refused.length > 0);
+  });
+
+  it("is off for elements that are turned differently", () => {
+    const inner = turned(containerItem("inner", [textItem("deep")]));
+    const nested = board({ children: [textItem("inside"), inner] });
+    expect(refusedFor(nested.items, ["inside", "deep"])).toEqual([
+      ...TOGETHER,
+      ...COPYING,
+    ]);
+  });
+
+  it("is the same in a turned row as in an upright one, but for copying", () => {
+    const layoutRules = { display: "flex" } as const;
+    const { items } = board({ layoutRules });
+    const upright = items.map((item) =>
+      item.id === "box" ? { ...item, rotation: undefined } : item
+    );
+    for (const id of ["inside", "inner", "deep"]) {
+      const works = refusedFor(upright, [id]);
+      const same = ALL.filter(
+        (one) => works.includes(one) || COPYING.includes(one)
+      );
+      expect(refusedFor(items, [id]), id).toEqual(same);
+      expect(works).not.toContain("drag");
+    }
   });
 
   it("changes nothing for single primitives, as they could be turned before", () => {

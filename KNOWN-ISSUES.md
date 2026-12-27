@@ -939,3 +939,12 @@ Accepted: only the picture knows the middle of a Text, and a template cannot fol
 ink of an arc or an icon does not grow exactly with its box, and moving it once more after the drag would
 be a second change. No step changes it yet.
 Since: 19.7c
+
+## Elements that are turned differently do not move together
+
+An element in a turned container and one outside of it, or in another turned container, cannot be dragged,
+moved with the arrow keys, aligned or spread together. Move one after the other. The points of a line or a
+polygon in something turned have no handles; its numbers are in the properties.
+
+Accepted: they have no common directions to be stored in, and it is rare. No step changes it yet.
+Since: 19.7c

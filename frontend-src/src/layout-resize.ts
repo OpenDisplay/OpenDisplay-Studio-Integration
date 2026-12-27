@@ -2,6 +2,7 @@ import { layoutChoiceOf, type LayoutRules } from "./layout-controls";
 import { clamp } from "./math";
 import type { ResizeHandle } from "./resize";
 import { knownPixels, type SizeContext } from "./size-rules";
+import { storedStep, type Turn } from "./turned-space";
 import type { ContainerItem, ItemBounds, Primitive, StudioItem } from "./types";
 
 /**
@@ -60,6 +61,8 @@ export interface ResizeStart {
   /** The smallest size of its type or its package. */
   minimum: Size;
   context: Pick<SizeContext, "whole" | "limits">;
+  /** The turns of the containers around it. */
+  around?: Turn;
 }
 
 /** Between which sizes the element can be dragged: no farther than its own limits let it. */
@@ -81,17 +84,21 @@ const rangeOf = (
   return [smallest, Math.max(smallest, largest)];
 };
 
-/** The frame of the element during the drag, and what it asks for if that is another size. */
+/**
+ * The upright frame of the element during a drag on the display, and what it asks for if that is
+ * another size.
+ */
 export const resizedInLayout = (
   start: ResizeStart,
   handle: LayoutHandle,
   dx: number,
   dy: number
 ): { frame: ItemBounds; size?: AskedSize } => {
+  const { x, y } = storedStep(start.around, { x: dx, y: dy });
   const [side, key, by] =
     handle === "e"
-      ? (["width", "w", dx] as const)
-      : (["height", "h", dy] as const);
+      ? (["width", "w", x] as const)
+      : (["height", "h", y] as const);
   const { frame } = start;
   const now = frame[side];
   const value = clamp(Math.round(now + by), ...rangeOf(start, side, key));
