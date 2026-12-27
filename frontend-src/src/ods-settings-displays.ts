@@ -5,7 +5,8 @@ import { repeat } from "lit/directives/repeat.js";
 import { BatteryMarkSaves } from "./battery-mark-saves";
 import { needingAttention } from "./display-health";
 import { DisplayWatch } from "./display-watch";
-import { fits } from "./display-schedules";
+import { fits, hasUsual } from "./display-schedules";
+import { hasAllRules } from "./display-rules";
 import { focusedElement, focusOnce } from "./dom";
 import type { OdsEvent, OdsEventMap } from "./events";
 import { hasNoFocus } from "./floating-part";
@@ -187,6 +188,8 @@ export class OdsSettingsDisplays extends LitElement {
     const { deviceId, touchEntityId: entityId = "" } = display;
     this.area = undefined;
     this.enter(deviceId);
+    // The details say why it can have no rule.
+    if (!hasUsual(display) || hasAllRules(display)) return;
     const trigger = buttonTrigger({ entityId, pressType: name });
     this.addRule(display, { trigger });
   }

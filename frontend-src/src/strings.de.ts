@@ -646,7 +646,7 @@ export const german: StringsOverride = {
         no_list:
           "Dieses Display nutzt keine Liste von Dashboards. Deshalb gibt es kein nächstes oder vorheriges.",
         trigger_missing:
-          "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
+          "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr oder ist dort deaktiviert. Füge es wieder hinzu, aktiviere es oder wähle etwas anderes, das die Regel startet.",
         dashboard_unknown:
           "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
         dashboard_draft:
@@ -1968,8 +1968,7 @@ export const german: StringsOverride = {
     whichDisplay: "Für welches Display?",
     saveFirst:
       "Speichere zuerst das Dashboard. Dann kannst du eine Regel für diesen Namen erstellen.",
-    noDisplay:
-      "Kein Display mit Touch passt zu diesem Dashboard, also gibt es noch keine Regel.",
+    noDisplay: "Bei keinem passenden Display ist Touch aktiviert.",
     missing: (name: string): string =>
       `Kein Dashboard für dieses Display hat eine Touch-Fläche „${name}“.`,
   },

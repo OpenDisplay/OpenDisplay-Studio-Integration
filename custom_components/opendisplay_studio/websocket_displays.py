@@ -176,8 +176,10 @@ def _describe_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 @callback
 def _is_about_ids(event: er.EventEntityRegistryUpdatedData) -> bool:
-    """Return whether an entity came, went or has another ID, not only another name."""
-    return event["action"] != "update" or "old_entity_id" in event
+    """Return whether an entity came, went, has another ID or was turned on or off."""
+    return event["action"] != "update" or not event["changes"].keys().isdisjoint(
+        ("entity_id", "disabled_by")
+    )
 
 
 @contextmanager

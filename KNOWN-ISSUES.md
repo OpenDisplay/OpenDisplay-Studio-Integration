@@ -1477,3 +1477,13 @@ touch area, which the user then has to change.
 Accepted: the user chooses what the rule shows anyway.
 
 Since: 21.3b
+
+## Touch stays on offer while the controller's own entity is disabled
+
+Studio's entity "Touch" follows the entity of OpenDisplay for the touch controller. If only that one
+is disabled in Home Assistant, the rules still offer touch areas and swipes, but none of them starts
+anything.
+
+Accepted: only someone who disables that entity by hand gets there.
+
+Since: 21.3b

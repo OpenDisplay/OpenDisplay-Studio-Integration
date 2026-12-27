@@ -61,8 +61,7 @@ import {
   pageStyles,
   settingsStyles,
 } from "./studio-styles";
-import { touchesIn } from "./rule-triggers";
-import { missingAreas, SWIPE_MOVES } from "./touch-starts";
+import { missingAreas, proposedMove } from "./touch-starts";
 import type {
   Dashboard,
   DisplayRule,
@@ -133,6 +132,8 @@ export class OdsRulePage extends LitElement {
   private isDeleted = false;
   /** It was never told, so nobody knows it but this page. */
   private isNew = true;
+  /** The user chose what a new rule shows, so that no swipe changes it. */
+  private isTargetChosen = false;
   /** An input method is not done with the name, so nothing may write into the field. */
   private isComposing = false;
   /** What was last told about unsaved input. */
@@ -207,17 +208,18 @@ export class OdsRulePage extends LitElement {
   }
 
   private onTriggers(event: OdsEvent<"triggers-change">): void {
-    this.change("triggers", event.detail.triggers);
+    const { triggers } = event.detail;
+    this.change("triggers", triggers);
+    this.proposeMove(triggers);
   }
 
-  /** A new rule for a list goes the way that the swipe suggests, unless one was chosen. */
-  private onTriggerAdd(event: OdsEvent<"trigger-add">): void {
-    const { draft, told, display, isNew } = this;
-    const [swipe] = touchesIn(event.detail.trigger, display);
-    const move = SWIPE_MOVES.get(swipe);
-    const isOpen = isNew && !draft.show && !moveOf(told);
-    if (!move || !isOpen || !usesList(display)) return;
-    this.draft = withShow(draft, told, { move }, this.sent !== undefined);
+  /** A new rule for a list goes the way of its last swipe, until the user chooses one. */
+  private proposeMove(triggers: DisplayRule["triggers"]): void {
+    const { draft, told, display, isNew, isTargetChosen } = this;
+    if (!isNew || isTargetChosen || moveOf(told) || !usesList(display)) return;
+    const move = proposedMove(triggers, display);
+    const show = move ? { move } : told.show;
+    this.draft = withShow(draft, told, show, this.sent !== undefined);
   }
 
   /** While something is unread, what somebody else changes must not take its place. */
@@ -234,6 +236,7 @@ export class OdsRulePage extends LitElement {
     const key = inputValue(event);
     const chosen = this.choices.find(({ value }) => keyOf(value) === key);
     if (!chosen) return;
+    this.isTargetChosen = true;
     const { draft, told, sent } = this;
     this.draft = withShow(draft, told, chosen.value, sent !== undefined);
   }
@@ -356,7 +359,6 @@ export class OdsRulePage extends LitElement {
           .display=${display}
           .dashboards=${dashboards}
           .disabled=${this.isSaving}
-          @trigger-add=${this.onTriggerAdd}
           @triggers-change=${this.onTriggers}
           @triggers-unread=${this.onUnread}
         ></ods-trigger-picker>

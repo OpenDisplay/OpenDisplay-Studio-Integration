@@ -1,5 +1,5 @@
 import { fits } from "./display-schedules";
-import { touchesIn, touchName } from "./rule-triggers";
+import { touchesIn, touchName, working } from "./rule-triggers";
 import { strings } from "./strings";
 import { SWIPES } from "./touch-mark";
 import { allItems } from "./tree";
@@ -23,13 +23,17 @@ export const areaStarts = (
 ): DisplayButton[] => {
   const { touchEntityId: entityId } = display;
   if (!entityId) return [];
-  const fitting = dashboards.filter((one) => fits(one, display));
-  const areas = new Set(fitting.flatMap(areaNamesIn));
-  return [...areas].map((area) => {
-    const places = fitting.filter((one) => areaNamesIn(one).includes(area));
-    const names = places.map(({ name }) => name).join(", ");
-    return { entityId, name: `${area} (${names})`, pressType: area };
-  });
+  const places = new Map<string, string[]>();
+  for (const dashboard of dashboards.filter((one) => fits(one, display))) {
+    for (const area of new Set(areaNamesIn(dashboard))) {
+      places.set(area, [...(places.get(area) ?? []), dashboard.name]);
+    }
+  }
+  return [...places].map(([area, names]) => ({
+    entityId,
+    name: `${area} (${names.join(", ")})`,
+    pressType: area,
+  }));
 };
 
 export const swipeStarts = ({
@@ -39,11 +43,20 @@ export const swipeStarts = ({
     ? SWIPES.map((one) => ({ entityId, name: touchName(one), pressType: one }))
     : [];
 
-/** Where a swipe usually leads in a list, as if the finger turned a page. */
-export const SWIPE_MOVES = new Map<string, Move>([
+const SWIPE_MOVES = new Map<string, Move>([
   ["swipe_left", "next"],
   ["swipe_right", "previous"],
 ]);
+
+/** Where the last swipe usually leads in a list, as if the finger turned a page. */
+export const proposedMove = (
+  triggers: DisplayRule["triggers"],
+  display: ScheduledDisplay
+): Move | undefined =>
+  working(triggers)
+    .flatMap((trigger) => touchesIn(trigger, display))
+    .flatMap((name) => SWIPE_MOVES.get(name) ?? [])
+    .at(-1);
 
 /** That a rule waits for touch areas which no dashboard has any more, or nothing. */
 export const missingAreas = (
@@ -54,7 +67,7 @@ export const missingAreas = (
   // Which dashboards fit a display is unknown until it was reached.
   if (display.width === null) return "";
   const known = areaStarts(display, dashboards).map((one) => one.pressType);
-  const names = triggers
+  const names = working(triggers)
     .flatMap((trigger) => touchesIn(trigger, display))
     .filter((name) => ![...SWIPES, ...known].includes(name));
   return [...new Set(names)].map(strings.touch.missing).join(" ");

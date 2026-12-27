@@ -671,7 +671,7 @@ export const strings = {
         no_list:
           "This display uses no list of dashboards, so there is no next or previous one.",
         trigger_missing:
-          "Something that starts this rule is no longer in Home Assistant. Add it again, or choose something else that starts the rule.",
+          "Something that starts this rule is no longer in Home Assistant, or is disabled there. Add or enable it again, or choose something else that starts the rule.",
         dashboard_unknown:
           "The dashboard was deleted, so this rule has no dashboard to show. Choose another one for it.",
         dashboard_draft:
@@ -2011,8 +2011,7 @@ export const strings = {
     whichDisplay: "For which display?",
     saveFirst:
       "Save the dashboard first. Then you can make a rule for this name.",
-    noDisplay:
-      "No display with touch fits this dashboard, so there is no rule yet.",
+    noDisplay: "No matching display has Touch enabled.",
     missing: (name: string): string =>
       `No dashboard for this display has a touch area “${name}”.`,
   },

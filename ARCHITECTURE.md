@@ -495,7 +495,7 @@ picture is on the display or still waits for it, and no other one took its place
 ### Rules
 
 A rule says: when one of its triggers fires, show this dashboard on this display. Or it moves the
-[list](#lists-of-dashboards) of the display. The panel cannot make one yet.
+[list](#lists-of-dashboards) of the display.
 
 `rules.py` is pure and says what a rule may hold. The rules of a display are the key `rules` of its
 schedule in `opendisplay_studio.schedules`, in the order in which they were made. Each has `id`,
@@ -540,15 +540,15 @@ Three commands, all for administrators only:
 `subscribe_displays` has the `rules` of each display, empty beside a schedule that cannot be used. A
 rule that does not work has a `problem`: `invalid_rule` (then only `id` and `name` are told),
 `invalid_trigger` with `problemText`, what Home Assistant says about it, `trigger_missing` (an
-entity or a device in it is gone), `no_normal_dashboard` (it shows the normal one, and there is
-none), `no_list` (it moves a list, and none is in use), or `dashboard_unknown`, `dashboard_draft`,
-`dashboard_broken` or `display_size`. If nothing
-else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil`. `RuleChecks` in
+entity or a device in it is gone, or the entity is disabled), `no_normal_dashboard` (it shows the
+normal one, and there is none), `no_list` (it moves a list, and none is in use), or
+`dashboard_unknown`, `dashboard_draft`, `dashboard_broken` or `display_size`. If nothing else is
+wrong, `too_often` says that Studio ignores the rule until `ignoredUntil`. `RuleChecks` in
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
-a rule changes, a config entry is loaded, or an entity comes, goes or gets another ID. A check that
-takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger whose helper is missing has
-the problem `trigger_missing`.
+a rule changes, a config entry is loaded, or an entity comes, goes, is enabled or disabled, or gets
+another ID. A check that takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger
+whose helper is missing has the problem `trigger_missing`.
 
 **The triggers.** `armed_rules.py` (`ArmedRules`) has the triggers of each rule that is on, with the
 helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fires calls

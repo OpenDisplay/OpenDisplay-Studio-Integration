@@ -72,6 +72,15 @@ describe("what starts a rule in words", () => {
     expect(text(tap, both)).toBe(
       "Started by: Touch area Lamp, Swipe left, Touch area Off"
     );
+    const plain = {
+      ...tap,
+      target: { entity_id: touchEntityId },
+      options: { event_type: "Lamp" },
+    };
+    expect(text(plain)).toBe("Started by: Touch area Lamp");
+    expect(text({ ...plain, options: { ...plain.options, for: 1 } })).toBe(
+      "Started by: something in Home Assistant"
+    );
   });
 
   it("says no more about others than that there are some", () => {

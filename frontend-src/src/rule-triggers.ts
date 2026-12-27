@@ -66,19 +66,30 @@ export const touchName = (name: string): string => {
   return SWIPES.includes(name) ? swipes[name] : strings.touch.areaNamed(name);
 };
 
+const asList = (value: unknown): unknown =>
+  typeof value === "string" ? [value] : value;
+
 /** The touch areas and swipes that start a rule, if the trigger is about nothing else. */
 export const touchesIn = (
   trigger: Trigger,
   { touchEntityId: entityId }: ScheduledDisplay
 ): string[] => {
-  const options = trigger.options as { event_type?: unknown } | undefined;
-  const types = options?.event_type;
+  const { target, options } = trigger as {
+    target?: { entity_id?: unknown };
+    options?: { event_type?: unknown };
+  };
+  const types = asList(options?.event_type);
   if (!entityId || !Array.isArray(types)) return [];
   const plain = {
     ...buttonTrigger({ entityId, pressType: "" }),
     options: { event_type: types },
   };
-  return sortedJson(trigger) === sortedJson(plain) ? types.map(String) : [];
+  const read = {
+    ...trigger,
+    target: { ...target, entity_id: asList(target?.entity_id) },
+    options: { ...options, event_type: types },
+  };
+  return sortedJson(read) === sortedJson(plain) ? types.map(String) : [];
 };
 
 /** What starts a rule: times, and buttons and touch of the display. The rest has one name. */

@@ -7,6 +7,7 @@ import {
   onCommand,
   openDashboard,
   openWithDashboards,
+  SCHEDULE,
   storedDashboard,
 } from "./helpers";
 import { anySheet, boxOf, PHONE, tab } from "./narrow-helpers";
@@ -191,10 +192,11 @@ test("a saved touch area leads to a new rule for the display that can show it", 
 
   await makeRule(page).click();
   await expect(settings(page).getByRole("alert")).toContainText(
-    "No display with touch fits this dashboard"
+    "No matching display has Touch enabled."
   );
   await page.getByRole("button", { name: "Back to dashboards" }).click();
-  await changeDisplay(page, "hallway", { touchEntityId });
+  const schedule = { ...SCHEDULE, dashboardId: "hall", automatic: true };
+  await changeDisplay(page, "hallway", { touchEntityId, schedule });
   // The other one has another size.
   await changeDisplay(page, "kitchen", { touchEntityId: "event.kitchen" });
   await showLamp(page);
@@ -202,7 +204,10 @@ test("a saved touch area leads to a new rule for the display that can show it", 
   const rule = page.locator("ods-rule-page");
   await expect(rule).toContainText("Hallway display");
   await expect(rule.getByLabel("Target")).toHaveValue(/hallway_display_touch/);
-  await expect(rule.getByText("touch area")).toHaveCount(1);
+  await rule.getByRole("button", { name: "Edit in YAML" }).click();
+  await expect(rule.getByLabel("YAML")).toHaveValue(
+    /"options":\s*{\s*"event_type":\s*\[\s*"Lamp"\s*\]\s*}/
+  );
 
   await rule.getByRole("button", { name: "Hallway display" }).click();
   await page.getByRole("button", { name: "Back to dashboards" }).click();
@@ -213,7 +218,8 @@ test("a saved touch area leads to a new rule for the display that can show it", 
     "For which display?"
   );
   await settings(page).getByRole("button", { name: "Kitchen" }).click();
-  await expect(rule.getByLabel("Target")).toHaveValue(/event.kitchen/);
+  await expect(settings(page)).toContainText("has no usual dashboard yet");
+  await expect(rule).toHaveCount(0);
   expect(await lastCall(page, "opendisplay_studio/set_display_rule")).toBe(
     undefined
   );

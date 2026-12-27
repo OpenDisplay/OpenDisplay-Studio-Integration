@@ -46,6 +46,10 @@ describe("the touch areas that can start a rule", () => {
     expect(missing(HALL, "Door", "Door")).toBe(
       "No dashboard for this display has a touch area “Door”."
     );
+    const door = (enabled: boolean) =>
+      missingAreas([{ ...tap("Door"), enabled }], HALL, ALL);
+    expect(door(true)).toContain("“Door”");
+    expect(door(false)).toBe("");
     expect(missing({ ...HALL, width: null }, "Door")).toBe("");
     expect(missing({ ...HALL, touchEntityId: "event.other" }, "Door")).toBe("");
   });

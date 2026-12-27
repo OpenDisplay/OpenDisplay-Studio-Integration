@@ -409,6 +409,14 @@ async def test_the_buttons_are_those_of_the_other_display(
     def state(*entity_ids: str) -> dict[str, Any]:
         return {"trigger": "state", "entity_id": [*entity_ids]}
 
+    def tap(entity_id: str) -> dict[str, Any]:
+        # The area has the name of an entity, and keeps it.
+        return {
+            "trigger": "event.received",
+            "target": {"entity_id": [entity_id]},
+            "options": {"event_type": ["event.hall_button_0_0"]},
+        }
+
     def template(text: str) -> dict[str, Any]:
         return {"trigger": "template", "value_template": text}
 
@@ -426,7 +434,7 @@ async def test_the_buttons_are_those_of_the_other_display(
             {"triggers": [state("Event.Hall_Button_0_1")]},
             {"trigger": "state", "entity_id": "Sensor.A, EVENT.hall_touch_0"},
         ],
-        "Swiped": [state(swipes.entity_id)],
+        "Swiped": [tap(swipes.entity_id)],
         "Only there": [state(second.entity_id)],
         "Template": [named],
         "Listed": [template(listed)],
@@ -479,7 +487,7 @@ async def test_the_buttons_are_those_of_the_other_display(
         {"triggers": [state("event.kitchen_button_0_1")]},
         {"trigger": "state", "entity_id": "Sensor.A, event.kitchen_touch_0"},
     ]
-    swiped = [state("event.kitchen_touch")]
+    swiped = [tap("event.kitchen_touch")]
     assert stored == {
         **triggers,
         "Pressed": pressed,

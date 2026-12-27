@@ -1030,6 +1030,16 @@ test("a swipe and a touch area start a rule, and one that is gone is named", asy
   await choice(page, "Swipe right").click();
   await expect(starts(page).getByRole("status")).toContainText("“Swipe right”");
   await expect(shown(page)).toHaveValue("previous");
+  await bySwipe(page).click();
+  await choice(page, "Swipe left").click();
+  await expect(shown(page)).toHaveValue("next");
+  await press(page, "Remove");
+  await expect(shown(page)).toHaveValue("previous");
+  await press(page, "Remove");
+  await expect(shown(page)).toHaveValue("weather");
+  await shown(page).selectOption("previous");
+  await bySwipe(page).click();
+  await choice(page, "Swipe left").click();
   await onArea(page).click();
   await expect(shown(page)).toHaveValue("previous");
   await save(page).click();
@@ -1041,12 +1051,12 @@ test("a swipe and a touch area start a rule, and one that is gone is named", asy
   });
   expect(await lastCall(page, SET)).toMatchObject({
     rule: {
-      triggers: [received("swipe_right"), received("Lamp")],
+      triggers: [received("swipe_left"), received("Lamp")],
       show: { move: "previous" },
     },
   });
   await expect(section(page)).toContainText(
-    "Started by: Swipe right, Touch area Lamp"
+    "Started by: Swipe left, Touch area Lamp"
   );
   await expect(section(page).getByRole("alert")).toHaveCount(0);
 
