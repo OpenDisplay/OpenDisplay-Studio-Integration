@@ -1940,6 +1940,21 @@ export const german: StringsOverride = {
     },
   },
 
+  touch: {
+    title: "Touch",
+    area: "Touch-Bereich",
+    name: "Name",
+    help: (limit: number): string =>
+      `Home Assistant bekommt jedes Antippen unter diesem Namen (höchstens ${limit} Zeichen). ` +
+      "Bereiche mit gleichem Namen bewirken dasselbe. " +
+      "Dafür braucht es ein Display mit Touch und OpenDisplay aus HACS.",
+    show: "Touch-Bereiche zeigen",
+    reserved: (name: string): string =>
+      `„${name}“ hat in Home Assistant eine andere Bedeutung. Wähle einen anderen Namen.`,
+    tooMany: (limit: number): string =>
+      `Ein Dashboard kann höchstens ${limit} Touch-Bereiche haben.`,
+  },
+
   zoom: {
     out: "Verkleinern",
     in: "Vergrößern",

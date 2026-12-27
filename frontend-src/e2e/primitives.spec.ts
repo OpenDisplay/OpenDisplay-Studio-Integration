@@ -1391,7 +1391,7 @@ test.describe("the fields of a container", () => {
       await expect(
         page.getByRole("combobox", { name: "Layout", exact: true })
       ).toHaveValue("absolute");
-      await expect(page.locator("ods-value-field")).toHaveCount(9);
+      await expect(page.locator("ods-value-field")).toHaveCount(10);
       await expect(page.locator("ha-form")).toHaveCount(0);
     });
 

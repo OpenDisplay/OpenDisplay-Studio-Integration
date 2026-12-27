@@ -27,6 +27,7 @@ import { withRotation, wrapDegrees } from "./rotation";
 import { inkMiddle, turnInside, type PicturedTurns } from "./seen-places";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
+import { hasRoomForAreas, MAX_TOUCH_AREAS } from "./touch-mark";
 import {
   allItems,
   ancestors,
@@ -79,6 +80,7 @@ export type Refusal =
   | { reason: "group-depth" }
   | { reason: "group-size" }
   | { reason: "group-place" }
+  | { reason: "touch-areas" }
   | { reason: "ungroup"; name: string }
   | { reason: "placement"; element: RefusedElement; layout: ContainerLayout };
 
@@ -274,6 +276,8 @@ export const refusalText = (refusal: Refusal, isNew = false): string => {
       return text.groupTooLarge;
     case "group-place":
       return text.groupTooFar;
+    case "touch-areas":
+      return strings.touch.tooMany(MAX_TOUCH_AREAS);
     case "ungroup":
       return text.ungroupedTooFar(refusal.name);
     case "placement":
@@ -643,6 +647,13 @@ export const copiesFor = (
   );
 };
 
+/** Why a dashboard has no room for the touch areas of copies. */
+export const areaRefusal = (
+  dashboard: Dashboard,
+  copies: StudioItem[]
+): Refusal | undefined =>
+  hasRoomForAreas(dashboard, copies) ? undefined : { reason: "touch-areas" };
+
 /** Why copies, or a template, cannot go into a container. */
 export const pasteRefusal = (
   dashboard: Dashboard,
@@ -654,6 +665,7 @@ export const pasteRefusal = (
   const angle = degreesIn(items, containerOf(items, containerId));
   const fitted = copiesFor(dashboard, copies, containerId, definitions);
   return (
+    areaRefusal(dashboard, copies) ??
     turnRefusal(copies, angle, definitions) ??
     insertionRefusal(dashboard, fitted, containerId, definitions)
   );

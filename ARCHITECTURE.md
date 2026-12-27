@@ -305,8 +305,8 @@ composes the open dashboard again.
 Any item can have `touch: {name}`, which makes it a touch area (R 21.1). Areas with the same name do
 the same, so a name need not be unique. A dashboard has at most 50 areas, and the names of swipes
 and of the states `unknown` and `unavailable` cannot be used, in small or capital letters. The mark
-is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not. Nothing
-reacts to a tap yet.
+is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not.
+`touch-mark.ts` has the same limits for the editor.
 
 `touch_areas.py` is pure. It returns the areas of one picture after that is drawn, so templates,
 layouts and what failed are known. They are part of the `RenderedDashboard`, because a display goes on
@@ -327,7 +327,8 @@ to show a picture when the dashboard is changed.
   holds the point.
 
 `compose_preview` answers `touchAreas` with `itemId`, `name`, `box` and `reach`, for the display that
-the dashboard is linked to.
+the dashboard is linked to. The canvas draws exactly these and calculates none, so an area that was
+moved follows with the next picture.
 
 `touch_point.py` is pure too. `SentAreas` has the areas of a picture and how it was made of its
 dashboard: the size, the rotation, the window of a `Fit` and the size of a finger. It goes with the

@@ -2902,8 +2902,14 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does.
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
   are at least as large as a fingertip on that display.
   - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
-    something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
-    does not show areas, and no tap does anything.
+    something turned, and how far a finger reaches around them.
+  - [x] **21.1b** The section "Touch" in the inspector marks an element, Inklet or container and
+    names it. The canvas shows the areas while one is selected or the pointer is on the section, and
+    with "Show touch areas" at all times. The debug grid is not offered: it only helps to place
+    other elements.
+  - [ ] **21.1c** The section says so if no display that fits the dashboard has touch, if a display
+    needs OpenDisplay from HACS, and if it does not feel a tap while it sleeps. Until then it only
+    says what touch needs in general.
 - [x] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
@@ -2914,7 +2920,7 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
   - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
-    each tap on a touch area, by its name, and of each swipe. The editor offers neither yet.
+    each tap on a touch area, by its name, and of each swipe. Studio's rules do not offer them yet.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it

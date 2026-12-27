@@ -69,6 +69,29 @@ describe("copyItems", () => {
     }
   });
 
+  it("keeps a touch area, also of what is in a container", () => {
+    const button = { ...textItem("a"), touch: { name: "Lamp" } };
+    const panel = {
+      ...containerItem("panel", [button]),
+      touch: { name: "Panel" },
+    };
+    const dashboard = dashboardWith([panel]);
+
+    pasteItems(
+      dashboard,
+      copyItems(dashboard, ["panel"]),
+      {},
+      { delta: { x: 8, y: 8 } }
+    );
+
+    expect(allItems(dashboard.items).map(({ touch }) => touch?.name)).toEqual([
+      "Panel",
+      "Lamp",
+      "Panel",
+      "Lamp",
+    ]);
+  });
+
   it("copies an element with its position on the display", () => {
     const data = copyItems(sample(), ["inside"]);
 

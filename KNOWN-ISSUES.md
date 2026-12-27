@@ -1377,3 +1377,14 @@ with a warning is shown.
 
 Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c
+
+## The touch settings do not know your displays
+The section "Touch" says what touch needs, but not if one of your displays lacks it or sleeps. The
+details of a display, under Displays in the settings, name its parts.
+Planned: 21.1c
+Since: 21.1b
+
+## The frame of a touch area follows a moment later
+While an element is dragged, its dotted frame stays where the last picture had it.
+Accepted: Only the backend knows where a tap counts, so the frame comes with the next picture.
+Since: 21.1b

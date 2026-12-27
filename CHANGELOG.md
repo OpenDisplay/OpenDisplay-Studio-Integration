@@ -458,6 +458,10 @@
 - See media sources that may contact the internet, such as internet radio, before you import a
   dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
   one. Your own media folders and uploaded images are not listed.
+- Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
+  and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
+  it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas
+  shows where they are.
 
 ## 0.3.0
 

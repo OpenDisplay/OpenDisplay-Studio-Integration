@@ -138,6 +138,7 @@ import type {
   StudioItem,
   WidgetDefinition,
 } from "./types";
+import { hasTouchAreas } from "./touch-mark";
 import { TouchView } from "./touch-view";
 import {
   DEFAULT_VIEWPORT,
@@ -296,33 +297,33 @@ export class OdsCanvas extends LitElement {
        * Each width is what the longest language needs for all that is still shown. The layers
        * go first, because the structure panel counts them too.
        */
-      @container (max-width: 950px) {
+      @container (max-width: 994px) {
         .layer-count {
           display: none;
         }
       }
-      @container (max-width: 870px) {
+      @container (max-width: 914px) {
         .free .try-display span {
           display: none;
         }
       }
-      @container (max-width: 715px) {
+      @container (max-width: 759px) {
         .free .padding {
           display: none;
         }
       }
-      @container (max-width: 620px) {
+      @container (max-width: 664px) {
         .free .icon-if-narrow span,
         .basic .try-display span {
           display: none;
         }
       }
-      @container (max-width: 480px) {
+      @container (max-width: 524px) {
         .basic .padding {
           display: none;
         }
       }
-      @container (max-width: 390px) {
+      @container (max-width: 434px) {
         .basic .icon-if-narrow span {
           display: none;
         }
@@ -707,6 +708,30 @@ export class OdsCanvas extends LitElement {
         background: var(--badge);
         border-radius: 3px;
       }
+      .touch-area,
+      .touch-reach {
+        position: absolute;
+        z-index: 4;
+        border: var(--line) dotted var(--overlay);
+        pointer-events: none;
+      }
+      .touch-area {
+        border-width: var(--line-strong);
+        box-shadow: var(--overlay-ring);
+      }
+      .touch-area ha-icon {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 16px;
+        height: 16px;
+        --mdc-icon-size: 16px;
+        transform: scale(var(--ui, 1));
+        transform-origin: right bottom;
+        color: var(--badge-text);
+        background: var(--badge);
+        border-radius: 3px;
+      }
       .resize-handle {
         --more-top: 0;
         --more-right: 0;
@@ -994,6 +1019,8 @@ export class OdsCanvas extends LitElement {
   @property() public selectedRegionId = "";
   /** Where the widget moved last went, for a screen reader. */
   @property() public moveMessage = "";
+  /** Whether what the user does now is about touch areas. */
+  @property({ type: Boolean }) public showsTouch = false;
   /** What Studio is working on for the user, while that takes long. */
   @property() public workMessage = "";
 
@@ -1029,6 +1056,8 @@ export class OdsCanvas extends LitElement {
   @state() private usesColumns = false;
   /** The dots or the columns that elements snap to; the Grid toggle shows or hides them. */
   @state() private gridVisible = true;
+  /** Whether the touch areas are shown at all times. */
+  @state() private keepsTouch = false;
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
   /** What the view was fitted to last. */
@@ -1387,6 +1416,10 @@ export class OdsCanvas extends LitElement {
 
   private toggleGrid(): void {
     this.gridVisible = !this.gridVisible;
+  }
+
+  private toggleTouch(): void {
+    this.keepsTouch = !this.keepsTouch;
   }
 
   private togglePan(): void {
@@ -2979,6 +3012,23 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  /** Only an icon, and only with something to show, because the bar has little room. */
+  private renderTouchToggle(): TemplateResult | typeof nothing {
+    if (!hasTouchAreas(this.dashboard)) return nothing;
+    const classes = classMap({ "tool-toggle": true, active: this.keepsTouch });
+    return html`
+      <button
+        class=${classes}
+        aria-label=${strings.touch.show}
+        aria-pressed=${this.keepsTouch}
+        title=${strings.touch.show}
+        @click=${this.toggleTouch}
+      >
+        <ha-icon icon="mdi:gesture-tap"></ha-icon>
+      </button>
+    `;
+  }
+
   private renderHistoryControls(): TemplateResult {
     return html`
       <div class="history-controls">
@@ -3061,7 +3111,8 @@ export class OdsCanvas extends LitElement {
         <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.narrow ? nothing : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderGridToggle()}
-        ${this.renderSnapToggle()} ${this.renderZoomReadout()}
+        ${this.renderSnapToggle()} ${this.renderTouchToggle()}
+        ${this.renderZoomReadout()}
       </div>
     `;
   }
@@ -3074,7 +3125,8 @@ export class OdsCanvas extends LitElement {
         ${this.renderToolbarStart()}
         <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.narrow ? nothing : this.renderHistoryControls()}
-        ${this.renderPanToggle()} ${this.renderZoomReadout()}
+        ${this.renderPanToggle()} ${this.renderTouchToggle()}
+        ${this.renderZoomReadout()}
       </div>
     `;
   }
@@ -3221,6 +3273,21 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  /** Where a tap counts, as the backend says. A fingertip reaches around a small area. */
+  private renderTouchAreas(): TemplateResult[] {
+    if (!this.showsTouch && !this.keepsTouch) return [];
+    const placed = (box: ItemBounds) =>
+      styleMap(percentBox(box, this.dashboard.display));
+    return (this.preview?.touchAreas ?? []).map(
+      ({ box, reach }) => html`
+        <div class="touch-reach" style=${placed(reach)}></div>
+        <div class="touch-area" aria-hidden="true" style=${placed(box)}>
+          <ha-icon icon="mdi:gesture-tap"></ha-icon>
+        </div>
+      `
+    );
+  }
+
   private renderMoveMessage(): TemplateResult {
     return html`
       <div class="only-spoken" role="status">${this.moveMessage}</div>
@@ -3263,6 +3330,7 @@ export class OdsCanvas extends LitElement {
           >
             ${this.renderPreview()}
             ${this.isBasic ? this.renderRegions() : this.renderItems()}
+            ${this.renderTouchAreas()}
           </div>
         </div>
         ${this.renderZoomBar()}

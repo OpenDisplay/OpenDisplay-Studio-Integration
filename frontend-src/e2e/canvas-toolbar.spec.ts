@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { exportAs, importFile, openKitchen, openWithWidgets } from "./helpers";
+import {
+  exportAs,
+  importFile,
+  openKitchen,
+  openWithWidgets,
+  showStep,
+} from "./helpers";
 
 /** The bar above the canvas in the space it has, with scrollbars that take room as on Windows. */
 
@@ -19,13 +25,16 @@ const openAdvanced = async (page: Page, language: string) => {
     .getByRole("button", { name: /Kitchen display/ })
     .first()
     .click();
+  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
 };
 
 const openBasic = async (page: Page, language: string) => {
-  await openWithWidgets(page, "");
+  await openWithWidgets(page, "A");
   const { text } = await exportAs(page, "JSON");
   await page.goto(`/?lang=${language}`);
   await importFile(page, text);
+  await showStep(page, "Widgets");
+  await page.getByRole("button", { name: /^Bereich A/ }).click();
 };
 
 for (const [editor, open] of [
@@ -34,7 +43,11 @@ for (const [editor, open] of [
 ] as const) {
   test(`the ${editor} toolbar fits: de`, async ({ page }) => {
     await open(page, "de");
-    await expect(toolbar(page)).toBeVisible();
+    // With a touch area the bar has one button more.
+    await page.getByRole("switch", { name: "Touch-Bereich" }).click();
+    await expect(
+      toolbar(page).getByRole("button", { name: "Touch-Bereiche zeigen" })
+    ).toBeVisible();
 
     for (const width of [1920, 1440, 1366, 1280, 1184]) {
       await page.setViewportSize({ width, height: 800 });
