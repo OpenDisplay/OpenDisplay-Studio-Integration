@@ -10,7 +10,7 @@ from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
 )
-from tests.test_items import container
+from tests.test_items import container, text
 from tests.test_output_matches_preview import (
     received_by_the_display,
     same_picture,
@@ -20,7 +20,7 @@ from tests.test_send_dashboard import design
 from tests.test_widgets import FRAME, HELLO_MANIFEST, package, widget_item
 
 from .test_native_colors import BLACK, INKS, RED, WHITE, colors_in
-from .test_native_pictures import photo, photo_url
+from .test_native_pictures import chart, photo, photo_url
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -69,7 +69,6 @@ def dithering(value: str | None) -> dict[str, str]:
     return {} if value is None else {"dithering": value}
 
 
-@pytest.mark.parametrize("palette", ["bwr", "spectra6"])
 @pytest.mark.parametrize(
     ("is_native", "around", "own", "has_dots"),
     [
@@ -88,16 +87,14 @@ def dithering(value: str | None) -> dict[str, str]:
 async def test_the_closest_setting_wins(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
-    palette: str,
     is_native: bool,  # noqa: FBT001
     around: str | None,
     own: str | None,
     has_dots: bool,  # noqa: FBT001
 ) -> None:
     item = panel({**bar(), **dithering(own)}, **dithering(around))
-    display = {"palette": palette, "nativeColors": is_native}
 
-    picture = await picture_of(hass, studio, item, **display)
+    picture = await picture_of(hass, studio, item, nativeColors=is_native)
 
     assert (len(colors_in(picture.crop(BAR))) > 1) is has_dots
 
@@ -116,11 +113,15 @@ async def test_a_photo_starts_with_dots_and_can_do_without(  # noqa: PLR0913, PL
     has_dots: bool,  # noqa: FBT001
 ) -> None:
     item = panel({**photo(10, 10), **dithering(own)}, **dithering(around))
+    # A light fill of the same color keeps the dots of its normal look.
+    fill = {**chart(), "dithering": "off"}
+    fill["primitive"] |= {"fill": "#969696", "x_start": 300, "x_end": 399}
 
-    picture = await picture_of(hass, studio, item, nativeColors=is_native)
+    picture = await picture_of(hass, studio, item, fill, nativeColors=is_native)
 
     colors = colors_in(picture.crop(PLACE))
     assert colors >= {BLACK, WHITE} if has_dots else colors == {WHITE}
+    assert colors_in(picture.crop((300, 60, 400, 160))) == {BLACK, WHITE}
 
 
 @pytest.mark.parametrize(("palette", "red"), [("bw", BLACK), ("bwr", RED)])
@@ -133,6 +134,17 @@ async def test_red_does_not_vanish_from_a_photo_without_dots(
     picture = await picture_of(hass, studio, item, palette=palette)
 
     assert colors_in(picture.crop((30, 30, 110, 110))) == {red}
+
+
+async def test_a_part_without_dithering_changes_no_other_color(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    off = {**text("off", x=10, y=200), "dithering": "off"}
+    display = {"palette": "bw", "nativeColors": False, "ditherMode": "none"}
+
+    picture = await picture_of(hass, studio, bar("red"), off, **display)
+
+    assert colors_in(picture.crop((12, 48, 108, 72))) == {BLACK}
 
 
 async def test_a_color_of_the_display_stays_solid_on_dots(

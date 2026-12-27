@@ -1605,11 +1605,16 @@ list compares only the order before and after, and both say the same.
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
 
-## The soft edges of a part without dithering can have dots
+## Something without dithering can have dots, and the other way round
 
-A text or a photo with "off" can lie on a part that is dithered. The pixels at its soft edges are a
-mixture of both, and become dots with what is below. And where something dithered covers it in exactly
-its color, those pixels stay without dots.
+Studio compares the finished picture with one of all that is off, and does not know what lies on
+top. Two things follow where something with dithering "off" meets something dithered:
 
-Accepted: it is a pixel at the edge, and the colors are those of the display in both cases.
+- Something that is on, and lies exactly over something that is off and has the same color, stays
+  without dots. The whole area does, such as a photo over the same photo.
+- See-through parts of something that is off can have dots if what is below is dithered. That is the
+  whole area of a half see-through photo or SVG drawing, and the soft edges of a text.
+
+Accepted: both are rare, and the colors are those of the display. Knowing what lies on top would
+take another drawing for each layer.
 Since: 17.3-1

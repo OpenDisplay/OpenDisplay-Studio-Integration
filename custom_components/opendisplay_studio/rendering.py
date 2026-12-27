@@ -169,6 +169,7 @@ def _paint(  # noqa: PLR0913
     *,
     dots: dict[Rgb, Dots],
     solid: Image.Image | None,
+    plain_photos: Image.Image | None,
     show_margin: bool,
 ) -> Image.Image:
     """
@@ -179,8 +180,18 @@ def _paint(  # noqa: PLR0913
     """
     # Around the window there is no photo.
     clear = cut._replace(background=(0, 0, 0, 0))
-    photos, solid = (part and clear.of(part) for part in (photos, solid))
-    shown = in_native_colors(library, cut.of(image), colors, photos, dots, solid=solid)
+    photos, solid, plain_photos = (
+        part and clear.of(part) for part in (photos, solid, plain_photos)
+    )
+    shown = in_native_colors(
+        library,
+        cut.of(image),
+        colors,
+        photos,
+        dots,
+        solid=solid,
+        plain_photos=plain_photos,
+    )
     if not show_margin:
         return shown
     cut.put_back(image, shown)
@@ -471,7 +482,7 @@ class OdlRenderService:
                     picture = {**picture, "background": background}
             image = await self._async_drawn(elements, picture)
             drawn_at = monotonic()
-            photos = solid = None
+            photos = solid = plain_photos = None
             # What just has the look of the dashboard needs no picture of its own.
             is_solid = [
                 not is_dithered and (choice is False or is_photo(element))
@@ -481,6 +492,17 @@ class OdlRenderService:
             ]
             if any(is_solid):
                 solid = await _async_alone(elements, picture, is_solid)
+            is_plain = [
+                is_photo(element) and not is_dithered
+                for element, is_dithered in zip(elements, has_dots, strict=True)
+            ]
+            if dots and any(is_plain):
+                # Mostly nothing but photos is off, and then this is the same picture.
+                plain_photos = (
+                    solid
+                    if is_plain == is_solid
+                    else await _async_alone(elements, picture, is_plain)
+                )
             if colors.makes_dots and not colors.dithers_all and any(has_dots):
                 photos = await _async_alone(elements, picture, has_dots)
             painted = await asyncio.to_thread(
@@ -492,6 +514,7 @@ class OdlRenderService:
                 _Cut.within(picture, margin, window),
                 dots=dots,
                 solid=solid,
+                plain_photos=plain_photos,
                 show_margin=show_margin,
             )
             return painted, (monotonic() - drawn_at) * 1000

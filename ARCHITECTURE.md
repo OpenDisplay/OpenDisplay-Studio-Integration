@@ -450,15 +450,17 @@ and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says w
 worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
 `native_colors.py` makes dots of them afterwards. With `display.nativeColors: false` nothing is
-replaced, and the whole picture is dithered. `Placed` in `flatten.py` knows the closest `dithering`
-of each item, and `ContainedDrawing` hands on what follows for each element. What is dithered, and
-what is off by a setting, is drawn once more alone, to know its pixels. If any of it fails, the
-picture is drawn again as it was designed. Only if it worked `sending.py` asks for `dither_mode:
-none`. Otherwise the upload has the method of the dashboard. A message and the card for hanging ask
-`colors_of_display` in `delivery.py`, and `settings_of_picture` for the same setting. `panel_traits`
-is what a display is set up as. It is part of `picture_key`, and is compared before each upload with
-what it was when the picture was drawn, in `async_send_picture` too. If it differs, the picture is
-drawn again. See the [color spec](docs/color-spec.md).
+replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
+`flatten.py` knows the closest `dithering` of each item, and `ContainedDrawing` hands on what
+follows for each element. What is dithered, and what is off by a setting, is drawn once more alone,
+to know its pixels. So are photos that are off, if something else is off too and a light fill gets
+dots. If any of it fails, the picture is drawn again as it was designed. Only if it worked
+`sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of the dashboard. A
+message and the card for hanging ask `colors_of_display` in `delivery.py`, and `settings_of_picture`
+for the same setting. `panel_traits` is what a display is set up as. It is part of `picture_key`,
+and is compared before each upload with what it was when the picture was drawn, in
+`async_send_picture` too. If it differs, the picture is drawn again. See the [color
+spec](docs/color-spec.md).
 
 ### Pause
 

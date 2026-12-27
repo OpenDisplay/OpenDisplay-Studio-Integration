@@ -84,6 +84,7 @@ def in_native_colors(  # noqa: PLR0913
     dots: dict[Rgb, Dots] | None = None,
     *,
     solid: Image.Image | None = None,
+    plain_photos: Image.Image | None = None,
 ) -> Image.Image:
     """
     Return a copy of the picture that has only colors of the display.
@@ -92,8 +93,9 @@ def in_native_colors(  # noqa: PLR0913
     alone, is not clear, dots are made instead, but what has exactly a color of the
     display stays solid there too. With `dithers_all` that is so everywhere. Neither
     counts where `solid`, a picture of what is not dithered alone, is on top. What has
-    exactly one of the colors in `dots` becomes those, unless it is dithered. This
-    takes a while for a large picture, so call it from a thread.
+    exactly one of the colors in `dots` becomes those, unless it is dithered or in
+    `plain_photos`, a picture of the photos without dots. This takes a while for a large
+    picture, so call it from a thread.
     """
     if colors.dithers_all and solid is None:
         return _all_in_dots(library, picture, colors)
@@ -103,10 +105,11 @@ def in_native_colors(  # noqa: PLR0913
     native = _in_two_ways(library, picture, colors, dithered, solid)
     for color, imitated in (dots or {}).items():
         where = _where(picture, color)
-        if dithered is not None:
-            own = dithered
-            if photos is not None:
-                own = ImageChops.darker(own, _where(photos, color))
+        if dithered is not None and photos is not None:
+            own = ImageChops.darker(dithered, _where(photos, color))
+            where = ImageChops.subtract(where, own)
+        if plain_photos is not None:
+            own = ImageChops.darker(_covered(plain_photos), _where(plain_photos, color))
             where = ImageChops.subtract(where, own)
         if where.getbbox() is None:
             continue
@@ -172,7 +175,9 @@ def _in_two_ways(
     """Return the nearest colors, with dots in the part that is dithered."""
     drawn = picture.convert("RGB")
     dark = _as_dark(picture, colors.palette).convert("RGB")
-    if solid is not None:
+    if colors.dithers_all:
+        drawn = dark
+    elif solid is not None:
         # Red would count as white in a photo without dots.
         drawn.paste(dark, mask=_covered(solid))
     if not has_grays(colors.palette):

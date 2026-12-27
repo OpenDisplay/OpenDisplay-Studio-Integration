@@ -71,6 +71,9 @@ FAILURE: Final = "The test cannot be prepared, see above"
 class _Index(BaseHTTPRequestHandler):
     """Serve a folder of packages in the form that installers ask for."""
 
+    # In seconds. Closing the server waits for each connection that is still open.
+    timeout = 10
+
     def __init__(self, folder: Path, *arguments: Any) -> None:
         self.folder = folder
         super().__init__(*arguments)
