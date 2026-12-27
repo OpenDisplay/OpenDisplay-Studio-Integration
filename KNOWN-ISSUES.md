@@ -1411,13 +1411,16 @@ that searches entities gets the names of those that you share, so it gets such a
 Accepted: a name is what the assistant finds an entity by, and Studio cannot tell how it was made.
 Since: 22.1c
 
-## A proposal of an assistant can use a device, an area or a camera that is not shared
+## An assistant can guess, and Studio does not notice every entity in its proposals
 
-An assistant may only add entities that you share. Of a device or an area, Home Assistant knows no such
-choice, so Studio only warns. An address such as `media-source://camera/camera.door` gets the warning
-of a web address, not a refusal.
+Studio shows an assistant `(hidden)` in place of a password or another secret that it recognizes. But
+it does not protect against guessing: positions and warnings tell the size of such a text, and by
+trying an assistant can confirm a guess. It may only add entities that you share, but Studio does not
+notice one that a template puts together, one that an Inklet hands to a data source as a text, or
+one that a device or an area brings. An address such as `media-source://camera/camera.door` gets the
+warning of a web address, not a refusal.
 
-Accepted: the assistant gets no value and no picture of them, and you review each proposal.
+Accepted: the assistant gets no value and no picture, and you review each proposal.
 Since: 22.1d
 
 ## An SVG drawing has no text and no pictures in it
@@ -1532,6 +1535,15 @@ since then, colors that it lacks become the nearest ones, without dots.
 
 Accepted: only its size is checked, and a picture of long ago cannot be drawn again.
 Since: 17.2a-4
+
+## An assistant is not told what its change moves elsewhere
+
+`propose_changes` tells positions and warnings only of the elements that it added, set or moved, and
+of what is in them. In a container with an automatic layout, a change of one element can move or
+squeeze the others beside it. The assistant is not told.
+
+Accepted: the user sees it in Studio, and old warnings would fill the answer.
+Since: 22.1d
 
 ## Text can be hard to read when a dashboard does not use only native colors
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 from uuid import uuid4
 
 from homeassistant.util.dt import utcnow
@@ -26,6 +26,17 @@ _FULL: Final = "Too many proposals wait. Ask the user to review them in Studio."
 
 
 @dataclass(frozen=True, slots=True)
+class Change:
+    """What an assistant would change in a saved dashboard."""
+
+    # As it was saved when the assistant read it.
+    base: Dashboard
+    operations: list[Any]
+    # The ids of the elements that they are about.
+    affected: set[str]
+
+
+@dataclass(frozen=True, slots=True)
 class Draft:
     """What an assistant proposes."""
 
@@ -34,8 +45,13 @@ class Draft:
     note: str
     # A validated dashboard.
     content: Dashboard
-    # The dashboard that it would change, None for a new one.
-    dashboard_id: str | None = None
+    # None for a new dashboard.
+    change: Change | None = None
+
+    @property
+    def dashboard_id(self) -> str | None:
+        """Return the id of the dashboard that it would change."""
+        return self.change.base["id"] if self.change else None
 
 
 @dataclass(frozen=True, slots=True)

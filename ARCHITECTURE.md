@@ -1532,20 +1532,36 @@ switch (`assistant_access`).
   the Code view does (`prepare_new` with `open_mode`), so an unknown setting is refused, `status` and
   `deviceId` too. Studio adds the status Draft and the size, colors and link of `display_id`. The
   first thing that is wrong is told, and then nothing is kept.
-- Each entity in a proposal has to be shared, also in a template or a binding. One that does not
-  exist gets the same refusal. What Studio cannot see through is a warning: a template that puts an
-  id together, any template for a field that holds entities (the series of a plot, the address of an
-  Image), and an Inklet for a device or an area. A text in a template counts as an entity by the
-  domains of Home Assistant and of shared entities only, so no answer tells which others the home
-  has. A web address is a warning too, because the user has to allow it, and so is one from a
-  template, which could send values to that server. Nothing is evaluated or fetched. A warning
-  names elements by their ids and does not repeat the address.
+- Each entity that Studio can read in a proposal has to be shared, also in a template or a binding.
+  One that does not exist gets the same refusal. A web address is a warning, because the user has to
+  allow it. Nothing is evaluated or fetched. A warning names elements by their ids and does not repeat
+  the address. An error quotes a name, but as a whole it is `(hidden)` if it has a secret.
+- The guards for privacy are few on purpose, because the user reviews each proposal. Nothing protects
+  against guessing, and nobody is told of an entity that Studio cannot read (`KNOWN-ISSUES.md`).
 - Before a proposal is kept, `assistant_check.py` draws it with `Access.NOTHING`
   ([What a picture may read](#what-a-picture-may-read)) and throws the picture away. The answer has
   the warnings, `positions` and `not_checked`, with the ids of the elements but not their names.
   `positions` has the bounds before anything is turned. What is not laid out has none, such as a
   hidden child of an automatic container. `not_checked` has the fields with a template or a binding,
   and `picture` for each element with a picture that a gray box stood for in the drawing.
+- `assistant_changes.py` applies the operations of an assistant to a copy of a design, one after the
+  other and all or none: `set`, `add`, `remove` and `dashboard`. It finds what an operation itself
+  can get wrong, such as an unknown id, and names the operation by its number. The result is not
+  validated there, because an operation in between may leave something invalid, as when two Inklets
+  of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`, which then count
+  from its new container. `set` and `clear` refuse what other fields depend on: the type and the
+  version of an Inklet, and `grouped`.
+- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard and is
+  not offered to any assistant yet either. It needs the `version` that is saved now, and otherwise
+  says to read the dashboard again. The result is checked as a new dashboard is. Only entities that
+  the saved dashboard does not name have to be shared, and only what is new in it is a warning.
+  It is compared by dashboard, so an element can be moved or copied. A web address is compared with
+  what it is used for, because a text that is only shown can be an address that an Image loads.
+- The check draws the whole result but tells only of elements that were added, set or moved, with all
+  in them, or of all after a change of the grid.
+- Directly before the proposal is kept, the version of the saved dashboard is compared again.
+- The proposal keeps the saved dashboard and the operations (`Change`), so that they can be applied
+  again to newer work.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

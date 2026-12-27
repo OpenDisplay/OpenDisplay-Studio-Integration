@@ -38,8 +38,6 @@ UNFINISHED: Final = {
     "elements": [],
     "message": "Drawing this took too long, so nobody knows how it fits.",
 }
-
-
 SHORTENED: Final = {
     "code": "check_shortened",
     "elements": [],
@@ -48,12 +46,16 @@ SHORTENED: Final = {
 
 
 async def async_told_of_check(
-    hass: HomeAssistant, dashboard: Dashboard, warnings: Warnings
+    hass: HomeAssistant,
+    dashboard: Dashboard,
+    warnings: Warnings,
+    affected: set[str] | None = None,
 ) -> dict[str, Any]:
     """
     Return the warnings with those of the check, the positions and what was left out.
 
-    Without a picture there are only the warnings, with one more that says so.
+    With `affected`, only of these elements. Without a picture there are only the
+    warnings, with one more that says so.
     """
     try:
         # One for all assistants, so that they leave a render place for the displays.
@@ -70,7 +72,7 @@ async def async_told_of_check(
     except DashboardCheckError as err:
         failed = {"code": "check_failed", "elements": [], "message": str(err)}
         return {"warnings": [*warnings, failed]}
-    return _told(drawn.compiled, warnings)
+    return _told(drawn.compiled, warnings, affected)
 
 
 def shortened(
@@ -87,11 +89,20 @@ def shortened(
     return {**answer, "warnings": own_warnings}
 
 
-def _told(compiled: CompiledDashboard, warnings: Warnings) -> dict[str, Any]:
+def _told(
+    compiled: CompiledDashboard, warnings: Warnings, affected: set[str] | None
+) -> dict[str, Any]:
+    found = [_told_warning(one) for one in compiled.warnings]
+    positions = compiled.item_bounds
+    not_checked = _left_out(compiled.unchecked)
+    if affected is not None:
+        found = [one for one in found if affected.issuperset(one["elements"])]
+        positions = {key: positions[key] for key in positions if key in affected}
+        not_checked = {key: not_checked[key] for key in not_checked if key in affected}
     return {
-        "warnings": [*warnings, *map(_told_warning, compiled.warnings)],
-        "positions": compiled.item_bounds,
-        "not_checked": _left_out(compiled.unchecked),
+        "warnings": [*warnings, *found],
+        "positions": positions,
+        "not_checked": not_checked,
     }
 
 
