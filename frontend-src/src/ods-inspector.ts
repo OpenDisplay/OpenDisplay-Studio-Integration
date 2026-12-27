@@ -43,6 +43,7 @@ import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
+import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
@@ -61,6 +62,7 @@ import type {
   RenderWarning,
   PrimitiveItem,
   StudioItem,
+  WidgetConfig,
   WidgetDefinition,
   WidgetFieldDefinition,
   WidgetItem,
@@ -271,6 +273,9 @@ export class OdsInspector extends LitElement {
       .inspector-section[open] > summary::before {
         transform: rotate(90deg);
       }
+      .unchanged {
+        margin: 4px 0;
+      }
       .section-body {
         padding: 0 14px 12px;
       }
@@ -418,6 +423,10 @@ export class OdsInspector extends LitElement {
   /** What describes the settings of the selected widget; there may be nothing that does. */
   @property({ attribute: false })
   public widgetDefinition?: WidgetDefinition;
+  /** The same for each Inklet of a selection. */
+  @property({ attribute: false }) public definitionOf!: (
+    widget: WidgetConfig
+  ) => WidgetDefinition | undefined;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ attribute: false }) public preview?: PreviewState;
   /** The name of the display that the picture was drawn for, if it is known. */
@@ -1771,6 +1780,88 @@ export class OdsInspector extends LitElement {
             `
           : nothing
       }
+      ${this.isBasic ? nothing : this.renderSharedSettings()}
+    `;
+  }
+
+  private onSharedFieldChange(
+    event: OdsEvent<"primitive-field-change">,
+    { targets }: SharedField
+  ): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    emit(this, "shared-field-change", { targets, value });
+  }
+
+  /** A whole row for each: half of one is too narrow for a name with "Mixed" behind it. */
+  private renderSharedField(shared: SharedField): TemplateResult {
+    const { field, value, isMixed, drivenCount, targets } = shared;
+    return html`
+      <div class="value-field wide">
+        <ods-value-field
+          .hass=${this.hass}
+          .field=${field}
+          .value=${value}
+          .mixed=${isMixed}
+          .palette=${this.dashboard.display.palette}
+          .display=${this.dashboard.display}
+          .disabled=${targets.length === 0}
+          @primitive-field-change=${(
+            event: OdsEvent<"primitive-field-change">
+          ) => this.onSharedFieldChange(event, shared)}
+        ></ods-value-field>
+        ${
+          drivenCount > 0
+            ? html`
+                <p class="field-help unchanged">
+                  ${strings.inspector.drivenElements(drivenCount)}
+                </p>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
+  private renderSharedFields(fields: SharedField[]): TemplateResult {
+    return html`
+      <div class="value-fields">
+        ${fields.map((field) => this.renderSharedField(field))}
+      </div>
+    `;
+  }
+
+  /** What all selected elements can be told at once, such as their color. */
+  private renderSharedSettings(): TemplateResult | typeof nothing {
+    const { fields, lockedCount } = sharedSettings(this, this.selectedItemIds);
+    if (fields.length === 0) return nothing;
+    const advanced = fields.filter(({ field }) => field.advanced);
+    return html`
+      <details class="inspector-section" open>
+        <summary>${strings.inspector.sharedSettings}</summary>
+        <div class="section-body">
+          ${
+            lockedCount > 0
+              ? html`
+                  <p class="field-help unchanged">
+                    ${strings.inspector.lockedElements(lockedCount)}
+                  </p>
+                `
+              : nothing
+          }
+          ${this.renderSharedFields(fields.filter(({ field }) => !field.advanced))}
+          ${
+            advanced.length > 0
+              ? html`
+                  <details class="disclosure">
+                    <summary>${strings.inspector.advanced}</summary>
+                    ${this.renderSharedFields(advanced)}
+                  </details>
+                `
+              : nothing
+          }
+        </div>
+      </details>
     `;
   }
 

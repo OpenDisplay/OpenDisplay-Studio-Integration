@@ -66,8 +66,8 @@ export class OdsColorPicker extends LitElement {
   ];
 
   @property() public palette: PaletteId = "bw";
-  /** The stored value of the field, or an empty string for none. */
-  @property() public value = "";
+  /** The stored value of the field, or an empty string for none; `undefined` marks nothing. */
+  @property() public value?: string = "";
   /** Whether the field may be left without a color. */
   @property({ type: Boolean }) public nullable = false;
 

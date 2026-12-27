@@ -162,7 +162,7 @@ export const widgetFieldAsPrimitive = (
   return undefined;
 };
 
-const isWidgetValue = (value: unknown): value is WidgetValue =>
+export const isWidgetValue = (value: unknown): value is WidgetValue =>
   typeof value === "string" ||
   typeof value === "number" ||
   typeof value === "boolean" ||

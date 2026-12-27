@@ -541,3 +541,10 @@ With "cover", Studio cuts an adjusted photo itself, and the renderer one without
 differently, so fine lines can look a little different after a slider leaves 0.
 Accepted: Without adjustments every photo has to stay exactly as it was. No step removes it yet.
 Since: 17.8
+
+## Some settings cannot be changed for several elements at once
+With several elements selected, the size of texts and icons, the turn, and the brightness, contrast and
+color strength of photos are not among the shared settings.
+A way around: set them one element at a time, or set them once and duplicate the element.
+Accepted: A place and a size belong to one element, and a slider cannot show different values. No step adds them yet.
+Since: 19.2

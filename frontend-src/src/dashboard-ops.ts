@@ -2,7 +2,7 @@ import { designPolicy, fieldEdit } from "./design-policy";
 import { conditionTemplate, rulesTemplate } from "./entity-rules";
 import { entityTemplate } from "./entity-value";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
-import { optionDefaults } from "./widget-fields";
+import { isWidgetValue, optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
 import { defaultItemName } from "./item-names";
 import {
@@ -17,6 +17,7 @@ import {
   removeFromTree,
 } from "./tree";
 import { sameValue } from "./section-defaults";
+import type { FieldTarget } from "./shared-fields";
 import { canFill, type FullSide } from "./display-fill";
 import {
   constrainItem,
@@ -534,6 +535,22 @@ export const setPrimitiveField = (
     return;
   }
   setValues(item, { [key]: value }, dashboard.display, definitions);
+};
+
+/** Gives several elements one value for a setting that they share, each under its own key. */
+export const setSharedField = (
+  dashboard: Dashboard,
+  targets: FieldTarget[],
+  value: unknown,
+  definitions: PrimitiveDefinition[]
+): void => {
+  for (const { itemId, key } of targets) {
+    // Each of them changes only elements of its own kind.
+    setPrimitiveField(dashboard, itemId, key, value, definitions);
+    if (value === null || isWidgetValue(value)) {
+      setWidgetOptions(dashboard, itemId, { [key]: value });
+    }
+  }
 };
 
 /**

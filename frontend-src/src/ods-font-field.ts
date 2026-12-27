@@ -101,6 +101,8 @@ export class OdsFontField extends LitElement {
   @property({ attribute: false }) public field!: PrimitiveField;
   /** The file name of the chosen font. */
   @property({ attribute: false }) public value: unknown;
+  /** Said instead of "Choose" while there is no font. */
+  @property() public placeholder = "";
   @property({ type: Boolean }) public disabled = false;
 
   @state() private fonts: FontInfo[] = [];
@@ -164,7 +166,7 @@ export class OdsFontField extends LitElement {
     const missing = this.loaded && this.chosen !== "";
     const text = missing
       ? strings.fontField.missing(this.chosen)
-      : this.chosen || strings.fontField.choose;
+      : this.chosen || this.placeholder || strings.fontField.choose;
     return html`
       <span class="name ${missing ? "missing" : ""}">${text}</span>
     `;

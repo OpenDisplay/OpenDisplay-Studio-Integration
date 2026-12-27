@@ -354,6 +354,28 @@ class TestLoader:
             PrimitiveRegistry.from_directory(tmp_path)
 
     @pytest.mark.parametrize(
+        ("changes", "message"),
+        [
+            # Another field of the same type has that name already.
+            ("    section: appearance\n    sharedAs: glow\n", "under one name"),
+            # A position is never set for several elements.
+            ("    section: layout\n    sharedAs: color\n", "of the appearance"),
+        ],
+    )
+    def test_rejects_a_field_that_cannot_be_shared(
+        self, tmp_path: Path, changes: str, message: str
+    ) -> None:
+        color = "    shape: color\n    default: black\n"
+        text = self.valid() + (
+            f"  - key: glow\n    label: Glow\n{color}    section: appearance\n"
+            f"  - key: light\n    label: Light\n{color}{changes}"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
         ("shape", "aliases", "message"),
         [
             ("enum", "{old: missing}", "must replace an old value"),

@@ -79,6 +79,7 @@ fields:
   - key: font_name
     label: Font
     shape: font
+    sharedAs: font
     default: ppb.ttf
     section: appearance
   - key: rotation

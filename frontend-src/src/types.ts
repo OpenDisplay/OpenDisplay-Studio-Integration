@@ -698,6 +698,8 @@ export interface PrimitiveField {
   studio?: boolean;
   /** Not shown for a display that has only black, white and grays. */
   needsColors?: boolean;
+  /** A name for what the field means, where another type has that under another key. */
+  sharedAs?: string;
   /** The kinds of entity a field is for. */
   domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */

@@ -42,6 +42,7 @@ fields:
   - key: spacing
     label: Spacing
     shape: number
+    sharedAs: icon_spacing
     min: 0
     max: 256
     optional: true
@@ -50,6 +51,7 @@ fields:
   - key: fill
     label: Color
     shape: color
+    sharedAs: color
     default: black
     section: appearance
   - key: anchor

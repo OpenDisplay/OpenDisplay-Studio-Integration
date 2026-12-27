@@ -1605,6 +1605,17 @@ export const strings = {
     selectionHint:
       "Move, hide, lock or delete them together. Group them to keep them as one.",
     boundingBox: "Bounding box",
+    sharedSettings: "Shared settings",
+    mixed: "Mixed",
+    mixedField: (field: string): string => `${field}: mixed`,
+    lockedElements: (count: number): string =>
+      count === 1
+        ? "1 element is locked and stays as it is."
+        : `${count} elements are locked and stay as they are.`,
+    drivenElements: (count: number): string =>
+      count === 1
+        ? "1 element stays as it is: a template or a rule decides here."
+        : `${count} elements stay as they are: a template or a rule decides here.`,
     exampleData: "Example data",
     exampleHint:
       "Example data. Choose your own sources. Until then, the display shows a message.",

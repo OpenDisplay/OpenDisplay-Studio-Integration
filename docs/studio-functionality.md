@@ -401,6 +401,13 @@ moves it. The points of a small line or polygon do not.
   element selected first, which has a stronger frame and is named in the tooltip. Icons, circles and
   QR codes keep their proportions. Text, turned and locked elements, a straight line across its
   direction, elements driven by an expression or placed by a layout, and full sides keep their size.
+- Change the settings that all selected elements have, under **Shared settings** below their box.
+  Fields count as the same by their meaning, so the color of a text, an icon and an Inklet is one
+  setting. Limits are the narrowest of all. Options of different Inklets need the same name, kind
+  and label. Different values show "Mixed". A change is one undo step. Locked elements and fields
+  with a template or a rule stay as they are, and a line gives their number. Not offered are
+  position, size, turn, texts, entities, sources, pictures, lists, rules and the sliders of a photo.
+  A selection with a container or a group has none, and neither has Basic.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
   sibling draws on top. `Alt` with an up or down arrow moves a row. Context menus, toolbars and keyboard commands share the command
   registry. Press `?` for shortcuts and Escape to abandon a gesture.

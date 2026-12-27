@@ -10,6 +10,7 @@ fields:
   - key: spacing
     label: Spacing
     shape: number
+    sharedAs: grid_spacing
     min: 2
     max: 512
     default: 20
