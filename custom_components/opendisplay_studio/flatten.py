@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
+from .const import DITHERING
 from .odl import Box
-from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
+from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry, is_photo
 from .validation import single_expression_body
 
 if TYPE_CHECKING:
     from .quarter_turn import FrameTurn
+
+_IS_DITHERED: Final = dict[str, bool | None]({"on": True, "off": False})
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +29,18 @@ class Placed:
     # Its own turn and those of the containers above, the outermost first. All places
     # are still the upright ones.
     turns: tuple[FrameTurn, ...] = ()
+    # Whether it is made of dots: the closest setting, None if only the dashboard says.
+    is_dithered: bool | None = None
+
+    def dithers(self, element: dict[str, Any]) -> bool | None:
+        """
+        Return whether an element that the item draws is made of dots, None as above.
+
+        A photo is, unless the item has a setting, which then counts for all it draws.
+        """
+        if DITHERING not in self.item and is_photo(element):
+            return True
+        return self.is_dithered
 
 
 def flatten_items(items: list[dict[str, Any]]) -> list[Placed]:
@@ -59,6 +74,7 @@ def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> N
             parent.hidden or item.get("hidden", False),
             parent.conditions,
             turns,
+            _IS_DITHERED.get(item.get(DITHERING, ""), parent.is_dithered),
         )
         into.append(placed)
         if item["kind"] == "container":
@@ -71,6 +87,7 @@ def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> N
                 placed.hidden,
                 (*parent.conditions, body) if body else parent.conditions,
                 turns,
+                placed.is_dithered,
             )
             _place(item["children"], inside, into)
 

@@ -324,6 +324,13 @@ async def test_a_picture_stays_a_picture(call: Call) -> None:
     assert picture["name"] == "Image 1"
     assert picture["primitive"]["url"] == "camera.door"
     assert picture["primitive"]["xsize"] == 40
+    assert "dithering" not in picture
+
+    # The setting of the Inklet held for its picture too, which starts with dots.
+    group = await converted(call, [inklet(kind, dithering="off")])
+
+    assert group["dithering"] == "off"
+    assert [child.get("dithering") for child in group["children"]] == [None, "inherit"]
 
 
 async def test_a_source_that_is_unavailable_is_converted_as_it_is_drawn(

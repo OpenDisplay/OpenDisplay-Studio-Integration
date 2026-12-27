@@ -69,7 +69,8 @@ RULES: Final[dict[str, str]] = {
     "timeFormat": f"{' or '.join(dashboards.TIME_FORMATS)} as a text, or left out.",
     "display": "width, height and palette as list_displays tells them. Also "
     "background, a color, and padding, which has to leave some room. With nativeColors "
-    "false everything is made of dots, also text, except in colors of the display.",
+    "false everything is made of dots, also text, except in colors of the display and "
+    "what has dithering off.",
     "items": "The elements. Later ones are on top. Each has kind and an id that no "
     "other has, also not in a container, and can have name and hidden. Only one can be "
     "a debug_grid.",
@@ -97,9 +98,13 @@ RULES: Final[dict[str, str]] = {
     "their own id, row, column, rowSpan and columnSpan. row and column begin with 0. "
     "The regions cover each cell once. Each element is a widget with region, the id of "
     "a region of its own, and needs no frame.",
+    "dithering": "on makes an element, and what is in it, of dots of the colors of the "
+    "display. off keeps text and lines solid. inherit is the same as what it is in, "
+    "and on an Inklet counts for its photos too. The closest one counts. "
+    "Leave it out unless asked: an image starts with on, the rest with inherit.",
     "color": "accent, a color of a palette or a code such as '#12ab34' in quotes. What "
-    "the display lacks is replaced, or made of dots with nativeColors false. null is "
-    "none where nullable is true.",
+    "the display lacks is replaced, or made of dots where dithering is on, as it is "
+    "everywhere with nativeColors false. null is none where nullable is true.",
     "shapes of fields": "number is whole unless decimal is true. A limit such as "
     f"display_width is {size_limit(1)} times that side. flags is one text with commas. "
     "points is a list of [x, y]. icon is a name such as mdi:home, font one such as "

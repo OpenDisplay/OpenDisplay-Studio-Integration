@@ -1605,6 +1605,20 @@ list compares only the order before and after, and both say the same.
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
 
+## Something without dithering can have dots, and the other way round
+
+Studio compares the finished picture with one of all that is off, and does not know what lies on
+top. Two things follow where something with dithering "off" meets something dithered:
+
+- Something that is on, and lies exactly over something that is off and has the same color, stays
+  without dots. The whole area does, such as a photo over the same photo.
+- See-through parts of something that is off can have dots if what is below is dithered. That is the
+  whole area of a half see-through photo or SVG drawing, and the soft edges of a text.
+
+Accepted: both are rare, and the colors are those of the display. Knowing what lies on top would
+take another drawing for each layer.
+Since: 17.3-1
+
 ## A proposal can still wait after it was applied
 
 If the connection breaks right after Apply or after a Draft was made, the proposal stays in the

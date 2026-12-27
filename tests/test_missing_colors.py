@@ -26,7 +26,7 @@ ORANGE = (255, 128, 0)
 
 def replaced(element: dict[str, Any], palette: str) -> tuple[dict[str, Any], Any]:
     """Return what is drawn for an element, and the colors that become dots."""
-    drawn = replace_missing([element], "white", "red", palette)
+    drawn = replace_missing([element], "white", "red", palette, [False])
     return drawn.elements[0], drawn.dots
 
 
@@ -79,7 +79,7 @@ def test_a_fill_is_made_of_dots_or_black(
     # It keeps its color until the picture is drawn, and only then becomes dots.
     assert drawn["fill"] == (solid or color)
     assert [*made.values()] == ([dots] if dots else [])
-    background = replace_missing([], color, "red", palette)
+    background = replace_missing([], color, "red", palette, [])
     assert background.background == drawn["fill"]
     assert background.dots == made
 
@@ -168,7 +168,7 @@ def test_colors_inside_an_element_are_ink_too() -> None:
     before = deepcopy(elements)
 
     lines, plain, plot, icon, bar, code, *others = replace_missing(
-        elements, "white", "red", "bw"
+        elements, "white", "red", "bw", [False] * len(elements)
     ).elements
 
     # What is drawn differs, but not the dashboard, its code or an export.
