@@ -721,6 +721,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Send to other displays | The same, sent to the displays ticked in the menu |
 | Find out which way up | A black and white card with a number in each corner, no part of any dashboard |
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
+| Action `opendisplay_studio.show_message` | A short text as large as it fits, from 1 minute to 7 days. Then the display goes back to what it should show |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
 | ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
@@ -1265,7 +1266,6 @@ display. The panel does not get its text, but the kept picture under **Last send
 shows it. While one runs, the list and the details say until when, and **Show the usual dashboard**
 ends it. **Next update** says that it is shown only if its picture is known to be the last that got
 there. **Later today** says what comes back at its end.
-Nothing can start a message yet (ROADMAP 15.12d).
 
 If the display is paused, the editor says after each send that this picture stays until the pause ends
 or another one is sent, and promises no return. The button still works: the display is kept up to

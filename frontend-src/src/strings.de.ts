@@ -864,7 +864,7 @@ export const german: StringsOverride = {
         home_assistant_stopped: "Home Assistant wurde beendet",
         not_loaded: "Studio war ausgeschaltet",
         picture_not_read: "OpenDisplay konnte das Bild nicht lesen",
-        render_failed: "Studio konnte das Dashboard nicht zeichnen",
+        render_failed: "Studio konnte das Bild nicht zeichnen",
         upload_failed:
           "Das Bild konnte nicht gesendet werden. Warum, steht im Protokoll von Home Assistant",
         upload_stopped:

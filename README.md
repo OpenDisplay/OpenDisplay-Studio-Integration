@@ -1034,6 +1034,74 @@ overview and the date in Clock and date report a time. The time in Clock and dat
 count: it says when the
 picture was made.
 
+## Show a message
+
+Let an automation show a short text on a display for a while, as large as it fits. Then the
+display goes back by itself to what it should show. It needs a
+[usual dashboard](#keep-a-display-up-to-date) for that, but **Keep up to date** can be off.
+
+Add the action **OpenDisplay Studio: Show message** to an automation. This one says for ten minutes
+that the washing machine is done:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.washing_machine
+    to: "finished"
+actions:
+  - action: opendisplay_studio.show_message
+    data:
+      device_id: 2f6a0c1d9be84f7c8a53b1e07d4c96fa
+      message: The laundry is done
+```
+
+The visual editor lets you pick the displays by name and stores their IDs. `message` can be a
+template, and `duration` is from 1 minute to 7 days:
+
+```yaml
+actions:
+  - action: opendisplay_studio.show_message
+    data:
+      device_id:
+        - 2f6a0c1d9be84f7c8a53b1e07d4c96fa
+        - 7b0e5d3c41a94c0f9d62e8f1a3570b2d
+      message: "It is {{ states('sensor.outdoor_temperature') }} °C. Please close the windows."
+      duration:
+        hours: 2
+```
+
+- **The text** has up to 500 characters and can have several lines. Emoji, and letters of other
+  scripts such as Arabic, Greek and Cyrillic, are not in the font. A box with a cross stands in
+  their place.
+- **It is sent at once**, also during quiet hours and before the shortest interval is over. A newer
+  message or a rule can take its place. When that is over, the older message comes back for the rest
+  of its time. If the battery of the display is low, the message has the same small battery
+  in the corner as your dashboards.
+- **What you send yourself during a message stays** until the next update, and the message does not
+  come back. **Show the
+  usual dashboard** in Studio's settings ends a message early.
+- **A display that is asleep** gets the message when it wakes up. If its time is over by then, it gets
+  what comes after it instead, so choose a time that is longer than the sleep. Only if you pause the
+  display meanwhile can the message still appear later. It then stays until the pause is over.
+- **A [paused display](#pause-a-display)** gets no message, whoever asks for it, and not later either.
+- **After a restart of Home Assistant** a message stays until its end only if Studio is sure that it
+  is on the display. Else the display goes back to what it should show.
+- **A display takes 12 new messages an hour** at most, to spare its battery.
+
+The action answers before the message is sent, with a `status` for each display. What became of it
+stands in **Last sends**:
+
+| `status` | Meaning |
+|---|---|
+| `accepted` | Studio took the message and tries to show it until `ends_at` |
+| `paused` | You paused the display. `resumes_at` says when the pause ends, if it has an end |
+
+If a display cannot take the message, the others still get it. The action then fails and says why,
+for example because a display has no usual dashboard or cannot be reached.
+
+**Privacy:** Studio never stores or logs the text. Home Assistant itself can: an automation contains
+it, and so do its traces.
+
 ## Control a display from Home Assistant
 
 Studio adds five entities to the device that OpenDisplay has for each display. Use them on your Home
@@ -1108,10 +1176,10 @@ hours still count.
   sends, and with **Dashboard** or **Send now** in Home Assistant. The pause goes on. The editor, or
   the dialog with the picture, says that the picture stays until it ends.
 - **Automations get the answer `paused`** from the action `opendisplay_studio.send_dashboard`. It is
-  no error, and what they asked for is not sent later. Last sends shows "Not sent: the display is
-  paused". The action still fails if OpenDisplay has not loaded the display, or if the dashboard has
-  another size, as it does without a pause. A script that you start yourself counts as you, so it
-  still sends.
+  no error, and what they asked for is not sent later. [Messages](#show-a-message) get the same
+  answer. Last sends shows "Not sent: the display is paused". The action still fails if OpenDisplay
+  has not loaded the display, or if the dashboard has another size, as it does without a pause. A
+  script that you start yourself counts as you, so it still sends.
 - **A new choice is kept.** You and your automations can choose another dashboard or turn
   **Automatic refreshing** on. The display shows it after the pause.
 - **A picture that is already on its way can still arrive**, also when it waits for a sleeping

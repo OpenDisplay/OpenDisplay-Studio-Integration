@@ -168,6 +168,7 @@
   "sending.py",
   "sensor.py",
   "sent_pictures.py",
+  "show_message.py",
   "source_slots.py",
   "starters.py",
   "stored_element.py",
