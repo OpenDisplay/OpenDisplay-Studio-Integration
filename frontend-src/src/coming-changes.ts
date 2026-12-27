@@ -1,6 +1,11 @@
 import { isUsable } from "./display-rules";
 import { isOver, nameOf, usesList } from "./display-schedules";
-import { isMidnight, momentText, type Clock } from "./moment-text";
+import {
+  isAfterToday,
+  isMidnight,
+  momentText,
+  type Clock,
+} from "./moment-text";
 import { strings } from "./strings";
 import type { ComingChange, Dashboard, ScheduledDisplay } from "./types";
 
@@ -27,17 +32,30 @@ export interface ComingToday {
   isCut: boolean;
 }
 
-/** The time of a turn is not certain, and then neither is what a list shows later. */
+/** Each time at which something of this is over. */
+export const comingMoments = ({ coming }: ScheduledDisplay): string[] =>
+  coming
+    ? [
+        ...coming.items.flatMap(({ at, inTurnUntil = at }) => [
+          at,
+          inTurnUntil,
+        ]),
+        coming.validUntil,
+      ]
+    : [];
+
+/** A turn can go on until later than its own line. */
+const isShown = ({ at, inTurnUntil }: ComingChange, clock: Clock): boolean =>
+  !isOver(inTurnUntil ?? at, clock);
+
 const wordsFor = (
-  { dashboardId, cause, ruleName }: ComingChange,
-  isAfterTurn: boolean,
+  { dashboardId, cause, ruleName, isLikely }: ComingChange,
   nameFor: (dashboardId: string) => string
 ): Pick<ComingRow, "what" | "more"> => {
   const text = strings.displays.coming;
   if (dashboardId === null) return { what: text.pauseEnds, more: "" };
   const name = nameFor(dashboardId);
   const what = cause === "rule_ended" ? text.backTo(name) : name;
-  const isLikely = isAfterTurn && cause !== "rule" && cause !== "turn";
   const reason = ruleName ? text.byRule(ruleName) : "";
   return {
     what: isLikely ? text.probably(what) : what,
@@ -45,38 +63,44 @@ const wordsFor = (
   };
 };
 
-const comingRows = (
+const comingRow = (
+  item: ComingChange,
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
-): ComingRow[] => {
+): ComingRow => {
   const text = strings.displays.coming;
-  const items = display.coming?.items ?? [];
-  const firstTurn = items.findIndex(({ cause }) => cause === "turn");
-  const nameFor = (id: string): string =>
-    nameOf(id, display, dashboards) ?? strings.displays.rules.someDashboard;
-  return items.flatMap((item, place): ComingRow[] => {
-    const { at, cause, inTurnUntil } = item;
-    const goesOn = Boolean(inTurnUntil) && !isOver(inTurnUntil, clock);
-    const end = isMidnight(inTurnUntil, clock)
-      ? ""
-      : momentText(inTurnUntil, clock);
-    if (isOver(at, clock)) {
-      return goesOn ? [{ time: "", what: text.inTurn(end), more: "" }] : [];
-    }
-    const time = momentText(at, clock);
-    const words = wordsFor(item, firstTurn >= 0 && place > firstTurn, nameFor);
-    return [
-      {
-        time: cause === "turn" ? text.about(time) : time,
-        what: words.what,
-        more: goesOn ? text.afterThat(text.inTurn(end)) : words.more,
-      },
-    ];
-  });
+  const { at, cause, inTurnUntil } = item;
+  const end = isMidnight(inTurnUntil, clock)
+    ? ""
+    : momentText(inTurnUntil, clock);
+  if (isOver(at, clock)) return { time: "", what: text.inTurn(end), more: "" };
+  const time = momentText(at, clock);
+  const { what, more } = wordsFor(
+    item,
+    (id) =>
+      nameOf(id, display, dashboards) ?? strings.displays.rules.someDashboard
+  );
+  return {
+    time: cause === "turn" ? text.about(time) : time,
+    what,
+    more: inTurnUntil ? text.afterThat(text.inTurn(end)) : more,
+  };
 };
 
-/** Nothing if nobody knows what comes, or if nothing is set up that could change the display. */
+/** What is said if no change is left. Empty if that cannot be said for the rest of the day. */
+const nothingText = (
+  { coming, pause }: ScheduledDisplay,
+  clock: Clock
+): string => {
+  const text = strings.displays.coming;
+  if (pause?.until === null) return text.untilResumed;
+  if (!coming || coming.isCut || isOver(coming.validUntil, clock)) return "";
+  // The day of the reader can go on after that of Home Assistant.
+  return isAfterToday(coming.validUntil, clock) ? text.nothing : "";
+};
+
+/** Nothing if there is nothing to say, or if nothing is set up that could change the display. */
 export const comingToday = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
@@ -84,34 +108,32 @@ export const comingToday = (
 ): ComingToday | undefined => {
   const { coming, pause, rules } = display;
   if (!coming) return undefined;
-  const text = strings.displays.coming;
-  const rows = comingRows(display, dashboards, clock);
-  const isCut = Boolean(coming.isCut);
+  const rows = coming.items
+    .filter((item) => isShown(item, clock))
+    .map((item) => comingRow(item, display, dashboards, clock));
+  const isEmpty = rows.length === 0;
   const hasRule = rules.some((rule) => isUsable(rule) && rule.enabled);
-  if (rows.length === 0 && !hasRule && !pause && !usesList(display)) {
-    return undefined;
-  }
-  // If told ones are over, the next news can be of another day.
-  const isNothing = coming.items.length === 0 && !isCut;
-  const nothing = pause?.until === null ? text.untilResumed : text.nothing;
+  if (isEmpty && !hasRule && !pause && !usesList(display)) return undefined;
+  const nothing = isEmpty ? nothingText(display, clock) : "";
+  const isCut = Boolean(coming.isCut) && !isOver(coming.validUntil, clock);
+  if (isEmpty && !nothing && !isCut) return undefined;
   // Until a pause ends, no rule changes anything.
-  const isHeld = Boolean(pause) && rows.length === 0;
-  return {
-    rows,
-    nothing: isNothing ? nothing : "",
-    help: hasRule && !isHeld ? text.othersNotListed : "",
-    isCut,
-  };
+  const isHeld = Boolean(pause) && isEmpty;
+  const help = strings.displays.coming.othersNotListed;
+  return { rows, nothing, help: hasRule && !isHeld ? help : "", isCut };
 };
 
-/** The next change in one short line. Empty if there is none, or nobody knows. */
+/** The next change in one short line, or nothing. When a pause ends is said beside it. */
 export const nextChangeText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): string => {
-  const [first] = comingRows(display, dashboards, clock);
-  return first?.time
-    ? strings.displays.coming.next(`${first.time} ${first.what}`)
-    : "";
+  const item = display.coming?.items.find((one) => isShown(one, clock));
+  if (!item || item.dashboardId === null) return "";
+  const { time, what, more } = comingRow(item, display, dashboards, clock);
+  if (!time) return "";
+  const { next } = strings.displays.coming;
+  const isAfterPause = item.cause === "pause_ended";
+  return next(isAfterPause ? `${what} ${more}` : `${time} ${what}`);
 };

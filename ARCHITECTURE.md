@@ -544,8 +544,11 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
 - A moment gives one line, and only if the dashboard changes. What starts and ends below something
   else counts, but is not told. A dashboard that cannot be shown is never promised.
 - In a pause everything goes on unseen. Its end always is a line, unless there is too much to look
-  at before it. The `dashboardId` is null if the normal dashboard cannot be shown. Without an end, or
-  with one after today, there are no items.
+  at before it. The `dashboardId` is null if nothing is sent then: the normal dashboard cannot be
+  shown, or `automatic` is off and no change waits. `_note_change` decides that as `RunningRules`
+  does: what a person sent stays, unless a rule begins after it. Without an end, or with one after
+  today, there are no items.
+- `validUntil` is that midnight. After it the forecast says nothing, also not that nothing comes.
 - They are the times at which a display should change. Uploads, sleep and the shortest interval can
   make a picture later. A picture that somebody sent is no change that comes.
 - A step of a rule that is not urgent is told for when the rule fires, but its picture waits for the
@@ -566,7 +569,8 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
   later than told if uploads take long, and the panel hears of it at each arrival. The forecast also
   leaves out the five seconds before a paced picture, and that new content of a dashboard is a
   delivery too, after which the next picture waits. **By then a step of a rule can lead to another
-  dashboard than was told**, because it counts from the one whose turn it is.
+  dashboard than was told**, because it counts from the one whose turn it is. Such an item has
+  `isLikely`, as soon as the list went on from a turn whose arrival is only expected.
 - Of a turn that has not arrived and is about to, the time counts from the next whole minute, or
   each news would have another time. That can be up to a minute too late. While an upload goes on
   the panel hears nothing new, so what it knows is late by that upload. If the display sleeps or
@@ -587,10 +591,12 @@ clock can jump. Those looks tell something only if `coming` is another one.
 
 `coming-changes.ts` puts it into words for `ods-display-coming` in the details and for the list of
 displays, and works out no change itself. It leaves out what is over, says "about" for turns, and
-"probably" for a dashboard that depends on earlier turns. Without `coming` it says nothing at all.
+"probably" for `isLikely`. "Nothing more today" is said only if `validUntil` is not before the
+midnight of the reader. Without `coming` it says nothing at all.
 
-In the panel, `display-schedules.ts` has all sentences that name what a display shows: `shownText`
-for the list of displays, `nextUpdateText`, and `ruleText` for the texts after a send. In a pause
+In the panel, `display-schedules.ts` has the sentences about the usual dashboard, the next update
+(`nextUpdateText`) and the rule that runs (`ruleText`, for the texts after a send). `shownText` in
+`display-lists.ts` names what a display shows, for the list of displays. In a pause
 `shownText` names what `lastDashboardId` says, or nothing. `MomentWatch` draws an element again when
 a time in it is over. `ods-display-rules` lists the rules in the details of a display and turns them
 off, deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems

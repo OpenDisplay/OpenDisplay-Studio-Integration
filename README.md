@@ -827,7 +827,10 @@ lines, and the list of displays names the next change.
 
 - Turns of a list say "about", because the time of each dashboard counts from when it arrives. What a
   rule for the next or previous dashboard shows after that is only "probably" right.
-- After three turns in a row, Studio only says until when the dashboards go on in turn.
+- Of many turns in a row, only the first three are listed, and until when the dashboards go on in
+  turn. A dashboard that then stays is listed too.
+- When a [pause](#pause-a-display) ends, a dashboard is named only if Studio sends it then. If "Keep up
+  to date" is off, a picture that you sent stays.
 - Rules that wait for something other than a fixed time are not listed, because nobody knows when that
   happens.
 

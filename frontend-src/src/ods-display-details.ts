@@ -459,16 +459,6 @@ export class OdsDisplayDetails extends LitElement {
     `;
   }
 
-  private renderComing(): TemplateResult {
-    return html`
-      <ods-display-coming
-        .hass=${this.hass}
-        .display=${this.display}
-        .dashboards=${this.dashboards}
-      ></ods-display-coming>
-    `;
-  }
-
   private renderInterval(
     key: "minimumMinutes" | "longestMinutes",
     label: string,
@@ -647,8 +637,13 @@ export class OdsDisplayDetails extends LitElement {
       ${this.renderHeader()} ${this.renderAlerts()}
       ${usesList(this.display) ? nothing : this.renderDashboard()}
       ${this.renderList()} ${this.renderAutomatic()} ${this.renderTimes()}
-      ${this.renderComing()} ${this.renderRules()} ${this.renderPause()}
-      ${this.renderLastSends()} ${this.renderMore()}
+      <ods-display-coming
+        .hass=${this.hass}
+        .display=${this.display}
+        .dashboards=${this.dashboards}
+      ></ods-display-coming>
+      ${this.renderRules()} ${this.renderPause()} ${this.renderLastSends()}
+      ${this.renderMore()}
     `;
   }
 }

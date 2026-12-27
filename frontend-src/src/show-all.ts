@@ -16,6 +16,12 @@ export class ShowAll {
     return this.isOn || place < this.first;
   }
 
+  /** The list can get shorter, and the focus must not be lost with the button. */
+  public get hasFocus(): boolean {
+    const focused = this.host.shadowRoot?.activeElement;
+    return focused?.classList.contains("toggle") ?? false;
+  }
+
   private toggle(): void {
     this.isOn = !this.isOn;
     this.host.requestUpdate();
@@ -26,10 +32,8 @@ export class ShowAll {
     count: number,
     about: string
   ): TemplateResult | typeof nothing {
-    // The list can get shorter, and the focus must not be lost with the button.
-    const focused = this.host.shadowRoot?.activeElement;
-    const isInUse = this.isOn || focused?.classList.contains("toggle");
-    if (count <= this.first && !isInUse) return nothing;
+    const isNeeded = count > this.first || (this.isOn && count > 0);
+    if (!isNeeded && !this.hasFocus) return nothing;
     const { showAll, showFewer } = strings.displays.sends;
     const label = this.isOn ? showFewer : showAll(count);
     return html`

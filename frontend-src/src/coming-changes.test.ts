@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comingToday, nextChangeText } from "./coming-changes";
+import { comingMoments, comingToday, nextChangeText } from "./coming-changes";
 import { nextMoment } from "./display-rules";
 import type { Clock } from "./moment-text";
 import { dashboardWith } from "./test-support";
@@ -26,6 +26,7 @@ const at = (
   cause: ComingChange["cause"],
   more: Partial<ComingChange> = {}
 ): ComingChange => ({ at: `${DAY}${time}Z`, dashboardId, cause, ...more });
+const TOMORROW = "2026-12-26T00:00Z";
 const EVENING = at("18:00", "evening", "rule", { ruleName: "Evening" });
 
 const displayWith = (
@@ -38,7 +39,7 @@ const displayWith = (
     running: null,
     pause: null,
     rules: [RULE],
-    coming: items && { items },
+    coming: items && { items, validUntil: TOMORROW },
     ...values,
   }) as ScheduledDisplay;
 
@@ -70,8 +71,11 @@ describe("what comes later today", () => {
       at("14:00", "calendar", "turn"),
       at("14:30", "weather", "turn", { inTurnUntil: `${DAY}18:00Z` }),
       EVENING,
-      at("20:00", "weather", "rule_ended"),
-      at("21:00", "calendar", "previous", { ruleName: "Button" }),
+      at("20:00", "weather", "rule_ended", { isLikely: true }),
+      at("21:00", "calendar", "previous", {
+        ruleName: "Button",
+        isLikely: true,
+      }),
       at("21:30", "weather", "turn", { inTurnUntil: "2026-12-26T00:00Z" }),
     ];
 
@@ -89,10 +93,12 @@ describe("what comes later today", () => {
   it("leaves out what is over, but not the turns that go on", () => {
     const items = [
       at("14:30", "weather", "turn", { inTurnUntil: `${DAY}18:00Z` }),
-      EVENING,
+      at("19:00", "evening", "rule", { ruleName: "Evening" }),
     ];
     const display = displayWith(items);
-    const evening = "18:00 Evening (rule Evening)";
+    const evening = "19:00 Evening (rule Evening)";
+    const wait = (clock: Clock) =>
+      nextMoment(display, clock.now, comingMoments(display));
 
     expect(linesOf(display, clockAt("14:30"))).toEqual([
       "in turn until 18:00",
@@ -100,9 +106,12 @@ describe("what comes later today", () => {
     ]);
     // Nobody knows when the next turn is.
     expect(nextChangeText(display, dashboards, clockAt("14:30"))).toBe("");
-    expect(linesOf(display, clockAt("18:00"))).toEqual([]);
-    expect(nextMoment(display, NOON.now)).toBe(150 * 60_000);
-    expect(nextMoment(display, clockAt("14:30").now)).toBe(210 * 60_000);
+    expect(linesOf(display, clockAt("18:00"))).toEqual([evening]);
+    expect(wait(NOON)).toBe(150 * 60_000);
+    expect(wait(clockAt("14:30"))).toBe(210 * 60_000);
+    expect(wait(clockAt("18:00"))).toBe(60 * 60_000);
+    // Then nothing is known any more.
+    expect(wait(clockAt("19:00"))).toBe(300 * 60_000);
   });
 
   it("has no wrong name for a dashboard that it does not know", () => {
@@ -147,7 +156,7 @@ describe("what is said instead of changes", () => {
     ],
     [
       "if there may be more",
-      { coming: { items: [], isCut: true } },
+      { coming: { items: [], validUntil: TOMORROW, isCut: true } },
       ["", others],
     ],
     ["if nobody knows", { coming: undefined }, undefined],
@@ -161,12 +170,50 @@ describe("what is said instead of changes", () => {
     expect(noteOf(displayWith([], values))).toEqual(expected);
   });
 
-  it("does not promise a quiet day once told changes are over", () => {
+  it("holds until the midnight of Home Assistant", () => {
+    const night = { ...NOON, now: new Date("2026-12-26T00:00Z") };
+    const paused = displayWith([], { pause: { until: null } });
+
     expect(noteOf(displayWith([EVENING]), clockAt("23:59"))).toEqual([
-      "",
+      "Nothing more today.",
       others,
     ]);
+    expect(noteOf(displayWith([]), night)).toBeUndefined();
+    expect(noteOf(paused, night)).toEqual(["Nothing until you resume.", ""]);
   });
+
+  it("does not speak for the rest of a day that is longer for the reader", () => {
+    const inZone = (timeZone: string, time: string) =>
+      noteOf(displayWith([]), { ...clockAt(time), timeZone });
+
+    expect(inZone("America/Los_Angeles", "22:20")).toBeUndefined();
+    // It is tomorrow there already.
+    expect(inZone("Europe/Berlin", "23:30")).toBeUndefined();
+    expect(inZone("Europe/Berlin", "12:00")?.[0]).toBe("Nothing more today.");
+  });
+});
+
+it("takes the name that the display tells, which can be newer", () => {
+  const dashboard = {
+    id: "weather",
+    name: "Forecast",
+    state: "ready",
+  } as const;
+  const display = displayWith([at("20:00", "weather", "rule_ended")], {
+    dashboard,
+  });
+
+  expect(linesOf(display)).toEqual(["20:00 back to Forecast"]);
+});
+
+it("does not repeat the end of a pause in the overview", () => {
+  const paused = (dashboardId: string | null) =>
+    displayWith([at("18:00", dashboardId, "pause_ended"), EVENING]);
+
+  expect(nextChangeText(paused(null), dashboards, NOON)).toBe("");
+  expect(nextChangeText(paused("weather"), dashboards, NOON)).toBe(
+    "Next: Weather (after the pause)"
+  );
 });
 
 it("names only the next change in the overview", () => {

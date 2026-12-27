@@ -358,7 +358,9 @@ class TestLimits:
 
         assert day.lines() == [("10:01", "l", "L")]
         assert day.comes().is_cut
-        assert day.comes(Paused(at("23:00"))) == Coming((), is_cut=True)
+        assert day.comes(Paused(at("23:00"))) == Coming(
+            (), at("00:00", "2026-12-25"), is_cut=True
+        )
 
     def test_many_rules_fire_all_day(self) -> None:
         """At most 1000 starts are looked at, but all of the last moment."""
@@ -370,7 +372,9 @@ class TestLimits:
 
         assert day.comes(last_look).items[0].dashboard_id == "r18"
         assert day.comes(last_look).is_cut
-        assert day.comes(Paused(at(clocks[53]))) == Coming((), is_cut=True)
+        assert day.comes(Paused(at(clocks[53]))) == Coming(
+            (), at("00:00", "2026-12-25"), is_cut=True
+        )
 
 
 class TestAList:
@@ -552,6 +556,22 @@ class TestAList:
             ("10:15:30", "b", "rule_ended"),
             ("10:25:30", "c", "turn"),
         ]
+
+    def test_what_depends_on_an_arrival_is_only_likely(self) -> None:
+        """If B arrives at 10:01, the second step finds it, and C comes and not D."""
+        day = Day()
+        day.take_turns(("a", 60), ("b", 10), ("c", 30), ("d", 30))
+        day.add("Next", "10:10", "10:20", move="next")
+        day.add("L", "10:30", minutes=60)
+        lines = [(line.dashboard_id, line.is_likely) for line in day.comes().items]
+        assert lines[:4] == [("b", False), ("d", True), ("l", False), ("a", True)]
+
+        # A is there, so its end is certain, and what follows in the list too.
+        day = Day()
+        day.take_turns(("a", 10), ("b", 60))
+        day.add("L", "10:05", minutes=10)
+        lines = [(line.dashboard_id, line.is_likely) for line in day.comes().items]
+        assert lines[:2] == [("l", False), ("b", False)]
 
     def test_a_rule_moved_it_just_now(self) -> None:
         """Its button and its time at the same moment are one step."""

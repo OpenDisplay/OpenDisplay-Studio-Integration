@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import { nextChangeText } from "./coming-changes";
+import { comingMoments, nextChangeText } from "./coming-changes";
 import { pausedText } from "./display-pause";
 import { shownText } from "./display-lists";
 import { emit } from "./events";
@@ -55,6 +55,11 @@ export class OdsDisplayOverview extends LitElement {
       .shown {
         color: var(--studio-muted);
       }
+      .next {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .states {
         display: flex;
         flex-wrap: wrap;
@@ -90,7 +95,7 @@ export class OdsDisplayOverview extends LitElement {
 
   public constructor() {
     super();
-    new MomentWatch(this, () => [this.display]);
+    new MomentWatch(this, () => [this.display], comingMoments);
   }
 
   public focus(options?: FocusOptions): void {
@@ -161,7 +166,7 @@ export class OdsDisplayOverview extends LitElement {
           ${
             next
               ? html`
-                  <span class="shown">${next}</span>
+                  <span class="shown next" title=${next}>${next}</span>
                 `
               : nothing
           }

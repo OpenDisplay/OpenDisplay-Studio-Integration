@@ -238,9 +238,10 @@ export const nameOf = (
   { dashboard }: ScheduledDisplay,
   dashboards: Dashboard[]
 ): string | undefined => {
+  // This is newer if it was renamed in another browser.
+  if (dashboard?.id === dashboardId && dashboard.name) return dashboard.name;
   const known = dashboards.find(({ id }) => id === dashboardId);
-  if (known) return labelOf(known.name);
-  return dashboard?.id === dashboardId ? labelOf(dashboard.name) : undefined;
+  return known && labelOf(known.name);
 };
 
 /** The dashboard of now that another one is shown instead of. */

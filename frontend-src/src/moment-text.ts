@@ -51,6 +51,12 @@ const dayNumber = (moment: Date, timeZone?: string): number => {
   return day / (24 * 60 * 60 * 1000);
 };
 
+/** Whether a moment is not today any more, in the time zone of the clock. */
+export const isAfterToday = (
+  moment: string,
+  { timeZone, now }: Clock
+): boolean => dayNumber(new Date(moment), timeZone) > dayNumber(now, timeZone);
+
 /** Whether a day begins then, in the time zone of the clock. */
 export const isMidnight = (
   moment: string | undefined,

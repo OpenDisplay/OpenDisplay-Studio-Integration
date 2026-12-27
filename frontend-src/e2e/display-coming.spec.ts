@@ -26,7 +26,12 @@ const RULE = {
   until: null,
   urgent: false,
 };
-const WITH_RULE = { schedule: KEPT, rules: [RULE], coming: { items: ITEMS } };
+const validUntil = "2026-12-25T00:00:00+00:00";
+const WITH_RULE = {
+  schedule: KEPT,
+  rules: [RULE],
+  coming: { items: ITEMS, validUntil },
+};
 
 const coming = (page: Page) => details(page).locator("ods-display-coming");
 const lines = (page: Page) => coming(page).getByRole("listitem");
@@ -54,7 +59,7 @@ test("the details list the next changes, all of them if asked, and drop what is 
   await expect(lines(page)).toHaveCount(4);
 
   // News keep it open, and the focus where it is, also if few are left.
-  const cut = { items: ITEMS.slice(0, 3), isCut: true };
+  const cut = { items: ITEMS.slice(0, 3), validUntil, isCut: true };
   await changeDisplay(page, "hallway", { coming: cut });
   await expect(lines(page)).toHaveCount(3);
   await expect(coming(page)).toContainText("There may be more today.");
@@ -66,11 +71,37 @@ test("the details list the next changes, all of them if asked, and drop what is 
   await page.clock.runFor(10 * 60_000);
   await expect(lines(page)).toHaveCount(2);
   await expect(lines(page).first()).toContainText("20:00");
+
+  // The button stays while it has the focus, and goes without any line.
+  await changeDisplay(page, "hallway", { coming: undefined });
+  await expect(lines(page)).toHaveCount(0);
+  await expect(fewer).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(coming(page)).toBeHidden();
   await changeDisplay(page, "hallway", {
     pause: { until: null },
-    coming: { items: [] },
+    coming: { items: [], validUntil },
   });
   await expect(coming(page)).toContainText("Nothing until you resume.");
+  await expect(coming(page).getByRole("button")).toHaveCount(0);
+});
+
+test("yesterday's empty forecast says nothing about today", async ({
+  page,
+}) => {
+  await page.clock.install({ time: NOW });
+  await openDisplays(page);
+  await page.clock.setFixedTime(new Date("2026-12-24T23:55:00Z"));
+  await changeDisplay(page, "hallway", {
+    ...WITH_RULE,
+    coming: { items: [], validUntil },
+  });
+  await expect(coming(page)).toContainText("Nothing more today.");
+
+  // No news come, as while the connection is lost.
+  await page.clock.setFixedTime(new Date(validUntil));
+  await page.clock.runFor(5 * 60_000);
+  await expect(coming(page)).toBeHidden();
 });
 
 test("the overview names the next change until it is over", async ({
@@ -91,6 +122,7 @@ test("the overview names the next change until it is over", async ({
 test("what comes fits a phone in German", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDisplays(page, {
+    devices: ["hallway", "kitchen"],
     language: "de",
     settings: "Einstellungen öffnen",
   });
@@ -101,8 +133,25 @@ test("what comes fits a phone in German", async ({ page }) => {
     at("20:00", "day", "next", { ruleName }),
     at("21:00", "weather", "turn", { inTurnUntil }),
   ];
-  await changeDisplay(page, "hallway", { ...WITH_RULE, coming: { items } });
-  await expect(lines(page).first()).toHaveText(/gegen 19:00\s+Weather/);
+  const name = "The weather beside the big window and the stairs";
+  await changeDisplay(page, "hallway", {
+    ...WITH_RULE,
+    schedule: { ...KEPT, dashboardId: "weather" },
+    dashboard: { id: "weather", name, state: "ready" },
+    coming: { items, validUntil },
+  });
+  const next = page.locator("ods-display-overview .next");
+  await expect(next).toHaveText(`Als Nächstes: gegen 19:00 ${name}`);
+  const height = (await next.boundingBox())?.height ?? 0;
+  const lineHeight = await next.evaluate((one) =>
+    parseFloat(getComputedStyle(one).lineHeight)
+  );
+  expect(height).toBeCloseTo(lineHeight, 0);
+  await expect(row(page, "Hallway display")).toHaveAccessibleName(
+    new RegExp(name)
+  );
+  await row(page, "Hallway display").click();
+  await expect(lines(page).first()).toHaveText(/gegen 19:00\s+The weather/);
   await expect(lines(page).last()).toContainText("für den Rest des Tages");
 
   const body = page.locator("ods-settings .settings");

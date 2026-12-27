@@ -1245,7 +1245,7 @@ class TestATriggerDoesNotWork:
         adding = wall.hass.async_create_task(wall.add("L", 10, triggers=at_time(30)))
         await wall.home.settle_beside_uploads()
         [hall] = await panel.newest()
-        assert (len(hall["rules"]), hall["coming"]) == (1, {"items": []})
+        assert (len(hall["rules"]), hall["coming"]["items"]) == (1, [])
 
         may_go_on.set()
         await adding

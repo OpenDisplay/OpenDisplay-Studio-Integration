@@ -185,19 +185,19 @@ export const hasOtherTimes = (
   );
 };
 
-/** In how many milliseconds the first of the times shown here is over, if there is one. */
+/**
+ * In how many milliseconds the first of the times shown here is over, if there is one. `others` are
+ * more times that count.
+ */
 export const nextMoment = (
-  { running, rules, turn, coming }: ScheduledDisplay,
-  now: Date
+  { running, rules, turn }: ScheduledDisplay,
+  now: Date,
+  others: Array<string | undefined> = []
 ): number | undefined => {
   const ignored = rules.map((rule) =>
     isUsable(rule) ? rule.ignoredUntil : undefined
   );
-  const changes = (coming?.items ?? []).flatMap(({ at, inTurnUntil }) => [
-    at,
-    inTurnUntil,
-  ]);
-  const left = [running?.endsAt, turn?.endsAt, ...ignored, ...changes]
+  const left = [running?.endsAt, turn?.endsAt, ...ignored, ...others]
     .map((moment) => Date.parse(moment ?? "") - now.getTime())
     .filter((time) => time > 0);
   return left.length > 0 ? Math.min(...left) : undefined;

@@ -548,3 +548,9 @@ one that is depends on when their pictures arrive. "Later today" does not say "p
 the next or previous dashboard.
 Accepted: The time is right, and the line follows with the next news. No step removes it yet.
 Since: 15.8c
+
+## In the hour that comes twice in autumn, "Later today" shows the same time twice
+When the clock goes back, a rule at 02:30 starts twice that night. Both lines say 02:30, and nothing tells
+which one is meant.
+Accepted: The order is right, and it is one hour a year. No step removes it yet.
+Since: 15.8c

@@ -22,7 +22,7 @@ from .test_armed_rules import at_time
 from .test_list_turns import LongUploads, SlowUploads, Turns
 from .test_paced_sends import at
 from .test_running_rules import HOUR, QUIET
-from .test_send_dashboard import HacsUploadError, add_display
+from .test_send_dashboard import HacsUploadError, Uploads, add_display
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -209,6 +209,72 @@ class TestTheClock:
         assert listener.news == 1
 
 
+@pytest.mark.parametrize(
+    ("before", "is_sent_by_hand", "in_pause", "expected"),
+    [
+        # Nobody wants another picture than that of the person.
+        ("", True, (), None),
+        ("", False, (), None),
+        # A rule that began earlier does not take its place either, also if it ends.
+        ("Long", True, (), None),
+        ("Short", True, (), None),
+        ("Short", False, (), "N"),
+        # One that begins in the pause does, also with the usual dashboard.
+        ("", True, ("Long",), "L"),
+        ("", True, ("Usual",), "N"),
+        ("Long", True, ("Long",), None),
+        # Once it is over too, the picture of the person stays.
+        ("", True, ("Short",), None),
+    ],
+)
+@pytest.mark.usefixtures("uploads")
+async def test_a_pause_ends_without_updates(  # noqa: PLR0913, PLR0917 - the parts of the story
+    wall: Wall,
+    listener: Listener,
+    before: str,
+    is_sent_by_hand: bool,  # noqa: FBT001
+    in_pause: tuple[str, ...],
+    expected: str | None,
+) -> None:
+    """A dashboard is told only if it is sent then, or its rule keeps it there."""
+    await wall.show_normal(automatic=False)
+    await wall.send("N")
+    await wall.add("C", triggers=at_time(-HOUR))
+    await wall.kept.until(20)
+    minutes = {"Long": 300, "Short": 20, "Usual": 300}
+    for name in {before, *in_pause} - {""}:
+        times = at_time(*([45] if name in in_pause else [-HOUR]))
+        shows = None if name == "Usual" else "L"
+        await wall.add(name, minutes[name], triggers=times, shows=shows)
+    if before:
+        await wall.start(before)
+    await wall.pause(HOUR)
+    if is_sent_by_hand:
+        await wall.send("C")
+    sent = len(wall.times)
+    listener.note()
+    [told, *_] = listener.lines
+    await wall.kept.every_half_minute_until(HOUR + 40)
+
+    assert told == (pytest.approx(80, abs=0.1), expected, "pause_ended")
+    assert [name for _, name in wall.times[sent:]] == ([expected] if expected else [])
+
+
+async def test_a_change_waits_for_the_end_of_the_pause(
+    wall: Wall, listener: Listener, uploads: Uploads
+) -> None:
+    """It was wanted before, but the display could not get it."""
+    await wall.show_normal(automatic=False)
+    await wall.add("L", 300)
+    uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+    await wall.start("L")
+    uploads.errors.clear()
+    await wall.pause(HOUR)
+    listener.note()
+
+    assert listener.lines[0][1:] == ("L", "pause_ended")
+
+
 async def test_one_display_fails(
     wall: Wall, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -231,8 +297,8 @@ async def test_one_display_fails(
             patch.setattr(coming_today, "dashboard_problem", fail)
             for _ in range(2):
                 assert coming.describe(attic) == {}
-                assert coming.describe(wall.hall) == {"coming": {"items": []}}
-        assert coming.describe(attic) == {"coming": {"items": []}}
+                assert coming.describe(wall.hall)["coming"]["items"] == []
+        assert coming.describe(attic)["coming"]["items"] == []
 
     text = "Could not work out what a display shows next"
     assert caplog.text.count(text) == 2

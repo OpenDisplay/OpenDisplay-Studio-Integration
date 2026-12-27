@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
+  comingMoments,
   comingToday,
   type ComingRow,
   type ComingToday,
@@ -15,6 +16,9 @@ import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 
 /** How many changes are there before the user asks for all. */
 const FIRST = 3;
+
+/** While only the button below it keeps the section there, because it has the focus. */
+const EMPTY: ComingToday = { rows: [], nothing: "", help: "", isCut: false };
 
 /** What a display shows later today, as far as that is known. Hidden if nobody knows. */
 @customElement("ods-display-coming")
@@ -77,14 +81,14 @@ export class OdsDisplayComing extends LitElement {
 
   public constructor() {
     super();
-    new MomentWatch(this, () => [this.display]);
+    new MomentWatch(this, () => [this.display], comingMoments);
   }
 
   protected willUpdate(): void {
     const { display, dashboards, hass } = this;
     this.today = comingToday(display, dashboards, clockOf(hass));
     // An empty one would still take a gap in the page.
-    this.hidden = !this.today;
+    this.hidden = !this.today && !this.showAll.hasFocus;
   }
 
   private renderRow({ time, what, more }: ComingRow): TemplateResult {
@@ -107,8 +111,8 @@ export class OdsDisplayComing extends LitElement {
   }
 
   protected render(): TemplateResult | typeof nothing {
-    if (!this.today) return nothing;
-    const { rows, nothing: nothingText, help, isCut } = this.today;
+    if (this.hidden) return nothing;
+    const { rows, nothing: nothingText, help, isCut } = this.today ?? EMPTY;
     const { title, mayBeMore } = strings.displays.coming;
     const isEndShown = this.showAll.shows(rows.length - 1);
     return html`

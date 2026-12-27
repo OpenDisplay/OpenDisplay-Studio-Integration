@@ -111,6 +111,9 @@ class ComingToday:
             _is_on_its_way(studio, device_id),
             studio.schedules.minimum_interval(device_id),
             has_arrived=latest is None or latest.counts_from is not None,
+            showing=studio.running_rules.showing(device_id),
+            is_automatic=device_id in studio.schedules.automatic(),
+            has_change=studio.running_rules.change(device_id) is not None,
         )
         now, zone = dt_util.utcnow(), dt_util.get_default_time_zone()
         return coming_changes(plan, display, now, zone)
