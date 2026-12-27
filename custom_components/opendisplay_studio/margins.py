@@ -110,6 +110,11 @@ class Fit:
         return self.window.y + floor(y * self.window.height / self.size[1])
 
 
+def hidden_by(fit: Fit | None) -> Margins:
+    """Return what the frame hides of a picture that fits as `fit_on` says."""
+    return NO_MARGINS if fit is None else fit.hidden
+
+
 def fit_between(size: tuple[int, int], hidden: Margins) -> Fit | None:
     """
     Return how a dashboard fits between margins that are turned to it.

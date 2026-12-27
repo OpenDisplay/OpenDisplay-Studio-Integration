@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -11,6 +11,7 @@ from .devices import (
     display_name,
     display_size,
     list_display_devices,
+    listed_display,
     sent_picture_size,
 )
 
@@ -42,6 +43,14 @@ def known_name(hass: HomeAssistant, device_id: str) -> str:
     if name is None:
         raise refusal("display_unknown", device_id=device_id)
     return name
+
+
+def available_display(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
+    """Return the entry of a display that can be sent to, or raise that it is not."""
+    device = listed_display(hass, device_id)
+    if device is None:
+        raise refusal("display_unavailable", display=known_name(hass, device_id))
+    return device
 
 
 def ready_dashboard(store: DashboardStore, dashboard_id: str) -> Dashboard:

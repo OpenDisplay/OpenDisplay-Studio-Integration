@@ -107,11 +107,6 @@ class Uploads:
         return None if self.status is None else {"status": self.status}
 
 
-@pytest.fixture
-def uploads(hass: HomeAssistant, action: None) -> Uploads:
-    return Uploads(hass)
-
-
 def add_display(
     hass: HomeAssistant,
     name: str,
