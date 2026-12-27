@@ -1107,12 +1107,13 @@ and out of backups. Deliberately simple: export writes a file, import reads a fi
     The import in the list of dashboards (16.1) shows the same dialog, but only when there is
     something to tell. Both list the web addresses of the file (16.3).
   - **Color mapping.** When the file uses colors the dashboard's palette does not have, the
-    dialog warns ("The file was made for another set of colors") and lists one row for each
+    dialog warns ("The display lacks these colors") and lists one row for each
     such color the file really uses, from its items, containers and widgets: the **source
     color** from the file (a swatch and its name) and a **target color** chosen in
     `ods-color-picker` of the dashboard's palette. Colors both palettes have are matched by
-    themselves and are not listed; for the others the picker starts on the nearest color of
-    the palette, so the dialog can always be confirmed and the user changes what they want.
+    themselves and are not listed; for the others the picker starts on `Keep` (17.2b), or on the
+    nearest color of the palette without OpenDisplay from HACS. So the dialog can always be
+    confirmed and the user changes what they want.
     A file made for a palette with more colors than the dashboard (six colors into three) is
     the common case, but the reverse needs no other rule. Mapping applies to every color
     field, nested ones (plot series, axes) and widget options included.
@@ -2348,9 +2349,10 @@ Inklets, editing tools, package support, touch and optional AI assistance.
   the original view. Neither saving nor sending uses the temporary settings. Test both editors
   with a smaller monochrome display and a larger color one. On return the original pixels,
   unsaved edits, undo history and linked display must all be unchanged.
-  - It is a dialog that only shows. It draws a copy with the user's own data, not with examples,
-    as the display would get it. Colors the display lacks become the nearest ones without a
-    question. To keep a display, the user chooses it in Dashboard settings.
+  - It is a dialog that only shows. It draws a copy with the user's own data, not with examples, as
+    the display would get it. Colors the display lacks are kept without a question (17.2b), or
+    become the nearest ones without OpenDisplay from HACS. To keep a display, the user chooses it in
+    Dashboard settings.
 - [x] **16.18 Containers as large as the display.** A container directly on the display gets the
   switches `Full width` and `Full height`. A full side takes the display inside its outer padding
   and follows when the dashboard gets another display, is turned or gets another padding, also in

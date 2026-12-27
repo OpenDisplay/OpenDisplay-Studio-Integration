@@ -5,7 +5,7 @@ import {
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
-import { ACCENT, colorLabel } from "./palettes";
+import { colorLabel } from "./palettes";
 import {
   colorFormData,
   withColorSettings,
@@ -213,12 +213,6 @@ export const dashboardFormData = (
   timeFormat: settings.timeFormat,
   ...displayFormData(settings.display),
 });
-
-/** The background, or white when the palette does not have it. Each has an accent color. */
-export const backgroundIn = (palette: PaletteId, background: string): string =>
-  background === ACCENT || PALETTE_COLORS[palette].includes(background)
-    ? background
-    : "white";
 
 /** Apply form edits to a copy of the display; a new size makes it "custom". */
 export const displayFromForm = (

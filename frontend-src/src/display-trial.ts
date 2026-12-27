@@ -1,6 +1,5 @@
 /** The open dashboard on another display, to look at. Nothing of it is kept. */
 
-import { makesColors } from "./color-settings";
 import {
   advancedIsWrong,
   displayIsValid,
@@ -55,18 +54,12 @@ interface Questions {
 }
 
 /** What to tell about the picture; the texts do not speak of applying it. */
-export const trialNotes = (
-  review?: DisplayReview,
-  hasColorLibrary?: boolean
-): Note[] => {
+export const trialNotes = (review?: DisplayReview): Note[] => {
   if (!review) return [];
   const text = strings.displayTrial;
   const notes = reviewNotes(review, text);
-  const colors = makesColors(hasColorLibrary)
-    ? text.colors
-    : text.nearestColors;
   return review.colors.length > 0
-    ? [{ ...colors, names: [] }, ...notes]
+    ? [{ ...text.colors, names: [] }, ...notes]
     : notes;
 };
 
@@ -119,7 +112,7 @@ export const tryOn = async (
     ...change.content,
   });
   return isWanted()
-    ? { ...picture, notes: trialNotes(found?.review, hasColorLibrary) }
+    ? { ...picture, notes: trialNotes(found?.review) }
     : undefined;
 };
 

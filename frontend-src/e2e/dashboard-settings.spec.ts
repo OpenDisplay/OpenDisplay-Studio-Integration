@@ -706,23 +706,24 @@ test.describe("a background that another display lacks", () => {
     await expect(background.locator("option:checked")).toHaveText("Red");
   });
 
-  test("becomes white without OpenDisplay from HACS, and comes back with the display before", async ({
+  test("is asked about like every color, and lost only with Apply", async ({
     page,
   }) => {
     const { background, device } = await withRedBackground(page, NO_LIBRARY);
-    await expect(background).toHaveValue("white");
+    await apply(page);
+    const row = review(page).locator("[data-source-color]");
+    await expect(row).toHaveText(/Red.*Black/s);
+
+    await review(page).getByRole("button", { name: "Back" }).click();
     await device.selectOption("hallway");
     await expect(background).toHaveValue("red");
-  });
 
-  test("does not take the place of one that was picked since", async ({
-    page,
-  }) => {
-    const { background, device } = await withRedBackground(page, NO_LIBRARY);
-    await background.selectOption("black");
-    await background.selectOption("white");
-    await device.selectOption("hallway");
-    await expect(background).toHaveValue("white");
+    await device.selectOption("kitchen");
+    await apply(page);
+    await review(page).getByRole("button", { name: "Apply" }).click();
+    await expect
+      .poll(async () => (await previewed(page)).display?.background)
+      .toBe("black");
   });
 });
 

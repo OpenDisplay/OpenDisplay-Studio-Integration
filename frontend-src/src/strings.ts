@@ -1303,15 +1303,13 @@ export const strings = {
     } satisfies Record<RefreshMode, string>,
   },
 
-  /** What the user is asked and told before a dashboard gets another display. */
+  /** What the user has to know before a dashboard gets another display. An import has `colors`. */
   displayReview: {
     title: "On the new display",
     subtitle: "Nothing has changed yet. Check this, then apply or go back.",
     colors: {
-      title: "The new display lacks these colors",
-      help: "Kept colors stay stored, and the display shows something similar. You can also replace them. Colors in templates stay as they are.",
-      helpWithNearest:
-        "Choose one of its colors for each of them, or keep it. A kept color can be hard to see. Colors in templates stay as they are.",
+      title: "The display lacks these colors",
+      help: "Keep or replace each color. A kept one stays stored, but can look different on the display or be hard to see. Colors in templates stay as they are.",
     },
     outside: {
       title: "These elements are cut or no longer visible",
@@ -1350,11 +1348,7 @@ export const strings = {
     wrongSize: "Enter a width and a height from 64 to 4096 pixels.",
     colors: {
       title: "This display lacks some colors",
-      help: "The picture shows what it makes of them.",
-    },
-    nearestColors: {
-      title: "Colors this display lacks are shown as the nearest ones",
-      help: "Colors in templates stay as they are.",
+      help: "They can look different there.",
     },
     outside: {
       title: "These elements are cut or not visible on this display",
@@ -2616,11 +2610,6 @@ export const strings = {
     },
     adjusted:
       "The file was made for a larger display, so some elements were made smaller or moved nearer. Move them where you want after the import.",
-    colorsTitle: "The file was made for another set of colors",
-    colorsHelp:
-      "Kept colors stay as they are, and the display shows something similar. You can also replace them.",
-    colorsHelpWithNearest:
-      "Choose a color of this dashboard for each of them, or keep it. A kept color can be hard to see.",
     confirm: "Import",
   },
 

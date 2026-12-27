@@ -34,7 +34,6 @@ import type {
   ImportPlan,
   ItemBounds,
   ImportReport,
-  PaletteId,
   PrimitiveDefinition,
   PrimitiveItem,
   StudioItem,
@@ -129,14 +128,16 @@ const recolored = <T>(value: T, map: Record<string, string>): T =>
       : entry
   ) as T;
 
-/** The colors of the elements that a palette lacks and that are not mapped yet. */
+/** The colors of the elements, and `others`, that a display lacks and that are not mapped yet. */
 const colorsToMap = (
   items: StudioItem[],
-  palette: PaletteId,
-  colorMap: Record<string, string>
+  { palette, nativeColors }: Display,
+  colorMap: Record<string, string>,
+  others: string[] = []
 ): ImportPlan["colorsToMap"] => {
+  if (nativeColors === false) return [];
   const [suggestion] = PALETTE_COLORS[palette];
-  return [...textsIn(items, COLOR_KEYS)]
+  return [...new Set([...textsIn(items, COLOR_KEYS), ...others])]
     .filter(
       (color) =>
         EVERY_COLOR.has(color) &&
@@ -350,7 +351,7 @@ export const changedDisplay = (
     JSON.stringify(item) !== JSON.stringify(placed.items[index]);
   return {
     content: { items: recolored(items, colorMap) },
-    colorsToMap: colorsToMap(items, display.palette, colorMap),
+    colorsToMap: colorsToMap(items, display, colorMap, [display.background]),
     moved:
       dashboard.mode === "basic"
         ? []
@@ -381,7 +382,7 @@ export const preparedImport = (
       ...(layout === undefined ? {} : { layout }),
       items,
     },
-    colorsToMap: colorsToMap(design.items, open.display.palette, colorMap),
+    colorsToMap: colorsToMap(design.items, open.display, colorMap),
     sourcePalette: design.display.palette,
     adjusted: false,
     report: reportOn(items, false, installed),
@@ -479,7 +480,7 @@ export const preparedGroup = (
   const [prepared] = recolored(imported.items, colorMap);
   return {
     group: prepared as ContainerItem,
-    colorsToMap: colorsToMap([group], display.palette, colorMap),
+    colorsToMap: colorsToMap([group], display, colorMap),
     sourcePalette: madeFor.palette,
     adjusted: JSON.stringify(placed) !== JSON.stringify(group),
     ...(placed.width < group.width

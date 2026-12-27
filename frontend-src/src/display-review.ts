@@ -37,7 +37,7 @@ export type DrawnDashboard = PicturedTurns;
 export interface DisplayReview {
   /** The dashboard this was found for. */
   of: Dashboard;
-  /** The colors its elements use that the new display lacks. */
+  /** The colors it uses that the new display lacks. */
   colors: ColorToMap[];
   /** The names of what the new display cuts or does not show; `undefined` if unknown. */
   outside?: string[];
@@ -273,6 +273,15 @@ const withItsColors = (
   display: { ...dashboard.display, palette, background },
 });
 
+/** A display whose background is replaced if the user agreed to that. */
+const recolored = (
+  display: Dashboard["display"],
+  { colorMap }: AgreedReview
+): Dashboard["display"] => ({
+  ...display,
+  background: colorMap[display.background] ?? display.background,
+});
+
 /** What a change of the display means for a dashboard that the user has not agreed to. */
 const reviewOf = async (
   before: Dashboard,
@@ -331,7 +340,9 @@ export const settledChange = async (
   if (!hasSameContent(current, after)) {
     return settledChange(hass, settings, questions);
   }
-  const { content } = change;
+  const content = isAgreed
+    ? { ...change.content, display: recolored(settings.display, agreed) }
+    : change.content;
   return review && hasSomethingToTell(review)
     ? { content, review }
     : { content };

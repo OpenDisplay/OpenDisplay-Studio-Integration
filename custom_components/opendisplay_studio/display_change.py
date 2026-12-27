@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import chain
 from typing import Any, Final, NamedTuple
@@ -78,20 +78,24 @@ def fitted_design(
 
 
 def with_mapped_colors(
-    design: dict[str, Any], color_map: dict[str, str], installation: Installation
+    design: dict[str, Any],
+    color_map: dict[str, str],
+    installation: Installation,
+    others: Iterable[str] = (),
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """
-    Replace the mapped colors of a validated design.
+    Replace the mapped colors in the elements of a validated design.
 
     Also returns the colors its palette lacks that are not mapped yet, each with the
     nearest one the palette has. None is lacking if Studio makes every color of dots.
+    `others` are colors in use beside those of the elements.
     """
     palette = design["display"]["palette"]
     registry, primitives = installation.widgets, installation.primitives
     lacking = []
     if not _makes_every_color(design["display"]):
-        used = used_colors(design["items"], registry, primitives)
-        lacking = colors_to_map(used, palette)
+        used = [*used_colors(design["items"], registry, primitives), *others]
+        lacking = colors_to_map(list(dict.fromkeys(used)), palette)
     left = [row for row in lacking if row["source"] not in color_map]
     _check_mapping(color_map, palette)
     if not color_map:
@@ -124,14 +128,16 @@ def change_display(
 
     `moved` names the elements whose place or size the new display does not take, so
     they are nearer or smaller now. The widgets of a basic dashboard follow its layout,
-    and a full side of a container the display.
+    and a full side of a container the display. A background that the display lacks is
+    among the colors to map; the panel, which has the display, replaces it.
     """
     check_nesting(dashboard)
     raw = {**dashboard, "items": dashboard.get("items", [])}
     design, filled, fitted = fitted_design(raw, display, installation)
     is_basic = design.get("mode") == "basic"
     moved = [] if is_basic else list(_moved(filled, fitted))
-    design, left = with_mapped_colors(design, color_map, installation)
+    background = {design["display"]["background"]} - EVERY_PALETTE
+    design, left = with_mapped_colors(design, color_map, installation, background)
     return {
         "content": {"items": design["items"]},
         "colorsToMap": left,

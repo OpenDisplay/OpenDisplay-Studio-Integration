@@ -284,7 +284,7 @@ export class OdsDashboardSettings extends LitElement {
 
   private renderColors(review: DisplayReview): TemplateResult | typeof nothing {
     if (review.colors.length === 0) return nothing;
-    const { title, help, helpWithNearest } = strings.displayReview.colors;
+    const { title, help } = strings.displayReview.colors;
     return html`
       <ods-color-mapping
         .hass=${this.hass}
@@ -293,7 +293,7 @@ export class OdsDashboardSettings extends LitElement {
         .sourcePalette=${review.of.display.palette}
         .display=${this.draft.display}
         .heading=${title}
-        .help=${makesColors(this.hasColorLibrary) ? help : helpWithNearest}
+        .help=${help}
         @color-mapping-change=${this.onColorPick}
       ></ods-color-mapping>
     `;
@@ -321,7 +321,6 @@ export class OdsDashboardSettings extends LitElement {
         .display=${display}
         .devices=${this.devices}
         .now=${this.now}
-        .hasColorLibrary=${this.hasColorLibrary}
         @display-change=${this.displayChanged}
       ></ods-display-picker>
       ${this.renderForm(drawingFields(display))}

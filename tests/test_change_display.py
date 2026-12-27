@@ -250,6 +250,20 @@ class TestColors:
         with pytest.raises(DashboardValidationError, match="colorMap"):
             changed(value, {"red": "yellow"}, palette="bw")
 
+    def test_a_background_is_told_like_every_color_but_not_in_an_import(self) -> None:
+        value = advanced([text(color="black")])
+        value["display"]["background"] = "red"
+
+        red = {"source": "red", "suggestion": "black"}
+        assert changed(value)["colorsToMap"] == [red]
+        assert changed(value, {"red": "black"})["colorsToMap"] == []
+        assert changed(value, background="accent")["colorsToMap"] == []
+        # An import leaves the display of the open dashboard as it is.
+        imported = prepare_import(
+            export_file(value), "advanced", value["display"], Choices(), HERE
+        )
+        assert imported["colorsToMap"] == []
+
     @pytest.mark.parametrize("library", [None, object()])
     def test_without_the_library_colors_are_told_whatever_the_option_says(
         self, monkeypatch: pytest.MonkeyPatch, library: object

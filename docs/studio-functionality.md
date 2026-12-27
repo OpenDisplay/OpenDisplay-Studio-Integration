@@ -97,18 +97,18 @@ A physical display is optional for design and Media Source use.
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
   than a dashboard can store moves nearer, and one that is too large gets smaller. A container with
   the full width or height gets the size of the new display and is not named for that. A background
-  the new palette lacks is kept. Without OpenDisplay from HACS it becomes white, and comes back when
-  the user picks a display that has it before leaving the dialog.
+  the new palette lacks stays in the dialog and is among the colors that Apply asks about.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
   Without anything to tell, the change is made at once. The second step has:
-  - each color the elements use and the new palette lacks, as in the import. **Keep Orange** is
-    chosen at first: the color stays stored, and the picture shows [what the display makes of
-    it](color-spec.md#a-color-that-the-display-lacks). A color of the display can be chosen instead.
-    Without OpenDisplay from HACS the nearest color is chosen at first. Only another palette asks,
-    and nothing is asked if everything is made of dots (`nativeColors: false`). Colors written in a
-    text, as in `[red]Hot[/red]` or `[gray]Warm[/gray]`, count when the text has Color markup, also in
-    the texts around the value of an entity. A color that is kept stays as it is written. Colors in
-    templates, in the state of an entity and those of an Inklet that is not installed stay;
+  - each color the elements or the background use and the new palette lacks, as in the import.
+    **Keep Orange** is chosen at first: the color stays stored, and the picture shows [what the
+    display makes of it](color-spec.md#a-color-that-the-display-lacks). A color of the display can
+    be chosen instead. Without OpenDisplay from HACS the nearest color is chosen at first. Only
+    another palette asks, and nothing is asked if everything is made of dots (`nativeColors: false`,
+    with OpenDisplay from HACS). Colors written in a text, as in `[red]Hot[/red]` or
+    `[gray]Warm[/gray]`, count when the text has Color markup, also in the texts around the value of
+    an entity. A color that is kept stays as it is written. Colors in templates, in the state of an
+    entity and those of an Inklet that is not installed stay;
   - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
     that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
     only the container is named. Studio goes by the current preview and waits for it. If that cannot

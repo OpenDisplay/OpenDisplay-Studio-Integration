@@ -161,7 +161,7 @@ test("colors the dashboard's palette lacks can be replaced, and are kept first",
   await importFile(page, JSON.stringify(exported));
 
   const rows = dialog(page).locator("[data-source-color]");
-  await expect(dialog(page)).toContainText("another set of colors");
+  await expect(dialog(page)).toContainText("The display lacks these colors");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("data-source-color", "green");
 
@@ -175,6 +175,10 @@ test("colors the dashboard's palette lacks can be replaced, and are kept first",
   await expect(rows.first()).toContainText("Keep Green");
 
   await showEntities(page);
+  // An answer about OpenDisplay that comes only now does not change what was shown.
+  await page
+    .locator("ods-app")
+    .evaluate((app) => Object.assign(app, { hasColorLibrary: false }));
   await skipEntities(page);
   await expect(dialog(page)).toHaveCount(0);
 
@@ -219,10 +223,10 @@ test("after a color is chosen, keys still do not reach the dashboard", async ({
   await opener.click();
   await dialog(page)
     .locator("ods-color-picker")
-    .getByRole("button")
-    .first()
+    .getByRole("button", { name: "Black" })
     .click();
   await expect(dialog(page).locator("ods-popover")).toHaveCount(0);
+  await expect(opener).toContainText("Black");
   await expect(opener).toBeFocused();
 
   // The focus also falls out of the dialog when the button that has it is disabled.

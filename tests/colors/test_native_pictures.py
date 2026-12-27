@@ -309,7 +309,7 @@ async def test_there_and_back_is_the_same_dashboard(
 
     before = first
     tones = ["#7f7f7f", "#12ab34"]
-    for palette, asked in (("bw", ["blue", *tones]), ("spectra6", tones)):
+    for palette, asked in (("bw", ["blue", *tones, "yellow"]), ("spectra6", tones)):
         display = {**before["display"], "palette": palette}
         change = change_display(before, display, {}, HERE)
         # With the option off everything is made of dots, so nobody is asked.

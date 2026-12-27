@@ -128,7 +128,7 @@ describe("trying another display", () => {
         { draw: async () => drawn, isWanted: () => true }
       );
 
-      const { colors, nearestColors, outside } = strings.displayTrial;
+      const { colors, outside } = strings.displayTrial;
       expect(calls[0]).not.toHaveProperty("colorMap");
       if (hasColorLibrary) {
         expect(typesOf(calls)).toEqual([CHANGE, DRAW]);
@@ -137,7 +137,7 @@ describe("trying another display", () => {
         expect(calls[1]).toMatchObject({ colorMap: { red: "black" } });
       }
       expect(result?.notes).toEqual([
-        { ...(hasColorLibrary ? colors : nearestColors), names: [] },
+        { ...colors, names: [] },
         { title: outside.title, help: outside.help, names: ["rect"] },
       ]);
     }

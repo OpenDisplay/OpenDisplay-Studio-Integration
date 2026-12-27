@@ -853,11 +853,6 @@ export const polish: StringsOverride = {
     keep: "Aby zachować wyświetlacz, wybierz go w ustawieniach dashboardu.",
     drawing: "Rysowanie…",
     wrongSize: "Podaj szerokość i wysokość od 64 do 4096 pikseli.",
-    nearestColors: {
-      title:
-        "Kolory, których ten wyświetlacz nie ma, są pokazane jako najbliższe",
-      help: "Kolory w szablonach się nie zmieniają.",
-    },
     outside: {
       title: "Te elementy są na tym wyświetlaczu ucięte lub niewidoczne",
       help: "Studio ich nie skaluje ani nie przesuwa.",
@@ -1832,7 +1827,6 @@ export const polish: StringsOverride = {
     },
     adjusted:
       "Plik powstał dla większego wyświetlacza, więc część elementów zmniejszono lub przysunięto. Po imporcie przesuń je, gdzie chcesz.",
-    colorsTitle: "Plik powstał dla innego zestawu kolorów",
     confirm: "Importuj",
   },
 

@@ -254,9 +254,6 @@ test("missing colors are shown as they are, and what is cut is named", async ({
   await chooseDevice(page, "kitchen");
   await isDrawn(page);
 
-  const calls = await page.evaluate(() => window.__ODS_E2E__.calls());
-  const changes = calls.filter(({ type }) => type === CHANGE);
-  expect(changes).toHaveLength(1);
   const bar = (await drawing(page)).items.find(({ id }) => id === "bar");
   expect(bar).toMatchObject({ primitive: { fill: "red" } });
   await expect(

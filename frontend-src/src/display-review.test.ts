@@ -568,14 +568,16 @@ describe("settledChange", () => {
   it("maps the colors of a review that the user has seen", async () => {
     const current = dashboardWith([rectangleItem()], { palette: "bwr" });
     const agreed = { of: current, colorMap: { red: "white" } };
+    const background = "red";
     const { result, calls } = await settle(
       current,
-      { palette: "bw" },
+      { palette: "bw", background },
       answer({ moved: ["rect"] }),
       { agreed }
     );
 
     expect(calls).toMatchObject([{ colorMap: { red: "white" } }]);
+    expect(result?.content.display?.background).toBe("white");
     expect(result?.review).toBeUndefined();
   });
 

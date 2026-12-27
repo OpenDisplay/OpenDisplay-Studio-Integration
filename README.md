@@ -584,11 +584,11 @@ can move the dashboard to another device, a predefined display or a size of your
 it and choose its colours. **Apply** changes the dashboard in one step you can undo, and
 **Save** stores it.
 
-A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep
-their place. Before anything changes, Studio lists the colours the new display lacks, and you
-pick one of its own for each. In an Advanced dashboard it also names the elements that the new
-display cuts or no longer shows. Select **Back** to choose again, or **Apply** to go on. One undo
-brings back the display, the elements and their colours.
+A Basic dashboard adapts its regions to the new display. In an Advanced one, elements keep their
+place. Before anything changes, Studio lists the colours the new display lacks, also that of the
+background. Keep each, or replace it with one of its own. In an Advanced dashboard it also names the
+elements that the new display cuts or no longer shows. Select **Back** to choose again, or **Apply**
+to go on. One undo brings back the display, the elements and their colours.
 
 If someone turned the display or changed its size, the open dashboard says that it no longer
 fits. Select **Change display**, then the button with the new size.
@@ -596,9 +596,9 @@ fits. Select **Change display**, then the button with the new size.
 To only look at the dashboard on another display, select **Try another display** above the canvas,
 in either editor. Choose a device, a predefined display or a size, and turn it with the arrows. You
 see the picture that display would get, with your unsaved changes and your own data, and below it
-the elements that would be cut or moved. Colours the display lacks are shown as the nearest ones;
-photos keep theirs in the preview. Nothing is changed, saved or sent, and **Close** brings you back
-to where you were.
+the elements that would be cut or moved. Your colours are kept, and what the display lacks can look
+different there. Without OpenDisplay from HACS you see the nearest colours instead. Nothing is
+changed, saved or sent, and **Close** brings you back to where you were.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-trial.webp" alt="The dialog Try on another display with a dashboard on a smaller display" width="640">

@@ -187,7 +187,6 @@ export class OdsDisplayTrial extends LitElement {
           .display=${this.display}
           .devices=${this.devices}
           .now=${this.dashboard.display}
-          .hasColorLibrary=${this.hasColorLibrary}
           .trial=${this.trialPicture}
           @display-change=${this.displayChanged}
         ></ods-display-picker>
