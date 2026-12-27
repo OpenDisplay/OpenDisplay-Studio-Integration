@@ -383,6 +383,7 @@
   a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
   dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
   and deleted.
+- Start the rules at the right time as soon as you choose another time zone in Home Assistant.
 
 ## 0.3.0
 

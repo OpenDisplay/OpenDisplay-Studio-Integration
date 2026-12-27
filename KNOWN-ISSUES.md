@@ -305,14 +305,15 @@ list of rules wins. It can be the other one, and then a display shows that.
 Accepted: Give the rules times that differ by a minute.
 Since: 15.8a
 
-## After a change of the time zone or the clock, a rule can start at another time than Studio foresees
-Home Assistant plans the next start of a fixed time when Studio begins to listen, and does not look at
-the time zone again. What comes later today is told in the new one at once. Until Home Assistant is
-restarted or the triggers of the rule are changed, the next start can differ from it. The same is so
-if the clock of the computer is put back: a rule that started today already is foreseen again, but
-Home Assistant starts it tomorrow.
-Planned: before 15.8c
+## After the clock of the computer was set, a rule can start at another time than Studio foresees
+Home Assistant plans the next start of a fixed time and tells nothing when the clock is set. After
+it was put back, a rule that started today already is foreseen again, but starts tomorrow. After it
+was put forward, the next start comes later by as much. Then the times are right again. The same is
+so if `time_zone` in `configuration.yaml` is changed and only the core configuration is loaded again,
+until another setting is saved. A time zone that is chosen in the settings is followed at once.
+Accepted: Restart Home Assistant after such a change. To notice it, Studio would have to ask all the time.
 Since: 15.8a
+
 ## The check for authors does not know the integration of an Inklet
 `widget_devkit` cannot load a `provider.py` that imports its own integration at the top of the file.
 Import it inside the function, as the guide for authors says.

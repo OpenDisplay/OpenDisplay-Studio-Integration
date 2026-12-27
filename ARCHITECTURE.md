@@ -374,6 +374,10 @@ helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fi
   Before 2026.8 they begin after it, as those of automations did. They end when Studio is unloaded,
   and for one rule when it is changed, deleted or turned off, or its display is removed. A rule is
   armed anew only if its triggers change, because a "for 5 minutes" begins again then.
+- Home Assistant plans a `time` and a `time_pattern` trigger ahead, and does not do so again in
+  another time zone. So Studio arms these again then, one by one, and no others. Each old one goes
+  on until the new one listens. A time that came in between is made up for, but not one that only
+  the new zone put into the past.
 - Each trigger is checked and armed by itself, so one that is refused harms no other one, also of
   the same rule. One that takes longer than 30 seconds is refused too, and stopped if it works
   later. Studio tries again 5 seconds after the last config entry was loaded, after the start, and
