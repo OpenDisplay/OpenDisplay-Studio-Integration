@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from math import floor
 from typing import Any, Final
 
 from .flatten import translate_elements, without_turn
+from .quarter_turn import is_plain_number
 from .rendering import InkBox
 
 type Element = dict[str, Any]
@@ -20,7 +22,7 @@ UNMEASURED_TYPES: Final = frozenset({"dlimg", "plot", "diagram"})
 PLACE_KEYS: Final = frozenset({"y", "y_start", "points"})
 
 
-def whole_pivot(ink: InkBox) -> tuple[int, int] | None:
+def whole_pivot(middle: tuple[float, float]) -> tuple[int, int] | None:
     """
     Return the whole pixel that keeps a quarter turn sharp, or None without a need.
 
@@ -28,10 +30,10 @@ def whole_pivot(ink: InkBox) -> tuple[int, int] | None:
     pixel off in just one direction, so all turned pixels lie between two others. The
     renderer mixes these, which is soft on a display.
     """
-    if sum(ink) % 2 == 0:
+    x, y = middle
+    if (x + y) % 1 == 0:
         return None
-    left, top, right, bottom = ink
-    return (left + right) // 2, (top + bottom) // 2
+    return floor(x), floor(y)
 
 
 async def async_sharp(
@@ -46,7 +48,7 @@ async def async_sharp(
     if not _is_quarter_turn(element) or not _can_get_pivot(element):
         return element
     ink = await async_ink(element, measure, (margin, margin))
-    pivot = ink and whole_pivot(ink)
+    pivot = ink and whole_pivot(middle_of(ink))
     return element if pivot is None else {**element, "pivot": list(pivot)}
 
 
@@ -75,15 +77,25 @@ def _can_get_pivot(element: Element) -> bool:
     )
 
 
-def _middle(ink: InkBox) -> tuple[float, float]:
+def middle_of(ink: InkBox) -> tuple[float, float]:
+    """Return the middle of what an element draws."""
     left, top, right, bottom = ink
     return (left + right) / 2, (top + bottom) / 2
 
 
-def turning_point(element: Element, ink: InkBox) -> tuple[float, float]:
+def turning_point(element: Element, middle: tuple[float, float]) -> tuple[float, float]:
     """Return what an element turns about: the middle of its ink, or a whole pixel."""
-    whole = whole_pivot(ink) if _is_quarter_turn(element) else None
-    return whole or _middle(ink)
+    whole = whole_pivot(middle) if _is_quarter_turn(element) else None
+    return whole or middle
+
+
+def given_point(element: Element) -> tuple[float, float] | None:
+    """Return the point that an element says it turns about, if it gives two numbers."""
+    pivot = element.get("pivot")
+    if not isinstance(pivot, list | tuple) or len(pivot) != 2:
+        return None
+    x, y = pivot
+    return (x, y) if is_plain_number(x) and is_plain_number(y) else None
 
 
 async def async_ink(
@@ -124,6 +136,6 @@ async def async_find_middles(
         ink = await async_ink(element, measure, move)
         if ink is None:
             continue
-        x, y = _middle(ink)
+        x, y = middle_of(ink)
         middles[item_id] = {"x": x, "y": y}
     return middles

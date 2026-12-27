@@ -1033,3 +1033,11 @@ helps. A paste by a step keeps the place.
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
+
+## The touch area of something at an angle is larger than what is seen
+
+At any other angle than a quarter turn, the area is the upright box around the element. So a tap
+beside a corner of it counts too, unless another area is drawn above it there.
+
+Accepted: a finger is not that exact. No step changes it yet.
+Since: 21.1a

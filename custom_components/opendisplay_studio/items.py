@@ -50,7 +50,17 @@ from .widgets.options import normalize_options, normalize_sources
 MAX_ITEMS: Final = 256
 MAX_DEPTH: Final = 8
 MAX_NAME_LENGTH: Final = 100
+MAX_TOUCH_AREAS: Final = 50
+MAX_TOUCH_NAME_LENGTH: Final = 50
 CONTAINER_KIND: Final = "container"
+TOUCH: Final = "touch"
+# A tap is told by the name of its area. These say something else in the same place.
+RESERVED_TOUCH_NAMES: Final = frozenset(
+    {
+        *("swipe_left", "swipe_right", "swipe_up", "swipe_down"),
+        *("unknown", "unavailable"),
+    }
+)
 ROTATION: Final = "rotation"
 # The grid covers the whole display, so a second one would only draw over the first.
 DEBUG_GRID: Final = "debug_grid"
@@ -74,6 +84,7 @@ class _Walk:
     ids: set[str] = field(default_factory=set)
     used_names: set[str] = field(default_factory=set)
     has_debug_grid: bool = False
+    touch_areas: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +155,20 @@ def container_levels(raw: object) -> int:
     return 1 + max(map(container_levels, inside), default=0)
 
 
+def _touch(value: object, walk: _Walk) -> dict[str, str]:
+    """Return what makes an item a touch area. Several can have the same name."""
+    if not isinstance(value, dict):
+        fail(f"{TOUCH} must be an object")
+    field_name = f"{TOUCH}.name"
+    name = string(value.get("name"), field_name, MAX_TOUCH_NAME_LENGTH)
+    if name in RESERVED_TOUCH_NAMES:
+        fail(f"{field_name} cannot be {name}, which has another meaning")
+    walk.touch_areas += 1
+    if walk.touch_areas > MAX_TOUCH_AREAS:
+        fail(f"{TOUCH}: a dashboard can have at most {MAX_TOUCH_AREAS} touch areas")
+    return {"name": name}
+
+
 def _item_state(
     value: dict[str, Any], walk: _Walk, parent_mode: str | None
 ) -> dict[str, Any]:
@@ -166,6 +191,8 @@ def _item_state(
             is_container=value.get("kind") == CONTAINER_KIND,
             parent_mode=parent_mode,
         )
+    if TOUCH in value:
+        state[TOUCH] = _touch(value[TOUCH], walk)
     return state
 
 

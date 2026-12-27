@@ -97,7 +97,8 @@ class ContainedDrawing:
         self._measure = measure
         self._fit = fit
         self.turned = TurnedItems(compiled, self._size, margin, fit, measure)
-        self._replaced: set[str] = set()
+        # The items that the renderer could not draw.
+        self.replaced: set[str] = set()
         self._compiled_parts = [
             *zip(compiled.element_items, compiled.elements, strict=True),
             *((MARK_ID, element) for element in mark),
@@ -153,10 +154,10 @@ class ContainedDrawing:
         placeholder: list[dict[str, Any]] = []
         if item_id in self.example_messages:
             placeholder = self.example_messages.pop(item_id)
-        elif item_id not in self._replaced:
+        elif item_id not in self.replaced:
             self.source_prompts.pop(item_id, None)
             self.next_changes.pop(item_id, None)
-            self._replaced.add(item_id)
+            self.replaced.add(item_id)
             self.warnings[:] = [
                 warning
                 for warning in self.warnings

@@ -12,6 +12,8 @@ from .pivots import (
     PLACE_KEYS,
     UNMEASURED_TYPES,
     async_ink,
+    given_point,
+    middle_of,
     own_degrees,
     turning_point,
 )
@@ -77,15 +79,6 @@ def _with_parts(bounds: Box, element: dict[str, Any]) -> Box:
         return bounds
     x, y, right, bottom = ink
     return union([bounds, Box(x, y, right - x, bottom - y)])
-
-
-def _given_point(element: dict[str, Any]) -> tuple[float, float] | None:
-    """Return the point that an element says it turns about, if it gives two numbers."""
-    pivot = element.get("pivot")
-    if not isinstance(pivot, list | tuple) or len(pivot) != 2:
-        return None
-    x, y = pivot
-    return (x, y) if is_plain_number(x) and is_plain_number(y) else None
 
 
 def _turned_in_place(
@@ -190,7 +183,7 @@ class TurnedItems:
             return element
         if not own and not element.get("mirror"):
             return turned_element(element, turn, bounds, self._picture_size)
-        given = _given_point(element)
+        given = given_point(element)
         point = given or await self._async_middle(loaded or element, bounds)
         is_exact = (
             own % QUARTER == 0
@@ -228,7 +221,7 @@ class TurnedItems:
             ink = await async_ink(element, self._measure, move)
         if ink is None and element["type"] in UNMEASURED_TYPES:
             ink = _measured_box(element)
-        return ink and turning_point(element, ink)
+        return ink and turning_point(element, middle_of(ink))
 
     def _in_picture(self, point: Point) -> Point:
         x, y = point

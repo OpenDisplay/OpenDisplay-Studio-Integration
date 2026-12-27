@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from hashlib import sha256
+from math import hypot
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from homeassistant.config_entries import ConfigEntryState
@@ -101,6 +102,20 @@ def _read_panel(runtime: Any) -> _Panel:
     # Its name is needed later.
     getattr(color_scheme, "name", None)
     return _Panel(width, height, color_scheme, getattr(panel, "rotation_enum", None))
+
+
+def _read_pixels_per_mm(runtime: Any) -> float | None:
+    """
+    Read how fine the pixels are, None for a panel without its size in millimeters.
+
+    That is measured along the diagonal, so it does not depend on which side is which.
+    """
+    panel = runtime.device_config.displays[0]
+    width = getattr(panel, "active_width_mm", 0)
+    height = getattr(panel, "active_height_mm", 0)
+    if width <= 0 or height <= 0:
+        return None
+    return hypot(panel.pixel_width, panel.pixel_height) / hypot(width, height)
 
 
 def _read_power_mode(runtime: Any) -> object:
@@ -393,6 +408,18 @@ def power_source(hass: HomeAssistant, device_id: str) -> Power:
         "SOLAR": "battery",
     }
     return sources.get(next(names, None), "unknown")
+
+
+def pixels_per_mm(hass: HomeAssistant, device_id: str) -> float | None:
+    """Return how fine the pixels of a display are, None if it does not say its size."""
+    entries = _display_entries(hass, device_id)
+    loaded = ((entry, _loaded_data(entry)) for entry in entries)
+    densities = (
+        _read_safely(hass, entry, runtime, _read_pixels_per_mm)
+        for entry, runtime in loaded
+        if runtime is not None
+    )
+    return next(densities, None)
 
 
 def png_digest(png: bytes) -> str:

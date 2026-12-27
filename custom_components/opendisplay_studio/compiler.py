@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine, Iterable, Mapping
+from collections.abc import Callable, Container, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
@@ -52,7 +52,7 @@ from .history import (
 )
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
-from .items import DEBUG_GRID, every_item
+from .items import CONTAINER_KIND, DEBUG_GRID, TOUCH, every_item
 from .next_change import ask_next_change, first_change
 from .odl import ITEM_MARK, Box, DisplayContext, WidgetContext
 from .outside_access import Access, Unchecked
@@ -126,6 +126,8 @@ class CompiledDashboard:
     compile_ms: float
     # The turns of each item that is turned or in something turned, the outermost first.
     turns: dict[str, tuple[FrameTurn, ...]] = field(default_factory=dict)
+    # The marked items that are shown, in drawing order. The renderer may still fail.
+    touchable: tuple[Placed, ...] = ()
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
@@ -339,6 +341,29 @@ def _measured_primitives(
         if element.get("rotation")
         or (has_turned_container and element["type"] != DEBUG_GRID)
     }
+
+
+def _touchable(
+    placed_items: list[Placed], widgets: Container[str], elements: Container[str]
+) -> tuple[Placed, ...]:
+    """
+    Return the touch areas that are shown.
+
+    `widgets` are the items of the Inklets that were drawn, and `elements` all that have
+    something in the picture. A failed Inklet has its placeholder there. An empty
+    container without a background can be touched too.
+    """
+    drawn = {"widget": widgets, "primitive": elements}
+    return tuple(
+        placed
+        for placed in placed_items
+        if TOUCH in placed.item
+        and not placed.hidden
+        and (
+            placed.item["kind"] == CONTAINER_KIND
+            or placed.item["id"] in drawn[placed.item["kind"]]
+        )
+    )
 
 
 def _template_rotations(
@@ -1071,6 +1096,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         turns={
             placed.item["id"]: placed.turns for placed in placed_items if placed.turns
         },
+        touchable=_touchable(placed_items, widget_elements, element_items),
         warnings=warnings,
         dependencies=resolution,
         yaml="",
