@@ -732,6 +732,7 @@ test("a new element goes to the end while the picture is late, and that is said"
   await tile.hover();
   await page.mouse.down();
   await pointAt(page, 105, 70);
+  await expect(outline(page, "row")).toHaveClass(/drop-target/);
   await expect(marker(page)).toHaveCount(0);
   await page.mouse.up();
   await expect(status(page)).toHaveText(/: 4 of 4$/);

@@ -22027,8 +22027,8 @@ var $P = 3, eF = 1, tF = .36, nF = .18, rF = 8, iF = (e, t) => ({
 	}
 	showDropPlace(e, t = "") {
 		this.marker = e?.kind === "layout" ? e.slot.marker : void 0;
-		let n = C(this.dashboard.items, t)?.parent, r = e?.kind === "layout" || e?.kind === "absolute" && e.containerId !== n?.id;
-		this.dropContainerId = r ? e.containerId ?? "" : "";
+		let n = C(this.dashboard.items, t)?.parent, r = e?.kind === "refused" ? void 0 : e, i = !t || r?.kind === "layout" || r?.kind === "absolute" && r.containerId !== n?.id;
+		this.dropContainerId = i && r?.containerId || "";
 	}
 	displayPointAt(e, t) {
 		let n = this.canvas;
@@ -46313,13 +46313,11 @@ var LG = (e, t) => E(e.items, t).map((e) => e.id), RG = "opendisplay_studio.clip
 	}
 	onCatalogDrag(e) {
 		let { detail: t } = e;
-		this.draggingCatalog = t.active, this.canvas?.showDropPlace(t.active ? this.layoutPlaceAt(t.value, t.clientX, t.clientY) : void 0);
+		this.draggingCatalog = t.active, this.canvas?.showDropPlace(t.active ? this.newPlaceAt(t.value, t.clientX, t.clientY) : void 0);
 	}
-	layoutPlaceAt(e, t, n) {
+	newPlaceAt(e, t, n) {
 		let { current: r } = this, i = this.canvas?.displayPointAt(t, n);
-		if (!r || !i || this.isBasic) return;
-		let a = this.catalogPlace(e, this.catalogPoint(r, i, this.snapEnabled));
-		return a?.kind === "layout" ? a : void 0;
+		if (!(!r || !i || this.isBasic)) return this.catalogPlace(e, this.catalogPoint(r, i, this.snapEnabled));
 	}
 	onCatalogDrop(e) {
 		let { value: t, clientX: n, clientY: r } = e.detail;
