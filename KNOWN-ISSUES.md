@@ -1692,3 +1692,18 @@ It can only be opened as a separate Draft.
 
 Accepted: after Studio is loaded again, the proposal can be applied.
 Since: 22.2b
+
+## What the check for low contrast does not find
+
+- Lines, shapes, codes, charts and the numbers in progress bars are not checked, nor is anything
+  after the first 255 texts and icons of a dashboard.
+- It uses typical colors of e-paper, not those of the exact display. In full color, it does not
+  find colors that only become the same on the display.
+- A text with an outline in another color is not checked, nor one that has color marks and wraps.
+- Two colors in one text count together, so one unreadable word in a long text is not found.
+- A text covered by an area of its own color counts as one that cannot be seen.
+- It looks at the values of the moment, and runs only with a preview.
+- The check for proposals of assistants does not include it.
+
+Accepted: a missing warning is better than a wrong one, and no picture depends on it.
+Since: 17.12

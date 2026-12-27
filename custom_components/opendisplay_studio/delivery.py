@@ -174,6 +174,7 @@ async def async_render_dashboard(  # noqa: PLR0913
     with_margin: bool = False,
     examples: bool = False,
     access: Access = Access.FULL,
+    checks_contrast: bool = False,
 ) -> RenderedDashboard:
     """
     Compile and render a validated dashboard for the display that it is linked to.
@@ -192,7 +193,8 @@ async def async_render_dashboard(  # noqa: PLR0913
     of the messages that ask the user to pick a source.
 
     If the frame of the display hides some pixels, the dashboard is made smaller. If its
-    battery is low, a small mark says so.
+    battery is low, a small mark says so. With `checks_contrast` the warnings name what
+    has a text or icon that is hard to see.
 
     Without full `access` the picture is for a proposal of an assistant, see `Access`. A
     check raises `DashboardCheckError` for whatever goes wrong with all of it.
@@ -221,6 +223,7 @@ async def async_render_dashboard(  # noqa: PLR0913
             for_device=for_device,
             with_margin=with_margin,
             access=access,
+            checks_contrast=checks_contrast,
         )
 
     if access.reads_home:
@@ -386,6 +389,7 @@ async def _async_draw(  # noqa: PLR0913
     for_device: bool,
     with_margin: bool = False,
     access: Access = Access.FULL,
+    checks_contrast: bool = False,
 ) -> RenderedDashboard:
     """Draw a compiled dashboard, see `async_render_dashboard`."""
     data = hass.data[DOMAIN]
@@ -431,6 +435,7 @@ async def _async_draw(  # noqa: PLR0913
             window=fit and fit.window,
             uses_web=access is Access.FULL,
             colors=traits.colors,
+            checks_contrast=checks_contrast,
         )
     )
     compiled = replace(
