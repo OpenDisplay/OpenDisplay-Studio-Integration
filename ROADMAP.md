@@ -2900,23 +2900,27 @@ tell from a built-in one, and `widget_devkit check` finds a text that is cut off
 
 Touch needs an OpenDisplay integration that reports it; the one from HACS does.
 
-- [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
+- [x] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
   are at least as large as a fingertip on that display.
   - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
-    something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
-    does not show areas, and no tap does anything.
+    something turned, and how far a finger reaches around them.
+  - [x] **21.1b** The section "Touch" in the inspector marks an element, Inklet or container and
+    names it. The canvas shows the areas while one is selected or the pointer is on the section, and
+    with "Show touch areas" at all times. The debug grid is not offered: it only helps to place
+    other elements.
 - [x] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
   - [x] **21.2a** From a point on the glass to the touch area there, at every rotation and with
-    margins, and only if it is certain which picture the display shows. Nothing uses it yet.
+    margins, and only if it is certain which picture the display shows.
   - [x] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
   - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
-    each tap on a touch area, by its name, and of each swipe. The editor offers neither yet.
+    each tap on a touch area, by its name, and of each swipe. Both can start a
+    rule through a trigger of Home Assistant. A shortcut for that is missing in the rules.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it

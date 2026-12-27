@@ -78,11 +78,12 @@ test.describe("a new widget", () => {
 
     await test.step("lists sources before options", async () => {
       const sections = page.locator(".inspector-section > summary");
-      // The layout comes first for every element, then what the widget asks for.
+      // The layout and touch come first for every element, then what the widget asks for.
       await expect(sections.nth(0)).toHaveText("Layout");
-      await expect(sections.nth(1)).toHaveText("Data sources");
-      await expect(sections.nth(2)).toHaveText("Content");
-      await expect(sections.nth(3)).toHaveText("Presentation");
+      await expect(sections.nth(1)).toHaveText("Touch");
+      await expect(sections.nth(2)).toHaveText("Data sources");
+      await expect(sections.nth(3)).toHaveText("Content");
+      await expect(sections.nth(4)).toHaveText("Presentation");
       await expect(page.getByLabel("Calendars", { exact: true })).toBeVisible();
       await expect(page.getByLabel("Number of events")).toHaveValue("5");
     });

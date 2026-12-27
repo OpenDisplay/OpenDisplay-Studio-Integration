@@ -1982,6 +1982,23 @@ export const strings = {
     },
   },
 
+  /** Parts of a dashboard that can be tapped on the display. */
+  touch: {
+    title: "Touch",
+    area: "Touch area",
+    name: "Name",
+    help: (limit: number): string =>
+      `Home Assistant gets each tap by this name (at most ${limit} characters). ` +
+      "Areas with the same name do the same. " +
+      "This needs a display with touch and OpenDisplay from HACS. " +
+      "While it sleeps, the display does not feel a tap.",
+    show: "Show touch areas",
+    reserved: (name: string): string =>
+      `“${name}” has another meaning in Home Assistant. Choose another name.`,
+    tooMany: (limit: number): string =>
+      `A dashboard can have at most ${limit} touch areas.`,
+  },
+
   zoom: {
     out: "Zoom out",
     in: "Zoom in",

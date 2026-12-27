@@ -11,6 +11,7 @@ import {
   ungroupRefusal,
   copyRefusal,
   dissolveGroup,
+  areaRefusal,
   pasteRefusal,
   insertionRefusal,
   isInLayout,
@@ -80,6 +81,7 @@ import {
   listPosition,
   locate,
   slotBeside,
+  topmost,
   type Offset,
   withOffsets,
 } from "./tree";
@@ -307,6 +309,7 @@ import { hasEntityQuestions } from "./entity-questions";
 import { settledChange, type DisplayReview } from "./display-review";
 import { hasGroupReport, hasSomethingToTell } from "./import-notes";
 import { MAX_ITEMS, roomLeft } from "./stored-limits";
+import { cleanTouchName, isReservedName, setTouch } from "./touch-mark";
 import {
   afterConflict,
   asVersion,
@@ -878,6 +881,8 @@ export class OdsApp extends LitElement {
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
   @state() private snapEnabled = true;
+  /** Whether the pointer is on the settings of touch areas. */
+  @state() private isOverTouch = false;
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
@@ -3319,6 +3324,10 @@ export class OdsApp extends LitElement {
   private duplicate(itemIds: string[]): void {
     if (!this.current) return;
     const { items } = this.current;
+    const copies = topmost(this.current, itemIds).flatMap(
+      (id) => findItem(items, id) ?? []
+    );
+    if (this.refuse(areaRefusal(this.current, copies))) return;
     for (const id of itemIds) {
       const found = locate(items, id);
       if (!found) continue;
@@ -3726,6 +3735,8 @@ export class OdsApp extends LitElement {
     if (!same) {
       this.selection = ids;
       this.refusal = "";
+      // The pointer cannot leave a section that is gone.
+      this.isOverTouch = false;
     }
     const main = ids.at(-1);
     const dashboard = this.current;
@@ -5777,6 +5788,20 @@ export class OdsApp extends LitElement {
     );
   }
 
+  private onTouchChange(event: OdsEvent<"touch-change">): void {
+    const name = event.detail.name && cleanTouchName(event.detail.name);
+    if (name === "") return;
+    if (name && isReservedName(name)) {
+      this.refusal = strings.touch.reserved(name);
+      return;
+    }
+    this.mutate((next) => setTouch(next, this.selectedItemId, name));
+  }
+
+  private onTouchHover(event: OdsEvent<"touch-hover">): void {
+    this.isOverTouch = event.detail.isOver;
+  }
+
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
     if (!this.policy.allows("align", this.selection)) return;
     const id = this.selectedItemId;
@@ -6172,6 +6197,14 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** Touch areas are shown while one is selected, and while the pointer is on their settings. */
+  private get showsTouch(): boolean {
+    const { isOverTouch, selectedItems: items } = this;
+    return (
+      items.some(({ touch }) => touch) || (isOverTouch && items.length === 1)
+    );
+  }
+
   private renderCanvas(dashboard: Dashboard): TemplateResult {
     return html`
       <ods-canvas
@@ -6199,6 +6232,8 @@ export class OdsApp extends LitElement {
         .narrow=${this.studioWidth.isNarrow}
         .canHaveSelectionBar=${this.canHaveSelectionBar}
         .hasSelectionBar=${this.hasSelectionBar}
+        .showsTouch=${this.showsTouch}
+        .touchAreas=${this.hasPreviewFailed ? [] : (this.preview?.touchAreas ?? [])}
         .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
@@ -6269,6 +6304,8 @@ export class OdsApp extends LitElement {
         .isKeepingPicture=${this.isKeepingPicture}
         @picture-keep=${this.keepPicture}
         @align-in-parent=${this.onAlignInParent}
+        @touch-change=${this.onTouchChange}
+        @touch-hover=${this.onTouchHover}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
         @container-background-change=${this.onContainerBackgroundChange}

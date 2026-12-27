@@ -203,6 +203,10 @@ export interface OdsEventMap {
   /** The picture of the selected Image is to be kept in the dashboard itself. */
   "picture-keep": undefined;
   "align-in-parent": { place: string };
+  /** The selected element is a touch area of that name; without one it is none. */
+  "touch-change": { name?: string };
+  /** Whether the pointer is on the settings of touch areas, which the canvas then shows. */
+  "touch-hover": { isOver: boolean };
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };
   "primitive-field-change": { key: string; value: unknown };
