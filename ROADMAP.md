@@ -2778,6 +2778,8 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
   Quarter turns come first. The renderer turns each element around its own center today, so other
   angles probably need an addition to `odl-renderer`; find that out first.
+  - [ ] **19.7b** Button, handle and snapping.
+  - [ ] **19.7c** Resizing and editing inside.
 - [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other

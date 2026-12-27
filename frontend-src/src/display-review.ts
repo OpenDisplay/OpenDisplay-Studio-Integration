@@ -5,7 +5,7 @@ import { suggestedMapping, type ColorToMap } from "./dashboard-file";
 import { needsNewItems } from "./display-choice";
 import { hasFullSide, isFull } from "./display-fill";
 import { PALETTE_SWATCHES } from "./palettes";
-import { pivotOf, rotationOf, type Position } from "./rotation";
+import { pivotOf, rotationOf } from "./rotation";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import {
@@ -15,6 +15,7 @@ import {
   isDebugGrid,
   type Offset,
 } from "./tree";
+import { boundsOf } from "./turned-space";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -78,27 +79,6 @@ const isGoneFrom = (box: ItemBounds, canvas: Canvas): boolean =>
 const hasRoomFor = (canvas: Canvas, before: Canvas): boolean =>
   canvas.width >= before.width && canvas.height >= before.height;
 
-/** The upright box around a box that is turned clockwise about a point. */
-const turnedBox = (
-  box: ItemBounds,
-  pivot: Position,
-  degrees: number
-): ItemBounds => {
-  const radians = (degrees * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
-  const corners = [box.x, box.x + box.width].flatMap((left) =>
-    [box.y, box.y + box.height].map((top) => ({
-      x: pivot.x + (left - pivot.x) * cos - (top - pivot.y) * sin,
-      y: pivot.y + (left - pivot.x) * sin + (top - pivot.y) * cos,
-    }))
-  );
-  const x = Math.min(...corners.map((corner) => corner.x));
-  const y = Math.min(...corners.map((corner) => corner.y));
-  const right = Math.max(...corners.map((corner) => corner.x));
-  const bottom = Math.max(...corners.map((corner) => corner.y));
-  return { x, y, width: right - x, height: bottom - y };
-};
-
 /** Where an element is on the picture; `undefined` when nothing of it was drawn. */
 const drawnBox = (
   item: StudioItem,
@@ -108,8 +88,9 @@ const drawnBox = (
   if (!box || box.width <= 0 || box.height <= 0) return undefined;
   const degrees = rotationOf(item);
   if (degrees === 0) return box;
-  const pivot = drawn.itemPivots?.[item.id];
-  return turnedBox(box, pivotOf(box, pivot && { pivot, box }), degrees);
+  const reported = drawn.itemPivots?.[item.id];
+  const pivot = pivotOf(box, reported && { pivot: reported, box });
+  return boundsOf({ box, pivot, degrees });
 };
 
 /** Whether an automatic container places its children anew, so where they were says nothing. */
