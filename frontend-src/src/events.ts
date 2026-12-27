@@ -28,6 +28,7 @@ import type {
   GridLayout,
   Margins,
   PauseChange,
+  DisplayRule,
   RuleChange,
   QuietHours,
   Rotation,
@@ -110,15 +111,16 @@ export interface OdsEventMap {
   "rule-change": { change: RuleChange };
   /** How long a rule lasts, as it is typed. */
   "rule-end-change": { end: RuleEnd };
-  /** Opens the page of a rule. */
+  /** What starts a rule, as the picker gives it. It can be incomplete. */
+  "triggers-change": { triggers: DisplayRule["triggers"] };
+  /** Opens the page of a rule, or of one that is new. */
+  "rule-add": undefined;
   "rule-edit": { ruleId: string };
   /** The display has the rule now as its page sent it, although no answer said so. */
   "rule-stored": undefined;
   /** The way back of a page inside the settings, and its button. */
   "page-leave": undefined;
   "page-save": undefined;
-  /** The last rule went away together with the control that had the focus. */
-  "rules-gone": undefined;
   "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;

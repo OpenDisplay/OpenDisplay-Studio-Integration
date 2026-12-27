@@ -527,16 +527,28 @@ does not know gets a neutral sentence. All times there are on the clock of Home 
 `until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
 that can be shown, a sentence takes the place of the button that ends what runs.
 
-`ods-rule-page` edits one rule, inside `ods-settings-page`: the frame of a page below the details of
-a display, with the way back, a title and one Save button. `ods-settings-displays` opens and closes
+`ods-rule-page` makes or edits one rule, inside `ods-settings-page`: the frame of a page below the
+details of a display, with the way back, a title and one Save button. `ods-settings-displays` opens and closes
 the page, asks before input is lost, and has the Escape key and the focus. The details stay behind
 the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and holds only what
 the user changed, with what the rule had before. A save sends the rule as it was told last with
 these changes, so what the page was told of somebody else stays, and it says so if it would replace
 some of it, with the stored value beside that of the user. A choice that no longer counts, because
 the rule has an end now or cannot have one, stays there too and is told. A refusal about the
-dashboard is known by its code (`DisplaySave.code`). Without an answer the page stays open until the
-display has the rule as it was sent.
+dashboard is known by its code (`DisplaySave.code`). One about the triggers stands at the picker
+with the words of Home Assistant (`DisplaySave.words`). Without an answer the page stays open until
+the display has the rule as it was sent.
+
+A new rule is a blank one (`newRule`) that has its ID from the start. Until the display has a rule
+with that ID, the page sends `based_on: null`, so a second press never makes two. Its name follows
+the chosen dashboard until the user writes one.
+
+`ods-trigger-picker` shows Home Assistant's own `ha-selector` for triggers. That loads
+`ha-selector-trigger` itself, but not its texts, which are those of the page `config`
+(`hass.loadFragmentTranslation`). After 10 seconds without it the element says so, and still works if
+it comes later. The picker gets the same objects as long as the triggers are the same, because new
+ones would close what is open in it. It reports triggers that are not complete, and only a save
+checks them. `rule-triggers.ts` is pure and has the limits of the backend.
 
 ### Lists of dashboards
 

@@ -140,6 +140,10 @@ test.describe("the switch", () => {
     await expect(chosen(dashboardField(page))).toHaveText("My day");
     await page.keyboard.press("Tab");
     await expect(
+      details(page).getByRole("button", { name: "Add a rule" })
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
       details(page).getByRole("button", { name: "Pause updates" })
     ).toBeFocused();
     await page.keyboard.press("Tab");
@@ -577,6 +581,7 @@ test("the details fit a phone in de", async ({ page }) => {
     schedule: { ...KEPT, quietHours: { from: "22:00", to: "06:00" } },
     pending: { reason: "display_size", dashboardId: "day" },
   });
+  await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
   await page
     .locator("ods-display-details")
     .getByText(more, { exact: true })
@@ -587,7 +592,6 @@ test("the details fit a phone in de", async ({ page }) => {
   expect(
     await body.evaluate((part) => part.scrollWidth - part.clientWidth)
   ).toBe(0);
-  await expect(page.getByRole("tab", { name: tab })).toBeInViewport();
   const cutOff = await page
     .locator("ods-display-details select")
     .evaluateAll((lists) => {

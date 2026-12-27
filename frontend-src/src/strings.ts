@@ -487,6 +487,10 @@ export const strings = {
       serverTimes: "These times are those of Home Assistant.",
       inPause:
         "The display is paused, so a rule changes what it shows only after the pause.",
+      add: "Add a rule",
+      /** While there is no rule. */
+      example:
+        "A rule shows another dashboard when something happens. For example: show Morning from 6:00 to 9:00, or Laundry for 10 minutes when the washing machine has finished.",
       edit: "Edit",
       remove: "Delete",
       removeTitle: "Delete this rule?",
@@ -544,6 +548,25 @@ export const strings = {
       /** Where one rule is edited. */
       page: {
         title: "Edit rule",
+        titleNew: "New rule",
+        starts: "What starts it",
+        startsHelp:
+          "For example a time of the day, or a door that opens. Home Assistant calls this a trigger. If you choose more than one, each of them starts the rule.",
+        loadingPicker: "Loading what can start a rule…",
+        pickerMissing:
+          "The list of what can start a rule did not load from Home Assistant. Wait a little, or reload the page. You can still change and save the rest of a rule that you have already.",
+        startMissing: "Choose at least one thing that starts the rule.",
+        startsOff:
+          "Everything that starts this rule is turned off. Turn something on again, or add something else.",
+        tooManyStarts: (most: number): string =>
+          `A rule can have at most ${most} things that start it. Remove some of them.`,
+        startTooLong:
+          "What starts this rule is too long to be stored (more than 16 KB). Make it shorter.",
+        /** `words` is what Home Assistant says about it. */
+        startRefused: (words: string): string =>
+          "Nothing was saved, because Home Assistant does not accept this. Check that everything is " +
+          `filled in. The message is: “${words}”`,
+        startReplaced: "What starts this rule was changed elsewhere.",
         /** From the rule to its display. */
         back: (display: string): string => `Back to ${display}`,
         shows: "What it shows",
@@ -566,7 +589,7 @@ export const strings = {
         runsNow:
           "This rule runs now. When you save, it goes on with the new end, counted from when it started. If that is over already, the rule ends at once.",
         startsNow:
-          "If its start time has passed and the new end is still to come, the rule starts as soon as you save, unless it runs already.",
+          "If its start time has passed and its end is still to come, the rule starts as soon as you save, unless it runs already.",
         mayRun:
           "If this rule runs behind the one that is shown, its new end also counts from when it started.",
         atOnce: "Show at once",
@@ -577,7 +600,6 @@ export const strings = {
           "A rule that starts often and shows its dashboard at once empties the battery sooner.",
         maybeOnBattery:
           "Home Assistant does not know how this display gets its power. A rule that starts often and shows its dashboard at once empties a battery sooner.",
-        stays: "What starts this rule stays as it is.",
         changed:
           "This rule was changed meanwhile. If you save, what you chose here counts.",
         changedMeanwhile:

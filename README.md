@@ -747,6 +747,43 @@ Good to know:
   battery does update the display, at the next check.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
+### Show a dashboard at a time or when something happens
+
+A rule shows another dashboard on a display when something happens: Morning from 6:00 to 9:00, or
+Laundry for 10 minutes when the washing machine has finished. In Studio's settings, under
+**Displays**, choose the display and then **Add a rule**. The display needs a usual dashboard first,
+because that returns after the rule.
+
+| Field | What you choose |
+|---|---|
+| **What starts it** | A time, a device that changes, a button and much more. Press the button there to choose. Home Assistant calls this a trigger, and the list is the one of its automations. With more than one, each of them starts the rule |
+| **What it shows** | A Ready dashboard that fits the display, or the usual one |
+| **How long** | Until something else changes it, for some minutes or until a time |
+| **Show at once** | Only for a rule without an end. It then does not wait for the shortest interval, which empties a battery sooner if the rule starts often |
+| **Name** | At first that of the dashboard |
+
+For example, to show Evening at 18:00 for 2 hours: choose the time 18:00, the dashboard Evening and
+"For some minutes" with 120, and press **Save**.
+
+The details of the display list its rules and say which one runs. There you turn a rule off, edit or
+delete it, and **Show the usual dashboard** ends the one that runs.
+
+- **The newest rule wins.** When a rule with an end is over, the display goes back to an earlier rule
+  that still runs, or to the usual dashboard.
+- **A rule with an end is on time**, also during quiet hours and within the shortest interval. Only a
+  [pause](#pause-a-display) holds it back.
+- **The minutes count from when the rule starts.** A sleeping display may show the dashboard later,
+  and then for a shorter time.
+- **If you change the end of a rule that runs,** it goes on with the new end, counted from its start.
+  If that is over already, the rule ends at once.
+- **A new rule for a time that has passed today starts as soon as you save**, if its end is still to
+  come. After a restart Studio also makes up for such times. It cannot do that for anything else that
+  starts a rule.
+- A display can have up to 20 rules, and a rule up to 10 things that start it. A rule that changes the
+  display 12 times in an hour is ignored until the hour is over.
+- For conditions or several actions, write an automation that
+  [sends a dashboard](#send-a-dashboard-from-an-automation).
+
 ### Keep dashboards clear of the frame
 
 Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,
@@ -766,8 +803,9 @@ half of the height. While Home Assistant cannot reach the display, the fields ca
 ## Send a dashboard from an automation
 
 To show the same dashboard all the time, you need no automation: Studio can
-[keep the display up to date](#keep-a-display-up-to-date). Use one to send a dashboard at a certain
-moment.
+[keep the display up to date](#keep-a-display-up-to-date). For another one at a certain time, a
+[rule](#show-a-dashboard-at-a-time-or-when-something-happens) is easier. Use an automation for
+conditions, for several actions, or to send a dashboard once.
 
 Set the dashboard to Ready. Then add the action **OpenDisplay Studio: Send dashboard** to an
 automation and pick the dashboard by its name. Studio draws it with current data and sends it to

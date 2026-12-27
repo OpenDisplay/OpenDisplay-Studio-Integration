@@ -148,6 +148,9 @@ export class MockDisplays {
     };
     const unknown = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
     if (unknown) throw refusal("invalid_rule", `${unknown} is not a setting`);
+    if (rule.triggers.some(({ at }) => at === "")) {
+      throw refusal("invalid_trigger", "expected HH:MM or HH:MM:SS");
+    }
     const { deviceId, rules } = this.named(message);
     const known = rules.filter(isUsable).find(({ id }) => id === rule.id);
     // Without a rule to compare with, the backend replaces whatever is there.

@@ -161,10 +161,10 @@ export class OdsDisplayDetails extends LitElement {
     if (this.heading) focusOnce(this.heading);
   }
 
-  /** Puts the focus back where a rule was opened, or on the title if that is gone. */
-  public async focusRule(ruleId: string): Promise<void> {
+  /** Puts the focus back where a rule was opened or added, or on the title if that is gone. */
+  public async focusRule(ruleId: string, isNew: boolean): Promise<void> {
     await this.updateComplete;
-    if (!(await this.rules.focusEdit(ruleId))) this.focus();
+    if (!(await this.rules.focusEdit(ruleId, isNew))) this.focus();
   }
 
   private onDashboard(event: Event): void {
@@ -247,7 +247,6 @@ export class OdsDisplayDetails extends LitElement {
         .display=${this.display}
         .dashboards=${this.dashboards}
         .save=${this.ruleSave}
-        @rules-gone=${this.focus}
       ></ods-display-rules>
     `;
   }

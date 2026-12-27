@@ -1,4 +1,4 @@
-import { codeFrom, isUnanswered } from "./error-message";
+import { codeFrom, isUnanswered, messageFrom } from "./error-message";
 import type { HomeAssistant, ScheduledDisplay } from "./types";
 
 /** What became of the last value that was stored for a display. */
@@ -8,6 +8,8 @@ export interface DisplaySave {
   failure: string;
   /** What the backend calls that. There is none if no answer came. */
   code?: string;
+  /** What the backend says about it. For some codes these are the words of Home Assistant. */
+  words?: string;
 }
 
 /** What differs between the values that a display can have. */
@@ -115,7 +117,8 @@ export class DisplaySaves<Value> {
       if (isUnsure) this.unsure.set(deviceId, value);
       const failure = isUnsure ? noAnswerHere() : text;
       const code = codeFrom(error);
-      this.note(deviceId, { isSaving: false, failure, code });
+      const words = messageFrom(error, "") || undefined;
+      this.note(deviceId, { isSaving: false, failure, code, words });
       return text;
     }
   }

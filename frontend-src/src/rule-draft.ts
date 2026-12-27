@@ -6,6 +6,7 @@ import {
   type Choice,
 } from "./display-schedules";
 import { endOf, isSameEnd, storedEnd, type RuleEnd } from "./rule-end";
+import { triggersFailure } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import type {
@@ -24,7 +25,7 @@ import type {
 /** What can be changed of a rule, as the user types it. */
 export interface RuleInput extends Pick<
   DisplayRule,
-  "name" | "show" | "urgent"
+  "name" | "show" | "triggers" | "urgent"
 > {
   end: RuleEnd;
 }
@@ -44,11 +45,11 @@ export interface RuleDraft extends Edits {
   typed?: RuleEnd;
 }
 
-const KEYS: EditedKey[] = ["name", "show", "end", "urgent"];
+const KEYS: EditedKey[] = ["triggers", "show", "end", "urgent", "name"];
 
 const inputOf = (rule: DisplayRule): RuleInput => {
-  const { name, show, urgent } = rule;
-  return { name, show, urgent, end: endOf(rule) };
+  const { name, show, triggers, urgent } = rule;
+  return { name, show, triggers, urgent, end: endOf(rule) };
 };
 
 const isSameInput = <Key extends EditedKey>(
@@ -95,12 +96,13 @@ export const withEnd = (
 
 /** The same changes, but of the rule as it is now. */
 export const rebased = (draft: RuleDraft, told: DisplayRule): RuleDraft => {
-  const { name, show, end, urgent } = draft;
+  const { name, show, triggers, end, urgent } = draft;
   const before = inputOf(told);
   return {
     ...draft,
     ...(name && { name: { ...name, before: before.name } }),
     ...(show && { show: { ...show, before: before.show } }),
+    ...(triggers && { triggers: { ...triggers, before: before.triggers } }),
     ...(end && { end: { ...end, before: before.end } }),
     ...(urgent && { urgent: { ...urgent, before: before.urgent } }),
   };
@@ -137,13 +139,14 @@ export const editedRule = (
   told: DisplayRule,
   draft: RuleDraft
 ): DisplayRule => {
-  const { name, show, urgent } = draft;
+  const { name, show, triggers, urgent } = draft;
   const end = typedEnd(told, draft);
   const edited = {
     ...told,
     ...(end && storedEnd(end)),
     name: name ? name.value.trim() : told.name,
     show: show ? show.value : told.show,
+    triggers: triggers ? triggers.value : told.triggers,
   };
   // One with an end is always shown at once, so who chose that does not see this setting.
   const isUrgencyKept = !urgent || (hasEnd(edited) && hasChosenEnd(draft));
@@ -165,9 +168,17 @@ const hasNews = (told: DisplayRule, draft: RuleDraft): boolean =>
 export const isEdited = (told: DisplayRule, draft: RuleDraft): boolean =>
   isIncomplete(told, draft) || isEndLost(told, draft) || hasNews(told, draft);
 
+/** What is wrong with what starts it. Those that are stored already are not checked again. */
+export const startFailure = (told: DisplayRule, draft: RuleDraft): string => {
+  const isStored = !draft.triggers && told.triggers.length > 0;
+  return isStored ? "" : triggersFailure(editedRule(told, draft).triggers);
+};
+
 /** Whether everything is there that a rule needs. */
 export const isComplete = (told: DisplayRule, draft: RuleDraft): boolean =>
-  !isIncomplete(told, draft) && editedRule(told, draft).name !== "";
+  !isIncomplete(told, draft) &&
+  !startFailure(told, draft) &&
+  editedRule(told, draft).name !== "";
 
 /** Whether there is something to store. An end that is lost is not. */
 export const canStore = (told: DisplayRule, draft: RuleDraft): boolean =>
@@ -231,9 +242,44 @@ const chosenChoice = (
   return { value: id, label: chosenLabel({ id, name, state }) };
 };
 
-const hasUsual = (display: ScheduledDisplay): boolean => {
+export const hasUsual = (display: ScheduledDisplay): boolean => {
   const { dashboardId, list } = scheduleOf(display);
   return dashboardId !== null || Boolean(list?.length);
+};
+
+/** A rule that is not stored yet. The usual dashboard is shown anyway, so it has another. */
+export const newRule = (
+  id: string,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): DisplayRule => {
+  const usualId = scheduleOf(display).dashboardId;
+  const other = dashboards.find(
+    (dashboard) => dashboard.id !== usualId && canShow(display, dashboard)
+  );
+  return {
+    id,
+    name: "",
+    enabled: true,
+    triggers: [],
+    show: { dashboardId: other?.id ?? null },
+    forMinutes: null,
+    until: null,
+    urgent: false,
+  };
+};
+
+/** A new rule has the name of what it shows, until the user writes another one. */
+export const namedAfterShown = (
+  blank: DisplayRule,
+  draft: RuleDraft,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): DisplayRule => {
+  const id = shownBy(editedRule(blank, draft));
+  const { usual } = strings.displays.rules.page;
+  const name = id ? nameOf(id, display, dashboards) : usual;
+  return { ...blank, name: name ?? "" };
 };
 
 /** What a rule can show: the usual dashboard, what it shows already and all that fit. */

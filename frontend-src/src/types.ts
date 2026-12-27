@@ -1623,6 +1623,8 @@ export interface HomeAssistant {
   };
   /** Fetches an address of Home Assistant as the logged-in user. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
+  /** Loads the texts of another part of the frontend, such as `config`. */
+  loadFragmentTranslation?(fragment: string): Promise<unknown>;
   language: string;
   locale?: {
     language: string;

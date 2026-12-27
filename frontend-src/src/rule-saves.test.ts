@@ -124,6 +124,19 @@ it("keeps two rules apart, and names the one that failed", async () => {
   expect(saves.of("attic").failures).toEqual([]);
 });
 
+it("tells the words of the backend beside its code", async () => {
+  const saves = new RuleSaves(vi.fn());
+  const { hass, answers } = slowHass();
+  const store = { type: "store", rule: rule("a"), basedOn: null } as const;
+  const sent = saves.send(hass, "hall", store);
+  answers[0].refuse({ code: "invalid_trigger", message: "expected a time" });
+  await sent;
+  expect(saves.ofRule("hall", "a")).toMatchObject({
+    code: "invalid_trigger",
+    words: "expected a time",
+  });
+});
+
 it("applies a turn to what is told now, not to what was told then", () => {
   const saves = new RuleSaves(vi.fn());
   void saves.send(slowHass().hass, "hall", turn(rule("a"), false));
