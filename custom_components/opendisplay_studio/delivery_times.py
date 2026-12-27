@@ -18,7 +18,8 @@ from .send_failures import DisplayClock, DisplayFailures, restored_failures
 from .send_history import restored
 from .send_log import SendLog
 from .shown_areas import ShownAreas
-from .stored_file import SparingSave
+from .stored_areas import STORED_AREAS
+from .stored_file import SaveUnconfirmedError, SparingSave, async_save_confirmed
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -63,13 +64,15 @@ class DeliveryTimes:
     def __init__(self, hass: HomeAssistant) -> None:
         """Know of no delivery."""
         self._hass = hass
-        self._store = Store[dict[str, Any]](hass, DELIVERIES_VERSION, DELIVERIES_KEY)
+        self._store = Store[dict[str, Any]](
+            hass, DELIVERIES_VERSION, DELIVERIES_KEY, atomic_writes=True
+        )
         self._times: dict[str, datetime] = {}
         self._save = SparingSave(self._store, self._data, SAVE_DELAY, SAVE_INTERVAL)
         self.send_log = SendLog(self.plan_save)
         # Of these sends, and never in the file.
         self.kept_pictures = KeptPictures(self.send_log)
-        # Of what these sends brought, and not in the file either.
+        # Of what these sends brought. In the file only while Home Assistant is off.
         self.shown_areas = ShownAreas(hass)
         # Kept by `UpdateProblems`.
         self.failures: dict[str, DisplayFailures] = {}
@@ -94,6 +97,8 @@ class DeliveryTimes:
         self._times = {
             device_id: moment for device_id, moment in times.items() if moment
         }
+        # Before anything plans another save.
+        await self._async_take_areas(data, entries)
         self._load_sends(entries)
         self._load_failures(entries)
         # A display that never got a picture has no time.
@@ -113,6 +118,26 @@ class DeliveryTimes:
                 "Those displays can be updated at once, and their last sends may be "
                 "gone too"
             )
+
+    async def _async_take_areas(self, data: Any, entries: dict[str, Any]) -> None:
+        """
+        Read the touch areas once, and take them out of the file.
+
+        A send changes them, and a crash after that must not leave the old ones. So they
+        do not count either if the file still has them.
+        """
+        areas = {
+            device_id: entry.pop(STORED_AREAS)
+            for device_id, entry in entries.items()
+            if isinstance(entry, dict) and STORED_AREAS in entry
+        }
+        if not areas:
+            return
+        try:
+            await async_save_confirmed(self._hass, self._store, data, "deliveries")
+        except SaveUnconfirmedError:
+            return
+        self.shown_areas.restore(areas)
 
     def _load_sends(self, entries: dict[str, Any]) -> None:
         """Read the last sends, and leave out what is damaged."""
@@ -218,9 +243,13 @@ class DeliveryTimes:
             if self._hass.is_stopping or not send.is_open
         ]
         failures = self.failures.get(device_id, DisplayFailures())
+        # Home Assistant writes nothing between the begin of a stop and its last write.
+        is_last = self._hass.is_stopping
+        areas = self.shown_areas.stored(device_id) if is_last else None
         return {
             **({"lastDeliveredAt": moment.isoformat()} if moment else {}),
             # In the order in which they began.
             "sends": [send.as_dict() for send in reversed(sends)],
             **failures.as_dict(self.clocks[device_id].read()),
+            **({STORED_AREAS: areas} if areas else {}),
         }

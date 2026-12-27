@@ -2896,7 +2896,7 @@ tell from a built-in one, and `widget_devkit check` finds a text that is cut off
 
 ### Phase 21 — Touch and slideshow
 
-Touch needs an OpenDisplay integration that reports it; the one from HACS does since 4.3.0.
+Touch needs an OpenDisplay integration that reports it; the one from HACS does.
 
 - [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
@@ -2904,15 +2904,17 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
   - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
     something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
     does not show areas, and no tap does anything.
-- [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
+- [x] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
   - [x] **21.2a** From a point on the glass to the touch area there, at every rotation and with
     margins, and only if it is certain which picture the display shows. Nothing uses it yet.
-  - [ ] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
+  - [x] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
+  - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
+    each tap on a touch area, by its name, and of each swipe. The editor offers neither yet.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it
@@ -2950,7 +2952,8 @@ works without it.
     assistants. It cannot recognize everything: what a plain sentence says is sent. It can also
     ask which Inklets and primitives there are and what each can be set to, and find the entities
     that are shared with assistants, without their values. It is told how a dashboard is written,
-    with the limits of the validators. It cannot propose anything yet.
+    with the limits of the validators. It cannot propose anything yet: the backend can read the YAML
+    of a proposal as the editor does, but no tool uses that.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

@@ -23,6 +23,7 @@ from homeassistant.helpers.trigger import (
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
+from .items import SWIPES
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
@@ -198,6 +199,9 @@ class _Told(Enum):
 
 def _told_by(kind: str, kinds: Iterable[str]) -> _Told:
     """Return what an event tells of a press, if its entity can tell of all `kinds`."""
+    if set(SWIPES).issubset(kinds):
+        # The entity "Touch" of Studio, where people choose the names of the others.
+        return _Told.WHOLE
     parts = kind.split("_")
     is_of_thing = len(parts) == 2 and parts[0] in _PRESSED_THINGS
     if parts[-1] in _ENDS or (is_of_thing and parts[1] == "up"):

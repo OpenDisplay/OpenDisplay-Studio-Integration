@@ -3,31 +3,58 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
 from datetime import timedelta
 from functools import partial
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from homeassistant.const import EVENT_CALL_SERVICE
-from homeassistant.core import Context
+from homeassistant.const import (
+    EVENT_CALL_SERVICE,
+    EVENT_HOMEASSISTANT_FINAL_WRITE,
+    EVENT_HOMEASSISTANT_STOP,
+)
+from homeassistant.core import Context, CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import floor_registry as fr
 from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from opendisplay.device import _rotate_source_image
 from opendisplay.models.enums import Rotation
 from PIL import Image, ImageChops
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.opendisplay_studio import sending, shown_areas
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_for_displays
+from custom_components.opendisplay_studio.delivery_news import async_watch_deliveries
+from custom_components.opendisplay_studio.delivery_times import (
+    DELIVERIES_KEY,
+    DeliveryTimes,
+)
 from custom_components.opendisplay_studio.devices import panel_setup
+from custom_components.opendisplay_studio.items import MAX_TOUCH_AREAS
+from custom_components.opendisplay_studio.pending_sends import (
+    PendingSends,
+    async_pace_sends,
+)
 from custom_components.opendisplay_studio.resending import async_resend
+from custom_components.opendisplay_studio.sent_pictures import (
+    SentPictures,
+    async_watch_other_senders,
+)
 from custom_components.opendisplay_studio.shown_areas import sent_areas
+from custom_components.opendisplay_studio.stored_areas import (
+    STORED_AREAS,
+    areas_as_dict,
+    restored_areas,
+)
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from . import test_delivery_status as delivering
@@ -230,6 +257,27 @@ async def is_from_somebody_else(finger: Finger) -> None:
     await delivering.outside(finger.hass, finger.hall)
 
 
+async def may_be_from_somebody_else(finger: Finger) -> None:
+    """Nobody knows an attic, so the call may mean any display."""
+    await call_of_others(finger.hass, area_id="attic")
+
+
+async def is_for_another_display(finger: Finger) -> None:
+    await call_of_others(finger.hass, device_id="kitchen")
+
+
+async def is_forgotten_by_a_reload(finger: Finger) -> None:
+    """The image entity told of it only before Studio could compare anything."""
+    entity_id = finger.displays.entity(finger.hall, "image")
+    finger.hass.states.async_set(entity_id, dt_util.utcnow().isoformat())
+    await finger.hass.async_block_till_done()
+    finger.hass.states.async_set(entity_id, "unknown")
+
+
+async def is_from_studio(finger: Finger) -> None:
+    await finger.show("New", 100)
+
+
 async def is_another_one_for_the_image_entity(finger: Finger) -> None:
     finger.displays._tell_picture(finger.hall)
 
@@ -411,6 +459,28 @@ class TestWhichAreasCount:
         finger.displays.clock.tick(A_MOMENT)
         assert finger.touch() is None
 
+    @pytest.mark.parametrize(
+        ("has_image_entity", "seconds", "name"),
+        [(False, 299, None), (False, 301, "Lamp"), (True, 0, "Lamp")],
+    )
+    async def test_none_if_an_earlier_call_of_others_may_still_go_on(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        has_image_entity: bool,  # noqa: FBT001
+        seconds: float,
+        name: str | None,
+    ) -> None:
+        """OpenDisplay ends no `drawcustom`, and only the image entity tells of it."""
+        if not has_image_entity:
+            finger.displays.remove_entity(finger.hall, "image")
+        await call_of_others(hass, device_id=finger.hall)
+        finger.displays.clock.tick(timedelta(seconds=seconds))
+
+        await finger.show("Lamp")
+
+        assert finger.touch() == name
+
     @pytest.mark.parametrize("has_image_entity", [True, False])
     @pytest.mark.parametrize(
         ("target", "is_meant"),
@@ -554,3 +624,295 @@ class TestWhichAreasCount:
 
         finger.displays.clock.tick(A_MOMENT)
         assert finger.touch() == "Lamp"
+
+
+async def stop(hass: HomeAssistant) -> None:
+    """Stop Home Assistant properly, up to its last writes."""
+    hass.set_state(CoreState.stopping)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await asyncio.sleep(0)
+    hass.set_state(CoreState.final_write)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await asyncio.sleep(0)
+
+
+async def start(
+    finger: Finger, before_studio: Callable[[Finger], Awaitable[None]] | None = None
+) -> None:
+    """
+    Start again. OpenDisplay knows of no picture then, and of none that waits.
+
+    It is loaded after Studio, or before it if something happens between them.
+    """
+    hass = finger.hass
+    finger.displays.waiting.clear()
+    if finger.displays.gate is not None:
+        finger.displays.gate.set()
+    await hass.async_block_till_done()
+    hass.set_state(CoreState.running)
+    if image := finger.displays.entity(finger.hall, "image"):
+        # Home Assistant says so of all entities until they are loaded.
+        hass.states.async_set(image, "unavailable")
+    if before_studio is not None:
+        await finger.displays.load(finger.hall)
+        await before_studio(finger)
+    studio = hass.data[DOMAIN]
+    studio.delivery_times = DeliveryTimes(hass)
+    studio.sent_pictures = SentPictures()
+    studio.pending_sends = PendingSends(hass)
+    async_watch_other_senders(hass)
+    async_watch_deliveries(hass)
+    await async_pace_sends(hass)
+    if before_studio is None:
+        await finger.displays.load(finger.hall)
+    finger.displays.clock.tick(A_MOMENT)
+
+
+def stored(storage: dict[str, Any], finger: Finger) -> dict[str, Any]:
+    """Return the entry of the display in the file."""
+    entry: dict[str, Any] = storage[DELIVERIES_KEY]["data"]["displays"][finger.hall]
+    return entry
+
+
+async def nothing_happens(_finger: Finger) -> None: ...
+
+
+async def an_upload_runs(finger: Finger) -> None:
+    door = await finger.save("Door", 100)
+    finger.displays.gate = asyncio.Event()
+    finger.hass.async_create_background_task(send(finger.hass, door), "Send")
+    await finger.displays.started.get()
+    await finger.displays.started.get()
+
+
+async def a_reload_of_studio(finger: Finger) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, version=2)
+    entry.add_to_hass(finger.hass)
+    assert await finger.hass.config_entries.async_setup(entry.entry_id)
+    assert await finger.hass.config_entries.async_reload(entry.entry_id)
+    assert finger.touch() == "Lamp"
+
+
+async def another_picture_was_queued(finger: Finger) -> None:
+    """The call of somebody else came before Studio could hear it."""
+    finger.displays.queue(finger.hall, "cat")
+
+
+class TestAfterARestart:
+    @pytest.mark.parametrize(
+        ("before_the_stop", "after_the_start", "name"),
+        [
+            (nothing_happens, nothing_happens, "Lamp"),
+            (a_reload_of_studio, nothing_happens, "Lamp"),
+            (an_upload_runs, nothing_happens, None),
+            (was_queued, nothing_happens, None),
+            (nothing_happens, is_another_one_for_the_image_entity, None),
+            (nothing_happens, another_picture_was_queued, None),
+            (nothing_happens, is_from_somebody_else, None),
+            (nothing_happens, is_turned_by_the_display_now, None),
+        ],
+    )
+    async def test_the_areas_count_only_if_nothing_else_can_be_there(  # noqa: PLR0913, PLR0917
+        self,
+        hass: HomeAssistant,
+        hass_storage: dict[str, Any],
+        finger: Finger,
+        before_the_stop: Callable[[Finger], Awaitable[None]],
+        after_the_start: Callable[[Finger], Awaitable[None]],
+        name: str | None,
+    ) -> None:
+        await finger.show("Lamp")
+        await before_the_stop(finger)
+        await stop(hass)
+        expected = name or after_the_start is not nothing_happens
+        assert (STORED_AREAS in stored(hass_storage, finger)) == bool(expected)
+
+        await start(finger)
+        await after_the_start(finger)
+
+        assert finger.touch() == name
+        # Only the last write of a proper stop has them, so a crash leaves none.
+        assert STORED_AREAS not in stored(hass_storage, finger)
+        hass.data[DOMAIN].delivery_times.plan_save()
+        await delivering.move(finger.displays, dt_util.utcnow() + 60 * A_MOMENT)
+        assert STORED_AREAS not in stored(hass_storage, finger)
+
+    @pytest.mark.parametrize("is_told_first", [True, False])
+    async def test_a_reload_of_opendisplay_does_not_bring_them_back(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        is_told_first: bool,  # noqa: FBT001
+    ) -> None:
+        """The image entity knows of no picture after that, also not of a newer one."""
+        await finger.show("Lamp")
+        await stop(hass)
+        if is_told_first:
+            await start(finger, is_another_one_for_the_image_entity)
+        else:
+            await start(finger, nothing_happens)
+            assert finger.touch() == "Lamp"
+            await is_another_one_for_the_image_entity(finger)
+        assert finger.touch() is None
+
+        await finger.displays.load(finger.hall)
+
+        assert finger.touch() is None
+
+    async def test_a_reload_while_they_are_read_does_not_bring_them_back(
+        self, hass: HomeAssistant, finger: Finger, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        await finger.show("Lamp")
+        await stop(hass)
+        load = Store.async_load
+
+        async def load_during_a_reload(store: Store[Any]) -> Any:
+            data = await load(store)
+            if store.key == DELIVERIES_KEY:
+                monkeypatch.setattr(Store, "async_load", load)
+                await finger.displays.load(finger.hall)
+            return data
+
+        monkeypatch.setattr(Store, "async_load", load_during_a_reload)
+        await start(finger, is_another_one_for_the_image_entity)
+
+        assert finger.touch() is None
+
+    async def test_none_once_a_picture_of_somebody_else_arrives_that_waited(
+        self, hass: HomeAssistant, finger: Finger
+    ) -> None:
+        """Studio has sent nothing since the start, and only the event tells of it."""
+        finger.displays.remove_entity(finger.hall, "image")
+        await finger.show("Lamp")
+        await stop(hass)
+        waiting = finger.displays.queue(finger.hall, "cat")
+        await start(finger)
+        finger.displays.remove_entity(finger.hall, "image")
+        assert finger.touch() == "Lamp"
+
+        finger.displays.fire(delivering.DELIVERED, finger.hall, waiting)
+        await hass.async_block_till_done()
+
+        assert finger.touch() is None
+
+    @pytest.mark.parametrize(
+        ("send_another", "name"),
+        [
+            (is_from_somebody_else, None),
+            (may_be_from_somebody_else, None),
+            (is_from_studio, "New"),
+            (is_for_another_display, "Lamp"),
+            (is_forgotten_by_a_reload, None),
+        ],
+    )
+    async def test_a_picture_that_is_sent_while_they_are_read_counts_instead(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        monkeypatch: pytest.MonkeyPatch,
+        send_another: Callable[[Finger], Awaitable[None]],
+        name: str | None,
+    ) -> None:
+        if send_another is not is_forgotten_by_a_reload:
+            finger.displays.remove_entity(finger.hall, "image")
+        await finger.show("Lamp")
+        await stop(hass)
+        load = Store.async_load
+
+        async def load_during_a_send(store: Store[Any]) -> Any:
+            data = await load(store)
+            if store.key == DELIVERIES_KEY:
+                monkeypatch.setattr(Store, "async_load", load)
+                await send_another(finger)
+            return data
+
+        monkeypatch.setattr(Store, "async_load", load_during_a_send)
+        await start(finger)
+
+        assert finger.touch() == name
+
+    async def test_none_if_the_file_still_has_them(
+        self, hass: HomeAssistant, finger: Finger, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """They could be old after a crash, so they must not count even once."""
+        await finger.show("Lamp")
+        await stop(hass)
+        save = Store.async_save
+
+        async def fail(store: Store[Any], data: Any) -> None:
+            if store.key != DELIVERIES_KEY:
+                await save(store, data)
+
+        monkeypatch.setattr(Store, "async_save", fail)
+        await start(finger)
+
+        assert finger.touch() is None
+
+    async def test_damaged_ones_are_left_out_and_all_else_is_kept(
+        self,
+        hass: HomeAssistant,
+        hass_storage: dict[str, Any],
+        finger: Finger,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        await finger.show("Lamp")
+        await stop(hass)
+        entry = stored(hass_storage, finger)
+        areas = entry.pop(STORED_AREAS)
+        entry["of a newer version"] = 1
+        kept = deepcopy(entry)
+        entry[STORED_AREAS] = {**areas, "size": None}
+        caplog.clear()
+
+        await start(finger)
+
+        assert finger.touch() is None
+        assert stored(hass_storage, finger) == kept
+        [warning] = [line for line in caplog.messages if "touch areas" in line]
+        assert "Lamp" not in warning
+
+
+AREA = {"id": "area", "name": "Lamp", "box": [700, 440, 100, 40]}
+STORED = {
+    "panel": [*LANDSCAPE, 0],
+    "size": [*LANDSCAPE],
+    "rotation": 0,
+    "window": [0, 0, *LANDSCAPE],
+    "finger": 120,
+    "areas": [AREA] * MAX_TOUCH_AREAS,
+}
+
+
+class TestStoredAreas:
+    def test_what_is_written_is_read_again(self) -> None:
+        """An area may go up to the edges, and a finger may be a quarter of a side."""
+        assert areas_as_dict(*restored_areas(STORED)) == STORED
+
+    @pytest.mark.parametrize(
+        "damage",
+        [
+            {"panel": [800, 480, 45]},
+            {"size": None},
+            {"window": [0, 0, 0, 480]},
+            {"finger": 121},
+            {"areas": "Lamp"},
+            {"areas": [AREA] * (MAX_TOUCH_AREAS + 1)},
+            {"areas": [{**AREA, "box": [1, 2, 3]}]},
+            {"areas": [{**AREA, "box": [800, 0, 1, 1]}]},
+            {"areas": [{**AREA, "box": [701, 440, 100, 40]}]},
+            {"areas": [{**AREA, "box": [700, 441, 100, 40]}]},
+            {"areas": [{**AREA, "name": "Swipe_Left"}]},
+            {"areas": [{**AREA, "name": "La\u202emp"}]},
+        ],
+    )
+    def test_what_studio_never_writes_is_refused(self, damage: dict[str, Any]) -> None:
+        with pytest.raises(DashboardValidationError):
+            restored_areas({**STORED, **damage})
+
+    def test_nothing_is_refused(self) -> None:
+        with pytest.raises(DashboardValidationError):
+            restored_areas(None)
+
+    def test_the_length_of_a_list_is_checked_before_its_content(self) -> None:
+        with pytest.raises(DashboardValidationError, match="needs 2 numbers"):
+            restored_areas({**STORED, "size": ["wide"] * 3})

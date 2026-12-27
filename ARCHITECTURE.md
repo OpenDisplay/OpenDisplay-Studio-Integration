@@ -10,7 +10,8 @@ may overlap and carry persistent visibility and position-lock flags.
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
 [schedule](#automatic-refreshing), [the rules and messages that run now](#rules), the
 [settings](#margins), a [pause](#pause) and its end, the time of the last update, the [last
-sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). It
+sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). While
+Home Assistant is off it also has the [touch areas](#touch-areas) of the picture on each display. It
 also stores the [group templates](#group-templates) of the Library. The text of a message is never
 stored. For rules it keeps until when their triggers were checked, and for a [list of
 dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
@@ -343,8 +344,11 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 - During an upload, and while any picture waits for the display, there are none. A touch that began
   before the end of the upload does not count.
 - There are none after something else sent to the display, or after OpenDisplay delivered a picture
-  that Studio had given up. The first is heard from its call. Home Assistant tells which devices a
-  room, a floor or a label means. If it cannot, no display has areas any more.
+  that is no send of Studio, or one that Studio had given up. The first is heard from its call. Home
+  Assistant tells which devices a room, a floor or a label means. If it cannot, no display has areas
+  any more.
+- OpenDisplay does not end a `drawcustom` when Studio sends. So there are none on a picture that
+  arrived within five minutes after such a call of something else, if no image entity can tell.
 - If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
   After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
   that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
@@ -352,8 +356,44 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 - A send of the same picture uploads nothing, but its areas count from then on, unless it was asked
   for before the last one. They can have other names, so a touch that began before does not count.
 
-They are in memory only, so after a restart a display has none until its next picture. That changes
-with ROADMAP 21.2b.
+A restart of Home Assistant changes no display, so the areas count after it too. `stored_areas.py`
+is their form in the file of the last sends, `opendisplay_studio.deliveries`: the panel, the size, the
+rotation and the window of the dashboard, the size of a finger, and the id, name and box of each area.
+
+- Only the last write of a proper stop has them, and only those that count at that moment. So there
+  are none after a crash, and none if an upload ran or a picture waited.
+- `DeliveryTimes` reads them once and saves the file without them before anything can send. If that
+  save cannot be confirmed, they do not count either.
+- The image entity of OpenDisplay knows of no picture after a restart. As soon as it tells of one,
+  also of one that waits, something else sent, and the areas are gone for good. They do not come back
+  when a reload of OpenDisplay clears that entity.
+- `ShownAreas` listens before the file is read. Where something else sends meanwhile, or the image
+  entity told of a picture, the stored areas do not count. Those of the other displays do.
+- Damaged ones are left out, by the limits of a dashboard: 50 areas, their names, and boxes that are
+  on it. In that case the log says for how many displays. An older version of Studio ignores them and
+  writes the file without them.
+
+`event.py` has the event entity "Touch" (R 21.3a) of each display for which OpenDisplay from HACS has
+an entity `touch_0`. Home Assistant's own integration has none. `touch_gesture.py` is pure and follows
+the finger from `touch_down` over `touch_move` to `touch_up`:
+
+- A tap moves at most 6 mm and takes at most 5 s, and both ends are on the same area. A swipe goes at
+  least 20 mm, and twice as far along one side as along the other. Anything else is nothing.
+- Without its begin, or after 5 s without news, a touch is nothing. A new begin replaces the old one.
+- The types of the event are the four swipes and the names of the areas in the dashboards that fit the
+  display, and of those that it shows. A trigger of Home Assistant can choose a type, but no attribute.
+  A tap has `area`, `x` and `y`, in pixels of the panel, and both have `dashboard_id` and `dashboard`,
+  which are empty if nobody knows what the display shows.
+- A tap counts only for the areas of `ShownAreas`. A swipe needs no known picture. Its direction is
+  turned back like a point, by the rotation of the display and that of the dashboard if it is known.
+- Nothing counts that begins before the end of an upload or of the wait of a picture, or during an
+  upload. If the entity of OpenDisplay goes away meanwhile, the touch is lost.
+- `dashboard_id` and `dashboard` are kept with the areas, because another dashboard with the same
+  picture can bring its own ones.
+- An entity of OpenDisplay that comes back is no touch, by the same `press_in` as for rules.
+- It is triggered once for each gesture. So a rule takes it for a press and starts at once. A rule for
+  a list knows it by the four swipes among its types, and takes each event for a whole press, also
+  that of an area called `touch_down`.
 
 ### Group templates
 
@@ -1202,11 +1242,13 @@ rest is told at once.
 
 ### Entities
 
-`select.py`, `button.py` and `sensor.py` have one entity each and `switch.py` two for every display
-that OpenDisplay has set up, also while it is not loaded. `display_entities.py` has what they share.
+`event.py` has an entity for the displays with [touch](#touch-areas) only. `select.py`, `button.py`
+and `sensor.py` have one entity each and `switch.py` two for every display that OpenDisplay has set
+up, also while it is not loaded. `display_entities.py` has what they share.
 An entity is on the device of OpenDisplay only because its `device_entry` is set. `device_info`
 would make that device one of Studio too, which Home Assistant no longer allows. Their unique ids
-are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused` and `-last_update`.
+are `<device id>-dashboard`, `-send_now`, `-automatic_refreshing`, `-paused`, `-last_update`
+and `-touch`.
 
 They store nothing. Each reads the schedule, the pause, the dashboards and the deliveries again at
 every change and writes a new state only if it shows something else. Home Assistant would keep the
@@ -1428,6 +1470,13 @@ switch (`assistant_access`).
   rules, limits and one example. Each number and each choice is a constant or a definition that the
   validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
   a new limit needs an entry there. Only the sentences are written by hand.
+- `assistant_yaml.py` is for proposals, and no tool uses it yet. It reads YAML 1.2 as the editor does
+  (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json` has cases that both have to read
+  the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
+  result. It refuses more than 65,536 characters, more than 50 levels, and some things that the
+  editor reads: a tab after a value, infinite numbers, a name for a reference (`&`) that nothing
+  uses, and, unless written as an escape, control characters, the byte order mark and any end of a
+  line but LF and CRLF. A refusal has a code, a sentence and usually a line, but nothing of the text.
 - An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
   through the same rule as a dashboard, with no entity taken as shared, because its maker can write
   anything there. The texts of Studio are given as they are.

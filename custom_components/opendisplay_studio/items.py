@@ -61,13 +61,10 @@ MAX_TOUCH_AREAS: Final = 50
 MAX_TOUCH_NAME_LENGTH: Final = 50
 CONTAINER_KIND: Final = "container"
 TOUCH: Final = "touch"
+# The types of event for a swipe, by the direction in which the finger moves.
+SWIPES: Final = ("swipe_left", "swipe_right", "swipe_up", "swipe_down")
 # A tap is told by the name of its area. These say something else in the same place.
-RESERVED_TOUCH_NAMES: Final = frozenset(
-    {
-        *("swipe_left", "swipe_right", "swipe_up", "swipe_down"),
-        *("unknown", "unavailable"),
-    }
-)
+RESERVED_TOUCH_NAMES: Final = frozenset({*SWIPES, "unknown", "unavailable"})
 ROTATION: Final = "rotation"
 # The grid covers the whole display, so a second one would only draw over the first.
 DEBUG_GRID: Final = "debug_grid"
@@ -164,16 +161,22 @@ def container_levels(raw: object) -> int:
     return 1 + max(map(container_levels, inside), default=0)
 
 
-def _touch(value: object, walk: _Walk) -> dict[str, str]:
-    """Return what makes an item a touch area. Several can have the same name."""
-    if not isinstance(value, dict):
-        fail(f"{TOUCH} must be an object")
+def touch_name(value: object) -> str:
+    """Return the name of a touch area, or raise what is wrong with it."""
     field_name = f"{TOUCH}.name"
-    name = string(value.get("name"), field_name, MAX_TOUCH_NAME_LENGTH)
+    name = string(value, field_name, MAX_TOUCH_NAME_LENGTH)
     if not is_printable(name):
         fail(f"{field_name} has characters that cannot be shown")
     if name.casefold() in RESERVED_TOUCH_NAMES:
         fail(f"{field_name} cannot be {name}, which has another meaning")
+    return name
+
+
+def _touch(value: object, walk: _Walk) -> dict[str, str]:
+    """Return what makes an item a touch area. Several can have the same name."""
+    if not isinstance(value, dict):
+        fail(f"{TOUCH} must be an object")
+    name = touch_name(value.get("name"))
     walk.touch_areas += 1
     if walk.touch_areas > MAX_TOUCH_AREAS:
         fail(f"{TOUCH}: a dashboard can have at most {MAX_TOUCH_AREAS} touch areas")

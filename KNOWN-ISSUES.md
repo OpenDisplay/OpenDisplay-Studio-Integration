@@ -1230,16 +1230,18 @@ Since: before 17.9
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
 takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
-that is gone.
+that is gone. The same is true for a picture that the app sends while Home Assistant is off.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
 
 ## A picture of another sender that arrives late can go unnoticed
 
-Something else sends to several displays, one after the other. If Studio sends to one of them
-meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio.
+Something else sends to a display, and Studio sends meanwhile. The other picture can arrive after that
+of Studio. The image entity of OpenDisplay tells of it. If that is disabled, taps do nothing on a
+picture that Studio sent within five minutes after such a call, until the next picture. If the call
+takes even longer, a tap counts for the picture of Studio although it is gone. So it does after a
+restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1276,17 +1278,69 @@ Since: 22.1c
 ## Studio does not notice the start screen of a display
 
 After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
-tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
-again.
+tells Studio, so a tap would count for the touch areas of the picture before. That is so too if Home
+Assistant was off meanwhile. Send the dashboard again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## Old touch areas can come back with an old file
+
+The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
+while it runs has none. A tap can count for the touch areas of an old picture in two cases:
+
+- somebody copies the file while Home Assistant is off, and puts it back after other pictures were
+  sent
+- the file cannot be written at the start, a new picture is sent, and Home Assistant crashes before
+  the file is written again
+
+The next send corrects it.
+
+Accepted: the file cannot tell that it is old. No step changes it yet.
+Since: 21.2b
+
+## A swipe or a tap can get lost, or be taken for something else
+
+A display tells of a finger by Bluetooth advertisements, and some are not heard. Without the begin, a
+tap or a swipe is lost. So is the first one after a time in which the display was not heard at all. If
+only the begin of a swipe comes late, it can look like a tap. If neither the end of one touch nor the
+begin of the next is heard, both look like one swipe. So do two fingers, because OpenDisplay tells
+only of one.
+
+Accepted: nothing tells what was not heard. Touch is not meant for things such as door locks.
+Since: 21.3a
+
+## The entity "Touch" is silent if that of OpenDisplay is disabled
+
+Studio hears of a finger only through the first touch entity of OpenDisplay. If the user disables
+that, "Touch" stays and never tells of anything. Enable it again.
+
+Accepted: there is no other way to hear of a finger. No step changes it yet.
+Since: 21.3a
+
+## After a restart, a tap can name another dashboard with the same picture
+
+Two dashboards with the same picture have different touch areas. If the first one waits for a sleeping
+display and the second one is sent too, the areas of the second one count. After a restart of Home
+Assistant the event "Touch" still has the right area, but the name and the ID of the first dashboard.
+
+Accepted: the file has the areas without their dashboard. The next send corrects it.
+Since: 21.3a
 
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 
 Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
 and its memory end it.
 Since: 17.10a
+
+## A few rare YAML texts are read differently for an assistant than in the editor
+
+The backend and the editor can disagree on a line break written as `\` before an empty line, on a
+block text (`|` or `>`) of only blanks, and on the last empty lines of a block text at the end. The
+backend also reads `-0` as `0`.
+
+Accepted: these are rare, the validators check the result, and the user reviews it.
+Since: 22.1d
 
 ## Some SVG drawings are not as sharp as they could be
 
