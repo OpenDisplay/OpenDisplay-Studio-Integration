@@ -1016,3 +1016,20 @@ the size of its letters does. Resize the box by itself afterwards.
 
 Accepted: a group scales every size that names no direction in this way.
 Since: 19.8
+
+## The squares of some elements stay free with a template for their place
+
+A Circle, an Icon and a Text without a box keep their squares when a template gives `x` or `y`.
+Pulling a square then writes a new place beside the template, which the template overrides, so the
+opposite side moves on the display. Change the size in the properties instead.
+
+Accepted: it is older than 19.8, and the size is still right. No step changes it yet.
+Since: before 19.8
+
+## A Text without a width can be pasted some pixels beside the pointer
+
+Its width is estimated when it is pasted at a point, so it can land some pixels beside it. Moving it
+helps. A paste by a step keeps the place.
+
+Accepted: the shift is small and is seen at once. No step changes it yet.
+Since: before 19.8
