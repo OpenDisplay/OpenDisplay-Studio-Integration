@@ -501,6 +501,14 @@ of a widget does not fit or the widget is below its minimum size. It drops eleme
 anchor lies outside the widget frame. It does not check the entire drawing, so text or shapes can
 still extend beyond the edge.
 
+A template is written in `ha-code-editor`, the template editor of Home Assistant. It suggests
+entities by name and id inside quotes, as in `states('kitchen')`, and the functions of templates.
+Enter takes a suggestion. The template is stored when the field is left or with Ctrl+Enter, in one
+undo step. Escape closes the list first, and then leaves the field. Tab goes to the next field, or to
+the next place in a suggested function. The field takes the whole row, so that the list has room.
+The code of the editor is loaded with that of a dashboard page (`home-assistant-elements.ts`).
+Until it can be typed in, and where Home Assistant has no such element, there is a plain text box.
+
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
 Nested coordinate templates require a single expression so the parent offset can be added.

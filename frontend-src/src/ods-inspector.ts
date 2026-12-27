@@ -824,6 +824,7 @@ export class OdsInspector extends LitElement {
   ): TemplateResult {
     return html`
       <ods-expression-field
+        .itemId=${item.id}
         .label=${label}
         .fieldKey=${key}
         .expression=${item.expressions?.[key]}

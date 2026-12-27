@@ -2758,7 +2758,9 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   - [x] **19.3b** Choose it in the properties of a Text element (`ods-entity-field.ts`). "Show an
     entity" opens the picker, and "Write text instead" goes back to the text. `{}` starts a template
     from the entity.
-- [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
+- [x] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing
+  (`ods-expression-field.ts`). The field is the template editor of Home Assistant, which brings the
+  suggestions. A plain text box stays where that does not load.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.
 - [x] **19.6 Simple rules.** Without a template: a color or the visibility depends on the state of
