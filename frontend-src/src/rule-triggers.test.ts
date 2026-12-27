@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { triggersFailure } from "./rule-triggers";
+import type { Clock } from "./moment-text";
+import {
+  buttonTrigger,
+  startsText,
+  timeTrigger,
+  triggersFailure,
+} from "./rule-triggers";
+import type { ScheduledDisplay } from "./types";
 
 const SUN = { trigger: "sun", event: "sunset" };
 const many = (count: number) => Array.from({ length: count }, () => SUN);
@@ -29,5 +36,36 @@ describe("what is wrong with the triggers of a rule", () => {
     const small = [{ trigger: "event", x: 0.00001, note: "x".repeat(16_299) }];
     expect(triggersFailure(small)).toBe("");
     expect(triggersFailure(long(16 * 1024))).toMatch(/too long/);
+  });
+});
+
+describe("what starts a rule in words", () => {
+  const CLOCK: Clock = { language: "en", locale: undefined, now: new Date(0) };
+  const up = { entityId: "event.up", name: "Up", pressType: "press_start" };
+  const old = { entityId: "event.old", name: "Old", pressType: "button_down" };
+  const display = { buttons: [up, old] } as unknown as ScheduledDisplay;
+  const text = (...triggers: Record<string, unknown>[]) =>
+    startsText(triggers, display, {
+      ...CLOCK,
+      locale: { language: "en", time_format: "24" },
+    });
+
+  it("is a time or a button of the display", () => {
+    expect(text(timeTrigger())).toBe("Started by: 07:00");
+    expect(text(buttonTrigger(old), { trigger: "time", at: "18:30" })).toBe(
+      "Started by: Old, 18:30"
+    );
+    expect(text({ ...timeTrigger(), enabled: false })).toBe("");
+  });
+
+  it("says no more about others than that there are some", () => {
+    const other = "something in Home Assistant";
+    const releases = buttonTrigger({ ...up, pressType: "press_end" });
+    const weekly = { ...timeTrigger(), weekday: ["mon"] };
+    const variable = { trigger: "time", at: "input_datetime.wake_up" };
+    for (const trigger of [SUN, releases, weekly, variable]) {
+      expect(text(trigger)).toBe(`Started by: ${other}`);
+    }
+    expect(text(SUN, buttonTrigger(up), SUN)).toBe(`Started by: ${other}, Up`);
   });
 });

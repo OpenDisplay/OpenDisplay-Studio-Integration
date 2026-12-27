@@ -6062,6 +6062,7 @@ export class OdsApp extends LitElement {
         .hass=${this.hass}
         .lines=${lines}
         .sentId=${this.severalGotId}
+        .dashboards=${this.dashboards}
         @delivery-status-close=${this.closeDeliveryStatus}
       ></ods-delivery-lines>
     `;
@@ -6080,6 +6081,7 @@ export class OdsApp extends LitElement {
       <ods-update-offer
         .hass=${this.hass}
         .sent=${sent.dashboard}
+        .dashboards=${this.dashboards}
         .deviceIds=${sent.deviceIds}
         .thereIds=${sent.deviceIds.filter((id) => this.deliveries.isSentThere(id))}
         .hasLines=${this.deliveryLines.length > 0}

@@ -24,6 +24,7 @@ from .devices import (
     list_known_displays,
     power_source,
 )
+from .display_buttons import describe_buttons, is_about_event
 from .margins import MOST_HIDDEN
 from .rule_checks import RuleChecks
 from .rules import RuleRefusedError
@@ -152,6 +153,7 @@ def _describe_display(hass: HomeAssistant, display: dict[str, Any]) -> dict[str,
         **display,
         "power": power_source(hass, device_id),
         "battery": _describe_battery(hass, device_id),
+        **describe_buttons(hass, device_id),
         "schedule": schedule and schedule.as_dict(),
         **({"error": error} if error else {}),
         "dashboard": _usual_dashboard(hass, device_id),
@@ -261,6 +263,9 @@ def websocket_subscribe_displays(
             er.EVENT_ENTITY_REGISTRY_UPDATED,
             rules.look_again,
             event_filter=_is_about_ids,
+        ),
+        hass.bus.async_listen(
+            er.EVENT_ENTITY_REGISTRY_UPDATED, tell, event_filter=is_about_event
         ),
         hass.bus.async_listen(
             EVENT_STATE_CHANGED, tell, event_filter=rules.is_coming_or_going

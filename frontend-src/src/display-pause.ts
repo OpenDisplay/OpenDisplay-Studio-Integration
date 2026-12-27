@@ -1,5 +1,6 @@
 import {
   returningDashboard,
+  ruleReturnsText,
   scheduleFailure,
   unitText,
   type Choice,
@@ -8,7 +9,7 @@ import {
 import { codeFrom } from "./error-message";
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
-import type { PauseChange, ScheduledDisplay } from "./types";
+import type { Dashboard, PauseChange, ScheduledDisplay } from "./types";
 
 /**
  * The pause of a display in words. These are pure functions. The backend decides when a pause
@@ -71,12 +72,16 @@ export const pauseFailure = (error: unknown): string =>
 export const afterSendText = (
   display: ScheduledDisplay,
   sentId: string,
-  isThere: boolean
+  isThere: boolean,
+  dashboards: Dashboard[],
+  clock: Clock
 ): string | undefined => {
   if (display.pause) {
     const { afterSend } = strings.displays.pause;
     return isThere ? afterSend(display.name) : undefined;
   }
+  const ruleText = ruleReturnsText(display, sentId, dashboards, clock);
+  if (ruleText) return ruleText;
   const name = returningDashboard(display, sentId);
   return name && strings.displays.offer.returns(display.name, name);
 };

@@ -467,6 +467,12 @@ test("what returns is still told once the offer is closed", async ({
 
   await expect(offer(page)).toHaveCount(0);
   await expect(lines(page).nth(1)).toContainText(RETURNS);
+  const running = { kind: "rule", ruleId: "r", dashboardId: "free" };
+  await changeDisplay(page, "kitchen", { running });
+  await expect(lines(page).nth(1)).toContainText(
+    "A rule shows “Without a display”."
+  );
+  await expect(lines(page).nth(1)).not.toContainText("Weather");
 });
 
 test("the offer tells what returns once the lines are closed", async ({

@@ -394,3 +394,18 @@ It says that this was changed elsewhere, that saving replaces it, and that leavi
 keeps it. To see the other choice, leave the page and open the rule again.
 Accepted: Triggers have no short text, and Studio does not show raw YAML.
 Since: 15.2d3
+
+## A rule for a button stops working after a change between the two OpenDisplay integrations
+The OpenDisplay integration in Home Assistant and the one from HACS use different words for a press.
+If the user goes from one to the other, a rule that was made for a button no longer starts, and
+nothing says so. A way around: open the rule, remove the button and add it again with "A button on
+this display".
+Accepted: Home Assistant stores the word in the trigger. No step removes it.
+Since: 15.2e
+
+## The list of displays does not name a picture that was sent by hand
+After a send by hand the row still names the usual dashboard, or that of the rule that runs, until
+the next update brings it back. Only in a pause it names the one that got there. A way around: "Last
+sends" in the details of the display has the picture.
+Accepted: The row says what Studio keeps on the display. No step removes it yet.
+Since: 15.2e

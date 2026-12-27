@@ -18,6 +18,7 @@ const SEND = "opendisplay_studio/send_to_device";
 const SET = "opendisplay_studio/set_display_schedule";
 const DAY = storedDashboard("day", "My day");
 const WEATHER = storedDashboard("weather", "Weather");
+const LAUNDRY = storedDashboard("laundry", "Laundry");
 const KEEP = "Keep Hallway display up to date with this dashboard";
 const RETURNS =
   "Hallway display is kept up to date with “Weather”, which returns at the next update.";
@@ -26,7 +27,9 @@ const offer = (page: Page) => page.locator("ods-update-offer ha-alert");
 const keep = (page: Page) => offer(page).getByRole("button", { name: KEEP });
 
 const open = async (page: Page, status = "ready", address = "/") => {
-  await openWithDashboards(page, [{ ...DAY, status }, WEATHER], { address });
+  await openWithDashboards(page, [{ ...DAY, status }, WEATHER, LAUNDRY], {
+    address,
+  });
   await openDashboard(page, "My day");
 };
 
@@ -124,6 +127,27 @@ test("the editor says that the usual dashboard comes back", async ({
 
   await expect(offer(page)).toContainText("Studio now keeps Hallway display");
   await expect(offer(page)).not.toContainText("Weather");
+});
+
+test("while a rule runs, its dashboard comes back and not the usual one", async ({
+  page,
+}) => {
+  await open(page);
+  await keepWeather(page);
+  const running = { kind: "rule", ruleId: "r", dashboardId: "laundry" };
+  await changeDisplay(page, "hallway", { running });
+  await send(page);
+  await expect(offer(page)).toContainText(
+    "A rule shows “Laundry”. At the next update of Hallway display, that dashboard comes back."
+  );
+  await expect(offer(page)).toContainText(
+    "The usual dashboard of Hallway display is “Weather”."
+  );
+  await expect(offer(page)).not.toContainText("which returns");
+  // Another usual dashboard ends the rule.
+  await keep(page).click();
+  await expect(offer(page)).toContainText("Studio now keeps Hallway display");
+  await expect(offer(page)).not.toContainText("Laundry");
 });
 
 test("it no longer says so once that one is back", async ({ page }) => {

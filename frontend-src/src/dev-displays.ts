@@ -120,7 +120,10 @@ export class MockDisplays {
     if (longestMinutes !== null && longestMinutes < shortest) {
       throw refusal("invalid_schedule", "longestMinutes is too short");
     }
-    this.change(deviceId, { schedule, error: undefined });
+    // Another usual dashboard ends what runs.
+    const isOther = schedule.dashboardId !== before.dashboardId;
+    const ended = isOther ? { running: null } : {};
+    this.change(deviceId, { schedule, error: undefined, ...ended });
     return { schedule };
   }
 

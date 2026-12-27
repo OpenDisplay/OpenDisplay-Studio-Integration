@@ -7,6 +7,7 @@ const KINDS = {
   time: { key: "at", label: "Time", type: "time" },
   state: { key: "entity_id", label: "Entity", type: "text" },
   event: { key: "event_type", label: "Event", type: "text" },
+  "event.received": { key: "target", label: "Target", type: "text" },
   webhook: { key: "webhook_id", label: "Webhook ID", type: "text" },
 } as const;
 
@@ -86,8 +87,10 @@ class DemoTriggerPicker extends HTMLElement {
     const row = document.createElement("div");
     // Home Assistant does that in the object, too, and tells nobody.
     if (trigger.webhook_id === "") trigger.webhook_id = "made-up";
-    const input = this.input(label, String(trigger[key]), (value) =>
-      change({ ...trigger, [key]: value })
+    const value = trigger[key];
+    const text = typeof value === "object" ? JSON.stringify(value) : value;
+    const input = this.input(label, String(text), (typed) =>
+      change({ ...trigger, [key]: typed })
     );
     input.type = type;
     const { context } = trigger as { context?: { user_id: string } };

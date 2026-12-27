@@ -8,10 +8,10 @@ import {
   problemText,
   ruleFailure,
   ruleSentence,
-  runningText,
   storableRule,
   usualHelp,
 } from "./display-rules";
+import { runningText } from "./display-schedules";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -252,6 +252,8 @@ describe("the rule that runs", () => {
       hasOtherTimes(hall(values), CLOCK, reader);
     expect(other({ running: running() })).toBe(true);
     expect(other({ rules: [until] })).toBe(true);
+    const triggers = [{ trigger: "time", at: "07:00:00" }];
+    expect(other({ rules: [{ ...RULE, triggers }] })).toBe(true);
     const ignored = { ignoredUntil: "2026-12-25T10:40:00Z" };
     const often = { ...RULE, problem: "too_often" as const, ...ignored };
     expect(other({ rules: [often] })).toBe(true);

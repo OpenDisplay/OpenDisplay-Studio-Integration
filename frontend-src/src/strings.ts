@@ -477,6 +477,14 @@ export const strings = {
       runningUntil: (dashboard: string, time: string): string =>
         `${dashboard} until ${time}`,
       runningDashboard: "A dashboard",
+      /** `dashboard` is empty if its name is not known, and `time` if the rule has no end. */
+      showsNow: (dashboard: string, time: string): string => {
+        const what = dashboard ? `“${dashboard}”` : "another dashboard";
+        return `A rule shows ${what}${time ? ` until ${time}` : ""}.`;
+      },
+      /** `starts` are times, names of buttons and `otherStart`. */
+      startedBy: (starts: string): string => `Started by: ${starts}`,
+      otherStart: "something in Home Assistant",
       runsNow: "Runs now",
       showUsual: "Show the usual dashboard",
       /** Instead of that button. */
@@ -552,6 +560,10 @@ export const strings = {
         starts: "What starts it",
         startsHelp:
           "For example a time of the day, or a door that opens. Home Assistant calls this a trigger. If you choose more than one, each of them starts the rule.",
+        atTime: "At a time",
+        onButton: "A button on this display",
+        whichButton: "Which button?",
+        startAdded: "Added below. Open it there to change it.",
         loadingPicker: "Loading what can start a rule…",
         pickerMissing:
           "The list of what can start a rule did not load from Home Assistant. Wait a little, or reload the page. You can still change and save the rest of a rule that you have already.",
@@ -759,6 +771,11 @@ export const strings = {
       ask: "Studio can send this dashboard again whenever something in it changes.",
       returns: (display: string, name: string): string =>
         `${display} is kept up to date with “${name}”, which returns at the next update.`,
+      /** After the sentence that a rule shows a dashboard. */
+      ruleReturns: (display: string, hasEnd: boolean): string =>
+        hasEnd
+          ? `If ${display} is updated before then, that dashboard comes back.`
+          : `At the next update of ${display}, that dashboard comes back.`,
       kept: (display: string): string =>
         `Studio now keeps ${display} up to date with this dashboard. ` +
         "You can change that in the settings, under Displays.",

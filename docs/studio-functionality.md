@@ -1054,11 +1054,12 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 ### Keeping displays up to date
 
 The tab **Displays** of the settings lists every display that Home Assistant has reached at least
-once. A row has the name, the usual dashboard and the last update. It says if the display is paused,
-if its battery is low, if it cannot be reached, and if some of its settings cannot be used. It opens
-the details, and **All displays** or Escape leads back to the row. Escape first closes what is open
-inside. A single display is open at once, without a list. If the open display is removed, the list
-comes back and says so.
+once. A row has the name, the usual dashboard and the last update. While a rule runs, it has the
+dashboard of the rule and until when instead, and in a pause the one that got there last. It says if
+the display is paused, if its battery is low, if it cannot be reached, and if some of its settings
+cannot be used. It opens the details, and **All displays** or Escape leads back to the row. Escape
+first closes what is open inside. A single display is open at once, without a list. If the open
+display is removed, the list comes back and says so.
 
 A change is stored at once, except the pixels under **Hidden by the frame**. If that fails, the
 details show the stored value again and say why, or the page does if they were left meanwhile.
@@ -1071,7 +1072,7 @@ dashboards. The list and the details follow every change, whoever makes it.
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
 | **Last update** | When a picture of Studio last arrived |
-| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
+| **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. While a rule runs: its dashboard, and until when. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
 | **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power there is a warning. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
@@ -1117,6 +1118,10 @@ update, also after a send of a Draft, until it is back. Otherwise it names the u
 button replaces. After a send to several displays there is one button for all of them, without those
 that failed. The dashboard that returns is named in the line of its display.
 
+While a rule runs, it is the dashboard of the rule that returns, and the editor says until when. The
+picture that was sent stays if nothing is updated until then, also after the end of the rule. So
+the editor promises nothing for later, and nothing at all while **Keep up to date** is off.
+
 If the display is paused, the editor says after each send that this picture stays until the pause ends
 or another one is sent, and promises no return. The button still works: the display is kept up to
 date with the dashboard after the pause. After a send to several displays only the lines of the
@@ -1151,6 +1156,14 @@ look at that one first. If the dialog is closed while it sends, a problem is tol
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.
+
+**Rules** in the details lists those of the display. Each says what starts it: the times, the
+buttons of the display by their names, and "something in Home Assistant" for everything else. A rule
+opens on a page of its own. There, above the list of Home Assistant, **At a time** adds 07:00, which
+is changed below, and **A button on this display** adds the press of a button. With several, it asks
+which one. Both add to what is there. They are off while something typed below cannot be read, and
+are not there until that list has loaded. Buttons that are disabled in Home Assistant are not
+offered, nor is touch, which can be chosen in the list below.
 
 If the stored settings of a display cannot be used, its details say so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,

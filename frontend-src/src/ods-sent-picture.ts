@@ -18,7 +18,7 @@ import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { clockOf, momentText } from "./moment-text";
 import {
   loadProblem,
-  nextDashboard,
+  nextText,
   resendProblem,
   uprightPlacement,
   type PictureProblem,
@@ -27,6 +27,7 @@ import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
+  Dashboard,
   HomeAssistant,
   LastSend,
   ScheduledDisplay,
@@ -145,6 +146,7 @@ export class OdsSentPicture extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The entry as it is now, or as it was last if it left the list. */
   @property({ attribute: false }) public send!: LastSend;
 
@@ -257,7 +259,13 @@ export class OdsSentPicture extends LitElement {
     const message = this.delivery.message(this.hass);
     if (!message) return undefined;
     const { isSentThere } = this.delivery;
-    const following = afterSendText(this.display, "", isSentThere);
+    const following = afterSendText(
+      this.display,
+      "",
+      isSentThere,
+      this.dashboards,
+      clockOf(this.hass)
+    );
     const text = following ? `${message.text}. ${following}` : message.text;
     return { ...message, text };
   }
@@ -338,15 +346,18 @@ export class OdsSentPicture extends LitElement {
   private renderPlan(): TemplateResult | typeof nothing {
     const { shown, display, problem } = this;
     if (!shown || (problem && problem.next !== "again")) return nothing;
-    const { exact, returns, unreachable } = strings.displays.sentPicture;
+    const { exact, unreachable } = strings.displays.sentPicture;
     if (!display.isLoaded) {
       return html`
         <p class="note">${unreachable}</p>
       `;
     }
-    const time = momentText(shown.at, clockOf(this.hass));
-    const next = this.outcome ? undefined : nextDashboard(display);
-    const texts = [exact(display.name, time), ...(next ? [returns(next)] : [])];
+    const clock = clockOf(this.hass);
+    const time = momentText(shown.at, clock);
+    const next = this.outcome
+      ? undefined
+      : nextText(display, this.dashboards, clock);
+    const texts = [exact(display.name, time), ...(next ? [next] : [])];
     return html`
       <p class="note">${texts.join(" ")}</p>
     `;

@@ -352,6 +352,7 @@ export class OdsRulePage extends LitElement {
         <ods-trigger-picker
           .hass=${this.hass}
           .triggers=${edited.triggers}
+          .buttons=${this.display.buttons ?? []}
           .disabled=${this.isSaving}
           @triggers-change=${this.onTriggers}
           @triggers-unread=${this.onUnread}

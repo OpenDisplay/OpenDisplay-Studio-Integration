@@ -17,6 +17,7 @@ import {
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
 import type { GuideNews } from "./guide-session";
+import { clockOf } from "./moment-text";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, hintStyles } from "./studio-styles";
@@ -57,6 +58,7 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   /** The dashboard as it was sent. */
   @property({ attribute: false }) public sent!: Dashboard;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The displays that it was sent to. */
   @property({ attribute: false }) public deviceIds: string[] = [];
   /** Those of them that have the picture, or still get it. */
@@ -92,7 +94,15 @@ export class OdsUpdateOffer extends LitElement {
   /** What the display shows after this picture, if Studio knows. */
   private followingText(display: ScheduledDisplay): string | undefined {
     const isThere = this.thereIds.includes(display.deviceId);
-    return afterSendText(display, this.sent.id, isThere);
+    if (!this.hass) return undefined;
+    const clock = clockOf(this.hass);
+    return afterSendText(
+      display,
+      this.sent.id,
+      isThere,
+      this.dashboards,
+      clock
+    );
   }
 
   private close(): void {
@@ -197,8 +207,8 @@ export class OdsUpdateOffer extends LitElement {
     const isTold = this.deviceIds.length > 1 && this.hasLines;
     const following = this.followingText(display);
     const replaced = replacedDashboard(display, this.sent.id);
-    // The one that returns is named already.
-    const isNamed = Boolean(following) && !display.pause;
+    // The usual one is named already if it is the one that returns.
+    const isNamed = Boolean(following) && !display.pause && !display.running;
     const doesReplace = this.canKeep && replaced && !isNamed;
     const { replaces } = strings.displays.offer;
     return [
@@ -214,7 +224,9 @@ export class OdsUpdateOffer extends LitElement {
     const [first] = displays;
     const isKnown = isSingle && Boolean(this.followingText(first));
     if (!isKnown && !this.canKeep) return nothing;
-    const doesReturn = isSingle && returningDashboard(first, this.sent.id);
+    const doesReturn =
+      isSingle &&
+      (returningDashboard(first, this.sent.id) ?? (isKnown && first.running));
     const texts = [
       ...(doesReturn || !this.canKeep ? [] : [strings.displays.offer.ask]),
       ...displays.flatMap((display) => this.textsAbout(display)),
@@ -248,6 +260,7 @@ export class OdsUpdateOffer extends LitElement {
     const names = others.map(({ name }) => name).join(", ");
     const texts = [
       ...(names ? [offer.kept(names)] : []),
+      ...others.flatMap((display) => this.followingText(display) ?? []),
       ...paused.map(({ name }) => pause.kept(name)),
     ];
     return this.renderHint("success", this.renderTexts(texts));

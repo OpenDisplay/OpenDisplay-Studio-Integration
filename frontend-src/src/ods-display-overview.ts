@@ -1,9 +1,11 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { pausedText } from "./display-pause";
-import { usualLabel } from "./display-schedules";
+import { nextMoment } from "./display-rules";
+import { shownText } from "./display-schedules";
 import { emit } from "./events";
 import { clockOf, momentText } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
@@ -86,6 +88,11 @@ export class OdsDisplayOverview extends LitElement {
 
   @query("button") private button?: HTMLElement;
 
+  public constructor() {
+    super();
+    new MomentWatch(this, () => nextMoment(this.display, new Date()));
+  }
+
   public focus(options?: FocusOptions): void {
     this.button?.focus(options);
   }
@@ -138,9 +145,11 @@ export class OdsDisplayOverview extends LitElement {
 
   protected render(): TemplateResult {
     const { display, dashboards } = this;
-    const last = momentText(display.lastDeliveredAt, clockOf(this.hass));
+    const clock = clockOf(this.hass);
+    const last = momentText(display.lastDeliveredAt, clock);
+    const name = shownText(display, dashboards, clock);
     const shown = [
-      usualLabel(display, dashboards),
+      ...(name ? [name] : []),
       ...(last ? [`${strings.displays.lastUpdate}: ${last}`] : []),
     ];
     return html`

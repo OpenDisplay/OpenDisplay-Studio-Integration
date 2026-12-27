@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from custom_components.opendisplay_studio.const import DOMAIN
@@ -175,6 +176,46 @@ async def test_the_usual_dashboard_of_a_display_out_of_reach_is_not_called_unfit
     told, _ = await panel.subscribe()
 
     assert told["dashboard"] == {"id": x["id"], "name": "X", "state": "ready"}
+
+
+async def test_the_buttons_that_can_start_a_rule(
+    hass: HomeAssistant, home: Home, panel: Panel
+) -> None:
+    registry = er.async_get(hass)
+    [config_entry] = hass.config_entries.async_entries("opendisplay")
+
+    def add(key: str, *event_types: str, **more: Any) -> str:
+        entity = registry.async_get_or_create(
+            "event",
+            more.pop("platform", "opendisplay"),
+            f"AA:BB-{key}",
+            config_entry=config_entry,
+            device_id=home.hall,
+            capabilities={"event_types": [*event_types]},
+            has_entity_name=True,
+            original_name=key,
+            **more,
+        )
+        return entity.entity_id
+
+    # The integration in Home Assistant and the one from HACS have other words.
+    second = add("button_0_1", "press_start", "press_end")
+    first = add("button_0_0", "button_down", "button_up")
+    add("touch_0", "touch_down", "touch_move", "touch_up")
+    add("button_0_2", "press_start", disabled_by=er.RegistryEntryDisabler.USER)
+    add("button_0_3", "press_start", platform="mqtt")
+    [hall] = await panel.subscribe()
+    told = {"entityId": first, "name": "button_0_0", "pressType": "button_down"}
+    other = {"entityId": second, "name": "button_0_1", "pressType": "press_start"}
+    assert hall["buttons"] == [told, other]
+
+    registry.async_update_entity(first, new_entity_id="event.up", name="Up")
+    registry.async_update_entity(second, disabled_by=er.RegistryEntryDisabler.USER)
+    [hall] = await panel.newest()
+    assert hall["buttons"] == [{**told, "entityId": "event.up", "name": "Up"}]
+    registry.async_remove("event.up")
+    [hall] = await panel.newest()
+    assert "buttons" not in hall
 
 
 async def test_a_file_that_cannot_be_read_is_told_apart_from_no_schedule(

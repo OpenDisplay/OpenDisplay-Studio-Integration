@@ -11,14 +11,16 @@ import {
   problemText,
   ruleName,
   ruleSentence,
-  runningText,
   usualHelp,
 } from "./display-rules";
+import { runningText } from "./display-schedules";
 import { focusOnce } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import { hasUsual } from "./rule-draft";
 import type { RuleSave } from "./rule-saves";
+import { startsText } from "./rule-triggers";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles, stateStyles } from "./studio-styles";
 import type {
@@ -32,8 +34,6 @@ import type {
 import "./ods-confirm-dialog";
 import "./ods-value-field";
 
-/** It looks at the clock again at least this often. A much longer timer would run at once. */
-const LONGEST_WAIT_MS = 24 * 60 * 60 * 1000;
 /** As in the backend, damaged ones included. */
 const MOST_RULES = 20;
 
@@ -98,7 +98,7 @@ export class OdsDisplayRules extends LitElement {
         flex: none;
         gap: 14px;
       }
-      .what p {
+      .what > :first-child {
         flex: 1;
         min-width: 0;
       }
@@ -133,19 +133,12 @@ export class OdsDisplayRules extends LitElement {
   @query("h3") private heading!: HTMLElement;
   @query("#add") private addButton!: HTMLElement | null;
 
-  private timer?: ReturnType<typeof setTimeout>;
   /** What had the focus before the rules became others. */
   private lastFocus?: Element | null;
 
-  public connectedCallback(): void {
-    super.connectedCallback();
-    // Home Assistant can put the panel back later. The timer starts again with the update.
-    this.requestUpdate();
-  }
-
-  public disconnectedCallback(): void {
-    clearTimeout(this.timer);
-    super.disconnectedCallback();
+  public constructor() {
+    super();
+    new MomentWatch(this, () => nextMoment(this.display, new Date()));
   }
 
   /**
@@ -169,20 +162,7 @@ export class OdsDisplayRules extends LitElement {
   }
 
   protected updated(): void {
-    this.watchClock();
     this.keepFocus();
-  }
-
-  /** A time that is over goes away, also if the news about it do not come. */
-  private watchClock(): void {
-    clearTimeout(this.timer);
-    if (!this.isConnected) return;
-    const wait = nextMoment(this.display, new Date());
-    if (wait === undefined) return;
-    this.timer = setTimeout(
-      () => this.requestUpdate(),
-      Math.min(wait, LONGEST_WAIT_MS)
-    );
   }
 
   /** The control that had the focus can be gone together with its rule. */
@@ -315,7 +295,10 @@ export class OdsDisplayRules extends LitElement {
         `
       : nothing;
     return html`
-      <p>${sentence} ${now}</p>
+      <div>
+        ${this.renderHelp(startsText(rule.triggers, display, clock))}
+        <p>${sentence} ${now}</p>
+      </div>
     `;
   }
 

@@ -806,7 +806,7 @@ class TestTheProblems:
         event = er.EVENT_ENTITY_REGISTRY_UPDATED
         listeners = hass.bus.async_listeners()[event]
         await panel.subscribe()
-        assert hass.bus.async_listeners()[event] == listeners + 1
+        assert hass.bus.async_listeners()[event] > listeners
         await panel.client.send_json_auto_id(
             {"type": "unsubscribe_events", "subscription": 1}
         )

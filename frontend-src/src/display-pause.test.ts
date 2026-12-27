@@ -8,6 +8,7 @@ import {
 } from "./display-pause";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
+import { dashboardWith } from "./test-support";
 import type { Pause, ScheduledDisplay } from "./types";
 
 const displayWith = (values: Partial<ScheduledDisplay>): ScheduledDisplay =>
@@ -138,10 +139,14 @@ describe("a change without an answer", () => {
   });
 });
 
-describe("after a picture was sent", () => {
-  const sentTo = (values: Partial<ScheduledDisplay>, isThere = true) =>
-    afterSendText(displayWith(values), "day", isThere);
+const LAUNDRY = { ...dashboardWith(), id: "laundry", name: "Laundry" };
+const sentTo = (
+  values: Partial<ScheduledDisplay>,
+  isThere = true,
+  sentId = "day"
+) => afterSendText(displayWith(values), sentId, isThere, [LAUNDRY], CLOCK);
 
+describe("after a picture was sent", () => {
   it("the usual dashboard returns, but not in a pause", () => {
     expect(sentTo({})).toContain("which returns at the next update");
     const text = sentTo({ pause: { until: null } });
@@ -161,8 +166,41 @@ describe("after a picture was sent", () => {
 
 it("does not say that a picture stays which is not there", () => {
   const pause: Pause = { until: null };
-  expect(afterSendText(displayWith({ pause }), "day", false)).toBeUndefined();
-  expect(afterSendText(displayWith({}), "day", false)).toContain("returns");
+  expect(sentTo({ pause }, false)).toBeUndefined();
+  expect(sentTo({}, false)).toContain("returns");
+});
+
+describe("after a picture was sent while a rule runs", () => {
+  const rule = { kind: "rule", ruleId: "r", dashboardId: "laundry" } as const;
+  const running = { ...rule, endsAt: "2026-12-25T21:40:00Z" };
+
+  it("the dashboard of the rule comes back as long as that runs", () => {
+    expect(sentTo({ running })).toBe(
+      "A rule shows “Laundry” until 22:40. If Kitchen is updated before then, that dashboard comes back."
+    );
+    // Also if that is what the display shows anyway, or nobody knows it.
+    expect(sentTo({ running: { ...rule, dashboardId: "weather" } })).toBe(
+      "A rule shows “Weather”. At the next update of Kitchen, that dashboard comes back."
+    );
+    expect(sentTo({ running: { ...rule, dashboardId: "new" } })).toContain(
+      "A rule shows another dashboard."
+    );
+  });
+
+  it("no dashboard is promised that nobody knows to come", () => {
+    // The rule is over, and an earlier one may still run.
+    const isOver = { ...rule, endsAt: "2026-12-25T21:30:00Z" };
+    expect(sentTo({ running: isOver })).toBeUndefined();
+    // It is there already, or it was sent.
+    const lastDashboardId = "laundry";
+    expect(sentTo({ running, lastDashboardId })).toBeUndefined();
+    expect(sentTo({ running }, true, "laundry")).toBeUndefined();
+    // Nothing goes out while the rule runs, and the picture stays when it ends.
+    const { schedule } = displayWith({});
+    const isOff = { ...schedule!, automatic: false };
+    expect(sentTo({ running, schedule: isOff })).toBeUndefined();
+    expect(sentTo({ running, pause: { until: null } })).toContain("is paused");
+  });
 });
 
 describe("a pause that was refused", () => {

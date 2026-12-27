@@ -2388,7 +2388,7 @@ the same display.
 
 ### Phase 15 continued — Rules, lists and display management
 
-- [ ] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
+- [x] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
   this display, for a duration or until a time if wanted. The trigger is picked with Home
   Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
   a time included. There are no conditions, delays or other actions: those belong in a Home
@@ -2415,9 +2415,9 @@ the same display.
       older rule is refused by the backend, and the switch has a command of its own.
     - [x] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.
       An unanswered save never makes a second rule. The real picker is tried in Home Assistant.
-  - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
+  - [x] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
     send and those of a pause name the running rule.
-- [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
+- [x] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
   trigger. At expiry or retry, recompute what is due and discard any expired request in Studio.

@@ -42,6 +42,17 @@ const MORNING = {
   until: "09:00",
 };
 const DAMAGED = { id: "damaged-1", name: null, problem: "invalid_rule" };
+/** The two OpenDisplay integrations have other words for a press. */
+const UP = {
+  entityId: "event.hallway_up",
+  name: "Up",
+  pressType: "press_start",
+};
+const DOWN = {
+  entityId: "event.hallway_down",
+  name: "Down",
+  pressType: "button_down",
+};
 const RUNNING = {
   kind: "rule",
   ruleId: LAUNDRY.id,
@@ -81,6 +92,13 @@ const startTime = (page: Page): Locator =>
   starts(page).getByLabel("Time", { exact: true });
 const press = (page: Page, name: string) =>
   starts(page).getByRole("button", { name }).last().click();
+const atTime = (page: Page): Locator =>
+  starts(page).getByRole("button", { name: "At a time" });
+const onButton = (page: Page): Locator =>
+  starts(page).getByRole("button", { name: "A button on this display" });
+/** One of several buttons of the display. */
+const choice = (page: Page, name: string | RegExp): Locator =>
+  page.locator("ods-popover").getByRole("button", { name });
 const add = (page: Page): Locator =>
   section(page).getByRole("button", { name: "Add a rule" });
 const save = (page: Page): Locator =>
@@ -147,7 +165,13 @@ test("each rule says what it does", async ({ page }) => {
     LAUNDRY,
     MORNING,
     { ...LAUNDRY, id: "3", name: "Night", forMinutes: null },
-    { ...LAUNDRY, id: "4", name: "Back", show: { dashboardId: null } },
+    {
+      ...LAUNDRY,
+      id: "4",
+      name: "Back",
+      show: { dashboardId: null },
+      triggers: [{ trigger: "time", at: "07:00:00" }],
+    },
     { ...LAUNDRY, id: "5", name: "Newer", show: { move: "sideways" } },
   ]);
 
@@ -162,6 +186,10 @@ test("each rule says what it does", async ({ page }) => {
     await expect(rule(page, name)).toContainText(text);
     await expect(turn(page, name)).toBeChecked();
   }
+  await expect(rule(page, "Back")).toContainText("Started by: 07:00");
+  await expect(rule(page, "Night")).toContainText(
+    "Started by: something in Home Assistant"
+  );
 });
 
 test("a rule is turned off and on, also with the keyboard", async ({
@@ -644,6 +672,8 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   await page.keyboard.press("Enter");
   await expect(pageTitle(page)).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(atTime(page)).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(starts(page).getByLabel("Entity")).toBeFocused();
   await starts(page).getByRole("button").last().focus();
   await page.keyboard.press("Tab");
@@ -813,6 +843,66 @@ test("what starts a rule is changed, and refused beside the picker", async ({
   });
 });
 
+test("a time and a button of the display are added with a short way", async ({
+  page,
+}) => {
+  const added = "Added below. Open it there to change it.";
+  await openRules(page, [MORNING]);
+  await edit(page, "Morning").click();
+  await expect(atTime(page)).toBeVisible();
+  await expect(onButton(page)).toHaveCount(0);
+
+  // The display wakes up, and somebody turns on the entity of a button.
+  await setRules(page, [MORNING], { buttons: [UP] });
+  await onButton(page).click();
+  await expect(starts(page).getByRole("status")).toHaveText(added);
+  await setRules(page, [MORNING], { buttons: [UP, DOWN] });
+  await onButton(page).focus();
+  await page.keyboard.press("Enter");
+  const question = page.getByRole("dialog", { name: "Which button?" });
+  await expect(choice(page, "Up")).toBeFocused();
+  // Escape closes the question and not the page.
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(onButton(page)).toBeFocused();
+  // Right after that, a click would not open it again.
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 1000));
+  await page.keyboard.press("Enter");
+  await choice(page, "Down").click();
+  await expect(question).toHaveCount(0);
+  await expect(starts(page).getByLabel("Entity")).toHaveCount(1);
+  await atTime(page).click();
+  await expect(startTime(page)).toHaveValue("07:00:00");
+  // The page got what was added, and that must not close what is open in the picker.
+  await startTime(page).fill("06:30");
+  await expect(starts(page).getByRole("status")).toHaveText("");
+  await atTime(page).click();
+  await expect(startTime(page)).toHaveCount(2);
+
+  await save(page).click();
+  await expect(edit(page, "Morning")).toBeFocused();
+  const received = (entity: string, press: string) => ({
+    trigger: "event.received",
+    target: { entity_id: [entity] },
+    options: { event_type: [press] },
+  });
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: {
+      ...MORNING,
+      triggers: [
+        ...MORNING.triggers,
+        received("event.hallway_up", "press_start"),
+        received("event.hallway_down", "button_down"),
+        { trigger: "time", at: "06:30" },
+        { trigger: "time", at: "07:00:00" },
+      ],
+    },
+  });
+  await expect(rule(page, "Morning")).toContainText(
+    "Started by: something in Home Assistant, Up, Down, 06:30, 07:00"
+  );
+});
+
 test("a rule can be edited while the picker of Home Assistant does not come", async ({
   page,
 }) => {
@@ -823,6 +913,8 @@ test("a rule can be edited while the picker of Home Assistant does not come", as
   await expect(starts(page).getByRole("status")).toContainText("Loading");
   await page.clock.runFor(10_100);
   await expect(starts(page).getByRole("alert")).toContainText("did not load");
+  // Nobody could see or change what it adds.
+  await expect(atTime(page)).toHaveCount(0);
   await nameField(page).fill("Good morning");
   await save(page).click();
   await expect(edit(page, "Good morning")).toBeFocused();
@@ -883,6 +975,9 @@ test("YAML that Home Assistant cannot read is not lost silently", async ({
   await yaml.fill(wrong);
   const unread = starts(page).getByRole("alert");
   await expect(unread).toContainText("cannot read the YAML");
+  await atTime(page).click({ force: true });
+  await expect(atTime(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(yaml).toHaveValue(wrong);
   await nameField(page).fill("Early");
   await expect(save(page)).toHaveAttribute("disabled");
   await nameField(page).fill("Morning");
@@ -1272,7 +1367,12 @@ test("it fits a phone in German", async ({ page }) => {
       { ...MORNING, name: "Donaudampfschifffahrtsgesellschaft".repeat(2) },
       DAMAGED,
     ],
-    { schedule: KEPT, running: RUNNING, pause: { until: null } }
+    {
+      schedule: KEPT,
+      running: RUNNING,
+      pause: { until: null },
+      buttons: [UP, { ...DOWN, name: "Donaudampfschifffahrt".repeat(3) }],
+    }
   );
   await expect(
     section(page).getByRole("button", { name: "Regel hinzufügen" })
@@ -1304,6 +1404,16 @@ test("it fits a phone in German", async ({ page }) => {
   expect(
     await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
   ).toBe(0);
+  await editor(page)
+    .getByRole("button", { name: "Eine Taste an diesem Display" })
+    .click();
+  const buttons = page.getByRole("dialog", { name: "Welche Taste?" });
+  await expect(buttons).toBeInViewport({ ratio: 1 });
+  await expect(choice(page, /^Donau/)).toBeInViewport({ ratio: 1 });
+  expect(
+    await buttons.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+  await page.keyboard.press("Escape");
   await name.fill("");
   await expect(editor(page)).toContainText("Gib einen Namen");
   await editor(page).getByRole("button", { name: "Remove" }).click();

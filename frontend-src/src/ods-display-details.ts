@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { nextMoment } from "./display-rules";
 import {
   choicesHelp,
   dashboardChoices,
@@ -19,6 +20,7 @@ import type { DisplaySave } from "./display-saves";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf, momentText } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
@@ -155,6 +157,11 @@ export class OdsDisplayDetails extends LitElement {
   @query("h2") private heading?: HTMLElement;
   @query("ods-display-rules")
   private rules!: HTMLElementTagNameMap["ods-display-rules"];
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => nextMoment(this.display, new Date()));
+  }
 
   /** The name of the display takes it, so that a screen reader says what is open now. */
   public focus(): void {
@@ -483,6 +490,7 @@ export class OdsDisplayDetails extends LitElement {
       <ods-last-sends
         .hass=${this.hass}
         .display=${this.display}
+        .dashboards=${this.dashboards}
         .news=${this.sends.news}
         .isRefused=${this.sends.isRefused}
         .tell=${this.tell}

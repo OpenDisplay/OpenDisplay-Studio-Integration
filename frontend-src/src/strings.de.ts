@@ -468,6 +468,12 @@ export const german: StringsOverride = {
       runningUntil: (dashboard: string, time: string): string =>
         `${dashboard} bis ${time}`,
       runningDashboard: "Ein Dashboard",
+      showsNow: (dashboard: string, time: string): string => {
+        const what = dashboard ? `„${dashboard}“` : "ein anderes Dashboard";
+        return `Eine Regel zeigt ${what}${time ? ` bis ${time}` : ""}.`;
+      },
+      startedBy: (starts: string): string => `Startet durch: ${starts}`,
+      otherStart: "etwas in Home Assistant",
       runsNow: "Läuft gerade",
       showUsual: "Übliches Dashboard zeigen",
       chooseUsual: "Wähle ein übliches Dashboard, um diese Regel zu beenden.",
@@ -535,6 +541,11 @@ export const german: StringsOverride = {
         starts: "Was sie startet",
         startsHelp:
           "Zum Beispiel eine Uhrzeit oder eine Tür, die sich öffnet. Home Assistant nennt das einen Auslöser. Wenn du mehrere wählst, startet jeder davon die Regel.",
+        atTime: "Zu einer Uhrzeit",
+        onButton: "Eine Taste an diesem Display",
+        whichButton: "Welche Taste?",
+        startAdded:
+          "Unten hinzugefügt. Öffne es dort, wenn du es ändern möchtest.",
         loadingPicker: "Lädt, was eine Regel starten kann…",
         pickerMissing:
           "Die Liste, was eine Regel starten kann, wurde nicht von Home Assistant geladen. Warte ein wenig oder lade die Seite neu. Den Rest einer Regel, die es schon gibt, kannst du trotzdem ändern und speichern.",
@@ -742,6 +753,10 @@ export const german: StringsOverride = {
       returns: (display: string, name: string): string =>
         `${display} wird mit „${name}“ aktuell gehalten. ` +
         "Das kommt bei der nächsten Aktualisierung zurück.",
+      ruleReturns: (display: string, hasEnd: boolean): string =>
+        hasEnd
+          ? `Wenn ${display} vorher aktualisiert wird, kommt dieses Dashboard zurück.`
+          : `Bei der nächsten Aktualisierung von ${display} kommt dieses Dashboard zurück.`,
       kept: (display: string): string =>
         `Studio hält ${display} jetzt mit diesem Dashboard aktuell. ` +
         "Ändern kannst du das in den Einstellungen unter Displays.",

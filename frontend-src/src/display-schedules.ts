@@ -160,6 +160,20 @@ export const longestChoices = (
 export const labelOf = (name: string | null): string =>
   name || strings.gallery.broken.unnamed;
 
+export const isOver = (moment: string | undefined, { now }: Clock): boolean =>
+  Date.parse(moment ?? "") <= now.getTime();
+
+/** The name of a dashboard, if the panel knows it. The list can be older than a rule. */
+export const nameOf = (
+  dashboardId: string,
+  { dashboard }: ScheduledDisplay,
+  dashboards: Dashboard[]
+): string | undefined => {
+  const known = dashboards.find(({ id }) => id === dashboardId);
+  if (known) return labelOf(known.name);
+  return dashboard?.id === dashboardId ? labelOf(dashboard.name) : undefined;
+};
+
 /** The usual dashboard of a display. One that was just chosen here is known from the list. */
 const usualOf = (
   display: ScheduledDisplay,
@@ -248,6 +262,85 @@ export const choicesHelp = (
   return isAnyThere ? "" : strings.displays.noneFits;
 };
 
+/** What a rule has a display show now, as far as the page knows. */
+interface RunningDashboard {
+  id: string;
+  /** Empty if the panel does not know the dashboard. */
+  name: string;
+  /** Empty if the rule stays, or if its end came before the news of it. */
+  end: string;
+  isOver: boolean;
+}
+
+const runningOn = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  clock: Clock
+): RunningDashboard | undefined => {
+  const { running } = display;
+  if (!running) return undefined;
+  const { dashboardId: id, endsAt } = running;
+  const isEnded = isOver(endsAt, clock);
+  return {
+    id,
+    name: nameOf(id, display, dashboards) ?? "",
+    end: isEnded ? "" : momentText(endsAt, clock),
+    isOver: isEnded,
+  };
+};
+
+/** What a display shows because of a rule, and until when. Empty if none runs. */
+export const runningText = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  clock: Clock
+): string => {
+  const rule = runningOn(display, dashboards, clock);
+  if (!rule) return "";
+  const { runningDashboard, runningUntil } = strings.displays.rules;
+  const name = rule.name || runningDashboard;
+  return rule.end ? runningUntil(name, rule.end) : name;
+};
+
+/** What a display shows by itself, or because of a rule. Empty if nobody knows. */
+export const shownText = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  clock: Clock
+): string => {
+  const { pause, running, lastDashboardId, dashboard } = display;
+  if (pause) {
+    // It keeps its picture, whatever starts or ends meanwhile.
+    const kept = lastDashboardId
+      ? nameOf(lastDashboardId, display, dashboards)
+      : undefined;
+    if (kept ?? running) return kept ?? "";
+  }
+  if (running) return runningText(display, dashboards, clock);
+  const isList = Boolean(scheduleOf(display).list?.length);
+  return isList && dashboard
+    ? chosenLabel(dashboard)
+    : usualLabel(display, dashboards);
+};
+
+/**
+ * That the dashboard of a rule comes back after another picture was sent, or nothing. That picture
+ * stays when the rule ends, so nothing is promised for then.
+ */
+export const ruleReturnsText = (
+  display: ScheduledDisplay,
+  sentId: string,
+  dashboards: Dashboard[],
+  clock: Clock
+): string | undefined => {
+  const rule = runningOn(display, dashboards, clock);
+  if (!rule || rule.isOver || !scheduleOf(display).automatic) return undefined;
+  if ([sentId, display.lastDashboardId].includes(rule.id)) return undefined;
+  const { rules, offer } = strings.displays;
+  const comesBack = offer.ruleReturns(display.name, rule.end !== "");
+  return `${rules.showsNow(rule.name, rule.end)} ${comesBack}`;
+};
+
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */
 const WITHOUT_TIME = new Set<WaitingReason>([
   "uploading",
@@ -290,18 +383,27 @@ export const nextUpdateText = (
   const { pending } = display;
   const { dashboardId, automatic } = scheduleOf(display);
   const { shortest, longest } = intervalsOf(display);
+  const { waiting, rules, whenNeeded } = strings.displays;
+  const rule = runningOn(display, dashboards, clock);
+  const ruleText =
+    rule && !rule.isOver ? rules.showsNow(rule.name, rule.end) : "";
   if (!pending) {
-    return automatic
-      ? strings.displays.whenNeeded(durationText(longest, clock.language))
-      : undefined;
+    if (!automatic) return undefined;
+    const text = whenNeeded(durationText(longest, clock.language));
+    return ruleText ? `${text} ${ruleText}` : text;
   }
-  const { waiting } = strings.displays;
+  // The end of the rule comes first, and nothing of the rule goes out after it.
+  const isLate =
+    pending.dashboardId === rule?.id &&
+    Date.parse(pending.sendAt ?? "") >
+      Date.parse(display.running?.endsAt ?? "");
+  if (isLate && ruleText) return ruleText;
   const time = WITHOUT_TIME.has(pending.reason)
     ? ""
     : momentText(pending.sendAt, clock);
-  // An automation can ask for another dashboard than the usual one.
+  // An automation can ask for another dashboard than the usual one, and so can a rule.
   const other =
-    pending.dashboardId === dashboardId
+    pending.dashboardId === dashboardId && !rule
       ? undefined
       : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
   return [

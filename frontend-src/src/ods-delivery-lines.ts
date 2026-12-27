@@ -4,8 +4,9 @@ import type { DeliveryLine } from "./display-deliveries";
 import { afterSendText } from "./display-pause";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
+import { clockOf } from "./moment-text";
 import { baseStyles, hintStyles } from "./studio-styles";
-import type { HomeAssistant } from "./types";
+import type { Dashboard, HomeAssistant } from "./types";
 
 type LineType = DeliveryLine["message"]["type"];
 
@@ -38,19 +39,24 @@ export class OdsDeliveryLines extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public lines: DeliveryLine[] = [];
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The dashboard that several displays got, where another one may come back. */
   @property() public sentId = "";
 
   private readonly watch = new DisplayWatch(this);
 
-  /** That the display is paused, or that its usual dashboard comes back by itself. */
+  /** That the display is paused, or that another dashboard comes back by itself. */
   private whatFollows({
     deviceId,
     isSentThere,
   }: DeliveryLine): string | undefined {
     const display = this.watch.find(deviceId);
-    if (!display || !this.sentId || this.watch.news?.error) return undefined;
-    return afterSendText(display, this.sentId, isSentThere);
+    const { hass, sentId, dashboards } = this;
+    if (!display || !hass || !sentId || this.watch.news?.error) {
+      return undefined;
+    }
+    const clock = clockOf(hass);
+    return afterSendText(display, sentId, isSentThere, dashboards, clock);
   }
 
   private renderLine(line: DeliveryLine): TemplateResult {

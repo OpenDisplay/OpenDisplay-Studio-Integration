@@ -7,11 +7,12 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { emit } from "./events";
+import { emit, type OdsEvent } from "./events";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
-import type { DisplayRule, HomeAssistant } from "./types";
+import type { DisplayButton, DisplayRule, HomeAssistant } from "./types";
+import "./ods-trigger-shortcuts";
 
 /** Home Assistant loads this element once a selector for triggers is on the page. */
 const PICKER = "ha-selector-trigger";
@@ -28,7 +29,10 @@ interface FieldNews {
   isValid?: boolean;
 }
 
-/** Home Assistant's own picker for what starts a rule. It says if that does not come. */
+/**
+ * Home Assistant's own picker for what starts a rule, with shortcuts above it. It says if that
+ * does not come.
+ */
 @customElement("ods-trigger-picker")
 export class OdsTriggerPicker extends LitElement {
   static styles = [
@@ -36,11 +40,16 @@ export class OdsTriggerPicker extends LitElement {
     settingsStyles,
     css`
       :host {
-        display: block;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
         min-width: 0;
       }
       p {
         margin: 0;
+      }
+      p:empty {
+        position: absolute;
       }
       ha-alert {
         display: block;
@@ -50,8 +59,12 @@ export class OdsTriggerPicker extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public triggers: Triggers = [];
+  /** Those of the display, for a shortcut. */
+  @property({ attribute: false }) public buttons: DisplayButton[] = [];
   @property({ type: Boolean }) public disabled = false;
 
+  /** Whether the last change came from a shortcut. */
+  @state() private isAdded = false;
   @state() private hasTexts = false;
   @state() private progress: "loading" | "late" | "ready" = "loading";
 
@@ -169,7 +182,18 @@ export class OdsTriggerPicker extends LitElement {
     const { value } = event.detail;
     if (!Array.isArray(value)) return;
     if (this.reporting) this.unread.delete(this.reporting);
-    this.shown = value;
+    this.isAdded = false;
+    this.report(value);
+  }
+
+  /** The picker keeps what is open in it, because it gets its own objects again. */
+  private onAdd(event: OdsEvent<"trigger-add">): void {
+    this.isAdded = true;
+    this.report([...this.shown, event.detail.trigger]);
+  }
+
+  private report(shown: Triggers): void {
+    this.shown = shown;
     // Who edits one there makes another object of it. The rest stays as it was given. An object
     // of the picker is not copied, because the picker still fills in the ID of a new webhook.
     const triggers = this.shown.map(
@@ -192,6 +216,25 @@ export class OdsTriggerPicker extends LitElement {
     `;
   }
 
+  /** Only once the user can see and change in the picker what they add. */
+  private renderShortcuts(): TemplateResult | typeof nothing {
+    if (this.progress !== "ready") return nothing;
+    const { startAdded } = strings.displays.rules.page;
+    // The picker would lose what it cannot read if it got another trigger.
+    return html`
+      <ods-trigger-shortcuts
+        .buttons=${this.buttons}
+        .disabled=${this.disabled || this.unread.size > 0}
+        @trigger-add=${this.onAdd}
+      ></ods-trigger-shortcuts>
+      <p
+        class="field-help"
+        role="status"
+        .textContent=${this.isAdded ? startAdded : ""}
+      ></p>
+    `;
+  }
+
   /** It has to be there while it loads, because that is what loads it. */
   private renderPicker(): TemplateResult | typeof nothing {
     if (!this.hasTexts) return nothing;
@@ -208,7 +251,7 @@ export class OdsTriggerPicker extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderProgress()} ${this.renderPicker()}
+      ${this.renderProgress()} ${this.renderShortcuts()} ${this.renderPicker()}
     `;
   }
 }

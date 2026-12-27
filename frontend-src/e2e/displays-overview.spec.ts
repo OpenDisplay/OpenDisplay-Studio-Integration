@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { back, details, KEPT, openDisplays, row } from "./displays-helpers";
+import {
+  back,
+  details,
+  KEPT,
+  NOW,
+  openDisplays,
+  row,
+} from "./displays-helpers";
 import {
   callCount,
   changeDisplay,
@@ -67,6 +74,25 @@ test.describe("the list", () => {
     await expect(row(page, KITCHEN)).toContainText("No usual dashboard");
     await expect(row(page, KITCHEN)).not.toContainText("Last update");
     await expect(row(page, KITCHEN)).not.toContainText("Battery");
+  });
+
+  test("names the rule that runs, until it is over", async ({ page }) => {
+    await openBoth(page);
+    const running = {
+      kind: "rule",
+      ruleId: "laundry",
+      dashboardId: "weather",
+      endsAt: "2026-12-24T18:20:01+00:00",
+    };
+    await changeDisplay(page, "hallway", { schedule: KEPT, running });
+    await expect(row(page, HALL)).toContainText("Weather until 18:20");
+    await expect(row(page, HALL)).not.toContainText("My day");
+
+    // No news come, as while the connection is lost.
+    await page.clock.setFixedTime(new Date(NOW.getTime() + 1500));
+    await expect(row(page, HALL)).not.toContainText("until");
+    await changeDisplay(page, "hallway", { running: null });
+    await expect(row(page, HALL)).toContainText("My day");
   });
 
   test("says what cannot be used or reached", async ({ page }) => {

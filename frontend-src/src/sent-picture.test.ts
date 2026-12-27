@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "./i18n";
 import {
   loadProblem,
-  nextDashboard,
+  nextText,
   resendProblem,
   uprightPlacement,
 } from "./sent-picture";
+import type { Clock } from "./moment-text";
+import { dashboardWith } from "./test-support";
 import type { ScheduledDisplay } from "./types";
 
 const displayWith = (values: Partial<ScheduledDisplay>): ScheduledDisplay =>
@@ -23,6 +25,16 @@ const displayWith = (values: Partial<ScheduledDisplay>): ScheduledDisplay =>
     dashboard: { id: "weather", name: "Weather", state: "ready" },
     ...values,
   }) as ScheduledDisplay;
+
+const CLOCK: Clock = {
+  language: "en",
+  locale: { language: "en", time_format: "24" },
+  timeZone: "UTC",
+  now: new Date("2026-12-25T10:00:00Z"),
+};
+const LAUNDRY = { ...dashboardWith(), id: "laundry", name: "Laundry" };
+const next = (values: Partial<ScheduledDisplay>) =>
+  nextText(displayWith(values), [LAUNDRY], CLOCK);
 
 afterEach(() => applyLanguage("en"));
 
@@ -43,23 +55,24 @@ describe("a picture that the dashboard turned", () => {
 
 describe("what the display shows after the picture", () => {
   it("is its usual dashboard, also if the picture is of that one", () => {
-    expect(nextDashboard(displayWith({}))).toBe("Weather");
-    expect(nextDashboard(displayWith({ lastDashboardId: undefined }))).toBe(
-      "Weather"
-    );
+    const text = "“Weather” returns with the next update.";
+    expect(next({})).toBe(text);
+    expect(next({ lastDashboardId: undefined })).toBe(text);
   });
 
   it("is not told if nothing returns with the next update", () => {
-    expect(nextDashboard(displayWith({ schedule: null }))).toBeUndefined();
-    expect(
-      nextDashboard(displayWith({ pause: { until: null } }))
-    ).toBeUndefined();
-    const running = {
-      kind: "rule",
-      ruleId: "r",
-      dashboardId: "laundry",
-    } as const;
-    expect(nextDashboard(displayWith({ running }))).toBeUndefined();
+    expect(next({ schedule: null })).toBeUndefined();
+    expect(next({ pause: { until: null } })).toBeUndefined();
+  });
+
+  it("is the dashboard of a rule while that runs, but not in a pause", () => {
+    const rule = { kind: "rule", ruleId: "r", dashboardId: "laundry" } as const;
+    const running = { ...rule, endsAt: "2026-12-25T10:10:00Z" };
+    // The picture that is sent again can be an older one of the same dashboard.
+    expect(next({ running, lastDashboardId: "laundry" })).toBe(
+      "A rule shows “Laundry” until 10:10. If Kitchen is updated before then, that dashboard comes back."
+    );
+    expect(next({ running, pause: { until: null } })).toBeUndefined();
   });
 });
 
