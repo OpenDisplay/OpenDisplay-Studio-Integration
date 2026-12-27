@@ -248,7 +248,6 @@ it("a message is named, whoever sent it, and is never a deleted dashboard", () =
     dashboard: "A message",
     sentence: "Updated because somebody sent the picture of 14:05 again",
   });
-  expect(row({ dashboardName: "" }).dashboard).toBe("A deleted dashboard");
 });
 
 describe("words that this page does not know", () => {

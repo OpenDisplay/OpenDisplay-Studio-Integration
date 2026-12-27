@@ -571,7 +571,7 @@ or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. A message ha
 runs and until when (`ruleText`), and not what comes next: an automation can go first, a send can
 fail, and what a person sent stays at the end of the rule. After that end it names no rule until
 news come, because an earlier one can run then. A short message is told there only while its picture
-is the last that was sent, because it does not come back over one that a person sent. `isMessage`
+is known to be the last that got there (`lastDashboardId`), because it does not come back over one that a person sent. `isMessage`
 (`short-messages.ts`) knows its ID in the panel.
 
 **What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the

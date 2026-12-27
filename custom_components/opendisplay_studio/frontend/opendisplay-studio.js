@@ -5301,7 +5301,7 @@ var $o = 60, es = 3600, ts = (e, t) => {
 			inPause: "The display is paused, so what it shows changes only after the pause.",
 			chooseUsual: "Choose a usual dashboard to end the message.",
 			usualNotShown: "The usual dashboard cannot be shown now. Choose another one above to end the message.",
-			endsWithSave: "A message is shown now. When you save, it ends, and all rules that run end too."
+			endsWithSave: "When you save, the message ends, and all rules that run end too."
 		},
 		rules: {
 			title: "Rules",
@@ -9214,7 +9214,7 @@ var $o = 60, es = 3600, ts = (e, t) => {
 			inPause: "Das Display ist pausiert. Deshalb ändert sich erst nach der Pause, was es zeigt.",
 			chooseUsual: "Wähle ein übliches Dashboard, um die Nachricht zu beenden.",
 			usualNotShown: "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um die Nachricht zu beenden.",
-			endsWithSave: "Gerade wird eine Nachricht gezeigt. Wenn du speicherst, endet sie, und alle laufenden Regeln enden auch."
+			endsWithSave: "Wenn du speicherst, endet die Nachricht, und alle laufenden Regeln enden auch."
 		},
 		rules: {
 			title: "Regeln",
@@ -16713,7 +16713,7 @@ var iy = {
 	let { running: r, pending: i, lastDashboardId: a } = e, o = RD(e, t, n);
 	if (!o) return "";
 	let { message: s, rules: c } = k.displays;
-	return r?.kind === "message" ? (a === void 0 || PT(a)) && !PT(i?.dashboardId) ? s.isShown(o.end) : "" : c.runs(o.name ?? "", o.end);
+	return r?.kind === "message" ? PT(a) && !PT(i?.dashboardId) ? s.isShown(o.end) : "" : c.runs(o.name ?? "", o.end);
 }, VD = /* @__PURE__ */ new Set([
 	"uploading",
 	"queued_picture",
@@ -16734,7 +16734,7 @@ var iy = {
 }, GD = (e, t, n) => {
 	let { pending: r } = e, { dashboardId: i, automatic: a } = G(e), { whenNeeded: o, whenNeededInTurn: s } = k.displays, c = MD(e, t) > 1 ? s : o, { shortest: l, longest: u } = dD(e);
 	if (!r) return a ? c(vD(u, n.language)) : void 0;
-	let { waiting: d } = k.displays, f = VD.has(r.reason) ? "" : W(r.sendAt, n), p = r.dashboardId === (i ?? e.dashboard?.id) ? void 0 : t.find(({ id: e }) => e === r.dashboardId)?.name, m = PT(r.dashboardId);
+	let { waiting: d } = k.displays, f = VD.has(r.reason) ? "" : W(r.sendAt, n), p = r.dashboardId === (i ?? e.dashboard?.id) ? void 0 : t.find(({ id: e }) => e === r.dashboardId)?.name, m = PT(r.dashboardId) && !TD(e.running?.endsAt, n);
 	return [
 		...f ? [d.at(f)] : [],
 		...p ? [d.other(p)] : [],
@@ -32491,12 +32491,17 @@ var oz = class extends P {
 		let { message: n, rules: r } = k.displays, { inPause: i } = e.kind === "message" ? n : r;
 		return this.renderHelp(i);
 	}
+	renderRunningHelp() {
+		return M`
+      ${this.renderHelp(OF(this.display))} ${this.renderPauseHelp()}
+    `;
+	}
 	renderTimesHelp(e) {
 		let t = kF(this.display, e, U(this.hass));
 		return this.renderHelp(t ? k.displays.rules.serverTimes : "");
 	}
 	renderRunning(e) {
-		let t = zD(this.display, this.dashboards, e);
+		let t = zD(this.display, this.dashboards, e), n = this.display.running?.kind === "message" && !t;
 		return M`
       <div class=${sy({
 			state: !0,
@@ -32505,7 +32510,7 @@ var oz = class extends P {
         <p role="status" .textContent=${t}></p>
         ${this.renderEnd()}
       </div>
-      ${this.renderHelp(OF(this.display))} ${this.renderPauseHelp()}
+      ${n ? N : this.renderRunningHelp()}
     `;
 	}
 	renderSwitch(e) {

@@ -193,10 +193,8 @@ it("says nothing of a message that a sent picture has covered", () => {
     endsAt: "2026-12-25T21:40:00Z",
   } as const;
   expect(sentTo({ running, lastDashboardId: "day" })).toBeUndefined();
-  // Its own picture was sent again.
-  expect(sentTo({ running, lastDashboardId: "message-1" })).toBe(
-    "A message is shown until 22:40."
-  );
+  // The picture of a message that is sent again comes without an ID.
+  expect(sentTo({ running, lastDashboardId: "" })).toBeUndefined();
 });
 
 describe("a pause that was refused", () => {

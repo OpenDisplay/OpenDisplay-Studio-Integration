@@ -500,11 +500,17 @@ describe("while a message is shown", () => {
 
   it("is told until its end, and never as a rule", () => {
     const next = `${EVERY} A message is shown until 10:10.`;
-    expect(told({})).toEqual({ shown, next });
     expect(told({ lastDashboardId: ID })).toEqual({ shown, next });
     // Without news, something else may run after its end.
     const isOver = { ...running, endsAt: "2026-12-25T10:00:00Z" };
-    expect(told({ running: isOver })).toEqual({ shown: "", next: EVERY });
+    expect(told({ running: isOver, lastDashboardId: ID })).toEqual({
+      shown: "",
+      next: EVERY,
+    });
+    const pending = { reason: "uploading", dashboardId: ID } as const;
+    expect(told({ running: isOver, pending }).next).toBe(
+      "Another picture is on its way to the display."
+    );
   });
 
   it("does not claim that the display has it already, or still", () => {
@@ -513,6 +519,8 @@ describe("while a message is shown", () => {
       shown,
       next: "A message is waiting for this display. Another picture is on its way to the display.",
     });
+    // It waits for a display that sleeps, or nobody knows after a restart.
+    expect(told({})).toEqual({ shown, next: EVERY });
     // A person has sent something else over it.
     expect(told({ lastDashboardId: "weather" })).toEqual({
       shown,

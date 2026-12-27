@@ -590,7 +590,7 @@ export const strings = {
       usualNotShown:
         "The usual dashboard cannot be shown now. Choose another one above to end the message.",
       endsWithSave:
-        "A message is shown now. When you save, it ends, and all rules that run end too.",
+        "When you save, the message ends, and all rules that run end too.",
     },
     /** What a display shows when something happens. */
     rules: {

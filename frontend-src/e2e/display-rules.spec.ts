@@ -501,6 +501,7 @@ test("a message is named on a phone in German, and the keyboard ends it", async 
   await changeDisplay(page, "hallway", {
     schedule: KEPT,
     running: { kind: "message", endsAt: "2026-12-24T18:30:00+00:00" },
+    lastDashboardId: message.dashboardId,
   });
   await changeHealth(page, "hallway", {
     lastConfirmed: { ...message, sendId: "a", picture: null },
@@ -641,6 +642,16 @@ test("a time that is over goes away without any news", async ({ page }) => {
   await expect(state(page)).toHaveText("");
   await expect(end(page)).toBeVisible();
   await expect(section(page)).not.toContainText("Runs now");
+
+  // The help about a message goes with it, also in a pause.
+  const message = { kind: "message", endsAt: RUNNING.endsAt };
+  const help = "so what it shows changes only after the pause";
+  const pause = { until: null };
+  await changeDisplay(page, "hallway", { running: message, pause });
+  await expect(section(page)).toContainText(help);
+  const isOver = { ...message, endsAt: "2026-12-24T18:20:01+00:00" };
+  await changeDisplay(page, "hallway", { running: isOver });
+  await expect(section(page)).not.toContainText(help);
 });
 
 test("a rule that ends just before the button is pressed", async ({ page }) => {

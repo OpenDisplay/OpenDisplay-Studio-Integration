@@ -266,7 +266,7 @@ test("saving says before what it does to the usual dashboard, rules and updates"
   await expect(editor(page)).toContainText("“Keep up to date” is off");
   const message = { kind: "message", endsAt: RUNNING.endsAt };
   await changeDisplay(page, "hallway", { running: message });
-  await expect(editor(page)).toContainText("A message is shown now.");
+  await expect(editor(page)).toContainText("When you save, the message ends");
   await expect(editor(page)).not.toContainText("A rule runs now");
   await page.keyboard.press("Escape");
   // Nothing has to be edited to use a list again that was only kept.

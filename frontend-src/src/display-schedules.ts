@@ -405,8 +405,8 @@ export const runningText = (
 
 /**
  * The same as a sentence, wherever something else may be on the display. It does not say what
- * comes next there, because that depends on everything that waits. A message is not told while
- * it waits, nor once another picture is there: it does not come back over one that a person sent.
+ * comes next there, because that depends on everything that waits. A message is told only
+ * if its picture surely got there last: it does not come back over one that a person sent.
  */
 export const ruleText = (
   display: ScheduledDisplay,
@@ -420,8 +420,7 @@ export const ruleText = (
   if (running?.kind !== "message") {
     return rules.runs(shown.name ?? "", shown.end);
   }
-  const isThere = lastDashboardId === undefined || isMessage(lastDashboardId);
-  return isThere && !isMessage(pending?.dashboardId)
+  return isMessage(lastDashboardId) && !isMessage(pending?.dashboardId)
     ? message.isShown(shown.end)
     : "";
 };
@@ -483,7 +482,8 @@ const updateText = (
     pending.dashboardId === (dashboardId ?? display.dashboard?.id)
       ? undefined
       : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
-  const isForMessage = isMessage(pending.dashboardId);
+  const isForMessage =
+    isMessage(pending.dashboardId) && !isOver(display.running?.endsAt, clock);
   return [
     ...(time ? [waiting.at(time)] : []),
     ...(other ? [waiting.other(other)] : []),

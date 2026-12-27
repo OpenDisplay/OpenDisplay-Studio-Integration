@@ -573,7 +573,7 @@ export const german: StringsOverride = {
       usualNotShown:
         "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um die Nachricht zu beenden.",
       endsWithSave:
-        "Gerade wird eine Nachricht gezeigt. Wenn du speicherst, endet sie, und alle laufenden Regeln enden auch.",
+        "Wenn du speicherst, endet die Nachricht, und alle laufenden Regeln enden auch.",
     },
     rules: {
       title: "Regeln",
