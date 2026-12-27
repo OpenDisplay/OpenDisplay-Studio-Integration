@@ -114,6 +114,10 @@ a time. The browser never loads the address itself, because it can be a camera o
 So no answer and no log repeats an address: a warning names it without password and query, a message
 of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
 becomes a fixed sentence, and an unexpected error is logged with its type and place only.
+`private_errors.py` takes web and Bluetooth addresses out of the errors of sending, of a dashboard
+that cannot be drawn at all, and of what Studio reads of a display, for the user and the log. The
+error of a single item or source keeps its text and traceback (`item_failures.py`), because the
+author of an Inklet needs them.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:
@@ -1306,7 +1310,8 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
 - A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
-  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
+  `ai_task`). Resolving another one can already send its address. A text to be spoken is never
+  resolved, wherever its address comes from: `images.py` refuses `media-source://tts/`.
 
 ### Deliveries
 

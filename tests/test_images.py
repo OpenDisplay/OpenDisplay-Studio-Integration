@@ -190,6 +190,24 @@ async def test_an_unknown_media_source_is_reported_not_drawn(
     assert "no such item" in str(warnings[0].details["message"])
 
 
+async def test_a_text_to_speak_is_never_handed_to_its_service(
+    hass: HomeAssistant,
+) -> None:
+    """The service gets the text as soon as Home Assistant resolves the address."""
+    with patch(
+        "homeassistant.components.media_source.async_resolve_media",
+        AsyncMock(return_value=PlayMedia("/api/tts_proxy/a.mp3", "audio/mpeg")),
+    ) as resolve:
+        loaded, warnings = await load(hass, "media-source://tts/cloud?message=away")
+
+    assert resolve.await_count == 0
+    assert loaded == []
+    assert warnings[0].details == {
+        "url": "media-source://tts/cloud",
+        "message": "text to speech gives no picture",
+    }
+
+
 async def test_a_camera_entity_is_drawn_from_its_current_picture(
     hass: HomeAssistant,
 ) -> None:

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .const import LOGGER
+from .private_errors import traceback_without_addresses
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -35,5 +36,5 @@ class Listeners[*Arguments]:
         for listener in list(self._listeners):
             try:
                 listener(*arguments)
-            except Exception:  # noqa: BLE001
-                LOGGER.exception(self.failure)
+            except Exception as err:  # noqa: BLE001
+                LOGGER.error("%s:\n%s", self.failure, traceback_without_addresses(err))

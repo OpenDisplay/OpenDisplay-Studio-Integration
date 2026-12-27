@@ -840,12 +840,13 @@ class TestAnErrorOfStudioItself:
     """Studio must neither wait for ever nor leave out the other displays."""
 
     @pytest.mark.parametrize("fails", [False, True])
-    async def test_while_it_notes_how_an_upload_ended(
+    async def test_while_it_notes_how_an_upload_ended(  # noqa: PLR0913
         self,
         hass: HomeAssistant,
         uploads: Uploads,
         hall: str,
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
         *,
         fails: bool,
     ) -> None:
@@ -863,6 +864,8 @@ class TestAnErrorOfStudioItself:
         async with asyncio.timeout(3):
             assert await status(hass, dashboard["id"]) == "unconfirmed"
             assert await status(hass, dashboard["id"]) == "unchanged"
+        assert "ValueError: broken <address>" in caplog.text
+        assert "t0ken" not in caplog.text
 
     @pytest.mark.parametrize("module", [sending, devices])
     async def test_before_an_upload(
