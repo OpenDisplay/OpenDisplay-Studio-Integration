@@ -1011,10 +1011,24 @@ export const german: StringsOverride = {
   },
 
   proposals: {
+    eyebrow: "Vorschlag eines KI-Assistenten",
+    changesTo: (name: string): string => `Änderungen an „${name}“`,
+    newOne: (name: string): string => `Neues Dashboard „${name}“`,
+    note: "Der Assistent schreibt:",
+    loading: "Vorschlag wird geladen…",
     current: "Jetzt",
     proposed: "Vorschlag",
     withoutWeb:
       "Im vorgeschlagenen Bild fehlen Bilder aus dem Internet, bis du sie erlaubst.",
+    listLabel: "Änderungen",
+    nothingNew: "Dein Dashboard hat das alles schon.",
+    doesNotFit:
+      "Das passt nicht mehr zu deinem Dashboard. Du kannst es als eigenen Entwurf öffnen.",
+    notSaved:
+      "Übernehmen speichert nicht. Anzeigen behalten ihr Bild, bis du speicherst.",
+    discard: "Verwerfen",
+    separate: "Als eigenen Entwurf öffnen",
+    draft: "Als Entwurf öffnen",
     quoted: (text: string): string => `„${text}“`,
     of: (element: string, setting: string): string => `${element}, ${setting}`,
     now: (setting: string, after: string, before: string): string =>

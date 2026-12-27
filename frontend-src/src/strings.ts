@@ -1041,10 +1041,24 @@ export const strings = {
 
   /** What AI assistants propose, for the user to review. */
   proposals: {
+    eyebrow: "Proposal of an AI assistant",
+    changesTo: (name: string): string => `Changes to “${name}”`,
+    newOne: (name: string): string => `New dashboard “${name}”`,
+    note: "The assistant says:",
+    loading: "Loading the proposal…",
     current: "Now",
     proposed: "Proposed",
     withoutWeb:
       "The proposed picture leaves out pictures from the internet until you allow them.",
+    listLabel: "Changes",
+    nothingNew: "Your dashboard already has all of this.",
+    doesNotFit:
+      "This no longer fits your dashboard. You can open it as a separate Draft.",
+    notSaved:
+      "Applying does not save. Displays keep their picture until you save.",
+    discard: "Discard",
+    separate: "Open as separate Draft",
+    draft: "Open as Draft",
     quoted: (text: string): string => `“${text}”`,
     /** The setting of an element, or what happened to it. */
     of: (element: string, setting: string): string => `${element}, ${setting}`,

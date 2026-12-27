@@ -163,6 +163,13 @@ export interface OdsEventMap {
   // earlier versions of a dashboard
   "version-restore": { version: DashboardVersion };
   "versions-close": undefined;
+  // what an AI assistant proposes
+  /** Puts the reviewed changes in the open dashboard. */
+  "proposal-apply": undefined;
+  /** Makes a dashboard of its own from the reviewed proposal. */
+  "proposal-draft": undefined;
+  "proposal-discard": undefined;
+  "proposal-close": undefined;
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
   "new-dashboard-mode": { mode: DashboardMode };
