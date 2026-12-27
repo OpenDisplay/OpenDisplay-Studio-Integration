@@ -1,5 +1,5 @@
 import { refusal } from "./dev-refusal";
-import type { Dashboard, SmallPicture } from "./types";
+import type { CheckedDrawing, Dashboard, SmallPicture } from "./types";
 
 const UPLOAD_ADDRESS = "/api/media_source/local_source/upload";
 const LOCAL_MEDIA = "media-source://media_source";
@@ -29,6 +29,16 @@ const linedPicture = (width: number, height: number): string => {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
+/** The backend answers with a PNG, whatever a drawing is made of. */
+const pngPicture = (width: number, height: number): string => {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  const context = canvas.getContext("2d");
+  if (context) context.fillStyle = "steelblue";
+  context?.fillRect(width / 10, height / 10, width * 0.8, height * 0.8);
+  return canvas.toDataURL("image/png");
+};
+
 /** Home Assistant's local media: it keeps one file for each name, as the real one does. */
 export class MockPhotos {
   /** The names of the media folders in `configuration.yaml`. */
@@ -40,6 +50,9 @@ export class MockPhotos {
   public previewSize = { width: 1200, height: 800 };
   /** How many characters a picture has that is kept in a dashboard. */
   public embeddedLength = 48_000;
+  /** The code with which every SVG drawing is refused. */
+  public drawingRefusal = "";
+  public ignored: CheckedDrawing["ignored"] = [];
   private heldPreviews?: Array<() => void>;
   private readonly files = new Map<string, string>();
   private readonly waiting: Array<() => void> = [];
@@ -86,6 +99,17 @@ export class MockPhotos {
       throw refusal("image_too_large", "the picture is too large");
     }
     return { url: "data:image/webp;base64,".padEnd(this.embeddedLength, "A") };
+  }
+
+  /** Checks nothing in an SVG drawing, and waits like the photos for the dialog. */
+  public async check(text: string, left: number): Promise<CheckedDrawing> {
+    if (this.drawingRefusal) throw refusal(this.drawingRefusal, "refused");
+    const { width, height } = await this.preview();
+    const picture = pngPicture(width, height);
+    const bytes = String.fromCharCode(...new TextEncoder().encode(text));
+    const url = `data:image/svg+xml;base64,${btoa(bytes)}`;
+    if (url.length > left) throw refusal("image_too_large", "too large");
+    return { picture, width, height, url, ignored: this.ignored };
   }
 
   public browse(mediaContentId: unknown): object {

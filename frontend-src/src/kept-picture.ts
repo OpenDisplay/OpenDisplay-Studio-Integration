@@ -26,7 +26,7 @@ export const charactersLeft = ({ items }: Dashboard): number =>
     MAX_KEPT_LENGTH
   );
 
-const wholeKilobytes = (length: number): string =>
+export const wholeKilobytes = (length: number): string =>
   String(Math.floor(length / CHARACTERS_IN_KB));
 
 /** How large the picture of an element is and what is left, if it is kept in the dashboard. */

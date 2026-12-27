@@ -181,6 +181,8 @@ arrives, and to move an element smoothly during a drag.
   so another program that draws this ODL shows the middle.
   `brightness`, `contrast` and `color_strength` are not ODL either. With one of them the backend scales
   the picture to its frame, changes its look and hands that over. The ODL tab leaves them out.
+  ODL has no SVG. The backend draws an SVG in a base64 data URI as a PNG for its frame, and the ODL tab
+  has that PNG. A template that gives an SVG stays as it was written.
 - **`plot`.** The renderer asks a `DataProvider` for history while it draws.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without

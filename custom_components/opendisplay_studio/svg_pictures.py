@@ -43,6 +43,17 @@ PROBLEMS: Final = {
     "too_slow": "it takes too long to draw this",
     "failed": "this cannot be drawn",
 }
+# The panel shows a drawing no larger than this before it is added.
+SHOWN: Final = {"xsize": 640, "ysize": 640, "resize_method": "contain"}
+
+
+class DrawingError(ImageSourceError):
+    """A drawing cannot be used. The panel has a sentence for the code."""
+
+    def __init__(self, code: str, message: str) -> None:
+        """Keep the code beside the message."""
+        super().__init__(message)
+        self.code = code
 
 
 async def async_without_drawings(
@@ -82,6 +93,24 @@ def is_drawing(url: str) -> bool:
     return SVG_ADDRESS.match(url) is not None
 
 
+async def async_checked_drawing(
+    hass: HomeAssistant, text: str, left: int
+) -> dict[str, Any]:
+    """
+    Clean a pasted drawing and draw it once, so that a costly one is refused at once.
+
+    Its address has at most `left` characters. Raises `ImageSourceError`.
+    """
+    clean = await hass.data[DOMAIN].renderer.async_run_job(_cleaned_text, text)
+    url = f"data:image/svg+xml;base64,{b64encode(clean.text.encode()).decode()}"
+    if len(url) > left:
+        raise DrawingError("image_too_large", "the drawing is too large to be kept")
+    picture = await _async_png_address(hass, clean, SHOWN)
+    width, height = clean.size
+    size = {"width": width, "height": height}
+    return {"url": url, "picture": picture, **size, "ignored": clean.ignored}
+
+
 async def async_png_address(
     hass: HomeAssistant, url: str, element: dict[str, Any]
 ) -> str:
@@ -90,14 +119,20 @@ async def async_png_address(
 
     Without a frame it has the size of the drawing. Raises `ImageSourceError`.
     """
-    studio = hass.data[DOMAIN]
+    # Always, because a file or a template can bring one that was never cleaned.
+    clean = await hass.data[DOMAIN].renderer.async_run_job(_cleaned, url)
+    return await _async_png_address(hass, clean, element)
+
+
+async def _async_png_address(
+    hass: HomeAssistant, clean: CleanSvg, element: dict[str, Any]
+) -> str:
+    drawings = hass.data[DOMAIN].svg_drawings
     try:
-        # Again, because a file or a template can bring one that was never cleaned.
-        clean = await studio.renderer.async_run_job(_cleaned, url)
         size = _size_in_frame(clean.size, element)
-        png: bytes = await studio.svg_drawings.async_png(_resized(clean, size), size)
+        png: bytes = await drawings.async_png(_resized(clean, size), size)
     except SvgDrawingError as err:
-        raise ImageSourceError(PROBLEMS[err.problem]) from None
+        raise DrawingError("drawing_" + err.problem, PROBLEMS[err.problem]) from None
     except ImageSourceError:
         raise
     except Exception as err:  # noqa: BLE001 - one drawing never stops a dashboard
@@ -107,12 +142,19 @@ async def async_png_address(
 
 def _cleaned(url: str) -> CleanSvg:
     try:
-        return cleaned_svg(data_in_address(url).decode())
+        return _cleaned_text(data_in_address(url).decode())
     except UnicodeDecodeError:
         raise ImageSourceError(NOT_A_PICTURE) from None
+
+
+def _cleaned_text(text: str) -> CleanSvg:
+    try:
+        return cleaned_svg(text)
     except SvgRefusedError as err:
         message = f"this drawing cannot be used: {err.reason.replace('_', ' ')}"
-        raise ImageSourceError(message) from None
+        raise DrawingError("drawing_" + err.reason, message) from None
+    except Exception as err:  # noqa: BLE001 - its text could quote the drawing
+        raise unexpected_error(err) from None
 
 
 def _resized(clean: CleanSvg, size: tuple[int, int]) -> str:

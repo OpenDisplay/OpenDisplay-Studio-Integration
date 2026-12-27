@@ -64,7 +64,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Adjusting a photo | Sliders for brightness, contrast and color strength of each Image element, from -100 to 100 with 0 in the middle. Color strength is not shown for a display without colors (R 17.8) | Keep |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
 | Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |
-| SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |
+| SVG drawings | "SVG drawing" in the Library of an Advanced dashboard takes the text or the file of a drawing. Studio checks it, shows it and says what was left out, such as text. Then it becomes an Image element and is stored with the dashboard. The backend draws it without a browser, within the [SVG limits](#svg-limits) (R 17.10) | Keep |
 | Bar charts | History chart shows the amounts of up to four meters as bars, such as rain or energy per hour, day, week, month or year, also beside the line of a temperature | Keep |
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | The template editor of Home Assistant, which suggests entities by name and id while typing | Keep |
@@ -213,8 +213,10 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 - **Drawing only.** Scripts, animation and embedded HTML are ignored.
 - **Nothing is loaded.** Links to web addresses, files, fonts or other pictures are ignored.
-- **Limited in size.** There is a cap on the size of the pasted text, on the number of shapes and on
-  the time to draw. The numbers are set using measurements on available hardware.
+- **Limited in size.** The text has at most 100 KB, 2,000 shapes, where repeated ones count each time,
+  and 50 filters, masks, patterns, clipping paths and markers together. At most 32 elements are
+  inside each other. Drawing takes at most 2 seconds and 256 MB of memory. The numbers were set using
+  measurements on available hardware.
 - **Checked when pasted.** A drawing that is broken or too large is refused with a message that says
   why. If something was ignored, Studio says so.
 - **Never breaks a dashboard.** A drawing that fails later shows a placeholder, and the rest is
