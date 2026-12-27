@@ -990,6 +990,63 @@ export interface Note {
   names: string[];
 }
 
+/** What an AI assistant proposes and the user has not reviewed yet. */
+export interface WaitingProposal {
+  id: string;
+  /** Another one after each correction of the assistant. */
+  revision: number;
+  createdAt: string;
+  /** The integration of Home Assistant that the assistant came through. */
+  client: string;
+  /** `null` for a new dashboard. */
+  dashboardId: string | null;
+  name: string;
+}
+
+/** One difference that a proposal makes. Without `id` it is about the dashboard itself. */
+export type ProposalChange =
+  /** `reordered` is a new place among the elements of the same container. */
+  | { code: "added" | "removed" | "reordered"; id: string; name: string }
+  /** The names of the containers, `null` for the display. Two can have the same name. */
+  | {
+      code: "moved";
+      id: string;
+      name: string;
+      before: string | null;
+      after: string | null;
+    }
+  | {
+      code: "changed";
+      id?: string;
+      name?: string;
+      /** The keys that lead to the setting, such as `["primitive", "x"]`. */
+      field: string[];
+      /** Missing if the setting was or is not there. */
+      before?: unknown;
+      after?: unknown;
+    };
+
+/** What a proposal does to the newest work of the user. */
+export type ProposalReview = {
+  revision: number;
+  note: string;
+  /** If not, both dashboards are as the assistant knew them, for a separate Draft. */
+  canApply: boolean;
+  changes: ProposalChange[];
+  /** What is not possible any more and was left out, with the name of the element if known. */
+  failed: Array<{
+    operation: "set" | "add" | "remove" | "dashboard";
+    name: string | null;
+  }>;
+} & (
+  | { before: Dashboard; dashboard: Dashboard }
+  /** A new dashboard, which gets the rest when it is saved. */
+  | {
+      before: null;
+      dashboard: Omit<Dashboard, "id" | "createdAt" | "updatedAt">;
+    }
+);
+
 /** What the backend makes of a dashboard for another display. */
 export interface DisplayChange {
   content: Pick<Dashboard, "items">;

@@ -32,6 +32,7 @@ from .devices import (
 from .display_change import change_display
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
 from .native_colors import color_library
+from .outside_access import Access
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderService
@@ -61,6 +62,7 @@ from .websocket_health import async_register_health_commands
 from .websocket_images import async_register_image_commands
 from .websocket_orientation import async_register_orientation_commands
 from .websocket_packages import async_register_package_commands
+from .websocket_proposals import async_register_proposal_commands
 from .websocket_rules import async_register_rule_commands
 from .websocket_schedule_copies import async_register_schedule_copy_commands
 from .websocket_sends import async_register_send_commands
@@ -297,6 +299,7 @@ async def _async_draw(
             for_device=False,
             with_margin=editor,
             examples=editor,
+            access=Access.WITHOUT_WEB if msg.get("without_web") else Access.FULL,
         )
     except Exception as err:  # noqa: BLE001
         report_failed_drawing(connection, msg, err)
@@ -493,6 +496,8 @@ async def websocket_compose_preview(
     {
         vol.Required("type"): "opendisplay_studio/preview_sending",
         vol.Required("dashboard"): dict,
+        # For a proposal, whose web addresses the user has not allowed yet.
+        vol.Optional("without_web", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -811,6 +816,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_starter_commands(hass)
     async_register_orientation_commands(hass)
     async_register_package_commands(hass)
+    async_register_proposal_commands(hass)
     async_register_rule_commands(hass)
     async_register_schedule_copy_commands(hass)
     async_register_send_commands(hass)

@@ -1562,6 +1562,14 @@ none either while the display is not loaded, for its colors, its "Display mode" 
 Accepted: a failure is in the log, and the reason is there again once the display is loaded.
 Since: 17.2b-2
 
+## An open list of proposals can show one that is too old
+
+A proposal of an assistant is gone after 7 days. A list that is open at that moment shows it until
+the next proposal comes or goes. A review of it then says that it does not wait any more.
+
+Accepted: a timer for this would be more code than the case is worth.
+Since: 22.2a
+
 ## Some lists offer no custom color
 
 The lines of a plot and other lists in an element, and "Background" in Dashboard settings, are edited
@@ -1588,3 +1596,10 @@ OpenDisplay makes the colors nevertheless, and a red text can become dots on bla
 
 Accepted: Dashboard settings say when OpenDisplay makes the colors, and each color can be replaced.
 Since: 17.2b-4
+## A new order can be told of the wrong element
+
+If an assistant proposes to move A behind B, the list of changes can say that B got a new place. The
+list compares only the order before and after, and both say the same.
+
+Accepted: the result that the user sees and applies is the right one.
+Since: 22.2a

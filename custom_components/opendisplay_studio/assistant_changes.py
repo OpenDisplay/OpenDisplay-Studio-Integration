@@ -25,6 +25,7 @@ _BESIDE: Final = {
     "remove": set[str](),
     "dashboard": {"clear"},
 }
+OPERATIONS: Final = _BESIDE.keys()
 # Only another operation changes them, or nothing does.
 _FIXED: Final = frozenset({"id", "kind", "children"})
 _OF_DASHBOARD: Final = frozenset({"name", "language", "timeFormat", "layout"})
@@ -38,6 +39,8 @@ class Changes:
     # The ids of the elements that were added, set or moved. One that is removed later
     # can still be here.
     touched: set[str] = field(default_factory=set)
+    # The ids of elements that could not be added. The user can have others with them.
+    lost: set[str] = field(default_factory=set)
 
     @property
     def affected(self) -> set[str]:
@@ -76,7 +79,7 @@ class Changes:
     def _path(self, item_id: object) -> list[Element]:
         """Return the containers around an element, the outermost first, and itself."""
         path = path_to(self.design["items"], item_id)
-        if not path:
+        if not path or path[-1]["id"] in self.lost:
             fail(f"there is no element with the id {item_id}")
         return path
 
@@ -113,6 +116,7 @@ class Changes:
                 fail(f"another element has the id {item_id}")
             used.add(item_id)
             self.touched.add(item_id)
+            self.lost.discard(item_id)
         self.design["items"].append(item)
         self._place(item, self.design["items"], place)
 
@@ -157,7 +161,7 @@ class Changes:
             fail("an element cannot be in or after itself")
         siblings.remove(item)
         ids = [one["id"] for one in target]
-        if after is not None and after not in ids:
+        if after is not None and (after not in ids or after in self.lost):
             fail(f"{after} is not where the element goes")
         # Without `after` it is on top of the others. None puts it below them.
         last = len(target) if "after" not in place else 0
@@ -176,6 +180,32 @@ def changed_design(design: Element, operations: object) -> Changes:
             message = f"Operation {number}: {err}"
             raise DashboardValidationError(message) from None
     return changes
+
+
+def applicable_changes(
+    design: Element, operations: list[Element]
+) -> tuple[Element, list[Element]]:
+    """
+    Return a copy of a newer design with the operations that are still possible.
+
+    The others are returned too, also those about an element that such a one would add.
+    """
+    failed: list[Element] = []
+    while True:
+        changes = Changes(deepcopy(design))
+        for operation in operations:
+            if any(operation is one for one in failed):
+                if "add" in operation:
+                    changes.lost.update(_new_ids(deepcopy(operation["add"])))
+                continue
+            try:
+                changes.apply(deepcopy(operation))
+            except DashboardValidationError:
+                # It may be half done, so begin again without it.
+                failed.append(operation)
+                break
+        else:
+            return changes.design, failed
 
 
 def _new_ids(item: object) -> list[str]:
