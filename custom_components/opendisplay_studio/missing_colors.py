@@ -18,7 +18,7 @@ from odl_renderer.colors import NAMED_COLORS, ColorResolver  # type: ignore[impo
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
-from .palette import Rgb, is_gray, lightness_of, palette_inks
+from .palette import Rgb, has_grays, is_gray, lightness_of, palette_inks
 from .primitives import DEFAULT_PRIMITIVES, FILL, INK, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
@@ -59,10 +59,10 @@ def replace_missing(
     elements: list[dict[str, Any]], background: str, accent_color: str, palette: str
 ) -> Replaced:
     """Return the elements without the colors that a palette lacks."""
-    inks = [*palette_inks(palette).values()]
-    if any(is_gray(ink) and 0 < ink[0] < 255 for ink in inks):
+    if has_grays(palette):
         # The nearest gray is a good choice there.
         return Replaced(elements, background, {})
+    inks = [*palette_inks(palette).values()]
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
     background = replacing.color(background, FILL)
     return Replaced([*map(replacing.element, elements)], background, replacing.dots)

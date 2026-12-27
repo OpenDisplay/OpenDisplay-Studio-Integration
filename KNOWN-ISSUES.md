@@ -1398,3 +1398,10 @@ with a warning is shown.
 
 Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c
+
+## An SVG drawing can have red dots at its edges
+
+On a display with red and without grays, the soft edge of a black drawing can get a few red dots.
+
+Accepted: a drawing counts as a photo, and its grays become dots of all colors of the display.
+Since: 17.2a-4

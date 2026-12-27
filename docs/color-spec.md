@@ -70,6 +70,8 @@ first replaces such a color by what it is used for:
 | **Paper**: the background of a QR code, and of a progress bar with a percentage | Any | White under dark marks, black under light ones |
 
 - Lightness is 0.299 red + 0.587 green + 0.114 blue, from 0 to 1.
+- A gray pixel that is left, such as at the soft edge of a turned black text, becomes black or white
+  on a display without grays, never a color.
 - Ink is always solid. On a dotted fill it stays solid too.
 - A color of the display never changes, and on a display with grays the nearest color is used.
 - `colorUse` in the primitive definitions says what a color is for. Without it a color is ink.
