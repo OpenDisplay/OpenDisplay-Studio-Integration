@@ -154,7 +154,7 @@ export interface OdsEventMap {
   "dashboard-settings-close": undefined;
   "display-trial-close": undefined;
   /** A color was picked for one that the display lacks. */
-  "color-mapping-change": { source: string; color: string };
+  "color-mapping-change": { source: string; color: string | null };
   /** Another display was chosen, or something about it was changed. */
   "display-change": { display: Display };
   /** The user said which way up the display hangs. */

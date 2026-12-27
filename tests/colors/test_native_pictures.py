@@ -17,10 +17,12 @@ from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
     picture_traits,
 )
+from custom_components.opendisplay_studio.display_change import change_display
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
 )
+from tests.test_change_display import HERE
 from tests.test_display_margins import (
     ROTATIONS,
     hide,
@@ -291,3 +293,33 @@ async def test_a_free_color_survives_the_option(
     assert len(colors_in(dots.crop(corner))) > 1
     assert colors_in(solid.crop(corner)) == {BLACK}
     assert colors_in(solid.crop((60, 200, 300, 260))) == {BLACK, RED}
+
+
+@pytest.mark.parametrize("option", [{}, {"nativeColors": False}])
+async def test_there_and_back_is_the_same_dashboard(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, option: dict[str, Any]
+) -> None:
+    value = design(palette="spectra6", background="yellow", **option)
+    markup = "[gray]Warm[/gray] [#12AB34]Hot[/#12AB34]"
+    value["items"] += [
+        text(x=60, y=200, value="Dinner", size=60, color="blue"),
+        text("tones", x=60, y=300, value=markup, size=40, parse_colors=True),
+    ]
+    first = await studio.dashboards.async_create(value)
+
+    before = first
+    tones = ["#7f7f7f", "#12ab34"]
+    for palette, asked in (("bw", ["blue", *tones, "yellow"]), ("spectra6", tones)):
+        display = {**before["display"], "palette": palette}
+        change = change_display(before, display, {}, HERE)
+        # With the option off everything is made of dots, so nobody is asked.
+        lacking = [row["source"] for row in change["colorsToMap"]]
+        assert lacking == ([] if option else asked)
+        before = await studio.dashboards.async_create(
+            {**before, "display": display, **change["content"]}
+        )
+
+    assert before["items"] == first["items"]
+    assert before["display"] == first["display"]
+    pictures = [await received_by_the_display(hass, one) for one in (first, before)]
+    assert same_picture(*pictures)

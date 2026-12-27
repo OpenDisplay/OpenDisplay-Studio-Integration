@@ -9,7 +9,7 @@ import type { Display, HomeAssistant, PrimitiveField } from "./types";
 import "./ods-value-field";
 
 /**
- * The colors that a display lacks, each with a picker for the color of the display it becomes.
+ * The colors that a display lacks. Each is kept, or gets a color of the display instead.
  * It reports a pick with `color-mapping-change`; the owner keeps the mapping.
  */
 @customElement("ods-color-mapping")
@@ -55,7 +55,7 @@ export class OdsColorMapping extends LitElement {
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public colors: ColorToMap[] = [];
-  /** The color chosen for each of them. */
+  /** The color for each one that is replaced; the others are kept. */
   @property({ attribute: false }) public mapping: Record<string, string> = {};
   /** The palette the colors come from, which names its grays. */
   @property({ attribute: false }) public sourcePalette?: string | null;
@@ -68,8 +68,8 @@ export class OdsColorMapping extends LitElement {
   private onTargetChange(event: OdsEvent<"primitive-field-change">): void {
     event.stopPropagation();
     const { key, value } = event.detail;
-    if (typeof value !== "string") return;
-    emit(this, "color-mapping-change", { source: key, color: value });
+    const color = typeof value === "string" ? value : null;
+    emit(this, "color-mapping-change", { source: key, color });
   }
 
   private sourceLabel({ source }: ColorToMap): string {
@@ -77,9 +77,12 @@ export class OdsColorMapping extends LitElement {
   }
 
   private targetField(row: ColorToMap): PrimitiveField {
+    const color = this.sourceLabel(row);
     return {
       key: row.source,
-      label: strings.colors.replacementFor(this.sourceLabel(row)),
+      label: strings.colors.replacementFor(color),
+      nullable: true,
+      emptyLabel: strings.colors.keep(color),
       shape: "color",
       section: "appearance",
       default: row.suggestion,
@@ -98,7 +101,7 @@ export class OdsColorMapping extends LitElement {
         <ods-value-field
           .hass=${this.hass}
           .field=${this.targetField(row)}
-          .value=${this.mapping[row.source] ?? row.suggestion}
+          .value=${this.mapping[row.source] ?? null}
           .palette=${this.display?.palette}
           .display=${this.display}
           @primitive-field-change=${this.onTargetChange}

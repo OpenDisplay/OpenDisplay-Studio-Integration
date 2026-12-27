@@ -244,7 +244,7 @@ test("a Basic dashboard is as before after it was tried", async ({ page }) => {
   await expect(trial(page).locator("ods-note")).toHaveCount(0);
 });
 
-test("missing colors are mapped, and what is cut is named", async ({
+test("missing colors are shown as they are, and what is cut is named", async ({
   page,
 }) => {
   await withRedRectangle(page);
@@ -254,14 +254,10 @@ test("missing colors are mapped, and what is cut is named", async ({
   await chooseDevice(page, "kitchen");
   await isDrawn(page);
 
-  const calls = await page.evaluate(() => window.__ODS_E2E__.calls());
-  const changes = calls.filter(({ type }) => type === CHANGE);
-  expect(changes).toHaveLength(2);
-  expect(changes[1]).toHaveProperty("colorMap");
   const bar = (await drawing(page)).items.find(({ id }) => id === "bar");
-  expect(bar).toMatchObject({ primitive: { fill: "black" } });
+  expect(bar).toMatchObject({ primitive: { fill: "red" } });
   await expect(
-    trial(page).getByText("Colors this display lacks are shown as the nearest")
+    trial(page).getByText("This display lacks some colors")
   ).toBeVisible();
   await expect(
     trial(page).getByText("These elements are cut or not visible")

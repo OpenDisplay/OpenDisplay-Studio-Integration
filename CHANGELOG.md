@@ -314,6 +314,12 @@
   and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
   The color stays stored if you turn the switch on again. The color picker now also shows a color
   that the display lacks. An older version of Studio refuses a dashboard file with such a color.
+- Keep the colors when you change a dashboard to a display that lacks some of them, or import into
+  one. "Keep" is chosen for each color, and the display shows something similar. Change back, and
+  everything is as before. The background is asked about too. You can still replace a color. Without
+  OpenDisplay from HACS, Studio suggests the nearest color as before. "Try another display" keeps
+  them too. Colors that no display has, written in a text such as `[gray]Warm[/gray]`, are listed
+  too.
 - Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
   step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
   field, and asks about new web addresses first. The Code view is now called ODL.

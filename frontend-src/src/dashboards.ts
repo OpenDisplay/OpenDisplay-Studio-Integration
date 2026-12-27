@@ -5,7 +5,7 @@ import {
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
-import { ACCENT, colorLabel } from "./palettes";
+import { colorLabel } from "./palettes";
 import {
   colorFormData,
   withColorSettings,
@@ -214,12 +214,6 @@ export const dashboardFormData = (
   ...displayFormData(settings.display),
 });
 
-/** The background, or white when the palette does not have it. Each has an accent color. */
-export const backgroundIn = (palette: PaletteId, background: string): string =>
-  background === ACCENT || PALETTE_COLORS[palette].includes(background)
-    ? background
-    : "white";
-
 /** Apply form edits to a copy of the display; a new size makes it "custom". */
 export const displayFromForm = (
   display: Display,
@@ -237,8 +231,6 @@ export const displayFromForm = (
     ? typed
     : turnedCanvas(typed, display.rotation, rotation);
   const palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
-  const areColorsKept =
-    palette === display.palette && value.background === display.background;
   return withTurnedColumns(display, {
     // Always in this order, as the backend has them: put back, they are no change.
     ...withSendingSettings(withColorSettings(display, value), value),
@@ -246,10 +238,8 @@ export const displayFromForm = (
     ...canvas,
     rotation,
     palette,
-    // A YAML may have given it a color that the palette lacks, which is not a mistake.
-    background: areColorsKept
-      ? display.background
-      : backgroundIn(palette, value.background),
+    // One that the palette lacks is no mistake, and the display shows something similar.
+    background: value.background,
     padding: Math.round(Number(value.padding) || 0),
     snapSize: Math.round(Number(value.snapSize) || 0),
     mediaAsDesigned: value.mediaAsDesigned === true,

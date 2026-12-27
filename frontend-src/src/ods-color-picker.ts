@@ -75,11 +75,15 @@ export class OdsColorPicker extends LitElement {
       }
       .wide {
         grid-column: 1 / -1;
+      }
+      .wide,
+      [data-color="none"] {
         height: auto;
         min-height: 30px;
         padding: 4px 8px;
       }
-      .wide .name {
+      .wide .name,
+      [data-color="none"] .name {
         white-space: normal;
       }
       ha-form {

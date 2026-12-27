@@ -61,12 +61,10 @@ describe("a display from a device", () => {
     });
   });
 
-  it("falls back to a white background the new colors do not have", () => {
+  it("the_background_is_kept, also if the new display lacks its color", () => {
     const yellow = displayWith({ palette: "bwry", background: "yellow" });
-    const black = displayWith({ background: "black" });
 
-    expect(displayFromDevice(yellow, deviceWith()).background).toBe("white");
-    expect(displayFromDevice(black, deviceWith()).background).toBe("black");
+    expect(displayFromDevice(yellow, deviceWith()).background).toBe("yellow");
   });
 });
 
