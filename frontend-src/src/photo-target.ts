@@ -1,17 +1,15 @@
 import type { PasteTarget } from "./clipboard";
+import { itemBounds } from "./item-box";
 import { definitionFor } from "./item-fields";
 import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isCutToFrame } from "./photo-part";
+import { centerOf } from "./rotation";
+import { wayOut } from "./seen-places";
 import { displayBox } from "./selection-gesture";
 import { roomLeft } from "./stored-limits";
 import { strings } from "./strings";
-import {
-  displayOrigin,
-  findItem,
-  isAutomatic,
-  locate,
-  type Offset,
-} from "./tree";
+import { findItem, isAutomatic, locate, type Offset } from "./tree";
+import { turnBack, turnPoint } from "./turned-space";
 import type {
   Dashboard,
   DlimgPrimitive,
@@ -121,7 +119,9 @@ export const photoToCut = (
 export class PhotoSpot {
   private readonly image: StudioItem;
   private readonly target: PasteTarget;
-  private readonly origin: Offset;
+  private readonly middle: Offset;
+  /** The middle as it is stored in the container, which can move and turn meanwhile. */
+  private readonly inside: Offset;
   private readonly isArranged: boolean;
 
   public constructor(
@@ -132,7 +132,9 @@ export class PhotoSpot {
   ) {
     this.image = image;
     this.target = target;
-    this.origin = displayOrigin(items, target.parentId, frames);
+    this.middle = centerOf(itemBounds(image));
+    const way = wayOut(items, target.parentId, { itemBounds: frames });
+    this.inside = turnPoint(turnBack(way), this.middle);
     this.isArranged = this.isInArranged(items);
   }
 
@@ -152,8 +154,10 @@ export class PhotoSpot {
     if (neighbour && locate(items, neighbour)?.parent?.id !== parentId) {
       return undefined;
     }
-    const { x, y } = displayOrigin(items, parentId, frames);
-    return { x: x - this.origin.x, y: y - this.origin.y };
+    const way = wayOut(items, parentId, { itemBounds: frames });
+    const { x, y } = turnPoint(way, this.inside);
+    const { middle } = this;
+    return { x: Math.round(x - middle.x), y: Math.round(y - middle.y) };
   }
 
   /** The new element, whose photo keeps its proportions in whatever frame it gets. */

@@ -1,12 +1,17 @@
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
-import { itemBounds, keepInReach, translateItem } from "./geometry";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import {
+  constrainItem,
+  itemBounds,
+  keepInReach,
+  translateItem,
+} from "./geometry";
+import { centerOf, type Position } from "./rotation";
+import { ownSeenBox, wayOut, type PicturedTurns } from "./seen-places";
 import {
   allItems,
   ancestors,
   commonParent,
-  displayOrigin,
   inDrawingOrder,
   insertItem,
   isAutomatic,
@@ -15,6 +20,7 @@ import {
   moveItem,
   type Translate,
 } from "./tree";
+import { swapsSides, turnBack, turnPoint } from "./turned-space";
 import type {
   ContainerBackground,
   ContainerItem,
@@ -170,10 +176,37 @@ export const ungroupItem = (
   return freed.map((child) => child.id);
 };
 
+const centerOn = (item: StudioItem, { x, y }: Position): void => {
+  const middle = centerOf(itemBounds(item));
+  translateItem(item, Math.round(x - middle.x), Math.round(y - middle.y));
+};
+
+/**
+ * Centres a new item once more on the point where it was let go, if it lies across in its
+ * container. It is held in the working area as it is seen there: upright, in one with its sides
+ * swapped. A container can hang out.
+ */
+export const centerInTurned = (
+  { items, display }: Dashboard,
+  item: StudioItem,
+  parentId: string | undefined,
+  { x, y }: Position,
+  bounds: Record<string, ItemBounds> = {}
+): void => {
+  const { degrees } = wayOut(items, parentId, { itemBounds: bounds });
+  if (!swapsSides(degrees) || isContainer(item)) return;
+  const { width: height, height: width } = display;
+  centerOn(item, { x: y, y: x });
+  constrainItem(item, { display: { ...display, width, height } });
+  const held = centerOf(itemBounds(item));
+  centerOn(item, { x: held.y, y: held.x });
+};
+
 /**
  * Puts a new item, whose coordinates are display coordinates, into a container (the top
- * level when `parentId` is undefined) as its last child and keeps it where it is on screen.
- * `bounds` says where a layout has put that container.
+ * level when `parentId` is undefined) as its last child and keeps its middle where it is on
+ * screen. In something turned it is turned with that, as everything there. `bounds` says where
+ * a layout has put that container.
  */
 export const insertOnDisplay = (
   dashboard: Dashboard,
@@ -182,8 +215,8 @@ export const insertOnDisplay = (
   definitions: PrimitiveDefinition[],
   bounds: Record<string, ItemBounds> = {}
 ): void => {
-  const { x, y } = displayOrigin(dashboard.items, parentId, bounds);
-  translateItem(item, -x, -y);
+  const way = wayOut(dashboard.items, parentId, { itemBounds: bounds });
+  centerOn(item, turnPoint(turnBack(way), centerOf(itemBounds(item))));
   keepInReach(item, dashboard.display, definitions);
   insertItem(dashboard, item, parentId);
 };

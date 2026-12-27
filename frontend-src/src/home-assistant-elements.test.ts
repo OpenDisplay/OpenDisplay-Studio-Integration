@@ -14,7 +14,7 @@ const ELEMENTS = [
   "ha-code-editor",
 ];
 
-/** What `partial-panel-resolver` of Home Assistant 2026.7 and 2026.12 does. */
+/** What `partial-panel-resolver` of Home Assistant 2026.12 does. */
 const resolver = (load?: () => Promise<unknown>) =>
   ({
     _getRoutes: (

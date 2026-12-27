@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -32,6 +32,7 @@ from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
 from .private_attributes import may_name_a_login
 from .render_warnings import RenderWarning, WarningCode
+from .validation import MAX_EMBEDDED_LENGTH, is_data_address
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -42,18 +43,18 @@ ENTITY_PATTERN: Final = re.compile(r"^(camera|image)\.[a-z0-9_]+$")
 LOCAL_PREFIX: Final = "/local/"
 MEDIA_PREFIX: Final = "/media/"
 MEDIA_SOURCE_PREFIX: Final = "media-source://"
+SPEECH_PREFIX: Final = f"{MEDIA_SOURCE_PREFIX}tts/"
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
 MAX_WEB_IMAGE_BYTES: Final = 32 * 1024 * 1024
 CHUNK_BYTES: Final = 64 * 1024
 
 WEB_PREFIXES: Final = ("http://", "https://")
-DATA_PREFIX: Final = "data:"
 # A web address whose parts are certain: the scheme, a user and password, and the rest.
 READABLE_ADDRESS: Final = re.compile(
     r"(https?://)(?:[^/?#]*@)?((?:[\w.-]+|\[[^]/?#@]+\])(?::\d+)?(?:[/?#].*)?)",
     re.DOTALL,
 )
-BASE64_MARK: Final = ";base64,"
+BASE64_MARK: Final = re.compile(r";base64,", re.IGNORECASE)
 # A picture inside its address can be megabytes of text. A warning shows its type only.
 MAX_DATA_TYPE_LENGTH: Final = 40
 
@@ -63,8 +64,12 @@ NOT_A_PICTURE: Final = "this is not a picture Studio can read"
 NO_CAMERA_PICTURE: Final = "the camera gives no picture"
 NO_ENTITY_PICTURE: Final = "the image entity gives no picture"
 NO_MEDIA_PICTURE: Final = "the media source gives no picture"
+NO_SPOKEN_PICTURE: Final = "text to speech gives no picture"
 # The longest side of the picture in which the panel lets the user choose a part.
 SMALL_PICTURE_SIDE: Final = 640
+# How well a picture inside a dashboard is kept, from the best to the smallest file.
+EMBEDDED_QUALITIES: Final = (80, 70, 60)
+MAX_WEBP_SIDE: Final = 16383
 # The renderer refuses to enlarge a picture for these, and draws nothing at all then.
 FILLING_METHODS: Final = ("cover", "crop")
 
@@ -108,7 +113,6 @@ class _Source:
 
     content: bytes
     size: tuple[int, int]
-    for_renderer: str | bytes
     # Degrees clockwise until the picture stands upright.
     turn: int = 0
 
@@ -128,12 +132,32 @@ async def async_small_picture(hass: HomeAssistant, url: str) -> SmallPicture:
 
     It is loaded and checked as for drawing. Raises `ImageSourceError`.
     """
+    return await _async_for_panel(hass, url, _small_picture)
+
+
+async def async_embedded_picture(
+    hass: HomeAssistant, url: str, frame: tuple[int, int]
+) -> str:
+    """
+    Return an address that holds the picture itself, for the size it is shown at.
+
+    It is loaded and checked as for drawing. Raises `ImageSourceError`.
+    """
+    return await _async_for_panel(hass, url, partial(_embedded_picture, frame=frame))
+
+
+async def _async_for_panel[Result](
+    hass: HomeAssistant, url: str, make: Callable[[_Source], Result]
+) -> Result:
+    """Return what `make` makes of a picture, one picture at a time."""
     async with hass.data.setdefault(PREVIEWING, asyncio.Lock()):
         source = await _async_source(hass, url)
         if isinstance(source, ImageSourceError):
             raise source
         try:
-            return await _async_decode(hass, partial(_small_picture, source))
+            return await _async_decode(hass, partial(make, source))
+        except ImageSourceError:
+            raise
         except Exception as err:  # noqa: BLE001 - Pillow can raise anything
             raise _unexpected(err) from None
 
@@ -173,7 +197,7 @@ async def async_load_images(
             )
             loaded.append(await _async_decode(hass, finish))
         else:
-            loaded.append({**upright, "url": source.for_renderer})
+            loaded.append({**upright, "url": source.content})
     return loaded
 
 
@@ -200,7 +224,7 @@ def image_entities(elements: list[dict[str, Any]]) -> set[str]:
 
 def _shown_address(url: str) -> str:
     """Return the address for a warning: short, without a password and a query."""
-    if url.startswith(DATA_PREFIX):
+    if is_data_address(url):
         return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
     return _without_login(url).partition("?")[0]
 
@@ -221,7 +245,7 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
         async with asyncio.timeout(DATA_TIMEOUT_SECONDS):
             content = await _async_load(hass, url)
         # Waiting for the decoding of other pictures does not count as a slow source.
-        return await _async_decode(hass, partial(_checked_source, url, content))
+        return await _async_decode(hass, partial(_checked_source, content))
     except ImageSourceError as err:
         return err
     except TimeoutError:
@@ -269,7 +293,7 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
         raise ImageSourceError("the image has no address")
     if is_web_address(url):
         return await _async_web_image(hass, url)
-    if url.startswith(DATA_PREFIX):
+    if is_data_address(url):
         return await hass.async_add_executor_job(_data_in_address, url)
     if ENTITY_PATTERN.fullmatch(url):
         return await _async_entity_image(hass, url)
@@ -279,16 +303,14 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     return await hass.async_add_executor_job(_read_local, hass, url)
 
 
-def _checked_source(url: str, content: bytes) -> _Source:
+def _checked_source(content: bytes) -> _Source:
     """Return the picture as the renderer gets it, or raise `ImageSourceError`."""
     size, mark = _checked_size_and_mark(content)
     mirroring = MIRRORINGS_BY_MARK.get(mark)
     if mirroring is not None:
         size, content = _mirrored(content, mirroring)
-        return _Source(content, size, content)
-    # The renderer reads a picture inside its address in the same way as Studio does.
-    for_renderer = url if url.startswith(DATA_PREFIX) else content
-    return _Source(content, size, for_renderer, TURNS_BY_MARK.get(mark, 0))
+        return _Source(content, size)
+    return _Source(content, size, TURNS_BY_MARK.get(mark, 0))
 
 
 def _checked_size_and_mark(content: bytes) -> tuple[tuple[int, int], int]:
@@ -366,10 +388,44 @@ def _small_picture(source: _Source) -> SmallPicture:
     paper.alpha_composite(colors)
     output = BytesIO()
     paper.convert("RGB").save(output, format="JPEG", quality=85)
+    return SmallPicture(output.getvalue(), *_upright_size(source))
+
+
+def _upright_size(source: _Source) -> tuple[int, int]:
     width, height = source.size
-    if source.turn % 180:
-        width, height = height, width
-    return SmallPicture(output.getvalue(), width, height)
+    return (height, width) if source.turn % 180 else (width, height)
+
+
+def _embedded_picture(source: _Source, frame: tuple[int, int]) -> str:
+    """Return the whole picture, upright and just large enough to cover a frame."""
+    size = _covering_size(_upright_size(source), frame)
+    if max(size) > MAX_WEBP_SIDE:
+        raise ImageSourceError(
+            "the picture is too long or too wide to be kept in a dashboard"
+        )
+    stored = Image.open(BytesIO(source.content))
+    # A large JPEG is decoded smaller at once. It can still lie on its side here.
+    stored.draft(stored.mode, (max(size), max(size)))
+    picture = stored.convert("RGBA" if stored.has_transparency_data else "RGB")
+    if source.turn:
+        picture = picture.rotate(-source.turn, expand=True)
+    picture = picture.resize(size, Image.Resampling.LANCZOS)
+    for quality in EMBEDDED_QUALITIES:
+        output = BytesIO()
+        picture.save(output, format="WEBP", quality=quality)
+        address = f"data:image/webp;base64,{b64encode(output.getvalue()).decode()}"
+        if len(address) <= MAX_EMBEDDED_LENGTH:
+            return address
+    raise ImageSourceError("the picture is too large to be kept in a dashboard")
+
+
+def _covering_size(size: tuple[int, int], frame: tuple[int, int]) -> tuple[int, int]:
+    """Return the smallest size of a picture that covers a frame; never a larger one."""
+    # A fraction, so that no side is a pixel too long.
+    scale = max(Fraction(frame[0], size[0]), Fraction(frame[1], size[1]))
+    if scale >= 1:
+        return size
+    return ceil(size[0] * scale), ceil(size[1] * scale)
 
 
 def _with_alpha(picture: Image.Image) -> Image.Image:
@@ -421,7 +477,7 @@ def _finished_if_possible(
             framed = _in_frame(element, source)
         return {**framed, "url": _adjusted(framed["url"], adjustments)}
     except Exception:  # noqa: BLE001 - the renderer reports what is wrong
-        return {**element, "url": source.for_renderer}
+        return {**element, "url": source.content}
 
 
 def _filling(
@@ -434,7 +490,7 @@ def _filling(
     enlarged to the frame. The renderer draws any other one itself, but only the middle.
     So with a chosen part each picture is turned and cut to the frame here.
     """
-    unchanged = {**element, "url": source.for_renderer}
+    unchanged = {**element, "url": source.content}
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
         return unchanged  # Only an Inklet can have such values.
@@ -577,11 +633,11 @@ async def _async_web_image(hass: HomeAssistant, url: str) -> bytes:
 
 def _data_in_address(url: str) -> bytes:
     """Return the picture that a `data:` address holds itself."""
-    _, mark, content = url.partition(BASE64_MARK)
-    if not mark:
+    _, *content = BASE64_MARK.split(url, maxsplit=1)
+    if not content:
         raise ImageSourceError("only a data address in base64 can be read")
     try:
-        return b64decode(content)
+        return b64decode(content[0])
     except ValueError as err:
         raise ImageSourceError(NOT_A_PICTURE) from err
 
@@ -599,6 +655,9 @@ async def _async_media_source_path(hass: HomeAssistant, uri: str) -> Path:
     Only a source that is a file on this machine can be drawn: a stream or a
     service on the internet has nothing the renderer can read.
     """
+    # Resolving one already hands its text, perhaps a state, to a speech service.
+    if uri.startswith(SPEECH_PREFIX):
+        raise ImageSourceError(NO_SPOKEN_PICTURE)
     # Imported here: a dashboard without images never needs the media source component.
     from homeassistant.components import media_source  # noqa: PLC0415
 

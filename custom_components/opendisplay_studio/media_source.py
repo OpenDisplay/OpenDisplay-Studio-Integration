@@ -17,8 +17,8 @@ from homeassistant.core import HomeAssistant
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER, RENDER_HTTP_PATH, SENT_PREFIX
 from .delivery import async_render_dashboard
+from .private_errors import without_addresses
 from .rendering import OdlRenderError
-from .sending import without_addresses
 
 
 async def async_get_media_source(hass: HomeAssistant) -> OpenDisplayStudioMediaSource:

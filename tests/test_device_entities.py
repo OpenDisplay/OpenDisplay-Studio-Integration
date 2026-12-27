@@ -119,52 +119,38 @@ async def test_model_and_area_follow_device_ownership(
     hass: HomeAssistant, device: dr.DeviceEntry, caplog: pytest.LogCaptureFixture
 ) -> None:
     registry = dr.async_get(hass)
-    if hasattr(registry, "async_get_or_create_child"):
-        selected = registry.async_get_or_create_child(
-            config_entry_id=device.config_entry_id,
-            identifiers={("hue", "2")},
-            parent_device_id=device.id,
-            name="Child",
-        )
-        expected = ("Meter", "Hall")
-    else:
-        # A device reached through a hub does not inherit the hub's details.
-        selected = registry.async_get_or_create(
-            config_entry_id=next(iter(device.config_entries)),
-            identifiers={("hue", "2")},
-            via_device=("hue", "1"),
-            name="Lamp",
-            model="Bulb",
-        )
-        expected = ("Bulb", "")
+    selected = registry.async_get_or_create_child(
+        config_entry_id=device.config_entry_id,
+        identifiers={("hue", "2")},
+        parent_device_id=device.id,
+        name="Child",
+    )
     value = await built_in_providers()["device_entities"].async_fetch(
         hass, selected.id, {}, "en"
     )
-    assert (value["model"], value["area"]) == expected
-    assert "deprecated" not in caplog.text
+    assert (value["model"], value["area"]) == ("Meter", "Hall")
+    assert "ChildDeviceEntry.model" not in caplog.text
 
 
 async def test_original_device_id_still_reads_all_parts(
     hass: HomeAssistant, device: dr.DeviceEntry, caplog: pytest.LogCaptureFixture
 ) -> None:
     names = ("heat", "light")
-    split = hasattr(dr.DeviceRegistry, "async_get_devices_for_composite_device_id")
-    if split:
-        parts = {}
-        for name in names:
-            entry = MockConfigEntry(domain=name)
-            entry.add_to_hass(hass)
-            parts[name] = dr.DeviceEntry(
-                id=name,
-                config_entry_id=entry.entry_id,
-                name="Lamp",
-                composite_device_id=device.id,
-            )
-        mock_device_registry(hass, parts)
+    parts = {}
+    for name in names:
+        entry = MockConfigEntry(domain=name)
+        entry.add_to_hass(hass)
+        parts[name] = dr.DeviceEntry(
+            id=name,
+            config_entry_id=entry.entry_id,
+            name="Lamp",
+            composite_device_id=device.id,
+        )
+    mock_device_registry(hass, parts)
     switches = set()
     for name in names:
         item = er.async_get(hass).async_get_or_create(
-            "switch", name, name, device_id=name if split else device.id
+            "switch", name, name, device_id=name
         )
         hass.states.async_set(item.entity_id, "on")
         switches.add(item.entity_id)

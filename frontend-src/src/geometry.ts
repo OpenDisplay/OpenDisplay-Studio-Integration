@@ -67,7 +67,7 @@ const shrinkInto = (area: ItemBounds, item: StudioItem): void => {
  */
 export const constrainItem = (
   item: StudioItem,
-  dashboard: Dashboard,
+  dashboard: Pick<Dashboard, "display">,
   picture?: PicturedTurns
 ): void => {
   const area = workingArea(dashboard);

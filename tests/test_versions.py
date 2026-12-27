@@ -30,6 +30,7 @@ from .test_broken_dashboards import (
     stored,
     stored_records,
 )
+from .test_images import image_element, primitive_item
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
 from .test_widgets import widget_item
@@ -157,6 +158,18 @@ async def test_the_last_ten_versions_are_kept(
 
     names = [f"Save {number}" for number in range(11, 1, -1)]
     assert await listed_names(call) == names
+
+
+async def test_ten_versions_are_kept_with_as_many_pictures_inside_as_possible(
+    call: Call, kitchen: dict[str, Any]
+) -> None:
+    address = "data:image/webp;base64,".ljust(400_000, "A")
+    picture = primitive_item(image_element(address))
+    opened = await save(call, kitchen, items=[text(), picture])
+    for number in range(1, 12):
+        opened = await save(call, opened, name=f"Save {number}")
+
+    assert len(await listed(call)) == 10
 
 
 async def test_fewer_versions_of_a_very_large_dashboard_are_kept(

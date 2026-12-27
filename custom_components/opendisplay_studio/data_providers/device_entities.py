@@ -57,10 +57,11 @@ def _device(hass: HomeAssistant, source_id: str) -> dict[str, Any] | None:
     device = registry.async_get(source_id)
     if device is None:
         return None
+    owner: dr.AnyDeviceEntry | None = device
     # A child device inherits its area and model. Reading its model directly
-    # is deprecated, and older Home Assistant versions have no children.
-    parent_id = getattr(device, "parent_device_id", None)
-    owner = registry.async_get(parent_id) if parent_id else device
+    # is deprecated.
+    if isinstance(device, dr.ChildDeviceEntry):
+        owner = registry.async_get(device.parent_device_id)
     area_id = device.area_id or (owner.area_id if owner else None)
     area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return {

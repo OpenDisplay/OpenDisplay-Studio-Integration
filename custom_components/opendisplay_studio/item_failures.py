@@ -12,6 +12,7 @@ from .const import LOGGER
 from .hanging_runs import HangingRunError
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .strangers_text import shown_text
+from .validation import without_picture_data
 
 MAX_MESSAGE_LENGTH: Final = 300
 # Of a longer one nothing after this is looked at.
@@ -40,16 +41,21 @@ def _traceback_of(error: BaseException) -> TracebackType | None:
     return traceback
 
 
-def message_of(error: BaseException) -> str:
-    """Return the message of an error in one line, or nothing if it cannot be read."""
+def text_of(error: BaseException) -> str | None:
+    """Return the whole message of an error, or None if it cannot be read."""
     try:
-        message = str(error)
+        return str(error)
     # An Inklet can define an error that cannot be read, or that exits when it is.
     except BaseException:  # noqa: BLE001
-        message = ""
+        return None
+
+
+def message_of(error: BaseException) -> str:
+    """Return the message of an error in one line, or nothing if it cannot be read."""
+    message = text_of(error) or ""
     # Half of a surrogate pair could not be sent to the panel.
     text = message[:MAX_MESSAGE_READ].encode("utf-8", "replace").decode()
-    return shown_text(text, MAX_MESSAGE_LENGTH)
+    return shown_text(without_picture_data(text), MAX_MESSAGE_LENGTH)
 
 
 def error_text(error: BaseException) -> str:
@@ -67,19 +73,24 @@ def kind_of(error: BaseException) -> FailureKind:
     return type_name(error), file, line
 
 
-def _loggable(error: BaseException) -> ErrorInfo | None:
+def written_out(error: BaseException) -> str | None:
     """
-    Return what the log needs to write an error with its traceback, or None.
+    Return an error with its traceback as text, or None if it cannot be written.
 
     Writing it reads the causes and notes of the error, and an Inklet can define one
-    that raises then, even a `SystemExit`. So this tries it before the log does.
+    that raises then, even a `SystemExit`.
     """
-    info = (type(error), error, _traceback_of(error))
     try:
-        format_exception(*info)
+        return "".join(format_exception(type(error), error, _traceback_of(error)))
     except BaseException:  # noqa: BLE001
         return None
-    return info
+
+
+def _loggable(error: BaseException) -> ErrorInfo | None:
+    """Return what the log needs for an error, or None if it cannot write it."""
+    if written_out(error) is None:
+        return None
+    return type(error), error, _traceback_of(error)
 
 
 def _name_for_log(dashboard_id: str | None, item: dict[str, Any]) -> str:

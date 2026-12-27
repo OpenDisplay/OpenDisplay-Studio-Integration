@@ -24,7 +24,7 @@ from odl_renderer.measure import (  # type: ignore[import-untyped]
 )
 from PIL import Image, ImageChops
 
-from .exact_text import TextFitter, has_box
+from .exact_text import TextFitter
 from .flatten import translate_elements
 from .frame_primitives import TEXT_TYPES
 from .measure import font_directories_in_use, primitive_box, text_lines
@@ -217,8 +217,7 @@ class LookFinder:
         self, element: _Element, frame: int | None, lines: tuple[str, ...]
     ) -> _Element | None:
         """Return `element` with a wrap width that gives `lines`, if there is one."""
-        if element["type"] != "text" or has_box(element):
-            # The width of a box is what the user chose, and no way to break lines.
+        if element["type"] != "text":
             return element
         own = element.get("max_width")
         always = {own, None, None if frame is None else self._limited(frame)}

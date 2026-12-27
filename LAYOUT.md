@@ -311,7 +311,8 @@ An element of a layout has a handle on the right for its `w` and one at the bott
 (L5.2c, `layout-resize.ts`). In Masonry, where the columns decide the width, there is only the one
 at the bottom. There is none along a row or column for an element with `grow`. A text, an icon, a QR
 code, a line and a polygon have none, because another frame does not make them larger or smaller:
-a text wraps in it, and the others are drawn as before. During the drag only the outline and the
+a text wraps in it, and the others are drawn as before. A text with a box (`fit_height`) has them,
+because it shrinks to its frame. During the drag only the outline and the
 size on it change, without snapping, and no farther than the `min_*` and `max_*` of the element
 allow. Only a percentage for the height in a Grid does not stop the drag, because nobody knows there
 what it is a share of. Then the size is written in whole pixels, also in place of a percentage. It
@@ -369,7 +370,8 @@ where they are, as far as that is possible (`absolute_layout.py`). It never save
 `max_width` only if its frame wraps or cuts it. The backend finds that width, the position and if
 needed another anchor by drawing the text and comparing the pixels (`stored_look.py`). It looks
 up to 40 pixels around the width of the frame, for all texts together at most 500 times. After
-that it only tries the text's own width, none and that of the frame. The value beside an
+that it only tries the text's own width, none and that of the frame. A text with a box needs no
+search: its frame becomes its `max_width` and `fit_height`. The value beside an
 expression stays as it is, because the expression still decides. A percentage in a progress bar
 is turned off if the renderer would fail on it in the bar that is stored. The settings of a plot
 always stay.
@@ -432,7 +434,7 @@ and nested containers remain supported. Use the resolved frame for placement.
 
 | Primitive | Sizing and placement |
 |---|---|
-| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. In a larger frame the anchor decides where the text sits. |
+| `text`, `multiline` | Measure with renderer metrics at the allocated width. Honor wrapping and explicit breaks. In a larger frame the anchor decides where the text sits. A `text` with a box (`fit_height`) wants `max_width` and `fit_height`, and is drawn in the largest letters from `min_size` to `size` that fit its frame. |
 | `icon`, `icon_sequence` | Use configured icon size, sequence direction, spacing and stroke. In a larger frame the anchor decides where the square of the icon sits. |
 | `dlimg` | Want the stored `xsize` and `ysize`, and fill the allocated frame. Natural image sizing stays in B35. |
 | `qrcode` | Preserve a square with the configured module size and border. Center it in a larger frame. |
@@ -442,9 +444,10 @@ and nested containers remain supported. Use the resolved frame for placement.
 | `polygon` | Translate local points together to preserve shape. Center it in a larger frame. |
 
 Images, circles, arcs and the types without a size of their own can shrink to any frame. In
-less space, an image or circle wants both sides smaller by the same factor. The other types
-keep their size, and start at the top left corner of a frame that is too small. The rules are
-in [`frame_primitives.py`](custom_components/opendisplay_studio/frame_primitives.py).
+less space, an image or circle wants both sides smaller by the same factor. A `text` with a box
+shrinks its letters to the frame. The other types keep their size, and start at the top left
+corner of a frame that is too small. The rules are in
+[`frame_primitives.py`](custom_components/opendisplay_studio/frame_primitives.py).
 
 Keep `rectangle_pattern`, `debug_grid`, individually rotated primitives and items with
 coordinate expressions that conflict with automatic placement in absolute containers.

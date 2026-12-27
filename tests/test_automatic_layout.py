@@ -50,6 +50,8 @@ FLEX = {"display": "flex", "align": "start"}
 COLUMN = {**FLEX, "direction": "column"}
 GRID = {"display": "grid", "columns": 2}
 MASONRY = {"display": "masonry", "columns": 2}
+# The box of a text, which shrinks to it.
+BOX = {"max_width": 101, "fit_height": 41, "min_size": 12}
 MODES = {"flex": FLEX, "grid": GRID, "masonry": MASONRY}
 WHITE = {"fill": "white", "outline": "black", "width": 1, "radius": 0}
 BLACK_INKLET = """
@@ -315,24 +317,56 @@ class TestPrimitives:
         assert placed["long"][3] > 40
         assert placed["b"][1] == placed["long"][1] + placed["long"][3]
 
-    async def test_a_text_does_not_shrink_to_its_own_box_there(
-        self, draw: Studio
+    @pytest.mark.parametrize(
+        ("rules", "child", "frame", "size"),
+        [
+            (FLEX, {}, (100, 50, 101, 41), 14),
+            ({"display": "flex"}, {"grow": 1}, (100, 50, 200, 120), 29),
+            (GRID, {}, (100, 50, 100, 120), 14),
+            (MASONRY, {"h": 60}, (100, 50, 100, 60), 14),
+        ],
+        ids=["own size", "stretched", "grid", "masonry"],
+    )
+    async def test_a_text_with_a_box_shrinks_to_its_frame(
+        self, draw: Studio, rules: Item, child: Item, frame: Frame, size: int
     ) -> None:
-        def tree(**fields: Any) -> list[Item]:
-            label = text("t", value="A long value", size=30, **fields)
-            return [automatic("box", FLEX, [label])]
+        label = text("t", value="Temperature", anchor="mm", size=60, **BOX)
+        label["layoutRules"] = child
+        box = automatic("box", rules, [label])
 
-        boxed = tree(fit_height=20, min_size=8)
-        stored = draw.checked(boxed)["items"][0]["children"][0]["primitive"]
-        assert (stored["fit_height"], stored["min_size"]) == (20, 8)
+        compiled = await draw.compiled([box])
 
-        with_box = await draw.compiled(boxed)
-        plain = await draw.compiled(tree())
+        assert frames(compiled)["t"] == frame
+        assert warnings(compiled) == []
+        assert compiled.elements[0]["size"] == size
+        image = await draw.picture([box])
+        left, top, right, bottom = ink(image)
+        x, y, width, height = frame
+        assert left >= x
+        assert top >= y
+        assert right <= x + width
+        assert bottom <= y + height
+        assert not yaml.safe_load(compiled.yaml)[0].keys() & {"fit_height", "min_size"}
+        assert same(await draw.drawn_code(compiled), image)
 
-        assert with_box.elements == plain.elements
-        assert with_box.yaml == plain.yaml
-        assert with_box.item_bounds == plain.item_bounds
-        assert warnings(with_box) == warnings(plain)
+    async def test_a_text_stays_in_its_frame_in_a_turned_layout(
+        self, hass: HomeAssistant, draw: Studio
+    ) -> None:
+        label = text("t", value="Bring it", anchor="lt", size=40, **BOX)
+        box = automatic("box", FLEX, [label], rotation=90)
+
+        editor = await async_render_dashboard(
+            hass, draw.checked([box]), for_device=False, with_margin=True
+        )
+        image = await draw.picture([box])
+
+        # 101 x 41 pixels at (100, 50), turned about (200, 110).
+        left, top, right, bottom = ink(image)
+        assert left >= 219
+        assert top >= 10
+        assert right <= 260
+        assert bottom <= 111
+        assert same(await draw.drawn_code(editor.compiled), image)
 
     async def test_a_missing_font_is_measured_as_the_font_that_is_drawn(
         self, draw: Studio
@@ -777,6 +811,20 @@ class TestOverflow:
         assert ink(image.crop((0, 0, 310, HEIGHT))) == (102, 50, 310, 250)
         assert ink(image.crop((310, 0, WIDTH, HEIGHT))) is not None
 
+    async def test_a_text_with_a_box_says_once_how_much_is_missing(
+        self, draw: Studio
+    ) -> None:
+        label = text("t", value="Unbreakable\nwords", size=40, **BOX)
+        label |= {"name": "Label", "layoutRules": {"w": 30, "h": 9}}
+
+        compiled = await draw.compiled([automatic("box", FLEX, [label])])
+
+        assert warnings(compiled) == [
+            ("text_overflow", "Label", "width", 51),
+            ("text_overflow", "Label", "height", 27),
+        ]
+        assert compiled.elements[0]["size"] == BOX["min_size"]
+
     @pytest.mark.parametrize("mode", ["grid", "masonry"])
     async def test_the_other_modes_warn_too(self, draw: Studio, mode: str) -> None:
         wide = block("wide", 140, 130)
@@ -813,9 +861,18 @@ class TestCode:
         label = text("t", value="?")
         label["expressions"] = {"value": size, "size": size, "max_width": size}
 
-        compiled = await draw.compiled([automatic("box", FLEX, [circle, label])])
+        boxed = text("boxed", value="?", fit_height=9)
+        keys = ("value", "size", "max_width", "fit_height", "min_size")
+        boxed["expressions"] = dict.fromkeys(keys, size)
 
-        round_one, words = yaml.safe_load(compiled.yaml)
+        items = [automatic("box", FLEX, [circle, label, boxed])]
+        compiled = await draw.compiled(items)
+
+        round_one, words, fitted = yaml.safe_load(compiled.yaml)
+        assert fitted["value"] == size
+        assert isinstance(fitted["size"], int)
+        assert fitted["max_width"] == 12
+        assert not fitted.keys() & {"fit_height", "min_size"}
         assert round_one["radius"] == 20
         assert round_one["width"] == size
         assert (round_one["x"], round_one["y"]) == (120, 70)
