@@ -65,6 +65,30 @@ export const listRows = (
   });
 };
 
+/** The entries in use whose turn is shorter than an interval, the shortest first. */
+export const shorterTurns = (
+  display: ScheduledDisplay,
+  interval: number
+): Array<ListEntry & { minutes: number }> =>
+  activeEntries(display)
+    .flatMap((entry) => {
+      const { minutes } = entry;
+      return minutes !== null && minutes < interval
+        ? [{ ...entry, minutes }]
+        : [];
+    })
+    .toSorted((one, other) => one.minutes - other.minutes);
+
+/** The entries in use, none of them shorter than an interval. */
+export const longerTurns = (
+  display: ScheduledDisplay,
+  interval: number
+): ListEntry[] =>
+  activeEntries(display).map(({ minutes, ...entry }) => ({
+    ...entry,
+    minutes: minutes === null ? null : Math.max(minutes, interval),
+  }));
+
 /** Until when it is the turn of now. Empty if nobody knows, or once that is over. */
 export const turnEnd = ({ turn }: ScheduledDisplay, clock: Clock): string =>
   isOver(turn?.endsAt, clock) ? "" : momentText(turn?.endsAt, clock);

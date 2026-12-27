@@ -132,6 +132,93 @@ test("a list that is refused does not come back, and the page says why", async (
   await expect(again(page)).toBeFocused();
 });
 
+test("a shortest interval above the time of a dashboard asks what to change", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await changeDisplay(page, "hallway", { schedule: IN_TURN });
+  await details(page).getByText("More", { exact: true }).click();
+  const shortest = details(page).getByRole("combobox", {
+    name: "Shortest interval",
+  });
+  const press = (name: string) =>
+    details(page).getByRole("button", { name }).click();
+
+  await shortest.selectOption("20 minutes");
+  await expect(details(page)).toContainText(
+    "Half done (draft) is set to 10 minutes, which is shorter than 20 minutes."
+  );
+  await press("Allow updates every 10 minutes");
+  await expect(shortest).toHaveValue("10");
+  await expect(shortest).toBeFocused();
+  // The stored one again only ends the question.
+  await shortest.selectOption("45 minutes");
+  await shortest.selectOption("10 minutes");
+  await expect(details(page)).not.toContainText("Not changed yet");
+  expect(await callCount(page, SET)).toBe(0);
+
+  await shortest.selectOption("2 hours");
+  const longest = details(page).getByRole("combobox", {
+    name: "Longest interval",
+  });
+  await expect(longest.locator("option:checked")).toHaveText(
+    "Default (2 hours)"
+  );
+  // The page of the list keeps the question, and leaving the display asks.
+  await list(page).getByRole("button", { name: "Edit the list" }).click();
+  await page.keyboard.press("Escape");
+  await expect(shortest).toHaveValue("120");
+  let question = "";
+  page.once("dialog", (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Back to dashboards" }).click();
+  expect(question).toContain("is not saved");
+
+  await shortest.selectOption("45 minutes");
+  await press("Show each for at least 45 minutes");
+  await expect(shortest).toHaveValue("45");
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    list: [{ ...LIST[0], minutes: 45 }, { ...LIST[1], minutes: 45 }, LIST[2]],
+    minimumMinutes: 45,
+  });
+
+  // One of the list can be damaged. One that is left cannot be stored as a list.
+  await changeDisplay(page, "hallway", {
+    schedule: { ...IN_TURN, minimumMinutes: 13, list: [LIST[1]] },
+  });
+  await shortest.selectOption("20 minutes");
+  await expect(details(page)).toContainText("empties the battery sooner");
+  await expect(details(page).getByRole("button", { name: /^Show/ })).toHaveText(
+    [/Show only one/]
+  );
+  await press("Allow updates every 10 minutes");
+  await expect(shortest).toHaveValue("10");
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    minimumMinutes: 10,
+  });
+
+  await changeDisplay(page, "hallway", {
+    schedule: {
+      ...IN_TURN,
+      minimumMinutes: 45,
+      list: LIST.map((one) => ({ ...one, minutes: 45 })),
+    },
+  });
+  await onCommand(page, SET, { code: "save_unconfirmed" });
+  await shortest.selectOption("1 hour");
+  await press("Show each for at least 1 hour");
+  await expect(details(page).getByRole("alert")).toContainText(
+    "could not check that this was saved"
+  );
+  await expect(shortest).toHaveValue("45");
+});
+
 test("the details of a list fit a phone in German", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDisplays(page, {

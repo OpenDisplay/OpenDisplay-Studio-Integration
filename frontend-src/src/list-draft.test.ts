@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   added,
+  allowing,
+  answersTo,
+  asSaved,
+  changesOf,
   draftOf,
+  hasNews,
   isEdited,
   listProblem,
   moved,
@@ -11,6 +16,7 @@ import {
   rowProblems,
   sentList,
   withNews,
+  withoutOldInterval,
   withRow,
   withStored,
   type ListDraft,
@@ -87,7 +93,7 @@ describe("a new list", () => {
     expect(draft.rows).toEqual([
       { key: "first", dashboardId: "Day", amount: "30", unit: "minutes" },
     ]);
-    expect(isEdited(draft)).toBe(false);
+    expect(isEdited(draft, display)).toBe(false);
     expect(listProblem(draft)).toContain("at least 2 dashboards");
   });
 
@@ -140,7 +146,7 @@ describe("the entries of an edited list", () => {
   it("are the same with 60 minutes and with 1 hour", () => {
     const hour = draftOf([{ ...LIST[0], minutes: 60 }, LIST[1]]);
     const typed = { amount: "60", unit: "minutes" } as const;
-    expect(isEdited(withRow(hour, "a", typed))).toBe(false);
+    expect(isEdited(withRow(hour, "a", typed), displayWith())).toBe(false);
   });
 });
 
@@ -160,7 +166,7 @@ describe("a row", () => {
   it("names a time that is shorter than the shortest interval, but not an equal one", () => {
     const ten = withRow(draftOf(LIST), "a", { amount: "10", unit: "minutes" });
     expect(problemsOf(ten, "a").time).toBe(
-      "Weather: 10 minutes is shorter than the shortest interval of this display, 15 minutes. Choose a longer time."
+      "Weather: 10 minutes is shorter than the shortest interval of this display, 15 minutes."
     );
     expect(problemsOf(ten, "a", displayWith({ minimumMinutes: 10 })).time).toBe(
       ""
@@ -177,6 +183,72 @@ describe("a row", () => {
     expect(change("Half")).toContain("is a draft");
     expect(change("Badge")).toContain("another size");
     expect(change("Gone")).toContain("not known here");
+  });
+});
+
+describe("the two answers to a turn that is too short", () => {
+  const typed = (draft: ListDraft, key: string, amount: string) =>
+    withRow(draft, key, { amount, unit: "minutes" });
+  const short = typed(typed(draftOf(LIST), "a", "13"), "b", "7");
+  const allowed = allowing(short, displayWith(), 5);
+
+  it("are an interval for all of them that can be chosen, and a time for the one", () => {
+    // 7 minutes are no choice, so the next lower one is offered in both rows.
+    for (const key of ["a", "b"]) {
+      expect(answersTo(short, key, displayWith())).toMatchObject({
+        interval: 5,
+        minutes: 15,
+      });
+    }
+    expect(answersTo(draftOf(LIST), "a", displayWith())).toBeUndefined();
+    expect(
+      answersTo(typed(short, "a", ""), "a", displayWith())
+    ).toBeUndefined();
+    const { row } = answersTo(short, "a", displayWith())!;
+    const longer = withRow(short, "a", row);
+    expect(problemsOf(longer, "a").time).toBe("");
+    expect(problemsOf(longer, "b").time).not.toBe("");
+  });
+
+  it("change the interval only with the list, and only until no turn needs it", () => {
+    const display = displayWith();
+    const saved = asSaved(allowed, display);
+    expect(problemsOf(allowed, "b", saved).time).toBe("");
+    expect(changesOf(allowed, display)).toHaveProperty("minimumMinutes", 5);
+    // A number that is being typed anew does not take it back.
+    const typing = withoutOldInterval(
+      typed(typed(allowed, "a", "20"), "b", ""),
+      display
+    );
+    expect(changesOf(typed(typing, "b", "12"), display)?.minimumMinutes).toBe(
+      5
+    );
+    // Once all are long enough it is over, also for a turn that gets too short later.
+    const longer = withoutOldInterval(typed(typing, "b", "20"), display);
+    const later = typed(longer, "a", "12");
+    expect(changesOf(later, display)).not.toHaveProperty("minimumMinutes");
+    expect(problemsOf(later, "a", asSaved(later, display)).time).not.toBe("");
+  });
+
+  it("are given anew once somebody else changed the interval", () => {
+    for (const minimumMinutes of [2, 60]) {
+      const others = displayWith({ minimumMinutes });
+      const draft = withoutOldInterval(allowed, others);
+      expect(changesOf(draft, others)).not.toHaveProperty("minimumMinutes");
+      // Also if it is changed back.
+      expect(changesOf(draft, displayWith())).not.toHaveProperty(
+        "minimumMinutes"
+      );
+    }
+  });
+
+  it("can be saved for a stored list that nobody edited", () => {
+    const slow = displayWith({ minimumMinutes: 60 });
+    const draft = allowing(draftOf(LIST), slow, 30);
+    expect(hasNews(draftOf(LIST), slow)).toBe(false);
+    expect(hasNews(draft, slow)).toBe(true);
+    expect(isEdited(draft, slow)).toBe(true);
+    expect(isEdited(draft, displayWith({ minimumMinutes: 30 }))).toBe(false);
   });
 });
 
@@ -226,8 +298,8 @@ describe("news of a list", () => {
       "d",
       "c",
     ]);
-    expect(isEdited(adopted)).toBe(true);
-    expect(isEdited(withStored(start, stored, keys))).toBe(false);
+    expect(isEdited(adopted, display)).toBe(true);
+    expect(isEdited(withStored(start, stored, keys), display)).toBe(false);
     expect(replacesChange(adopted, display)).toBe(false);
   });
 });

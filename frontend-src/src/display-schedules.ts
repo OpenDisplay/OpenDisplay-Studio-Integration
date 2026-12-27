@@ -76,6 +76,18 @@ export const isHardOnBattery = (display: ScheduledDisplay): boolean =>
   display.power !== "external" &&
   intervalsOf(display).shortest < display.limits.batteryMinutes;
 
+/** Why the shortest interval costs a battery more than it should, or nothing. */
+export const batteryWarning = (
+  display: ScheduledDisplay,
+  language: string
+): string => {
+  if (!isHardOnBattery(display)) return "";
+  const { power, limits } = display;
+  const { batteryWarning: known, maybeBatteryWarning } = strings.displays;
+  const textFor = power === "battery" ? known : maybeBatteryWarning;
+  return textFor(durationText(limits.batteryMinutes, language));
+};
+
 /**
  * What to store for a change of the user, so that the settings fit together:
  * the first dashboard or list turns the updates on, but not one that replaces another, and
@@ -97,6 +109,21 @@ export const changesToStore = (
     if (before.longestMinutes < shortest) changes.longestMinutes = shortest;
   }
   return changes;
+};
+
+/** A display as it is once another shortest interval is stored. */
+export const withShortest = (
+  display: ScheduledDisplay,
+  minimumMinutes: number | null
+): ScheduledDisplay => {
+  const before = scheduleOf(display);
+  const { longestMinutes = before.longestMinutes } = changesToStore(display, {
+    minimumMinutes,
+  });
+  return {
+    ...display,
+    schedule: { ...before, minimumMinutes, longestMinutes },
+  };
 };
 
 export type TimeUnit = "minute" | "hour" | "day" | "week";
@@ -129,23 +156,45 @@ export interface Choice<Value> {
   label: string;
 }
 
-/** The default comes first; `null` stands for it. A value that is set is always there. */
-const intervalChoices = (
+/** What can be chosen within the limits, and the value that is set. */
+const onOffer = (
   offered: number[],
   [first, last]: MinuteRange,
-  chosen: number | null,
-  byDefault: number,
-  language: string
-): Array<Choice<number | null>> => {
+  chosen: number | null
+): number[] => {
   const values = new Set(
     offered.filter((minutes) => minutes >= first && minutes <= last)
   );
   if (chosen !== null) values.add(chosen);
-  const sorted = [...values].toSorted((one, other) => one - other);
+  return [...values].toSorted((one, other) => one - other);
+};
+
+/** The longest shortest interval on offer that is no longer than a turn, if there is one. */
+export const intervalFor = (
+  display: ScheduledDisplay,
+  minutes: number
+): number | undefined =>
+  onOffer(
+    SHORTEST_CHOICES,
+    display.limits.minimumMinutes,
+    scheduleOf(display).minimumMinutes
+  ).findLast((choice) => choice <= minutes);
+
+/** The default comes first; `null` stands for it. A value that is set is always there. */
+const intervalChoices = (
+  offered: number[],
+  limits: MinuteRange,
+  chosen: number | null,
+  byDefault: number,
+  language: string
+): Array<Choice<number | null>> => {
   const label = strings.displays.byDefault(durationText(byDefault, language));
   return [
     { value: null, label },
-    ...sorted.map((value) => ({ value, label: durationText(value, language) })),
+    ...onOffer(offered, limits, chosen).map((value) => ({
+      value,
+      label: durationText(value, language),
+    })),
   ];
 };
 

@@ -13,6 +13,17 @@ export const renderAlert = (
   `;
 };
 
+/** A button that solves a problem. `name` is for a screen reader and contains the text. */
+export const renderAnswer = (
+  text: string,
+  press: () => void,
+  name = text
+): TemplateResult => html`
+  <button type="button" class="change" aria-label=${name} @click=${press}>
+    ${text}
+  </button>
+`;
+
 export const renderHelp = (text: string): TemplateResult | typeof nothing => {
   if (!text) return nothing;
   return html`
