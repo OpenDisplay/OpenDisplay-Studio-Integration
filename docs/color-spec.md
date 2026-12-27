@@ -32,10 +32,11 @@ Turning first would give other dots than the preview shows.
 - Each dashboard has the option **Use only native colors**, on by default.
 - **On:** each pixel outside a dithered part becomes a native color. That includes the soft edges of
   pictures, icons and SVG drawings. [Below](#a-color-that-the-display-lacks) is which color.
-- **Off:** any color can be picked, and the whole picture is dithered. What has exactly a color of
-  the display stays solid. The [replacements below](#a-color-that-the-display-lacks) do not count,
-  but with the method `none` a gray still becomes black or white on a display without grays, and
-  never a color such as red.
+- **Off:** any color can be picked, and the whole picture is dithered, except for [parts that are
+  off](#dithering-parts). What has exactly a color of the display stays solid. The [replacements
+  below](#a-color-that-the-display-lacks) only count for parts that are off, but with the method
+  `none` a gray still becomes black or white on a display without grays, and never a color such as
+  red.
 - A color that no palette has is stored as a code such as `#12ab34`. It is accepted with the option
   on too, or turning it on would break the dashboard. The color picker shows it first then.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
@@ -47,13 +48,19 @@ Turning first would give other dots than the preview shows.
 
 - Each element, Inklet and container has **Dithering**: on, off, or the same as what it is in.
 - The closest setting wins: element, Inklet, container, dashboard.
-- Image elements start with dithering on, everything else with the setting of what it is in. The
+- Off is the [normal look](#a-color-that-the-display-lacks): text, icons and lines are solid, and
+  light fills can still have dots. A photo that is off gets the nearest colors, without any dots.
+- The setting of an Inklet counts for all it draws. Without one its photos are dithered, and the
+  rest is like what the Inklet is in. If "the same as what it is in" is written there, that counts
+  for its photos too.
+- Image elements start with dithering on, also with an SVG drawing: without dots a light blue logo
+  would vanish on most displays. Everything else starts with the setting of what it is in. The
   dashboard starts with it off.
 - On a display without any color, such as black and white, photos become gray before they are
   dithered. Otherwise bright red and orange would count as white and vanish.
 - The method, such as Burkes or ordered, is set once per dashboard (ROADMAP 14.1).
-- Elements on top of a dithered part stay solid when they have native colors. In other colors they
-  are dithered together with what is below them.
+- Elements on top of a dithered part that are not off stay solid when they have native colors. In
+  other colors they are dithered together with what is below them.
 
 ### Nearest color
 

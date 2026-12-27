@@ -82,6 +82,8 @@ export interface ItemState {
   layoutRules?: LayoutChildRules;
   /** Makes the item a touch area. Areas with the same name do the same. */
   touch?: { name: string };
+  /** Whether it is made of dots, and what is in it too; absent for how its kind starts. */
+  dithering?: "on" | "off" | "inherit";
 }
 
 /** What an item stores for its widget, in the form that `version` of the package has. */
@@ -1003,6 +1005,10 @@ export interface WaitingProposal {
   name: string;
 }
 
+export interface ProposalsNews {
+  proposals: WaitingProposal[];
+}
+
 /** One difference that a proposal makes. Without `id` it is about the dashboard itself. */
 export type ProposalChange =
   /** `reordered` is a new place among the elements of the same container. */
@@ -1030,6 +1036,8 @@ export type ProposalChange =
 export type ProposalReview = {
   revision: number;
   note: string;
+  /** When the dashboard was saved last, `null` if it is new, gone or broken. */
+  savedAt: string | null;
   /** If not, both dashboards are as the assistant knew them, for a separate Draft. */
   canApply: boolean;
   changes: ProposalChange[];

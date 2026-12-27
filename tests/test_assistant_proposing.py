@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock
 
@@ -22,7 +24,7 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.devices import list_display_devices
 
 from . import test_assistant_hiding, test_assistants
-from .test_assistant_hiding import ALARM, SHARED, share, text
+from .test_assistant_hiding import ALARM, SHARED, share, store, text
 from .test_devices import ColorScheme, add_device
 
 if TYPE_CHECKING:
@@ -355,6 +357,40 @@ async def test_a_size_can_be_a_decimal_number_without_a_part_of_a_pixel(
     answer = await propose(reader, "items: [] # (hidden)", width=400.0)
 
     assert answer["warnings"] == []
+
+
+async def test_a_chat_can_propose_a_new_dashboard_and_changes(
+    hass: HomeAssistant, reader: Assistant, hass_storage: dict[str, Any]
+) -> None:
+    add_device(hass, "Hall", (400, 300, ColorScheme.BWR))
+    for entity_id in ("sensor.kitchen", "sensor.humidity"):
+        hass.states.async_set(entity_id, "40")
+        share(hass, entity_id, is_shared=True)
+    dashboard_id = await store(reader, text(id="a"), name="Hall")
+    before = deepcopy(hass_storage)
+    chat = await reader.chat()
+    # The prompt names no tool that the chat does not have.
+    named = set(re.findall(r"\b\w+_\w+\b", chat.api_prompt))
+    assert named <= {tool.name for tool in chat.tools}
+
+    [display] = (await reader.ask("list_displays"))["displays"]
+    told = await reader.ask("describe_elements", types=["format"])
+    new = {"name": "Kitchen", "mode": "advanced", "yaml": told["format"]["example"]}
+    proposed = await reader.ask("propose_dashboard", **new, display_id=display["id"])
+    assert "error" not in proposed, proposed
+    read = await reader.ask("read_dashboard", dashboard_id=dashboard_id)
+    changed = await reader.ask(
+        "propose_changes",
+        dashboard_id=dashboard_id,
+        version=read["version"],
+        changes="- {set: a, locked: true}",
+    )
+    assert "error" not in changed, changed
+
+    drafts = [proposal.draft for proposal in waiting(reader)]
+    assert [draft.dashboard_id for draft in drafts] == [None, dashboard_id]
+    assert drafts[1].content["items"][0]["locked"]
+    assert hass_storage == before
 
 
 def test_an_assistant_knows_that_the_tool_does_not_only_read() -> None:

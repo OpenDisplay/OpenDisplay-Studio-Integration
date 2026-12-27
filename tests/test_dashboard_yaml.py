@@ -355,6 +355,19 @@ class TestUnknownSettings:
         heading["touch"]["size"] = 9
         assert (await refusal(call, file)).startswith("Heading.touch.size is not")
 
+    async def test_dithering_is_one_of_three_words(self, call: Call) -> None:
+        file = stored_yaml("three-layouts")
+        heading = element_at(file, (0, 0))
+        heading["dithering"] = "inherit"
+
+        read = await call("read_dashboard_file", file=file, mode="advanced")
+
+        [row, *_] = read["result"]["design"]["items"]
+        assert row["children"][0]["dithering"] == "inherit"
+        assert "dithering" not in row
+        heading["dithering"] = "yes"
+        assert "dithering must be one of" in await refusal(call, file)
+
     async def test_a_turn_is_one_only_of_inklets_and_containers(
         self, call: Call
     ) -> None:

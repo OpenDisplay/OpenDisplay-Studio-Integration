@@ -22,6 +22,7 @@ from odl_renderer.measure import (  # type: ignore[import-untyped]
 
 from .automatic_layout import Arrangement, arrange
 from .bindings import BINDINGS
+from .const import DITHERING
 from .flatten import translate_elements
 from .items import (
     MAX_DEPTH,
@@ -33,7 +34,7 @@ from .items import (
 )
 from .layout_rules import LAYOUT_RULES, layout_mode
 from .odl import Box, DisplayContext
-from .primitives import DEFAULT_PRIMITIVES
+from .primitives import DEFAULT_PRIMITIVES, is_photo
 from .stored_element import NotStorableError, StoredElements
 from .stored_look import LookFinder
 from .validation import single_expression_body
@@ -118,9 +119,13 @@ def converted_widget(
         "background": None,
         "children": children,
     }
-    for key in ("expressions", BINDINGS, LAYOUT_RULES, "rotation", TOUCH):
+    for key in ("expressions", BINDINGS, LAYOUT_RULES, "rotation", TOUCH, DITHERING):
         if key in item:
             group[key] = deepcopy(item[key])
+    if DITHERING in item:
+        # It held for the photos of the Inklet too, which start with dots of their own.
+        for child in filter(lambda child: is_photo(child["primitive"]), children):
+            child[DITHERING] = "inherit"
     parent = path[-2] if len(path) > 1 else None
     if parent is not None and layout_mode(parent) is not None:
         return _in_layout(parent, group, widget, registry, display)

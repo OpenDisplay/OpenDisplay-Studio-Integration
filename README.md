@@ -563,6 +563,9 @@ display:
   This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
+  An element, an Inklet or a container can also differ from the rest: give it `dithering: on` or
+  `dithering: off` in the YAML tab, beside its `id`. It counts for what is in it too, and the
+  closest one wins. Photos start with `on`, and `inherit` makes one like what it is in.
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
 

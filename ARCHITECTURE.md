@@ -453,13 +453,17 @@ and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says w
 worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
 `native_colors.py` makes dots of them afterwards. With `display.nativeColors: false` nothing is
-replaced, and the whole picture is dithered. If any of it fails, the picture is drawn again as it
-was designed. Only if it worked `sending.py` asks for `dither_mode: none`. Otherwise the upload
-has the method of the dashboard. A message and the card for hanging ask `colors_of_display` in
-`delivery.py`, and `settings_of_picture` for the same setting. `panel_traits` is what a display is
-set up as. It is part of `picture_key`, and is compared before each upload with what it was when the
-picture was drawn, in `async_send_picture` too. If it differs, the picture is drawn again. See the
-[color spec](docs/color-spec.md).
+replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
+`flatten.py` knows the closest `dithering` of each item, and `ContainedDrawing` hands on what
+follows for each element. What is dithered, and what is off by a setting, is drawn once more alone,
+to know its pixels. So are photos that are off, if something else is off too and a light fill gets
+dots. If any of it fails, the picture is drawn again as it was designed. Only if it worked
+`sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of the dashboard. A
+message and the card for hanging ask `colors_of_display` in `delivery.py`, and `settings_of_picture`
+for the same setting. `panel_traits` is what a display is set up as. It is part of `picture_key`,
+and is compared before each upload with what it was when the picture was drawn, in
+`async_send_picture` too. If it differs, the picture is drawn again. See the [color
+spec](docs/color-spec.md).
 
 ### Pause
 
@@ -1475,9 +1479,10 @@ switch (`assistant_access`).
   itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools only read, and an answer goes to the provider of the assistant. In `assistant_tools.py`
-  are `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names,
-  sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- Six of the eight tools only read. The two others keep a proposal, which nothing but the panel can
+  apply. An answer goes to the provider of the assistant. In `assistant_tools.py` are
+  `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names, sizes,
+  palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
   and the definitions of the primitives at each call and have no list of their own, so a new package
   or field is in the next answer. A broken package is in neither, nor is one whose type is longer
@@ -1531,10 +1536,12 @@ switch (`assistant_access`).
   if it is for the same dashboard, and raises its `revision`. They are gone after 7 days, a restart,
   when the switch goes off, and when an unload of the entry begins. A call that has begun before
   that keeps nothing, even if the switch is on again.
-- `propose_dashboard` (`assistant_proposing.py`) is not offered to any assistant yet. It validates as
-  the Code view does (`prepare_new` with `open_mode`), so an unknown setting is refused, `status` and
-  `deviceId` too. Studio adds the status Draft and the size, colors and link of `display_id`. The
-  first thing that is wrong is told, and then nothing is kept.
+- The prompt (`assistant_api.py`) only tells the order of the steps and that the user decides. The
+  rules are in the descriptions of the tools, because some programs do not show the prompt.
+- `propose_dashboard` (`assistant_proposing.py`) validates as the Code view does (`prepare_new` with
+  `open_mode`), so an unknown setting is refused, `status` and `deviceId` too. Studio adds the
+  status Draft and the size, colors and link of `display_id`. The first thing that is wrong is told,
+  and then nothing is kept.
 - Each entity that Studio can read in a proposal has to be shared, also in a template or a binding.
   One that does not exist gets the same refusal. A web address is a warning, because the user has to
   allow it. Nothing is evaluated or fetched. A warning names elements by their ids and does not repeat
@@ -1554,10 +1561,10 @@ switch (`assistant_access`).
   of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`, which then count
   from its new container. `set` and `clear` refuse what other fields depend on: the type and the
   version of an Inklet, and `grouped`.
-- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard and is
-  not offered to any assistant yet either. It needs the `version` that is saved now, and otherwise
-  says to read the dashboard again. The result is checked as a new dashboard is. Only entities that
-  the saved dashboard does not name have to be shared, and only what is new in it is a warning.
+- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard. It
+  needs the `version` that is saved now, and otherwise says to read the dashboard again. The result
+  is checked as a new dashboard is. Only entities that the saved dashboard does not name have to be
+  shared, and only what is new in it is a warning.
   It is compared by dashboard, so an element can be moved or copied. A web address is compared with
   what it is used for, because a text that is only shown can be an address that an Image loads.
 - The check draws the whole result but tells only of elements that were added, set or moved, with all
@@ -1579,6 +1586,14 @@ switch (`assistant_access`).
   line without any work. The backend sends paths and values, and the sentences are for the panel.
 - `preview_sending` with `without_web` draws with `Access.WITHOUT_WEB`, for the picture of a proposal
   whose web addresses the user has not allowed yet.
+- In the panel, `ProposalDesk` (`proposal-desk.ts`) knows what waits and the open review. The dialog
+  lies over the editor, so a review is always about the work in there, or over the gallery if the
+  dashboard is new, gone, broken or not known to the panel. Then there is no Apply. If the proposal
+  or that work changes, it asks for the review again. It also does so directly before Apply or a
+  Draft, because no subscription tells of a save somewhere else. `savedAt` in the review is the
+  version that is stored. If the answer is another one, the user gets that and decides again. Apply
+  takes the way of the YAML tab: the same question about web addresses, one undo step and no save. A
+  separate Draft and a new dashboard take the way of an import.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

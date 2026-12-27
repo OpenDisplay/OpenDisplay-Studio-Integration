@@ -41,6 +41,7 @@ import type {
   Rotation,
   Starter,
   StudioItem,
+  WaitingProposal,
   WidgetPick,
 } from "./types";
 import type { Offset } from "./tree";
@@ -89,6 +90,7 @@ export interface OdsEventMap {
   "settings-open": { tab: SettingsTab; area?: AreaStart };
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };
+  "proposal-review": { proposal: WaitingProposal };
   /** Which cards are on the screen now, in the order they are shown. */
   "dashboards-seen": { dashboardIds: string[] };
   "dashboard-menu-toggle": { dashboardId: string };
@@ -163,6 +165,13 @@ export interface OdsEventMap {
   // earlier versions of a dashboard
   "version-restore": { version: DashboardVersion };
   "versions-close": undefined;
+  // what an AI assistant proposes
+  /** Puts the reviewed changes in the open dashboard. */
+  "proposal-apply": undefined;
+  /** Makes a dashboard of its own from the reviewed proposal. */
+  "proposal-draft": undefined;
+  "proposal-discard": undefined;
+  "proposal-close": undefined;
   "new-dashboard-change": { value: Partial<DashboardFormData> };
   "new-dashboard-close": undefined;
   "new-dashboard-mode": { mode: DashboardMode };

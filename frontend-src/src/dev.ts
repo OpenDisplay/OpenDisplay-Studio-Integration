@@ -26,6 +26,7 @@ import { MockConnection } from "./dev-connection";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { MockHealth } from "./dev-health";
+import { MockProposals } from "./dev-proposals";
 import { framedAnswer, framedPicture } from "./dev-margins";
 import { MockPhotos } from "./dev-photos";
 import { refusal } from "./dev-refusal";
@@ -1666,11 +1667,13 @@ const drawnOnDisplay = (dashboard: Dashboard) => {
 const connection = new MockConnection();
 const lastSends = new MockSends();
 const templates = new MockTemplates();
+const proposals = new MockProposals(storedDashboard);
 const subscriptions = new Map([
   ["opendisplay_studio/subscribe_displays", displays.subscribe],
   ["opendisplay_studio/subscribe_display_health", displayHealth.subscribe],
   ["opendisplay_studio/subscribe_sends", lastSends.subscribe],
   ["opendisplay_studio/subscribe_group_templates", templates.subscribe],
+  ["opendisplay_studio/subscribe_proposals", proposals.subscribe],
   ["opendisplay_studio/subscribe_widgets", packages.subscribe],
 ]);
 const subscribeMessage: HomeAssistant["connection"]["subscribeMessage"] = (
@@ -1812,6 +1815,16 @@ const hass: HomeAssistant = {
           installedWidgets(hass.language)
         ).map((item) => item.name),
       } as T;
+    }
+    if (message.type === "opendisplay_studio/review_proposal") {
+      return proposals.review(
+        String(message.proposal_id),
+        message.dashboard as Dashboard | undefined
+      ) as T;
+    }
+    if (message.type === "opendisplay_studio/discard_proposal") {
+      proposals.discard(String(message.proposal_id), Number(message.revision));
+      return undefined as T;
     }
     if (message.type === "opendisplay_studio/send_to_device") {
       const dashboard = message.dashboard as Dashboard;
@@ -2182,6 +2195,8 @@ declare global {
         MockHealth,
         "change" | "setNeverReached" | "refuse" | "listening"
       >;
+      /** What AI assistants propose. */
+      proposals: Pick<MockProposals, "set">;
       /** The connection to Home Assistant breaks, or is there again. */
       connection: Pick<MockConnection, "lose" | "restore">;
       /** The local media of Home Assistant, where photos are uploaded to. */
@@ -2275,6 +2290,7 @@ window.__ODS_E2E__ = {
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
   health: displayHealth,
+  proposals,
   connection,
   photos,
   templates,

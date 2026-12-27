@@ -1039,6 +1039,65 @@ export const strings = {
     },
   },
 
+  /** What AI assistants propose, for the user to review. */
+  proposals: {
+    listTitle: "Proposals of AI assistants",
+    review: "Review",
+    hint: "An AI assistant proposes changes to this dashboard.",
+    somethingChanged: "Something changed. Check the proposal again.",
+    gone: "This proposal does not wait any more.",
+    loadFailed: "Could not load the proposal",
+    discardFailed: "Could not discard the proposal",
+    title: "Proposal of an AI assistant",
+    changesTo: (name: string): string => `Changes to “${name}”`,
+    newOne: (name: string): string => `New dashboard “${name}”`,
+    note: "The assistant says:",
+    loading: "Loading the proposal…",
+    current: "Now",
+    asRead: "When the assistant read it",
+    proposed: "Proposed",
+    withoutWeb:
+      "The proposed picture leaves out pictures from the internet until you allow them.",
+    listLabel: "Changes",
+    nothingNew: "Your dashboard already has all of this.",
+    doesNotFit:
+      "This no longer fits your dashboard. You can open it as a separate Draft.",
+    notSaved:
+      "Applying does not save. Displays keep their picture until you save.",
+    draftIsSaved: "A Draft is saved at once. It is on no display yet.",
+    discard: "Discard",
+    separate: "Open as separate Draft",
+    draft: "Open as Draft",
+    quoted: (text: string): string => `“${text}”`,
+    /** The setting of an element, or what happened to it. */
+    of: (element: string, setting: string): string => `${element}, ${setting}`,
+    now: (setting: string, after: string, before: string): string =>
+      `${setting}: ${after} (before: ${before})`,
+    changed: (setting: string): string => `${setting}: changed`,
+    template: (setting: string): string => `${setting} (template)`,
+    added: (element: string): string => `Added: ${element}`,
+    removed: (element: string): string => `Removed: ${element}`,
+    reordered: "new place in the order",
+    isIn: "Container",
+    otherContainer: (name: string): string =>
+      `moved to another container named ${name}`,
+    noContainer: "none",
+    yes: "yes",
+    no: "no",
+    notSet: "not set",
+    settings: {
+      name: "Name",
+      locked: "Locked",
+      hidden: "Hidden",
+      region: "Region",
+    },
+    more: (count: number): string => `and ${count} more`,
+    failed: {
+      title: "Some of it is not possible any more",
+      help: "Your dashboard has changed since the assistant read it. Changes to these elements are left out:",
+    },
+  },
+
   versions: {
     title: "Earlier versions",
     hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",

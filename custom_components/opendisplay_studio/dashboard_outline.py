@@ -20,11 +20,17 @@ from homeassistant.generated.languages import LANGUAGES
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
 from .bindings import BINDINGS, bindable_fields
 from .column_grid import COLUMN_GRID, GRID_LIMITS
-from .const import NATIVE_COLORS, OPTIONAL_DISPLAY_CHOICES
+from .const import DITHERING, DITHERING_CHOICES, NATIVE_COLORS, OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .display_fill import FULL_SIDES
 from .fonts import BUNDLED_FONTS
-from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH, ROTATION, TOUCH
+from .items import (
+    CONTAINER_KIND,
+    ITEM_EXPRESSIONS,
+    MAX_DEPTH,
+    ROTATION,
+    TOUCH,
+)
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES, accepts_layout_value
 from .palette import PALETTE_COLORS
 from .primitives import PrimitiveRegistry
@@ -60,6 +66,7 @@ ITEM_KEYS: Final = frozenset(
         *("id", "name", "kind", "locked", "hidden", LAYOUT_RULES, ROTATION, TOUCH),
         *("expressions", BINDINGS, "primitive", "widget", "frame", "layout", "region"),
         *(*FRAME, *FULL_SIDES, "grouped", "background", "savedBackground", "children"),
+        DITHERING,
     }
 )
 
@@ -252,6 +259,8 @@ class DashboardOutliner:
         result |= {key: value for key, value in flags.items() if value is not False}
         if TOUCH in item:
             result["isTouchArea"] = True
+        if DITHERING in item:
+            result[DITHERING] = choice(item[DITHERING], DITHERING_CHOICES)
         result |= _driven_fields(
             item.get("expressions"),
             fields | ITEM_EXPRESSIONS,

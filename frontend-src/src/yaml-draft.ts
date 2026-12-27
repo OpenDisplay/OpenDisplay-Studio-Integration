@@ -10,6 +10,7 @@ import type {
   Dashboard,
   DashboardDesign,
   ImportReport,
+  ProposalReview,
   WebAddress,
 } from "./types";
 import { isRecord } from "./widget-fields";
@@ -34,7 +35,7 @@ export interface YamlProblem {
  * A dashboard as a file, but for the time of an export. `dashboard_files.py` decides what a
  * file has; made here, it is also there for a dashboard the backend would refuse.
  */
-export const dashboardContent = (dashboard: Dashboard) => {
+export const dashboardContent = (dashboard: ProposalReview["dashboard"]) => {
   const { name, mode, language, timeFormat, layout, items } = dashboard;
   // The device belongs to an installation; an undefined value is not written.
   const display = { ...dashboard.display, deviceId: undefined };
