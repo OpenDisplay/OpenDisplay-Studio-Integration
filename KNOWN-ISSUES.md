@@ -1700,7 +1700,7 @@ Since: 22.2b
 - It uses typical colors of e-paper, not those of the exact display. In full color, it does not
   find colors that only become the same on the display.
 - A text or icon with an outline is not checked, nor one that is turned by anything but a quarter
-  turn, or about a half pixel. An icon behind another icon that lies fully in it is not checked.
+  turn, or about a half pixel. An icon is not checked if another one lies completely on it.
 - A text with color marks is not checked if it can wrap or has a delimiter. Neither is an element of
   an Inklet without `y`, whose place depends on the one before it.
 - Two colors in one text count together, so one unreadable word in a long text is not found.
@@ -1710,6 +1710,7 @@ Since: 22.2b
 
 Accepted: a missing warning is better than a wrong one, and no picture depends on it.
 Since: 17.12
+
 ## An Inklet with `dithering: inherit` looks as if it had no setting
 
 In the YAML tab an Inklet can have `dithering: inherit`. Its photos then follow what it is in, while
