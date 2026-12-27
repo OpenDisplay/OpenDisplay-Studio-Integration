@@ -2513,16 +2513,16 @@ the same display.
     display. Crossing 15 % or 20 % sends nothing by itself. The next update brings it.
   - [x] **15.11b** The switch in the details of the display, which also say that the battery is low,
     and a note in the editor.
-- [ ] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
+- [x] **15.12 Short messages.** `opendisplay_studio.show_message` shows a text on one or more
   displays for a set time, as large as it fits. It works like an urgent rule, so the display then
   goes back to what it should show.
   - [x] **15.12a** The picture of a message. Nothing uses it yet.
   - [x] **15.12b1** A message can run and end like a rule, is known after a restart if it is still
     on the display, and is part of what comes later today. Nothing starts one yet.
-  - [ ] **15.12b2** A message that runs is drawn with the mark of a low battery, sent and tried
+  - [x] **15.12b2** A message that runs is drawn with the mark of a low battery, sent and tried
     again.
   - [x] **15.12c** The panel says "a message" wherever one can appear.
-  - [ ] **15.12d** The action `show_message`.
+  - [x] **15.12d** The action `show_message`.
 
 - [x] **15.13 Display health dashboard.** The tab `Displays` of the settings lists all displays
   known to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.

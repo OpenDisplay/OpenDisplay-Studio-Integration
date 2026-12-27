@@ -85,9 +85,15 @@ async def async_send_or_raise(
         ) from err
 
 
-def _local_text(moment: datetime) -> str:
+def local_text(moment: datetime) -> str:
     """Return the time in Home Assistant's zone as text."""
     return dt_util.as_local(moment).isoformat()
+
+
+def paused_result(paused: Paused) -> dict[str, str]:
+    """Return what a response says about a display that the user has paused."""
+    end = paused.until
+    return {"status": "paused", **({"resumes_at": local_text(end)} if end else {})}
 
 
 def _result(
@@ -99,10 +105,9 @@ def _result(
     if isinstance(outcome, Replaced):
         return {"status": "replaced"}
     if isinstance(outcome, Paused):
-        end = outcome.until
-        return {"status": "paused", **({"resumes_at": _local_text(end)} if end else {})}
+        return paused_result(outcome)
     if isinstance(outcome, Postponed):
-        return {"status": "waiting", "send_at": _local_text(outcome.send_at)}
+        return {"status": "waiting", "send_at": local_text(outcome.send_at)}
     if outcome.status == "queued" and outcome.expires_at is not None:
         return {"status": "queued", "expires_at": outcome.expires_at.isoformat()}
     # OpenDisplay accepted the request. Whether the display shows it may not be known.
@@ -110,11 +115,19 @@ def _result(
     return {"status": "delivered" if is_confirmed else "unconfirmed"}
 
 
-def _combined_error(errors: list[HomeAssistantError]) -> HomeAssistantError:
-    """Return one error that says what is wrong with each display that failed."""
+def error_for_all(
+    errors: list[HomeAssistantError], asked: int, translation_key: str
+) -> HomeAssistantError:
+    """
+    Return one error that says what is wrong with each display that failed.
+
+    If only one was `asked` for, its own error says enough.
+    """
+    if asked == 1:
+        return errors[0]
     return HomeAssistantError(
         translation_domain=DOMAIN,
-        translation_key="displays_failed",
+        translation_key=translation_key,
         translation_placeholders={"reasons": "\n".join(map(str, errors))},
     )
 
@@ -148,7 +161,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
         outcomes |= sent.outcomes
         # Nothing is drawn while every display has to wait.
         change = sent.next_change_at
-        next_change_at = _local_text(change) if change else None
+        next_change_at = local_text(change) if change else None
     errors: list[HomeAssistantError] = []
     results: dict[str, Any] = {}
     for device_id in device_ids:
@@ -159,7 +172,7 @@ async def _async_send(call: ServiceCall) -> ServiceResponse:
             results[device_id] = _result(outcome)
     if errors:
         # Each error names its display.
-        raise errors[0] if len(device_ids) == 1 else _combined_error(errors)
+        raise error_for_all(errors, len(device_ids), "displays_failed")
     return {"results": results, "next_change_at": next_change_at}
 
 

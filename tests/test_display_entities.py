@@ -1377,6 +1377,8 @@ async def test_after_a_restart(
         "switch.hall_pause_studio_updates": "off",
         "sensor.hall_last_update": at(1).isoformat(),
     }
+    for action in ("send_dashboard", "show_message"):
+        assert hass.services.has_service(DOMAIN, action)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

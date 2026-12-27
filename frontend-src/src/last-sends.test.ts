@@ -79,7 +79,7 @@ const FAILURES: Record<SendFailure, string> = {
   home_assistant_stopped: "Home Assistant was stopped",
   not_loaded: "Studio was turned off",
   picture_not_read: "OpenDisplay could not read the picture",
-  render_failed: "Studio could not draw the dashboard",
+  render_failed: "Studio could not draw the picture",
   upload_failed:
     "the picture could not be sent. The log of Home Assistant says why",
   upload_stopped: "OpenDisplay was turned off or loaded again meanwhile",

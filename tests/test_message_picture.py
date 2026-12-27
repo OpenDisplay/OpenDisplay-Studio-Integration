@@ -12,8 +12,9 @@ from odl_renderer import (  # type: ignore[import-untyped]
     TextMetrics,
     measure_text,
 )
+from PIL import ImageChops
 
-from custom_components.opendisplay_studio import message_picture
+from custom_components.opendisplay_studio import message_picture, rendering
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.exact_text import TextFitter
 from custom_components.opendisplay_studio.margins import NO_MARGINS, Margins
@@ -24,13 +25,24 @@ from custom_components.opendisplay_studio.message_picture import (
     message_element,
     message_text,
 )
-from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.rendering import (
+    OdlRenderError,
+    OdlRenderService,
+)
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
+from .test_battery_mark import measure
 from .test_display_margins import hide, turned_display
 from .test_orientation_card import BLACK, WHITE, ink_box, picture
 from .test_rotation import use_services
-from .test_send_dashboard import LANDSCAPE, SMALL, add_display, save
+from .test_send_dashboard import (
+    LANDSCAPE,
+    SMALL,
+    add_display,
+    design,
+    media_picture,
+    save,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -302,7 +314,7 @@ class TestThePicture:
         hidden = Margins(*(100, 30, 10, 60)[steps:], *(100, 30, 10, 60)[:steps])
         canvas = LANDSCAPE if rotation in (0, 180) else (480, 800)
 
-        png = await async_draw_message(hass, hall, SENTENCES, LANDSCAPE)
+        png = (await async_draw_message(hass, hall, SENTENCES)).png
 
         sent = picture(png)
         assert sent.size == LANDSCAPE
@@ -314,12 +326,68 @@ class TestThePicture:
         element = message_element(SENTENCES, box)
         assert seen.tobytes() == (await drawn(hass, element, canvas)).tobytes()
 
+    @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+    @pytest.mark.parametrize("has_margins", [True, False])
+    async def test_a_low_battery_has_the_mark_of_a_dashboard(
+        self,
+        hass: HomeAssistant,
+        studio: OpenDisplayStudioData,
+        rotation: int,
+        *,
+        has_margins: bool,
+    ) -> None:
+        hall = add_display(hass, "Hall")
+        display = turned_display(rotation, deviceId=hall, palette="bwr")
+        empty = await studio.dashboards.async_create({**design(**display), "items": []})
+        if has_margins:
+            await hide(studio, hall, top=100, right=30, bottom=10, left=60)
+
+        async def pictures() -> tuple[Image.Image, Image.Image]:
+            message = await async_draw_message(hass, hall, "Pizza")
+            return picture(message.png), picture(await media_picture(hass, empty["id"]))
+
+        before, blank = await pictures()
+        measure(hass, "Hall", 5)
+        after, marked = await pictures()
+
+        plate = ImageChops.difference(blank, marked).getbbox()
+        assert plate is not None
+        # The white edge of the plate cannot be seen on white.
+        assert after.crop(plate).tobytes() == marked.crop(plate).tobytes()
+        assert ImageChops.difference(before, after).getbbox() == plate
+
+    @pytest.mark.usefixtures("studio")
+    @pytest.mark.parametrize("fails", ["the fitting", "the renderer"])
+    async def test_an_error_says_nothing_of_the_text(
+        self,
+        hass: HomeAssistant,
+        monkeypatch: pytest.MonkeyPatch,
+        fails: str,
+    ) -> None:
+        """Whoever logs it would tell the text, also that of an earlier error."""
+        hall = add_display(hass, "Hall")
+        words = "The key is under the blue pot"
+
+        def fail(*_: object, **__: object) -> None:
+            raise ValueError(words)
+
+        if fails == "the fitting":
+            monkeypatch.setattr(message_picture, "message_element", fail)
+        else:
+            monkeypatch.setattr(rendering, "generate_image", fail)
+
+        with pytest.raises(OdlRenderError) as raised:
+            await async_draw_message(hass, hall, words)
+
+        assert (raised.value.__cause__, raised.value.__context__) == (None, None)
+        assert words not in repr(raised.value)
+
     @pytest.mark.usefixtures("studio")
     async def test_markup_is_plain_text(self, hass: HomeAssistant) -> None:
         hall = add_display(hass, "Hall")
         message = "[red]Stop[/red]"
 
-        sent = picture(await async_draw_message(hass, hall, message, LANDSCAPE))
+        sent = picture((await async_draw_message(hass, hall, message)).png)
 
         box = message_box(LANDSCAPE, NO_MARGINS)
         check_ink(sent, box)
@@ -343,6 +411,6 @@ class TestThePicture:
 
         monkeypatch.setattr(message_picture, "message_element", watched)
 
-        await async_draw_message(hass, hall, "Pizza is ready", LANDSCAPE)
+        await async_draw_message(hass, hall, "Pizza is ready")
 
         assert seen == [(True, False)]

@@ -5544,7 +5544,7 @@ var es = 60, ts = 3600, ns = (e, t) => {
 				home_assistant_stopped: "Home Assistant was stopped",
 				not_loaded: "Studio was turned off",
 				picture_not_read: "OpenDisplay could not read the picture",
-				render_failed: "Studio could not draw the dashboard",
+				render_failed: "Studio could not draw the picture",
 				upload_failed: "the picture could not be sent. The log of Home Assistant says why",
 				upload_stopped: "OpenDisplay was turned off or loaded again meanwhile"
 			}
@@ -9489,7 +9489,7 @@ var es = 60, ts = 3600, ns = (e, t) => {
 				home_assistant_stopped: "Home Assistant wurde beendet",
 				not_loaded: "Studio war ausgeschaltet",
 				picture_not_read: "OpenDisplay konnte das Bild nicht lesen",
-				render_failed: "Studio konnte das Dashboard nicht zeichnen",
+				render_failed: "Studio konnte das Bild nicht zeichnen",
 				upload_failed: "Das Bild konnte nicht gesendet werden. Warum, steht im Protokoll von Home Assistant",
 				upload_stopped: "OpenDisplay wurde währenddessen ausgeschaltet oder neu geladen"
 			}
@@ -11196,7 +11196,7 @@ var es = 60, ts = 3600, ns = (e, t) => {
 				home_assistant_stopped: "Home Assistant został zatrzymany",
 				not_loaded: "Studio było wyłączone",
 				picture_not_read: "OpenDisplay nie mogło odczytać obrazu",
-				render_failed: "Studio nie mogło narysować dashboardu",
+				render_failed: "Studio nie mogło narysować obrazu",
 				upload_failed: "nie udało się wysłać obrazu. Dziennik Home Assistant podaje dlaczego",
 				upload_stopped: "OpenDisplay zostało w tym czasie wyłączone lub wczytane ponownie"
 			}

@@ -546,7 +546,7 @@ export const polish: StringsOverride = {
         home_assistant_stopped: "Home Assistant został zatrzymany",
         not_loaded: "Studio było wyłączone",
         picture_not_read: "OpenDisplay nie mogło odczytać obrazu",
-        render_failed: "Studio nie mogło narysować dashboardu",
+        render_failed: "Studio nie mogło narysować obrazu",
         upload_failed:
           "nie udało się wysłać obrazu. Dziennik Home Assistant podaje dlaczego",
         upload_stopped:

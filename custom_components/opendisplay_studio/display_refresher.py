@@ -246,6 +246,10 @@ class DisplayRefresher:
             return
         self._state.note_sent(begun_at, compiled.next_change_at)
         self._entities.show(compiled.dependencies, begun_at)
+        self._note_shown(outcome)
+
+    def _note_shown(self, outcome: Outcome) -> None:
+        """Note that the display has the picture, or gets it once it wakes up."""
         picture = outcome if isinstance(outcome, Delivery) else None
         if not self._is_resting:
             self._rules.note_shown(self._device_id, picture)
@@ -431,8 +435,7 @@ class DisplayRefresher:
     def _hold_reason(self, now: datetime) -> HoldReason | None:
         """Return what keeps the dashboard away until somebody changes that."""
         try:
-            dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
-            check_display(self._hass, dashboard, self._device_id)
+            self._check()
         except ServiceValidationError as err:
             key = str(err.translation_key)
             reason = cast("HoldReason", HOLD_REASONS.get(key, key))
@@ -441,6 +444,11 @@ class DisplayRefresher:
             return reason
         self._state.display.note_there(now)
         return None
+
+    def _check(self) -> None:
+        """Raise why the display cannot get the dashboard now, if it cannot."""
+        dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
+        check_display(self._hass, dashboard, self._device_id)
 
     def _wait(
         self, reason: RefreshReason | None, send_at: datetime | None = None
@@ -515,7 +523,6 @@ class DisplayRefresher:
                 self._begun_at = None
 
     async def _async_send(self, cause: Cause, change: Change | None) -> None:
-        dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
         request = SendRequest(
             _origin_of(change),
             force=False,
@@ -523,15 +530,20 @@ class DisplayRefresher:
             cause=cause,
             is_press=change is not None and change.is_press,
         )
-        sent = await async_send_dashboard(
-            self._hass, dashboard, [self._device_id], request
-        )
-        outcome = sent.outcomes[self._device_id]
+        outcome = await self._async_outcome(request)
         if isinstance(outcome, HomeAssistantError):
             raise _NotSentError(outcome)
         if not self._is_shown(outcome):
             # Somebody else was faster, or it has to wait now. It stays due.
             self._state.note_change(dt_util.utcnow(), cause)
+
+    async def _async_outcome(self, request: SendRequest) -> Outcome:
+        """Draw and send it, and return how that ended. `note_sent` hears of it too."""
+        dashboard = ready_dashboard(self._studio.dashboards, self._dashboard_id)
+        sent = await async_send_dashboard(
+            self._hass, dashboard, [self._device_id], request
+        )
+        return sent.outcomes[self._device_id]
 
     def _note_failure(self, reason: str, *, is_of_display: bool = True) -> None:
         """
