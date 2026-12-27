@@ -303,7 +303,7 @@ async def test_only_one_photo_is_loaded_for_a_dialog_at_a_time(
 
 @pytest.mark.parametrize(
     ("command", "frame"),
-    [("image_preview", {}), ("embed_image", {"width": 50, "height": 40})],
+    [("image_preview", {}), ("embed_image", {"width": 50, "height": 40, "left": 400})],
 )
 async def test_only_an_administrator_gets_a_photo(
     call: Call, hass_admin_user: User, command: str, frame: dict[str, int]

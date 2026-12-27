@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
 import { imageKind } from "./image-source";
+import { isKeptPicture } from "./kept-picture";
 import { PHOTO_ACCEPT } from "./photo-file";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
@@ -109,7 +110,9 @@ export class OdsImageField extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const kind = imageKind(this.value);
+    const { value } = this;
+    const kind = imageKind(value);
+    const shown = isKeptPicture(value) ? strings.keptPicture.place : value;
     return html`
       <ods-file-drop
         compact
@@ -124,11 +127,11 @@ export class OdsImageField extends LitElement {
           class="box trigger ${this.disabled ? "disabled" : ""}"
           aria-label=${this.field.label}
           aria-haspopup="dialog"
-          title=${this.value}
+          title=${shown}
           @click=${this.openPicker}
         >
           <ha-icon icon=${KIND_ICONS[kind]}></ha-icon>
-          <span class="name">${this.value || strings.imagePicker.empty}</span>
+          <span class="name">${shown || strings.imagePicker.empty}</span>
         </button>
       </ods-file-drop>
       ${this.renderPicker()}

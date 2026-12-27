@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { storedDashboard } from "./helpers";
-import { callCount, openDashboard, openWithDashboards } from "./helpers";
+import {
+  callCount,
+  lastCall,
+  openDashboard,
+  openWithDashboards,
+} from "./helpers";
 import {
   board,
   button,
@@ -441,4 +446,96 @@ test("the look of a photo follows a slider, one undo step for a drag", async ({
   await openOn("grayscale4");
   await expect(slider("Brightness")).toHaveValue("60");
   await expect(strength).toHaveCount(0);
+});
+
+test("a picture is kept in the dashboard, unless its element changes meanwhile", async ({
+  page,
+}) => {
+  await open(page, [image("one", { focus_x: 10 })]);
+  const keep = button(page, "Keep in the dashboard");
+  const loading = button(page, "Loading the picture…");
+  const field = page.locator("ods-image-field .trigger");
+  const inspector = page.locator("ods-inspector");
+  const release = () =>
+    page.evaluate(() => window.__ODS_E2E__.photos.releasePreviews());
+  const askSlowly = async () => {
+    await page.evaluate(() => window.__ODS_E2E__.photos.holdPreviews());
+    await keep.click();
+    await expect(loading).toBeVisible();
+  };
+  await outline(page, "one").click();
+
+  await test.step("the answer is dropped when the dashboard was left", async () => {
+    await askSlowly();
+    await button(page, "Dashboards").click();
+    await release();
+    await openDashboard(page, "Photos");
+    await outline(page, "one").click();
+    await expect(keep).toBeEnabled();
+    await expect(field).toContainText("/local/one.png");
+  });
+
+  await test.step("the answer is dropped when the element has another size", async () => {
+    await askSlowly();
+    const width = inspector.getByRole("spinbutton", { name: "Width" });
+    await width.fill("90");
+    await width.press("Enter");
+    await release();
+    await expect(hints(page)).toContainText("was changed meanwhile");
+    await expect(keep).toBeEnabled();
+    await expect(field).toContainText("/local/one.png");
+    await button(page, "Undo").click();
+  });
+
+  await test.step("one that does not fit changes nothing", async () => {
+    await page.evaluate(() => {
+      window.__ODS_E2E__.photos.embeddedLength = 400_001;
+    });
+    await keep.click();
+    await expect(hints(page)).toContainText("400 KB left for pictures");
+    await expect(field).toContainText("/local/one.png");
+    await page.evaluate(() => {
+      window.__ODS_E2E__.photos.embeddedLength = 48_000;
+    });
+  });
+
+  await test.step("it is kept with its part, in one undo step", async () => {
+    await askSlowly();
+    await release();
+    await expect(inspector).toContainText(
+      "In the dashboard, 48 KB. 352 KB left."
+    );
+    expect(
+      await lastCall(page, "opendisplay_studio/embed_image")
+    ).toMatchObject({ width: 100, height: 80, left: 400_000 });
+    await expect(field).toHaveAttribute("title", "In the dashboard");
+    expect(await storedOf(page, "one")).toMatchObject({ focus_x: 10 });
+    // The button is gone, and the keyboard goes on in Studio.
+    await expect(page.locator("body")).not.toBeFocused();
+    await button(page, "Undo").click();
+    await expect(field).toContainText("/local/one.png");
+    await expect(button(page, "Undo")).toBeDisabled();
+    await button(page, "Redo").click();
+  });
+
+  await test.step("it is copied although the browser has no room for it", async () => {
+    await page.evaluate(() => {
+      window.localStorage.setItem("opendisplay_studio.clipboard", "older");
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    await outline(page, "one").click();
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Control+v");
+    await expect(inspector).toContainText(
+      "In the dashboard, 48 KB. 304 KB left."
+    );
+    // After a reload, an older copy would come back.
+    expect(
+      await page.evaluate(() =>
+        window.localStorage.getItem("opendisplay_studio.clipboard")
+      )
+    ).toBeNull();
+  });
 });

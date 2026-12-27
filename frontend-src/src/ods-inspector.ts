@@ -52,7 +52,8 @@ import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
 import { measuredBox } from "./measured-box";
-import { photoToCut } from "./photo-target";
+import { charactersLeft, isKeptPicture, keptSizeText } from "./kept-picture";
+import { photoToCut, pictureToKeep } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -446,6 +447,8 @@ export class OdsInspector extends LitElement {
   ) => WidgetDefinition | undefined;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property({ attribute: false }) public preview?: PreviewState;
+  /** The picture of an Image is on its way into the dashboard. */
+  @property({ type: Boolean }) public isKeepingPicture = false;
   /** The name of the display that the picture was drawn for, if it is known. */
   @property() public displayName = "";
   @property() public selectedItemId = "";
@@ -1595,9 +1598,48 @@ export class OdsInspector extends LitElement {
     );
     return html`
       <div class="value-fields">
-        ${fields.map((field) => this.renderValueField(item, field))}
+        ${fields.map(
+          (field) => html`
+            ${this.renderValueField(item, field)}
+            ${field.shape === "image" ? this.renderKeepPicture(item) : nothing}
+          `
+        )}
       </div>
     `;
+  }
+
+  private keepPicture(): void {
+    emit(this, "picture-keep");
+  }
+
+  /** Keeps the picture in the dashboard, or says why not, or how much room is left there. */
+  private renderKeepPicture(
+    item: PrimitiveItem
+  ): TemplateResult | typeof nothing {
+    const { dashboard, preview, primitives } = this;
+    const picture = pictureToKeep({ dashboard, preview, primitives }, item.id);
+    if (!picture) return this.renderHelp(this.keptPictureSize(item));
+    const { keep, help, loading } = strings.keptPicture;
+    const isRefused = typeof picture === "string";
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        aria-describedby="keep-picture-help"
+        .disabled=${isRefused}
+        @click=${this.keepPicture}
+      >
+        ${this.isKeepingPicture ? loading : keep}
+      </button>
+      <p id="keep-picture-help" class="field-help">
+        ${isRefused ? picture : help}
+      </p>
+    `;
+  }
+
+  private keptPictureSize({ primitive }: PrimitiveItem): string {
+    if (primitive.type !== "dlimg" || !isKeptPicture(primitive.url)) return "";
+    return keptSizeText(primitive.url, charactersLeft(this.dashboard));
   }
 
   /** The rarely needed fields, closed until asked for or until one has been changed. */

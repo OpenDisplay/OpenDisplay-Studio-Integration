@@ -608,6 +608,17 @@ export const setPhotoPart = (
   if (item.primitive.type === "dlimg") storePart(item.primitive, part);
 };
 
+/** Puts the picture itself into its element. It is the same photo, so its part and look stay. */
+export const keepPicture = (
+  dashboard: Dashboard,
+  itemId: string,
+  picture: string
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (item?.kind !== "primitive" || item.locked) return;
+  if (item.primitive.type === "dlimg") item.primitive.url = picture;
+};
+
 export const updatePrimitiveFields = (
   dashboard: Dashboard,
   itemId: string,

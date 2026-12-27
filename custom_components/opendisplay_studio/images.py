@@ -32,7 +32,7 @@ from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
 from .private_attributes import may_name_a_login
 from .render_warnings import RenderWarning, WarningCode
-from .validation import MAX_EMBEDDED_LENGTH, is_data_address
+from .validation import is_data_address
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -107,6 +107,10 @@ class ImageSourceError(Exception):
     """An image source could not be turned into image data."""
 
 
+class ImageTooLargeError(ImageSourceError):
+    """A picture does not fit into what is left for a dashboard."""
+
+
 @dataclass(frozen=True, slots=True)
 class _Source:
     """A picture that can be decoded, without its pixels."""
@@ -136,14 +140,16 @@ async def async_small_picture(hass: HomeAssistant, url: str) -> SmallPicture:
 
 
 async def async_embedded_picture(
-    hass: HomeAssistant, url: str, frame: tuple[int, int]
+    hass: HomeAssistant, url: str, frame: tuple[int, int], left: int
 ) -> str:
     """
     Return an address that holds the picture itself, for the size it is shown at.
 
-    It is loaded and checked as for drawing. Raises `ImageSourceError`.
+    It has at most `left` characters. The picture is loaded and checked as for drawing.
+    Raises `ImageSourceError`.
     """
-    return await _async_for_panel(hass, url, partial(_embedded_picture, frame=frame))
+    make = partial(_embedded_picture, frame=frame, left=left)
+    return await _async_for_panel(hass, url, make)
 
 
 async def _async_for_panel[Result](
@@ -396,7 +402,7 @@ def _upright_size(source: _Source) -> tuple[int, int]:
     return (height, width) if source.turn % 180 else (width, height)
 
 
-def _embedded_picture(source: _Source, frame: tuple[int, int]) -> str:
+def _embedded_picture(source: _Source, frame: tuple[int, int], left: int) -> str:
     """Return the whole picture, upright and just large enough to cover a frame."""
     size = _covering_size(_upright_size(source), frame)
     if max(size) > MAX_WEBP_SIDE:
@@ -414,9 +420,9 @@ def _embedded_picture(source: _Source, frame: tuple[int, int]) -> str:
         output = BytesIO()
         picture.save(output, format="WEBP", quality=quality)
         address = f"data:image/webp;base64,{b64encode(output.getvalue()).decode()}"
-        if len(address) <= MAX_EMBEDDED_LENGTH:
+        if len(address) <= left:
             return address
-    raise ImageSourceError("the picture is too large to be kept in a dashboard")
+    raise ImageTooLargeError("the picture is too large to be kept in this dashboard")
 
 
 def _covering_size(size: tuple[int, int], frame: tuple[int, int]) -> tuple[int, int]:

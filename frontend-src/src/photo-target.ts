@@ -1,6 +1,8 @@
 import type { PasteTarget } from "./clipboard";
+import { turnedBounds } from "./display-shape";
 import { itemBounds } from "./item-box";
 import { definitionFor } from "./item-fields";
+import { charactersLeft, isKeptPicture, noRoomText } from "./kept-picture";
 import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isCutToFrame } from "./photo-part";
 import { centerOf } from "./rotation";
@@ -49,9 +51,11 @@ export const replaceablePicture = (
   item && !photoRefusal(item) ? imageOf(item)?.url : undefined;
 
 const METHOD_KEY = "resize_method";
-/** What the dialog has to know of a photo to show it as it is drawn. */
-const SHOWN_BY_DIALOG = [PICTURE_KEY, METHOD_KEY, "rotate"];
+/** What has to be known of a photo to tell how it is drawn. */
+const DECIDES_LOOK = [PICTURE_KEY, METHOD_KEY, "rotate"];
 const SIZE_KEYS = ["xsize", "ysize"];
+/** As large as an element can be on the largest display (`websocket_images.py`). */
+const MAX_FRAME_SIDE = 8192;
 
 /** A photo in whose element the user can choose the part that stays. */
 export interface PhotoToCut {
@@ -59,6 +63,15 @@ export interface PhotoToCut {
   /** The size that the element is drawn with, also in an automatic layout. */
   frame: ItemBounds;
 }
+
+/** The label of a field that a template gives, so that only the backend knows the look. */
+const templateField = (
+  item: PrimitiveItem,
+  primitives: PicturedDashboard["primitives"]
+): string | undefined =>
+  definitionFor(item, primitives)?.fields.find(
+    ({ key }) => DECIDES_LOOK.includes(key) && key in (item.expressions ?? {})
+  )?.label;
 
 /** Why no part can be chosen. What a template gives is only known to the backend. */
 const cutRefusal = (
@@ -71,10 +84,8 @@ const cutRefusal = (
   if ("focus_x" in expressions || "focus_y" in expressions) {
     return partFromTemplate;
   }
-  const field = definitionFor(item, primitives)?.fields.find(
-    ({ key }) => SHOWN_BY_DIALOG.includes(key) && key in expressions
-  );
-  return field && fromTemplate(field.label);
+  const field = templateField(item, primitives);
+  return field && fromTemplate(field);
 };
 
 /** Whether the size comes from a template that is not in the last picture. */
@@ -88,6 +99,18 @@ const isSizeUnknown = (
     (key) =>
       key in expressions && !(isMeasured && drawn?.[key] === expressions[key])
   );
+};
+
+/** The size that an image is drawn with, if it is known and has room. */
+const drawnFrame = (
+  scene: PicturedDashboard,
+  item: PrimitiveItem
+): ItemBounds | undefined => {
+  const frame = displayBox(scene.dashboard, item.id, (measured, arranged) =>
+    measuredBox(scene, measured, arranged)
+  );
+  const hasRoom = frame && frame.width >= 1 && frame.height >= 1;
+  return hasRoom && !isSizeUnknown(item, scene) ? frame : undefined;
 };
 
 /**
@@ -105,14 +128,67 @@ export const photoToCut = (
   if (!isCutToFrame(image) && !isMethodDriven) return undefined;
   const refusal = cutRefusal(item, scene);
   if (refusal) return refusal;
-  const frame = displayBox(scene.dashboard, itemId, (measured, arranged) =>
-    measuredBox(scene, measured, arranged)
-  );
-  const hasRoom = frame && frame.width >= 1 && frame.height >= 1;
-  if (!hasRoom || isSizeUnknown(item, scene)) {
-    return strings.photoPart.noFrame;
-  }
-  return { image, frame };
+  const frame = drawnFrame(scene, item);
+  return frame ? { image, frame } : strings.photoPart.noFrame;
+};
+
+/** What the backend has to know of a picture that is to be kept in the dashboard. */
+export interface PictureToKeep {
+  url: string;
+  /** The size that the upright picture has to cover. */
+  width: number;
+  height: number;
+  /** How many characters it can have. */
+  left: number;
+}
+
+/** A side in whole pixels, without the noise of the arithmetic. */
+const frameSide = (length: number): number =>
+  Math.min(MAX_FRAME_SIDE, Math.ceil(length - 1e-6));
+
+/**
+ * The picture of an Image that can be kept in the dashboard, or why it cannot be now. Undefined
+ * for one that is kept already, and for any other element.
+ */
+export const pictureToKeep = (
+  scene: PicturedDashboard,
+  itemId: string
+): PictureToKeep | string | undefined => {
+  const item = findItem(scene.dashboard.items, itemId);
+  const image = imageOf(item);
+  if (item?.kind !== "primitive" || !image) return undefined;
+  const { url, rotate, resize_method: method } = image;
+  const isDriven = PICTURE_KEY in (item.expressions ?? {});
+  if (!isDriven && (!url || isKeptPicture(url))) return undefined;
+  const { locked, fromTemplate, crop } = strings.keptPicture;
+  if (item.locked) return locked;
+  const field = templateField(item, scene.primitives);
+  if (field) return fromTemplate(field);
+  // It does not scale, so a smaller picture would show another part.
+  if (method === "crop") return crop;
+  const left = charactersLeft(scene.dashboard);
+  if (left < 1) return noRoomText(left);
+  const frame = drawnFrame(scene, item);
+  if (!frame) return strings.photoPart.noFrame;
+  const { width, height } = turnedBounds(frame, rotate);
+  return { url, width: frameSide(width), height: frameSide(height), left };
+};
+
+/** Why the picture that came for `asked` cannot be used any more. */
+export const keepRefusal = (
+  scene: PicturedDashboard,
+  itemId: string,
+  asked: PictureToKeep,
+  kept: string
+): string | undefined => {
+  const now = pictureToKeep(scene, itemId);
+  const isSame =
+    typeof now === "object" &&
+    now.url === asked.url &&
+    now.width === asked.width &&
+    now.height === asked.height;
+  if (!isSame) return strings.keptPicture.changed;
+  return kept.length > now.left ? noRoomText(now.left) : undefined;
 };
 
 /** The place in a dashboard where a photo was let go, for the element that it becomes there. */

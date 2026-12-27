@@ -127,6 +127,7 @@ import {
   startingExpression,
   toggleItemState,
   resetPrimitiveFields,
+  keepPicture,
   setPhotoPart,
   setPrimitiveField,
   setSharedField,
@@ -250,6 +251,8 @@ import {
   photoToCut,
   type PhotoToCut,
   PICTURE_KEY,
+  keepRefusal,
+  pictureToKeep,
   replaceablePicture,
   showsPicture,
 } from "./photo-target";
@@ -404,6 +407,7 @@ import type { OdsLibrary } from "./ods-library";
 import "./ods-library";
 import type { OdsPanelSheet } from "./ods-panel-sheet";
 import "./ods-panel-sheet";
+import { keepFailure } from "./kept-picture";
 import "./ods-photo-part";
 import "./ods-photo-progress";
 import type { OdsSelectionBar } from "./ods-selection-bar";
@@ -460,6 +464,8 @@ const isClipboard = (value: unknown): value is ClipboardData =>
 
 const writeClipboard = (data: ClipboardData): void => {
   try {
+    // Without room for the new copy, an older one must not come back after a reload.
+    window.localStorage.removeItem(CLIPBOARD_KEY);
     window.localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(data));
   } catch {
     // The clipboard still works in memory when storage is not available.
@@ -992,6 +998,7 @@ export class OdsApp extends LitElement {
   );
   /** The photo whose visible part is being chosen. It must stay the same until then. */
   @state() private photoInDialog?: PhotoInDialog;
+  @state() private isKeepingPicture = false;
   private readonly photo = new PhotoUpload({
     hass: () => this.hass,
     warn: (text) => {
@@ -4072,6 +4079,36 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** Keeps the picture of the selected Image, unless it was changed until the answer is there. */
+  private async keepPicture(): Promise<void> {
+    const { current, hass, selectedItemId: itemId } = this;
+    const asked = current && pictureToKeep(this.pictured(current), itemId);
+    if (!hass || !asked || typeof asked === "string") return;
+    if (this.isKeepingPicture) return;
+    const moment = this.groupMoment(current);
+    this.refusal = "";
+    this.isKeepingPicture = true;
+    let kept = "";
+    let failure = "";
+    try {
+      kept = await api.embedImage(hass, asked);
+    } catch (error) {
+      failure = keepFailure(error, asked.left);
+    }
+    await this.isFreeToAsk(moment.openingRound, moment.typedBefore);
+    this.isKeepingPicture = false;
+    const now = this.current;
+    // Nobody waits for the picture in a dashboard that was left.
+    if (!now || !this.isBeingEdited(current.id)) return;
+    const refusal = this.isAsBefore(moment, now)
+      ? keepRefusal(this.pictured(now), itemId, asked, kept)
+      : strings.keptPicture.changed;
+    this.refusal = refusal ?? failure;
+    if (this.refusal) return;
+    this.mutate((next) => keepPicture(next, itemId, kept));
+    void this.onPhotoChange();
+  }
+
   private framesOf({ items }: Dashboard): Record<string, ItemBounds> {
     return canvasFrames(items, this.preview?.itemBounds ?? {});
   }
@@ -6154,6 +6191,8 @@ export class OdsApp extends LitElement {
         @primitive-fields-reset=${this.onPrimitiveFieldsReset}
         @photo-pick=${this.onPhotoPick}
         @photo-part-open=${this.openPhotoPart}
+        .isKeepingPicture=${this.isKeepingPicture}
+        @picture-keep=${this.keepPicture}
         @align-in-parent=${this.onAlignInParent}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
