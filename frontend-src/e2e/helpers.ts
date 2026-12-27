@@ -528,6 +528,18 @@ export const changeDisplay = (
     [deviceId, changes] as const
   );
 
+/** What Home Assistant knows about the condition of a display from now on. */
+export const changeHealth = (
+  page: Page,
+  deviceId: string,
+  changes: Record<string, unknown>
+) =>
+  page.evaluate(
+    ([id, values]) =>
+      window.__ODS_E2E__.health.change(id, values as Record<string, never>),
+    [deviceId, changes] as const
+  );
+
 /** The log of the last sends to a display, whoever sent. The newest comes first. */
 export const setLastSends = (
   page: Page,

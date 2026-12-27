@@ -195,6 +195,7 @@ import {
   type EditorView,
   type GalleryFailure,
   type OdsEvent,
+  type SettingsTab,
   type PanelTabId,
 } from "./events";
 import {
@@ -903,6 +904,8 @@ export class OdsApp extends LitElement {
    * without closing them, so a paste that waits is void too.
    */
   private openingRound = 0;
+  /** The tab that the settings open with. */
+  private settingsTab: SettingsTab = "overview";
   @state() private displayDevices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @state() private unavailableDisplays: string[] = [];
@@ -4756,8 +4759,15 @@ export class OdsApp extends LitElement {
     this.pictures.see(event.detail.dashboardIds);
   }
 
-  private openSettings(): void {
+  private openSettings(event: OdsEvent<"settings-open">): void {
+    this.settingsTab = event.detail.tab;
     this.show("settings");
+  }
+
+  private async closeSettings(): Promise<void> {
+    this.showGallery();
+    await this.updateComplete;
+    void this.gallery?.focusWayIn(this.settingsTab);
   }
 
   private onNameChange(event: OdsEvent<"dashboard-name-change">): void {
@@ -5917,13 +5927,14 @@ export class OdsApp extends LitElement {
       ${this.renderGuideNews()} ${this.renderNotice()}
       <ods-settings
         .hass=${this.hass}
+        .tab=${this.settingsTab}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
         .picturesOutdated=${this.drawAgainFor}
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         .packages=${this.packages.state}
-        @settings-close=${this.showGallery}
+        @settings-close=${this.closeSettings}
         @widgets-reload=${this.reloadWidgets}
         @package-add=${this.onPackageAdd}
         @package-remove=${this.onPackageRemove}

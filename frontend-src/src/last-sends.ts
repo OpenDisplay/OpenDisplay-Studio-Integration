@@ -1,6 +1,6 @@
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
-import type { HomeAssistant, LastSend } from "./types";
+import type { HomeAssistant, LastPicture, LastSend } from "./types";
 
 /**
  * Says in plain words why a display was updated, or why not. The backend tells only keys,
@@ -8,6 +8,8 @@ import type { HomeAssistant, LastSend } from "./types";
  */
 
 export interface SendRow {
+  /** The same as `time`, for programs. */
+  at: string;
   time: string;
   dashboard: string;
   /** What became of it, and for an update why. */
@@ -122,7 +124,10 @@ export const goneNote = (sends: LastSend[]): string => {
 };
 
 /** What was sent, with the name that it had then. */
-const dashboardOf = ({ dashboardId, dashboardName }: LastSend): string => {
+export const dashboardOf = ({
+  dashboardId,
+  dashboardName,
+}: LastSend | LastPicture): string => {
   const { deleted, sends } = strings.displays;
   if (dashboardName) return dashboardName;
   return dashboardId ? deleted : sends.card;
@@ -150,8 +155,10 @@ export const sendRow = (
   clock: Clock
 ): SendRow => {
   const why = causeText(send, states, clock);
+  const at = shownTime(send);
   return {
-    time: momentText(shownTime(send), clock),
+    at,
+    time: momentText(at, clock),
     dashboard: dashboardOf(send),
     sentence: sentenceOf(send, why),
     note: historyOf(send, clock, why),

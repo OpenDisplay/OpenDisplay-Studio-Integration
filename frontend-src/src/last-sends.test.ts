@@ -245,6 +245,7 @@ describe("words that this page does not know", () => {
       "Studio does not know what became of it"
     );
     expect(row({ result: "failed", reason: unknown, cause: unknown })).toEqual({
+      at: "2026-12-24T18:01:00Z",
       time: "18:01",
       dashboard: "Weather",
       sentence: "Failed: Studio does not know why",

@@ -1,6 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { emit } from "./events";
+import { emit, type SettingsTab } from "./events";
 import { loadFonts } from "./font-catalog";
 import type { GuideNews } from "./guide-session";
 import { NO_PACKAGE_WORK, type PackageState } from "./package-work";
@@ -16,8 +16,6 @@ import "./ods-settings-displays";
 import "./ods-settings-fonts";
 import "./ods-settings-overview";
 import "./ods-settings-widgets";
-
-export type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 
 /** What each tab is for and what can be done there. */
 const about = (): Record<
@@ -193,6 +191,8 @@ export class OdsSettings extends LitElement {
   @query("ods-settings-displays")
   private displays?: HTMLElementTagNameMap["ods-settings-displays"];
 
+  @query("nav [aria-selected=true]") private openTab?: HTMLElement;
+
   @state() private fontCount = 0;
 
   connectedCallback(): void {
@@ -202,6 +202,11 @@ export class OdsSettings extends LitElement {
 
   protected willUpdate(): void {
     if (!this.hasUpdated) this.firstDeviceId = this.deviceId;
+  }
+
+  /** The button that led here is gone. */
+  protected firstUpdated(): void {
+    this.openTab?.focus({ preventScroll: true });
   }
 
   private async countFonts(): Promise<void> {

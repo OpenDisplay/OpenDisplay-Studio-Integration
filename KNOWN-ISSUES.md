@@ -555,6 +555,20 @@ which one is meant.
 Accepted: The order is right, and it is one hour a year. No step removes it yet.
 Since: 15.8c
 
+## A display on Wi-Fi can need attention as "Not reachable by Bluetooth" although it gets its pictures
+Home Assistant tells whether a display can be reached by Bluetooth only. A display that uses Wi-Fi and is too
+far away for Bluetooth then needs attention in the list of displays, all the time.
+Accepted: Home Assistant has no other reading, and most of these displays are heard by Bluetooth too. A Bluetooth
+proxy near the display helps. No step removes it yet.
+Since: 15.13d
+
+## Studio keeps asking for the displays when Home Assistant always refuses
+An older backend does not know the command, and someone who is no administrator may not use it. Studio asks again
+every ten seconds while the list of dashboards or the tab "Displays" is open.
+Accepted: Home Assistant refuses in the same way while it starts, and a refused question costs little. No step
+removes it yet.
+Since: 15.13d
+
 ## A copied rule can still react to the first display
 When a schedule is copied to another display, a button in a trigger is replaced by the same button of
 that display. It is not if the display has no such button, if a template names it, or if the trigger is

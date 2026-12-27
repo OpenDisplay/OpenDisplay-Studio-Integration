@@ -224,7 +224,6 @@ test.describe("what waits", () => {
     await test.step("is said with its time and in plain words", async () => {
       await changeDisplay(page, "hallway", {
         schedule: KEPT,
-        lastDeliveredAt: "2026-12-24T18:10:00+00:00",
         pending: {
           reason: "minimum_interval",
           dashboardId: "day",
@@ -232,7 +231,6 @@ test.describe("what waits", () => {
         },
       });
 
-      await expect(details(page).locator(".last dd")).toHaveText("18:10");
       await expect(next(page)).toHaveText(
         "About 18:25. The display was updated a short time ago. Shortest interval: 15 minutes."
       );

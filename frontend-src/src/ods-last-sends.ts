@@ -6,7 +6,8 @@ import { goneNote, newestFirst, sendRow, type SendRow } from "./last-sends";
 import { clockOf, type Clock } from "./moment-text";
 import { ShowAll } from "./show-all";
 import { strings } from "./strings";
-import { baseStyles, settingsStyles } from "./studio-styles";
+import { renderSendRow } from "./page-parts";
+import { baseStyles, sendStyles, settingsStyles } from "./studio-styles";
 import type {
   Dashboard,
   HomeAssistant,
@@ -24,6 +25,7 @@ const FIRST = 5;
 export class OdsLastSends extends LitElement {
   static styles = [
     baseStyles,
+    sendStyles,
     settingsStyles,
     css`
       :host {
@@ -38,13 +40,9 @@ export class OdsLastSends extends LitElement {
       p {
         margin: 0;
       }
-      h3,
-      time,
-      .note {
+      h3 {
         color: var(--studio-muted);
         font-size: 11px;
-      }
-      h3 {
         font-weight: 400;
       }
       ul {
@@ -63,19 +61,6 @@ export class OdsLastSends extends LitElement {
       li + li {
         padding-top: 8px;
         border-top: 1px solid var(--studio-border);
-      }
-      .what {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .dashboard {
-        min-width: 0;
-        font-weight: 600;
-      }
-      time {
-        flex: none;
       }
       li:focus-visible,
       h3:focus-visible {
@@ -174,19 +159,7 @@ export class OdsLastSends extends LitElement {
         tabindex="-1"
         @focusout=${this.onRowBlur}
       >
-        <p class="what">
-          <span class="dashboard">${row.dashboard}</span>
-          <time datetime=${send.endedAt ?? send.at}>${row.time}</time>
-        </p>
-        <p>${row.sentence}</p>
-        ${
-          row.note
-            ? html`
-                <p class="note">${row.note}</p>
-              `
-            : nothing
-        }
-        ${this.renderPictureButton(send, row)}
+        ${renderSendRow(row)} ${this.renderPictureButton(send, row)}
       </li>
     `;
   }
