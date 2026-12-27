@@ -50,6 +50,12 @@ class NativeColors(NamedTuple):
         """Return whether a photo looks different from everything else."""
         return self.method != _WITHOUT_DOTS
 
+    def needs_photo_mask(self, dots: dict[Rgb, Dots]) -> bool:
+        """Even with "none", a photo keeps its pixels beside a matching shade."""
+        return self.makes_dots or any(
+            _tile(color, fill) for color, fill in dots.items()
+        )
+
 
 class Dots(NamedTuple):
     """The color that dots imitate, and the palette that they are of."""
@@ -116,8 +122,7 @@ def in_native_colors(  # noqa: PLR0913
             where = ImageChops.subtract(where, own)
         if where.getbbox() is None:
             continue
-        # A gray that stands for another color is no shade that somebody chose.
-        tile = _tile(imitated) if imitated.color == color else None
+        tile = _tile(color, imitated)
         sheet = (
             _repeated(tile, picture.size)
             if tile
@@ -127,7 +132,7 @@ def in_native_colors(  # noqa: PLR0913
     return native
 
 
-def _tile(dots: Dots) -> tuple[Rgb, ...] | None:
+def _tile(color: Rgb, dots: Dots) -> tuple[Rgb, ...] | None:
     """
     Return the 2 x 2 pixels, row by row, of a shade between two colors of the display.
 
@@ -135,6 +140,9 @@ def _tile(dots: Dots) -> tuple[Rgb, ...] | None:
     or down. For any other it is None. The first two that fit count, so dark yellow is
     of black and yellow and not of red and green.
     """
+    # A gray that stands for another color is no shade that somebody chose.
+    if dots.color != color:
+        return None
     for one, other in combinations(palette_inks(dots.palette).values(), 2):
         for tile in (
             (one, other, other, other),

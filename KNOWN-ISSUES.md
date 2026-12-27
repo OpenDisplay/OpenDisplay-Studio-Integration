@@ -1742,7 +1742,9 @@ is not dithered. With "Use only native colors" off, or **Dithering** on for the 
 of the method like everything around it. Without a fitting `epaper-dithering`, OpenDisplay makes the
 dots in its own way.
 
-Accepted: the shade is as light as before, only its dots are less even.
+A fill over a photo of exactly the same color can keep the photo's dots instead of its own.
+
+Accepted: the dots can be less even, and with "None" the shade can become lighter or darker.
 Since: 17.5-1
 
 ## A color close to a shade can look different beside it

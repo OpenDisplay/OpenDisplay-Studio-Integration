@@ -28,15 +28,23 @@ async def test_the_dots_of_a_fill_stay_beside_a_photo(
     assert beside.crop(left).tobytes() == alone.crop(left).tobytes()
 
 
-async def test_a_photo_keeps_its_dots_beside_a_fill_of_its_color() -> None:
-    colors = NativeColors("bwr", "burkes")
-    orange = photo(50, 10, (255, 128, 0))
+@pytest.mark.parametrize(
+    ("colors", "color", "expected"),
+    [
+        (NativeColors("bwr", "burkes"), (255, 128, 0), RED),
+        (NativeColors("bw", "none"), (128, 128, 128), WHITE),
+    ],
+)
+async def test_a_photo_keeps_its_dots_beside_a_fill_of_its_color(
+    colors: NativeColors, color: tuple[int, int, int], expected: tuple[int, int, int]
+) -> None:
+    picture = photo(50, 10, color)
     area = (50, 10, 110, 60)
     alone, beside = [
-        opened(await render([*fills, orange], colors)).crop(area)
-        for fills in ([], [chart(0, 0, "#ff8000")])
+        opened(await render([*fills, picture], colors)).crop(area)
+        for fills in ([], [chart(0, 0, "#" + bytes(color).hex())])
     ]
-    assert RED in colors_in(alone)
+    assert expected in colors_in(alone)
     assert beside.tobytes() == alone.tobytes()
 
 
@@ -82,13 +90,12 @@ SHADES = [
 ]
 
 
-@pytest.mark.parametrize("method", ["burkes", "none"])
 @pytest.mark.parametrize(("palette", "shade", "inks"), SHADES)
 async def test_a_shade_is_the_same_even_pattern_everywhere(
-    method: str, palette: str, shade: str, inks: dict[tuple[int, int, int], int]
+    palette: str, shade: str, inks: dict[tuple[int, int, int], int]
 ) -> None:
-    colors = NativeColors(palette, method)
-    areas = [chart(0, 0, shade), chart(33, 11, shade)]
+    colors = NativeColors(palette, "burkes")
+    areas = [chart(0, 0, shade), chart(30, 11, shade)]
     alone, moved, both = [
         opened(await render(drawn, colors)) for drawn in (areas[:1], areas[1:], areas)
     ]
@@ -98,6 +105,10 @@ async def test_a_shade_is_the_same_even_pattern_everywhere(
         square = alone.crop((left, top, left + 2, top + 2)).convert("RGB")
         assert {color: count for count, color in square.getcolors() or []} == inks
     # The pattern is that of the display, so two areas fit each other.
+    plain = opened(await render(areas, NativeColors(palette, "none")))
+    across = (2, 12, 58, 28)
+    assert both.crop(across).tobytes() == plain.crop(across).tobytes()
+    assert both.crop((28, 12, 32, 28)).tobytes() == alone.crop((4, 12, 8, 28)).tobytes()
     where = (35, 13, 45, 23)
     assert moved.crop(where).tobytes() == alone.crop((5, 5, 15, 15)).tobytes()
     assert both.crop(where).tobytes() == moved.crop(where).tobytes()
