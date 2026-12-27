@@ -1,3 +1,4 @@
+import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
@@ -534,6 +535,8 @@ export const strings = {
         invalid_rule: "Studio cannot store this rule. Nothing changed.",
         invalid_trigger:
           "Home Assistant does not accept what starts this rule. Nothing changed.",
+        rule_changed:
+          "This rule was changed meanwhile, so nothing was saved. Edit it again.",
         rule_unknown: "This rule was already deleted.",
         too_many_rules:
           "A display can have at most 20 rules. Delete one of them first.",
@@ -547,11 +550,44 @@ export const strings = {
         usual: "The usual dashboard",
         name: "Name",
         nameMissing: "Enter a name for the rule.",
-        stays: "When this rule starts and ends stays as it is.",
+        howLong: "How long",
+        ends: {
+          stays: "Until something else changes it",
+          for: "For some minutes",
+          until: "Until a time",
+        } satisfies Record<EndKind, string>,
+        minutes: "Minutes",
+        minutesWrong: (first: number, last: number): string =>
+          `Enter whole minutes, from ${first} to ${last} (7 days).`,
+        time: "Time",
+        timeMissing: "Enter a time.",
+        countsFromStart:
+          "The minutes count from when the rule starts, even if the picture reaches the display later.",
+        runsNow:
+          "This rule runs now. When you save, it goes on with the new end, counted from when it started. If that is over already, the rule ends at once.",
+        startsNow:
+          "If its start time has passed and the new end is still to come, the rule starts as soon as you save, unless it runs already.",
+        mayRun:
+          "If this rule runs behind the one that is shown, its new end also counts from when it started.",
+        atOnce: "Show at once",
+        atOnceHelp:
+          "The rule then does not wait for the shortest interval between two updates. A button of the display never waits for that either. Only a pause holds both back.",
+        hasEndNow: "This rule has an end now, so it is shown at once anyway.",
+        onBattery:
+          "A rule that starts often and shows its dashboard at once empties the battery sooner.",
+        maybeOnBattery:
+          "Home Assistant does not know how this display gets its power. A rule that starts often and shows its dashboard at once empties a battery sooner.",
+        stays: "What starts this rule stays as it is.",
         changed:
           "This rule was changed meanwhile. If you save, what you chose here counts.",
+        changedMeanwhile:
+          "This rule was changed meanwhile, so nothing was saved yet. What you chose here is still there. Look at the rule and save again: then it counts.",
+        storedNow: (value: string): string => `Stored now: ${value}`,
+        endLost:
+          "This rule was changed meanwhile, and now it cannot have an end. The end you chose is not saved.",
         deleted:
-          "This rule was deleted meanwhile, so what you changed here cannot be saved.",
+          "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule.",
+        saveAsNew: "Save as a new rule",
         noAnswer:
           "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
       },

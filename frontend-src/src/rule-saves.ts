@@ -23,12 +23,12 @@ const END = "";
 
 const subjectOf = (change: RuleChange): string => {
   if (change.type === "end") return END;
-  return change.type === "delete" ? change.id : change.rule.id;
+  return change.type === "store" ? change.rule.id : change.id;
 };
 
 const nameIn = (change: RuleChange): string => {
   if (change.type === "end") return "";
-  return change.type === "delete" ? change.name : ruleName(change.rule);
+  return change.type === "store" ? ruleName(change.rule) : change.name;
 };
 
 const named = (name: string, failure: string): string =>
@@ -44,6 +44,18 @@ const toldOf = (display: ScheduledDisplay, subject: string): string => {
 
 const isGone = (display: ScheduledDisplay, subject: string): boolean =>
   subject !== END && !display.rules.some(({ id }) => id === subject);
+
+/**
+ * Whether the news only tell why a change was refused, so that it stays said: the rule was
+ * deleted already, or somebody else changed it.
+ */
+const isExplained = (
+  display: ScheduledDisplay,
+  subject: string,
+  code: string | undefined
+): boolean =>
+  code === "rule_changed" ||
+  (code === "rule_unknown" && isGone(display, subject));
 
 /**
  * The changes of rules that are on their way to the backend. Each rule has its own saves, so
@@ -81,8 +93,8 @@ export class RuleSaves {
   public applyTo(display: ScheduledDisplay): ScheduledDisplay {
     const rules = display.rules.map((rule) => {
       const change = this.saves.get(rule.id)?.valueOnItsWay(display.deviceId);
-      if (change?.type !== "store" || !isUsable(rule)) return rule;
-      return { ...rule, enabled: change.rule.enabled };
+      if (change?.type !== "turn" || !isUsable(rule)) return rule;
+      return { ...rule, enabled: change.enabled };
     });
     return { ...display, rules };
   }
@@ -90,14 +102,11 @@ export class RuleSaves {
   /** The backend just told how the displays are, so some failures are over. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     this.lastDisplays = displays;
-    // That a rule was already deleted stays true once it is gone, and says why it is.
-    const wasDeleted = strings.displays.rules.failures.rule_unknown;
     for (const [subject, saves] of this.saves) {
-      const others = displays.filter(
-        (display) =>
-          saves.of(display.deviceId).failure !== wasDeleted ||
-          !isGone(display, subject)
-      );
+      const others = displays.filter((display) => {
+        const { code } = saves.of(display.deviceId);
+        return !isExplained(display, subject, code);
+      });
       saves.noteDisplays(others);
     }
   }

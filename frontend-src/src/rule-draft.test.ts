@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import { choicesHelp } from "./display-schedules";
 import {
   editedRule,
+  hasEndAnyway,
   isEdited,
+  isEndLost,
+  replacedKeys,
   replacesChange,
   rebased,
   ruleChoices,
   shownBy,
+  typedEnd,
   withEdit,
+  withEnd,
 } from "./rule-draft";
 import { dashboardWith } from "./test-support";
 import type {
@@ -89,7 +94,7 @@ describe("a rule with what the user changed", () => {
   it("says when it takes back a change of somebody else", () => {
     const draft = withEdit(named("Laund"), RULE, "name", "Laundry");
     expect(replacesChange(RULE, draft)).toBe(false);
-    expect(replacesChange({ ...RULE, name: "Washer" }, draft)).toBe(true);
+    expect(replacedKeys({ ...RULE, name: "Washer" }, draft)).toEqual(["name"]);
     // The other one had the same idea.
     expect(replacesChange({ ...RULE, name: "Laundry" }, draft)).toBe(false);
   });
@@ -118,6 +123,57 @@ describe("a rule with what the user changed", () => {
       expect(editedRule(newer, draft)).toEqual({ ...newer, name: "Laundry" });
     }
   );
+
+  it("has another end, and shows it at once only without one", () => {
+    const stays = { kind: "stays", minutes: "10", time: "18:00" } as const;
+    const lasting = withEnd({}, RULE, { ...stays, kind: "until" });
+    const both = withEdit(lasting, RULE, "urgent", true);
+    expect(editedRule(RULE, both)).toEqual({
+      ...RULE,
+      forMinutes: null,
+      until: "18:00",
+    });
+    const staying = withEnd(both, RULE, stays);
+    expect(editedRule(RULE, staying)).toEqual({
+      ...RULE,
+      forMinutes: null,
+      urgent: true,
+    });
+    expect(replacesChange({ ...RULE, forMinutes: 5 }, staying)).toBe(true);
+    // A rule that moves a list has no end.
+    const move = { ...RULE, show: { move: "next" }, forMinutes: null } as const;
+    expect(editedRule(move, lasting)).toEqual(move);
+    expect(isEdited(move, lasting)).toBe(true);
+    expect(isEndLost(move, lasting)).toBe(true);
+    expect(isEndLost(RULE, lasting)).toBe(false);
+  });
+
+  it("is changed while its end is not complete, and not once it is as before", () => {
+    const end = { kind: "for", minutes: "", time: "18:00" } as const;
+    const draft = withEnd({}, RULE, end);
+    expect(isEdited(RULE, draft)).toBe(true);
+    // What was typed for another end does not count, but is there again later.
+    const again = { ...end, minutes: "10", time: "07:00" };
+    const unchanged = withEnd(draft, RULE, again);
+    expect(isEdited(RULE, unchanged)).toBe(false);
+    expect(typedEnd(RULE, unchanged)).toEqual(again);
+    const other = { ...RULE, forMinutes: 30 };
+    expect(typedEnd(other, unchanged)).toEqual({ ...again, minutes: "30" });
+    expect(replacesChange(other, unchanged)).toBe(false);
+  });
+
+  it("keeps “at once” when somebody else gives the rule an end", () => {
+    const stays = { ...RULE, forMinutes: null };
+    const draft = withEdit({}, stays, "urgent", true);
+    expect(hasEndAnyway(stays, draft)).toBe(false);
+    expect(hasEndAnyway(RULE, draft)).toBe(true);
+    expect(editedRule(RULE, draft)).toEqual({ ...RULE, urgent: true });
+    // Whoever chose an end does not see that setting.
+    const end = { kind: "for", minutes: "10", time: "18:00" } as const;
+    const lasting = withEnd(draft, stays, end);
+    expect(hasEndAnyway(stays, lasting)).toBe(false);
+    expect(isEdited(RULE, lasting)).toBe(false);
+  });
 
   it("goes on from the first value while the user types on", () => {
     const other = { ...RULE, name: "Washer" };

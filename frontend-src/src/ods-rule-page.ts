@@ -10,36 +10,51 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   hasOtherTimes,
+  isRunning,
   isSameRule,
   isUsable,
   ruleSentence,
+  storableRule,
 } from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import { focusWhenDrawn, inputValue, nameFrom } from "./dom";
-import { emit } from "./events";
+import { emit, type OdsEvent } from "./events";
 import { choicesHelp } from "./display-schedules";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import {
+  canStore,
   editedRule,
+  hasEnd,
+  hasEndAnyway,
   isAboutDashboard,
+  isComplete,
   isEdited,
+  isEndLost,
   rebased,
+  replacedKeys,
   replacesChange,
   ruleChoices,
   shownBy,
+  typedEnd,
   withEdit,
+  withEnd,
   type RuleDraft,
+  type RuleInput,
 } from "./rule-draft";
+import { endHelp, storedEnd } from "./rule-end";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
 import type {
   Dashboard,
   DisplayRule,
   HomeAssistant,
+  PrimitiveField,
   ScheduledDisplay,
   StoredRule,
 } from "./types";
+import "./ods-rule-end";
 import "./ods-settings-page";
+import "./ods-value-field";
 
 /** Stands for the usual dashboard, which has no ID. A dashboard always has one. */
 const USUAL = "";
@@ -148,13 +163,23 @@ export class OdsRulePage extends LitElement {
   }
 
   private get canSave(): boolean {
-    const isComplete = this.edited.name !== "";
-    return isComplete && !this.isDeleted && isEdited(this.told, this.draft);
+    const { told, draft, isDeleted } = this;
+    return isDeleted ? isComplete(told, draft) : canStore(told, draft);
   }
 
   private onDashboard(event: Event): void {
     const value = inputValue(event);
     this.change("show", { dashboardId: value === USUAL ? null : value });
+  }
+
+  private onEnd(event: OdsEvent<"rule-end-change">): void {
+    const { draft, told, sent } = this;
+    this.draft = withEnd(draft, told, event.detail.end, sent !== undefined);
+  }
+
+  private onUrgent(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    this.change("urgent", Boolean(event.detail.value));
   }
 
   private onName(event: Event): void {
@@ -171,22 +196,32 @@ export class OdsRulePage extends LitElement {
     this.onName(event);
   }
 
-  private change<Key extends keyof RuleDraft>(
+  private change<Key extends keyof RuleInput>(
     key: Key,
-    value: DisplayRule[Key]
+    value: RuleInput[Key]
   ): void {
     const { draft, told, sent } = this;
     this.draft = withEdit(draft, told, key, value, sent !== undefined);
   }
 
-  private onNameKey(event: KeyboardEvent): void {
-    if (event.key === "Enter" && !event.isComposing) this.store();
+  /** Enter saves from any field where something is typed. */
+  private onKey(event: KeyboardEvent): void {
+    const [target] = event.composedPath();
+    const isTyped = target instanceof HTMLInputElement;
+    if (!isTyped || event.key !== "Enter" || event.isComposing) return;
+    // The page can be gone before the key is up, and "Edit" has the focus then.
+    event.preventDefault();
+    this.store();
   }
 
   private store(): void {
     if (!this.canSave || this.isSaving) return;
     this.sent = this.edited;
-    emit(this, "rule-change", { change: { type: "store", rule: this.sent } });
+    // A deleted one keeps its ID, so that sending it twice never makes two.
+    const basedOn = this.isDeleted ? null : storableRule(this.told);
+    emit(this, "rule-change", {
+      change: { type: "store", rule: this.sent, basedOn },
+    });
   }
 
   /** Why the dashboard that is chosen now was refused. */
@@ -199,8 +234,11 @@ export class OdsRulePage extends LitElement {
   private get otherFailure(): string {
     const { sent, save } = this;
     if (!sent || !save.failure || isAboutDashboard(save.code)) return "";
-    const isUnanswered = save.code === undefined;
-    return isUnanswered ? strings.displays.rules.page.noAnswer : save.failure;
+    const { noAnswer, changedMeanwhile } = strings.displays.rules.page;
+    if (save.code === undefined) return noAnswer;
+    // Then the page says it at the top, with what to do.
+    if (save.code === "rule_unknown" && this.isDeleted) return "";
+    return save.code === "rule_changed" ? changedMeanwhile : save.failure;
   }
 
   private renderAlert(
@@ -219,6 +257,20 @@ export class OdsRulePage extends LitElement {
     return html`
       <p class="field-help">${text}</p>
     `;
+  }
+
+  /** What is stored of a field that somebody else changed too. */
+  private renderStored(
+    key: keyof RuleInput,
+    text: string
+  ): TemplateResult | typeof nothing {
+    const isReplaced = replacedKeys(this.told, this.draft).includes(key);
+    const { storedNow } = strings.displays.rules.page;
+    return this.renderHelp(isReplaced ? storedNow(text) : "");
+  }
+
+  private storedSentence(clock: Clock): string {
+    return ruleSentence(this.told, this.display, this.dashboards, clock);
   }
 
   private renderSelect(chosen: string | null): TemplateResult {
@@ -254,36 +306,96 @@ export class OdsRulePage extends LitElement {
     return this.renderHelp(isOther ? strings.displays.rules.serverTimes : "");
   }
 
-  /** What the rule does with the display. A step in a list stays as it is. */
-  private renderShow(): TemplateResult {
-    const { display, dashboards, edited, told } = this;
+  /** What the rule shows. A step in a list stays as it is, and the sentence says it. */
+  private renderShow(clock: Clock): TemplateResult | typeof nothing {
+    const { display, dashboards, edited } = this;
     const chosen = shownBy(edited);
-    const isStoredShow = chosen === shownBy(told);
-    const problem = isStoredShow ? told.problem : undefined;
-    const clock = serverClockOf(this.hass);
-    const sentence = ruleSentence(
-      { ...edited, problem },
-      display,
-      dashboards,
-      clock
-    );
-    if (chosen === undefined) {
-      return html`
-        <p class="sentence">${sentence}</p>
-      `;
-    }
+    if (chosen === undefined) return nothing;
     return html`
       <div class="field">
         <label class="field-label" for="show">
           ${strings.displays.rules.page.shows}
         </label>
         ${this.renderSelect(chosen)}
+        ${this.renderStored("show", this.storedSentence(clock))}
         ${this.renderAlert("error", this.dashboardFailure, "show-refused")}
         ${this.renderHelp(choicesHelp(display, dashboards))}
-        <p class="sentence">${sentence}</p>
+      </div>
+    `;
+  }
+
+  private renderEnd(clock: Clock): TemplateResult | typeof nothing {
+    const { told, draft, display } = this;
+    const end = typedEnd(told, draft);
+    if (!end) return nothing;
+    const runs = isRunning(display, told.id, clock) ? "this" : "other";
+    const help = endHelp(end, told, {
+      runs: display.running ? runs : undefined,
+      isEdited: draft.end !== undefined,
+    });
+    return html`
+      <ods-rule-end
+        .end=${end}
+        .help=${help}
+        .disabled=${this.isSaving}
+        @rule-end-change=${this.onEnd}
+        @keydown=${this.onKey}
+      ></ods-rule-end>
+      ${this.renderStored("end", this.storedSentence(clock))}
+    `;
+  }
+
+  /** The rule in words, once everything in them is known. */
+  private renderSentence(clock: Clock): TemplateResult | typeof nothing {
+    const { display, dashboards, edited, told, draft } = this;
+    const end = typedEnd(told, draft);
+    if (end && !storedEnd(end)) return nothing;
+    const isStoredShow = shownBy(edited) === shownBy(told);
+    const problem = isStoredShow ? told.problem : undefined;
+    const rule = { ...edited, problem };
+    return html`
+      <div class="field">
+        <p class="sentence">
+          ${ruleSentence(rule, display, dashboards, clock)}
+        </p>
         ${this.renderTimesHelp(clock)}
       </div>
     `;
+  }
+
+  /** One with an end is always shown at once. */
+  private renderUrgent(): TemplateResult | typeof nothing {
+    const { told, draft, edited } = this;
+    const end = typedEnd(told, draft);
+    const isSuperfluous = hasEndAnyway(told, draft);
+    const isHidden = end ? end.kind !== "stays" : hasEnd(edited);
+    if (isHidden && !isSuperfluous) return nothing;
+    const { atOnce, atOnceHelp, hasEndNow } = strings.displays.rules.page;
+    const field: PrimitiveField = {
+      key: "urgent",
+      label: atOnce,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <div class="field">
+        <ods-value-field
+          .field=${field}
+          .value=${edited.urgent}
+          .disabled=${this.isSaving}
+          @primitive-field-change=${this.onUrgent}
+        ></ods-value-field>
+        ${this.renderHelp(isSuperfluous ? hasEndNow : atOnceHelp)}
+        ${this.renderAlert("warning", edited.urgent ? this.batteryWarning : "")}
+      </div>
+    `;
+  }
+
+  private get batteryWarning(): string {
+    const { onBattery, maybeOnBattery } = strings.displays.rules.page;
+    const { power } = this.display;
+    if (power === "external") return "";
+    return power === "battery" ? onBattery : maybeOnBattery;
   }
 
   private renderName(): TemplateResult {
@@ -304,9 +416,10 @@ export class OdsRulePage extends LitElement {
             @input=${this.onName}
             @compositionstart=${this.onCompositionStart}
             @compositionend=${this.onCompositionEnd}
-            @keydown=${this.onNameKey}
+            @keydown=${this.onKey}
           />
         </div>
+        ${this.renderStored("name", this.told.name)}
         ${this.renderAlert(
           "error",
           isMissing ? page.nameMissing : "",
@@ -318,23 +431,31 @@ export class OdsRulePage extends LitElement {
 
   /** What happened to the rule somewhere else while it is edited here. */
   private renderNews(): TemplateResult | typeof nothing {
-    const { changed, deleted } = strings.displays.rules.page;
+    const { told, draft } = this;
+    const { changed, deleted, endLost } = strings.displays.rules.page;
     if (this.isDeleted) return this.renderAlert("warning", deleted);
-    const isReplacing = replacesChange(this.told, this.draft);
+    if (isEndLost(told, draft)) return this.renderAlert("warning", endLost);
+    const isRefused = this.save.code === "rule_changed";
+    const isReplacing =
+      !isRefused && (replacesChange(told, draft) || hasEndAnyway(told, draft));
     return this.renderAlert("warning", isReplacing ? changed : "");
   }
 
   protected render(): TemplateResult {
     const { page } = strings.displays.rules;
+    const clock = serverClockOf(this.hass);
     return html`
       <ods-settings-page
         .back=${page.back(this.display.name)}
         .heading=${page.title}
+        .saveLabel=${this.isDeleted ? page.saveAsNew : strings.common.save}
         .canSave=${this.canSave}
         .isSaving=${this.isSaving}
         @page-save=${this.store}
       >
-        ${this.renderNews()} ${this.renderShow()} ${this.renderName()}
+        ${this.renderNews()} ${this.renderShow(clock)} ${this.renderEnd(clock)}
+        ${this.renderUrgent()} ${this.renderSentence(clock)}
+        ${this.renderName()}
         <p class="field-help">${page.stays}</p>
         ${this.renderAlert("error", this.otherFailure)}
       </ods-settings-page>

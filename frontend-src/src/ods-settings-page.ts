@@ -59,6 +59,9 @@ export class OdsSettingsPage extends LitElement {
   /** Where the way back goes. */
   @property() public back = "";
   @property() public heading = "";
+  /** What the button says if it does something else than to save. */
+  @property({ attribute: false }) public saveLabel: string =
+    strings.common.save;
   @property({ type: Boolean }) public canSave = false;
   @property({ type: Boolean }) public isSaving = false;
 
@@ -80,7 +83,6 @@ export class OdsSettingsPage extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const { save, saving } = strings.common;
     return html`
       <button type="button" class="text-button back" @click=${this.leave}>
         <ha-icon icon="mdi:chevron-left"></ha-icon>
@@ -96,7 +98,7 @@ export class OdsSettingsPage extends LitElement {
             .disabled=${!this.canSave}
             @click=${this.save}
           >
-            ${this.isSaving ? saving : save}
+            ${this.isSaving ? strings.common.saving : this.saveLabel}
           </ha-button>
         </div>
       </section>
