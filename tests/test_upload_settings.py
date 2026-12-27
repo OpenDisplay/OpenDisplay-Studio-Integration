@@ -169,7 +169,13 @@ class TestFiles:
     @pytest.mark.parametrize("as_yaml", [False, True])
     @pytest.mark.parametrize("mode", ["advanced", "basic"])
     @pytest.mark.parametrize(
-        "settings", [BOTH, {"ditherMode": "none"}, {"refreshMode": "partial"}]
+        "settings",
+        [
+            BOTH,
+            {"ditherMode": "none"},
+            {"refreshMode": "partial"},
+            {"nativeColors": False},
+        ],
     )
     def test_a_new_dashboard_gets_those_of_the_file(
         self, settings: dict[str, str], mode: str, *, as_yaml: bool
@@ -224,6 +230,7 @@ class TestFiles:
             ({"refresh_mode": "fast"}, "display.refresh_mode is not a setting"),
             ({"refreshMode": "slow"}, "display.refreshMode must be one of full, fast,"),
             ({"ditherMode": None}, "display.ditherMode must be one of none, burkes,"),
+            ({"nativeColors": "no"}, "display.nativeColors must be"),
         ],
     )
     async def test_the_yaml_tab_refuses_a_mistake(

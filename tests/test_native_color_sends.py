@@ -184,12 +184,15 @@ async def test_without_native_colors_opendisplay_makes_the_dots(
         sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
     else:
         color_library_of_opendisplay.side_effect = ValueError
-    chosen, plain = await save(studio, **CHOSEN), await save(studio, "Plain")
+    chosen = await save(studio, nativeColors=False, **CHOSEN)
+    plain = await save(studio, "Plain")
 
     await send(hass, chosen["id"], hall)
     await send(hass, plain["id"], door)
 
     assert modes(uploads) == {hall: "atkinson", door: None}
+    # The option changes nothing then.
+    assert uploads.pictures[hall] == uploads.pictures[door]
 
 
 async def test_a_display_that_is_not_loaded_keeps_its_last_colors(

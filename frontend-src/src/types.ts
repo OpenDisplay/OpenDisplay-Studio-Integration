@@ -521,6 +521,8 @@ export interface Dashboard {
      * What is sent to a device from the editor is turned for it either way.
      */
     mediaAsDesigned: boolean;
+    /** Off, all that the display lacks becomes dots; absent means on. */
+    nativeColors?: boolean;
     /** How OpenDisplay dithers the picture that Studio sends; absent means its default. */
     ditherMode?: DitherMode;
     /** How the display refreshes when Studio sends; absent means OpenDisplay's default. */

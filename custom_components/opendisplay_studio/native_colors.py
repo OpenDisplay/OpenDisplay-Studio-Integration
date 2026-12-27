@@ -40,6 +40,8 @@ class NativeColors(NamedTuple):
     palette: str
     # One of `DITHER_MODES`.
     method: str
+    # Whether everything becomes dots, and not only photos and some fills.
+    dithers_all: bool = False
 
     @property
     def makes_dots(self) -> bool:
@@ -86,10 +88,12 @@ def in_native_colors(
 
     Each pixel gets the nearest one. Where `photos`, a picture of them alone, is not
     clear, dots are made instead, but what has exactly a color of the display stays
-    solid there too. What has exactly one of the colors in `dots` becomes those, unless
-    a photo has it there. This takes a while for a large picture, so call it from a
-    thread.
+    solid there too. With `dithers_all` that is so everywhere. What has exactly one of
+    the colors in `dots` becomes those, unless a photo has it there. This takes a while
+    for a large picture, so call it from a thread.
     """
+    if colors.dithers_all:
+        return _all_in_dots(library, picture, colors)
     native = _with_photos(library, picture, colors, photos)
     for color, imitated in (dots or {}).items():
         where = _where(picture, color)
@@ -137,14 +141,29 @@ def _with_photos(
     opacity = photos.getchannel("A")
     if opacity.getbbox() is None:
         return solid
-    if all(map(is_gray, palette_inks(colors.palette).values())):
-        # Bright red and orange would count as white.
-        picture = picture.convert("L")
+    picture = _as_dark(picture, colors.palette)
     # A photo with a soft edge must not be mixed with the solid colors.
     is_photo = opacity.point(lambda value: 255 if value else 0)
     solid.paste(picture, mask=is_photo)
     # Of the whole display, or the dots of a photo would move with another photo.
     return _in_inks(library, solid, colors.palette, colors.method)
+
+
+def _all_in_dots(
+    library: ModuleType, picture: Image.Image, colors: NativeColors
+) -> Image.Image:
+    """Return the picture made of dots. What has a color of the display stays solid."""
+    picture = _as_dark(picture, colors.palette)
+    if not colors.makes_dots and not has_grays(colors.palette):
+        picture = _without_grays(picture)
+    return _in_inks(library, picture, colors.palette, colors.method)
+
+
+def _as_dark(picture: Image.Image, palette: str) -> Image.Image:
+    """Return the picture in gray for a display without any color."""
+    # Bright red and orange would count as white.
+    has_color = not all(map(is_gray, palette_inks(palette).values()))
+    return picture if has_color else picture.convert("L")
 
 
 def _without_grays(picture: Image.Image) -> Image.Image:

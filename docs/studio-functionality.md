@@ -1180,7 +1180,7 @@ A file is one object, written as JSON or as YAML:
 | `format` | `"opendisplay-studio-dashboard"` |
 | `version` | `2`; version 1 is still read |
 | `exportedAt` | When it was exported; not read |
-| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout`. `display` has an optional `ditherMode` and `refreshMode` only if they are set |
+| `dashboard` | `name`, `mode`, `language`, optional `timeFormat` (`"12"` or `"24"`), `display`, `items` and, for a Basic one, `layout`. `display` has an optional `ditherMode`, `refreshMode` and `nativeColors` only if they are set |
 | `slots` | Optional: sources its maker leaves for the user to fill |
 
 `slots` is for files made for others, such as a starter without entities of its own. Export never
