@@ -1,5 +1,6 @@
 import { layoutChoiceOf, type LayoutRules } from "./layout-controls";
 import type { Offset } from "./tree";
+import { swapsSides, turnBox, type Turn } from "./turned-space";
 import type { ContainerItem, ItemBounds, StudioItem } from "./types";
 
 /**
@@ -457,6 +458,15 @@ const boxOf = ({ x, y, length, isVertical }: Marker): ItemBounds => ({
   width: isVertical ? 0 : length,
   height: isVertical ? length : 0,
 });
+
+/** A marker of the upright layout as it is seen on the display. */
+export const seenMarker = (around: Turn, marker: Marker): Marker => {
+  const { x, y, width, height } = turnBox(around, boxOf(marker));
+  const isVertical = swapsSides(around.degrees)
+    ? !marker.isVertical
+    : marker.isVertical;
+  return { x, y, length: Math.max(width, height), isVertical };
+};
 
 /** The element next to the place in the order, also when it is hidden. */
 const besideOf = (

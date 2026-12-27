@@ -87,19 +87,28 @@ describe("what does not work yet with something turned", () => {
     expect(designPolicy(items).isHeldByRotation(ids)).toBe(refused.length > 0);
   });
 
-  it("is off for elements that are turned differently, and in a turned row", () => {
+  it("is off for elements that are turned differently", () => {
     const inner = turned(containerItem("inner", [textItem("deep")]));
     const nested = board({ children: [textItem("inside"), inner] });
     expect(refusedFor(nested.items, ["inside", "deep"])).toEqual([
       ...TOGETHER,
       ...COPYING,
     ]);
+  });
 
-    const { items } = board({ layoutRules: { display: "flex" } });
+  it("is the same in a turned row as in an upright one, but for copying", () => {
+    const layoutRules = { display: "flex" } as const;
+    const { items } = board({ layoutRules });
+    const upright = items.map((item) =>
+      item.id === "box" ? { ...item, rotation: undefined } : item
+    );
     for (const id of ["inside", "inner", "deep"]) {
-      expect(refusedFor(items, [id]), id).toEqual(
-        expect.arrayContaining([...TOGETHER, ...ALONE, ...COPYING])
+      const works = refusedFor(upright, [id]);
+      const same = ALL.filter(
+        (one) => works.includes(one) || COPYING.includes(one)
       );
+      expect(refusedFor(items, [id]), id).toEqual(same);
+      expect(works).not.toContain("drag");
     }
   });
 

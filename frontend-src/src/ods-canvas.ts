@@ -119,7 +119,6 @@ import {
 } from "./rotation";
 import {
   drawnRotation,
-  ownSeenBox,
   seenPlaces,
   turnAround,
   type SeenPlaces,
@@ -1642,7 +1641,7 @@ export class OdsCanvas extends LitElement {
     const frame = this.measure(item, true);
     if (!frame) return { x: dx, y: dy };
     const area = workingArea(this.dashboard);
-    const { x, y, width, height } = ownSeenBox(item, frame, this.preview);
+    const { x, y, width, height } = this.seen.boxOf(item, frame);
     return {
       x: clamp(x + dx, ...outwardRange(area.x, area.width, width)) - x,
       y: clamp(y + dy, ...outwardRange(area.y, area.height, height)) - y,
@@ -1779,6 +1778,7 @@ export class OdsCanvas extends LitElement {
         this.dashboard.display,
         this.preview?.itemBounds
       ),
+      around: turnAround(this.dashboard.items, item.id, this.preview),
     };
   }
 
@@ -2292,7 +2292,11 @@ export class OdsCanvas extends LitElement {
     const seen = this.seen.frameOf(item, box);
     return html`
       <div
-        class="layout-handles"
+        class=${classMap({
+          "layout-handles": true,
+          // They pull along the sides of the layout, whatever the turn of the element itself.
+          across: swapsSides(seen.degrees - drawnRotation(item, this.preview)),
+        })}
         data-handles=${item.id}
         style=${styleMap(this.frameStyle(seen))}
         @contextmenu=${(event: MouseEvent) =>

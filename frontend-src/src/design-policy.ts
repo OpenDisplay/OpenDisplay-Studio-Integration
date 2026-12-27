@@ -120,13 +120,6 @@ const movingTogether = new Set<Operation>([
   "distribute-vertical",
 ]);
 
-/** What does not work yet with what an automatic layout in something turned has placed. */
-const waitingInLayouts = new Set<Operation>([
-  ...movingTogether,
-  "resize",
-  "align",
-]);
-
 /**
  * What does not work yet with what is in something turned, at any depth. Each step of 19.7c takes
  * something out here, and the reason that the user is told goes with the last of it.
@@ -241,8 +234,6 @@ export const designPolicy = (
   };
   const isWaiting = (operation: Operation, ids: string[]): boolean => {
     if (!ids.some((id) => turnedBy.has(id))) return false;
-    const isInLayout = ids.some((id) => turnedBy.has(id) && isArranged(id));
-    if (isInLayout && waitingInLayouts.has(operation)) return true;
     const isMixed = new Set(ids.map((id) => turnedBy.get(id))).size > 1;
     if (isMixed && movingTogether.has(operation)) return true;
     return waitingInside.has(operation);

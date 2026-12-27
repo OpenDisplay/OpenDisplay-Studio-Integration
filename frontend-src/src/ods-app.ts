@@ -45,7 +45,7 @@ import {
   type PasteTarget,
 } from "./clipboard";
 import { columnLines } from "./column-grid";
-import { nudgeItems, snappedStep } from "./nudge";
+import { nudgeItems, snappedStep, stepInOrder } from "./nudge";
 import { ownSeenBox, seenPlaces } from "./seen-places";
 import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
@@ -3421,8 +3421,11 @@ export class OdsApp extends LitElement {
       return;
     }
     if (itemIds.every((id) => this.policy.isInOrder(id))) {
-      const isEarlier = direction === "left" || direction === "up";
-      this.step(itemIds, isEarlier ? "up" : "down");
+      const { items } = dashboard;
+      this.step(
+        itemIds,
+        stepInOrder(items, itemIds[0], direction, this.preview)
+      );
       return;
     }
     const step = snapped ? this.snappedStep(dashboard, itemIds, direction) : 1;
@@ -4994,7 +4997,7 @@ export class OdsApp extends LitElement {
     this.moveElement(
       place.kind === "layout"
         ? moveToSlot(itemId, place.containerId, place.slot)
-        : moveOutOfLayout(items, itemId, containerId, by)
+        : moveOutOfLayout(items, itemId, containerId, by, this.preview)
     );
   }
 

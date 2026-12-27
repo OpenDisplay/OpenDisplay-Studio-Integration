@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { alignInParent } from "./align";
 import { applyMoves, planAlign, planDistribute } from "./align-selection";
+import { dropPlaceAt, moveOutOfLayout } from "./drop-place";
 import { workingArea } from "./geometry";
-import { nudgeItems } from "./nudge";
+import { resizedInLayout } from "./layout-resize";
+import { nudgeItems, stepInOrder } from "./nudge";
 import type { ResizeHandle } from "./resize";
 import { seenPlaces, turnAround } from "./seen-places";
 import {
@@ -20,7 +22,8 @@ import {
   widgetItem,
 } from "./test-support";
 import { findItem, locate, replaceItem, withOffsets } from "./tree";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
+import type { Direction } from "./region-splits";
+import type { Dashboard, ItemBounds, PreviewState, StudioItem } from "./types";
 
 type Box = [x: number, y: number, width: number, height: number];
 interface Case {
@@ -228,5 +231,119 @@ describe.each(CASES)("something in a container %s", (_where, one) => {
       width,
       height,
     ]);
+  });
+});
+
+describe("something in a turned layout", () => {
+  const flex = { layoutRules: { display: "flex" } };
+  /** It covers 100 to 300 by 50 to 170, and its beginning is seen at the top. */
+  const quarter = dashboardWith([
+    containerItem(
+      "row",
+      [widgetItem("a"), containerItem("panel", [widgetItem("deep")])],
+      { ...flex, rotation: 90 }
+    ),
+  ]);
+  /** It covers 110 to 210 by 70 to 170, and is seen upright 70 to the right and 10 up. */
+  const both = inQuarter([
+    containerItem("row", [widgetItem("a"), widgetItem("b")], {
+      ...flex,
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 100,
+      rotation: 270,
+    }),
+  ]);
+  const PLACES: Record<string, ItemBounds> = {
+    row: boxOf([100, 50, 200, 120]),
+    a: boxOf([100, 50, 50, 120]),
+    panel: boxOf([150, 50, 80, 120]),
+    deep: boxOf([150, 50, 20, 20]),
+  };
+  const OTHERS: Record<string, ItemBounds> = {
+    row: boxOf([110, 70, 100, 100]),
+    a: boxOf([110, 70, 40, 100]),
+    b: boxOf([150, 70, 40, 100]),
+  };
+  const dropped = (
+    dashboard: Dashboard,
+    frames: Record<string, ItemBounds>,
+    x: number,
+    y: number
+  ) => {
+    const preview = {
+      composedFrom: dashboard,
+      itemBounds: frames,
+    } as PreviewState;
+    const scene = {
+      dashboard,
+      preview,
+      definitions,
+      edge: 8,
+      measure: (item: StudioItem, arranged = false) =>
+        arranged ? frames[item.id] : undefined,
+    };
+    const item = findItem(dashboard.items, "a");
+    if (!item) throw new Error("There is no such element");
+    return dropPlaceAt(scene, item, { x, y });
+  };
+
+  it("goes to the place that is pointed at, with its line there", () => {
+    expect(dropped(quarter, PLACES, 200, 170)).toMatchObject({
+      kind: "layout",
+      slot: {
+        beside: { id: "panel", edge: "after" },
+        marker: { x: 140, y: 140, length: 120, isVertical: false },
+      },
+    });
+    expect(dropped(both, OTHERS, 275, 100)).toMatchObject({
+      kind: "layout",
+      slot: {
+        beside: { id: "b", edge: "after" },
+        marker: { x: 260, y: 60, length: 100, isVertical: true },
+      },
+    });
+    // The panel is seen from 60 to 140. The first 8 pixels count as beside it.
+    expect(dropped(quarter, PLACES, 200, 64).kind).toBe("nothing");
+    expect(dropped(quarter, PLACES, 200, 100).kind).toBe("refused");
+  });
+
+  it("is moved in an absolute container there by what the pointer moved", () => {
+    const { by } = moveOutOfLayout(
+      quarter.items,
+      "deep",
+      "panel",
+      { x: 7, y: 30 },
+      { itemBounds: PLACES }
+    );
+
+    expect(by).toEqual({ x: 30, y: -7 });
+  });
+
+  it("is resized by the handle at the side that is seen", () => {
+    const start = {
+      item: widgetItem("a"),
+      frame: PLACES.a,
+      minimum: { width: 8, height: 8 },
+      context: { whole: {}, limits: { width: 800, height: 600 } },
+      around: turnAround(quarter.items, "a"),
+    };
+    const sizeAfter = (handle: "e" | "s", dx: number, dy: number) =>
+      resizedInLayout(start, handle, dx, dy).size;
+
+    expect(sizeAfter("e", 99, 15)).toEqual({ key: "w", value: 65 });
+    expect(sizeAfter("s", -15, 99)).toEqual({ key: "h", value: 135 });
+  });
+
+  it("changes its order with the arrows that are seen", () => {
+    const stepOf = (dashboard: Dashboard, direction: Direction) =>
+      stepInOrder(dashboard.items, "a", direction);
+
+    expect(stepOf(quarter, "down")).toBe("down");
+    expect(stepOf(quarter, "up")).toBe("up");
+    // Upright, the arrow up goes to the one before.
+    expect(stepOf(quarter, "right")).toBe("up");
+    expect(stepOf(both, "right")).toBe("down");
   });
 });

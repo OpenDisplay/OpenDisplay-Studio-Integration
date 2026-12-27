@@ -9,6 +9,7 @@ import {
   turnAround,
   type PicturedTurns,
 } from "./seen-places";
+import type { Position } from "./rotation";
 import type { Axis } from "./snapping";
 import { roomFor, stepWithin } from "./stored-limits";
 import {
@@ -27,6 +28,24 @@ import type {
 
 const extentOf = (box: ItemBounds, axis: Axis): [number, number] =>
   axis === "x" ? [box.x, box.width] : [box.y, box.height];
+
+const STEPS: Record<Direction, Position> = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+};
+
+/** The way of an arrow key in the order of the layout that has placed an element. */
+export const stepInOrder = (
+  items: StudioItem[],
+  id: string,
+  direction: Direction,
+  picture?: PicturedTurns
+): "up" | "down" => {
+  const { x, y } = storedStep(turnAround(items, id, picture), STEPS[direction]);
+  return x + y < 0 ? "up" : "down";
+};
 
 /** Whether an item may be moved: not locked, not pinned by an expression. */
 export type Movable = (item: StudioItem) => boolean;

@@ -134,6 +134,18 @@ const nested = board("Nested", [
   ),
 ]);
 
+/** A row from 100 to 300 by 90 to 150. It is seen from 170 to 230 by 20 to 220. */
+const strip = board("Strip", [
+  container(
+    "strip",
+    "Strip",
+    90,
+    { display: "flex", gap: 10 },
+    four().slice(0, 3),
+    { x: 100, width: 200, height: 60, rotation: 90 }
+  ),
+]);
+
 /** An element that is only sometimes there, by a template that is not one expression. */
 const templates = board("Templates", [
   container("plain", "Plain", 220, undefined),
@@ -158,6 +170,7 @@ test.beforeEach(async ({ page }) => {
       ),
       mixed,
       nested,
+      strip,
       templates,
     ]
   );
@@ -548,6 +561,38 @@ test("elements go into and out of nested containers", async ({ page }) => {
   await expect
     .poll(() => namesOf(page, "outer"))
     .toEqual(["Column", "Lower", "Fixed", "Empty"]);
+});
+
+test("an element of a turned row is dragged, stepped and resized as it is seen", async ({
+  page,
+}) => {
+  await openDashboard(page, "Strip");
+  const one = outline(page, "one");
+  await expect.poll(() => placeOf(one)).toEqual([170, 20, 60, 60]);
+
+  await holdAt(page, "one", 200, 210);
+
+  // The ghost is under the pointer, and the marker at the end that is seen.
+  await expect.poll(() => placeOf(ghost(page))).toEqual([170, 180, 60, 60]);
+  await expect(marker(page)).toHaveClass(/horizontal/);
+  await page.mouse.up();
+  await expect(status(page)).toHaveText("One: 3 of 3");
+  await expect.poll(() => placeOf(one)).toEqual([170, 160, 60, 60]);
+
+  await page.keyboard.press("ArrowUp");
+  await expect(status(page)).toHaveText("One: 2 of 3");
+  await expect.poll(() => placeOf(one)).toEqual([170, 90, 60, 60]);
+
+  // What is its right side upright is seen at the bottom.
+  await page.locator("[data-handles=one] .resize-e").hover();
+  await page.mouse.down();
+  await pointAt(page, 200, 165);
+  await expect.poll(async () => (await placeOf(one))[3]).toBeGreaterThan(70);
+  const [x, y, width, height] = await placeOf(one);
+  expect([x, y, width]).toEqual([170, 90, 60]);
+  await page.mouse.up();
+  const [, stored] = await childrenOf(page, "strip");
+  expect(stored).toMatchObject({ id: "one", layoutRules: { w: height } });
 });
 
 test("containers in a row trade places", async ({ page }) => {
