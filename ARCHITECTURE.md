@@ -1581,6 +1581,12 @@ cleaned again each time, because a file or a template can bring one that was nev
 is refused or fails becomes a gray box with a warning, which never quotes it, and the rest is drawn.
 The Code view has the PNG too, because ODL knows no SVG.
 
+`check_drawing {text, left}` (`websocket_images.py`, administrators only) is for a drawing that is
+pasted. It cleans it, draws it once with at most 640 px and stores nothing. The answer has the
+address for the Image, a PNG to show, the size and what was left out. The code of a refusal is
+`drawing_` with the reason, or `image_too_large`, and `svg-drawing.ts` has the sentences. The panel
+never shows the SVG itself, and sends none that is too long.
+
 About the process:
 
 - It gets no environment, and after it has loaded the library it can open no file and no connection.

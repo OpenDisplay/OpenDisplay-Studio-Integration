@@ -2614,6 +2614,48 @@ export const strings = {
     changed:
       "The picture was not kept: something else was opened or changed meanwhile. Try again.",
   },
+  svgDrawing: {
+    noRoom: (left: string): string =>
+      `The drawing does not fit into the dashboard, which has ${left} KB left for pictures. ` +
+      "Remove another picture that is in the dashboard, or make the drawing simpler.",
+    failed: (reason: string): string =>
+      `The drawing cannot be checked: ${reason}`,
+    /** `Refusal` and `Problem` of the backend, and a file that is none. */
+    reasons: {
+      too_long: "The drawing is too long. It can have 100 KB at most.",
+      broken:
+        "The text is broken or not complete. Copy all of it, from “<svg” to “</svg>”.",
+      not_svg: "This is not an SVG drawing. Its text begins with “<svg”.",
+      own_entities:
+        "The drawing uses abbreviations of its own, which can be dangerous. In Illustrator, " +
+        "save it again without “Preserve Illustrator Editing Capabilities”.",
+      too_deep:
+        "Something in the drawing repeats itself, or too many groups are inside each other. " +
+        "Ungroup some of them in your drawing program.",
+      too_many_shapes:
+        "The drawing has too many shapes. It can have 2,000, and repeated ones count each time.",
+      too_many_effects:
+        "The drawing has too many filters, masks and patterns. It can have 50 together.",
+      no_size:
+        "The size of the drawing is not known, or it is very long and narrow. It needs a “viewBox”.",
+      nothing_to_draw:
+        "Nothing is left to draw. Studio draws no text: turn it into paths in your drawing program.",
+      unavailable: "This Home Assistant cannot draw SVG.",
+      too_slow:
+        "It takes too long to draw this. Make the drawing simpler, with fewer effects.",
+      failed: "This drawing cannot be drawn. Make it simpler.",
+      no_text: "This file cannot be read as an SVG drawing.",
+    },
+    ignored: {
+      text: "Text is missing. Turn it into paths in your drawing program to keep it.",
+      pictures: "Photos and other pictures in the drawing are missing.",
+      animation: "Animations are missing. The drawing stands still.",
+      scripts: "Scripts and parts of web pages are missing.",
+      links: "Links to something outside the drawing are missing.",
+      rules: "Some style rules are missing, such as those for dark mode.",
+      other: "Some parts that Studio does not know are missing.",
+    },
+  },
   photo: {
     upload: "Upload a photo",
     uploading: "The photo is uploaded",

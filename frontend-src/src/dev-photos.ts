@@ -1,5 +1,5 @@
 import { refusal } from "./dev-refusal";
-import type { Dashboard, SmallPicture } from "./types";
+import type { CheckedDrawing, Dashboard, SmallPicture } from "./types";
 
 const UPLOAD_ADDRESS = "/api/media_source/local_source/upload";
 const LOCAL_MEDIA = "media-source://media_source";
@@ -40,6 +40,9 @@ export class MockPhotos {
   public previewSize = { width: 1200, height: 800 };
   /** How many characters a picture has that is kept in a dashboard. */
   public embeddedLength = 48_000;
+  /** The code with which every SVG drawing is refused. */
+  public drawingRefusal = "";
+  public ignored: CheckedDrawing["ignored"] = [];
   private heldPreviews?: Array<() => void>;
   private readonly files = new Map<string, string>();
   private readonly waiting: Array<() => void> = [];
@@ -86,6 +89,15 @@ export class MockPhotos {
       throw refusal("image_too_large", "the picture is too large");
     }
     return { url: "data:image/webp;base64,".padEnd(this.embeddedLength, "A") };
+  }
+
+  /** Checks nothing in an SVG drawing, and waits like the photos for the dialog. */
+  public async check(text: string, left: number): Promise<CheckedDrawing> {
+    if (this.drawingRefusal) throw refusal(this.drawingRefusal, "refused");
+    const shown = await this.preview();
+    const url = `data:image/svg+xml;base64,${btoa(text)}`;
+    if (url.length > left) throw refusal("image_too_large", "too large");
+    return { ...shown, url, ignored: this.ignored };
   }
 
   public browse(mediaContentId: unknown): object {

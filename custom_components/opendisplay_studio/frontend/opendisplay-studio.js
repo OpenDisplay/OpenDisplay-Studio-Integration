@@ -7132,6 +7132,34 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		tooLarge: (e) => `The picture does not fit into the dashboard, which has ${e} KB left for pictures. Make its element smaller, or remove another picture that is in the dashboard.`,
 		changed: "The picture was not kept: something else was opened or changed meanwhile. Try again."
 	},
+	svgDrawing: {
+		noRoom: (e) => `The drawing does not fit into the dashboard, which has ${e} KB left for pictures. Remove another picture that is in the dashboard, or make the drawing simpler.`,
+		failed: (e) => `The drawing cannot be checked: ${e}`,
+		reasons: {
+			too_long: "The drawing is too long. It can have 100 KB at most.",
+			broken: "The text is broken or not complete. Copy all of it, from “<svg” to “</svg>”.",
+			not_svg: "This is not an SVG drawing. Its text begins with “<svg”.",
+			own_entities: "The drawing uses abbreviations of its own, which can be dangerous. In Illustrator, save it again without “Preserve Illustrator Editing Capabilities”.",
+			too_deep: "Something in the drawing repeats itself, or too many groups are inside each other. Ungroup some of them in your drawing program.",
+			too_many_shapes: "The drawing has too many shapes. It can have 2,000, and repeated ones count each time.",
+			too_many_effects: "The drawing has too many filters, masks and patterns. It can have 50 together.",
+			no_size: "The size of the drawing is not known, or it is very long and narrow. It needs a “viewBox”.",
+			nothing_to_draw: "Nothing is left to draw. Studio draws no text: turn it into paths in your drawing program.",
+			unavailable: "This Home Assistant cannot draw SVG.",
+			too_slow: "It takes too long to draw this. Make the drawing simpler, with fewer effects.",
+			failed: "This drawing cannot be drawn. Make it simpler.",
+			no_text: "This file cannot be read as an SVG drawing."
+		},
+		ignored: {
+			text: "Text is missing. Turn it into paths in your drawing program to keep it.",
+			pictures: "Photos and other pictures in the drawing are missing.",
+			animation: "Animations are missing. The drawing stands still.",
+			scripts: "Scripts and parts of web pages are missing.",
+			links: "Links to something outside the drawing are missing.",
+			rules: "Some style rules are missing, such as those for dark mode.",
+			other: "Some parts that Studio does not know are missing."
+		}
+	},
 	photo: {
 		upload: "Upload a photo",
 		uploading: "The photo is uploaded",
@@ -11591,6 +11619,34 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		crop: "„Crop“ zeigt vom kleineren Bild einen anderen Teil. Nimm „Cover“, um es zu behalten.",
 		tooLarge: (e) => `Das Bild passt nicht ins Dashboard, das noch ${e} KB für Bilder frei hat. Mach sein Element kleiner oder entferne ein anderes Bild, das im Dashboard ist.`,
 		changed: "Das Bild wurde nicht behalten: Inzwischen wurde etwas geändert oder geöffnet. Versuche es noch einmal."
+	},
+	svgDrawing: {
+		noRoom: (e) => `Die Zeichnung passt nicht ins Dashboard, das noch ${e} KB für Bilder frei hat. Entferne ein anderes Bild, das im Dashboard ist, oder vereinfache die Zeichnung.`,
+		failed: (e) => `Die Zeichnung lässt sich nicht prüfen: ${e}`,
+		reasons: {
+			too_long: "Die Zeichnung ist zu lang. Sie kann höchstens 100 KB haben.",
+			broken: "Der Text ist beschädigt oder unvollständig. Kopiere alles von „<svg“ bis „</svg>“.",
+			not_svg: "Das ist keine SVG-Zeichnung. Ihr Text beginnt mit „<svg“.",
+			own_entities: "Die Zeichnung verwendet eigene Abkürzungen, die gefährlich sein können. Speichere sie in Illustrator noch einmal ohne „Illustrator-Bearbeitungsfunktionen beibehalten“.",
+			too_deep: "Etwas in der Zeichnung wiederholt sich selbst, oder zu viele Gruppen liegen ineinander. Löse einige davon in deinem Zeichenprogramm auf.",
+			too_many_shapes: "Die Zeichnung hat zu viele Formen. Möglich sind 2.000, und wiederholte zählen jedes Mal.",
+			too_many_effects: "Die Zeichnung hat zu viele Filter, Masken und Muster. Möglich sind zusammen 50.",
+			no_size: "Die Größe der Zeichnung ist nicht bekannt, oder sie ist sehr lang und schmal. Sie braucht eine „viewBox“.",
+			nothing_to_draw: "Es bleibt nichts zu zeichnen. Studio zeichnet keinen Text: Wandle ihn in deinem Zeichenprogramm in Pfade um.",
+			unavailable: "Dieses Home Assistant kann kein SVG zeichnen.",
+			too_slow: "Das Zeichnen dauert zu lange. Vereinfache die Zeichnung und nimm weniger Effekte.",
+			failed: "Diese Zeichnung lässt sich nicht zeichnen. Vereinfache sie.",
+			no_text: "Diese Datei lässt sich nicht als SVG-Zeichnung lesen."
+		},
+		ignored: {
+			text: "Text fehlt. Wandle ihn in deinem Zeichenprogramm in Pfade um, um ihn zu behalten.",
+			pictures: "Fotos und andere Bilder in der Zeichnung fehlen.",
+			animation: "Animationen fehlen. Die Zeichnung steht still.",
+			scripts: "Skripte und Teile von Webseiten fehlen.",
+			links: "Links zu etwas außerhalb der Zeichnung fehlen.",
+			rules: "Einige Stilregeln fehlen, etwa die für den Dunkelmodus.",
+			other: "Einige Teile, die Studio nicht kennt, fehlen."
+		}
 	},
 	photo: {
 		upload: "Foto hochladen",

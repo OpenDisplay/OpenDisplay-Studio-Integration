@@ -2043,6 +2043,10 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/image_preview") {
       return (await photos.preview()) as T;
     }
+    if (message.type === "opendisplay_studio/check_drawing") {
+      const { text, left } = message;
+      return (await photos.check(String(text), Number(left))) as T;
+    }
     if (message.type === "opendisplay_studio/embed_image") {
       return (await photos.embed(Number(message.left))) as T;
     }

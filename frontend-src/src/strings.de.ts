@@ -2591,6 +2591,46 @@ export const german: StringsOverride = {
       "Das Bild wurde nicht behalten: Inzwischen wurde etwas geändert oder geöffnet. " +
       "Versuche es noch einmal.",
   },
+  svgDrawing: {
+    noRoom: (left) =>
+      `Die Zeichnung passt nicht ins Dashboard, das noch ${left} KB für Bilder frei hat. ` +
+      "Entferne ein anderes Bild, das im Dashboard ist, oder vereinfache die Zeichnung.",
+    failed: (reason) => `Die Zeichnung lässt sich nicht prüfen: ${reason}`,
+    reasons: {
+      too_long: "Die Zeichnung ist zu lang. Sie kann höchstens 100 KB haben.",
+      broken:
+        "Der Text ist beschädigt oder unvollständig. Kopiere alles von „<svg“ bis „</svg>“.",
+      not_svg: "Das ist keine SVG-Zeichnung. Ihr Text beginnt mit „<svg“.",
+      own_entities:
+        "Die Zeichnung verwendet eigene Abkürzungen, die gefährlich sein können. Speichere sie " +
+        "in Illustrator noch einmal ohne „Illustrator-Bearbeitungsfunktionen beibehalten“.",
+      too_deep:
+        "Etwas in der Zeichnung wiederholt sich selbst, oder zu viele Gruppen liegen " +
+        "ineinander. Löse einige davon in deinem Zeichenprogramm auf.",
+      too_many_shapes:
+        "Die Zeichnung hat zu viele Formen. Möglich sind 2.000, und wiederholte zählen jedes Mal.",
+      too_many_effects:
+        "Die Zeichnung hat zu viele Filter, Masken und Muster. Möglich sind zusammen 50.",
+      no_size:
+        "Die Größe der Zeichnung ist nicht bekannt, oder sie ist sehr lang und schmal. Sie braucht eine „viewBox“.",
+      nothing_to_draw:
+        "Es bleibt nichts zu zeichnen. Studio zeichnet keinen Text: Wandle ihn in deinem Zeichenprogramm in Pfade um.",
+      unavailable: "Dieses Home Assistant kann kein SVG zeichnen.",
+      too_slow:
+        "Das Zeichnen dauert zu lange. Vereinfache die Zeichnung und nimm weniger Effekte.",
+      failed: "Diese Zeichnung lässt sich nicht zeichnen. Vereinfache sie.",
+      no_text: "Diese Datei lässt sich nicht als SVG-Zeichnung lesen.",
+    },
+    ignored: {
+      text: "Text fehlt. Wandle ihn in deinem Zeichenprogramm in Pfade um, um ihn zu behalten.",
+      pictures: "Fotos und andere Bilder in der Zeichnung fehlen.",
+      animation: "Animationen fehlen. Die Zeichnung steht still.",
+      scripts: "Skripte und Teile von Webseiten fehlen.",
+      links: "Links zu etwas außerhalb der Zeichnung fehlen.",
+      rules: "Einige Stilregeln fehlen, etwa die für den Dunkelmodus.",
+      other: "Einige Teile, die Studio nicht kennt, fehlen.",
+    },
+  },
   photo: {
     upload: "Foto hochladen",
     uploading: "Das Foto wird hochgeladen",
