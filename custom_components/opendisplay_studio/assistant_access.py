@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final, NamedTuple
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.importlib import async_import_module
 
 from .const import CONF_ASSISTANTS, DOMAIN, LOGGER
+from .sending import traceback_without_addresses
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,18 +56,20 @@ async def async_refusal(hass: HomeAssistant, context: Context | None) -> Refusal
     if context is None or context.user_id is None:
         return NOT_ALLOWED
     user = await hass.auth.async_get_user(context.user_id)
-    # An owner counts as an administrator even when inactive.
-    if user is None or not (user.is_active and user.is_admin):
+    # An owner counts as an administrator even when inactive. Home Assistant has some of
+    # its own, for the Supervisor and its cloud, and those are no persons.
+    if user is None or user.system_generated or not user.is_active:
         return NOT_ALLOWED
-    return None
+    return None if user.is_admin else NOT_ALLOWED
 
 
 async def async_follow_assistant_switch(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> None:
-    """Offer the tools while the switch is on, until the entry is unloaded."""
+    """Offer the tools while the switch is on, until an unload of the entry begins."""
     offer = _Offer(hass, entry)
-    entry.async_on_unload(offer.end)
+    # What is given to `async_on_unload` is not called after an unload that failed.
+    entry.async_on_unload(entry.async_on_state_change(offer.end_unless_loaded))
     entry.async_on_unload(entry.add_update_listener(offer.async_update))
     await offer.async_update(hass, entry)
 
@@ -94,14 +98,16 @@ class _Offer:
             is_wanted = _wants_assistants(self._entry) and not self._has_ended
             if is_wanted and self._unregister is None:
                 self._unregister = module.async_register(self._hass)
-        except Exception:  # noqa: BLE001
+        except Exception as err:  # noqa: BLE001
             # The displays must go on, whatever Home Assistant changed in its tools.
-            LOGGER.exception("Could not offer the tools for AI assistants")
+            details = traceback_without_addresses(err)
+            LOGGER.error("Could not offer the tools for AI assistants:\n%s", details)
 
-    def end(self) -> None:
-        """Unregister for good."""
-        self._has_ended = True
-        self._withdraw()
+    def end_unless_loaded(self) -> None:
+        """Unregister for good when an unload begins, however it ends."""
+        if self._entry.state is not ConfigEntryState.LOADED:
+            self._has_ended = True
+            self._withdraw()
 
     def _withdraw(self) -> None:
         unregister, self._unregister = self._unregister, None

@@ -1313,16 +1313,21 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
 
 One switch, `assistants` in the options of the config entry, off by default. `config_flow.py` has its
 page. `assistant_access.py` follows it without a reload: it registers the API `opendisplay_studio`
-with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or the entry is
-unloaded. Home Assistant may offer each registered API to all clients of its MCP Server, so off means
+with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
+entry begins, also one that then fails. Home Assistant may offer each registered API to all clients of its MCP Server, so off means
 not registered. Until the switch is on, neither `assistant_api.py` nor anything of `helpers.llm` is
 loaded.
 
 - Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
-  went off. Only an active administrator gets an answer. A voice device names no user.
+  went off. Only an active administrator gets an answer. A voice device names no user, and the users
+  of Home Assistant itself, such as that of the Supervisor, are no persons.
+- An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
+  then refuses all of its tools. The page with the switch says so.
 - The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
-  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode
-  and the status, and `hide_addresses` takes addresses out of the names.
+  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode,
+  the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
+  for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
+  without that, such as `nas.local/a.png`, stays in the name.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 

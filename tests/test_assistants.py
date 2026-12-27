@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
 from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock, Mock
 
+import probatio
 import pytest
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
 from homeassistant.core import Context
@@ -15,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.opendisplay_studio import assistant_access
 from custom_components.opendisplay_studio.const import DOMAIN
 
 from .test_devices import ColorScheme, add_device
@@ -39,8 +43,12 @@ class Assistant:
         self.entry = entry
         self.user_id: str | None = None
 
-    async def sign_in(self, group: str = GROUP_ID_ADMIN, **changes: Any) -> None:
-        user = await self.hass.auth.async_create_user("Somebody", group_ids=[group])
+    async def sign_in(
+        self, group: str = GROUP_ID_ADMIN, *, is_system: bool = False, **changes: Any
+    ) -> None:
+        auth = self.hass.auth
+        create = auth.async_create_system_user if is_system else auth.async_create_user
+        user = await create("Somebody", group_ids=[group])
         await self.hass.auth.async_update_user(user, **changes)
         self.user_id = user.id
 
@@ -95,12 +103,38 @@ async def test_the_switch_works_without_a_reload_and_is_off_at_first(
     assistant: Assistant,
 ) -> None:
     assert TOOLS_MODULE not in sys.modules
+    unloads: list[bool] = []
+    assistant.entry.async_on_unload(lambda: unloads.append(True))
     offered = [assistant.is_offered]
     for on in (True, False, True):
         await assistant.turn(on=on)
         offered.append(assistant.is_offered)
 
     assert offered == [False, True, False, True]
+    assert unloads == []
+
+
+async def test_turned_off_while_the_tools_load_nothing_is_offered(
+    hass: HomeAssistant, assistant: Assistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    has_begun, may_go_on = asyncio.Event(), asyncio.Event()
+    load = assistant_access.async_import_module
+
+    async def load_slowly(hass: HomeAssistant, name: str) -> Any:
+        has_begun.set()
+        await may_go_on.wait()
+        return await load(hass, name)
+
+    monkeypatch.setattr(assistant_access, "async_import_module", load_slowly)
+    entry = assistant.entry
+
+    hass.config_entries.async_update_entry(entry, options={"assistants": True})
+    await has_begun.wait()
+    hass.config_entries.async_update_entry(entry, options={"assistants": False})
+    may_go_on.set()
+    await hass.async_block_till_done()
+
+    assert not assistant.is_offered
 
 
 async def test_an_unload_ends_it_and_the_next_start_brings_it_back(
@@ -116,6 +150,30 @@ async def test_an_unload_ends_it_and_the_next_start_brings_it_back(
 
     await hass.config_entries.async_remove(entry_id)
     assert not assistant.is_offered
+
+
+async def test_after_a_failed_unload_only_a_new_entry_offers_it_again(
+    hass: HomeAssistant, assistant: Assistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await assistant.turn(on=True)
+    entries, entry = hass.config_entries, assistant.entry
+
+    with monkeypatch.context() as patch:
+        patch.setattr(entries, "async_unload_platforms", AsyncMock(return_value=False))
+        assert not await entries.async_unload(entry.entry_id)
+    offered = [assistant.is_offered]
+    # Home Assistant still tells of changes then.
+    entries.async_update_entry(entry, options={"assistants": True, "other": 1})
+    await hass.async_block_till_done()
+    offered.append(assistant.is_offered)
+    await entries.async_remove(entry.entry_id)
+    offered.append(assistant.is_offered)
+    new = MockConfigEntry(domain=DOMAIN, version=2, options={"assistants": True})
+    new.add_to_hass(hass)
+    assert await entries.async_setup(new.entry_id)
+    offered.append(assistant.is_offered)
+
+    assert offered == [False, False, False, True]
 
 
 def test_studio_alone_does_not_load_the_tools_for_assistants() -> None:
@@ -139,10 +197,12 @@ def test_studio_alone_does_not_load_the_tools_for_assistants() -> None:
         (GROUP_ID_ADMIN, {}, True),
         (GROUP_ID_USER, {}, False),
         (GROUP_ID_ADMIN, {"is_active": False}, False),
+        # The Supervisor and the cloud of Home Assistant have such a user.
+        (GROUP_ID_ADMIN, {"is_system": True}, False),
         # A voice device names nobody.
         (None, {}, False),
     ],
-    ids=["administrator", "other user", "inactive administrator", "nobody"],
+    ids=["administrator", "other user", "inactive administrator", "system", "nobody"],
 )
 async def test_only_an_active_administrator_gets_and_uses_the_tools(
     assistant: Assistant,
@@ -202,19 +262,19 @@ async def test_displays_are_listed_without_addresses(
     assert displays == [
         {
             "name": "<address>",
-            "available": True,
+            "loaded": True,
             "width": 296,
             "height": 128,
             "palette": "bw",
         },
         {
             "name": "Hall",
-            "available": True,
+            "loaded": True,
             "width": 480,
             "height": 800,
             "palette": "bwr",
         },
-        {"name": "Shed", "available": False},
+        {"name": "Shed", "loaded": False},
     ]
 
 
@@ -255,3 +315,41 @@ async def test_a_wrong_input_is_an_answer_and_no_failure_of_the_chat(
     answer = await assistant.ask("list_dashboards", offset=-1)
 
     assert answer["error"] == "invalid_input"
+    # Who may not use a tool does not learn either whether the input was right.
+    tools = (await assistant.chat()).tools
+    assistant.user_id = None
+    answers = [await assistant.use(tool, offset=-1) for tool in tools]
+    assert [answer["error"] for answer in answers] == ["not_allowed", "not_allowed"]
+
+
+async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) -> None:
+    """The MCP Server of Home Assistant describes them like this."""
+    await assistant.turn(on=True)
+    await assistant.sign_in()
+
+    inputs = {
+        tool.name: probatio.to_openapi(tool.parameters)["properties"]
+        for tool in (await assistant.chat()).tools
+    }
+
+    assert inputs["list_displays"] == {}
+    offset = inputs["list_dashboards"]["offset"]
+    assert (offset["type"], offset["minimum"], offset["default"]) == ("integer", 0, 0)
+
+
+async def test_a_failure_is_an_answer_and_the_log_has_no_address(
+    assistant: Assistant,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await assistant.turn(on=True)
+    await assistant.sign_in()
+    error = ValueError("no answer of https://nas.example/a.png?authSig=secret")
+    store = assistant.hass.data[DOMAIN].dashboards
+    monkeypatch.setattr(store, "list", Mock(side_effect=error))
+
+    answer = await assistant.ask("list_dashboards")
+
+    assert answer["error"] == "failed"
+    assert "no answer of <address>" in caplog.text
+    assert "secret" not in caplog.text

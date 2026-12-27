@@ -1051,3 +1051,13 @@ in Studio shows it and says what is wrong.
 
 Accepted: an assistant could do nothing with it. No step changes it yet.
 Since: 22.1b
+
+## An assistant can stop working when you turn off AI assistants in Studio
+
+If "OpenDisplay Studio" is still selected in the settings of an assistant, Home Assistant refuses all
+of its tools, and it answers with an error. The same happens while Studio is disabled or after it was
+removed. Deselect it there first, or do it afterwards and save.
+
+Accepted: off has to mean that no assistant can know of Studio, and the page with the switch says it.
+No step changes it yet.
+Since: 22.1b
