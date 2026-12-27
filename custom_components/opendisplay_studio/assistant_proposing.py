@@ -16,7 +16,7 @@ import voluptuous as vol
 from homeassistant.helpers import llm
 
 from .assistant_access import Refusal, async_refusal
-from .assistant_changes import Changes, changed_design
+from .assistant_changes import changed_design
 from .assistant_check import async_told_of_check, shortened
 from .assistant_hiding import HIDDEN, is_shared, without_secret
 from .assistant_proposals import KEPT_FOR, Change, Draft, Proposals
@@ -44,7 +44,7 @@ from .entity_places import EntityPlaces
 from .items import every_item
 from .template_entities import TemplateReader
 from .validation import DashboardValidationError, fail
-from .web_addresses import web_addresses
+from .web_addresses import address_uses
 from .websocket_files import async_checked_file
 
 if TYPE_CHECKING:
@@ -73,14 +73,7 @@ OUTDATED: Final = Refusal(
     "The dashboard was saved since you read it, or this is not its version. Read it "
     "again.",
 )
-# By their codes, what the user or the assistant should look at.
-WARNINGS: Final = {
-    "entities_unclear": "Studio cannot tell which entities or devices these elements "
-    "use. Use only what the user shares.",
-    "web_address": "The user has to allow the web address of these elements.",
-    "address_from_template": "A template makes the address that these elements load. "
-    "This could send values from the home to that server. The user has to allow it.",
-}
+WEB_ADDRESS: Final = "The user has to allow the web address of these elements."
 
 
 def _whole(value: Any) -> Any:
@@ -113,14 +106,6 @@ class Checked(NamedTuple):
     warnings: list[Element]
     # None for a new dashboard.
     change: Change | None = None
-
-
-class _Uses(NamedTuple):
-    """What elements use of the home and of the web."""
-
-    entity_ids: list[str]
-    # What to look at: the code of the warning, what it is about, and the element.
-    notable: list[tuple[str, str, str]]
 
 
 class ProposingTool(StudioTool):
@@ -248,8 +233,8 @@ class ProposeChanges(ProposingTool):
         "and after the element below it, or null for the back. Without after it goes "
         "to the front. x and y count from the container. In a basic dashboard, into is "
         "a region and there is no after. An error in an operation has its number, "
-        "from 1. An error in the result has the id of the element or the field of the "
-        "dashboard. Then there is no proposal. To correct one that waits, give its "
+        "from 1. An error in the result has the name of the element or the field of "
+        "the dashboard. Then there is no proposal. To correct one that waits, give its "
         "proposal_id with all operations. warnings, positions and not_checked are only "
         "about elements that were added, set or moved, and what is in them."
     )
@@ -272,9 +257,8 @@ class ProposeChanges(ProposingTool):
     ) -> Checked:
         operations = await _async_written(hass, inputs, "changes")
         base = _dashboard_of(hass, inputs["dashboard_id"], inputs["version"])
-        types = hass.data[DOMAIN].widgets.widget_types
-        changes = changed_design(export_file(base)["dashboard"], operations, types)
-        check = partial(_checked_changes, hass, changes, base)
+        changes = changed_design(export_file(base)["dashboard"], operations)
+        check = partial(_checked, hass, changes.design, base)
         checked = await async_checked_file(hass, changes.design, check)
         return checked._replace(change=Change(base, operations, changes.affected))
 
@@ -320,18 +304,6 @@ def _agreed(written: Element, stated: Element) -> Element:
     return {**written, **stated}
 
 
-def _checked_changes(
-    hass: HomeAssistant, changes: Changes, base: Dashboard, installation: Installation
-) -> Checked:
-    """Check a changed dashboard. An error calls each element by its id."""
-    try:
-        return _checked(hass, changes.design, base, installation)
-    except DashboardValidationError:
-        _checked(hass, changes.named_for_errors(), base, installation)
-        # Without the names nothing is wrong. An error about one does not quote it.
-        raise
-
-
 def _checked(
     hass: HomeAssistant, design: Element, base: Dashboard, installation: Installation
 ) -> Checked:
@@ -353,76 +325,47 @@ def _checked(
         installation.widgets,
         installation.primitives,
     )
-    before = _used(hass, base["items"], installation)
-    used = _used(hass, content["items"], installation)
-    new = [one for one in used.entity_ids if one not in before.entity_ids]
-    unshared = [one for one in new if not is_shared(hass, one)]
+    had_entities = _entity_ids(base["items"], installation)
+    unshared = [
+        one
+        for one in _entity_ids(content["items"], installation)
+        if one not in had_entities and not is_shared(hass, one)
+    ]
     if unshared:
         # The same for both, so nothing tells what the home has.
         fail(
             "These entities do not exist or are not shared with assistants: "
             f"{', '.join(unshared[:MOST_NAMED])}. Use find_entities"
         )
-    return Checked(content, _warnings(used, before))
+    return Checked(content, _warnings(content["items"], base["items"]))
 
 
-def _used(
-    hass: HomeAssistant, items: list[Element], installation: Installation
-) -> _Uses:
-    """Return the entities that elements name, and what somebody should look at."""
-    places = EntityPlaces(installation.widgets, installation.primitives)
-    # Not all domains of the home, because the answer would tell which it has.
-    known = installation.entities.entity_ids
-    reader = TemplateReader(
-        {one.split(".")[0] for one in known if is_shared(hass, one)}
-    )
-    uses = _Uses([], [])
+def _entity_ids(items: list[Element], installation: Installation) -> list[str]:
+    """Return the entities that elements name, as far as Studio can read them."""
+    reader = TemplateReader(installation.entities.domains)
+    found: list[str] = []
 
     def note_entity(entity_id: str, _config: Element, _item: Element) -> str:
-        uses.entity_ids.append(entity_id)
+        found.append(entity_id)
         return entity_id
 
-    def note_template(template: str, item: Element) -> str:
-        read = reader.read(template)
-        uses.entity_ids.extend(read.found)
-        if read.unclear:
-            uses.notable.append(("entities_unclear", template, item["id"]))
+    def note_template(template: str, _item: Element) -> str:
+        found.extend(reader.read(template).found)
         return template
 
-    for item in every_item(items):
-        if (
-            places.uses_other_things(item)
-            or places.has_entities_from_template(item)
-            or _is_missing(item, installation)
-            or ("widget" in item and any(places.settings_for_sources(item["widget"])))
-        ):
-            settings = str((item.get("widget"), item.get("expressions")))
-            uses.notable.append(("entities_unclear", settings, item["id"]))
-        for address in web_addresses([{**item, "children": []}]):
-            code = "address_from_template" if address["template"] else "web_address"
-            # The same text can be shown in one place and loaded in another.
-            uses.notable.extend(
-                (code, f"{address['id']} {use}", item["id"]) for use in address["uses"]
-            )
+    places = EntityPlaces(installation.widgets, installation.primitives)
     places.visit(items, note_entity, note_template)
-    return _Uses(list(dict.fromkeys(uses.entity_ids)), uses.notable)
+    return list(dict.fromkeys(found))
 
 
-def _is_missing(item: Element, installation: Installation) -> bool:
-    """Return whether nobody knows what the settings of an Inklet mean."""
-    types = installation.widgets.widget_types
-    return "widget" in item and item["widget"]["type"] not in types
-
-
-def _warnings(used: _Uses, before: _Uses) -> list[Element]:
-    """Return what is new to look at, with the ids of the elements."""
-    known = {(code, what) for code, what, _ in before.notable}
-    found: dict[str, dict[str, None]] = {code: {} for code in WARNINGS}
-    for code, what, item_id in used.notable:
-        if (code, what) not in known:
-            found[code][item_id] = None
-    return [
-        {"code": code, "elements": list(ids), "message": WARNINGS[code]}
-        for code, ids in found.items()
-        if ids
+def _warnings(items: list[Element], items_before: list[Element]) -> list[Element]:
+    """Return a warning if elements load an address that none loaded before."""
+    # With the use, because the same text can be shown in one place only.
+    known = address_uses(items_before)
+    elements = [
+        item["id"]
+        for item in every_item(items)
+        if address_uses([{**item, "children": []}]) - known
     ]
+    warning = {"code": "web_address", "elements": elements, "message": WEB_ADDRESS}
+    return [warning] if elements else []

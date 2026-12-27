@@ -21,8 +21,6 @@ from .test_items import container, dashboard, text
 
 type Element = dict[str, Any]
 
-TYPES = DEFAULT_REGISTRY.widget_types
-
 
 def design(value: Element) -> Element:
     exported: Element = export_file(validate_dashboard(value, DEFAULT_REGISTRY))
@@ -52,7 +50,7 @@ def tree(items: list[Element]) -> list[Any]:
 def changed(base: Element, *operations: object) -> Changes:
     """Apply operations, and see that the result is a valid dashboard."""
     before = deepcopy((base, operations))
-    changes = changed_design(base, list(operations), TYPES)
+    changes = changed_design(base, list(operations))
     assert (base, operations) == before
     validate_dashboard({"schemaVersion": 1, **changes.design}, DEFAULT_REGISTRY)
     return changes
@@ -61,7 +59,7 @@ def changed(base: Element, *operations: object) -> Changes:
 def refusal(base: Element, *operations: object) -> str:
     before = deepcopy(base)
     with pytest.raises(DashboardValidationError) as refused:
-        changed_design(base, list(operations), TYPES)
+        changed_design(base, list(operations))
     assert base == before
     return str(refused.value)
 
@@ -191,7 +189,7 @@ def test_changes_are_a_list_of_limited_length(
     base: Element, operations: object
 ) -> None:
     with pytest.raises(DashboardValidationError, match="a list of 1 to 100"):
-        changed_design(base, operations, TYPES)
+        changed_design(base, operations)
 
 
 def test_a_basic_dashboard_has_regions_instead_of_an_order() -> None:

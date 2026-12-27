@@ -10,14 +10,10 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import Any, Final, cast
 
-from .assistant_hiding import shown_id
 from .items import CONTAINER_KIND, MAX_ID_LENGTH, every_item, path_to
 from .validation import DashboardValidationError, fail, string
-
-if TYPE_CHECKING:
-    from collections.abc import Collection
 
 type Element = dict[str, Any]
 
@@ -29,8 +25,6 @@ _BESIDE: Final = {
     "remove": set[str](),
     "dashboard": {"clear"},
 }
-# Where an Inklet has what its user chose.
-_SETTINGS: Final = ("widget.options.", "widget.sources.")
 # Only another operation changes them, or nothing does.
 _FIXED: Final = frozenset({"id", "kind", "children"})
 _OF_DASHBOARD: Final = frozenset({"name", "language", "timeFormat", "layout"})
@@ -41,8 +35,6 @@ class Changes:
     """A design that operations change, and which elements they were about."""
 
     design: Element
-    # The types of the Inklets that are installed.
-    widget_types: Collection[str]
     # The ids of the elements that were added, set or moved. One that is removed later
     # can still be here.
     touched: set[str] = field(default_factory=set)
@@ -56,13 +48,6 @@ class Changes:
     @property
     def _is_basic(self) -> bool:
         return bool(self.design["mode"] == "basic")
-
-    def named_for_errors(self) -> Element:
-        """Return a copy in which each element is called by its id."""
-        design = deepcopy(self.design)
-        for item in every_item(design["items"]):
-            item["name"] = shown_id(item["id"])
-        return design
 
     def _every(self) -> list[Element]:
         return list(every_item(self.design["items"]))
@@ -139,8 +124,7 @@ class Changes:
             fail("in a basic dashboard the region decides the frame")
         item = path[-1]
         settled = _settled(item)
-        is_missing = settled[0] not in [None, *self.widget_types]
-        _clear(item, place.get("clear", []), sealed=_SETTINGS if is_missing else ())
+        _clear(item, place.get("clear", []))
         _merge(item, fields)
         if _settled(item) != settled:
             fail(
@@ -180,13 +164,11 @@ class Changes:
         target.insert(last if after is None else ids.index(after) + 1, item)
 
 
-def changed_design(
-    design: Element, operations: object, widget_types: Collection[str]
-) -> Changes:
+def changed_design(design: Element, operations: object) -> Changes:
     """Return a copy of a valid design with all operations, or raise what is wrong."""
     if not isinstance(operations, list) or not 0 < len(operations) <= MAX_OPERATIONS:
         fail(f"changes must be a list of 1 to {MAX_OPERATIONS} operations")
-    changes = Changes(deepcopy(design), widget_types)
+    changes = Changes(deepcopy(design))
     for number, operation in enumerate(operations, 1):
         try:
             changes.apply(deepcopy(operation))
@@ -223,20 +205,12 @@ def _merge(old: Element, new: Element) -> None:
             old[key] = value
 
 
-def _clear(
-    target: Element,
-    names: object,
-    *,
-    only: frozenset[str] | None = None,
-    sealed: tuple[str, ...] = (),
-) -> None:
-    """Remove fields, such as `expressions.value`. What is in `sealed` is not told."""
+def _clear(target: Element, names: object, only: frozenset[str] | None = None) -> None:
+    """Remove fields. A dot leads into an object, as in `expressions.value`."""
     if not isinstance(names, list):
         fail("clear must be a list")
-    for name in map(str, names):
-        if name.startswith(sealed):
-            fail("the settings of an Inklet that is not installed cannot be cleared")
-        *outer, last = name.split(".")
+    for name in names:
+        *outer, last = str(name).split(".")
         first = [*outer, last][0]
         if first in _FIXED or (only is not None and first not in only):
             fail(f"{name} cannot be cleared")

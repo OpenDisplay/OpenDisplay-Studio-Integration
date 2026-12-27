@@ -181,52 +181,20 @@ async def test_an_entity_that_is_not_shared_is_refused_as_one_that_does_not_exis
 
 
 @pytest.mark.parametrize(
-    ("item", "codes"),
-    [
-        (text(expressions={"value": "{{ states('sen' ~ 'sor.a') }}"}), ["entities"]),
-        (
-            {
-                "id": "plot",
-                "kind": "primitive",
-                "primitive": {
-                    "type": "plot",
-                    "data": [{"entity": SHARED}],
-                    "x_start": 0,
-                    "y_start": 0,
-                    "x_end": 99,
-                    "y_end": 99,
-                },
-                "expressions": {"data": "{{ [dict(entity='sen' ~ 'sor.secret')] }}"},
-            },
-            ["entities"],
-        ),
-        (widget("device-card", {"device": [{"id": "a"}]}), ["entities"]),
-        (image(), ["web_address"]),
-        (
-            image(expressions={"url": "https://a.example/{{ now() }}"}),
-            ["entities", "web_address", "address"],
-        ),
-    ],
-    ids=[
-        "template",
-        "template for entities",
-        "device",
-        "address",
-        "address from a template",
-    ],
+    "expressions", [{}, {"url": "https://a.example/{{ now() }}"}], ids=["text", "both"]
 )
-async def test_what_the_user_should_look_at_is_a_warning(
-    reader: Assistant, item: Item, codes: list[str]
+async def test_a_web_address_is_a_warning_that_does_not_repeat_it(
+    reader: Assistant, expressions: dict[str, str]
 ) -> None:
-    box = {"x": 0, "y": 0, "width": 300, "height": 200, "children": [item]}
-    container = {"id": "box", "kind": "container", **box}
+    box = {"x": 0, "y": 0, "width": 300, "height": 200}
+    children = [image(expressions=expressions)]
+    container = {"id": "box", "kind": "container", **box, "children": children}
     answer = await propose(reader, write_yaml({"items": [container]}))
 
-    whole = {"entities": "entities_unclear", "address": "address_from_template"}
     assert [(one["code"], one["elements"]) for one in answer["warnings"]] == [
-        (whole.get(code, code), [item["id"]]) for code in codes
+        ("web_address", ["image"])
     ]
-    assert "nas.example" not in str(answer)
+    assert "example" not in str(answer)
 
 
 @pytest.mark.parametrize(
@@ -379,20 +347,6 @@ async def test_the_check_tells_what_does_not_fit_but_no_value_of_the_home(
     assert all(one["elements"] == [small["id"]] for one in sizes)
     assert small["id"] in first["positions"]
     assert not [one for one in ("4711", "s3cret") if one in str(first)]
-
-
-async def test_an_answer_does_not_tell_which_domains_the_home_has(
-    hass: HomeAssistant, reader: Assistant
-) -> None:
-    item = text(expressions={"value": "{{ 'acme.a' }}{{ states('valve.' ~ 'a') }}"})
-    yaml = write_yaml({"items": [item]})
-
-    before = await propose(reader, yaml)
-    hass.states.async_set("acme.b", "on")
-    after = await propose(reader, yaml)
-
-    assert before.pop("proposal_id") != after.pop("proposal_id")
-    assert before == after
 
 
 async def test_a_size_can_be_a_decimal_number_without_a_part_of_a_pixel(

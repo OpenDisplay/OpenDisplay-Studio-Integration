@@ -12,7 +12,6 @@ from collections.abc import Callable, Iterator
 from typing import Any, Final
 
 from .bindings import BINDINGS
-from .data_providers.resolver import OPTION_REFERENCE_PREFIX, PICK_REFERENCE_PREFIX
 from .home_entities import ENTITY_SELECTOR, entity_config
 from .items import every_item
 from .primitives import ENTITY_ID_PATTERN, ENTITY_SHAPES, PrimitiveRegistry
@@ -109,37 +108,6 @@ class EntityPlaces:
             for field in fields
         )
 
-    def has_entities_from_template(self, item: Element) -> bool:
-        """Return whether a template gives a field in which any entity can stand."""
-        if item["kind"] != "primitive":
-            return False
-        definition = self._primitives.definition(item["primitive"]["type"])
-        templates = item.get("expressions", {})
-        return any(
-            field["key"] in templates and _can_hold_entity(field)
-            for field in definition["fields"]
-        )
-
-    def settings_for_sources(self, widget: Element) -> Iterator[tuple[Element, str]]:
-        """
-        Yield the settings that only a data source understands, unless they are empty.
-
-        Each is the values it is in and its key. What an entity is, everybody knows.
-        """
-        if widget["type"] not in self._registry.widget_types:
-            return
-        data = self._registry.package(widget["type"]).manifest["data"]
-        parameters = {str(one) for params in data.values() for one in params.values()}
-        for fields, values in self.settings(widget):
-            for field in fields:
-                key, [kind] = field["key"], field["selector"]
-                is_parameter = kind == "text" and not parameters.isdisjoint(
-                    {OPTION_REFERENCE_PREFIX + key, PICK_REFERENCE_PREFIX + key}
-                )
-                is_data = "data" in field and kind != ENTITY_SELECTOR
-                if values.get(key) and (is_parameter or is_data):
-                    yield values, key
-
     def settings(
         self, widget: dict[str, Any]
     ) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
@@ -177,12 +145,6 @@ def _visit_fields(
         elif isinstance(value, str) and _names_entity(field, value):
             config = {"domain": field["domains"]} if "domains" in field else {}
             values[field["key"]] = visit_entity(value, config, item)
-
-
-def _can_hold_entity(field: dict[str, Any]) -> bool:
-    """Return whether a field or one nested in it is for an entity."""
-    nested = field.get("nested", [])
-    return field["shape"] in ENTITY_SHAPES or any(map(_can_hold_entity, nested))
 
 
 def _names_entity(field: dict[str, Any], value: str) -> bool:
