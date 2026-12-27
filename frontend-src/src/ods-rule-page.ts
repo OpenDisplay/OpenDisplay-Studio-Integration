@@ -22,17 +22,22 @@ import { emit, type OdsEvent } from "./events";
 import { choicesHelp } from "./display-schedules";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import {
+  canStore,
   editedRule,
   hasEnd,
+  hasEndAnyway,
   isAboutDashboard,
   isComplete,
   isEdited,
+  isEndLost,
   rebased,
+  replacedKeys,
   replacesChange,
   ruleChoices,
   shownBy,
   typedEnd,
   withEdit,
+  withEnd,
   type RuleDraft,
   type RuleInput,
 } from "./rule-draft";
@@ -159,7 +164,7 @@ export class OdsRulePage extends LitElement {
 
   private get canSave(): boolean {
     const { told, draft, isDeleted } = this;
-    return isComplete(told, draft) && (isDeleted || isEdited(told, draft));
+    return isDeleted ? isComplete(told, draft) : canStore(told, draft);
   }
 
   private onDashboard(event: Event): void {
@@ -168,7 +173,8 @@ export class OdsRulePage extends LitElement {
   }
 
   private onEnd(event: OdsEvent<"rule-end-change">): void {
-    this.change("end", event.detail.end);
+    const { draft, told, sent } = this;
+    this.draft = withEnd(draft, told, event.detail.end, sent !== undefined);
   }
 
   private onUrgent(event: OdsEvent<"primitive-field-change">): void {
@@ -253,6 +259,20 @@ export class OdsRulePage extends LitElement {
     `;
   }
 
+  /** What is stored of a field that somebody else changed too. */
+  private renderStored(
+    key: keyof RuleInput,
+    text: string
+  ): TemplateResult | typeof nothing {
+    const isReplaced = replacedKeys(this.told, this.draft).includes(key);
+    const { storedNow } = strings.displays.rules.page;
+    return this.renderHelp(isReplaced ? storedNow(text) : "");
+  }
+
+  private storedSentence(clock: Clock): string {
+    return ruleSentence(this.told, this.display, this.dashboards, clock);
+  }
+
   private renderSelect(chosen: string | null): TemplateResult {
     const { told, draft, display, dashboards } = this;
     const isRefused = this.dashboardFailure !== "";
@@ -287,7 +307,7 @@ export class OdsRulePage extends LitElement {
   }
 
   /** What the rule shows. A step in a list stays as it is, and the sentence says it. */
-  private renderShow(): TemplateResult | typeof nothing {
+  private renderShow(clock: Clock): TemplateResult | typeof nothing {
     const { display, dashboards, edited } = this;
     const chosen = shownBy(edited);
     if (chosen === undefined) return nothing;
@@ -297,6 +317,7 @@ export class OdsRulePage extends LitElement {
           ${strings.displays.rules.page.shows}
         </label>
         ${this.renderSelect(chosen)}
+        ${this.renderStored("show", this.storedSentence(clock))}
         ${this.renderAlert("error", this.dashboardFailure, "show-refused")}
         ${this.renderHelp(choicesHelp(display, dashboards))}
       </div>
@@ -307,8 +328,9 @@ export class OdsRulePage extends LitElement {
     const { told, draft, display } = this;
     const end = typedEnd(told, draft);
     if (!end) return nothing;
+    const runs = isRunning(display, told.id, clock) ? "this" : "other";
     const help = endHelp(end, told, {
-      isRunning: isRunning(display, told.id, clock),
+      runs: display.running ? runs : undefined,
       isEdited: draft.end !== undefined,
     });
     return html`
@@ -319,6 +341,7 @@ export class OdsRulePage extends LitElement {
         @rule-end-change=${this.onEnd}
         @keydown=${this.onKey}
       ></ods-rule-end>
+      ${this.renderStored("end", this.storedSentence(clock))}
     `;
   }
 
@@ -344,8 +367,10 @@ export class OdsRulePage extends LitElement {
   private renderUrgent(): TemplateResult | typeof nothing {
     const { told, draft, edited } = this;
     const end = typedEnd(told, draft);
-    if (end ? end.kind !== "stays" : hasEnd(edited)) return nothing;
-    const { atOnce, atOnceHelp } = strings.displays.rules.page;
+    const isSuperfluous = hasEndAnyway(told, draft);
+    const isHidden = end ? end.kind !== "stays" : hasEnd(edited);
+    if (isHidden && !isSuperfluous) return nothing;
+    const { atOnce, atOnceHelp, hasEndNow } = strings.displays.rules.page;
     const field: PrimitiveField = {
       key: "urgent",
       label: atOnce,
@@ -360,7 +385,7 @@ export class OdsRulePage extends LitElement {
           .disabled=${this.isSaving}
           @primitive-field-change=${this.onUrgent}
         ></ods-value-field>
-        ${this.renderHelp(atOnceHelp)}
+        ${this.renderHelp(isSuperfluous ? hasEndNow : atOnceHelp)}
         ${this.renderAlert("warning", edited.urgent ? this.batteryWarning : "")}
       </div>
     `;
@@ -394,6 +419,7 @@ export class OdsRulePage extends LitElement {
             @keydown=${this.onKey}
           />
         </div>
+        ${this.renderStored("name", this.told.name)}
         ${this.renderAlert(
           "error",
           isMissing ? page.nameMissing : "",
@@ -405,10 +431,13 @@ export class OdsRulePage extends LitElement {
 
   /** What happened to the rule somewhere else while it is edited here. */
   private renderNews(): TemplateResult | typeof nothing {
-    const { changed, deleted } = strings.displays.rules.page;
+    const { told, draft } = this;
+    const { changed, deleted, endLost } = strings.displays.rules.page;
     if (this.isDeleted) return this.renderAlert("warning", deleted);
+    if (isEndLost(told, draft)) return this.renderAlert("warning", endLost);
     const isRefused = this.save.code === "rule_changed";
-    const isReplacing = !isRefused && replacesChange(this.told, this.draft);
+    const isReplacing =
+      !isRefused && (replacesChange(told, draft) || hasEndAnyway(told, draft));
     return this.renderAlert("warning", isReplacing ? changed : "");
   }
 
@@ -424,7 +453,7 @@ export class OdsRulePage extends LitElement {
         .isSaving=${this.isSaving}
         @page-save=${this.store}
       >
-        ${this.renderNews()} ${this.renderShow()} ${this.renderEnd(clock)}
+        ${this.renderNews()} ${this.renderShow(clock)} ${this.renderEnd(clock)}
         ${this.renderUrgent()} ${this.renderSentence(clock)}
         ${this.renderName()}
         <p class="field-help">${page.stays}</p>

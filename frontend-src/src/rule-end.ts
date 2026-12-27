@@ -21,13 +21,16 @@ type StoredEnd = Pick<DisplayRule, "forMinutes" | "until">;
 /** As in the backend, up to 7 days. */
 export const RULE_MINUTES: MinuteRange = [1, 7 * 24 * 60];
 /** What a user finds who chooses another kind of end. */
-const FIRST_MINUTES = 10;
-const FIRST_TIME = "18:00";
+const FIRST: RuleEnd = { kind: "stays", minutes: "10", time: "18:00" };
 
-export const endOf = ({ forMinutes, until }: StoredEnd): RuleEnd => {
+/** The end that is stored, with what was typed for the other kinds. */
+export const endOf = (
+  { forMinutes, until }: StoredEnd,
+  typed: RuleEnd = FIRST
+): RuleEnd => {
   const texts = {
-    minutes: String(forMinutes ?? FIRST_MINUTES),
-    time: until ?? FIRST_TIME,
+    minutes: String(forMinutes ?? typed.minutes),
+    time: until ?? typed.time,
   };
   if (forMinutes !== null) return { kind: "for", ...texts };
   return { kind: until === null ? "stays" : "until", ...texts };
@@ -61,23 +64,34 @@ export const storedEnd = (end: RuleEnd): StoredEnd | undefined => {
   };
 };
 
-/** Home Assistant took another key for the kind of a trigger before. */
-const isFixedTime = (one: Record<string, unknown>): boolean =>
-  (one.trigger ?? one.platform) === "time";
+/** A time as such, and not that of a helper, a sensor or a template. */
+const isClockTime = (at: unknown): boolean =>
+  typeof at === "string" && /^\d{1,2}(:\d{2}){1,2}$/.test(at);
+
+/**
+ * Whether Studio can start the rule later for this, see `rule_clock.py`. Home Assistant took
+ * another key for the kind of a trigger before.
+ */
+const isFixedTime = (one: Record<string, unknown>): boolean => {
+  const isOn = one.enabled === undefined || one.enabled === true;
+  const isTime = (one.trigger ?? one.platform) === "time";
+  return isOn && isTime && [one.at].flat().some(isClockTime);
+};
 
 /** What the user should know about an end before it is saved. */
 export const endHelp = (
   { kind }: RuleEnd,
   rule: Pick<DisplayRule, "triggers" | "enabled">,
-  { isRunning, isEdited }: { isRunning: boolean; isEdited: boolean }
+  { runs, isEdited }: { runs?: "this" | "other"; isEdited: boolean }
 ): string[] => {
   if (kind === "stays") return [];
-  const { countsFromStart, runsNow, startsNow } = strings.displays.rules.page;
-  const canStart =
-    isEdited && rule.enabled && !isRunning && rule.triggers.some(isFixedTime);
+  const text = strings.displays.rules.page;
+  const isNew = isEdited && rule.enabled && runs !== "this";
   return [
-    ...(kind === "for" ? [countsFromStart] : []),
-    ...(isRunning ? [runsNow] : []),
-    ...(canStart ? [startsNow] : []),
+    ...(kind === "for" ? [text.countsFromStart] : []),
+    ...(runs === "this" ? [text.runsNow] : []),
+    // The display only tells which rule is shown, and not which others go on.
+    ...(isNew && runs === "other" ? [text.mayRun] : []),
+    ...(isNew && rule.triggers.some(isFixedTime) ? [text.startsNow] : []),
   ];
 };

@@ -144,18 +144,20 @@ export class MockDisplays {
   public setRule(message: Record<string, unknown>): { rule: DisplayRule } {
     const { rule, based_on: basedOn } = message as {
       rule: DisplayRule;
-      based_on: DisplayRule | null;
+      based_on?: DisplayRule | null;
     };
     const unknown = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
     if (unknown) throw refusal("invalid_rule", `${unknown} is not a setting`);
     const { deviceId, rules } = this.named(message);
     const known = rules.filter(isUsable).find(({ id }) => id === rule.id);
-    const isExpected = [basedOn, rule].some(
-      (one) => known && one && isSameRule(known, one)
-    );
+    // Without a rule to compare with, the backend replaces whatever is there.
+    const isExpected =
+      basedOn === undefined ||
+      [basedOn, rule].some((one) => known && one && isSameRule(known, one));
     if (known && !isExpected) throw refusal("rule_changed", "Another rule");
-    if (!known && !basedOn) this.change(deviceId, { rules: [...rules, rule] });
-    else this.replaceRule(message, rule.id, [rule]);
+    if (!known && basedOn === null) {
+      this.change(deviceId, { rules: [...rules, rule] });
+    } else this.replaceRule(message, rule.id, [rule]);
     return { rule };
   }
 
@@ -165,7 +167,10 @@ export class MockDisplays {
       enabled: boolean;
     };
     const { rules } = this.named(message);
-    const known = rules.filter(isUsable).find((rule) => rule.id === id);
+    const known = rules.find((rule) => rule.id === id);
+    if (known && !isUsable(known)) {
+      throw refusal("invalid_rule", "The rule is damaged");
+    }
     this.replaceRule(message, id, known ? [{ ...known, enabled }] : []);
     return null;
   }

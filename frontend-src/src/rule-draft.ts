@@ -37,7 +37,12 @@ interface Edit<Value> {
   before: Value;
 }
 
-export type RuleDraft = { [Key in EditedKey]?: Edit<RuleInput[Key]> };
+type Edits = { [Key in EditedKey]?: Edit<RuleInput[Key]> };
+
+export interface RuleDraft extends Edits {
+  /** The end that was typed last, also if that is the stored one again. */
+  typed?: RuleEnd;
+}
 
 const KEYS: EditedKey[] = ["name", "show", "end", "urgent"];
 
@@ -77,13 +82,23 @@ export const withEdit = <Key extends EditedKey>(
   return { ...others, [key]: { value, before: edit?.before ?? stored } };
 };
 
+/** The same for an end, which also keeps what was typed for the kinds not chosen now. */
+export const withEnd = (
+  draft: RuleDraft,
+  told: DisplayRule,
+  end: RuleEnd,
+  mayBeStored = false
+): RuleDraft => ({
+  ...withEdit(draft, told, "end", end, mayBeStored),
+  typed: end,
+});
+
 /** The same changes, but of the rule as it is now. */
-export const rebased = (
-  { name, show, end, urgent }: RuleDraft,
-  told: DisplayRule
-): RuleDraft => {
+export const rebased = (draft: RuleDraft, told: DisplayRule): RuleDraft => {
+  const { name, show, end, urgent } = draft;
   const before = inputOf(told);
   return {
+    ...draft,
     ...(name && { name: { ...name, before: before.name } }),
     ...(show && { show: { ...show, before: before.show } }),
     ...(end && { end: { ...end, before: before.end } }),
@@ -94,11 +109,11 @@ export const rebased = (
 /** The end of a rule as it is typed now. Only a rule that shows a dashboard can have one. */
 export const typedEnd = (
   told: DisplayRule,
-  { show, end }: RuleDraft
+  { show, end, typed }: RuleDraft
 ): RuleEnd | undefined => {
   const shown = shownBy({ ...told, show: show ? show.value : told.show });
   if (shown === undefined) return undefined;
-  return end ? end.value : endOf(told);
+  return end ? end.value : endOf(told, typed);
 };
 
 const isIncomplete = (told: DisplayRule, draft: RuleDraft): boolean => {
@@ -108,6 +123,14 @@ const isIncomplete = (told: DisplayRule, draft: RuleDraft): boolean => {
 
 export const hasEnd = ({ forMinutes, until }: DisplayRule): boolean =>
   forMinutes !== null || until !== null;
+
+/** Whether the user typed another end for a rule that cannot have one any more. */
+export const isEndLost = (told: DisplayRule, draft: RuleDraft): boolean =>
+  draft.end !== undefined && typedEnd(told, draft) === undefined;
+
+/** Whether the user chose an end, and not that the rule stays. */
+const hasChosenEnd = ({ typed }: RuleDraft): boolean =>
+  typed !== undefined && typed.kind !== "stays";
 
 /** The rule as it is stored if the user saves now. An end that is incomplete does not count. */
 export const editedRule = (
@@ -122,35 +145,52 @@ export const editedRule = (
     name: name ? name.value.trim() : told.name,
     show: show ? show.value : told.show,
   };
-  // One with an end is always shown at once, so nobody sees that setting.
-  const isUrgencyKept = !urgent || hasEnd(edited);
+  // One with an end is always shown at once, so who chose that does not see this setting.
+  const isUrgencyKept = !urgent || (hasEnd(edited) && hasChosenEnd(draft));
   return storableRule({
     ...edited,
     urgent: isUrgencyKept ? told.urgent : urgent.value,
   });
 };
 
+/** Whether “at once” was chosen for a rule that somebody else gave an end meanwhile. */
+export const hasEndAnyway = (told: DisplayRule, draft: RuleDraft): boolean => {
+  const edited = editedRule(told, draft);
+  return hasEnd(edited) && edited.urgent !== told.urgent;
+};
+
+const hasNews = (told: DisplayRule, draft: RuleDraft): boolean =>
+  !isSameRule(told, editedRule(told, draft));
+
 export const isEdited = (told: DisplayRule, draft: RuleDraft): boolean =>
-  isIncomplete(told, draft) || !isSameRule(told, editedRule(told, draft));
+  isIncomplete(told, draft) || isEndLost(told, draft) || hasNews(told, draft);
 
 /** Whether everything is there that a rule needs. */
 export const isComplete = (told: DisplayRule, draft: RuleDraft): boolean =>
   !isIncomplete(told, draft) && editedRule(told, draft).name !== "";
 
-/** Whether saving would take back what somebody else changed meanwhile. */
-export const replacesChange = (
+/** Whether there is something to store. An end that is lost is not. */
+export const canStore = (told: DisplayRule, draft: RuleDraft): boolean =>
+  isComplete(told, draft) && hasNews(told, draft);
+
+/** What somebody else changed meanwhile, and saving would replace. */
+export const replacedKeys = (
   told: DisplayRule,
   draft: RuleDraft
-): boolean => {
+): EditedKey[] => {
+  const edits: Edits = draft;
   const stored = inputOf(told);
   const edited = inputOf(editedRule(told, draft));
   const isReplaced = <Key extends EditedKey>(key: Key): boolean => {
-    const edit = draft[key];
+    const edit = edits[key];
     if (!edit || isSameInput(key, edit.before, stored[key])) return false;
     return !isSameInput(key, edited[key], stored[key]);
   };
-  return KEYS.some(isReplaced);
+  return KEYS.filter(isReplaced);
 };
+
+export const replacesChange = (told: DisplayRule, draft: RuleDraft): boolean =>
+  replacedKeys(told, draft).length > 0;
 
 /** What the backend refuses about the dashboard of a rule, and not about the whole rule. */
 const DASHBOARD_REFUSALS = new Set([

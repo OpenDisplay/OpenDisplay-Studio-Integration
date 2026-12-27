@@ -6,6 +6,7 @@ import {
   storedEnd,
   type RuleEnd,
 } from "./rule-end";
+import type { DisplayRule } from "./types";
 
 const FOR: RuleEnd = { kind: "for", minutes: "10", time: "18:00" };
 const UNTIL: RuleEnd = { ...FOR, kind: "until", time: "09:00" };
@@ -49,27 +50,40 @@ describe("the end of a rule", () => {
 });
 
 describe("what is said about a new end", () => {
-  const at = { triggers: [{ trigger: "time", at: "07:00" }], enabled: true };
+  const at: Pick<DisplayRule, "triggers" | "enabled"> = {
+    triggers: [{ trigger: "time", at: "07:00" }],
+    enabled: true,
+  };
   const text = (
     end: RuleEnd,
     rule: typeof at,
-    now: { isRunning?: boolean; isEdited?: boolean }
-  ) =>
-    endHelp(end, rule, { isRunning: false, isEdited: true, ...now }).join(" ");
+    now: { runs?: "this" | "other"; isEdited?: boolean }
+  ) => endHelp(end, rule, { isEdited: true, ...now }).join(" ");
 
   it("tells what becomes of the rule that runs", () => {
     const runs = "This rule runs now.";
-    expect(text(FOR, at, { isRunning: true })).toContain(runs);
-    expect(text(FOR, at, {})).not.toContain(runs);
-    expect(text({ ...FOR, kind: "stays" }, at, { isRunning: true })).toBe("");
+    const mayRun = "If this rule runs behind the one that is shown";
+    expect(text(FOR, at, { runs: "this" })).toContain(runs);
+    expect(text(FOR, at, { runs: "other" })).toContain(mayRun);
+    expect(text(FOR, at, {})).not.toMatch(`${runs}|${mayRun}`);
+    expect(text({ ...FOR, kind: "stays" }, at, { runs: "this" })).toBe("");
   });
 
   it("tells that a fixed time of today can count", () => {
-    const starts = "it starts as soon as you save";
+    const starts = "the rule starts as soon as you save";
     expect(text(UNTIL, at, {})).toContain(starts);
     expect(text(UNTIL, at, { isEdited: false })).not.toContain(starts);
     expect(text(UNTIL, { ...at, enabled: false }, {})).not.toContain(starts);
-    const other = { ...at, triggers: [{ trigger: "state", at: "" }] };
-    expect(text(UNTIL, other, {})).not.toContain(starts);
+    const both = { trigger: "time", at: ["input_datetime.up", "07:00:30"] };
+    expect(text(UNTIL, { ...at, triggers: [both] }, {})).toContain(starts);
+  });
+
+  it.each([
+    { trigger: "state", at: "07:00" },
+    { trigger: "time", at: "input_datetime.up" },
+    { trigger: "time", at: { entity_id: "sensor.up", offset: "00:05" } },
+    { trigger: "time", at: "07:00", enabled: false },
+  ])("promises no start that Studio cannot make up for: %j", (trigger) => {
+    expect(text(UNTIL, { ...at, triggers: [trigger] }, {})).toBe("");
   });
 });

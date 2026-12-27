@@ -549,10 +549,14 @@ export const german: StringsOverride = {
         runsNow:
           "Diese Regel läuft gerade. Wenn du speicherst, läuft sie mit dem neuen Ende weiter, gezählt ab ihrem Start. Ist das schon vorbei, endet die Regel sofort.",
         startsNow:
-          "Wenn die Uhrzeit, die diese Regel startet, vorbei ist und das neue Ende noch kommt, startet sie, sobald du speicherst.",
+          "Wenn ihre Startzeit vorbei ist und das neue Ende noch kommt, startet die Regel, sobald du speicherst, außer sie läuft schon.",
+        mayRun:
+          "Falls diese Regel hinter der gezeigten läuft, zählt auch ihr neues Ende ab ihrem Start.",
         atOnce: "Sofort zeigen",
         atOnceHelp:
-          "Die Regel wartet dann nicht auf den kürzesten Abstand zwischen zwei Aktualisierungen. Eine Taste des Displays wartet nie.",
+          "Die Regel wartet dann nicht auf den kürzesten Abstand zwischen zwei Aktualisierungen. Auch eine Taste des Displays wartet darauf nie. Nur eine Pause hält beides auf.",
+        hasEndNow:
+          "Diese Regel hat jetzt ein Ende und wird deshalb ohnehin sofort gezeigt.",
         onBattery:
           "Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert die Batterie schneller.",
         maybeOnBattery:
@@ -562,6 +566,9 @@ export const german: StringsOverride = {
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
         changedMeanwhile:
           "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
+        storedNow: (value: string): string => `Gespeichert ist jetzt: ${value}`,
+        endLost:
+          "Diese Regel wurde inzwischen geändert und kann jetzt kein Ende haben. Das Ende, das du gewählt hast, wird nicht gespeichert.",
         deleted:
           "Diese Regel wurde inzwischen gelöscht. Was du hier gewählt hast, ist noch da, und du kannst es als neue Regel speichern.",
         saveAsNew: "Als neue Regel speichern",

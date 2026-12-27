@@ -867,22 +867,50 @@ test("a save never takes back what somebody else stored at the same moment", asy
   page,
 }) => {
   await openRules(page);
-  await edit(page, "Morning").click();
-  await nameField(page).fill("Good morning");
+  await edit(page, "Washing machine").click();
+  await minutes(page).fill("20");
   await onCommand(page, SET, "wait");
   await save(page).click();
-  const changed = { ...MORNING, until: "10:00" };
-  await setRules(page, [LAUNDRY, changed]);
+  const changed = { ...LAUNDRY, forMinutes: 30 };
+  await setRules(page, [changed, MORNING]);
   await finishCommands(page);
   await expect(editor(page).getByRole("alert")).toHaveCount(1);
   await expect(editor(page)).toContainText("so nothing was saved yet");
-  await expect(editor(page)).toContainText("Shows Weather until 10:00");
-  await expect(nameField(page)).toHaveValue("Good morning");
+  await expect(minutes(page)).toHaveValue("20");
+  await expect(editor(page)).toContainText(
+    "Stored now: Shows Weather for 30 minutes"
+  );
 
   await save(page).click();
   await finishCommands(page);
-  await expect(rule(page, "Good morning")).toContainText("until 10:00");
+  await expect(rule(page, "Washing machine")).toContainText("for 20 minutes");
   expect(await lastCall(page, SET)).toMatchObject({ based_on: changed });
+
+  // A choice that no longer counts is still there, until the user takes it back.
+  const stays = { ...LAUNDRY, forMinutes: null };
+  await setRules(page, [stays]);
+  await edit(page, "Washing machine").click();
+  await atOnce(page).click();
+  await setRules(page, [LAUNDRY]);
+  await expect(editor(page)).toContainText("has an end now");
+  await expect(atOnce(page)).toBeChecked();
+  await atOnce(page).click();
+  await expect(atOnce(page)).toHaveCount(0);
+  await expect(save(page)).toHaveAttribute("disabled");
+  await minutes(page).fill("20");
+  await setRules(page, [{ ...stays, show: { move: "next" } }]);
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "it cannot have an end"
+  );
+  await expect(save(page)).toHaveAttribute("disabled");
+  let question = "";
+  page.once("dialog", (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeVisible();
+  expect(question).not.toBe("");
 });
 
 test("a rule that was deleted elsewhere is saved as a new one, only once", async ({
