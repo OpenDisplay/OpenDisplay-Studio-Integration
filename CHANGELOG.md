@@ -33,7 +33,7 @@
   begins in the middle again.
 - Make a photo look better on your display. An Image element has the sliders Brightness, Contrast and
   Color strength in its properties, from -100 to 100. The arrow beside a slider goes back to 0, and
-  another photo starts at 0 again. A display without colors has no slider for the color strength.
+  another photo starts at 0 again, but not with a template for the picture. A display without colors has no slider for the color strength.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.

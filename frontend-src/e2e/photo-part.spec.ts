@@ -1,7 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { storedDashboard } from "./helpers";
 import { callCount, openDashboard, openWithDashboards } from "./helpers";
-import { board, button, container, items, outline } from "./layout-helpers";
+import {
+  board,
+  button,
+  container,
+  items,
+  outline,
+  row,
+} from "./layout-helpers";
 import { boxOf, middleOf, PHONE, tab } from "./narrow-helpers";
 import { fingersOn, moveFingers } from "./touch-helpers";
 import { findItem } from "../src/tree";
@@ -357,6 +364,7 @@ test("the look of a photo follows a slider, one undo step for a drag", async ({
 }) => {
   const dashboard = board("Photos", [
     image("one", { resize_method: "stretch", brightness: 60 }),
+    image("two", { resize_method: "stretch", x: 200 }),
   ]);
   const openOn = async (palette: string) => {
     await openWithDashboards(page, [
@@ -391,6 +399,39 @@ test("the look of a photo follows a slider, one undo step for a drag", async ({
   await button(page, "Undo").click();
   await expect(shown).toHaveText("0");
   await expect(button(page, "Undo")).toBeDisabled();
+
+  await test.step("a cancelled drag changes nothing", async () => {
+    await strength.scrollIntoViewIfNeeded();
+    const dragBy = async (distance: number) => {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(start.x + distance, start.y, { steps: 3 });
+      await expect(shown).toHaveText(/^\+[1-9]/);
+    };
+    await dragBy(30);
+    await page.keyboard.press("Escape");
+    await expect(shown).toHaveText("0");
+    await page.mouse.move(start.x + 60, start.y);
+    await page.mouse.up();
+    await expect(shown).toHaveText("0");
+
+    const touch = await fingersOn(page);
+    await touch("touchStart", start);
+    await moveFingers(touch, [start], [{ x: start.x + 30, y: start.y }]);
+    await expect(shown).toHaveText(/^\+[1-9]/);
+    await touch("touchCancel");
+    await expect(shown).toHaveText("0");
+
+    // As if a second finger selected another photo meanwhile.
+    await dragBy(30);
+    await row(page, "two").dispatchEvent("click");
+    await expect(shown).toHaveText("0");
+    await page.mouse.move(start.x + 60, start.y);
+    await page.mouse.up();
+    await expect(shown).toHaveText("0");
+    await expect(button(page, "Undo")).toBeDisabled();
+  });
+  await outline(page, "one").click();
 
   await button(page, "Set Brightness back to 0").click();
   await expect(slider("Brightness")).toHaveValue("0");

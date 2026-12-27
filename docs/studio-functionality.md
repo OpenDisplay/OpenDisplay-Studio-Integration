@@ -626,9 +626,10 @@ The choice holds at any size of the frame.
 - The backend makes the picture as large as its frame and then changes it with Pillow, in this order,
   with the factor 1 + value / 100. What is transparent stays transparent, and does not count for the
   average brightness that the contrast is measured from.
-- One drag of a slider is one undo step. The preview follows when the slider is let go. The arrow beside
+- One drag of a slider is one undo step, and Escape takes it back. The preview follows when the slider is let go. The arrow beside
   a slider sets it back to 0, and so does the reset of the section.
-- Another photo, also an uploaded one, removes the three values in the same undo step.
+- Another photo, also an uploaded one, removes the three values in the same undo step; a template for the
+  picture keeps them.
 - There is no template for them. The slider for the color strength is not shown for a display with only
   black, white and grays, but a stored value stays for when the dashboard moves to another display.
 - The dialog for the visible part shows the photo without them.

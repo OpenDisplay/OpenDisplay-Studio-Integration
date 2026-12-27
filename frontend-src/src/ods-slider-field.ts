@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import { emit } from "./events";
 import { strings } from "./strings";
@@ -70,14 +71,36 @@ export class OdsSliderField extends LitElement {
 
   /** Where the slider is while the user moves it. */
   @state() private moved?: number;
+  /** How often a drag was cancelled. */
+  @state() private cancelled = 0;
   @query("input") private slider?: HTMLInputElement;
 
   private onMove(): void {
-    this.moved = this.slider?.valueAsNumber;
+    const value = this.slider?.valueAsNumber;
+    // Back where it began, a browser reports no end of the drag.
+    this.moved = value === this.value ? undefined : value;
   }
 
-  private onMoved(): void {
-    this.report(this.slider?.valueAsNumber ?? 0);
+  /** A browser also says this of a slider that goes away in a drag, just before it does. */
+  private async onMoved(): Promise<void> {
+    const value = this.moved;
+    await Promise.resolve();
+    if (value !== undefined && this.isConnected) this.report(value);
+  }
+
+  /** Only a new slider lets go of a pointer that is still down. */
+  private async cancelMove(): Promise<void> {
+    this.moved = undefined;
+    this.cancelled += 1;
+    await this.updateComplete;
+    this.slider?.focus();
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || this.moved === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.cancelMove();
   }
 
   private report(value: number): void {
@@ -120,16 +143,23 @@ export class OdsSliderField extends LitElement {
         ${this.renderReset(value)}
         <output>${value > 0 ? `+${value}` : value}</output>
       </div>
-      <input
-        type="range"
-        aria-label=${label}
-        min=${min}
-        max=${max}
-        .value=${live(String(value))}
-        .disabled=${this.disabled}
-        @input=${this.onMove}
-        @change=${this.onMoved}
-      />
+      ${keyed(
+        this.cancelled,
+        html`
+          <input
+            type="range"
+            aria-label=${label}
+            min=${min}
+            max=${max}
+            .value=${live(String(value))}
+            .disabled=${this.disabled}
+            @input=${this.onMove}
+            @change=${this.onMoved}
+            @keydown=${this.onKeyDown}
+            @pointercancel=${this.cancelMove}
+          />
+        `
+      )}
     `;
   }
 }

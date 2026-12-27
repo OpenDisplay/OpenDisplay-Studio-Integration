@@ -1481,7 +1481,12 @@ export class OdsInspector extends LitElement {
     field: PrimitiveField,
     control: TemplateResult
   ): TemplateResult {
-    if (field.shape === "slider") return control;
+    // A drag belongs to its element, also if another one is selected before it ends.
+    if (field.shape === "slider") {
+      return html`
+        ${keyed(`${item.id} ${field.key}`, control)}
+      `;
+    }
     return field.entityValue
       ? this.renderEntityField(item, field, control)
       : this.renderExpressible(item, field.key, field.label, control);

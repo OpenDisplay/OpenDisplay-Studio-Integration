@@ -339,6 +339,21 @@ class TestLoader:
             PrimitiveRegistry.from_directory(tmp_path)
 
     @pytest.mark.parametrize(
+        "wrong", ["studio: true\n    decimal: true", "studio: false"]
+    )
+    def test_rejects_a_slider_that_is_no_whole_number_of_studio(
+        self, tmp_path: Path, wrong: str
+    ) -> None:
+        text = self.valid() + (
+            "  - key: glow\n    label: Glow\n    shape: slider\n    max: 10\n"
+            f"    min: -10\n    {wrong}\n    optional: true\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match="whole numbers"):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
         ("shape", "aliases", "message"),
         [
             ("enum", "{old: missing}", "must replace an old value"),

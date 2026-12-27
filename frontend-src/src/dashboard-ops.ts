@@ -459,22 +459,22 @@ const dropDriven = (
 };
 
 /**
- * The primitive without the fields that only Studio knows and that have no value: they are missing
- * until the user chooses something. With another photo all of them go, because the part and the
- * look that suited one photo mean nothing in another one.
+ * Gives a primitive other values. What only Studio knows is missing while it has no value. With
+ * another photo all of that goes: a part and a look that suited one photo mean nothing in another.
  */
-const withoutUnchosen = (
+const mergeValues = (
   item: PrimitiveItem,
+  values: Record<string, unknown>,
   definitions: PrimitiveDefinition[],
   isAnotherPhoto = false
-): Primitive => {
-  const values: Record<string, unknown> = { ...item.primitive };
-  for (const { key, studio } of definitionFor(item, definitions)?.fields ??
-    []) {
-    if (studio && (isAnotherPhoto || values[key] === null)) delete values[key];
+): void => {
+  const merged: Record<string, unknown> = { ...item.primitive, ...values };
+  const fields = definitionFor(item, definitions)?.fields ?? [];
+  for (const { key } of fields.filter(({ studio }) => studio)) {
+    if (isAnotherPhoto || merged[key] === null) delete merged[key];
   }
-  // Only fields that may be missing are gone.
-  return values as unknown as Primitive;
+  // The values are typed loosely; the definition already decided what they may hold.
+  item.primitive = merged as unknown as Primitive;
 };
 
 /**
@@ -501,10 +501,7 @@ const setValues = (
     (key) => item.bindings?.[key]?.kind === "entity"
   );
   dropDriven(item, "bindings", replaced);
-  // The values are typed loosely; the definition already decided what they may hold.
-  item.primitive = { ...item.primitive, ...limited } as Primitive;
-  const isAnotherPhoto = changed.includes(PICTURE_KEY);
-  item.primitive = withoutUnchosen(item, definitions, isAnotherPhoto);
+  mergeValues(item, limited, definitions, changed.includes(PICTURE_KEY));
   keepCornersApart(item, Object.keys(values), display);
 };
 
@@ -551,9 +548,7 @@ export const resetPrimitiveFields = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive" || item.locked) return;
-  // The values are the defaults of the definition, which decided what a field may hold.
-  item.primitive = { ...item.primitive, ...values } as Primitive;
-  item.primitive = withoutUnchosen(item, definitions);
+  mergeValues(item, values, definitions);
   dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
   dropDriven(item, "expressions", Object.keys(values));

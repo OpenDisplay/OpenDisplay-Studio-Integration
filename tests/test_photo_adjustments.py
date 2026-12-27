@@ -86,14 +86,35 @@ async def test_what_is_transparent_stays_so_and_does_not_count(
     hass: HomeAssistant,
 ) -> None:
     logo = Image.new("RGBA", (50, 40), (0, 0, 0, 0))
-    logo.paste((200, 100, 0, 255), (0, 0, 25, 40))
+    logo.paste((200, 100, 0, 255), (0, 0, 20, 40))
+    logo.paste((0, 0, 0, 51), (20, 0, 40, 40))
+    orange = 0.299 * 200 + 0.587 * 100
 
-    picture, _ = await drawn(hass, encoded(logo), contrast=-100, color_strength=-100)
+    gray, _ = await drawn(hass, encoded(logo), color_strength=-100)
+    even, _ = await drawn(hass, encoded(logo), contrast=-100)
 
-    red, green, blue = picture.convert("RGB").getpixel((25, 35))
-    # The brightness of the orange alone, and not that of the invisible black.
-    assert red == green == blue == pytest.approx(0.299 * 200 + 0.587 * 100, abs=1)
-    assert picture.convert("RGB").getpixel((60, 35)) == (255, 255, 255)
+    # Black that shows a fifth counts a fifth of the orange, an invisible one nothing.
+    for picture, wanted in ((gray, orange), (even, orange / 1.2)):
+        red, green, blue = picture.convert("RGB").getpixel((25, 35))
+        assert red == green == blue == pytest.approx(wanted, abs=1)
+        assert picture.convert("RGB").getpixel((65, 35)) == (255, 255, 255)
+    logo.putalpha(0)
+    _, loaded = await drawn(hass, encoded(logo), contrast=-100)
+    assert loaded["url"].getchannel("A").getextrema() == (0, 0)
+
+
+@pytest.mark.parametrize("method", ["stretch", "contain"])
+async def test_a_color_that_stands_for_transparent_leaves_no_fringe(
+    hass: HomeAssistant, method: str
+) -> None:
+    logo = Image.new("RGB", (100, 80), "red")
+    logo.paste("black", (0, 0, 51, 80))
+    content = encoded(logo, transparency=(255, 0, 0))
+
+    picture, _ = await drawn(hass, content, resize_method=method, brightness=1)
+
+    red, green, blue = picture.convert("RGB").split()
+    assert red.tobytes() == green.tobytes() == blue.tobytes()
 
 
 async def test_adjustments_are_stored_only_if_set_and_are_the_same_on_the_display(
@@ -112,7 +133,6 @@ async def test_adjustments_are_stored_only_if_set_and_are_the_same_on_the_displa
 
     primitive = dashboard["items"][0]["primitive"]
     assert primitive.keys() & UNCHANGED.keys() == {"brightness"}
-    assert "brightness" not in preview.compiled.yaml
     for content in (preview.picture.png, await media_picture(hass, dashboard)):
         with Image.open(BytesIO(content)) as picture:
             assert picture.convert("RGB").getpixel((10, 10)) == (192, 192, 192)

@@ -8397,18 +8397,18 @@ var Qo = 60, $o = 3600, es = (e, t) => {
 		for (let e of n) delete r[e];
 		Object.keys(r).length === 0 && delete e[t];
 	}
-}, Ip = (e, t, n = !1) => {
-	let r = { ...e.primitive };
-	for (let { key: i, studio: a } of As(e, t)?.fields ?? []) a && (n || r[i] === null) && delete r[i];
-	return r;
+}, Ip = (e, t, n, r = !1) => {
+	let i = {
+		...e.primitive,
+		...t
+	}, a = As(e, n)?.fields ?? [];
+	for (let { key: e } of a.filter(({ studio: e }) => e)) (r || i[e] === null) && delete i[e];
+	e.primitive = i;
 }, Lp = (e, t, n, r) => {
 	let i = { ...t };
 	for (let t of As(e, r)?.fields ?? []) t.key in i && (i[t.key] = Pp(t, i[t.key], n));
 	let a = { ...e.primitive }, o = Object.keys(i).filter((e) => !Fu(a[e], i[e]));
-	Fp(e, "bindings", o.filter((t) => e.bindings?.[t]?.kind === "entity")), e.primitive = {
-		...e.primitive,
-		...i
-	}, e.primitive = Ip(e, r, o.includes("url")), zn(e, Object.keys(t), n);
+	Fp(e, "bindings", o.filter((t) => e.bindings?.[t]?.kind === "entity")), Ip(e, i, r, o.includes("url")), zn(e, Object.keys(t), n);
 }, Rp = (e, t, n, i, a, o) => {
 	let c = s(e.items, t);
 	if (c?.item.kind !== "primitive" || c.item.locked) return;
@@ -8420,10 +8420,7 @@ var Qo = 60, $o = 3600, es = (e, t) => {
 	Lp(l, { [n]: i }, e.display, a);
 }, zp = (e, t, n, r) => {
 	let i = c(e.items, t);
-	i?.kind !== "primitive" || i.locked || (i.primitive = {
-		...i.primitive,
-		...n
-	}, i.primitive = Ip(i, r), Fp(i, "bindings", Object.keys(n)), i.expressions && (Fp(i, "expressions", Object.keys(n)), zn(i, Object.keys(n), e.display)));
+	i?.kind !== "primitive" || i.locked || (Ip(i, n, r), Fp(i, "bindings", Object.keys(n)), i.expressions && (Fp(i, "expressions", Object.keys(n)), zn(i, Object.keys(n), e.display)));
 }, Bp = (e, t, n) => {
 	let r = c(e.items, t);
 	r?.kind !== "primitive" || r.locked || r.primitive.type === "dlimg" && Sd(r.primitive, n);
@@ -24157,7 +24154,7 @@ Y([z()], ON.prototype, "label", void 0), Y([z()], ON.prototype, "fieldKey", void
 //#region src/ods-slider-field.ts
 var kN = class extends F {
 	constructor(...e) {
-		super(...e), this.value = 0, this.disabled = !1;
+		super(...e), this.value = 0, this.disabled = !1, this.cancelled = 0;
 	}
 	static {
 		this.styles = [
@@ -24212,10 +24209,18 @@ var kN = class extends F {
 		];
 	}
 	onMove() {
-		this.moved = this.slider?.valueAsNumber;
+		let e = this.slider?.valueAsNumber;
+		this.moved = e === this.value ? void 0 : e;
 	}
-	onMoved() {
-		this.report(this.slider?.valueAsNumber ?? 0);
+	async onMoved() {
+		let e = this.moved;
+		await Promise.resolve(), e !== void 0 && this.isConnected && this.report(e);
+	}
+	async cancelMove() {
+		this.moved = void 0, this.cancelled += 1, await this.updateComplete, this.slider?.focus();
+	}
+	onKeyDown(e) {
+		e.key === "Escape" && this.moved !== void 0 && (e.preventDefault(), e.stopPropagation(), this.cancelMove());
 	}
 	report(e) {
 		this.moved = void 0, this.requestUpdate(), U(this, "primitive-field-change", {
@@ -24248,20 +24253,24 @@ var kN = class extends F {
         ${this.renderReset(r)}
         <output>${r > 0 ? `+${r}` : r}</output>
       </div>
-      <input
-        type="range"
-        aria-label=${e}
-        min=${t}
-        max=${n}
-        .value=${gN(String(r))}
-        .disabled=${this.disabled}
-        @input=${this.onMove}
-        @change=${this.onMoved}
-      />
+      ${yj(this.cancelled, N`
+          <input
+            type="range"
+            aria-label=${e}
+            min=${t}
+            max=${n}
+            .value=${gN(String(r))}
+            .disabled=${this.disabled}
+            @input=${this.onMove}
+            @change=${this.onMoved}
+            @keydown=${this.onKeyDown}
+            @pointercancel=${this.cancelMove}
+          />
+        `)}
     `;
 	}
 };
-Y([z({ attribute: !1 })], kN.prototype, "field", void 0), Y([z({ type: Number })], kN.prototype, "value", void 0), Y([z({ type: Boolean })], kN.prototype, "disabled", void 0), Y([B()], kN.prototype, "moved", void 0), Y([V("input")], kN.prototype, "slider", void 0), kN = Y([R("ods-slider-field")], kN);
+Y([z({ attribute: !1 })], kN.prototype, "field", void 0), Y([z({ type: Number })], kN.prototype, "value", void 0), Y([z({ type: Boolean })], kN.prototype, "disabled", void 0), Y([B()], kN.prototype, "moved", void 0), Y([B()], kN.prototype, "cancelled", void 0), Y([V("input")], kN.prototype, "slider", void 0), kN = Y([R("ods-slider-field")], kN);
 //#endregion
 //#region src/ods-anchor-picker.ts
 var AN = [
@@ -39214,7 +39223,9 @@ var BB = 340, VB = 560, HB = () => ({
 		return e.shape === "number" ? "" : "wide";
 	}
 	renderDrivable(e, t, n) {
-		return t.shape === "slider" ? n : t.entityValue ? this.renderEntityField(e, t, n) : this.renderExpressible(e, t.key, t.label, n);
+		return t.shape === "slider" ? N`
+        ${yj(`${e.id} ${t.key}`, n)}
+      ` : t.entityValue ? this.renderEntityField(e, t, n) : this.renderExpressible(e, t.key, t.label, n);
 	}
 	renderValueField(e, t) {
 		let n = { ...e.primitive }, r = N`

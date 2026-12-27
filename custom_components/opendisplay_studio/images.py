@@ -26,7 +26,7 @@ from aiohttp import ClientError, ClientResponseError, InvalidURL
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.hass_dict import HassKey
-from PIL import ExifTags, Image, ImageEnhance, ImageStat
+from PIL import ExifTags, Image, ImageChops, ImageEnhance, ImageStat
 
 from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
@@ -469,6 +469,7 @@ def _in_frame(element: dict[str, Any], source: _Source) -> dict[str, Any]:
     picture.load()
     if turn:
         picture = picture.rotate(-turn, expand=True)
+    picture = _with_alpha(picture)
     if element["resize_method"] == "contain":
         picture = _between_bars(picture, frame)
     elif picture.size != frame:
@@ -492,7 +493,8 @@ def _adjusted(picture: Image.Image, adjustments: Adjustments) -> Image.Image:
     whole = picture.convert("RGBA")
     transparency = whole.getchannel("A")
     colors = ImageEnhance.Brightness(whole.convert("RGB")).enhance(brightness)
-    colors = _with_contrast(colors, transparency, contrast)
+    if contrast != 1:
+        colors = _with_contrast(colors, transparency, contrast)
     colors = ImageEnhance.Color(colors).enhance(color_strength)
     colors.putalpha(transparency)
     return colors
@@ -502,12 +504,17 @@ def _with_contrast(
     colors: Image.Image, transparency: Image.Image, factor: float
 ) -> Image.Image:
     """
-    Do what `ImageEnhance.Contrast` does, but without what is transparent.
+    Do what `ImageEnhance.Contrast` does, but count a pixel only as far as it is seen.
 
-    Pillow takes the average of all pixels, also of those that nobody sees, such as the
-    bars beside a photo.
+    Pillow takes the average of all pixels, also of the transparent bars beside a photo.
     """
-    average = int(ImageStat.Stat(colors.convert("L"), transparency).mean[0] + 0.5)
+    seen = ImageStat.Stat(transparency).sum[0]
+    if not seen:
+        return colors
+    light = ImageStat.Stat(ImageChops.multiply(colors.convert("L"), transparency)).sum[
+        0
+    ]
+    average = int(light * 255 / seen + 0.5)
     gray = Image.new("RGB", colors.size, (average, average, average))
     return Image.blend(gray, colors, factor)
 

@@ -124,6 +124,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _check_aliases(field, where)
     if "domains" in field:
         _check_domains(field, where)
+    if shape == "slider" and (field.get("studio") is not True or "decimal" in field):
+        _malformed(f"{where}: a slider must be a field of Studio with whole numbers")
     if "studio" in field and (nested or field.get("optional") is not True):
         _malformed(f"{where}: a field of Studio must be optional and not nested")
     if "entityValue" in field and (nested or shape != "text"):
