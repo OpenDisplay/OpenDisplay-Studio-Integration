@@ -13,12 +13,9 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from . import test_assistant_hiding, test_assistants
-from .test_assistant_elements import install
 from .test_assistant_hiding import read, share, text
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from homeassistant.core import HomeAssistant
 
     from .test_assistants import Assistant
@@ -70,7 +67,7 @@ def home(reader: Assistant) -> Assistant:
     add_entity(hass, "sensor.bath", "Bath", area="Upstairs", code="s3cret", **climate)
     add_entity(hass, "sensor.wind", "Wind", unit_of_measurement="km/h")
     add_entity(hass, "calendar.family", "Family", area="Upstairs")
-    add_entity(hass, "sensor.tracker", "Phone of Anna: nas.local", area="At nas.local")
+    add_entity(hass, "sensor.tracker", "Phone at http://nas", area="http://nas/s3cret")
     add_entity(hass, "sensor.diary", "Diary", area="Cellar", is_shared=False)
     add_entity(hass, "person.anna", "Anna", area="Upstairs", is_shared=False)
     return reader
@@ -146,40 +143,6 @@ async def test_for_a_source_only_what_fits_it_is_found(home: Assistant) -> None:
         assert answer["error"] == "source_unknown"
 
 
-FILTERED = """\
-api: 1
-id: acme-solar
-name: Acme
-version: 1.0.0
-description: Shows a sensor
-icon: mdi:solar-power
-layout:
-  defaultSize: {width: 200, height: 100}
-  minSize: {width: 100, height: 50}
-sources:
-  - key: private
-    label: A
-    selector: {entity: {filter: {unit_of_measurement: nas.local}}}
-  - {key: named, label: B, selector: {entity: {include_entities: [sensor.bath]}}}
-  - {key: known, label: C, selector: {entity: {filter: {unit_of_measurement: km/h}}}}
-  - {key: warm, label: D, selector: {entity: {device_class: temperature}}}
-"""
-
-
-async def test_a_source_that_filters_by_something_hidden_is_as_unknown(
-    home: Assistant, tmp_path: Path
-) -> None:
-    add_entity(home.hass, "sensor.odd", "Odd", unit_of_measurement="nas.local")
-    await install(home, tmp_path, FILTERED)
-
-    unknown = await home.ask("find_entities", for_source="acme-solar.other")
-    for source in ("private", "named"):
-        answer = await home.ask("find_entities", for_source=f"acme-solar.{source}")
-        assert answer == unknown
-    assert await ids(home, for_source="acme-solar.known") == ["sensor.wind"]
-    assert await ids(home, for_source="acme-solar.warm") == ["sensor.bath"]
-
-
 async def test_every_source_for_entities_of_studio_can_be_searched(
     home: Assistant,
 ) -> None:
@@ -243,29 +206,9 @@ async def test_reading_stores_no_choice_for_an_entity_that_has_none(
     template = "{{ states('light.lamp') }}{{ states('light.legacy') }}"
 
     assert await ids(home, domain="light") == []
-    [found], _ = await read(home, text(expressions={"value": template}))
+    await read(home, text(expressions={"value": template}))
 
-    assert found["expressions"] == {"value": HIDDEN}
     assert hass.data[DATA_EXPOSED_ENTITIES].entities == unasked
     after = registry.async_get("light.lamp")
     assert after is not None
     assert after.options == lamp.options
-
-
-@pytest.mark.parametrize(
-    ("unit", "shown"),
-    [
-        ("EUR/kWh", "EUR/kWh"),
-        ("$/gal", "$/gal"),
-        ("EUR/Anna", HIDDEN),
-        ("nas/kWh", HIDDEN),
-    ],
-)
-async def test_a_price_is_shown_but_not_any_text_with_a_slash(
-    home: Assistant, unit: str, shown: str
-) -> None:
-    add_entity(home.hass, "sensor.price", "Price", unit_of_measurement=unit)
-
-    [price] = (await home.ask("find_entities", text="price"))["entities"]
-
-    assert price["unit"] == shown

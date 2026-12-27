@@ -15,7 +15,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 
 from .assistant_access import Refusal
-from .assistant_hiding import HIDDEN, SharedThings, is_shared, only_harmless
+from .assistant_hiding import HIDDEN, is_shared, without_secret
 from .assistant_tools import (
     ANSWERS_ARE_DATA,
     ReadingTool,
@@ -92,10 +92,6 @@ class FindEntities(ReadingTool):
         config: dict[str, Any] = {}
         if "for_source" in inputs:
             config = _source_config(hass.data[DOMAIN].widgets, inputs["for_source"])
-        nothing_shared = SharedThings(hass, "")
-        # What fits a filter would tell what the filter hides.
-        if only_harmless(config, nothing_shared) != config:
-            raise RefusedError(SOURCE_UNKNOWN)
         # The first time, this can read a file.
         checked = await hass.async_add_executor_job(checked_config, config)
         shared = {
@@ -108,7 +104,7 @@ class FindEntities(ReadingTool):
             raise RefusedError(SOURCE_UNKNOWN)
         known = [_known(hass, shared[entity_id]) for entity_id in fitting]
         return await hass.async_add_executor_job(
-            _found, known, nothing_shared, inputs["text"], inputs["limit"]
+            _found, known, inputs["text"], inputs["limit"]
         )
 
 
@@ -137,12 +133,10 @@ def _known(hass: HomeAssistant, state: State) -> dict[str, Any]:
     }
 
 
-def _found(
-    known: list[dict[str, Any]], nothing_shared: SharedThings, text: str, limit: int
-) -> dict[str, Any]:
+def _found(known: list[dict[str, Any]], text: str, limit: int) -> dict[str, Any]:
     """Return the entities with all words. It takes too long for the event loop."""
     words = set(text.casefold().split())
-    entities = [_shown(entity, nothing_shared) for entity in known]
+    entities = [_shown(entity) for entity in known]
     found = [entity for entity in entities if _has_words(entity, words)]
     found.sort(key=by_name)
     answer = {
@@ -153,14 +147,14 @@ def _found(
     return within_limit(answer)
 
 
-def _shown(entity: dict[str, Any], nothing_shared: SharedThings) -> Entity:
-    """Return what is plain of an entity, and leave out what it does not have."""
+def _shown(entity: dict[str, Any]) -> Entity:
+    """Return an entity without secrets, and leave out what it does not have."""
     shown = {"id": entity["id"], "name": HIDDEN}
     for key in ("name", "area", "unit", "device_class"):
         text = entity[key]
         # An integration can give anything as an attribute.
         if isinstance(text, str) and text:
-            shown[key] = shown_text(nothing_shared.text(text), MAX_NAME_SHOWN)
+            shown[key] = shown_text(without_secret(text), MAX_NAME_SHOWN)
     return shown
 
 

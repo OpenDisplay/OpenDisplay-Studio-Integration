@@ -1096,9 +1096,9 @@ Since: before 17.9
 ## An assistant gets the names of all displays and dashboards
 
 While AI assistants may use Studio, the names go to them as they are, also those of displays and
-dashboards that show something you did not share with assistants. Only web addresses that begin like
-`https://` and Bluetooth addresses are taken out. Give them names that tell nothing private, or leave
-the switch off.
+dashboards that show something you did not share with assistants. A name is only hidden if Studio
+recognizes an address, a password or a token in it. Give them names that tell nothing private, or
+leave the switch off.
 
 Accepted: a name is what the user and the assistant call a dashboard by. No step changes it yet.
 Since: 22.1b
@@ -1139,26 +1139,23 @@ Give all of them a `size` that also fits the longest one.
 Accepted: each text is as large as it can be. No step changes it yet.
 Since: 19.8
 
-## An assistant can read what your own texts say about something private
+## An assistant can read a secret that Studio does not recognize
 
-Studio hides from an assistant what it recognizes as private, but it cannot know what a text or a
-name means. "Anna is at the doctor" or a label such as "Alarm code 1234" goes to the assistant when
-it reads the dashboard. So does an address that is split over several elements, because each of them
-is looked at by itself.
+Studio hides addresses, passwords and tokens from an assistant by their usual form. It does not find
+"The alarm code is 1234", `nas.local`, an address that a template puts together, or a password that
+stands alone.
 
-Accepted: texts and names are what an assistant is asked to work with, and the page with the switch
-says that they are sent. No step changes it yet.
+Accepted: no filter finds every secret, and the page with the switch says not to put any in a
+dashboard. No step changes it yet.
 Since: 22.1c
 
-## An assistant finds harmless texts hidden
+## An assistant finds some harmless texts hidden
 
-Studio also hides what it does not understand, for example "km/h" and "Open 7.30/8.30" with a slash,
-an emoji, a number with seven digits or more, a sentence that ends right before a new line, and
-templates with variables, loops, square brackets or `format`. Of Inklets that are not from Studio it
-hides all texts, and of an Inklet with an entity that is not shared as well. Share the entity in
-Home Assistant under "Voice assistants" if the assistant should see it.
+A text or a template is hidden as a whole if a part of it looks like a secret, for example a link to
+a public page, "Login: at the desk" or a template with a variable that is called `token`. The id of
+a device in a Device card is hidden too.
 
-Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
+Accepted: the assistant can still move and change the rest of the element. No step changes it yet.
 Since: 22.1c
 
 ## A copy of a picture inside a dashboard can go over the limit
@@ -1259,19 +1256,6 @@ Since: 19.7
 An answer of `list_elements` or `describe_elements` above 32 KB is refused as a whole. For the list
 that takes about 50 more Inklets whose names and descriptions are as long as allowed, or 130 of usual
 length. One Inklet with a definition above 32 KB cannot be described either.
-Since: 22.1c
-
-## An assistant does not see some units
-
-`find_entities` shows a unit if a device class of Home Assistant has it, if it is a price such as
-`EUR/kWh` or if it is plain text. Any other one with a slash, such as `ct/kWh`, is `(hidden)`.
-Since: 22.1c
-
-## An assistant does not see some harmless things of Studio
-
-A version or a number with a letter directly before it, such as `v1.2`, is `(hidden)`, because it has
-the form of an entity id. An Inklet whose type has the form of a phone number, such as
-`acme-1234567`, or is longer than 64 characters is not listed for assistants.
 Since: 22.1c
 
 ## Studio does not notice the start screen of a display
