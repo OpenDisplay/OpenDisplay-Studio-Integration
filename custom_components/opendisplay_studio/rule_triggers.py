@@ -410,12 +410,14 @@ def _raw_entities(trigger: dict[str, Any]) -> Iterator[str]:
 def _is_one_missing(
     hass: HomeAssistant, devices: Iterable[str], entities: Iterable[str]
 ) -> bool:
-    known_devices, known_entities = dr.async_get(hass), er.async_get(hass)
+    known_devices = dr.async_get(hass)
     return any(
         known_devices.async_get(device_id) is None for device_id in devices
-    ) or any(
-        # One that was not set up yet is in the registry only.
-        hass.states.get(entity_id) is None
-        and known_entities.async_get(entity_id) is None
-        for entity_id in entities
-    )
+    ) or any(_is_entity_missing(hass, entity_id) for entity_id in entities)
+
+
+def _is_entity_missing(hass: HomeAssistant, entity_id: str) -> bool:
+    """Return whether an entity is gone, or turned off so that it tells nothing."""
+    entry = er.async_get(hass).async_get(entity_id)
+    # One that was not set up yet is in the registry only.
+    return hass.states.get(entity_id) is None if entry is None else entry.disabled

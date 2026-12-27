@@ -469,6 +469,13 @@
   disappears on black and white. Fills in such a color become dots, or black if they are dark. On a
   display with grays a color becomes the gray that is as dark as it looks. Short messages have the
   colors of the display too. With the OpenDisplay that comes with Home Assistant nothing changes.
+- Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
+  and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
+  it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas
+  shows where they are.
+- Start a rule of a display with a tap or a swipe. Choose "A touch area" or "A swipe" when you make
+  a rule, or "Make a rule for it" at a touch area in the editor. A swipe can turn the pages of a
+  list of dashboards.
 
 ## 0.3.0
 

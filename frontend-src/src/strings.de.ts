@@ -646,7 +646,7 @@ export const german: StringsOverride = {
         no_list:
           "Dieses Display nutzt keine Liste von Dashboards. Deshalb gibt es kein nächstes oder vorheriges.",
         trigger_missing:
-          "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr. Füge es wieder hinzu oder wähle etwas anderes, das die Regel startet.",
+          "Etwas, das diese Regel startet, gibt es in Home Assistant nicht mehr oder ist dort deaktiviert. Füge es wieder hinzu, aktiviere es oder wähle etwas anderes, das die Regel startet.",
         dashboard_unknown:
           "Das Dashboard wurde gelöscht. Deshalb hat diese Regel kein Dashboard, das sie zeigen kann. Wähle ein anderes für sie.",
         dashboard_draft:
@@ -678,6 +678,8 @@ export const german: StringsOverride = {
         atTime: "Zu einer Uhrzeit",
         onButton: "Eine Taste an diesem Display",
         whichButton: "Welche Taste?",
+        onArea: "Eine Touch-Fläche",
+        bySwipe: "Wischen",
         startAdded: (name: string): string =>
           `„${name}“ startet diese Regel. Unten kannst du das ändern.`,
         loadingPicker: "Lädt, was eine Regel starten kann…",
@@ -1938,6 +1940,37 @@ export const german: StringsOverride = {
       sw: "Südwesten",
       w: "Westen",
     },
+  },
+
+  touch: {
+    title: "Touch",
+    area: "Touch-Fläche",
+    name: "Name",
+    help: (limit: number): string =>
+      `Home Assistant bekommt jedes Antippen unter diesem Namen (höchstens ${limit} Zeichen). ` +
+      "Flächen mit gleichem Namen bewirken dasselbe. " +
+      "Nach dem Umbenennen ändere den Namen auch in ihren Regeln. " +
+      "Dafür braucht es ein Display mit Touch und OpenDisplay aus HACS. " +
+      "Im Schlaf spürt das Display keine Berührung.",
+    show: "Touch-Flächen anzeigen",
+    reserved: (name: string): string =>
+      `„${name}“ hat in Home Assistant eine andere Bedeutung. Wähle einen anderen Namen.`,
+    tooMany: (limit: number): string =>
+      `Ein Dashboard kann höchstens ${limit} Touch-Flächen haben.`,
+    areaNamed: (name: string): string => `Touch-Fläche ${name}`,
+    swipes: {
+      swipe_left: "Nach links wischen",
+      swipe_right: "Nach rechts wischen",
+      swipe_up: "Nach oben wischen",
+      swipe_down: "Nach unten wischen",
+    },
+    makeRule: "Regel dafür erstellen",
+    whichDisplay: "Für welches Display?",
+    saveFirst:
+      "Speichere zuerst das Dashboard. Dann kannst du eine Regel für diesen Namen erstellen.",
+    noDisplay: "Bei keinem passenden Display ist Touch aktiviert.",
+    missing: (name: string): string =>
+      `Kein Dashboard für dieses Display hat eine Touch-Fläche „${name}“.`,
   },
 
   zoom: {

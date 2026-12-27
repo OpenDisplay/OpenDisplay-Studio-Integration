@@ -33,6 +33,7 @@ import type {
   GridLayout,
   Margins,
   PauseChange,
+  AreaStart,
   DisplayRule,
   RuleChange,
   RuleTarget,
@@ -84,7 +85,8 @@ export interface OdsEventMap {
   "dashboard-new": undefined;
   /** Make a new dashboard from a file; `dashboard-import` is about the open one. */
   "dashboard-new-from-file": undefined;
-  "settings-open": { tab: SettingsTab };
+  /** `area` starts a new rule for a display. */
+  "settings-open": { tab: SettingsTab; area?: AreaStart };
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };
   /** Which cards are on the screen now, in the order they are shown. */
@@ -130,7 +132,10 @@ export interface OdsEventMap {
   /** The `value` of the choice. */
   "choice-pick": { value: unknown };
   /** Opens the page of a new rule. `show` is what it begins with, if that is known. */
-  "rule-add": { show?: RuleTarget };
+  "rule-add": {
+    show?: RuleTarget;
+    trigger?: DisplayRule["triggers"][number];
+  };
   /** Opens the page of a rule. */
   "rule-edit": { ruleId: string };
   /** The display has now what such a page sent, although no answer said so. */
@@ -203,6 +208,10 @@ export interface OdsEventMap {
   /** The picture of the selected Image is to be kept in the dashboard itself. */
   "picture-keep": undefined;
   "align-in-parent": { place: string };
+  /** The selected element is a touch area of that name; without one it is none. */
+  "touch-change": { name?: string };
+  /** Whether the pointer is on the settings of touch areas, which the canvas then shows. */
+  "touch-hover": { isOver: boolean };
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };
   "primitive-field-change": { key: string; value: unknown };

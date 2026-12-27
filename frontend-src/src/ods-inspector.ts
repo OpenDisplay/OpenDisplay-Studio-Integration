@@ -53,11 +53,18 @@ import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
 import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
-import { findItem, locate } from "./tree";
+import { findItem, isDebugGrid, locate } from "./tree";
 import { clamp } from "./math";
 import { keptSizeText } from "./kept-picture";
 import { drawnBox, measuredBox } from "./measured-box";
 import { photoToCut, pictureToKeep } from "./photo-target";
+import {
+  canAddArea,
+  firstTouchName,
+  MAX_TOUCH_AREAS,
+  MAX_TOUCH_NAME_LENGTH,
+} from "./touch-mark";
+import { areaNamesIn } from "./touch-starts";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -142,6 +149,22 @@ const shrinkField = (): PrimitiveField => ({
   label: strings.inspector.shrink,
   shape: "boolean",
   section: "layout",
+});
+
+const areaField = (): PrimitiveField => ({
+  key: "touch",
+  label: strings.touch.area,
+  shape: "boolean",
+  section: "layout",
+});
+
+const areaNameField = (): PrimitiveField => ({
+  key: "touchName",
+  label: strings.touch.name,
+  shape: "string",
+  section: "layout",
+  required: true,
+  maxLength: MAX_TOUCH_NAME_LENGTH,
 });
 
 /** What elements snap to: pixels, unless the dashboard has a column grid. */
@@ -454,6 +477,8 @@ export class OdsInspector extends LitElement {
   @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
+  /** The same one as it is stored. */
+  @property({ attribute: false }) public stored?: Dashboard;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   /** What describes the settings of the selected widget; there may be nothing that does. */
   @property({ attribute: false })
@@ -1305,6 +1330,80 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onTouchChoice(
+    event: OdsEvent<"primitive-field-change">,
+    item: StudioItem
+  ): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    const name = value === true ? firstTouchName(item) : value || undefined;
+    emit(this, "touch-change", { name: name && String(name) });
+  }
+
+  private onTouchHover(event: PointerEvent): void {
+    emit(this, "touch-hover", { isOver: event.type === "pointerenter" });
+  }
+
+  private renderTouchField(
+    item: StudioItem,
+    field: PrimitiveField,
+    value: unknown,
+    disabled = false
+  ): TemplateResult {
+    return html`
+      <ods-value-field
+        .field=${field}
+        .value=${value}
+        .disabled=${item.locked || disabled}
+        @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
+          this.onTouchChoice(event, item)}
+      ></ods-value-field>
+    `;
+  }
+
+  /** A display knows only the areas that are saved. */
+  private renderTouchRule(name: string): TemplateResult {
+    const { stored } = this;
+    const isKnown = stored && areaNamesIn(stored).includes(name);
+    const area = isKnown ? { dashboard: stored, name } : undefined;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        .disabled=${!area}
+        @click=${() => emit(this, "settings-open", { tab: "displays", area })}
+      >
+        ${strings.touch.makeRule}
+      </button>
+      ${this.renderHelp(isKnown ? "" : strings.touch.saveFirst)}
+    `;
+  }
+
+  /** Not for the debug grid, which only helps to place other elements. */
+  private renderTouch(item: StudioItem): TemplateResult | typeof nothing {
+    const { touch } = item;
+    if (isDebugGrid(item) && !touch) return nothing;
+    const text = strings.touch;
+    const hasRoom = touch !== undefined || canAddArea(this.dashboard);
+    return html`
+      <details
+        class="inspector-section"
+        open
+        @pointerenter=${this.onTouchHover}
+        @pointerleave=${this.onTouchHover}
+      >
+        <summary>${text.title}</summary>
+        <div class="section-body">
+          ${this.renderTouchField(item, areaField(), Boolean(touch), !hasRoom)}
+          ${touch ? this.renderTouchField(item, areaNameField(), touch.name) : nothing}
+          ${touch ? this.renderTouchRule(touch.name) : nothing}
+          ${this.renderHelp(touch ? text.help(MAX_TOUCH_NAME_LENGTH) : "")}
+          ${this.renderHelp(hasRoom ? "" : text.tooMany(MAX_TOUCH_AREAS))}
+        </div>
+      </details>
+    `;
+  }
+
   private formSchema(
     field: WidgetFieldDefinition,
     required = false
@@ -1849,17 +1948,18 @@ export class OdsInspector extends LitElement {
             ? this.renderConditionNote(item)
             : this.renderLayoutSection(item)
         }
-        ${this.renderWidgetSettings(item)}
+        ${this.renderTouch(item)} ${this.renderWidgetSettings(item)}
       `;
     }
     if (item.kind === "container") {
       return html`
-        ${this.renderLayoutSection(item)}
+        ${this.renderLayoutSection(item)} ${this.renderTouch(item)}
         ${this.renderContainerBackground(item)}
       `;
     }
     return html`
-      ${this.renderLayoutSection(item)} ${this.renderAppearance(item)}
+      ${this.renderLayoutSection(item)} ${this.renderTouch(item)}
+      ${this.renderAppearance(item)}
     `;
   }
 

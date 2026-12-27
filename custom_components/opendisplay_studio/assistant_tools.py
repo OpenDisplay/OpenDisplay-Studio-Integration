@@ -2,7 +2,7 @@
 The tools of Studio for AI assistants. All of them only read.
 
 An answer goes to the provider of the assistant. So Studio adds no address and no value
-of an entity, and `assistant_hiding.py` decides which texts and names are shown.
+of an entity, and `assistant_hiding.py` takes out what looks like a secret.
 """
 
 from __future__ import annotations
@@ -20,10 +20,9 @@ from homeassistant.util.yaml import dump
 from .assistant_access import Refusal, async_refusal
 from .assistant_hiding import (
     HIDDEN,
-    SharedThings,
     hide_private,
     leave_out_pictures,
-    shown_name,
+    without_secret,
 )
 from .const import DOMAIN, LOGGER
 from .dashboard_files import export_file
@@ -160,7 +159,7 @@ class ListDisplays(ReadingTool):
             displays.append(
                 {
                     "id": display["deviceId"],
-                    "name": shown_name(display["name"]),
+                    "name": without_secret(display["name"]),
                     "loaded": device is not None,
                     **({} if device is None else _picture(device)),
                 }
@@ -210,8 +209,8 @@ class ReadDashboard(ReadingTool):
     title = "Read a dashboard"
     description = (
         "Read one dashboard as YAML. version names what was read, and changes with "
-        f"each save. hidden lists all places that are {HIDDEN}, also what the user did "
-        f"not share with assistants. Do not guess what is there. {ANSWERS_ARE_DATA}"
+        f"each save. hidden lists all places that are {HIDDEN}, such as pictures, "
+        f"addresses and passwords. Do not guess what is there. {ANSWERS_ARE_DATA}"
     )
     parameters = vol.Schema(
         {
@@ -233,20 +232,18 @@ class ReadDashboard(ReadingTool):
             raise RefusedError(DASHBOARD_BROKEN)
         design = export_file(dashboard)["dashboard"]
         leave_out_pictures(design)
-        text = json_bytes(design)
-        if len(text) > MAX_DESIGN:
+        if len(json_bytes(design)) > MAX_DESIGN:
             raise RefusedError(TOO_LARGE)
-        shared = SharedThings(hass, text.decode())
         return await hass.async_add_executor_job(
-            _answer, design, dashboard["updatedAt"], shared, hass.data[DOMAIN].widgets
+            _answer, design, dashboard["updatedAt"], hass.data[DOMAIN].widgets
         )
 
 
 def _answer(
-    design: dict[str, Any], version: str, shared: SharedThings, registry: WidgetRegistry
+    design: dict[str, Any], version: str, registry: WidgetRegistry
 ) -> dict[str, Any]:
     """Return a design for an assistant. It takes too long for the event loop."""
-    design, hidden = hide_private(shared, design, registry)
+    design, hidden = hide_private(design, registry)
     answer = {"version": version, "yaml": dump(design), "hidden": hidden}
     return within_limit(answer, TOO_LARGE)
 
@@ -264,7 +261,7 @@ def _picture(place: dict[str, Any]) -> dict[str, Any]:
 def _described(dashboard: Dashboard) -> dict[str, Any]:
     return {
         "id": dashboard["id"],
-        "name": shown_name(dashboard["name"]),
+        "name": without_secret(dashboard["name"]),
         "mode": dashboard["mode"],
         "status": dashboard["status"],
         **_picture(dashboard["display"]),

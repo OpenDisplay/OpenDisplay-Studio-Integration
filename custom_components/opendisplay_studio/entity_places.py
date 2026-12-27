@@ -25,32 +25,33 @@ type VisitEntity = Callable[[str, dict[str, Any], Element], str]
 # Gets a template and its element, and returns the template the element has then.
 type VisitTemplate = Callable[[str, Element], str]
 
-# Selectors whose value is checked to be a number, a color, a day or a switch.
-VALUE_SELECTORS: Final = frozenset(
-    ["boolean", "date", "number", "opendisplay_color", RANGES_SELECTOR]
-)
-# Selectors for a text that can say anything, also about the entity beside it.
-OPEN_SELECTORS: Final = frozenset(["attribute", "icon", "state", "text"])
 # Selectors for a value that is the same in every home. What any other one chooses, such
 # as a device or an area, may be something only the home of the maker has. An option of
 # the kind `text` can hold anything; it is taken for a text to show.
 SAME_IN_EVERY_HOME: Final = frozenset(
     [
-        *VALUE_SELECTORS,
-        *OPEN_SELECTORS,
+        "attribute",
         "automation_behavior",
+        "boolean",
         "color_rgb",
         "color_temp",
         "constant",
         "country",
+        "date",
         "datetime",
         "device_class",
         "duration",
+        "icon",
         "language",
+        "number",
+        "opendisplay_color",
         FONT_SELECTOR,
+        RANGES_SELECTOR,
         "qr_code",
         "select",
+        "state",
         "state_class",
+        "text",
         "time",
         "unit_of_measurement",
     ]

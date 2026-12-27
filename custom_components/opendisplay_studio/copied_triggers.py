@@ -59,7 +59,11 @@ class ButtonPairs(NamedTuple):
 
         def copy(value: Any) -> Any:
             if isinstance(value, dict):
-                return {key: copy(one) for key, one in value.items()}
+                # The name of a touch area can look like the ID of an entity.
+                return {
+                    key: one if key == "event_type" else copy(one)
+                    for key, one in value.items()
+                }
             if isinstance(value, list):
                 return [copy(one) for one in value]
             return copy_ids(value) if isinstance(value, str) else value
@@ -68,4 +72,12 @@ class ButtonPairs(NamedTuple):
 
     def names_source(self, triggers: Triggers) -> bool:
         """Return whether something names the first display or one of its buttons."""
-        return self.source.search(json.dumps(triggers)) is not None
+        text = json.dumps(json.loads(json.dumps(triggers), object_hook=_without_names))
+        return self.source.search(text) is not None
+
+
+def _without_names(part: dict[str, Any]) -> dict[str, Any]:
+    """Leave out the touch areas of a trigger, which are names and no entities."""
+    return (
+        {**part, "options": None} if part.get("trigger") == "event.received" else part
+    )

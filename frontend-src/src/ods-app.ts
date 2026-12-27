@@ -11,6 +11,7 @@ import {
   ungroupRefusal,
   copyRefusal,
   dissolveGroup,
+  areaRefusal,
   pasteRefusal,
   insertionRefusal,
   isInLayout,
@@ -80,6 +81,7 @@ import {
   listPosition,
   locate,
   slotBeside,
+  topmost,
   type Offset,
   withOffsets,
 } from "./tree";
@@ -307,6 +309,7 @@ import { hasEntityQuestions } from "./entity-questions";
 import { settledChange, type DisplayReview } from "./display-review";
 import { hasGroupReport, hasSomethingToTell } from "./import-notes";
 import { MAX_ITEMS, roomLeft } from "./stored-limits";
+import { cleanTouchName, isReservedName, setTouch } from "./touch-mark";
 import {
   afterConflict,
   asVersion,
@@ -328,6 +331,7 @@ import {
 import { baseStyles, chromeStyles, hintStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
+  AreaStart,
   PreviewState,
   BrokenDashboard,
   DashboardVersion,
@@ -878,6 +882,8 @@ export class OdsApp extends LitElement {
   @state() private rightCollapsed = false;
   @state() private inspectorWidth = 350;
   @state() private snapEnabled = true;
+  /** Whether the pointer is on the settings of touch areas. */
+  @state() private isOverTouch = false;
   @state() private alignTo: AlignTarget = "selection";
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
@@ -933,6 +939,8 @@ export class OdsApp extends LitElement {
   private openingRound = 0;
   /** The tab that the settings open with. */
   private settingsTab: SettingsTab = "overview";
+  /** The touch area for which they open with a new rule, if any. */
+  private settingsArea?: AreaStart;
   @state() private displayDevices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @state() private unavailableDisplays: string[] = [];
@@ -3319,6 +3327,10 @@ export class OdsApp extends LitElement {
   private duplicate(itemIds: string[]): void {
     if (!this.current) return;
     const { items } = this.current;
+    const copies = topmost(this.current, itemIds).flatMap(
+      (id) => findItem(items, id) ?? []
+    );
+    if (this.refuse(areaRefusal(this.current, copies))) return;
     for (const id of itemIds) {
       const found = locate(items, id);
       if (!found) continue;
@@ -3726,6 +3738,8 @@ export class OdsApp extends LitElement {
     if (!same) {
       this.selection = ids;
       this.refusal = "";
+      // The pointer cannot leave a section that is gone.
+      this.isOverTouch = false;
     }
     const main = ids.at(-1);
     const dashboard = this.current;
@@ -4926,6 +4940,7 @@ export class OdsApp extends LitElement {
 
   private openSettings(event: OdsEvent<"settings-open">): void {
     this.settingsTab = event.detail.tab;
+    this.settingsArea = event.detail.area;
     this.show("settings");
   }
 
@@ -5777,6 +5792,20 @@ export class OdsApp extends LitElement {
     );
   }
 
+  private onTouchChange(event: OdsEvent<"touch-change">): void {
+    const name = event.detail.name && cleanTouchName(event.detail.name);
+    if (name === "") return;
+    if (name && isReservedName(name)) {
+      this.refusal = strings.touch.reserved(name);
+      return;
+    }
+    this.mutate((next) => setTouch(next, this.selectedItemId, name));
+  }
+
+  private onTouchHover(event: OdsEvent<"touch-hover">): void {
+    this.isOverTouch = event.detail.isOver;
+  }
+
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
     if (!this.policy.allows("align", this.selection)) return;
     const id = this.selectedItemId;
@@ -6123,6 +6152,7 @@ export class OdsApp extends LitElement {
       <ods-settings
         .hass=${this.hass}
         .tab=${this.settingsTab}
+        .area=${this.settingsArea}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
         .picturesOutdated=${this.drawAgainFor}
@@ -6172,6 +6202,14 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  /** Touch areas are shown while one is selected, and while the pointer is on their settings. */
+  private get showsTouch(): boolean {
+    const { isOverTouch, selectedItems: items } = this;
+    return (
+      items.some(({ touch }) => touch) || (isOverTouch && items.length === 1)
+    );
+  }
+
   private renderCanvas(dashboard: Dashboard): TemplateResult {
     return html`
       <ods-canvas
@@ -6199,6 +6237,8 @@ export class OdsApp extends LitElement {
         .narrow=${this.studioWidth.isNarrow}
         .canHaveSelectionBar=${this.canHaveSelectionBar}
         .hasSelectionBar=${this.hasSelectionBar}
+        .showsTouch=${this.showsTouch}
+        .touchAreas=${this.hasPreviewFailed ? [] : (this.preview?.touchAreas ?? [])}
         .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}
@@ -6233,6 +6273,7 @@ export class OdsApp extends LitElement {
         slot="end"
         .hass=${this.hass}
         .dashboard=${dashboard}
+        .stored=${this.dashboards.find(({ id }) => id === dashboard.id)}
         .widgets=${this.widgets}
         .widgetDefinition=${this.selectedDefinition}
         .definitionOf=${this.definitionOf}
@@ -6269,6 +6310,9 @@ export class OdsApp extends LitElement {
         .isKeepingPicture=${this.isKeepingPicture}
         @picture-keep=${this.keepPicture}
         @align-in-parent=${this.onAlignInParent}
+        @touch-change=${this.onTouchChange}
+        @touch-hover=${this.onTouchHover}
+        @settings-open=${this.openSettings}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
         @container-background-change=${this.onContainerBackgroundChange}
