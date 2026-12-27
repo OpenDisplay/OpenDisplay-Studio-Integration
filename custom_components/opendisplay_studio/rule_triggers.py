@@ -75,6 +75,20 @@ async def async_checked(
     return checked
 
 
+def single_triggers(triggers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the triggers with those of a list inside the list, as they are stored."""
+    single: list[dict[str, Any]] = []
+    for trigger in triggers:
+        inner = trigger["triggers"] if set(trigger) == {"triggers"} else trigger
+        single += inner if isinstance(inner, list) else [inner]
+    return single
+
+
+def follows_the_clock(trigger: dict[str, Any]) -> bool:
+    """Return whether Home Assistant plans a trigger ahead by the time of the day."""
+    return _kind(trigger) in ("time", "time_pattern")
+
+
 async def async_validated(
     hass: HomeAssistant, triggers: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:

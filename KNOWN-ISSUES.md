@@ -306,13 +306,17 @@ Accepted: Give the rules times that differ by a minute.
 Since: 15.8a
 
 ## After a change of the time zone or the clock, a rule can start at another time than Studio foresees
-Home Assistant plans the next start of a fixed time when Studio begins to listen, and does not look at
-the time zone again. What comes later today is told in the new one at once. Until Home Assistant is
-restarted or the triggers of the rule are changed, the next start can differ from it. The same is so
-if the clock of the computer is put back: a rule that started today already is foreseen again, but
-Home Assistant starts it tomorrow.
-Planned: before 15.8c
+Home Assistant plans the next start of a time ahead. Studio plans it anew when the time zone is changed
+in the settings, and a start in that very moment can be missed. Home Assistant plans some other things
+itself and follows the new zone late: the phase of the moon, an event for a whole day in a calendar if it
+is planned already, and the next change of a schedule helper.
+It tells nothing when the clock of the computer is set. After it was put back, a rule that started today
+already is foreseen again, but starts tomorrow. After it was put forward, the next start comes later by
+as much. Nor does it tell if `time_zone` in `configuration.yaml` is changed and only the core
+configuration is loaded again. Then the next start can still come at the old time.
+Accepted: Restart Home Assistant after such a change. To notice it, Studio would have to ask all the time.
 Since: 15.8a
+
 ## The check for authors does not know the integration of an Inklet
 `widget_devkit` cannot load a `provider.py` that imports its own integration at the top of the file.
 Import it inside the function, as the guide for authors says.
