@@ -30,11 +30,6 @@ interface ResizeContext {
   displayHeight: number;
 }
 
-const FREE_BOX: ResizeConstraints = {
-  minimumWidth: 2,
-  minimumHeight: 2,
-  intrinsicAspect: false,
-};
 const MIN_TEXT_SIZE = 6;
 const MAX_TEXT_SIZE = 256;
 const MIN_ICON_SIZE = 8;
@@ -70,7 +65,9 @@ export const primitiveConstraints = (
   primitive: Primitive,
   measured?: ItemBounds
 ): ResizeConstraints => {
-  if (hasTextBox(primitive)) return FREE_BOX;
+  if (hasTextBox(primitive)) {
+    return { minimumWidth: 1, minimumHeight: 1, intrinsicAspect: false };
+  }
   switch (primitive.type) {
     case "circle":
     case "arc":
@@ -103,7 +100,7 @@ export const primitiveConstraints = (
     case "dlimg":
       return { minimumWidth: 1, minimumHeight: 1, intrinsicAspect: false };
     default:
-      return FREE_BOX;
+      return { minimumWidth: 2, minimumHeight: 2, intrinsicAspect: false };
   }
 };
 

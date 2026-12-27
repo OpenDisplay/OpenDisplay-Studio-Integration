@@ -308,6 +308,13 @@ describe("resizing a text with a box", () => {
     });
   });
 
+  it("can be one pixel wide or high, as the backend allows", () => {
+    const item = primitiveItem("text", "t", { max_width: 9, fit_height: 9 });
+    const options = { snapEnabled: false };
+    resizeItem(item, "se", -20, -20, false, dashboard, options);
+    expect(itemBounds(item)).toMatchObject({ width: 1, height: 1 });
+  });
+
   it("begins with the width of its letters where it has none", () => {
     expect(itemBounds(pulledBy("e", { max_width: null }))).toEqual({
       ...{ x: 140, y: 70 },

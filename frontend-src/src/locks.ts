@@ -27,8 +27,10 @@ const FREE: ItemLocks = { position: [], handles: [], scalingBlockedBy: [] };
 
 type Axis = "x" | "y";
 const TEXTS = ["text", "multiline"];
-/** What the squares of a text with a box write. */
-const TEXT_BOX = ["max_width", "fit_height"];
+/** What the squares of a text with a box write, or go by: the anchor says what moves. */
+const TEXT_BOX = ["x", "y", "anchor", "max_width", "fit_height"];
+/** What scaling a group writes in it as well. */
+const TEXT_SIZES = ["size", "min_size"];
 
 /** The field a west/east or north/south handle writes; a flipped box swaps its ends. */
 const edgeKey = (
@@ -125,6 +127,12 @@ export const hasTurnedSquares = (
   ) &&
   !drivesGeometry(item, definitions);
 
+/** Whether a template drives the letters of a text with a box; its own squares leave them. */
+const drivesLetters = (item: StudioItem): boolean =>
+  item.kind === "primitive" &&
+  hasTextBox(item.primitive) &&
+  TEXT_SIZES.some((key) => item.expressions?.[key] !== undefined);
+
 /** Every element that scaling a group rewrites; a layout in it arranges its own again. */
 const scaledItems = (items: StudioItem[]): StudioItem[] =>
   items.flatMap((item) => {
@@ -140,8 +148,8 @@ const groupLocks = (
   group: ContainerItem,
   definitions: PrimitiveDefinition[]
 ): ItemLocks => {
-  const blockers = scaledItems(group.children).filter((item) =>
-    drivesGeometry(item, definitions)
+  const blockers = scaledItems(group.children).filter(
+    (item) => drivesGeometry(item, definitions) || drivesLetters(item)
   );
   return {
     position: [],
