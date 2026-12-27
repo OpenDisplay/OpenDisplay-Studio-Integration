@@ -1544,6 +1544,7 @@ squeeze the others beside it. The assistant is not told.
 
 Accepted: the user sees it in Studio, and old warnings would fill the answer.
 Since: 22.1d
+
 ## Text can be hard to read when a dashboard does not use only native colors
 
 With `nativeColors: false` everything is dithered. Texts and thin lines in a color that the display
