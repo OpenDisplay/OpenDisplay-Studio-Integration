@@ -43,11 +43,21 @@ ENTITY_PATTERN: Final = re.compile(r"^(camera|image)\.[a-z0-9_]+$")
 LOCAL_PREFIX: Final = "/local/"
 MEDIA_PREFIX: Final = "/media/"
 MEDIA_SOURCE_PREFIX: Final = "media-source://"
-SPEECH_PREFIX: Final = f"{MEDIA_SOURCE_PREFIX}tts/"
-# Any media source but the files and cameras of the home may contact the internet, also
-# one that Studio does not know. A text to speak is never loaded, see below.
+# The media sources that never give a picture, each with what a warning says about it.
+NO_PICTURE_SOURCES: Final = {
+    "tts": "text to speech gives no picture",
+    DOMAIN: "a dashboard cannot be used as a picture",
+}
+NO_PICTURE_NAMES: Final = "|".join(NO_PICTURE_SOURCES)
+NO_PICTURE_MEDIA: Final = re.compile(
+    rf"{MEDIA_SOURCE_PREFIX}({NO_PICTURE_NAMES})(?:/|$)", re.IGNORECASE | re.ASCII
+)
+# Any media source but the files of the home may contact the internet, also one that
+# Studio does not know. The camera behind one can be a service on the internet. Those
+# that give no picture are never loaded.
 OUTSIDE_MEDIA: Final = re.compile(
-    rf"{MEDIA_SOURCE_PREFIX}(?!(?:media_source|image_upload|ai_task|camera|image|tts)/)",
+    rf"{MEDIA_SOURCE_PREFIX}"
+    rf"(?!(?:media_source|image_upload|ai_task)/|(?:{NO_PICTURE_NAMES})(?!\w))",
     re.IGNORECASE,
 )
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
@@ -70,7 +80,6 @@ NOT_A_PICTURE: Final = "this is not a picture Studio can read"
 NO_CAMERA_PICTURE: Final = "the camera gives no picture"
 NO_ENTITY_PICTURE: Final = "the image entity gives no picture"
 NO_MEDIA_PICTURE: Final = "the media source gives no picture"
-NO_SPOKEN_PICTURE: Final = "text to speech gives no picture"
 # The longest side of the picture in which the panel lets the user choose a part.
 SMALL_PICTURE_SIDE: Final = 640
 # How well a picture inside a dashboard is kept, from the best to the smallest file.
@@ -676,9 +685,10 @@ async def _async_media_source_path(hass: HomeAssistant, uri: str) -> Path:
     Only a source that is a file on this machine can be drawn: a stream or a
     service on the internet has nothing the renderer can read.
     """
-    # Resolving one already hands its text, perhaps a state, to a speech service.
-    if uri.startswith(SPEECH_PREFIX):
-        raise ImageSourceError(NO_SPOKEN_PICTURE)
+    # Resolving one already hands its text, perhaps a state, to a speech service, or
+    # draws a dashboard, which could be the one that is drawn now.
+    if no_picture := NO_PICTURE_MEDIA.match(uri):
+        raise ImageSourceError(NO_PICTURE_SOURCES[no_picture.group(1).lower()])
     # Imported here: a dashboard without images never needs the media source component.
     from homeassistant.components import media_source  # noqa: PLC0415
 

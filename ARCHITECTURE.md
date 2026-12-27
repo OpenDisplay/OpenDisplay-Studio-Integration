@@ -1355,10 +1355,10 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
   the renderer writes its own errors to the log of Home Assistant, with their text.
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
-- A media source counts as the web unless it is a file or camera of the home (`OUTSIDE_MEDIA` in
+- A media source counts as the web unless it is a file of the home (`OUTSIDE_MEDIA` in
   `images.py`). Resolving another one can already send its address. The list of web addresses at an
-  import uses the same rule. A text to be spoken is never resolved, wherever its address comes from:
-  `images.py` refuses `media-source://tts/`.
+  import uses the same rule. A text to be spoken and a dashboard of Studio are never resolved,
+  wherever the address comes from: `images.py` refuses the sources in `NO_PICTURE_SOURCES`.
 
 ### AI assistants
 

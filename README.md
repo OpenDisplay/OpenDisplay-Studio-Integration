@@ -680,8 +680,8 @@ list that: install only widgets you trust.
 Every address is shown with the server it contacts, or with a note that the server is
 not known. A server can still send Studio on to another one. A media source,
 such as `media-source://radio_browser/…`, belongs to a Home Assistant integration that can
-contact its own service, so it is listed too, without a server. Your media folders, uploaded
-images and cameras are not listed. A file with more than 100 different web addresses is refused.
+contact its own service, so it is listed too, without a server. Your media folders and
+uploaded images are not listed. A file with more than 100 different web addresses is refused.
 
 Then Studio asks for **your own entities**. It lists every entity, calendar and other
 source the file uses, each once, with the widgets, plots, images, templates and

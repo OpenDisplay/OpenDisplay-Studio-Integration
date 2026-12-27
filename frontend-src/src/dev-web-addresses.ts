@@ -12,10 +12,14 @@ const FIXED_SERVER = /^https?:\/\/([a-z0-9.-]+(?::\d+)?)[/?#]/;
 const ADDRESSES_IN_TEXT = /https?:\/\/([^\s/?#"'<>,]+)/gi;
 const ADDRESS_IN_TEXT = /https?:\/\//i;
 const OUTSIDE_MEDIA =
-  /media-source:\/\/(?!(?:media_source|image_upload|ai_task|camera|image|tts)\/)/i;
+  /media-source:\/\/(?!(?:media_source|image_upload|ai_task)\/|(?:tts|opendisplay_studio)(?!\w))/i;
+const END_IN_TEXT = /[\s"'<>,;|()\\]/;
+
+const isOutsideMedia = (address: string): boolean =>
+  address.search(OUTSIDE_MEDIA) === 0;
 
 const mayUseWeb = (address: string): boolean =>
-  IMAGE_ADDRESS.test(address) || OUTSIDE_MEDIA.test(address);
+  IMAGE_ADDRESS.test(address) || isOutsideMedia(address);
 
 /** The most servers one text of a widget names. */
 const MAX_SERVERS = 10;
@@ -43,7 +47,7 @@ const hasTemplate = (text: string): boolean => /\{\{|\{%/.test(text);
 
 const useOfImage = (address: string, template: boolean): Use => {
   const server =
-    template || OUTSIDE_MEDIA.test(address)
+    template || isOutsideMedia(address)
       ? FIXED_SERVER.exec(address)?.[1]
       : URL.parse(address)?.host;
   return {
@@ -59,9 +63,14 @@ const serversIn = (text: string): string[] => [
   ...new Set([...text.matchAll(ADDRESSES_IN_TEXT)].map(([, server]) => server)),
 ];
 
+const mediaIn = (text: string): Set<string> => {
+  const [, ...found] = text.split(OUTSIDE_MEDIA);
+  return new Set(found.map((source) => source.split(END_IN_TEXT)[0]));
+};
+
 /** How many addresses a text counts for. */
 export const addressCount = (text: string): number =>
-  Math.max(1, serversIn(text).length);
+  Math.max(1, serversIn(text).length + mediaIn(text).size);
 
 const useOfText = ({ text: address, place }: PlacedText): Use => {
   const template = hasTemplate(address);

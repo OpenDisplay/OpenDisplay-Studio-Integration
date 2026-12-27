@@ -375,18 +375,23 @@ class TestServers:
 
 class TestNaming:
     @pytest.mark.parametrize("in_one_text", [False, True])
+    @pytest.mark.parametrize("start", ["https://a", "media-source://radio_browser/"])
     def test_a_file_with_too_many_addresses_is_refused(
-        self, *, in_one_text: bool
+        self, start: str, *, in_one_text: bool
     ) -> None:
-        many = [f"https://a{index}.example/" for index in range(MAX_WEB_ADDRESSES)]
+        # Half of them are web addresses, so both kinds count together.
+        many = [
+            f"{start if index % 2 else 'https://b'}{index}.example/"
+            for index in range(MAX_WEB_ADDRESSES)
+        ]
 
         def file(urls: list[str]) -> dict[str, Any]:
             options = {"all": " ".join(urls) if in_one_text else urls}
             return advanced(widget_item("ghost", options=options))
 
-        found = addresses(file([*many, many[0]]))
+        found = addresses(file([*many, *many[:2]]))
         with pytest.raises(DashboardFileError) as raised:
-            new(file([*many, "https://more.example/"]))
+            new(file([*many, f"{start}more.example/"]))
 
         assert len(found) == (1 if in_one_text else MAX_WEB_ADDRESSES)
         assert raised.value.code == "too_many_addresses"

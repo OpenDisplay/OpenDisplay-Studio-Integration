@@ -25,6 +25,7 @@ from .web_servers import (
     authorities_in_text,
     has_template,
     image_server,
+    media_in_text,
     servers_in_text,
 )
 
@@ -157,7 +158,8 @@ def _uses_by_address(items: list[dict[str, Any]]) -> dict[str, _Uses]:
     for use in _each_use(items):
         address = use.address
         if address not in found:
-            count += max(1, len(authorities_in_text(address)))
+            inside = len(authorities_in_text(address)) + len(media_in_text(address))
+            count += max(1, inside)
             if count > MAX_WEB_ADDRESSES:
                 raise DashboardFileError(
                     "too_many_addresses",

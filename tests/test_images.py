@@ -21,6 +21,7 @@ from homeassistant.setup import async_setup_component
 from PIL import Image
 
 from custom_components.opendisplay_studio import images
+from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.images import async_load_images
@@ -199,21 +200,31 @@ async def test_an_unknown_media_source_is_reported_not_drawn(
     assert "no such item" in str(warnings[0].details["message"])
 
 
-async def test_a_text_to_speak_is_never_handed_to_its_service(
-    hass: HomeAssistant,
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("media-source://tts/cloud?message=away", "text to speech gives no picture"),
+        ("media-source://tts", "text to speech gives no picture"),
+        ("media-source://TTS/cloud", "text to speech gives no picture"),
+        (f"media-source://{DOMAIN}/abc", "a dashboard cannot be used as a picture"),
+        (f"media-source://{DOMAIN}", "a dashboard cannot be used as a picture"),
+    ],
+)
+async def test_a_source_that_never_gives_a_picture_is_not_resolved(
+    hass: HomeAssistant, url: str, message: str
 ) -> None:
-    """The service gets the text as soon as Home Assistant resolves the address."""
+    """Resolving it already gives a text to its service, or draws a dashboard."""
     with patch(
         "homeassistant.components.media_source.async_resolve_media",
         AsyncMock(return_value=PlayMedia("/api/tts_proxy/a.mp3", "audio/mpeg")),
     ) as resolve:
-        loaded, warnings = await load(hass, "media-source://tts/cloud?message=away")
+        loaded, warnings = await load(hass, url)
 
     assert resolve.await_count == 0
     assert loaded == []
     assert warnings[0].details == {
-        "url": "media-source://tts/cloud",
-        "message": "text to speech gives no picture",
+        "url": url.partition("?")[0],
+        "message": message,
     }
 
 

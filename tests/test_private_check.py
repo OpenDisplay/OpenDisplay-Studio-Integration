@@ -23,6 +23,7 @@ from homeassistant.helpers.template.states import (
 from jinja2 import nodes
 from PIL import Image
 
+from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     DashboardCheckError,
@@ -954,12 +955,13 @@ class TestPictures:
             ("media-source://image_upload/abc", True),
             ("media-source://media_source/local/a.png", True),
             ("media-source://ai_task/image/a.png", True),
-            ("media-source://camera/camera.door", True),
+            ("media-source://camera/camera.door", False),
+            ("media-source://image/image.map", False),
             ("media-source://image_uploads/abc", False),
             ("media-source://radio_browser/abc", False),
         ],
     )
-    async def test_only_media_of_the_home_are_resolved_for_the_review(
+    async def test_only_files_of_the_home_are_resolved_for_the_review(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
@@ -981,10 +983,11 @@ class TestPictures:
         named = () if loads else (UnloadedPicture("picture", url),)
         assert review.compiled.unchecked.pictures == named
 
-    async def test_a_text_to_speak_is_refused_in_the_review_too(
-        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    @pytest.mark.parametrize("source", ["tts/cloud?message=hello", f"{DOMAIN}/abc"])
+    async def test_a_source_without_a_picture_is_refused_in_the_review_too(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, source: str
     ) -> None:
-        item = picture("media-source://tts/cloud?message=hello")
+        item = picture(f"media-source://{source}")
         with patch(MEDIA) as resolve:
             review = await draw(hass, studio, item, access=Access.WITHOUT_WEB)
 

@@ -634,9 +634,9 @@ bindings:
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. An address of text to
-speech is refused before its text gets to a speech service. Local image files
-have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. A photo stands upright,
-whichever way the camera was held (EXIF). The backend leaves out any
+speech is refused before its text gets to a speech service, and that of a Studio dashboard before
+it is drawn. Local image files have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load.
+A photo stands upright, whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
 
@@ -1047,10 +1047,10 @@ imported dashboard could contact someone else's server, and a template in the ad
 it the state of an entity. Before either import, Studio lists each `http` or `https` address
 once, with the elements that use it. A template is listed as it is written, whatever it gives.
 Of a widget, every text with an address in its options or sources is listed. A media source
-counts as a web address unless it is a file or camera of the home (`media_source`, `image_upload`,
-`ai_task`, `camera`, `image`), because the integration behind it can contact its own service. A text
-to speak is not listed, because it is never loaded. Entities, `/local`, `/media` and `data:` are not
-web addresses. Nothing is loaded and no template
+counts as a web address unless it is a file of the home (`media_source`, `image_upload`,
+`ai_task`), because the integration behind it can contact its own service, also that of a camera.
+A text to speak and a dashboard of Studio are not listed, because they are never loaded.
+Entities, `/local`, `/media` and `data:` are not web addresses. Nothing is loaded and no template
 is evaluated for the list. An address stays unless the user leaves it out: then the Images that
 use it are gone, and a widget only loses that setting, which takes its default. The backend
 applies the choices and validates the result. An address that a widget's own code puts together

@@ -180,6 +180,19 @@
           }
         },
         {
+          "id": "5",
+          "name": "image-5",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png?media-source://radio_browser/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
           "id": "w",
           "name": "widget-w",
           "kind": "widget",
@@ -232,6 +245,32 @@
           }
         },
         {
+          "id": "c",
+          "name": "image-c",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://camera/camera.door",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "d",
+          "name": "image-d",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://image/image.map",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
           "id": "w",
           "name": "widget-w",
           "kind": "widget",
@@ -276,6 +315,26 @@
           "widgets": []
         },
         {
+          "address": "media-source://camera/camera.door",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-c"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "media-source://image/image.map",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-d"
+          ],
+          "widgets": []
+        },
+        {
           "address": "https://a.example/ or media-source://dlna_dms/nas",
           "servers": [
             "a.example"
@@ -290,7 +349,7 @@
       ]
     },
     {
-      "name": "no media source of the home, nor a text to speak, which is never loaded",
+      "name": "no media source that is a file of the home, nor one that is never loaded",
       "items": [
         {
           "id": "0",
@@ -298,7 +357,7 @@
           "kind": "primitive",
           "primitive": {
             "type": "dlimg",
-            "url": "media-source://media_source/local/a.png",
+            "url": "media-source://image_upload/abc",
             "x": 1,
             "y": 1,
             "xsize": 9,
@@ -311,7 +370,7 @@
           "kind": "primitive",
           "primitive": {
             "type": "dlimg",
-            "url": "media-source://image_upload/abc",
+            "url": "media-source://ai_task/image/a.png",
             "x": 1,
             "y": 1,
             "xsize": 9,
@@ -324,7 +383,7 @@
           "kind": "primitive",
           "primitive": {
             "type": "dlimg",
-            "url": "media-source://ai_task/image/a.png",
+            "url": "media-source://tts/cloud?message=hello",
             "x": 1,
             "y": 1,
             "xsize": 9,
@@ -337,7 +396,7 @@
           "kind": "primitive",
           "primitive": {
             "type": "dlimg",
-            "url": "media-source://camera/camera.door",
+            "url": "media-source://tts",
             "x": 1,
             "y": 1,
             "xsize": 9,
@@ -350,20 +409,7 @@
           "kind": "primitive",
           "primitive": {
             "type": "dlimg",
-            "url": "media-source://image/image.map",
-            "x": 1,
-            "y": 1,
-            "xsize": 9,
-            "ysize": 9
-          }
-        },
-        {
-          "id": "5",
-          "name": "image-5",
-          "kind": "primitive",
-          "primitive": {
-            "type": "dlimg",
-            "url": "media-source://tts/cloud?message=hello",
+            "url": "media-source://opendisplay_studio/abc",
             "x": 1,
             "y": 1,
             "xsize": 9,
@@ -387,10 +433,11 @@
                 "media-source://media_source/local/a.png",
                 "media-source://image_upload/abc",
                 "media-source://ai_task/image/a.png",
-                "media-source://camera/camera.door",
-                "media-source://image/image.map",
-                "media-source://tts/cloud?message=hello"
-              ]
+                "media-source://tts/cloud?message=hello",
+                "media-source://tts",
+                "media-source://opendisplay_studio/abc"
+              ],
+              "text": "media-source://TTS, or media-source://opendisplay_studio"
             },
             "sources": {}
           }
