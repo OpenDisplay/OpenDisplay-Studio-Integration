@@ -70,6 +70,8 @@ export class OdsRangesField extends LitElement {
   @property({ attribute: false }) public field!: PrimitiveField;
   @property({ attribute: false }) public value: unknown;
   @property({ attribute: false }) public palette: PaletteId = "bwr";
+  /** Whether a color of any code can be picked. */
+  @property({ type: Boolean }) public anyColor = false;
   @property({ type: Boolean }) public disabled = false;
 
   private get list(): WidgetRange[] {
@@ -114,10 +116,12 @@ export class OdsRangesField extends LitElement {
           ) => this.onRangeChange(index, event)}
         ></ods-value-field>
         <ods-value-field
+          .hass=${this.hass}
           .field=${colorField()}
           compact
           .value=${range.color}
           .palette=${this.palette}
+          .anyColor=${this.anyColor}
           .disabled=${this.disabled}
           @primitive-field-change=${(
             event: OdsEvent<"primitive-field-change">

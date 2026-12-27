@@ -82,8 +82,9 @@ A physical display is optional for design and Media Source use.
   Dashboard settings, from every tab. Dashboard settings in the menu of a card opens the
   dashboard first. The dialog has the name, language, time format, the choice of a display and
   the other display settings. The collapsed section **Colors** has the switch **Use only native
-  colors** and **How dots are placed**, which is the dithering method. Turning the switch on removes
-  `nativeColors`. If OpenDisplay makes the colors, the help of the switch says why instead. The
+  colors** and **How dots are placed**, which is the dithering method. With the switch off, every
+  color field has **Custom color…**, which opens Home Assistant's color field. Turning it on removes
+  `nativeColors` and keeps the colors. If OpenDisplay makes the colors, the help of the switch says why instead. The
   collapsed section **Sending** has the refresh mode. The method and the refresh mode are lists,
   each with **Default of OpenDisplay** first and then what `uploadSettings` has, or every value if
   the panel could not ask. A value that is set but not offered stays, marked as not offered; a

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from odl_renderer.colors import ColorResolver
 
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.palette import (
     PALETTE_BY_COLOR_SCHEME,
     PALETTE_COLORS,
@@ -19,6 +20,10 @@ from custom_components.opendisplay_studio.validation import (
     DashboardValidationError,
     color,
 )
+from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+
+from .test_items import container, dashboard, text
+from .test_widgets import widget_item
 
 PALETTES = json.loads(
     (
@@ -105,7 +110,37 @@ def test_gray_levels_and_orange_are_valid_colors() -> None:
     assert "#555555" in SUPPORTED_COLORS
 
 
-@pytest.mark.parametrize("value", ["#123456", "gray1", "orange", "#fff", 5])
+@pytest.mark.parametrize("value", ["#12345", "gray1", "orange", "#fff", 5])
 def test_a_color_outside_every_palette_is_rejected(value: object) -> None:
     with pytest.raises(DashboardValidationError):
         color(value, "primitive.color")
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [("#12AB34", "#12ab34"), ("#FF0000", "red"), ("#ff8000", "#ff8000")],
+)
+def test_a_free_color_is_stored_in_one_way(typed: str, stored: str) -> None:
+    rule = {"is": "above", "value": 25, "color": typed}
+    rules = {"kind": "rules", "entity": "sensor.kitchen", "rules": [rule]}
+    ranges = [{"from": None, "color": typed}]
+    raw = dashboard(
+        [
+            {**text(color=typed), "bindings": {"color": rules}},
+            container(background={"fill": typed, "outline": typed}),
+            {**widget_item("gauge", options={"ranges": ranges}), "id": "gauge"},
+            widget_item("room-status", options={"busyColor": typed}),
+        ]
+    )
+    raw["display"]["background"] = typed
+
+    checked = validate_dashboard(raw, DEFAULT_REGISTRY)
+
+    words, box, gauge, room = checked["items"]
+    assert words["primitive"]["color"] == stored
+    assert words["bindings"]["color"]["rules"][0]["color"] == stored
+    assert box["background"]["fill"] == stored
+    assert box["background"]["outline"] == stored
+    assert gauge["widget"]["options"]["ranges"][0]["color"] == stored
+    assert room["widget"]["options"]["busyColor"] == stored
+    assert checked["display"]["background"] == stored

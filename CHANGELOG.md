@@ -310,6 +310,10 @@
   display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
   OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
   "Sending". Without them the defaults apply.
+- Give an element, a container, a rule or the background any color. Turn off "Use only native colors"
+  and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
+  The color stays stored if you turn the switch on again. The color picker now also shows a color
+  that the display lacks. An older version of Studio refuses a dashboard file with such a color.
 - Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
   step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
   field, and asks about new web addresses first. The Code view is now called ODL.

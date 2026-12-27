@@ -27,7 +27,11 @@ from custom_components.opendisplay_studio.bindings import (
     RULES_KIND,
     Binding,
 )
-from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
+from custom_components.opendisplay_studio.palette import (
+    HEX_BY_COLOR,
+    PALETTE_COLORS,
+    VALUE_BY_HEX,
+)
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
@@ -41,7 +45,6 @@ _MARKUP: Final = re.compile(
     rf"\[({COLOR_TOKEN_PATTERN})\](.*?)\[/\1\]",
     re.DOTALL,
 )
-_VALUE_BY_HEX: Final = {hex_: value for value, hex_ in HEX_BY_COLOR.items()}
 
 type Recolor = Callable[[str], str]
 # This also gets the definition of the field, and every color, such as the accent.
@@ -110,7 +113,7 @@ def _markup_color(name: str) -> str | None:
     red, green, blue, opacity = ColorResolver().resolve(name)
     if opacity != 255:
         return None
-    return _VALUE_BY_HEX.get(f"#{red:02x}{green:02x}{blue:02x}")
+    return VALUE_BY_HEX.get(f"#{red:02x}{green:02x}{blue:02x}")
 
 
 def _recolored_markup(text: str, recolor: Recolor) -> str:

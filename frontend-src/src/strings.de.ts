@@ -2760,6 +2760,10 @@ export const german: StringsOverride = {
     clear: "Farbe entfernen",
     none: "Keine",
     accent: "Akzent",
+    custom: "Eigene Farbe…",
+    customField: "Eigene Farbe",
+    lacking: (color: string): string =>
+      `${color} (keine Farbe dieses Displays)`,
     gray: (level: number): string => `Grau ${level}`,
     replacementFor: (color: string): string => `Ersatz für ${color}`,
     names: {

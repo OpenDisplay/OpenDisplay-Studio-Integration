@@ -1290,6 +1290,45 @@ test.describe("how the dashboard is sent", () => {
     await expect.poll(() => previewed(page)).toEqual(before);
   });
 
+  test("lets a text have a custom color, which stays with the switch on", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await libraryItem(page, "Text").click();
+    const field = button(page, "Color");
+    const picker = page.locator("ods-color-picker");
+    const custom = picker.getByRole("button", { name: "Custom color…" });
+    const shownText = async () =>
+      ((await previewed(page)).items as unknown[]).at(-1);
+    const switchNative = async () => {
+      const dialog = await openSettings(page);
+      await dialog.getByText("Colors", { exact: true }).click();
+      await nativeColors(dialog).click();
+      await apply(page);
+    };
+    await field.click();
+    await expect(picker).toBeVisible();
+    await expect(custom).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await switchNative();
+
+    await field.click();
+    await custom.click();
+    await picker.getByLabel("Custom color", { exact: true }).fill("#12ab34");
+
+    await expect(picker).toHaveCount(0);
+    await expect(field).toContainText("#12ab34");
+    await expect
+      .poll(shownText)
+      .toMatchObject({ primitive: { color: "#12ab34" } });
+    await switchNative();
+    await field.click();
+    await expect(picker.getByRole("button").first()).toHaveText(
+      "#12ab34 (not a color of this display)"
+    );
+    await expect(custom).toHaveCount(0);
+  });
+
   test("cannot be switched without OpenDisplay from HACS", async ({ page }) => {
     await page.goto("/?no-color-library");
     await openDashboard(page, "Kitchen display");

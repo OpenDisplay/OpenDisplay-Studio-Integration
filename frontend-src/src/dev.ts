@@ -57,6 +57,7 @@ import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
+import { hexFromRgb, rgbFromHex, type Rgb } from "./color-codes";
 import { createPrimitive } from "./primitives";
 import { allItems, findItem, isAutomatic, locate } from "./tree";
 import { mockConvertedWidget } from "./dev-conversion";
@@ -341,9 +342,14 @@ const controlType = (isBoolean: boolean, isNumber: boolean): string => {
   return isNumber ? "number" : "text";
 };
 
-const controlValue = (input: HTMLInputElement): boolean | number | string => {
+const controlValue = (
+  input: HTMLInputElement
+): boolean | number | string | Rgb => {
   if (input.type === "checkbox") {
     return input.checked;
+  }
+  if (input.type === "color") {
+    return rgbFromHex(input.value);
   }
   if (input.type === "number") {
     return Number(input.value);
@@ -591,9 +597,12 @@ const defineForm = (): void => {
           input.dataset.attribute = String(this.formData[attributeKey]);
         }
         const isBoolean = "boolean" in selector;
+        const isColor = "color_rgb" in selector;
         const numberConfig = selector.number as
           { min?: number; max?: number; step?: number } | undefined;
-        input.type = controlType(isBoolean, Boolean(numberConfig));
+        input.type = isColor
+          ? "color"
+          : controlType(isBoolean, Boolean(numberConfig));
         input.disabled = this.isDisabled || Boolean(field.disabled);
         input.required = Boolean(field.required);
         if (numberConfig) {
@@ -612,24 +621,29 @@ const defineForm = (): void => {
         const picksSeveral = Boolean(entityConfig?.multiple);
         const current = this.formData[name];
         if (isBoolean) input.checked = Boolean(current);
-        else if (Array.isArray(current)) input.value = current.join(", ");
+        else if (isColor) {
+          input.value = current ? hexFromRgb(current as Rgb) : "";
+        } else if (Array.isArray(current)) input.value = current.join(", ");
         else input.value = String(current ?? "");
-        input.addEventListener(isBoolean ? "change" : "input", () => {
-          if ("state" in selector && input.value === "") {
-            // As in the real one, an emptied list of states has no value at all.
-            this.updateValue(name, undefined);
-            return;
+        input.addEventListener(
+          isBoolean || isColor ? "change" : "input",
+          () => {
+            if ("state" in selector && input.value === "") {
+              // As in the real one, an emptied list of states has no value at all.
+              this.updateValue(name, undefined);
+              return;
+            }
+            this.updateValue(
+              name,
+              picksSeveral
+                ? input.value
+                    .split(",")
+                    .map((id) => id.trim())
+                    .filter(Boolean)
+                : controlValue(input)
+            );
           }
-          this.updateValue(
-            name,
-            picksSeveral
-              ? input.value
-                  .split(",")
-                  .map((id) => id.trim())
-                  .filter(Boolean)
-              : controlValue(input)
-          );
-        });
+        );
         label.append(input);
         return label;
       }

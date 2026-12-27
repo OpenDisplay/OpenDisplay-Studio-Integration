@@ -738,12 +738,19 @@ export class OdsInspector extends LitElement {
     }
   }
 
+  /** Without only native colors, everything can have a color that the display lacks. */
+  private get offersAnyColor(): boolean {
+    return this.dashboard.display.nativeColors === false;
+  }
+
   private renderDashboardBackground(): TemplateResult {
     return html`
       <ods-value-field
+        .hass=${this.hass}
         .field=${backgroundField()}
         .value=${this.dashboard.display.background}
         .palette=${this.dashboard.display.palette}
+        .anyColor=${this.offersAnyColor}
         .display=${this.dashboard.display}
         @primitive-field-change=${this.onDashboardBackgroundChange}
       ></ods-value-field>
@@ -931,6 +938,7 @@ export class OdsInspector extends LitElement {
         .field=${field}
         .normalColor=${normalColor}
         .palette=${this.dashboard.display.palette}
+        .anyColor=${this.offersAnyColor}
         .binding=${binding?.kind === "entity" ? undefined : binding}
         .suggestedEntity=${shown?.entity ?? ""}
         .disabled=${item.locked}
@@ -1433,6 +1441,7 @@ export class OdsInspector extends LitElement {
           .field=${spec}
           .value=${value}
           .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}
           @primitive-field-change=${(
             event: OdsEvent<"primitive-field-change">
@@ -1739,6 +1748,7 @@ export class OdsInspector extends LitElement {
         .field=${field}
         .value=${values[field.key]}
         .palette=${this.dashboard.display.palette}
+        .anyColor=${this.offersAnyColor}
         .display=${this.dashboard.display}
         .disabled=${item.locked}
       ></ods-value-field>
@@ -1910,6 +1920,7 @@ export class OdsInspector extends LitElement {
           .field=${field}
           .value=${values[field.key]}
           .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}
           .disabled=${item.locked}
           @primitive-field-change=${(
@@ -2064,6 +2075,7 @@ export class OdsInspector extends LitElement {
           .value=${value}
           .mixed=${isMixed}
           .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}
           .disabled=${targets.length === 0}
           @primitive-field-change=${(

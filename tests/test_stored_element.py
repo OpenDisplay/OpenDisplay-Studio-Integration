@@ -393,7 +393,7 @@ def test_a_number_that_is_not_allowed_is_told_with_its_limits(
         ({"type": "rectangle", **BOX, "pattern": "hatch"}, {"field": "pattern"}),
         ({**TEXT, "rotation": 45, "mirror": "h"}, {"field": "mirror"}),
         ({**TEXT, "rotation": 22.5}, {"reason": "invalid_field"}),
-        ({**TEXT, "color": "#123456"}, {"reason": "invalid_field", "field": "color"}),
+        ({**TEXT, "color": "#123"}, {"reason": "invalid_field", "field": "color"}),
         ({**TEXT, "value": "a" * 4097}, {"reason": "invalid_field", "field": "value"}),
         # The renderer would put it below the element before it.
         ({"type": "text", "x": 5, "value": "Below"}, {"field": "y"}),

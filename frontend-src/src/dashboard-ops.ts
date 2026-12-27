@@ -37,7 +37,7 @@ import {
 import type { PicturedTurns } from "./seen-places";
 import { createId } from "./ids";
 import { pointsOf } from "./polygon-points";
-import { PALETTE_COLORS } from "./palettes";
+import { isColorCode, PALETTE_COLORS } from "./palettes";
 import { clamp } from "./math";
 import { definitionFor, primitiveValuesFromForm } from "./item-fields";
 import { storePart, type PhotoPart } from "./photo-part";
@@ -356,12 +356,13 @@ export const setColumnGrid = (
   else delete dashboard.display.columnGrid;
 };
 
-/** Sets the background to a color of the display's palette; any other value is ignored. */
+/** Sets the background to a color of the display's palette or a code; else it is ignored. */
 export const setDisplayBackground = (
   dashboard: Dashboard,
   color: string
 ): void => {
-  if (PALETTE_COLORS[dashboard.display.palette].includes(color)) {
+  const { palette } = dashboard.display;
+  if (PALETTE_COLORS[palette].includes(color) || isColorCode(color)) {
     dashboard.display.background = color;
   }
 };

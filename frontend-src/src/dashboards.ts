@@ -604,7 +604,10 @@ export const generalFields = (
 
 /** The settings about a display that do not say which one it is. */
 export const drawingFields = (display: Display): StudioFormSchema[] => [
-  ...backgroundFields(PALETTE_COLORS[display.palette]),
+  // One that the display lacks is stored all the same, and has to be shown.
+  ...backgroundFields([
+    ...new Set([...PALETTE_COLORS[display.palette], display.background]),
+  ]),
   ...mediaFields(),
   ...advancedFields(!leavesWorkingArea(display, display.padding)),
 ];

@@ -271,3 +271,23 @@ async def test_opendisplay_changes_no_pixel(
     colors = (BLACK, WHITE, RED) if palette == "bwr" else SIX_COLORS
     expected = [colors.index(color) for color in picture.get_flattened_data()]
     assert list(prepared.get_flattened_data()) == expected
+
+
+async def test_a_free_color_survives_the_option(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    value = design(palette="bwr", background="#203060", nativeColors=False)
+    value["items"] += [text(x=60, y=200, value="Dinner", size=60, color="#c01060")]
+    free = await studio.dashboards.async_create(value)
+    value["display"]["nativeColors"] = True
+    native = await studio.dashboards.async_create(value)
+
+    assert native["items"] == free["items"]
+    assert native["display"] == {**free["display"], "nativeColors": True}
+    assert free["display"]["background"] == "#203060"
+    dots = await received_by_the_display(hass, free)
+    solid = await received_by_the_display(hass, native)
+    corner = (700, 400, 799, 479)
+    assert len(colors_in(dots.crop(corner))) > 1
+    assert colors_in(solid.crop(corner)) == {BLACK}
+    assert colors_in(solid.crop((60, 200, 300, 260))) == {BLACK, RED}

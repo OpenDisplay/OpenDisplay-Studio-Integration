@@ -68,6 +68,15 @@ const sourceColor = (
     .flatMap((id) => data[id].colors)
     .find((color) => color.value === value || color.id === value);
 
+/** Whether it is a code such as `#12ab34`, which a dashboard can store for any color. */
+export const isColorCode = (value: string): boolean =>
+  /^#[\da-f]{6}$/.test(value);
+
+/** What a dashboard stores for a code: the value of a palette where one has that color. */
+export const storedColor = (code: string): string =>
+  PALETTE_IDS.flatMap((id) => data[id].colors).find(({ hex }) => hex === code)
+    ?.value ?? code;
+
 /** The color to draw for a stored value, whichever palette has it, or `undefined`. */
 export const sourceColorHex = (value: string): string | undefined =>
   sourceColor(value)?.hex ?? (value.startsWith("#") ? value : undefined);
@@ -82,6 +91,13 @@ export const colorHex = (
     (color) => color.value === wanted || color.id === wanted
   )?.hex;
 };
+
+/** The color to draw for a stored value that a display lacks, or `undefined` if it has it. */
+export const lackingColorHex = (
+  value: string,
+  palette: PaletteId
+): string | undefined =>
+  colorHex(value, palette) ? undefined : sourceColorHex(value);
 
 /**
  * The first color of a display that nothing in `used` has: one of `preferred` if it can, else

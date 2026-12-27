@@ -9,8 +9,8 @@ from typing import Any, Final
 
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT, FONT_PATTERN
 from custom_components.opendisplay_studio.validation import (
-    COLORS,
     MAX_TEXT_LENGTH,
+    color,
     fail,
 )
 
@@ -90,6 +90,10 @@ def _text(value: object, name: str, maximum: int = MAX_TEXT_OPTION) -> str:
     return value
 
 
+def _color(value: object, name: str) -> str | None:
+    return "transparent" if value == "transparent" else color(value, name)
+
+
 def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, Any]]:
     """Check a list of colored ranges: where each starts, or None for the start."""
     most = int(config.get("max", MAX_RANGES))
@@ -106,10 +110,9 @@ def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, 
         start = entry.get("from")
         if start is not None:
             start = _number(start, {}, f"{where}.from")
-        color = entry.get("color")
-        if not isinstance(color, str) or color not in COLORS:
-            fail(f"{where}.color is not a supported palette color")
-        ranges.append({"from": start, "color": color})
+        ranges.append(
+            {"from": start, "color": _color(entry.get("color"), f"{where}.color")}
+        )
     return ranges
 
 
@@ -141,14 +144,15 @@ def _id_or_ids(value: object, name: str) -> str | list[str]:
 
 
 # Kinds that are checked the same way whatever their selector configures.
-_WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str]]] = {
+_WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str | None]]] = {
+    "opendisplay_color": _color,
     FONT_SELECTOR: _font,
     "attribute": _text,
     "date": _date,
     "icon": _text,
 }
 # Kinds whose value is checked above and kept as it is.
-_CHECKED: Final = frozenset({"boolean", "select", "opendisplay_color"})
+_CHECKED: Final = frozenset({"boolean", "select"})
 
 
 def select_choices(selector: dict[str, Any]) -> frozenset[str] | None:
@@ -177,10 +181,6 @@ def normalize_value(
         # Only a text can be a choice, and another value may have no hash.
         if not isinstance(value, str) or value not in choices:
             fail(f"{name} is not one of the allowed values")
-    if kind == "opendisplay_color" and (
-        not isinstance(value, str) or value not in COLORS
-    ):
-        fail(f"{name} is not a supported palette color")
     if kind == "number":
         return _number(value, config, name)
     if kind == RANGES_SELECTOR:

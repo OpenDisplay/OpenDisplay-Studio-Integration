@@ -1,15 +1,24 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { emit } from "./events";
-import { colorLabel, PALETTE_SWATCHES } from "./palettes";
+import { hexFromRgb, rgbFromHex, type Rgb } from "./color-codes";
+import {
+  colorLabel,
+  lackingColorHex,
+  PALETTE_SWATCHES,
+  sourceColorHex,
+  sourceColorLabel,
+  storedColor,
+} from "./palettes";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
-import type { PaletteId } from "./types";
+import type { HaFormSchema, HomeAssistant, PaletteId } from "./types";
 
 /**
  * The colors the display can show, as swatches with their names ("Panel colours" in the
- * color picker of the reference designer on an e-paper display). Nothing but the palette can
- * be picked, so there is no free color and no accent. A field that may be empty also offers "None".
+ * color picker of the reference designer on an e-paper display). A stored color that the display
+ * lacks comes first. With `anyColor` Home Assistant's own field picks any other, and there is no
+ * accent. A field that may be empty also offers "None".
  */
 @customElement("ods-color-picker")
 export class OdsColorPicker extends LitElement {
@@ -57,6 +66,18 @@ export class OdsColorPicker extends LitElement {
         background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 8px
           8px;
       }
+      .wide {
+        grid-column: 1 / -1;
+        height: auto;
+        min-height: 30px;
+        padding: 4px 8px;
+      }
+      .wide .name {
+        white-space: normal;
+      }
+      ha-form {
+        grid-column: 1 / -1;
+      }
       .name {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -65,14 +86,30 @@ export class OdsColorPicker extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public hass?: HomeAssistant;
   @property() public palette: PaletteId = "bw";
   /** The stored value of the field, or an empty string for none; `undefined` marks nothing. */
   @property() public value?: string = "";
   /** Whether the field may be left without a color. */
   @property({ type: Boolean }) public nullable = false;
 
+  /** Whether a color of any code can be picked. */
+  @property({ type: Boolean }) public anyColor = false;
+
   /** What an empty field is called. */
   @property() public emptyLabel = strings.colors.none;
+
+  @state() private isFieldShown = false;
+
+  private toggleField(): void {
+    this.isFieldShown = !this.isFieldShown;
+  }
+
+  private onFieldChange(event: CustomEvent<{ value: { color?: Rgb } }>): void {
+    event.stopPropagation();
+    const { color } = event.detail.value;
+    if (color) this.choose(storedColor(hexFromRgb(color)));
+  }
 
   private choose(color: string | null): void {
     emit(this, "color-change", { color });
@@ -81,12 +118,14 @@ export class OdsColorPicker extends LitElement {
   private renderChoice(
     value: string | null,
     label: string,
-    swatch: TemplateResult
+    swatch: TemplateResult,
+    isWide = false
   ): TemplateResult {
     const selected = (value ?? "") === this.value;
     return html`
       <button
         type="button"
+        class=${isWide ? "wide" : ""}
         data-color=${value ?? "none"}
         aria-pressed=${selected ? "true" : "false"}
         @click=${() => this.choose(value)}
@@ -108,10 +147,56 @@ export class OdsColorPicker extends LitElement {
     );
   }
 
+  private renderLacking(): TemplateResult | typeof nothing {
+    const { value, palette } = this;
+    const hex = value && lackingColorHex(value, palette);
+    if (!hex) return nothing;
+    return this.renderChoice(
+      value,
+      strings.colors.lacking(sourceColorLabel(value)),
+      html`
+        <span class="swatch" style=${`background:${hex}`}></span>
+      `,
+      true
+    );
+  }
+
+  private renderAnyColor(): TemplateResult | typeof nothing {
+    if (!this.anyColor) return nothing;
+    const { custom, customField } = strings.colors;
+    const hex = sourceColorHex(this.value ?? "");
+    const schema: HaFormSchema[] = [
+      { name: "color", label: customField, selector: { color_rgb: {} } },
+    ];
+    return html`
+      <button
+        type="button"
+        class="wide"
+        aria-expanded=${this.isFieldShown ? "true" : "false"}
+        @click=${this.toggleField}
+      >
+        <span class="name">${custom}</span>
+      </button>
+      ${
+        this.isFieldShown
+          ? html`
+              <ha-form
+                .hass=${this.hass}
+                .data=${{ color: hex && rgbFromHex(hex) }}
+                .schema=${schema}
+                .computeLabel=${(entry: HaFormSchema) => entry.label}
+                @value-changed=${this.onFieldChange}
+              ></ha-form>
+            `
+          : nothing
+      }
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       <div class="grid">
-        ${this.renderNone()}
+        ${this.renderLacking()} ${this.renderNone()}
         ${PALETTE_SWATCHES[this.palette].map((color) =>
           this.renderChoice(
             color.value,
@@ -121,6 +206,7 @@ export class OdsColorPicker extends LitElement {
             `
           )
         )}
+        ${this.renderAnyColor()}
       </div>
     `;
   }
