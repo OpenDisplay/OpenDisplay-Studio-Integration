@@ -84,7 +84,8 @@ async def websocket_review_proposal(
         proposal = _proposals(hass).get(msg["proposal_id"])
         draft = proposal.draft
         saved = hass.data[DOMAIN].dashboards.get(draft.dashboard_id)
-        newest = msg.get("dashboard", saved)
+        # Work on a dashboard that is gone or broken cannot be saved.
+        newest = saved and msg.get("dashboard", saved)
         reviewed = await async_checked_file(
             hass, [newest, draft.content], partial(review, draft, newest)
         )

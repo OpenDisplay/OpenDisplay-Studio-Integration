@@ -33,9 +33,12 @@ if TYPE_CHECKING:
 
     type Element = dict[str, Any]
     # The names of the settings that lead to a value, and it before and after.
+    # The id and the name of a container.
+    type Container = tuple[str | None, str | None]
     type Difference = tuple[list[str], Any, Any]
 
 _MISSING: Final = object()
+_DISPLAY: Final = (None, None)
 
 
 def dashboard_with(
@@ -87,14 +90,13 @@ def _applied(
     design = export_file(before)["dashboard"]
     design, failed = applicable_changes(design, change.operations)
     after = dashboard_with(design, before, installation)
-    names = {
-        item["id"]: item["name"]
+    original, proposed = (
+        {item["id"]: item["name"] for item in every_item(one["items"])}
         for one in (change.base, draft.content)
-        for item in every_item(one["items"])
-    }
+    )
     return {
         **_described(before, after, can_apply=True),
-        "failed": [_named(operation, names) for operation in failed],
+        "failed": [_named(operation, original, proposed) for operation in failed],
     }
 
 
@@ -110,23 +112,27 @@ def _described(
     }
 
 
-def _named(operation: Element, names: dict[Any, str]) -> Element:
+def _named(
+    operation: Element, original: dict[Any, str], proposed: dict[Any, str]
+) -> Element:
     """Return an operation that is not possible any more, with its element."""
     [kind] = OPERATIONS & operation.keys()
     about = operation[kind]
     item_id = about.get("id") if isinstance(about, dict) else about
+    names = proposed if kind == "add" else {**proposed, **original}
     return {"operation": kind, "name": names.get(item_id, item_id)}
 
 
 def design_changes(before: Dashboard, after: Dashboard) -> list[Element]:
     """Return each difference between two versions of a dashboard."""
     old, new = (export_file(one)["dashboard"] for one in (before, after))
-    # The region decides the frame.
-    left_out = {"id", "children", *(["frame"] if new["mode"] == "basic" else [])}
+    # There the region decides the frame, and the order means nothing.
+    is_basic = new["mode"] == "basic"
+    left_out = {"id", "children", *(["frame"] if is_basic else [])}
     old_items, new_items = (
         {item["id"]: item for item in every_item(one["items"])} for one in (old, new)
     )
-    old_parents, new_parents = _parents(old["items"]), _parents(new["items"])
+    old_parents, parents = _parents(old["items"]), _parents(new["items"])
     kept = _in_place(old["items"], new["items"], old_items)
     lines = [_changed({}, one) for one in _differences(old, new, {"items"})]
     for item_id, item in new_items.items():
@@ -135,9 +141,12 @@ def design_changes(before: Dashboard, after: Dashboard) -> list[Element]:
             lines.append({"code": "added", **about})
             continue
         about["name"] = old_items[item_id]["name"]
-        if item_id not in kept:
-            places = {"before": old_parents[item_id], "after": new_parents[item_id]}
+        (old_id, old_name), (new_id, new_name) = old_parents[item_id], parents[item_id]
+        if old_id != new_id:
+            places = {"before": old_name, "after": new_name}
             lines.append({"code": "moved", **about, **places})
+        elif item_id not in kept and not is_basic:
+            lines.append({"code": "reordered", **about})
         differences = _differences(old_items[item_id], item, left_out)
         lines += [_changed(about, one) for one in differences]
     return lines + [
@@ -147,12 +156,14 @@ def design_changes(before: Dashboard, after: Dashboard) -> list[Element]:
     ]
 
 
-def _parents(items: list[Element], parent: str | None = None) -> dict[str, str | None]:
-    """Return the name of the container of each element, None for the display."""
-    found: dict[str, str | None] = {}
+def _parents(
+    items: list[Element], parent: Container = _DISPLAY
+) -> dict[str, Container]:
+    """Return the container of each element."""
+    found: dict[str, Container] = {}
     for item in items:
         found[item["id"]] = parent
-        found |= _parents(item.get("children", []), item["name"])
+        found |= _parents(item.get("children", []), (item["id"], item["name"]))
     return found
 
 
@@ -199,7 +210,8 @@ def _differences(
         # A group of settings that is new or gone has a line for each of them.
         old_group = {} if before is _MISSING else before
         new_group = {} if after is _MISSING else after
-        if isinstance(old_group, dict) and isinstance(new_group, dict):
+        both = isinstance(old_group, dict) and isinstance(new_group, dict)
+        if both and (old_group or new_group):
             for path, one, other in _differences(old_group, new_group):
                 yield [key, *path], one, other
         else:

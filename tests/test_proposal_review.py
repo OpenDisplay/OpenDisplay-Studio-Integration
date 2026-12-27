@@ -20,6 +20,7 @@ from .test_basic_layout import basic, in_region
 from .test_embedded_pictures import address_of, picture_item
 from .test_items import container
 from .test_items import dashboard as dashboard_of
+from .test_send_dashboard import break_dashboard
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
@@ -121,7 +122,6 @@ async def test_a_panel_hears_of_each_proposal(
 )
 async def test_only_an_administrator_reviews(
     reader: Assistant,
-    call: Call,
     hass_ws_client: Clients,
     hass_read_only_access_token: str,
     command: Item,
@@ -205,18 +205,93 @@ async def test_what_needs_a_failed_operation_fails_too(
     assert (left["id"], left["locked"]) == ("a", True)
 
 
-async def test_without_the_dashboard_only_a_separate_draft_is_left(
+async def test_an_element_of_the_user_is_never_taken_for_one_that_was_not_added(
     reader: Assistant, call: Call
+) -> None:
+    dashboard_id = await store(reader, text("a"), container("box", []))
+    proposal = await change(
+        reader,
+        dashboard_id,
+        {"add": container("new", [text("child")])},
+        {"set": "child", "primitive": {"x": 99}},
+        {"set": "a", "after": "new"},
+        {"set": "a", "into": "new"},
+        {"set": "a", "into": None, "after": "new"},
+        {"remove": "child"},
+        {"remove": "new"},
+        # Free again, so this one and what follows are possible.
+        {"add": text("other"), "into": "box"},
+        {"set": "other", "locked": True},
+    )
+    unsaved = deepcopy(saved(reader, dashboard_id))
+    mine = [container("new", []), text("child")]
+    unsaved["items"] += mine
+
+    reviewed = await review(call, proposal, dashboard=unsaved)
+
+    kinds = [one["operation"] for one in reviewed["failed"]]
+    assert kinds == ["add", *["set"] * 4, "remove", "remove"]
+    before, after = (reviewed[key]["items"] for key in ("before", "dashboard"))
+    assert [item["id"] for item in after] == ["a", "box", "new", "child"]
+    assert [after[0], *after[2:]] == [before[0], *before[2:]]
+    assert after[1]["children"][0]["locked"]
+
+
+async def test_an_id_can_be_added_again_after_an_addition_that_failed(
+    reader: Assistant, call: Call
+) -> None:
+    dashboard_id = await store(reader, container("box", []))
+    proposal = await change(
+        reader,
+        dashboard_id,
+        {"add": text("new"), "into": "box"},
+        {"remove": "new"},
+        {"add": text("new")},
+        {"set": "new", "locked": True},
+    )
+    unsaved = {**saved(reader, dashboard_id), "items": []}
+
+    reviewed = await review(call, proposal, dashboard=unsaved)
+
+    assert [one["operation"] for one in reviewed["failed"]] == ["add", "remove"]
+    [added] = reviewed["dashboard"]["items"]
+    assert added["locked"]
+
+
+async def test_what_failed_has_the_name_that_the_user_knows(
+    reader: Assistant, call: Call
+) -> None:
+    dashboard_id = await store(reader, text("a", name="Clock"))
+    proposal = await change(reader, dashboard_id, {"set": "a", "name": "Evening"})
+    unsaved = {**saved(reader, dashboard_id), "items": []}
+
+    reviewed = await review(call, proposal, dashboard=unsaved)
+
+    assert reviewed["failed"] == [{"operation": "set", "name": "Clock"}]
+
+
+@pytest.mark.parametrize("is_deleted", [True, False], ids=["deleted", "broken"])
+async def test_without_the_dashboard_only_a_separate_draft_is_left(
+    reader: Assistant,
+    call: Call,
+    monkeypatch: pytest.MonkeyPatch,
+    is_deleted: bool,  # noqa: FBT001
 ) -> None:
     dashboard_id = await store(reader, text("a"))
     base = saved(reader, dashboard_id)
     proposal = await change(reader, dashboard_id, {"dashboard": {"name": "Evening"}})
-    await reader.hass.data[DOMAIN].dashboards.async_delete(dashboard_id)
+    if is_deleted:
+        await reader.hass.data[DOMAIN].dashboards.async_delete(dashboard_id)
+    else:
+        with monkeypatch.context() as patched:
+            break_dashboard(reader.hass.data[DOMAIN], patched)
 
-    reviewed = await review(call, proposal)
+    # Its work can still be open in the panel.
+    for inputs in ({}, {"dashboard": {**base, "name": "Mine"}}):
+        reviewed = await review(call, proposal, **inputs)
 
-    assert not reviewed["canApply"]
-    assert (reviewed["before"], reviewed["dashboard"]["name"]) == (base, "Evening")
+        assert not reviewed["canApply"]
+        assert (reviewed["before"], reviewed["dashboard"]["name"]) == (base, "Evening")
 
 
 async def test_a_result_that_does_not_fit_the_newer_work_cannot_be_applied(
@@ -274,7 +349,7 @@ def test_elements_that_are_added_removed_and_moved_have_a_line() -> None:
 
     moved = {"code": "moved", "before": None, "after": None}
     assert changes == [
-        {**moved, "id": "a", "name": "A"},
+        {"code": "reordered", "id": "a", "name": "A"},
         {**moved, "id": "d", "name": "D", "before": "Box"},
         {
             "code": "changed",
@@ -289,6 +364,23 @@ def test_elements_that_are_added_removed_and_moved_have_a_line() -> None:
         {"code": "added", "id": "b", "name": "B"},
         {"code": "removed", "id": "a", "name": "A"},
     ]
+
+
+def test_containers_are_told_apart_by_more_than_their_name() -> None:
+    a, b = text("a", name="A"), text("b", name="B")
+    first, second = (container(item_id, [], name="Box") for item_id in ("1", "2"))
+
+    [moved] = lines(
+        [{**first, "children": [a]}, second], [first, {**second, "children": [a]}]
+    )
+    renamed = lines(
+        [{**first, "children": [a, b]}],
+        [{**first, "name": "Other", "children": [b, a]}],
+    )
+
+    places = {"before": "Box", "after": "Box"}
+    assert moved == {"code": "moved", "id": "a", "name": "A", **places}
+    assert [one["code"] for one in renamed] == ["changed", "reordered"]
 
 
 def every_setting(value: Item, path: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
@@ -344,6 +436,21 @@ def test_a_setting_that_is_new_or_gone_has_only_one_value() -> None:
     assert not any("after" in one for one in gone)
 
 
+def test_an_empty_group_of_settings_has_a_line_too() -> None:
+    def of(options: Item) -> Item:
+        item = widget_item("not-installed", item_id="a")
+        item["widget"]["options"] = options
+        return item
+
+    [new], [gone] = (
+        lines([of(old)], [of(options)])
+        for old, options in (({}, {"extra": {}}), ({"extra": {}}, {}))
+    )
+
+    assert new["field"] == gone["field"] == ["widget", "options", "extra"]
+    assert (new["after"], gone["before"]) == ({}, {})
+
+
 def test_settings_of_the_dashboard_have_no_element() -> None:
     [line] = lines([], [], timeFormat="24")
 
@@ -362,6 +469,16 @@ def test_a_basic_dashboard_tells_of_the_region_and_not_of_the_frame() -> None:
     [line] = design_changes(before, after)
 
     assert (line["field"], line["before"], line["after"]) == (["region"], "a", "b")
+
+
+def test_a_basic_dashboard_has_no_order() -> None:
+    regions = [in_region("a", name="A"), in_region("b", name="B")]
+    before, after = (
+        validate_dashboard({**dashboard_of([]), **basic(items)}, DEFAULT_REGISTRY)
+        for items in (regions, regions[::-1])
+    )
+
+    assert design_changes(before, after) == []
 
 
 def test_the_content_of_a_picture_is_in_no_line() -> None:

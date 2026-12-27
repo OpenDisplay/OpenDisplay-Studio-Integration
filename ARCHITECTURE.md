@@ -1567,10 +1567,11 @@ switch (`assistant_access`).
   them saves: the panel takes the `dashboard` of a review as unsaved work. `discard_proposal` names
   the `revision` that the user saw, so one that was corrected meanwhile still waits.
 - `review_proposal` (`proposal_review.py`) applies the operations to the dashboard that it is given,
-  the work of the user as it is now. So `before` is never older than what the user sees. An operation
-  that is not possible any more is left out and named in `failed`. If the dashboard is gone, or the
-  result is not valid, `canApply` is false and the answer is about the version that the assistant
-  read. Whether entities are shared is not checked again, because the user may use all of them.
+  the work of the user as it is now, and `before` is that work. An operation that is not possible any
+  more is left out and named in `failed`, with each later one about an element that it would add. If
+  the saved dashboard is gone or broken, or the result is not valid, `canApply` is false. Then
+  `before` is the version that the assistant read, which can be older. Whether entities are shared
+  is not checked again, because the user may use all of them.
 - `changes` compares both dashboards field by field, without a list of fields, so a new setting has a
   line without any work. The backend sends paths and values, and the sentences are for the panel.
 - `preview_sending` with `without_web` draws with `Access.WITHOUT_WEB`, for the picture of a proposal
