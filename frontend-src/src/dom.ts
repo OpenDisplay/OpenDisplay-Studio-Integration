@@ -64,6 +64,13 @@ export const isTextField = (
   target instanceof HTMLElement &&
   (target.matches(TEXT_FIELD) || target.isContentEditable);
 
+/** Whether Enter was pressed in a field where something is typed. An input method needs its own. */
+export const isEnterInField = (event: KeyboardEvent): boolean => {
+  const [target] = event.composedPath();
+  const isTyped = target instanceof HTMLInputElement;
+  return isTyped && event.key === "Enter" && !event.isComposing;
+};
+
 const POPUPS = [
   "dialog",
   "[role='dialog']",

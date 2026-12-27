@@ -35,20 +35,30 @@ const turnId = (display: ScheduledDisplay): string | undefined => {
   return goesOn ? turn?.entryId : undefined;
 };
 
+/** The name of a dashboard of a list, with what is wrong with it. */
+export const entryLabel = (
+  dashboardId: string,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): string => {
+  const dashboard = describedDashboard(dashboardId, display, dashboards);
+  // The page is not told about broken ones either.
+  return dashboard.state === "deleted"
+    ? strings.displays.list.unknown
+    : chosenLabel(dashboard);
+};
+
 /** Each entry in use with what is told about it. The same dashboard can be there twice. */
 export const listRows = (
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): ListRow[] => {
   const nowId = turnId(display);
-  const { unknown } = strings.displays.list;
   return activeEntries(display).map((entry) => {
     const { dashboardId, id } = entry;
-    const dashboard = describedDashboard(dashboardId, display, dashboards);
-    const canBeShown = dashboard.state === "ready";
-    // The page is not told about broken ones either.
-    const isUnknown = dashboard.state === "deleted";
-    const label = isUnknown ? unknown : chosenLabel(dashboard);
+    const { state } = describedDashboard(dashboardId, display, dashboards);
+    const canBeShown = state === "ready";
+    const label = entryLabel(dashboardId, display, dashboards);
     // An entry that is just being stored has no ID yet.
     const isTurn = canBeShown && nowId !== undefined && id === nowId;
     return { ...entry, label, canBeShown, isTurn };

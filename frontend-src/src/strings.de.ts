@@ -364,6 +364,16 @@ export const german: StringsOverride = {
       kept: (count: number): string =>
         `Dieses Display hat auch eine ${listOf(count)}. Sie bleibt erhalten.`,
       useAgain: "Liste wieder verwenden",
+      page: {
+        tooFew: "Eine Liste braucht mindestens 2 Dashboards.",
+        wrongAmount: (first: string, last: string): string =>
+          `Gib eine ganze Zahl von ${first} bis ${last} ein.`,
+        tooShort: (dashboard: string, time: string, shortest: string): string =>
+          `${dashboard}: Zu kurz (${time}). Der kürzeste Abstand dieses Displays: ${shortest}. ` +
+          "Wähle eine längere Zeit.",
+        missing:
+          "Dieses Dashboard wurde gelöscht oder ist defekt. Wähle ein anderes.",
+      },
     },
     more: "Mehr",
     shortest: "Kürzester Abstand",

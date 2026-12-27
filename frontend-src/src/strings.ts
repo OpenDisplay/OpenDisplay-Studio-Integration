@@ -377,6 +377,17 @@ export const strings = {
       kept: (count: number): string =>
         `This display also has a list of ${dashboardCount(count)}. It is kept.`,
       useAgain: "Use the list again",
+      /** Where a list is made and edited. */
+      page: {
+        tooFew: "A list needs at least 2 dashboards.",
+        wrongAmount: (first: string, last: string): string =>
+          `Enter a whole number from ${first} to ${last}.`,
+        tooShort: (dashboard: string, time: string, shortest: string): string =>
+          `${dashboard}: ${time} is shorter than the shortest interval of this display, ` +
+          `${shortest}. ` +
+          "Choose a longer time.",
+        missing: "This dashboard was deleted or is broken. Choose another one.",
+      },
     },
     more: "More",
     shortest: "Shortest interval",

@@ -179,6 +179,8 @@ describe("the changes of a schedule", () => {
           ...DISPLAY,
           schedule: {
             ...NO_SCHEDULE,
+            // The first list turns the updates on.
+            automatic: true,
             list: [
               { id: "x", dashboardId: "weather", minutes: first },
               { id: second, dashboardId: "day", minutes: null },

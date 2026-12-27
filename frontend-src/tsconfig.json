@@ -68,6 +68,8 @@
     "src/ods-display-rules.ts",
     "src/ods-rule-end.ts",
     "src/ods-rule-page.ts",
+    "src/list-draft.ts",
+    "src/page-parts.ts",
     "src/ods-trigger-picker.ts",
     "src/ods-trigger-shortcuts.ts",
     "src/ods-choice-button.ts",
