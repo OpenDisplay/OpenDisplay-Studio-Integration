@@ -2478,7 +2478,7 @@ the same display.
   - [x] **15.8b** The same for the turns of a list and for rules that move it.
   - [x] **15.8c** The details of a display list what comes later today, and the overview says what
     comes next.
-- [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
+- [x] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
   with a switch in Home Assistant. Block automated and triggered Studio sends, including
   refreshes, list turns, automations calling Studio (even with `force`), urgent button and
   touch rules, triggered messages and automatic retries. Manual sends, including history
