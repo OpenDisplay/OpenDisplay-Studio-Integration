@@ -1041,6 +1041,10 @@ export const strings = {
 
   /** What AI assistants propose, for the user to review. */
   proposals: {
+    current: "Now",
+    proposed: "Proposed",
+    withoutWeb:
+      "The proposed picture leaves out pictures from the internet until you allow them.",
     quoted: (text: string): string => `“${text}”`,
     /** The setting of an element, or what happened to it. */
     of: (element: string, setting: string): string => `${element}, ${setting}`,

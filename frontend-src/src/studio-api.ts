@@ -24,6 +24,7 @@ import type {
   InstalledCatalog,
   Margins,
   PauseChange,
+  ProposalReview,
   RuleChange,
   SavedDashboard,
   SendingPreview,
@@ -344,11 +345,13 @@ export const composePreview = (
 /** Draws what a display would get now, of a dashboard that is stored or not. */
 export const previewSending = (
   hass: HomeAssistant,
-  dashboard: Dashboard
+  dashboard: ProposalReview["dashboard"],
+  withoutWeb = false
 ): Promise<SendingPreview> =>
   hass.callWS<SendingPreview>({
     type: "opendisplay_studio/preview_sending",
     dashboard: structuredClone(dashboard),
+    ...(withoutWeb ? { without_web: true } : {}),
   });
 
 /** The OpenDisplay devices a dashboard can be made for, and those out of reach. */

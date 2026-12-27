@@ -1011,6 +1011,10 @@ export const german: StringsOverride = {
   },
 
   proposals: {
+    current: "Jetzt",
+    proposed: "Vorschlag",
+    withoutWeb:
+      "Im vorgeschlagenen Bild fehlen Bilder aus dem Internet, bis du sie erlaubst.",
     quoted: (text: string): string => `„${text}“`,
     of: (element: string, setting: string): string => `${element}, ${setting}`,
     now: (setting: string, after: string, before: string): string =>
