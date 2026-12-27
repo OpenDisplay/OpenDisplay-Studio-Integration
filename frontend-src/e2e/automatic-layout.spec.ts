@@ -6,6 +6,7 @@ import {
   callCount,
   exportAs,
   importFile,
+  lastCall,
   libraryItem,
   onCommand,
   openDashboard,
@@ -33,6 +34,17 @@ const commit = async (input: Locator, value: string): Promise<void> => {
   await input.fill(value);
   await input.press("Enter");
 };
+
+/** Lets the previews that wait go on, until the last one that is needed has come. */
+const finishPreviewsUntil = (
+  page: Page,
+  check: () => Promise<void>
+): Promise<void> =>
+  expect(async () => {
+    // The preview is asked for a moment after the edit, so the answer may not wait yet.
+    await finishCommands(page);
+    await check();
+  }).toPass();
 
 /** Which layout the selected container has. */
 const layout = (page: Page): Locator =>
@@ -404,20 +416,17 @@ test("hiding an element removes its outline before the new picture is there", as
   await expect(page.getByText(/hidden or has no frame/)).toBeVisible();
   await expect(page.locator(".resize-handle, .rotate-handle")).toHaveCount(0);
 
-  await expect(async () => {
-    // The preview is asked for a moment after the edit, so the answer may not wait yet.
-    await finishCommands(page);
-    await expect(outline(page, "rest")).toBeVisible({ timeout: 100 });
-  }).toPass();
+  await finishPreviewsUntil(page, () =>
+    expect(outline(page, "rest")).toBeVisible({ timeout: 100 })
+  );
   await expect(outline(page, "wide")).toHaveCount(0);
   expect(await frameOf(page, "rest")).toEqual([100, 100, 200, 60]);
 
   await page.getByRole("button", { name: "Show Wide" }).click();
   await expect(outline(page, "wide")).toHaveCount(0);
-  await expect(async () => {
-    await finishCommands(page);
-    await expect(outline(page, "wide")).toBeVisible({ timeout: 100 });
-  }).toPass();
+  await finishPreviewsUntil(page, () =>
+    expect(outline(page, "wide")).toBeVisible({ timeout: 100 })
+  );
 
   await expect(outline(page, "wide")).toHaveClass(/selected/);
   await expect(outline(page, "rest")).toHaveCount(0);
@@ -559,7 +568,11 @@ test("an element is deleted, also while a fresh preview is pending", async ({
   await page.getByRole("button", { name: "Show Wide" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Delete element" }).click();
   await expect(row(page, "wide")).toHaveCount(0);
-  await finishCommands(page);
+  // The outline of before the edits looks the same, so it cannot tell which preview has come.
+  await finishPreviewsUntil(page, async () => {
+    const drawn = (await lastCall(page, PREVIEW))?.dashboard;
+    expect(JSON.stringify(drawn)).not.toContain('"id":"wide"');
+  });
   // "Rest" gets the whole row now, and one undo brings the other back.
   await expect.poll(() => frameOf(page, "rest")).toEqual([100, 100, 200, 60]);
   await button(page, "Undo").click();
