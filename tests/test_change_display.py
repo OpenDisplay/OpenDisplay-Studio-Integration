@@ -38,7 +38,7 @@ from .test_output_matches_preview import (
     shown_in_the_editor,
     text_item,
 )
-from .test_widget_migrations import notice, registry_with, widget_of
+from .test_widget_migrations import notice, prepared, registry_with, widget_of
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
@@ -298,13 +298,12 @@ def test_an_import_brings_a_design_onto_the_display_the_same_way(
 
 
 def test_a_widget_of_an_older_version_is_converted_and_fitted(tmp_path: Path) -> None:
-    here = Installation(
-        registry_with(tmp_path, "3.0.0"), DEFAULT_PRIMITIVES, BUNDLED_FONTS
-    )
     item = notice()
     item["frame"]["x"] = 700
     # The package was updated while the dashboard was open.
     value = {**advanced([]), "items": [item]}
+    registry = prepared(registry_with(tmp_path, "3.0.0"), value)
+    here = Installation(registry, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
 
     result = change_display(value, {**value["display"], **SMALL}, {}, here)
 
