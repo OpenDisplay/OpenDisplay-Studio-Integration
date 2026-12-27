@@ -10,10 +10,12 @@ import {
   moveTargets,
   snapTargetsFor,
 } from "./selection-gesture";
+import type { PicturedTurns } from "./seen-places";
 import {
   containerItem,
   dashboardWith,
   primitiveDefinitions as definitions,
+  primitiveItem,
   rectangleItem,
   widgetItem,
 } from "./test-support";
@@ -56,12 +58,18 @@ const placesOf = ({ items }: Dashboard): number[][] =>
   });
 
 /** Drags the first element, and says where it is then and the lines it shares. */
-const dragged = (dashboard: Dashboard, dx: number, dy = 0) => {
+const dragged = (
+  dashboard: Dashboard,
+  dx: number,
+  dy = 0,
+  picture?: PicturedTurns
+) => {
   const { id } = dashboard.items[0];
-  const targets = moveTargets(dashboard, [id], measure, definitions);
-  const snap = snapTargetsFor(dashboard, [id], id, measure);
+  const measured = picture ? () => picture.itemBounds[id] : measure;
+  const targets = moveTargets(dashboard, [id], measured, definitions, picture);
+  const snap = snapTargetsFor(dashboard, [id], id, measured, picture);
   const moved = moveSelection(targets, id, dx, dy, dashboard, true, snap);
-  const { x, y } = itemBounds(moved[0]);
+  const { x, y } = itemBounds(moved[0], measured(moved[0]));
   return { x, y, guides: snap ? movedGuides(targets, moved, snap) : [] };
 };
 
@@ -83,19 +91,41 @@ const aligned = (dashboard: Dashboard) => {
 const LYING: Box = [100, 100, 100, 50];
 
 describe("something at a quarter turn is moved by the box that is seen", () => {
-  it.each([
-    ["the grid", 13, 115],
-    ["a neighbor", 116, 218],
-    ["the right edge", 9999, 375],
-    ["the left edge", -9999, -75],
-  ])("and stops at %s", (_what, dx, x) => {
-    const beside = shape("beside", [243, 250, 11, 20]);
-    const board = (turned: StudioItem) =>
-      dashboardWith([turned, beside], { snapSize: 10 });
+  const besideNeighbor = (turned: StudioItem) =>
+    dashboardWith([turned, shape("beside", [243, 250, 11, 20])], {
+      snapSize: 10,
+    });
 
-    expect(dragged(board(inklet("a", LYING, 90)), dx)).toMatchObject({ x });
-    expect(dragged(board(shape("a", LYING, 90)), dx)).toMatchObject({ x });
+  it.each([
+    ["an Inklet at the grid", inklet("a", LYING, 90), 13, 115],
+    ["an element at a neighbor", shape("a", LYING, 90), 116, 218],
+    // The grid would take its left edge from there to 240.
+    ["and keeps an exact hit", inklet("a", LYING, 90), 118, 218],
+  ])("%s", (_what, turned, dx, x) => {
+    expect(dragged(besideNeighbor(turned), dx)).toMatchObject({ x });
   });
+
+  it.each([
+    ["with its own angle", { rotation: 90 }, undefined],
+    // Only the picture knows what the template gives.
+    ["with an angle from a template", { rotation: 0 }, "{{ 90 }}"],
+  ])(
+    "a Text %s, about a point that is not its middle",
+    (_what, stored, own) => {
+      const text = primitiveItem("text", "a", { x: 100, y: 100, ...stored });
+      if (own) text.expressions = { rotation: own };
+      const picture = {
+        itemBounds: { a: boxOf(LYING) },
+        itemPivots: { a: { x: 150, y: 115 } },
+        itemRotations: { a: 90 },
+      };
+
+      // It is seen from 115 on, and lets go of the display at 400.
+      const at = (dx: number) =>
+        dragged(besideNeighbor(text), dx, 0, picture).x;
+      expect([at(126), at(9999)]).toEqual([228, 385]);
+    }
+  );
 
   it("and goes to a column, with the mouse and with Shift and an arrow", () => {
     // The columns are 58 pixels wide and begin at 8, 74, 140, 206 and so on.

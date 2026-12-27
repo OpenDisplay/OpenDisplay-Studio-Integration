@@ -377,10 +377,11 @@ export const moveSelection = (
     const pull = snapAdjustment(
       { ...box, x: box.x + dx, y: box.y + dy },
       snap,
-      sticky
+      sticky,
+      { dx: actualX - dx, dy: actualY - dy }
     );
-    if (pull.dx !== 0) actualX = dx + pull.dx;
-    if (pull.dy !== 0) actualY = dy + pull.dy;
+    actualX = dx + pull.dx;
+    actualY = dy + pull.dy;
   }
   const roomsAlong = (axis: Axis): Room[] =>
     freeAlong(targets, axis)

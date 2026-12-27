@@ -832,3 +832,17 @@ than about twice as long as a side of that display is still in the dashboard, bu
 it is made smaller. A turned element is not affected more than an upright one.
 Accepted: it was so before elements could be turned. No step changes it yet.
 Since: before 19.7b
+
+## A larger padding makes a group smaller, but not what is in it
+A new padding of the display makes an element shorter that is too long for it. Of a group only the frame
+gets shorter then, and an element at its end can lie outside of it. Undo brings the group back; making
+it smaller by a corner first scales what is in it.
+Accepted: it needs a group that nearly fills the display. No step changes it yet.
+Since: before 19.7b
+
+## A text that was just changed is moved by its old size until the next picture
+Aligning, the arrow keys at the edge of the display and a new padding go by the size that a turned text
+has in the last picture. Right after its size or its words were changed, that is still the old one, and
+the text can end some pixels off. Doing it again once the picture is there puts it right.
+Accepted: it lasts for a moment. No step changes it yet.
+Since: 19.7b

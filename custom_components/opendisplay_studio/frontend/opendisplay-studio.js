@@ -8270,9 +8270,12 @@ var Js = 60, Ys = 3600, Xs = (e, t) => {
 		});
 	}
 	return a;
-}, cp = (e) => e.distance - (e.source === "parent" ? Jf : 0), lp = (e, t) => cp(e) - cp(t) || Number(t.source === "parent") - Number(e.source === "parent"), up = (e, t, n) => ({
-	dx: dp(e, t, "x", n),
-	dy: dp(e, t, "y", n)
+}, cp = (e) => e.distance - (e.source === "parent" ? Jf : 0), lp = (e, t) => cp(e) - cp(t) || Number(t.source === "parent") - Number(e.source === "parent"), up = (e, t, n, r = {
+	dx: 0,
+	dy: 0
+}) => ({
+	dx: dp(e, t, "x", n) ?? r.dx,
+	dy: dp(e, t, "y", n) ?? r.dy
 }), dp = (e, t, n, r) => {
 	let i = $f(e, t, n), a = r?.[n];
 	if (a) {
@@ -8282,7 +8285,7 @@ var Js = 60, Ys = 3600, Xs = (e, t) => {
 	return r && (i?.source === "parent" && i.own !== void 0 && i.line !== void 0 ? r[n] = {
 		own: i.own,
 		line: i.line
-	} : delete r[n]), i?.offset ?? 0;
+	} : delete r[n]), i?.offset;
 }, fp = (e, t, n, r) => {
 	let i = [], a = (t, r, a) => {
 		for (let o of Qf(t, n)) {
@@ -8463,8 +8466,11 @@ var Js = 60, Ys = 3600, Xs = (e, t) => {
 			...t,
 			x: t.x + n,
 			y: t.y + r
-		}, o, s);
-		i.dx !== 0 && (f = n + i.dx), i.dy !== 0 && (p = r + i.dy);
+		}, o, s, {
+			dx: f - n,
+			dy: p - r
+		});
+		f = n + i.dx, p = r + i.dy;
 	}
 	let m = (t) => Ep(e, t).filter(({ original: t }) => e.length > 1 && !t.locked).map(({ room: e }) => e), h = Ud(c.original, {
 		x: f,
