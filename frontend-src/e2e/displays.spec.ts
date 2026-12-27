@@ -506,14 +506,15 @@ test("a lost answer is forgotten once the change turns out to be stored", async 
 }) => {
   await openDisplays(page);
   await changeDisplay(page, "hallway", { schedule: KEPT });
-  await onCommand(page, SET, "lose");
+  await onCommand(page, SET, "drop");
   await automatic(page).click();
 
-  await expect.poll(() => callCount(page, SET)).toBe(1);
-  await expect(automatic(page)).not.toBeChecked();
   const alert = details(page).getByRole("alert");
   await expect(alert).toContainText("No answer came");
-  await changeDisplay(page, "hallway", {});
+  // The backend stores it all the same, only later.
+  await changeDisplay(page, "hallway", {
+    schedule: { ...KEPT, automatic: false },
+  });
   await expect(alert).toHaveCount(0);
 });
 

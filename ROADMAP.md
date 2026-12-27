@@ -2447,15 +2447,22 @@ the same display.
     counts from the arrival of its first picture. Under a rule, in a pause and while Home Assistant
     is off the list goes on unseen, and nothing is made up for. The `select` shows the dashboard of
     now. Choosing one of the list there shows it now, and the turns go on. Any other one takes the
-    place of the list, which is kept. Lists cannot be made in the panel before 15.7c.
+    place of the list, which is kept. Lists cannot be made in the panel before 15.7d.
   - [x] **15.7b** A rule goes to the next or the previous dashboard. A button or a touch does so at
     once, other triggers after the shortest interval unless the rule is urgent. Each press counts
     once, and in a pause none does. The step ends all rules that run, so such a rule has no end of
     its own. Dashboards that cannot be shown are passed over. Nothing that was missed moves the
     list. It counts from the dashboard whose turn it is, also if its picture has not arrived yet: if
     the display still shows A while it is the turn of B, "next" goes to C. Such rules cannot be made
-    in the panel before 15.7c.
-  - [ ] **15.7c** Lists on the tab `Displays`.
+    in the panel before 15.7e.
+  - [x] **15.7c** The panel understands a list: the details and the overview say what takes turns
+    and until when. One dashboard can take its place and the list can come back. The offer after a
+    send and the guide never stop a list by accident.
+  - [ ] **15.7d** A list is made and edited on a page of the tab `Displays`. A turn that is too
+    short is named before saving.
+  - [ ] **15.7e** A turn that is too short is solved with one of two buttons. On battery the panel
+    says how many pictures a day the turns make. A rule for the next or the previous dashboard can
+    be made.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
   - [x] **15.8a** Studio works out which changes by rules and by a pause are still to come today, and

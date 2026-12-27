@@ -10,7 +10,7 @@ import type {
   DisplayChange,
   FreedContainer,
   DisplayList,
-  DisplaySchedule,
+  ScheduleChange,
   DisplaysNews,
   FontInfo,
   HomeAssistant,
@@ -417,7 +417,7 @@ export const resendPicture = (
 export const setDisplaySchedule = async (
   hass: HomeAssistant,
   deviceId: string,
-  changes: Partial<DisplaySchedule>
+  changes: ScheduleChange
 ): Promise<void> => {
   await hass.callWS({
     type: "opendisplay_studio/set_display_schedule",

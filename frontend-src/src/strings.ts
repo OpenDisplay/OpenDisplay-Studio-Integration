@@ -22,6 +22,10 @@ const size = (width: number, height: number): string => `${width} × ${height}`;
 /** The switch of a display. Other texts name it. */
 const keepUpToDate = "Keep up to date";
 
+/** One that is damaged can have a single entry left. */
+const dashboardCount = (count: number): string =>
+  `${count} ${count === 1 ? "dashboard" : "dashboards"}`;
+
 export const strings = {
   common: {
     increase: "Increase",
@@ -350,6 +354,30 @@ export const strings = {
     next: "Next update",
     whenNeeded: (longest: string): string =>
       `When something in the dashboard changes. Longest interval: ${longest}.`,
+    whenNeededInTurn: (longest: string): string =>
+      "When something in the dashboard changes, or when it is the turn of another one. " +
+      `Longest interval: ${longest}.`,
+    /** Several dashboards that take turns. */
+    list: {
+      count: (count: number): string => `List of ${dashboardCount(count)}`,
+      stays: "Until a rule moves on",
+      /** `time` is empty if nobody knows it. */
+      turn: (time: string): string =>
+        time ? `Its turn now, until ${time}` : "Its turn now",
+      turnOf: (dashboard: string, time: string): string =>
+        `Turn: ${dashboard}${time ? ` until ${time}` : ""}`,
+      goesOn: "The list goes on with the next update.",
+      stopped: `The list does not go on by itself while “${keepUpToDate}” is off.`,
+      passedOver: "This one is passed over.",
+      /** The page knows no more about it. */
+      unknown: "A deleted or broken dashboard",
+      noneShown: "None of these can be shown.",
+      showOne: "Show only one",
+      showOneHelp: "The list is kept, and you can use it again.",
+      kept: (count: number): string =>
+        `This display also has a list of ${dashboardCount(count)}. It is kept.`,
+      useAgain: "Use the list again",
+    },
     more: "More",
     shortest: "Shortest interval",
     longest: "Longest interval",
@@ -404,7 +432,7 @@ export const strings = {
     quietFrom: "From",
     quietTo: "To",
     quietHelp:
-      "Studio does not update the display by itself then. What you or an automation send still goes out.",
+      "Studio does not refresh the content then. Rules and turns go on. What you or an automation send still goes out.",
     quietSame: "Choose an end that differs from the start.",
     studioOnly: "Studio only",
     studioOnlyHelp:
@@ -768,6 +796,10 @@ export const strings = {
         `The usual dashboard of ${display} is “${name}”. The button puts this one in its place.`,
       keep: (display: string): string =>
         `Keep ${display} up to date with this dashboard`,
+      replacesList: (display: string, count: number): string =>
+        `${display} uses a list of ${dashboardCount(count)}. ` +
+        "The button puts this one in its place. The list is kept.",
+      keepInTurn: (display: string): string => `Keep ${display} up to date`,
       keepSeveral: "Keep these displays up to date with this dashboard",
       ask: "Studio can send this dashboard again whenever something in it changes.",
       returns: (display: string, name: string): string =>
@@ -783,8 +815,12 @@ export const strings = {
         "it sends the dashboard again when something in it changes.",
       replaces: (display: string, name: string): string =>
         `The usual dashboard of ${display} is “${name}”. This one takes its place.`,
+      replacesList: (display: string, count: number): string =>
+        `${display} uses a list of ${dashboardCount(count)}. ` +
+        "This one takes its place. The list is kept.",
       mayReplace: (display: string): string =>
-        `If ${display} has another usual dashboard, this one takes its place.`,
+        `If ${display} has another usual dashboard or a list of dashboards, ` +
+        "this one takes its place. A list is kept.",
       kept: (display: string): string =>
         `Studio keeps ${display} up to date with this dashboard. ` +
         "You can change that in the settings, under Displays.",

@@ -59,7 +59,8 @@ export const hangingRotation = (
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): Rotation => {
-  const { dashboardId } = scheduleOf(display);
+  // With a list it is the one whose turn it is.
+  const dashboardId = scheduleOf(display).dashboardId ?? display.dashboard?.id;
   const usual = dashboards.find(({ id }) => id === dashboardId);
   if (usual) return usual.display.rotation;
   const rotations = new Set(

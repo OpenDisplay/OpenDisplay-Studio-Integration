@@ -983,6 +983,10 @@ export class OdsApp extends LitElement {
     changed: () => this.requestUpdate(),
   });
 
+  private noteGuideDisplay(event: OdsEvent<"guide-display">): void {
+    this.guide.noteDisplay(event.detail.display);
+  }
+
   /** Says in the page what became of something once its own place is gone. */
   private readonly tellNews = (news: GuideNews): void => {
     this.guideNews = [...this.guideNews, news];
@@ -5772,6 +5776,7 @@ export class OdsApp extends LitElement {
         .devices=${this.displayDevices}
         .unavailable=${this.unavailableDisplays}
         @guide-action=${this.onGuideAction}
+        @guide-display=${this.noteGuideDisplay}
         @guide-kept=${() => this.guide.noteKept()}
         @guide-close=${this.closeGuide}
         @display-change=${this.onGuideDisplay}
