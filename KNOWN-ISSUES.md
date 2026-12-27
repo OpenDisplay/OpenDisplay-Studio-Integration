@@ -1630,6 +1630,7 @@ the picture can still have the old colors.
 
 Accepted: the next preview is right, and sending checks for this and draws the picture again.
 Since: 17.13-2
+
 ## Something without dithering can have dots, and the other way round
 
 Studio compares the finished picture with one of all that is off, and does not know what lies on
