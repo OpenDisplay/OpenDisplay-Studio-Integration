@@ -4,6 +4,7 @@
   "armed_rules.py",
   "assistant_access.py",
   "assistant_api.py",
+  "assistant_check.py",
   "assistant_elements.py",
   "assistant_entities.py",
   "assistant_format.py",

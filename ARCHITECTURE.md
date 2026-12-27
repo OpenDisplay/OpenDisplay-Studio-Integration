@@ -1419,10 +1419,11 @@ for the interval, or a picture that the display shows already.
 
 `async_render_dashboard` and `async_compile_dashboard` take an `access`
 ([`outside_access.py`](custom_components/opendisplay_studio/outside_access.py)). Every picture today
-has `FULL`. The two others are for proposals of assistants (roadmap 22.1), and no command uses them
-yet. They go through the same code and the same render places. A check has to start with
-`async_render_dashboard` in `delivery.py`: only that has the limits on time and render places, and
-tells an error that ends the check by its type. `async_compile_dashboard` alone has neither.
+has `FULL`. The two others are for proposals of assistants (roadmap 22.1). `assistant_check.py`
+uses the check, and nothing uses the review yet. They go through the same code and the same render
+places. A check has to start with `async_render_dashboard` in `delivery.py`: only that has the
+limits on time and render places, and tells an error that ends the check by its type.
+`async_compile_dashboard` alone has neither.
 
 | | `NOTHING`, the check | `WITHOUT_WEB`, the review |
 |---|---|---|
@@ -1539,6 +1540,16 @@ switch (`assistant_access`).
   has. A web address is a warning too, because the user has to allow it, and so is one from a
   template, which could send values to that server. Nothing is evaluated or fetched. A warning
   names elements by their ids and does not repeat the address.
+- Before a proposal is kept, `assistant_check.py` draws it with `Access.NOTHING`
+  ([What a picture may read](#what-a-picture-may-read)) and throws the picture away. The answer has
+  the warnings, `positions` and `not_checked`, with the ids of the elements but not their names.
+  `positions` has the bounds before anything is turned. What is not laid out has none, such as a
+  hidden child of an automatic container. `not_checked` has the fields with a template or a binding,
+  and `picture` for each element with a picture that a gray box stood for in the drawing.
+- All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
+  stopped, the old drawing can hold its render place until it ends. If a check does not finish or
+  fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first
+  `positions` and `not_checked`, then also the warnings of the check, and says so.
 - `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
   that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
