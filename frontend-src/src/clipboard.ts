@@ -273,9 +273,13 @@ export const pasteItems = (
 ): string[] => {
   const box = clipboardBox(data);
   if (!box) return [];
+  // The pointer can be between two pixels, but an element cannot.
   const delta =
     "anchor" in placement
-      ? { x: placement.anchor.x - box.x, y: placement.anchor.y - box.y }
+      ? {
+          x: Math.round(placement.anchor.x - box.x),
+          y: Math.round(placement.anchor.y - box.y),
+        }
       : placement.delta;
   const origin = displayOrigin(dashboard.items, target.parentId, bounds);
   const pool = allItems(dashboard.items);

@@ -58,10 +58,10 @@ export const templateReview = (plan: GroupPlan): GroupPlan => ({
   entities: NO_QUESTIONS,
 });
 
-/** An empty container of the size of a template: enough to find where it could go. */
+/** An empty container of the size and turn of a template: enough to find where it could go. */
 export const templateStandIn = (
   dashboard: Dashboard,
-  { width = 0, height = 0 }: GroupTemplate,
+  { width = 0, height = 0, rotation }: GroupTemplate,
   { x, y }: Offset
 ): ContainerItem => ({
   ...createContainerItem(dashboard, x, y),
@@ -69,6 +69,7 @@ export const templateStandIn = (
   y: Math.round(y - height / 2),
   width,
   height,
+  rotation,
 });
 
 /** What to tell the user when a template cannot be saved, changed or read. */

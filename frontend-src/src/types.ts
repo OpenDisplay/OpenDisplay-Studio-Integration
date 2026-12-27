@@ -941,7 +941,7 @@ export interface GroupPlan extends FileReview {
 }
 
 /** A group that the user saved, as the library lists it. A broken one has an `error`. */
-export interface GroupTemplate {
+export interface GroupTemplate extends QuarterTurnable {
   id: string;
   name: string;
   width?: number;

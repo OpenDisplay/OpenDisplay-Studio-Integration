@@ -239,13 +239,13 @@ class DashboardOutliner:
             result |= self._primitive(primitive_type, primitive)
             result |= _unknown_keys(primitive, fields | {"type"})
         elif kind == "widget":
-            result |= self._widget(item)
+            result |= self._widget(item) | _numbers(item, (ROTATION,))
             if "region" in item:
                 result["region"] = _region_number(item["region"], region_ids)
         elif kind == CONTAINER_KIND:
-            result |= _numbers(item, FRAME) | _switches(item, (*FULL_SIDES, "grouped"))
+            result |= _numbers(item, (*FRAME, ROTATION))
+            result |= _switches(item, (*FULL_SIDES, "grouped"))
             result["hasBackground"] = item.get("background") is not None
-        result |= _numbers(item, (ROTATION,))
         # Off is the usual state and says nothing.
         flags = _switches(item, ("hidden", "locked"))
         result |= {key: value for key, value in flags.items() if value is not False}

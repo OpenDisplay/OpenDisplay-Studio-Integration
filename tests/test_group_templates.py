@@ -121,6 +121,7 @@ class TestSaving:
             "name": "Weather",
             "width": file["group"]["width"],
             "height": file["group"]["height"],
+            "rotation": 90,
         }
         templates = await restart(studio, hass)
         assert templates.list() == [template]

@@ -867,7 +867,8 @@ turned inside that group that is still too long is cut and can move: one of 100 
 in a group at 180 degrees, is only 256 high on a display of 296 × 128. An element that is more than
 twice as wide or high as the display, such as a pattern with many columns, can lose its ends when it
 is turned.
-Accepted: only long, narrow displays are concerned. No step changes it yet.
+Accepted: a strip like that needs a long, narrow display, and an element that large is rare. No step
+changes it yet.
 Since: 19.7a
 
 ## Something turned can be one pixel beside its neighbor behind a frame

@@ -650,12 +650,15 @@ async def test_the_numbers_of_layout_rules_are_short(
 async def test_a_broken_primitive_names_the_field(
     hass: HomeAssistant, entry: ConfigEntry, storage: dict[str, Any]
 ) -> None:
-    await load(hass, storage, dashboard_with([text(anchor=marker())]) | {"id": "a"})
+    # Studio does not read an angle beside the fields of a primitive.
+    broken = text(anchor=marker(), rotation=30) | {"rotation": 90}
+    await load(hass, storage, dashboard_with([broken]) | {"id": "a"})
 
     report = await async_get_config_entry_diagnostics(hass, entry)
 
     [outline] = report["brokenDashboards"]["list"]
     assert outline["reason"]["field"] == "anchor"
+    assert outline["items"][0]["rotation"] == 30
     assert_private(report)
 
 

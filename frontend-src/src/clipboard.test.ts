@@ -807,6 +807,18 @@ describe("elements of another version of Studio", () => {
   });
 });
 
+describe("an element that is pasted at the pointer", () => {
+  it("has whole pixels, which the backend asks for", () => {
+    const pasted = dashboardWith([]);
+    const data = copyItems(dashboardWith([containerItem("box")]), ["box"]);
+
+    const anchor = { x: 249.63, y: 59.4 };
+    pasteItems(pasted, data, {}, { anchor }, primitiveDefinitions);
+
+    expect(pasted.items[0]).toMatchObject({ x: 250, y: 59 });
+  });
+});
+
 describe("a turned element that is pasted at a point", () => {
   const anchor = { x: 50, y: 60 };
 

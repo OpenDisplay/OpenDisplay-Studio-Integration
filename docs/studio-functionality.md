@@ -751,7 +751,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.show_message` | A short text as large as it fits, from 1 minute to 7 days. Then the display goes back to what it should show |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display. Of something turned, each element has its own `rotation` and `pivot`, and templates for the place or the angle are shown as their results |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display. The turns of Inklets and containers are part of the place and the angle of each element in them, and templates for these are shown as their results |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command

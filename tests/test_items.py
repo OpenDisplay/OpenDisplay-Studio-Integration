@@ -214,10 +214,42 @@ def turnable(kind: str, **fields: Any) -> dict[str, Any]:
     if kind == "container":
         return container("w", **fields)
     frame = {"x": 5, "y": 5, "width": 100, "height": 60}
-    return {"id": "w", "kind": "widget", "widget": {"type": "weather"}} | {
-        "frame": frame,
-        **fields,
-    }
+    widget = {"type": "not-installed", "version": "1.0.0"}
+    return {"id": "w", "kind": "widget", "widget": widget, "frame": frame, **fields}
+
+
+# What Studio stored before anything could be turned.
+STORED_UPRIGHT: dict[str, dict[str, Any]] = {
+    "widget": {
+        "id": "w",
+        "name": "not-installed_1",
+        "kind": "widget",
+        "locked": False,
+        "hidden": False,
+        "widget": {
+            "type": "not-installed",
+            "version": "1.0.0",
+            "sources": {},
+            "options": {},
+        },
+        "frame": {"x": 5, "y": 5, "width": 100, "height": 60},
+        "layout": {"padding": 0},
+    },
+    "container": {
+        "id": "w",
+        "name": "container_1",
+        "kind": "container",
+        "locked": False,
+        "hidden": False,
+        "x": 100,
+        "y": 50,
+        "width": 200,
+        "height": 120,
+        "grouped": False,
+        "background": None,
+        "children": [],
+    },
+}
 
 
 @pytest.mark.parametrize("kind", ["widget", "container"])
@@ -236,11 +268,10 @@ class TestTurning:
             assert "rotation" not in outer
 
     def test_an_upright_one_is_stored_as_before(self, kind: str) -> None:
-        before = validated([turnable(kind)])
+        for angle in ({}, {"rotation": None}, {"rotation": 0}):
+            [stored] = validated([turnable(kind, **angle)])
 
-        assert "rotation" not in before[0]
-        for upright in (None, 0):
-            assert validated([turnable(kind, rotation=upright)]) == before
+            assert stored == STORED_UPRIGHT[kind]
 
     def test_any_other_turn_is_refused_by_name(self, kind: str) -> None:
         for rotation in (45, -90, 360, True, False, "90"):

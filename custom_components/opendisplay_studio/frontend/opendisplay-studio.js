@@ -903,7 +903,7 @@ var e = "rotation", t = (e) => e.type !== "debug_grid", n = (e) => e.kind !== "p
 	let i = Kn(e, r);
 	return i === 0 && n === ft ? t : Jn(wt(Yn(e, t, n, r, i)));
 }, Zn = (e, t, n = Wn) => Xn(e, t, ft, n), Qn = (e, t = Wn) => Zn(e, T(e, Kn(e, t) === 0 ? void 0 : ot(t.itemBounds, e.id)), t), $n = (e, t = Wn) => {
-	let n = St(e, lt(e, t.itemBounds)), r = ({ id: e }) => n.get(e) ?? ft;
+	let n = St(e, lt(e, t.itemBounds)), r = (e) => (ke(e) ? void 0 : n.get(e.id)) ?? ft;
 	return {
 		frameOf: (e, n) => Yn(e, n, r(e), t),
 		boxOf: (e, n) => Xn(e, n, r(e), t)
@@ -8385,12 +8385,16 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 		});
 	}
 	return n;
-}, vp = (e) => e.filter((t, n) => e.findIndex((e) => e.axis === t.axis && Math.abs(e.position - t.position) <= mp) === n), yp = (e, t, n) => n?.absolute ? {
-	x: n.x,
-	y: n.y,
-	width: n.width,
-	height: n.height
-} : re(T(e, n), t), bp = (e, t) => e.arranged ? ge(e, t) : yp(e.item, e.offset, t(e.item)), xp = (e, t, n) => {
+}, vp = (e) => e.filter((t, n) => e.findIndex((e) => e.axis === t.axis && Math.abs(e.position - t.position) <= mp) === n), yp = (e, t, n) => {
+	if (n?.absolute) return {
+		x: n.x,
+		y: n.y,
+		width: n.width,
+		height: n.height
+	};
+	let r = T(e, n);
+	return ke(e) ? r : re(r, t);
+}, bp = (e, t) => e.arranged ? ge(e, t) : yp(e.item, e.offset, t(e.item)), xp = (e, t, n) => {
 	let r = bp(e, t);
 	return r && n.boxOf(e.item, r);
 }, Sp = (e, t) => e.arranged && (t.width <= 0 || t.height <= 0), Cp = (e, t, n, r, i) => t.flatMap((t) => {
@@ -12951,8 +12955,8 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 	let o = y_(t);
 	if (!o) return [];
 	let s = "anchor" in r ? {
-		x: r.anchor.x - o.x,
-		y: r.anchor.y - o.y
+		x: Math.round(r.anchor.x - o.x),
+		y: Math.round(r.anchor.y - o.y)
 	} : r.delta, c = _e(e.items, n.parentId, a), l = S(e.items), u = t.items.map((n) => {
 		let r = structuredClone(n);
 		return E(r, s.x - c.x, s.y - c.y), Gr(r, e.display, i), p_(r, l, e, t.keepsNames), r;
@@ -17704,12 +17708,13 @@ var zy = {
 		webAddresses: []
 	},
 	entities: Kk
-}), Jk = (e, { width: t = 0, height: n = 0 }, { x: r, y: i }) => ({
-	...vu(e, r, i),
-	x: Math.round(r - t / 2),
-	y: Math.round(i - n / 2),
+}), Jk = (e, { width: t = 0, height: n = 0, rotation: r }, { x: i, y: a }) => ({
+	...vu(e, i, a),
+	x: Math.round(i - t / 2),
+	y: Math.round(a - n / 2),
 	width: t,
-	height: n
+	height: n,
+	rotation: r
 }), Yk = (e) => {
 	let t = A.templates.failures;
 	switch (M(e)) {

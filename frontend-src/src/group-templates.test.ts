@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insertionRefusal } from "./automatic-children";
 import { hasEntityQuestions } from "./entity-questions";
 import {
   findTemplates,
@@ -13,7 +14,7 @@ import {
 import { hasGroupReport } from "./import-notes";
 import { strings } from "./strings";
 import { containerItem, dashboardWith } from "./test-support";
-import type { GroupPlan } from "./types";
+import type { GroupPlan, GroupTemplate } from "./types";
 
 const saved = { id: "one", name: "Header", width: 80, height: 41 };
 
@@ -78,6 +79,20 @@ describe("the entries of the library", () => {
       width: 80,
       height: 41,
     });
+  });
+
+  it("offers no place in a row to a turned template", () => {
+    const row = containerItem("row", [], {
+      layoutRules: { display: "flex" },
+    });
+    const dashboard = dashboardWith([row]);
+    const refusalOf = (template: GroupTemplate) => {
+      const standIn = templateStandIn(dashboard, template, { x: 9, y: 9 });
+      return insertionRefusal(dashboard, [standIn], "row", []);
+    };
+
+    expect(refusalOf(saved)).toBeUndefined();
+    expect(refusalOf({ ...saved, rotation: 90 })).toBeDefined();
   });
 });
 
