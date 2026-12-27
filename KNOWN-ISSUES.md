@@ -1797,6 +1797,7 @@ Turn on automatic updates or schedule the dashboard to send it at the chosen int
 
 Accepted: the display cannot read the media folder itself.
 Since: 17.11-3
+
 ## Shades are less even if everything is dithered or OpenDisplay makes the colors
 
 A fill such as gray has the same even dots everywhere only while Studio does the colors and the fill
