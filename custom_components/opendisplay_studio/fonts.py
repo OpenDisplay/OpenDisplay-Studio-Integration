@@ -34,7 +34,10 @@ RENDERER_FOLDER: Final = Path(odl_renderer.__file__).parent / "assets"
 STUDIO_FOLDER: Final = Path(__file__).parent / "bundled_fonts"
 FONT_EXTENSIONS: Final = frozenset({".ttf", ".otf"})
 FONT_FOLDER: Final = ("opendisplay_studio", "fonts")
-FONT_PATTERN: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$")
+MAX_FONT_NAME_LENGTH: Final = 128
+FONT_PATTERN: Final = re.compile(
+    rf"^[A-Za-z0-9][A-Za-z0-9 _.\-]{{0,{MAX_FONT_NAME_LENGTH - 1}}}$"
+)
 # Home Assistant carries the file inside one WebSocket message, which is limited.
 MAX_FONT_BYTES: Final = 2 * 1024 * 1024
 _NOT_A_NAME: Final = re.compile(r"[^A-Za-z0-9 _.\-]+")

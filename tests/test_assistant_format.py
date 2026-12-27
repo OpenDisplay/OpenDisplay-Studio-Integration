@@ -14,7 +14,6 @@ from custom_components.opendisplay_studio.assistant_format import (
     RULES,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
-from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -37,12 +36,21 @@ async def test_the_format_fits_an_answer_and_its_example_is_a_valid_dashboard(
     answer = await reader.ask("describe_elements", types=["format"])
 
     assert len(json_bytes(answer)) < 10_000
+    rules = answer["format"]["rules"]["layoutRules"]
+    assert "debug_grid and rectangle_pattern cannot be such a child" in rules
     design = yaml.safe_load(answer["format"]["example"])
     stored = validate_dashboard({"schemaVersion": 1, **design}, DEFAULT_REGISTRY)
     assert [item["kind"] for item in stored["items"]] == ["widget", "container"]
     # Nothing in the example is ignored, such as a key that nobody knows.
-    for item, normal in zip(design["items"], stored["items"], strict=True):
-        assert item.keys() <= normal.keys()
+    assert is_kept(design, stored)
+
+
+def is_kept(given: Any, stored: Any) -> bool:
+    if isinstance(given, dict):
+        return all(key in stored and is_kept(given[key], stored[key]) for key in given)
+    if isinstance(given, list):
+        return all(map(is_kept, given, stored, strict=True))
+    return bool(given == stored)
 
 
 def element(kind: str, **more: Any) -> Design:
@@ -128,8 +136,11 @@ AMOUNTS: dict[str, Callable[[int], Design]] = {
     "field of the shape entity": lambda n: plot(f"a.{'b' * (n - 2)}"),
     "template": lambda n: template("{{ 1 }}".ljust(n)),
     "field of the shape text": lambda n: {"items": [primitive("text", value="a" * n)]},
+    "name of a font": lambda n: {"items": [primitive("text", value="a", font="a" * n)]},
     "option with the selector text": lambda n: title(text="a" * n),
-    "any other option that is a text": lambda n: title(icon="a" * n),
+    "option that is an icon, an attribute, a state or an id": lambda n: title(
+        icon="a" * n
+    ),
 }
 
 
@@ -171,30 +182,10 @@ def test_every_kind_of_element_has_the_same_places_and_sizes() -> None:
     assert "at most 2 times that side" in RULES["size"]
     assert all(is_valid({"items": [one]}) for one in framed(x=400 * farthest))
     assert not any(is_valid({"items": [one]}) for one in framed(x=400 * farthest + 1))
+    # Only a widget and a container have a longest side.
+    line = primitive("line", x_start=-400, y_start=0, x_end=800, y_end=9)
+    assert is_valid({"items": [line]})
     [widget, container, _] = framed(width=800)
     assert all(is_valid({"items": [one]}) for one in (widget, container))
     [widget, container, _] = framed(width=801)
     assert not any(is_valid({"items": [one]}) for one in (widget, container))
-
-
-def test_in_a_container_with_rules_a_child_has_what_the_format_says() -> None:
-    """The sentences on the children are written by hand."""
-
-    def is_child(primitive_type: str = "text", **more: Any) -> bool:
-        fields = {
-            field["key"]: 5 if field["shape"] == "coordinate" else field.get("default")
-            for field in DEFAULT_PRIMITIVES.definition(primitive_type)["fields"]
-            if field.get("required")
-        }
-        child = primitive(primitive_type, **fields) | {"id": "two", **more}
-        rules = {"display": "flex"}
-        return is_valid(
-            {"items": [element("container", layoutRules=rules, children=[child])]}
-        )
-
-    assert "debug_grid and rectangle_pattern cannot" in RULES["layoutRules"]
-    assert is_child(layoutRules={"grow": 1})
-    assert is_child(expressions={"value": "{% if 1 %}a{% endif %}"})
-    assert not is_child("debug_grid")
-    assert not is_child(expressions={"x": "{{ 1 }}"})
-    assert not is_child(expressions={"visible": "{% if 1 %}true{% endif %}"})

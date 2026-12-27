@@ -2931,8 +2931,9 @@ works without it.
 - [ ] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
   dashboards, list Inklets and displays, find the entities that are shared with
   assistants, and propose a new dashboard or changes to an existing one. Check proposals
-  with the editor's validation and report warnings and element positions. Apply the address review in 16.3 before fetching external content,
-  including during checks and previews. Only the user can approve those requests.
+  with the editor's validation and report warnings and element positions. Apply the
+  address review in 16.3 before fetching external content, including during checks and
+  previews. Only the user can approve those requests.
   - A proposal stays separate from the working copy and saved dashboard. The tools cannot
     approve proposals, save, delete, send, change Ready status or modify schedules.
   - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for

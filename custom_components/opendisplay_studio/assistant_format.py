@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from . import basic_layout, dashboards, items, primitives
+from .fonts import MAX_FONT_NAME_LENGTH
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_VALUES
 from .palette import PALETTE_COLORS
 from .validation import (
@@ -52,24 +53,27 @@ LONGEST: Final = {
     "field of the shape entity": primitives.ENTITY_ID_LENGTH,
     "template": MAX_EXPRESSION_LENGTH,
     "field of the shape text": MAX_TEXT_LENGTH,
+    "name of a font": MAX_FONT_NAME_LENGTH,
     "option with the selector text": MAX_TEXT_LENGTH,
-    "any other option that is a text": options.MAX_TEXT_OPTION,
+    "option that is an icon, an attribute, a state or an id": options.MAX_TEXT_OPTION,
 }
 
 RULES: Final[dict[str, str]] = {
     "general": "Write YAML as in the example. Places and sizes are whole pixels from "
-    "the top left corner. Leave out what has a default. Keep what read_dashboard shows "
-    "and this does not explain.",
+    "the top left corner. Leave out what has a default, unless it is required or its "
+    "default is above a limit. Keep what read_dashboard shows and this does not "
+    "explain. Studio adds schemaVersion, so leave it out.",
     "mode": f"{' or '.join(sorted(dashboards.MODES))}. In an advanced dashboard "
     "elements are placed freely. A basic one is a grid of Inklets.",
     "language": "Such as en, de or pt-BR.",
     "timeFormat": f"{' or '.join(dashboards.TIME_FORMATS)} as a text, or left out.",
     "display": "width, height and palette as list_displays tells them. Also "
     "background, a color, and padding, which has to leave some room.",
-    "items": "The elements. Later ones are on top. Each has kind and its own id, and "
-    "can have name and hidden.",
-    "size": "The width and height of an element are at least 1 pixel and at most "
-    f"{size_limit(1)} times that side of the display.",
+    "items": "The elements. Later ones are on top. Each has kind and an id that no "
+    "other has, also not in a container, and can have name and hidden. Only one can be "
+    "a debug_grid.",
+    "size": "The width and height of a widget or container are at least 1 pixel and at "
+    f"most {size_limit(1)} times that side of the display.",
     "kind widget": "An Inklet, with frame and widget. sources has a list of objects "
     "for the key of each source: id, such as the id of an entity, and the keys of "
     "perSource. Without one in a required source the Inklet asks for it. options has "
@@ -84,23 +88,27 @@ RULES: Final[dict[str, str]] = {
     "container, and visible and coordinates of what is in one, are a single {{ }}. "
     "points in a container take none.",
     "layoutRules": "With display, a container arranges its children. Rules with the "
-    "role child stand in layoutRules of a child. The children still have a place, but "
-    "it does not count, and takes no template. They have no rotation. "
+    "role child stand in layoutRules of a child, those with both roles only there. The "
+    "children still have a place, but it does not count, and takes no template. They "
+    "have no rotation. "
     f"{' and '.join(_ONLY_PLACED_FREELY)} cannot be such a child.",
-    "basic": "layout has columns, rows, gap and regions, a list of objects with id, "
-    "row, column, rowSpan and columnSpan. row and column begin with 0. The regions "
-    "cover each cell once. Each element is a widget with region, the id of a region of "
-    "its own, and needs no frame.",
-    "color": "A color of the palette, or accent. null is none where nullable is true.",
+    "basic": "layout has columns, rows, gap and regions, a list of objects with "
+    "their own id, row, column, rowSpan and columnSpan. row and column begin with 0. "
+    "The regions cover each cell once. Each element is a widget with region, the id of "
+    "a region of its own, and needs no frame.",
+    "color": "accent or a color of the palette. Those of other palettes are "
+    "accepted, but the display cannot show them. Quote one with #. null is none where "
+    "nullable is true.",
     "shapes of fields": "number is whole unless decimal is true. A limit such as "
     f"display_width is {size_limit(1)} times that side. flags is one text with commas. "
     "points is a list of [x, y]. icon is a name such as mdi:home, font one such as "
     "ppb.ttf. image is an entity of domains, a file or a web address. objects is a "
     "list of min to max objects with the fields in nested. slider takes no template.",
-    "selectors of options": "opendisplay_color is a color, opendisplay_font a font. "
-    "opendisplay_ranges is a list of objects with color and from, the number where it "
-    f"starts, or null. Without max it has at most {options.MAX_RANGES} of them. select "
-    "takes a value as a text, date a day such as 2026-12-31.",
+    "selectors of options": "opendisplay_color is a color or transparent, "
+    "opendisplay_font a font. opendisplay_ranges is a list of objects with color and "
+    "from, the number where it starts, or null. Without max it has at most "
+    f"{options.MAX_RANGES} of them. select takes a value as a text, date a day in "
+    'quotes, such as "2026-12-31".',
 }
 
 # A small design with an element of each kind.
