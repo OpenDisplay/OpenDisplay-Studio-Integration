@@ -111,7 +111,7 @@ def test_gray_levels_and_orange_are_valid_colors() -> None:
 
 
 @pytest.mark.parametrize("value", ["#12345", "gray1", "orange", "#fff", 5])
-def test_a_color_outside_every_palette_is_rejected(value: object) -> None:
+def test_what_is_no_color_that_can_be_stored_is_rejected(value: object) -> None:
     with pytest.raises(DashboardValidationError):
         color(value, "primitive.color")
 

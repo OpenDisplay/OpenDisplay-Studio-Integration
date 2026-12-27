@@ -39,6 +39,23 @@ def manifest_with(options: list[dict[str, Any]], **more: Any) -> dict[str, Any]:
     return {**raw, "options": [{"section": "A", "fields": options}], **more}
 
 
+def test_the_colors_of_a_manifest_are_kept_as_a_dashboard_stores_them() -> None:
+    color = {"opendisplay_color": {}}
+    ranges = [{"from": None, "color": "#12AB34"}]
+    options = [
+        option("color", color, default="#FF0000"),
+        option("ranges", {"opendisplay_ranges": {}}, default=ranges),
+        option("text", {"text": {}}, showWhen={"color": ["#FF0000", "#12AB34"]}),
+    ]
+
+    parsed = parse_manifest(manifest_with(options), "folder")
+
+    first, second, third = parsed["options"][0]["fields"]
+    assert first["default"] == "red"
+    assert second["default"] == [{"from": None, "color": "#12ab34"}]
+    assert third["showWhen"] == {"color": ["red", "#12ab34"]}
+
+
 def test_the_choices_of_a_select_are_gone_through_once() -> None:
     choices = CountedChoices(["a", "b"])
     options = [

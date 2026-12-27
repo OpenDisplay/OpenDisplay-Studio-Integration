@@ -1314,7 +1314,9 @@ test.describe("how the dashboard is sent", () => {
 
     await field.click();
     await custom.click();
-    await picker.getByLabel("Custom color", { exact: true }).fill("#12ab34");
+    const colorInput = picker.getByLabel("Custom color", { exact: true });
+    await expect(colorInput).toBeInViewport({ ratio: 1 });
+    await colorInput.fill("#12ab34");
 
     await expect(picker).toHaveCount(0);
     await expect(field).toContainText("#12ab34");
@@ -1354,6 +1356,14 @@ test.describe("how the dashboard is sent", () => {
       .toMatchObject({
         display: { nativeColors: false, ditherMode: "atkinson" },
       });
+    await libraryItem(page, "Text").click();
+    await button(page, "Color").click();
+    const picker = page.locator("ods-color-picker");
+    await expect(picker.getByRole("button")).toHaveText([
+      "Black",
+      "White",
+      "Red",
+    ]);
   });
 
   test("goes back to the default of OpenDisplay", async ({ page }) => {

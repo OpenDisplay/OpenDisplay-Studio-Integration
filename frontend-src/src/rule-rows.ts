@@ -1,8 +1,8 @@
 import { limitFrom, NO_STATES } from "./entity-rules";
 import {
   isColorCode,
+  isPaletteColor,
   PALETTE_COLORS,
-  storedColor,
   unusedColor,
 } from "./palettes";
 import type {
@@ -129,7 +129,7 @@ export const withDraft = (
 
 /** Whether no palette has it, so that it is not a color of the display before either. */
 const isFree = (color: string): boolean =>
-  isColorCode(color) && storedColor(color) === color;
+  isColorCode(color) && !isPaletteColor(color);
 
 /** The rows with colors that the display has. What is stored is changed with the display. */
 export const withPalette = (

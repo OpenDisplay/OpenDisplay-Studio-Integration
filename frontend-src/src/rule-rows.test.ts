@@ -172,5 +172,13 @@ describe("a_rule_with_a_free_color_can_be_edited", () => {
     const rows = withNewRow([], undefined, FREE);
 
     expect(withPalette(rows, "bw", "black")).toEqual(rows);
+
+    // Orange is a color of another display, although it is stored as a code.
+    const [orange] = withPalette(
+      withNewRow([], undefined, "#ff8000"),
+      "bw",
+      "black"
+    );
+    expect(orange.draft.color).toBe("white");
   });
 });

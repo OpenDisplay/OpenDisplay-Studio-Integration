@@ -1,6 +1,6 @@
 import { isEntityBinding } from "./entity-value";
 import { quoted, VISIBLE_KEY } from "./expressions";
-import { ACCENT, isColorCode, PALETTE_COLORS } from "./palettes";
+import { ACCENT, isStorableColor } from "./palettes";
 import type {
   Binding,
   ColorRule,
@@ -15,8 +15,6 @@ export const MAX_COLOR_RULES = 4;
 /** The highest limit, with or without a minus, and the longest word it takes. */
 export const MAX_LIMIT = 1e15;
 export const MAX_STATE_LENGTH = 255;
-/** The colors with a value of their own, whichever display has them. */
-const EVERY_COLOR = new Set([ACCENT, ...Object.values(PALETTE_COLORS).flat()]);
 /** What the state of an entity is without a value; then no rule fits. */
 export const NO_STATES = ["unknown", "unavailable"];
 
@@ -60,8 +58,7 @@ const isComparison = (parts: Map<string, unknown>): boolean => {
 const isColor = (value: unknown, field: PrimitiveField): boolean =>
   value === null
     ? Boolean(field.nullable)
-    : typeof value === "string" &&
-      (EVERY_COLOR.has(value) || isColorCode(value));
+    : typeof value === "string" && (value === ACCENT || isStorableColor(value));
 
 const isColorRule = (value: unknown, field: PrimitiveField): boolean => {
   const parts = partsOf(value);

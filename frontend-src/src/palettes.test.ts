@@ -3,6 +3,7 @@ import {
   colorHex,
   colorLabel,
   hasColors,
+  lackingColorLabel,
   sourceColorLabel,
   PALETTE_COLORS,
   PALETTE_IDS,
@@ -77,6 +78,12 @@ describe("the palettes", () => {
     expect(sourceColorLabel("#ff8000", null)).toBe("Orange");
     expect(sourceColorLabel("red", "bw")).toBe("Red");
     expect(sourceColorLabel("#123456", "bw")).toBe("#123456");
+  });
+
+  it("name a gray that the display lacks by its code", () => {
+    expect(lackingColorLabel("#111111")).toBe("#111111");
+    expect(lackingColorLabel("red")).toBe("Red");
+    expect(lackingColorLabel("#ff8000")).toBe("Orange");
   });
 
   it("name the grays by level", () => {

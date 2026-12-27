@@ -49,6 +49,7 @@ import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
+import { usesNativeColors } from "./color-settings";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
 import { sharedSettings, type SharedField } from "./shared-fields";
@@ -493,6 +494,8 @@ export class OdsInspector extends LitElement {
   @property({ type: Boolean }) public isKeepingPicture = false;
   /** The name of the display that the picture was drawn for, if it is known. */
   @property() public displayName = "";
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
@@ -740,7 +743,7 @@ export class OdsInspector extends LitElement {
 
   /** Without only native colors, everything can have a color that the display lacks. */
   private get offersAnyColor(): boolean {
-    return this.dashboard.display.nativeColors === false;
+    return !usesNativeColors(this.dashboard.display, this.hasColorLibrary);
   }
 
   private renderDashboardBackground(): TemplateResult {

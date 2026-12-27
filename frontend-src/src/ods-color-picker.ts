@@ -1,13 +1,20 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { emit } from "./events";
 import { hexFromRgb, rgbFromHex, type Rgb } from "./color-codes";
 import {
   colorLabel,
   lackingColorHex,
+  lackingColorLabel,
   PALETTE_SWATCHES,
   sourceColorHex,
-  sourceColorLabel,
   storedColor,
 } from "./palettes";
 import { strings } from "./strings";
@@ -77,6 +84,8 @@ export class OdsColorPicker extends LitElement {
       }
       ha-form {
         grid-column: 1 / -1;
+        /* Home Assistant loads its field when it is first needed. */
+        min-height: 72px;
       }
       .name {
         overflow: hidden;
@@ -101,8 +110,17 @@ export class OdsColorPicker extends LitElement {
 
   @state() private isFieldShown = false;
 
-  private toggleField(): void {
+  @query("ha-form") private form?: HTMLElement | null;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("anyColor") && !this.anyColor) this.isFieldShown = false;
+  }
+
+  /** The focus stays on the button: Home Assistant's color field has no way to take it. */
+  private async toggleField(): Promise<void> {
     this.isFieldShown = !this.isFieldShown;
+    await this.updateComplete;
+    this.form?.scrollIntoView({ block: "nearest" });
   }
 
   private onFieldChange(event: CustomEvent<{ value: { color?: Rgb } }>): void {
@@ -153,7 +171,7 @@ export class OdsColorPicker extends LitElement {
     if (!hex) return nothing;
     return this.renderChoice(
       value,
-      strings.colors.lacking(sourceColorLabel(value)),
+      strings.colors.lacking(lackingColorLabel(value)),
       html`
         <span class="swatch" style=${`background:${hex}`}></span>
       `,

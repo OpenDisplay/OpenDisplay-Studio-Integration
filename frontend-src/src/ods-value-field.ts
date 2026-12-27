@@ -10,9 +10,9 @@ import { fieldFormSchema } from "./item-fields";
 import {
   colorHex,
   colorLabel,
-  lackingColorHex,
+  lackingColorLabel,
   PALETTE_SWATCHES,
-  sourceColorLabel,
+  sourceColorHex,
 } from "./palettes";
 import { resolveLimit } from "./primitives";
 import { strings } from "./strings";
@@ -520,14 +520,13 @@ export class OdsValueField extends LitElement {
     const found = PALETTE_SWATCHES[this.palette].find(
       (color) => color.value === value
     );
-    return found ? colorLabel(found.id) : sourceColorLabel(value);
+    return found ? colorLabel(found.id) : lackingColorLabel(value);
   }
 
   private renderColor(): TemplateResult {
     const value = String(this.plainValue ?? "");
     const empty = this.mixed ? strings.inspector.mixed : this.emptyName;
-    const hex =
-      colorHex(value, this.palette) ?? lackingColorHex(value, this.palette);
+    const hex = colorHex(value, this.palette) ?? sourceColorHex(value);
     const clearable = this.field.nullable && value !== "" && !this.disabled;
     return html`
       <div

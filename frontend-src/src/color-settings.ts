@@ -17,9 +17,18 @@ export interface ColorFormData {
 }
 
 export const colorFormData = (display: Display): ColorFormData => ({
-  nativeColors: display.nativeColors !== false,
+  nativeColors: usesNativeColors(display),
   ditherMode: display.ditherMode ?? DEFAULT,
 });
+
+/**
+ * Whether only native colors are used. Without the library Studio cannot do anything else, whatever
+ * is stored; `undefined` means that the panel could not ask.
+ */
+export const usesNativeColors = (
+  display: Display,
+  hasColorLibrary?: boolean
+): boolean => hasColorLibrary === false || display.nativeColors !== false;
 
 const isDitherMode = (value = ""): value is DitherMode =>
   Object.hasOwn(strings.colorSettings.ditherModes, value);

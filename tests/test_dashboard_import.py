@@ -276,12 +276,26 @@ class TestImport:
         text = item["primitive"]["value"]
         assert text == "[white]Hot[/white] and [black]cold[/black]"
 
+    def test_a_free_color_in_a_text_is_mapped_and_else_keeps_its_spelling(self) -> None:
+        value = "[#12AB34]Hot[/#12AB34] [gray]Warm[/gray]"
+        file = export_file(dashboard("bwr", [markup_text(value)]))
+        found = import_file(file, display("bw"))["colorsToMap"]
+
+        assert [color["source"] for color in found] == ["#12ab34", "#7f7f7f"]
+        for target, text in (
+            ("#7f7f7f", "[#12AB34]Hot[/#12AB34] [black]Warm[/black]"),
+            ("#12ab34", "[black]Hot[/black] [gray]Warm[/gray]"),
+        ):
+            result = import_file(file, display("bw"), {target: "black"})
+            [item] = result["content"]["items"]
+            assert item["primitive"]["value"] == text
+
     @pytest.mark.parametrize(
         ("value", "changes"),
         [
             ("[red]Hot[/red]", {"parse_colors": False}),
             ("[red]Hot[/blue] [red]", {}),
-            ("[accent]Hot[/accent] [gray]Warm[/gray]", {}),
+            ("[accent]Hot[/accent] [#12ab3480]Warm[/#12ab3480]", {}),
             ("[red]One|Two[/red]", {"type": "multiline", "offset_y": 40}),
         ],
     )
