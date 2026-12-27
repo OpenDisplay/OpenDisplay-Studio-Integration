@@ -1304,6 +1304,7 @@ Since: 21.2a
 Accepted: the rule goes by what a color is used for, and not by what is around it. Step 17.12 will
 warn of colors that cannot be told apart.
 Since: 17.2a-3b
+
 ## Old touch areas can come back with an old file
 
 The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
