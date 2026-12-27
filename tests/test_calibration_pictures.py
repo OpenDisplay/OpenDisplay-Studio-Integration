@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from itertools import combinations
+from base64 import b64decode
+from itertools import combinations, cycle
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
-from PIL import ImageFont
+from PIL import Image, ImageFont
 
 from custom_components.opendisplay_studio.calibration_pictures import (
     KINDS,
     colors_picture,
+    edges_picture,
     shades_picture,
     text_picture,
 )
@@ -19,9 +21,14 @@ from custom_components.opendisplay_studio.fonts import (
     RENDERER_FOLDER,
     STUDIO_FOLDER,
 )
+from custom_components.opendisplay_studio.margins import NO_MARGINS
 from custom_components.opendisplay_studio.odl import Box
 
-from .test_send_dashboard import SMALL, Uploads, add_display, save, send
+from .test_display_margins import MARGINS, hide, turned_display
+from .test_orientation_card import ink_box
+from .test_output_matches_preview import same_picture
+from .test_preview_sending import as_picture
+from .test_send_dashboard import LANDSCAPE, SMALL, Uploads, add_display, save, send
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -38,6 +45,11 @@ SHOW: Final = "calibration_picture"
 @pytest.fixture
 def uploads(hass: HomeAssistant, action: None) -> Uploads:
     return Uploads(hass)
+
+
+def shown(answer: dict[str, Any]) -> Image.Image:
+    """Return the picture of an answer."""
+    return as_picture(b64decode(answer["result"]["picture"].partition(",")[2]))
 
 
 def ink(text: dict[str, Any]) -> Box:
@@ -61,6 +73,7 @@ def test_no_text_covers_another_one_or_leaves_the_display(
         colors_picture(size, "seven_color", "de"),
         shades_picture(size),
         text_picture(size),
+        edges_picture(size, NO_MARGINS),
     ):
         texts = [element for element in elements if element["type"] == "text"]
         boxes = [ink(text) for text in texts]
@@ -70,6 +83,57 @@ def test_no_text_covers_another_one_or_leaves_the_display(
         for one, other in combinations(boxes, 2):
             is_beside = one.right <= other.x or other.right <= one.x
             assert is_beside or one.bottom <= other.y or other.bottom <= one.y
+
+
+@pytest.mark.parametrize("size", [LANDSCAPE, SMALL])
+async def test_a_mark_is_as_far_from_its_edge_as_its_number_says(
+    hass: HomeAssistant, call: Call, size: tuple[int, int]
+) -> None:
+    hall = add_display(hass, "Hall", size)
+    answer = await call(SHOW, device_id=hall, picture="edges")
+    drawn = shown(answer).convert("1")
+    width, height = size
+
+    texts = [one for one in edges_picture(size, NO_MARGINS) if one["type"] == "text"]
+    numbers: dict[str, list[int]] = {"top": [], "bottom": [], "left": [], "right": []}
+    # Each number is there four times, once for each edge.
+    for text, edge in zip(texts, cycle(numbers), strict=False):
+        x, y = text["x"], text["y"]
+        way = {
+            "top": [(x, far) for far in range(height)],
+            "bottom": [(x, height - 1 - far) for far in range(height)],
+            "left": [(far, y) for far in range(width)],
+            "right": [(width - 1 - far, y) for far in range(width)],
+        }[edge]
+        lines = [far for far, place in enumerate(way) if not drawn.getpixel(place)]
+        number = int(text["value"])
+        # At 0 is the line around the whole panel.
+        assert lines[1 if number else 0] == number
+        numbers[edge].append(number)
+    marks = [*range(0, 41, 2)] if size == LANDSCAPE else [*range(0, 25, 4)]
+    assert numbers == dict.fromkeys(numbers, marks)
+
+
+@pytest.mark.usefixtures("unpaced")
+async def test_the_edges_beside_the_frame_fill_what_a_turned_display_shows(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call, uploads: Uploads
+) -> None:
+    hall = add_display(hass, "Hall")
+    await hide(studio, hall)
+    await save(studio, **turned_display(90, deviceId=hall))
+    wanted = {"device_id": hall, "picture": "edges", "beside_frame": True}
+
+    seen = shown(await call(SHOW, **wanted))
+    assert (await call(SHOW, **wanted, send=True))["success"]
+
+    sent = as_picture(uploads.pictures[hall])
+    assert same_picture(seen, sent)
+    left, top, right, bottom = ink_box(sent)
+    free = {"left": left, "top": top, "right": 800 - right, "bottom": 480 - bottom}
+    assert free == MARGINS
+    # The whole panel is there without the option, whatever the frame hides.
+    seen = shown(await call(SHOW, **{**wanted, "beside_frame": False}))
+    assert ink_box(seen) == (0, 0, *LANDSCAPE)
 
 
 @pytest.mark.usefixtures("unpaced")

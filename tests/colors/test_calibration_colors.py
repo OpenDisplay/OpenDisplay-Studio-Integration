@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from base64 import b64decode
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -10,7 +9,8 @@ from opendisplay import ColorScheme
 
 from custom_components.opendisplay_studio.calibration_pictures import KINDS
 from custom_components.opendisplay_studio.palette import PALETTE_BY_COLOR_SCHEME
-from tests.test_display_margins import ROTATIONS, turned_display
+from tests.test_calibration_pictures import shown as picture_of
+from tests.test_display_margins import ROTATIONS, hide, turned_display
 from tests.test_native_color_sends import set_scheme
 from tests.test_output_matches_preview import same_picture
 from tests.test_preview_sending import as_picture
@@ -47,17 +47,17 @@ async def test_a_test_picture_is_sent_as_it_was_shown(  # noqa: PLR0913, PLR0917
     hall = add_display(hass, "Hall")
     set_scheme(hass, "Hall", scheme)
     inks = INKS[PALETTE_BY_COLOR_SCHEME[scheme.name]]
+    await hide(studio, hall)
     await save(studio, **turned_display(rotation, deviceId=hall))
 
     for kind in KINDS:
-        wanted = {"device_id": hall, "picture": kind}
-        shown = (await call("calibration_picture", **wanted))["result"]
+        wanted = {"device_id": hall, "picture": kind, "beside_frame": True}
+        shown = await call("calibration_picture", **wanted)
         assert (await call("calibration_picture", **wanted, send=True))["success"]
 
         sent = as_picture(uploads.pictures[hall])
         assert sent.size == LANDSCAPE
-        png = b64decode(shown["picture"].partition(",")[2])
-        assert same_picture(as_picture(png), sent)
+        assert same_picture(picture_of(shown), sent)
         assert colors_in(sent) <= inks
         assert uploads.calls[-1].data["dither_mode"] == "none"
         if kind == "colors":

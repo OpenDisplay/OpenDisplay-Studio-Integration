@@ -1612,3 +1612,12 @@ Burkes, which is the default. A dashboard that chose another method for its dots
 
 Accepted: the pictures show what a display can do, and a dashboard has its own preview.
 Since: 17.13-1
+
+## The marks on the test picture for the edges end at 40 pixels and are not exact
+
+The marks are 2 pixels apart and go up to 40. On a small display they are 4 pixels apart and go up to
+24, 16 or 8, or the numbers would cover each other. So the number that somebody reads can be up to
+three pixels too large, and a frame that hides more than the last mark cannot be measured.
+
+Accepted: a little more room does no harm, and the margins can still be entered by hand.
+Since: 17.13-2

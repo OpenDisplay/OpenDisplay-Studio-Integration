@@ -17,7 +17,7 @@ from .exact_text import TextFitter
 from .fit_elements import fitted
 from .hanging_rotation import upright_display
 from .kept_pictures import KeptPicture, kept_picture
-from .margins import NO_MARGINS, Margins, visible_box
+from .margins import Margins, hidden_by, visible_box
 from .measure import font_directories_in_use
 from .odl import Box
 from .palette import accent_color_for_palette
@@ -204,7 +204,7 @@ async def _async_draw(
     upright = upright_display(hass, device)
     width, height = upright["width"], upright["height"]
     fit = fit_on(hass, {"display": upright}, device_id)
-    box = message_box((width, height), NO_MARGINS if fit is None else fit.hidden)
+    box = message_box((width, height), hidden_by(fit))
     elements = [await renderer.async_run_job(message_element, message, box)]
     accent_color = accent_color_for_palette(device["palette"])
     if needs_battery_mark(hass, device_id):

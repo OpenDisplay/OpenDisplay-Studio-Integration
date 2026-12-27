@@ -66,6 +66,9 @@ A physical display is optional for design and Media Source use.
   - `colors` has each color of the display as a full area with its name in the `language` that was
     asked for. A gray has its number instead. `shades` goes from black to white, once smoothly and once in steps of ten percent, made
     of dots like a photo. `text` has several sizes in two fonts, on white and on black.
+    `edges` has a grid and numbered marks at each edge. Mark 8 is 8 pixels from its edge, so the
+    smallest number whose line can be seen tells how much the frame hides. It fills the whole panel,
+    or with `beside_frame: true` exactly what the stored margins leave free.
   - With `send: true` it is drawn again and sent, and the answer is empty. A pause and the
     shortest interval do not hold it back. It stays until the next update, which always goes out.
   - It answers `no_device`, `render_failed` or `send_failed` as the card above. Nothing is stored.

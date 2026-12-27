@@ -22,6 +22,8 @@ from .websocket_thumbnails import png_data_url
         vol.Required("device_id"): str,
         vol.Required("picture"): vol.In(KINDS),
         vol.Optional("language", default="en"): str,
+        # Show the edges beside what the frame hides. No other picture has any.
+        vol.Optional("beside_frame", default=False): bool,
         # Send it to the display. Without this, only answer how it looks there.
         vol.Optional("send", default=False): bool,
     }
@@ -40,7 +42,9 @@ async def websocket_calibration_picture(
     makes its colors, None if Studio does.
     """
     wanted = (msg["device_id"], msg["picture"], msg["language"])
-    draw = partial(async_draw_calibration_picture, hass, *wanted)
+    draw = partial(
+        async_draw_calibration_picture, hass, *wanted, beside_frame=msg["beside_frame"]
+    )
     if msg["send"]:
         await async_answer_sending(hass, connection, msg, "person", draw)
         return

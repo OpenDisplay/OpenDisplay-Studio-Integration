@@ -1,8 +1,8 @@
 """
 The test pictures of a display, as ODL for its size and its colors.
 
-They show what it can do: its colors, how a photo looks in them, and which text is large
-enough. They are no dashboards.
+They show what it can do: its colors, how a photo looks in them, which text is large
+enough, and how much its frame hides. They are no dashboards.
 """
 
 from __future__ import annotations
@@ -17,10 +17,13 @@ from homeassistant.util import dt as dt_util
 from PIL import Image
 
 from .const import DOMAIN
+from .debug_grid import grid_line
 from .delivery import colors_of_display
+from .display_settings import fit_on
 from .fonts import DEFAULT_FONT
 from .hanging_rotation import upright_display
 from .kept_pictures import KeptPicture, kept_picture
+from .margins import Margins, hidden_by, visible_box
 from .odl import Box
 from .palette import (
     PALETTE_COLORS,
@@ -38,7 +41,7 @@ if TYPE_CHECKING:
 
 type Element = dict[str, Any]
 type Size = tuple[int, int]
-type CalibrationKind = Literal["colors", "shades", "text"]
+type CalibrationKind = Literal["colors", "shades", "text", "edges"]
 KINDS: Final = get_args(CalibrationKind.__value__)
 
 # From black to white in steps of ten percent.
@@ -54,6 +57,12 @@ TEXT_EDGE: Final = 4
 # The room for a line, as parts of the size of its text.
 LINE_WIDTH: Final = 6
 LINE_HEIGHT: Final = 1.2
+# How far the marks at an edge are apart and how far they go, the best first.
+MARKS: Final = ((2, 40), (4, 40), (4, 24), (4, 16), (4, 8))
+MARK_TEXT: Final = 12
+# The room for a mark along its edge, and for its number behind it.
+MARK_ROOM: Final = 18
+NUMBER_ROOM: Final = 24
 
 
 def colors_picture(size: Size, palette: str, language: str) -> list[Element]:
@@ -129,6 +138,73 @@ def _lines(room: Box, color: str, font: str) -> list[Element]:
     return elements
 
 
+def edges_picture(size: Size, hidden: Margins) -> list[Element]:
+    """
+    Return a grid with numbered marks at each edge of what can be seen.
+
+    A mark is as many pixels away from its edge as its number says. So the first one
+    that can be seen beside a frame tells how much of that edge is hidden.
+    """
+    box = visible_box(size, hidden)
+    last_x, last_y = box.right - 1, box.bottom - 1
+    spacing = 50 if min(box.width, box.height) >= 200 else 25
+    across = [*range(box.x, last_x, spacing), last_x]
+    down = [*range(box.y, last_y, spacing), last_y]
+    grid = [
+        *(_line((x, box.y), (x, last_y)) for x in across),
+        *(_line((box.x, y), (last_x, y)) for y in down),
+    ]
+    step, furthest = _marks_for(box)
+    count = furthest // step + 1
+    length, depth = count * MARK_ROOM, furthest + NUMBER_ROOM
+    left, top = (last_x + box.x - length) // 2, (last_y + box.y - length) // 2
+    # The grid would cross the numbers.
+    clear = [
+        Box(left, box.y + 1, length, depth),
+        Box(left, last_y - depth, length, depth),
+        Box(box.x + 1, top, depth, length),
+        Box(last_x - depth, top, depth, length),
+    ]
+    marks: list[Element] = []
+    for number in range(count):
+        far, along = number * step, number * MARK_ROOM + MARK_ROOM // 2
+        x, y = left + along, top + along
+        marks += [
+            *_mark(far, (x, box.y + far), (0, 1)),
+            *_mark(far, (x, last_y - far), (0, -1)),
+            *_mark(far, (box.x + far, y), (1, 0)),
+            *_mark(far, (last_x - far, y), (-1, 0)),
+        ]
+    return [*grid, *(_area(area, "white") for area in clear), *marks]
+
+
+def _marks_for(box: Box) -> tuple[int, int]:
+    """Return the best marks of which those of one edge cover no other ones."""
+    shorter, longer = sorted((box.width, box.height))
+    for step, furthest in MARKS:
+        length = (furthest // step + 1) * MARK_ROOM
+        depth = 2 * (furthest + NUMBER_ROOM)
+        if max(length, depth) <= shorter and length + depth <= longer:
+            return step, furthest
+    return MARKS[-1]
+
+
+def _mark(far: int, place: Size, inwards: Size) -> list[Element]:
+    """Return a short line along an edge, and its number further inside."""
+    (x, y), (right, down) = place, inwards
+    half = MARK_ROOM // 2 - 2
+    along = (half * abs(down), half * abs(right))
+    number = (x + right * MARK_TEXT, y + down * (MARK_TEXT - 2))
+    return [
+        _line((x - along[0], y - along[1]), (x + along[0], y + along[1])),
+        _text(str(far), number, MARK_TEXT),
+    ]
+
+
+def _line(start: Size, end: Size) -> Element:
+    return grid_line({"dashed": False}, start, end)
+
+
 def _columns(size: Size, count: int) -> int:
     """Return in how many columns that many areas come closest to squares."""
     even = (columns for columns in range(1, count + 1) if count % columns == 0)
@@ -197,19 +273,31 @@ def _text(
 
 
 async def async_draw_calibration_picture(
-    hass: HomeAssistant, device_id: str, kind: CalibrationKind, language: str
+    hass: HomeAssistant,
+    device_id: str,
+    kind: CalibrationKind,
+    language: str,
+    *,
+    beside_frame: bool = False,
 ) -> KeptPicture:
-    """Return a test picture as the display gets it, to look at it or to send it."""
+    """
+    Return a test picture as the display gets it, to look at it or to send it.
+
+    With `beside_frame` the edges are those of what the frame leaves free.
+    """
     begun_at = dt_util.utcnow()
     device = available_display(hass, device_id)
     upright = upright_display(hass, device)
     palette = device["palette"]
     renderer: OdlRenderService = hass.data[DOMAIN].renderer
     size = (upright["width"], upright["height"])
+    fit = fit_on(hass, {"display": upright}, device_id) if beside_frame else None
     result = await renderer.async_render(
         width=size[0],
         height=size[1],
-        elements=await renderer.async_run_job(_elements, kind, size, palette, language),
+        elements=await renderer.async_run_job(
+            _elements, kind, size, palette, language, hidden_by(fit)
+        ),
         background="white",
         accent_color=accent_color_for_palette(palette),
         rotation=upright["rotation"],
@@ -221,8 +309,10 @@ async def async_draw_calibration_picture(
 
 
 def _elements(
-    kind: CalibrationKind, size: Size, palette: str, language: str
+    kind: CalibrationKind, size: Size, palette: str, language: str, hidden: Margins
 ) -> list[Element]:
     if kind == "colors":
         return colors_picture(size, palette, language)
+    if kind == "edges":
+        return edges_picture(size, hidden)
     return shades_picture(size) if kind == "shades" else text_picture(size)
