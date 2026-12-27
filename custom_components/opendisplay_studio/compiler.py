@@ -1058,18 +1058,18 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         display_data={} if shared is None else _display_data(jobs, resolver),
         is_settled=any(job.settled for job in jobs.values()),
     )
-    return replace(
-        compiled,
-        yaml=(
-            await _async_code(
+    return (
+        replace(
+            compiled,
+            yaml=await _async_code(
                 inputs.written,
                 widget_elements,
                 primitives,
                 arrangement,
                 sharp,
-                turned and turned(compiled),
-            )
-            if with_code
-            else ""
-        ),
+                turned(compiled) if turned and compiled.turns else None,
+            ),
+        )
+        if with_code
+        else compiled
     )

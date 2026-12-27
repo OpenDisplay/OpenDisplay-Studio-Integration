@@ -25,6 +25,7 @@ from tests.test_widgets import widget_item
 from tests.turned_dashboards import with_turns
 
 if TYPE_CHECKING:
+    from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
     from PIL import Image
 
@@ -55,8 +56,10 @@ async def by_the_renderer(elements: list[dict[str, Any]]) -> Image.Image:
 
 @pytest.mark.parametrize("degrees", [90, 180, 270])
 async def test_it_draws_the_picture_of_the_display(
-    hass: HomeAssistant, degrees: int
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, degrees: int
 ) -> None:
+    # The clock must show the same minute in both pictures.
+    freezer.move_to("2026-03-04 09:41:00+00:00")
     lines = primitive("lines", "text", x=60, y=80, **LINES)
     clock = widget_item("clock", frame={"x": 290, "y": 5, "width": 150, "height": 110})
     inside = [*angled(0, 0), lines, clock]
