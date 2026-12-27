@@ -157,7 +157,7 @@ class ListDisplays(ReadingTool):
                     **({} if device is None else _picture(device)),
                 }
             )
-        return {"displays": sorted(displays, key=_by_name)}
+        return {"displays": sorted(displays, key=by_name)}
 
 
 class ListDashboards(ReadingTool):
@@ -187,7 +187,7 @@ class ListDashboards(ReadingTool):
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> dict[str, Any]:
         store: DashboardStore = hass.data[DOMAIN].dashboards
-        dashboards = sorted(map(_described, store.list()), key=_by_name)
+        dashboards = sorted(map(_described, store.list()), key=by_name)
         end = inputs["offset"] + DASHBOARDS_AT_ONCE
         return {
             "dashboards": dashboards[inputs["offset"] : end],
@@ -243,7 +243,7 @@ def _answer(
     return within_limit(answer, TOO_LARGE)
 
 
-def _by_name(entry: dict[str, Any]) -> tuple[str, str]:
+def by_name(entry: dict[str, Any]) -> tuple[str, str]:
     """Sort by what is shown, because the place would tell how a hidden name begins."""
     return entry["name"].casefold(), entry["id"]
 

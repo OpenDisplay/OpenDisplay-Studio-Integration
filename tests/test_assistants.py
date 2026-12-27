@@ -223,7 +223,7 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
     await assistant.turn(on=True)
     await assistant.sign_in()
     tools = (await assistant.chat()).tools
-    assert len(tools) == 5
+    assert len(tools) == 6
     assistant.user_id = None
     if group is not None:
         await assistant.sign_in(group, **changes)
@@ -235,12 +235,12 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
         assert {tool.name for tool in chat.tools} == {tool.name for tool in tools}
         # Two need an input. The others have answered.
         refused = [answer.get("error") for answer in answers]
-        assert refused.count(None) == 3
+        assert refused.count(None) == 4
         assert refused.count("invalid_input") == 2
         return
     assert (chat.tools, chat.api_prompt) == ([], ONLY_ADMINISTRATORS)
     refusal = {"error": "not_allowed", "message": ONLY_ADMINISTRATORS}
-    assert answers == [refusal] * 5
+    assert answers == [refusal] * 6
 
 
 async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
@@ -253,7 +253,7 @@ async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
     await assistant.turn(on=False)
 
     codes = [(await assistant.use(tool))["error"] for tool in tools]
-    assert codes == ["turned_off"] * 5
+    assert codes == ["turned_off"] * 6
     with pytest.raises(HomeAssistantError):
         await assistant.chat()
 
@@ -332,7 +332,7 @@ async def test_a_wrong_input_is_an_answer_and_no_failure_of_the_chat(
     tools = (await assistant.chat()).tools
     assistant.user_id = None
     answers = [await assistant.use(tool, offset=-1) for tool in tools]
-    assert [answer["error"] for answer in answers] == ["not_allowed"] * 5
+    assert [answer["error"] for answer in answers] == ["not_allowed"] * 6
 
 
 async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) -> None:
@@ -349,6 +349,9 @@ async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) 
     assert inputs["read_dashboard"]["dashboard_id"]["type"] == "string"
     types = inputs["describe_elements"]["types"]
     assert (types["items"], types["maxItems"]) == ({"type": "string"}, 8)
+    finding = inputs["find_entities"]
+    assert finding.keys() == {"text", "domain", "for_source", "limit"}
+    assert (finding["text"]["type"], finding["limit"]["maximum"]) == ("string", 50)
     offset = inputs["list_dashboards"]["offset"]
     assert (offset["type"], offset["minimum"], offset["default"]) == ("integer", 0, 0)
 

@@ -13,7 +13,10 @@ import re
 from typing import TYPE_CHECKING, Any, Final
 from unicodedata import category, normalize
 
-from homeassistant.components.homeassistant import async_should_expose
+from homeassistant.components.homeassistant.exposed_entities import (
+    async_get_entity_settings,
+)
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from jinja2 import Environment, TemplateSyntaxError
 from odl_renderer.colors import COLOR_TOKEN_PATTERN  # type: ignore[import-untyped]
@@ -102,8 +105,25 @@ def is_plain(text: str) -> bool:
 
 
 def shown_name(name: str) -> str:
-    """Return the name of a dashboard or a display if it is plain."""
+    """Return a name, such as that of a dashboard or an area, if it is plain."""
     return name if is_plain(name) else HIDDEN
+
+
+def is_shared(hass: HomeAssistant, entity_id: str) -> bool:
+    """
+    Return whether an entity exists and the user shares it, in the event loop.
+
+    `async_should_expose` would store a choice for an entity that has none. This only
+    reads, and such an entity is not shared, as the page of Home Assistant shows it.
+    """
+    registered = er.async_get(hass).entities
+    if entity_id not in registered and hass.states.get(entity_id) is None:
+        return False
+    try:
+        settings = async_get_entity_settings(hass, entity_id)
+    except HomeAssistantError:
+        return False
+    return settings.get(ASSISTANT, {}).get("should_expose") is True
 
 
 class SharedThings:
@@ -111,13 +131,10 @@ class SharedThings:
 
     def __init__(self, hass: HomeAssistant, design: str) -> None:
         """Look only at the entities that a design as text names, in the event loop."""
-        registered = er.async_get(hass).entities
         self._shared = {
             entity_id
             for entity_id in {match[1] for match in _ENTITY_ID.finditer(design)}
-            # Home Assistant would share some that do not exist, by their domain.
-            if (entity_id in registered or hass.states.get(entity_id) is not None)
-            and async_should_expose(hass, ASSISTANT, entity_id)
+            if is_shared(hass, entity_id)
         }
         self._understood: set[str] = set()
 

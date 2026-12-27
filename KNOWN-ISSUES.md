@@ -1221,3 +1221,9 @@ An answer of `list_elements` or `describe_elements` above 32 KB is refused as a 
 that takes about 50 more Inklets whose names and descriptions are as long as allowed, or 130 of usual
 length. One Inklet with a definition above 32 KB cannot be described either.
 Since: 22.1c
+
+## An assistant does not see some units
+
+`find_entities` shows a unit if a device class of Home Assistant has it, if it is a price such as
+`EUR/kWh` or if it is plain text. Any other one with a slash, such as `ct/kWh`, is `(hidden)`.
+Since: 22.1c

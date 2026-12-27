@@ -5,6 +5,7 @@
   "assistant_access.py",
   "assistant_api.py",
   "assistant_elements.py",
+  "assistant_entities.py",
   "assistant_hiding.py",
   "assistant_tools.py",
   "auto_refresh.py",

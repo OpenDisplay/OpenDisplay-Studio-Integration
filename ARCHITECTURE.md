@@ -1409,9 +1409,17 @@ switch (`assistant_access`).
   of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
   if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
   One with a hidden entity loses the texts, attributes and states that may tell of it.
-- Hiding reads the state of no entity. Asking whether an entity is shared is not free of effects:
-  Home Assistant stores its own default for one that it was never asked about, and may look at its
-  device class for that. Studio asks only about entities that the dashboard names.
+- Hiding reads the state of no entity. `is_shared` only reads the choice that Home Assistant has
+  stored. It does not use `async_should_expose`, which stores the default of Home Assistant for an
+  entity without a choice. Such an entity counts as not shared, and the page "Expose" does not list
+  it either. There are few: Assist (`conversation`) stores a choice for each entity when Home
+  Assistant starts and when a new one appears.
+- `find_entities` (`assistant_entities.py`) asks first what is shared and then searches only the
+  texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
+  was found, the order is that of the shown names, and each answer has the same sentence on how to
+  share more. Of a state it reads the name, the unit and the device class. A unit is shown if a
+  device class has it, if it is a price for energy or a volume in a currency that Home Assistant
+  knows, or if it is plain. An unknown source is refused by its definition alone.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
