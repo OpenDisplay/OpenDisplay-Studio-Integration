@@ -1480,9 +1480,10 @@ switch (`assistant_access`).
   rules, limits and one example. Each number and each choice is a constant or a definition that the
   validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
   a new limit needs an entry there. Only the sentences are written by hand.
-- `assistant_yaml.py` is for proposals, and no tool uses it yet. It reads YAML 1.2 as the editor does
-  (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json` has cases that both have to read
-  the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
+- `write_yaml` in `assistant_yaml.py` writes what `read_dashboard` gives, so that `read_yaml` and
+  PyYAML get the same values from it. `read_yaml` is for proposals. It
+  reads YAML 1.2 as the editor does (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json`
+  has cases that both have to read the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
   result. It refuses more than 65,536 characters, more than 50 levels, and some things that the
   editor reads: a tab after a value, infinite numbers, a name for a reference (`&`) that nothing
   uses, and, unless written as an escape, control characters, the byte order mark and any end of a
@@ -1516,6 +1517,26 @@ switch (`assistant_access`).
   texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
   was found, the order is that of the shown names, and each answer has the same sentence on how to
   share more. Of a state it reads the name, the unit and the device class.
+- Proposals wait in `Proposals` (`assistant_proposals.py`), in memory and apart from the dashboards,
+  so no store, schedule or Media Source knows of them. There are at most 10, and 3 for one dashboard.
+  A new one is refused then, and none is pushed out. A correction takes the place of its proposal,
+  if it is for the same dashboard, and raises its `revision`. They are gone after 7 days, a restart,
+  when the switch goes off, and when an unload of the entry begins. A call that has begun before
+  that keeps nothing, even if the switch is on again.
+- `propose_dashboard` (`assistant_proposing.py`) is not offered to any assistant yet. It validates as
+  the Code view does (`prepare_new` with `open_mode`), so an unknown setting is refused, `status` and
+  `deviceId` too. Studio adds the status Draft and the size, colors and link of `display_id`. The
+  first thing that is wrong is told, and then nothing is kept.
+- Each entity in a proposal has to be shared, also in a template or a binding. One that does not
+  exist gets the same refusal. What Studio cannot see through is a warning: a template that puts an
+  id together, any template for a field that holds entities (the series of a plot, the address of an
+  Image), and an Inklet for a device or an area. A text in a template counts as an entity by the
+  domains of Home Assistant and of shared entities only, so no answer tells which others the home
+  has. A web address is a warning too, because the user has to allow it, and so is one from a
+  template, which could send values to that server. Nothing is evaluated or fetched. A warning
+  names elements by their ids and does not repeat the address.
+- `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
+  that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
