@@ -1,14 +1,19 @@
-import { entryLabel } from "./display-lists";
-import { isUsable, ruleName, ruleSentence } from "./display-rules";
+import {
+  hasFixedTime,
+  isUsable,
+  ruleName,
+  ruleSentence,
+  storableRule,
+} from "./display-rules";
 import {
   chosenLabel,
   durationText,
   intervalFor,
   intervalsOf,
+  nameOf,
   scheduleFailure,
   scheduleOf,
   usesList,
-  usualLabel,
 } from "./display-schedules";
 import { codeFrom, isSaveUnconfirmed, isUnanswered } from "./error-message";
 import { timeOfDayText, type Clock } from "./moment-text";
@@ -36,22 +41,31 @@ export interface CopyProblem {
   ruleName?: string;
   dashboardId: string;
   dashboardName: string | null;
+  /** Both only if the dashboard has another size. */
   pictureSize?: string;
+  displaySize?: string;
   minutes?: number;
   minimumMinutes?: number;
 }
 
 export type CopiedSchedule = Pick<ScheduledDisplay, "schedule" | "rules">;
 
+/** What is not simply copied. */
+export interface CopyNote {
+  code: keyof typeof strings.displays.copy.notes;
+  /** Only if it is about a rule. Two rules can have the same name. */
+  ruleId?: string;
+  ruleName?: string | null;
+  /** How many entries of the list are damaged. */
+  count?: number;
+}
+
 /** What a copy would change. The IDs in `after` are those of the source. */
 export interface CopyReview {
   before: CopiedSchedule | null;
   after: CopiedSchedule;
   problems: CopyProblem[];
-  notes: Array<{
-    code: keyof typeof strings.displays.copy.notes;
-    ruleName?: string | null;
-  }>;
+  notes: CopyNote[];
   /** Stands for all this. The copy is refused once anything of it is another. */
   token: string;
 }
@@ -68,82 +82,166 @@ export const whyNotTo = (
   return isSameSize ? "" : strings.displays.copy.otherSize;
 };
 
-/** Each display has its own. A new one is no change. */
-const withoutIds = (entries: object[]): object[] =>
-  entries.map((entry) => ({ ...entry, id: "" }));
+/** Changes with everything of both displays that a review tells. */
+export const basisOf = (displays: ScheduledDisplay[]): string | undefined =>
+  sortedJson(
+    displays.map(({ name, schedule, rules }) => [
+      name,
+      schedule,
+      rules.map((rule) => (isUsable(rule) ? storableRule(rule) : rule)),
+    ])
+  );
 
-/** A setting: its name, what tells it apart from another one, and how it reads. */
-type Setting = [label: string, value: unknown, lines: string[]];
+/** A line of a setting, and what it stands for. */
+interface Line {
+  text: string;
+  value: unknown;
+  /** Only for a rule: what starts it. */
+  triggers?: unknown;
+}
 
-const settingsOf = (
+type Setting = [label: string, lines: Line[]];
+
+type Named = Pick<Dashboard, "id" | "name">;
+
+/** The usual dashboard, and the list even if it is only kept. */
+const usualLines = (
   display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  clock: Clock
-): Setting[] => {
-  const { copy, list: listText, rules: ruleText, ...text } = strings.displays;
-  const { defaults, rules } = display;
-  const schedule = scheduleOf(display);
-  const { list = [], minimumMinutes: shortest } = schedule;
-  const { automatic, longestMinutes: longest, quietHours } = schedule;
-  const timeOf = (minutes: number): string =>
-    durationText(minutes, clock.language);
-  const interval = (minutes: number | null, byDefault: number): string =>
-    minutes === null ? text.byDefault(timeOf(byDefault)) : timeOf(minutes);
-  const turns = list.map(({ dashboardId, minutes }) => {
-    const time = minutes === null ? listText.stays : timeOf(minutes);
-    return `${entryLabel(dashboardId, display, dashboards)}: ${time}`;
+  dashboards: Named[],
+  language: string
+): Line[] => {
+  const { copy, list: text, noUsual, rules } = strings.displays;
+  const { dashboardId, list = [] } = scheduleOf(display);
+  // Only the backend says that one was deleted. It can be new here.
+  const labelFor = (id: string): string =>
+    nameOf(id, display, dashboards) ?? rules.runningDashboard;
+  const count = text.count(list.length);
+  const turns = list.map(({ dashboardId: id, minutes }) => {
+    const time =
+      minutes === null ? text.stays : durationText(minutes, language);
+    return { text: `${labelFor(id)}: ${time}`, value: [id, minutes] };
   });
-  const kept = turns.length > 0 ? [listText.kept(turns.length)] : [];
-  const usual = usualLabel(display, dashboards);
-  const quiet = quietHours
-    ? [quietHours.from, quietHours.to].map((time) => timeOfDayText(time, clock))
-    : [copy.none];
-  const ruleLine = (rule: StoredRule): string => {
-    if (!isUsable(rule)) return ruleName(rule);
-    const parts = [
-      ruleName(rule),
-      ruleSentence(rule, display, dashboards, clock),
-      startsText(rule.triggers, display, clock),
-      rule.urgent ? ruleText.page.atOnce : "",
-      rule.enabled ? "" : copy.off,
-    ];
-    return parts.filter(Boolean).join(" · ");
-  };
-  const defaultLongest = intervalsOf(display).longest;
-  const usualLines = [usual, ...(usesList(display) ? turns : kept)];
-  const ruleLines = rules.length > 0 ? rules.map(ruleLine) : [copy.none];
+  if (usesList(display)) return [{ text: count, value: count }, ...turns];
+  const usual = dashboardId === null ? noUsual : labelFor(dashboardId);
+  const kept = `${count} · ${copy.notInUse}`;
   return [
-    [text.dashboard, [schedule.dashboardId, withoutIds(list)], usualLines],
-    [text.automatic, automatic, [automatic ? copy.on : copy.off]],
-    [text.shortest, shortest, [interval(shortest, defaults.minimumMinutes)]],
-    [text.longest, longest, [interval(longest, defaultLongest)]],
-    [text.quietHours, quietHours, [quiet.join(" – ")]],
-    [ruleText.title, withoutIds(rules), ruleLines],
+    { text: usual, value: dashboardId },
+    ...(turns.length > 0 ? [{ text: kept, value: kept }, ...turns] : []),
   ];
 };
 
+const ruleLine = (
+  rule: StoredRule,
+  display: ScheduledDisplay,
+  dashboards: Named[],
+  clock: Clock
+): Line => {
+  // Each display has IDs of its own. A new one is no change.
+  const value = { ...rule, id: "" };
+  if (!isUsable(rule)) return { text: ruleName(rule), value };
+  const { copy, rules } = strings.displays;
+  const { triggers, urgent, enabled } = rule;
+  const parts = [
+    ruleName(rule),
+    ruleSentence(rule, display, dashboards, clock),
+    startsText(triggers, display, clock),
+    urgent ? rules.page.atOnce : "",
+    enabled ? "" : copy.off,
+  ];
+  return { text: parts.filter(Boolean).join(" · "), value, triggers };
+};
+
+const settingsOf = (
+  display: ScheduledDisplay,
+  dashboards: Named[],
+  clock: Clock
+): Setting[] => {
+  const { copy, rules: ruleText, ...text } = strings.displays;
+  const { language } = clock;
+  const { automatic, minimumMinutes, longestMinutes, quietHours } =
+    scheduleOf(display);
+  const { shortest, longest } = intervalsOf(display);
+  // The one in effect counts too: another shortest interval can change the longest.
+  const interval = (stored: number | null, inEffect: number): Line[] => {
+    const time = durationText(inEffect, language);
+    const words = stored === null ? text.byDefault(time) : time;
+    return [{ text: words, value: [stored, inEffect] }];
+  };
+  const none = { text: copy.none, value: null };
+  const hours = quietHours && [quietHours.from, quietHours.to];
+  const quiet = hours?.map((time) => timeOfDayText(time, clock)).join(" – ");
+  const rules = display.rules.map((rule) =>
+    ruleLine(rule, display, dashboards, clock)
+  );
+  const isOn = { text: automatic ? copy.on : copy.off, value: automatic };
+  return [
+    [text.dashboard, usualLines(display, dashboards, language)],
+    [text.automatic, [isOn]],
+    [text.shortest, interval(minimumMinutes, shortest)],
+    [text.longest, interval(longestMinutes, longest)],
+    [text.quietHours, [quiet ? { text: quiet, value: hours } : none]],
+    [ruleText.title, rules.length > 0 ? rules : [none]],
+  ];
+};
+
+const isSame = (one: unknown, other: unknown): boolean =>
+  sortedJson([one]) === sortedJson([other]);
+
+/** The lines after a copy. One that reads as it does now but is another one says so. */
+const linesAfter = (before: Line[], after: Line[]): string[] =>
+  after.map(({ text, value, triggers }, place) => {
+    const readsAlike = (other: Line): boolean => other.text === text;
+    // The second of two that read alike belongs to the second one of now.
+    const { length } = after.slice(0, place).filter(readsAlike);
+    const old = before.filter(readsAlike).at(length);
+    if (!old || isSame(old.value, value)) return text;
+    const { startsOtherwise, differs } = strings.displays.copy;
+    const why = isSame(old.triggers, triggers) ? differs : startsOtherwise;
+    return `${text} · ${why}`;
+  });
+
+/** A setting that a copy changes. */
 export interface CopyRow {
   label: string;
   before: string[];
   after: string[];
 }
 
-/** What a copy changes. New IDs of the same turns and rules are no change. */
 export const changedRows = (
   review: CopyReview,
+  source: ScheduledDisplay,
   target: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): CopyRow[] => {
+  // The displays can know a dashboard that is too new for the list of the panel.
+  const known = [target, source].flatMap(({ dashboard }) =>
+    dashboard?.name ? [{ id: dashboard.id, name: dashboard.name }] : []
+  );
   const [old, next] = [review.before, review.after].map((copied) => {
     const { schedule = null, rules = [] } = copied ?? {};
-    return settingsOf({ ...target, schedule, rules }, dashboards, clock);
+    const display = { ...target, schedule, rules };
+    return settingsOf(display, [...known, ...dashboards], clock);
   });
-  return next.flatMap(([label, value, after], place) => {
-    const [, oldValue, before] = old[place];
-    const isSame = sortedJson([value]) === sortedJson([oldValue]);
-    return isSame ? [] : [{ label, before, after }];
+  const valuesOf = (lines: Line[]) => lines.map(({ value }) => value);
+  return next.flatMap(([label, lines], place) => {
+    const [, now] = old[place];
+    if (isSame(valuesOf(now), valuesOf(lines))) return [];
+    const before = now.map(({ text }) => text);
+    return { label, before, after: linesAfter(now, lines) };
   });
+};
+
+/** Whether a copy is about times of the day in Home Assistant. */
+export const hasTimes = ({ before, after }: CopyReview): boolean =>
+  [before, after].some(
+    (copied) => copied?.schedule?.quietHours || copied?.rules.some(hasFixedTime)
+  );
+
+/** What is about a rule names it. Another part of the schedule has no name. */
+const aboutRule = (name: string | null | undefined, text: string): string => {
+  const { about, unnamed } = strings.displays.rules;
+  return about(name || unnamed, text);
 };
 
 /** What is in the way of a copy, each with its place. */
@@ -151,16 +249,18 @@ export const problemTexts = (
   { problems, after }: CopyReview,
   language: string
 ): string[] => {
-  const { dashboard, rules, list, copy } = strings.displays;
+  const { dashboard, list, copy } = strings.displays;
   const timeOf = (minutes = 0): string => durationText(minutes, language);
   return problems.map((problem) => {
-    const { dashboardId: id, dashboardName: name, pictureSize } = problem;
+    const { dashboardId: id, dashboardName: name } = problem;
+    const { pictureSize, displaySize } = problem;
     const label = chosenLabel({ id, name, state: STATES[problem.code] });
-    const what = pictureSize ? `${label} · ${pictureSize}` : label;
+    const what =
+      pictureSize && displaySize
+        ? `${label} · ${copy.sizes(pictureSize, displaySize)}`
+        : label;
     if (problem.place === "dashboard") return `${dashboard}: ${what}`;
-    if (problem.ruleName !== undefined) {
-      return rules.about(problem.ruleName, what);
-    }
+    if (problem.place === "rule") return aboutRule(problem.ruleName, what);
     const entries = after.schedule?.list ?? [];
     const place = entries.findIndex((entry) => entry.id === problem.entryId);
     const turn = copy.inList(what, place + 1);
@@ -170,20 +270,21 @@ export const problemTexts = (
   });
 };
 
-/** What is not simply copied. Two buttons of a rule say the same. */
+/** Two buttons of one rule are one note. Two rules can have the same name. */
 export const noteTexts = (
   { notes }: CopyReview,
   source: ScheduledDisplay,
   target: ScheduledDisplay
 ): string[] => {
-  const { copy, rules } = strings.displays;
-  const texts = notes.map(({ code, ruleName: name }) => {
-    const note = copy.notes[code];
-    const text =
+  const texts = notes.map(({ code, ruleId, ruleName: name, count }) => {
+    const note = strings.displays.copy.notes[code];
+    const words =
       typeof note === "string" ? note : note(source.name, target.name);
-    return name === undefined ? text : rules.about(name ?? rules.unnamed, text);
+    const text = count === undefined ? words : `${words}: ${count}`;
+    const line = ruleId === undefined ? text : aboutRule(name, text);
+    return [`${code} ${ruleId}`, line] as const;
   });
-  return [...new Set(texts)];
+  return [...new Map(texts).values()];
 };
 
 /** The shortest interval that is short enough for each turn, if nothing else is in the way. */
@@ -208,8 +309,9 @@ export const reviewFailure = (
     : scheduleFailure(error);
 };
 
-/** What became of a copy that did not work. The next review says how it is now. */
-export const copyFailure = (error: unknown): string => {
+/** What to say above the next review after a copy that did not work, or nothing. */
+export const copyNews = (error: unknown): string => {
   const { unsure, changed } = strings.displays.copy;
-  return isUnanswered(error) || isSaveUnconfirmed(error) ? unsure : changed;
+  if (isUnanswered(error) || isSaveUnconfirmed(error)) return unsure;
+  return codeFrom(error) === "schedule_changed" ? changed : "";
 };

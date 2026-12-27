@@ -1230,8 +1230,12 @@ stored before **Replace the schedule of …**.
   every … minutes** changes the interval with the copy, with the warning about the battery.
 - A rule that a button starts uses the same button of the other display. Whatever else of the first
   display starts a rule stays as it is, and the dialog asks to check it.
-- If something changes meanwhile, nothing is copied and the dialog shows the new state. If no answer
-  comes, it shows what would still change.
+- A list that is only kept is shown with its entries too, and that it is not in use now. A rule or a
+  turn that reads as it does now but is another one says so, such as "started by something else than
+  now".
+- If either display gets another name, schedule or rules meanwhile, the dialog shows the new state. If
+  the other display is gone, it says that. If no answer comes to a copy, it says that Studio does not
+  know whether it was made, and shows what would still change.
 - The pause, the last sends and the settings for the frame and the battery mark are not copied.
 
 The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is

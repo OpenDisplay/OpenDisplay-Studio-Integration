@@ -1,16 +1,26 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import {
   batteryWarning,
   durationText,
   hasUsual,
+  scheduleFailure,
   withShortest,
 } from "./display-schedules";
-import { serverClockOf } from "./moment-text";
+import { clockOf, momentText, serverClockOf } from "./moment-text";
 import { renderAlert, renderAnswer, renderHelp } from "./page-parts";
 import {
+  basisOf,
   changedRows,
-  copyFailure,
+  copyNews,
+  hasTimes,
   intervalToAllow,
   noteTexts,
   problemTexts,
@@ -35,14 +45,22 @@ interface Step {
   target: ScheduledDisplay;
   /** Another shortest interval for it, which the user allowed. */
   minutes?: number;
+  /** What both displays were when the review was asked for. */
+  basis?: string;
   review?: CopyReview;
-  /** What became of the last try to copy. */
+  /** What became of the last try to copy, or that the display is gone. */
   news?: string;
-  /** Why there is no review. */
+  /** Why there is no review, or no copy. */
   failure?: string;
   isCopying?: boolean;
+  /** There is nothing left to do. */
   isDone?: boolean;
 }
+
+/** The second click of two was meant for what was there before the first. */
+const ignoreSecondClick = (event: MouseEvent): void => {
+  if (event.detail > 1) event.stopPropagation();
+};
 
 /** Copies the schedule of a display to another one, after a look at what will change. */
 @customElement("ods-schedule-copy")
@@ -69,9 +87,12 @@ export class OdsScheduleCopy extends LitElement {
         font-size: 13px;
         overflow-wrap: anywhere;
       }
-      .content :is(p, h3) {
+      .content :is(p, h3, ul) {
         margin: 0;
         font-size: inherit;
+      }
+      .content ul {
+        padding-left: 18px;
       }
     `,
   ];
@@ -86,6 +107,15 @@ export class OdsScheduleCopy extends LitElement {
   @query("ods-confirm-dialog")
   private dialog?: HTMLElementTagNameMap["ods-confirm-dialog"];
 
+  public constructor() {
+    super();
+    this.addEventListener("click", ignoreSecondClick, { capture: true });
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("others") || changed.has("display")) this.followNews();
+  }
+
   /** The button that was pressed can go away together with its step. */
   protected async updated(): Promise<void> {
     const { dialog } = this;
@@ -97,6 +127,20 @@ export class OdsScheduleCopy extends LitElement {
     this.step = undefined;
   }
 
+  private currentOf({ deviceId }: ScheduledDisplay) {
+    return this.others.find((other) => other.deviceId === deviceId);
+  }
+
+  /** What was reviewed can be another by now. A copy on its way gets its own answer. */
+  private followNews(): void {
+    const { step } = this;
+    if (!step || step === "choice" || !step.basis || step.isCopying) return;
+    const { target, minutes, news = strings.displays.copy.changed } = step;
+    const current = this.currentOf(target);
+    if (current && basisOf([this.display, current]) === step.basis) return;
+    void this.load({ target, minutes, news });
+  }
+
   private requestFor({ target, minutes }: Step): api.CopyRequest {
     return {
       from_device_id: this.display.deviceId,
@@ -106,7 +150,15 @@ export class OdsScheduleCopy extends LitElement {
   }
 
   /** The dialog can be closed, or opened again, before the answer comes. */
-  private async load(step: Step): Promise<void> {
+  private async load(chosen: Step): Promise<void> {
+    const target = this.currentOf(chosen.target);
+    if (!target) {
+      const news = strings.displays.failures.display_unknown;
+      this.step = { target: chosen.target, news, isDone: true };
+      return;
+    }
+    const basis = basisOf([this.display, target]);
+    const step = { ...chosen, target, basis };
     this.step = step;
     const answer = await api
       .reviewScheduleCopy(this.hass, this.requestFor(step))
@@ -122,10 +174,13 @@ export class OdsScheduleCopy extends LitElement {
     this.step = { ...step, isCopying: true };
     try {
       await api.copySchedule(this.hass, { ...this.requestFor(step), token });
-      const news = strings.displays.copy.done(this.display.name, target.name);
+      const { name } = this.currentOf(target) ?? target;
+      const news = strings.displays.copy.done(this.display.name, name);
       this.step = { target, news, isDone: true };
     } catch (error) {
-      await this.load({ target, minutes, news: copyFailure(error) });
+      const news = copyNews(error);
+      if (news) await this.load({ target, minutes, news });
+      else this.step = { target, failure: scheduleFailure(error) };
     }
   }
 
@@ -144,7 +199,6 @@ export class OdsScheduleCopy extends LitElement {
 
   private renderRow({ label, before, after }: CopyRow): TemplateResult {
     const text = strings.displays.copy;
-    const isAlike = before.join() === after.join();
     const renderSide = (title: string, lines: string[]) => html`
       <div>
         <dt>${title}</dt>
@@ -161,18 +215,27 @@ export class OdsScheduleCopy extends LitElement {
         <dl>
           ${renderSide(text.now, before)} ${renderSide(text.after, after)}
         </dl>
-        ${renderHelp(isAlike ? text.readsTheSame : "")}
       </section>
     `;
+  }
+
+  private renderServerTimes(): TemplateResult | typeof nothing {
+    const clock = serverClockOf(this.hass);
+    const now = clock.now.toISOString();
+    const isOther =
+      momentText(now, clock) !== momentText(now, clockOf(this.hass));
+    return renderHelp(isOther ? strings.displays.rules.serverTimes : "");
   }
 
   /** Turns that are too short have a way out, which can cost battery. */
   private renderReview(
     { target, minutes }: Step,
-    review: CopyReview
+    review: CopyReview,
+    rows: CopyRow[]
   ): TemplateResult {
     const { language } = this.hass;
     const { allowUpdates } = strings.displays.list;
+    const problems = problemTexts(review, language);
     const wanted = intervalToAllow(review, target);
     const shortest = wanted ?? minutes;
     const warning = shortest
@@ -180,6 +243,13 @@ export class OdsScheduleCopy extends LitElement {
       : "";
     const notes = noteTexts(review, this.display, target);
     return html`
+      <ul ?hidden=${problems.length === 0}>
+        ${problems.map(
+          (problem) => html`
+            <li>${problem}</li>
+          `
+        )}
+      </ul>
       ${
         wanted
           ? renderAnswer(allowUpdates(durationText(wanted, language)), () =>
@@ -188,38 +258,41 @@ export class OdsScheduleCopy extends LitElement {
           : nothing
       }
       ${[warning, ...notes].map((text) => renderAlert("warning", text))}
+      ${rows.map((row) => this.renderRow(row))}
+      ${rows.length > 0 && hasTimes(review) ? this.renderServerTimes() : nothing}
     `;
   }
 
   private renderStep(step: Step): TemplateResult {
-    const { target, review, news = "", failure = "", isDone, isCopying } = step;
+    const { review, news = "", failure = "", isDone, isCopying } = step;
     const { hass, display, dashboards } = this;
     const text = strings.displays.copy;
     const { close, cancel } = strings.common;
+    const target = this.currentOf(step.target) ?? step.target;
+    const { name } = target;
     const clock = serverClockOf(hass);
-    const rows = review ? changedRows(review, target, dashboards, clock) : [];
-    const problems = review ? problemTexts(review, hass.language) : [];
-    const isRefused = problems.length > 0;
-    const isSame = review && !isRefused && rows.length === 0;
+    const rows = review
+      ? changedRows(review, display, target, dashboards, clock)
+      : [];
+    const isRefused = review !== undefined && review.problems.length > 0;
+    const canCopy = rows.length > 0 && !isRefused;
+    const result = canCopy ? text.ready(name) : text.same(name);
+    const verdict = isRefused ? text.refused(name) : result;
     const isLoading = !review && !failure && !isDone;
-    const status = isSame ? text.same(display.name, target.name) : news;
-    const canCopy = review && !isRefused && !isSame;
+    const status = review ? `${news} ${verdict}`.trim() : news;
     return html`
       <ods-confirm-dialog
-        heading=${text.to(target.name)}
-        body=${isRefused ? text.refused(target.name) : ""}
-        .names=${problems}
+        heading=${text.to(name)}
         .busy=${isCopying ?? false}
         .error=${failure}
-        confirmLabel=${canCopy ? text.confirm(target.name) : ""}
-        cancelLabel=${isDone || isSame ? close : cancel}
+        confirmLabel=${canCopy ? text.confirm(name) : ""}
+        cancelLabel=${isDone || failure ? close : cancel}
         @confirm-accept=${() => review && this.copy(step, review)}
         @confirm-cancel=${this.close}
       >
         <div class="content">
           <p role="status">${isLoading ? text.loading : status}</p>
-          ${review ? this.renderReview(step, review) : nothing}
-          ${rows.map((row) => this.renderRow(row))}
+          ${review ? this.renderReview({ ...step, target }, review, rows) : nothing}
         </div>
       </ods-confirm-dialog>
     `;

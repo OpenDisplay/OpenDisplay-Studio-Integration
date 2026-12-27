@@ -760,15 +760,21 @@ export const german: StringsOverride = {
       on: "An",
       off: "Aus",
       none: "Keine",
-      readsTheSame: "Auch das ändert sich, obwohl es hier gleich aussieht.",
+      notInUse: "gerade nicht verwendet",
+      startsOtherwise: "startet durch etwas anderes als jetzt",
+      differs: "in Einzelheiten anders",
       inList: (dashboard: string, place: number): string =>
         `${dashboard}, Nummer ${place} in der Liste`,
+      sizes: (picture: string, display: string): string =>
+        `${picture} statt ${display}`,
       refused: (target: string): string =>
         `Auf ${target} lässt sich noch nichts kopieren:`,
+      ready: (target: string): string =>
+        `Du kannst jetzt kopieren. Das würde sich auf ${target} ändern:`,
       notes: {
         target_damaged:
           "Die jetzigen Einstellungen des Displays sind unbrauchbar.",
-        turns_left_out: "Beschädigte Einträge der Liste fallen weg.",
+        turns_left_out: "Beschädigte Einträge der Liste fallen weg",
         rule_left_out:
           "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
         longest_raised:
@@ -778,12 +784,10 @@ export const german: StringsOverride = {
         source_named: (source: string): string =>
           `Was sie startet, gehört noch zu ${source}. Prüfe das nach dem Kopieren.`,
       },
-      changed:
-        "Inzwischen wurde etwas geändert. Deshalb wurde nichts kopiert. So ist es jetzt.",
-      unsure:
-        "Studio weiß nicht, ob der Zeitplan kopiert wurde. Sieh nach, was sich noch ändern würde.",
-      same: (source: string, target: string): string =>
-        `${target} hat denselben Zeitplan wie ${source}. Es gibt nichts zu kopieren.`,
+      changed: "Inzwischen wurde etwas geändert. Deshalb wurde nichts kopiert.",
+      unsure: "Studio weiß nicht, ob der Zeitplan kopiert wurde.",
+      same: (target: string): string =>
+        `Das Kopieren würde auf ${target} nichts ändern.`,
       confirm: (target: string): string => `Zeitplan von ${target} ersetzen`,
       done: (source: string, target: string): string =>
         `${target} hat jetzt den Zeitplan von ${source}. Beide lassen sich einzeln ändern.`,

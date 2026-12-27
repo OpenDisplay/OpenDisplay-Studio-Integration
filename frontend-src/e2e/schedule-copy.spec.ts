@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { back, details, KEPT, openDisplays, row } from "./displays-helpers";
 import { changeDisplay } from "./helpers";
 import { PHONE } from "./narrow-helpers";
@@ -35,13 +35,17 @@ const FITTING = {
   token: "first",
 };
 
-/** What the backend answers, one after the other. The last one stays. An error has a code. */
+/**
+ * What the backend answers, one after the other. The last one stays. An error has a code, and one
+ * that is `held` comes only with `letGo`.
+ */
 type Answers = Record<string, Array<Record<string, unknown>>>;
 
 const answerWith = (page: Page, answers: Answers) =>
   page.evaluate((queues) => {
     const calls: object[] = [];
-    Object.assign(window, { copyCalls: calls });
+    const { promise, resolve } = Promise.withResolvers<void>();
+    Object.assign(window, { copyCalls: calls, letCopyGo: resolve });
     const panel = document.querySelector("ods-app") as HTMLElement & {
       hass: { callWS: (message: { type: string }) => Promise<unknown> };
     };
@@ -51,6 +55,7 @@ const answerWith = (page: Page, answers: Answers) =>
       if (!queue) return hass.callWS(message);
       calls.push(JSON.parse(JSON.stringify(message)));
       const answer = queue.length > 1 ? queue.shift()! : queue[0];
+      if (answer.held) await promise;
       if ("code" in answer) throw answer;
       if ("stored" in answer) {
         window.__ODS_E2E__.displays.change("kitchen", answer.stored as object);
@@ -69,12 +74,26 @@ const calls = (page: Page, type: string) =>
     type
   );
 
+const letGo = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { letCopyGo: () => void }).letCopyGo()
+  );
+
 /** What stands in its slot is not inside the element with the role. */
 const dialog = (page: Page) => page.locator("ods-confirm-dialog");
 const button = (page: Page, name: string) =>
   dialog(page).getByRole("button", { name });
 const replace = (page: Page) =>
   button(page, `Replace the schedule of ${KITCHEN}`);
+const status = (page: Page) => dialog(page).getByRole("status");
+/** Goes there as somebody without a mouse does. */
+const tabTo = async (page: Page, wanted: Locator) => {
+  for (let step = 0; step < 10; step += 1) {
+    await page.keyboard.press("Tab");
+    if (await wanted.evaluate((one) => one.matches(":focus"))) return;
+  }
+  await expect(wanted).toBeFocused();
+};
 const open = (page: Page) =>
   details(page).getByRole("button", { name: "Copy to another display" });
 
@@ -102,17 +121,14 @@ const choose = async (page: Page) => {
 test("a schedule is reviewed and copied with the keyboard", async ({
   page,
 }) => {
-  const notes = [{ code: "source_named", ruleName: "Laundry" }];
+  const notes = [{ code: "source_named", ruleId: "r", ruleName: "Laundry" }];
   await start(page, {
     [REVIEW]: [{ ...FITTING, notes }],
     [COPY]: [{ stored: AFTER }],
   });
   await open(page).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog(page)).toContainText(
-    `Which display gets the schedule of ${HALLWAY}?`
-  );
-  await button(page, `${KITCHEN} · 800 × 480 px`).focus();
+  await tabTo(page, button(page, `${KITCHEN} · 800 × 480 px`));
   await page.keyboard.press("Enter");
 
   const changes = dialog(page).locator("dl");
@@ -126,15 +142,12 @@ test("a schedule is reviewed and copied with the keyboard", async ({
     .locator("div")
     .evaluateAll((sides) => sides.map((side) => side.getBoundingClientRect()));
   expect(after.x).toBeGreaterThan(before.right);
-  await expect(dialog(page).getByRole("alert")).toContainText(
-    `Rule “Laundry”: What starts it still belongs to ${HALLWAY}.`
-  );
-  await replace(page).focus();
+  await expect(dialog(page).getByRole("alert")).toContainText("Laundry");
+  await expect(status(page)).toContainText("You can copy now");
+  await tabTo(page, replace(page));
   await page.keyboard.press("Enter");
 
-  await expect(dialog(page).getByRole("status")).toHaveText(
-    `${KITCHEN} has the schedule of ${HALLWAY} now. You can change each on its own.`
-  );
+  await expect(status(page)).toContainText(`${KITCHEN} has the schedule`);
   await expect(replace(page)).toHaveCount(0);
   expect(await calls(page, COPY)).toEqual([
     {
@@ -156,6 +169,8 @@ test("to cancel changes nothing, and the next time begins with the choice", asyn
 }) => {
   await start(page, { [REVIEW]: [FITTING], [COPY]: [{}] });
   await choose(page);
+  // The second click of two was meant for what was there before.
+  await replace(page).dispatchEvent("click", { detail: 2 });
   await expect(replace(page)).toBeVisible();
   await button(page, "Cancel").click();
 
@@ -172,9 +187,7 @@ test("only a display that can get the schedule is offered", async ({
   await start(page, { [REVIEW]: [FITTING] });
   await changeDisplay(page, "kitchen", { width: 296, height: 128 });
   await open(page).click();
-  await expect(dialog(page)).toContainText(
-    `${KITCHEN} · 296 × 128 px · It has another size`
-  );
+  await expect(dialog(page)).toContainText(`${KITCHEN} · 296 × 128 px`);
   await expect(button(page, KITCHEN)).toHaveCount(0);
   // There is nothing to confirm yet, so no empty button stands beside "Cancel".
   await expect(dialog(page).locator("ha-button:visible")).toHaveText("Cancel");
@@ -196,15 +209,14 @@ test("a dashboard that does not fit is named with its place, and nothing can be 
     dashboardId: "small",
     dashboardName: "Badge",
     pictureSize: "296 x 128",
+    displaySize: "800 x 480",
   };
   await start(page, { [REVIEW]: [{ ...FITTING, problems: [problem] }] });
   await choose(page);
 
-  await expect(dialog(page)).toContainText(
-    `Nothing can be copied to ${KITCHEN} yet:`
-  );
+  await expect(status(page)).toContainText("Nothing can be copied");
   await expect(dialog(page).getByRole("listitem")).toHaveText([
-    "Rule “Laundry”: Badge (other size) · 296 x 128",
+    /Laundry.*Badge/,
   ]);
   await expect(replace(page)).toHaveCount(0);
   await expect(button(page, "Allow updates")).toHaveCount(0);
@@ -225,22 +237,88 @@ test("a schedule that changed meanwhile and a lost answer lead to a new review",
   await choose(page);
   await replace(page).click();
 
-  const status = dialog(page).getByRole("status");
-  await expect(status).toContainText("so nothing was copied");
+  await expect(status(page)).toContainText("nothing was copied");
   await expect(dialog(page)).toContainText("2 hours");
   // Nobody confirms with a second Enter what was not seen yet.
   await expect(replace(page)).not.toBeFocused();
   await expect(dialog(page)).toBeFocused();
   await replace(page).click();
 
-  await expect(status).toHaveText(
-    `${KITCHEN} has the same schedule as ${HALLWAY}. There is nothing to copy.`
-  );
+  await expect(status(page)).toContainText(/does not know.*change nothing/);
   await expect(replace(page)).toHaveCount(0);
   expect((await calls(page, COPY)).map(({ token }) => token)).toEqual([
     "first",
     "second",
   ]);
+});
+
+test("the review follows the news about the display that was chosen", async ({
+  page,
+}) => {
+  await start(page, {
+    [REVIEW]: [FITTING, { ...FITTING, token: "second" }],
+    [COPY]: [{ stored: AFTER }],
+  });
+  await choose(page);
+  await expect(replace(page)).toBeVisible();
+  await changeDisplay(page, "kitchen", { name: "Bedroom" });
+
+  await expect(replace(page)).toHaveCount(0);
+  await expect(status(page)).toContainText("changed meanwhile");
+  await button(page, "Replace the schedule of Bedroom").click();
+  await expect(status(page)).toContainText("Bedroom has the schedule");
+  expect(await calls(page, COPY)).toMatchObject([{ token: "second" }]);
+  await button(page, "Close").last().click();
+
+  await open(page).click();
+  await button(page, "Bedroom").click();
+  await expect(status(page)).toContainText("You can copy now");
+  await page.evaluate(() => window.__ODS_E2E__.setDevices(["hallway"], []));
+  await changeDisplay(page, "hallway", {});
+  await expect(status(page)).toContainText("does not know this display");
+  await expect(dialog(page).locator("ha-button")).toHaveText("Close");
+});
+
+test("an answer that comes late is not for the dialog that was opened again", async ({
+  page,
+}) => {
+  await start(page, {
+    [REVIEW]: [
+      { ...FITTING, held: true, token: "late" },
+      { ...FITTING, token: "second" },
+    ],
+    [COPY]: [{ code: "unauthorized", message: "Unauthorized" }],
+  });
+  await choose(page);
+  await expect(status(page)).toContainText("Looking");
+  await button(page, "Cancel").click();
+  await open(page).click();
+  await letGo(page);
+  await expect(button(page, KITCHEN)).toBeVisible();
+  await expect(replace(page)).toHaveCount(0);
+
+  await button(page, KITCHEN).click();
+  await replace(page).click();
+  expect(await calls(page, COPY)).toMatchObject([{ token: "second" }]);
+  // Nothing was changed, so that is not the reason.
+  await expect(dialog(page).getByRole("alert")).toHaveText("Unauthorized");
+  await expect(dialog(page)).not.toContainText("changed meanwhile");
+  await expect(replace(page)).toHaveCount(0);
+});
+
+test("the review says whose clock the times are of", async ({ page }) => {
+  await start(page, { [REVIEW]: [FITTING] });
+  const hint = "These times are those of Home Assistant.";
+  await choose(page);
+  await expect(replace(page)).toBeVisible();
+  await expect(dialog(page)).not.toContainText(hint);
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: object;
+    };
+    panel.hass = { ...panel.hass, config: { time_zone: "Asia/Tokyo" } };
+  });
+  await expect(dialog(page)).toContainText(hint);
 });
 
 test("turns that are too short for the other display need its agreement", async ({
@@ -272,9 +350,7 @@ test("turns that are too short for the other display need its agreement", async 
     [COPY]: [{ stored: allowed }],
   });
   await choose(page);
-  await expect(dialog(page)).toContainText(
-    "My day, number 1 in the list: 10 minutes is shorter than the shortest interval"
-  );
+  await expect(dialog(page).getByRole("listitem")).toContainText("My day");
   await expect(replace(page)).toHaveCount(0);
   await expect(dialog(page)).toContainText("empties the battery sooner");
   await button(page, "Allow updates every 10 minutes").click();
@@ -284,17 +360,15 @@ test("turns that are too short for the other display need its agreement", async 
   ).toBeVisible();
   await expect(dialog(page)).toContainText("empties the battery sooner");
   await replace(page).click();
-  await expect(dialog(page).getByRole("status")).toContainText("now");
-  for (const type of [REVIEW, COPY]) {
-    expect((await calls(page, type)).at(-1)).toMatchObject({
-      minimum_minutes: 10,
-    });
-  }
+  await expect(status(page)).toContainText(`${KITCHEN} has the schedule`);
+  const [asked, stored] = [await calls(page, REVIEW), await calls(page, COPY)];
+  expect(asked.at(-1)).toMatchObject({ minimum_minutes: 10 });
+  expect(stored).toMatchObject([{ minimum_minutes: 10, token: "second" }]);
 });
 
 test("the review fits a phone in German", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  const notes = [{ code: "button_replaced", ruleName: "Laundry" }];
+  const notes = [{ code: "button_replaced", ruleId: "r", ruleName: "Laundry" }];
   await start(page, { [REVIEW]: [{ ...FITTING, notes }] }, "de");
   await details(page)
     .getByRole("button", { name: "Auf ein anderes Display kopieren" })

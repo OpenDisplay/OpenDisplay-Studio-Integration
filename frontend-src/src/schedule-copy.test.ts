@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Clock } from "./moment-text";
 import {
+  basisOf,
   changedRows,
-  copyFailure,
+  copyNews,
+  hasTimes,
   intervalToAllow,
   noteTexts,
   problemTexts,
@@ -108,7 +110,9 @@ const review = (values: Partial<CopyReview>): CopyReview => ({
   ...values,
 });
 const rows = (values: Partial<CopyReview>) =>
-  changedRows(review(values), KITCHEN, ALL, CLOCK);
+  changedRows(review(values), HALL, KITCHEN, ALL, CLOCK);
+const linesOf = (values: Partial<CopyReview>, label: string) =>
+  rows(values).find((row) => row.label === label);
 
 describe("what a copy changes", () => {
   it("names each setting that changes, before and after", () => {
@@ -155,45 +159,121 @@ describe("what a copy changes", () => {
     ]);
   });
 
-  it("names a list that is only kept, and what a display without a schedule gets", () => {
-    const after = copied({ list: LIST });
+  it("tells two kept lists apart, and that they are not in use", () => {
+    const other = [{ id: "c", dashboardId: "other", minutes: 20 }, LIST[1]];
 
-    expect(rows({ before: null, after })).toEqual([
+    expect(
+      rows({ before: copied({ list: LIST }), after: copied({ list: other }) })
+    ).toEqual([
       {
         label: "Usual dashboard",
-        before: ["No usual dashboard"],
+        before: [
+          "My day",
+          "List of 2 dashboards · not in use now",
+          "Weather: 30 minutes",
+          "My day: Until a rule moves on",
+        ],
         after: [
           "My day",
-          "This display also has a list of 2 dashboards. It is kept.",
+          "List of 2 dashboards · not in use now",
+          "Weather: 20 minutes",
+          "My day: Until a rule moves on",
         ],
       },
-      { label: "Keep up to date", before: ["Off"], after: ["On"] },
     ]);
   });
 
-  it("does not count new IDs, but what only reads the same", () => {
+  it("does not count new IDs", () => {
     const before = copied({ list: LIST }, [RULE]);
     const list = LIST.map((entry) => ({ ...entry, id: `new-${entry.id}` }));
-    const isSame = copied({ list }, [{ ...RULE, id: "new" }]);
-    expect(rows({ before, after: isSame })).toEqual([]);
+    const after = copied({ list }, [{ ...RULE, id: "new" }]);
 
-    // Both are called Weather, and nobody can tell two sensors apart here.
-    const door = (id: string) => [{ trigger: "state", entity_id: id }];
-    const changed = rows({
-      before: copied({ dashboardId: "weather" }, [
-        { ...RULE, triggers: door("a.a") },
-      ]),
-      after: copied({ dashboardId: "other" }, [
-        { ...RULE, triggers: door("b.b") },
-      ]),
+    expect(rows({ before, after })).toEqual([]);
+  });
+
+  it("marks what reads as it does now but is another one, beside a new rule", () => {
+    const door = (id: string): DisplayRule => ({
+      ...RULE,
+      triggers: [{ trigger: "state", entity_id: id }],
     });
-    expect(changed.map(({ label }) => label)).toEqual([
-      "Usual dashboard",
-      "Rules",
+    const words =
+      "Morning · Shows Weather for 10 minutes · Started by: something in Home Assistant";
+    const before = copied({}, [door("a.front"), door("a.side")]);
+    const after = copied({}, [
+      door("a.front"),
+      door("a.back"),
+      { ...RULE, name: "New", show: { move: "next" } },
     ]);
-    expect(changed.every((one) => `${one.before}` === `${one.after}`)).toBe(
-      true
-    );
+    expect(linesOf({ before, after }, "Rules")?.after).toEqual([
+      words,
+      `${words} · started by something else than now`,
+      "New · Goes to the next dashboard · Started by: 07:00",
+    ]);
+
+    // Two dashboards have the same name.
+    const showing = (dashboardId: string) =>
+      copied({ dashboardId }, [{ ...RULE, show: { dashboardId } }]);
+    const changed = rows({
+      before: showing("weather"),
+      after: showing("other"),
+    });
+    expect(changed.map(({ after: lines }) => lines)).toEqual([
+      ["Weather · differs in details"],
+      [
+        "Morning · Shows Weather for 10 minutes · Started by: 07:00 · differs in details",
+      ],
+    ]);
+  });
+
+  it("never calls a dashboard deleted that is only new here", () => {
+    const after = copied({ dashboardId: "new", list: LIST }, [
+      { ...RULE, show: { dashboardId: "new" } },
+    ]);
+    const known = { id: "new", name: "Brand new", state: "ready" } as const;
+    const firstLines = (source: ScheduledDisplay) =>
+      changedRows(review({ after }), source, KITCHEN, ALL, CLOCK).map(
+        (row) => row.after[0]
+      );
+
+    expect(firstLines({ ...HALL, dashboard: known })).toEqual([
+      "Brand new",
+      "Morning · Shows Brand new for 10 minutes · Started by: 07:00",
+    ]);
+    expect(firstLines(HALL)).toEqual([
+      "A dashboard",
+      "Morning · Shows a dashboard for 10 minutes · Started by: 07:00",
+    ]);
+  });
+
+  it("shows a longest interval that only changes in effect", () => {
+    const before = copied({ minimumMinutes: 120 });
+    const after = copied({ minimumMinutes: 10 });
+
+    expect(linesOf({ before, after }, "Longest interval")).toEqual({
+      label: "Longest interval",
+      before: ["Default (2 hours)"],
+      after: ["Default (1 hour)"],
+    });
+    expect(
+      linesOf({ after: copied({ minimumMinutes: 15 }) }, "Shortest interval")
+    ).toMatchObject({
+      before: ["Default (15 minutes)"],
+      after: ["15 minutes"],
+    });
+  });
+
+  it("knows whether there are times of the day, and when a review is old", () => {
+    const quietHours = { from: "22:00", to: "06:00" };
+    expect(hasTimes(review({}))).toBe(false);
+    expect(hasTimes(review({ before: copied({ quietHours }) }))).toBe(true);
+    expect(hasTimes(review({ after: copied({}, [RULE]) }))).toBe(true);
+
+    const basis = basisOf([HALL, KITCHEN]);
+    const pause = { until: null } as ScheduledDisplay["pause"];
+    expect(basisOf([HALL, { ...KITCHEN, pause }])).toBe(basis);
+    for (const change of [{ name: "Bed" }, { rules: [RULE] }]) {
+      expect(basisOf([HALL, { ...KITCHEN, ...change }])).not.toBe(basis);
+    }
   });
 });
 
@@ -226,10 +306,11 @@ describe("what is in the way of a copy", () => {
         code: "display_size",
         dashboardName: "Badge",
         pictureSize: "296 x 128",
+        displaySize: "800 x 480",
       }),
       problem({
         place: "rule",
-        ruleName: "Old",
+        ruleName: "",
         code: "dashboard_unknown",
         dashboardName: null,
       }),
@@ -239,8 +320,8 @@ describe("what is in the way of a copy", () => {
     expect(problemTexts(review({ after, problems }), "en")).toEqual([
       "Usual dashboard: Half done (draft)",
       "Half done (broken), number 2 in the list",
-      "Rule “Laundry”: Badge (other size) · 296 x 128",
-      "Rule “Old”: A deleted dashboard",
+      "Rule “Laundry”: Badge (other size) · 296 x 128 instead of 800 x 480",
+      "Rule “Unnamed rule”: A deleted dashboard",
       "Weather, number 1 in the list: 10 minutes is shorter than the shortest interval of this display, 15 minutes.",
     ]);
   });
@@ -268,17 +349,25 @@ describe("what is in the way of a copy", () => {
 });
 
 it("says once for each rule what is not simply copied", () => {
-  const replaced = { code: "button_replaced", ruleName: "Next" } as const;
+  const replaced = (ruleId: string) =>
+    ({ code: "button_replaced", ruleId, ruleName: "Next" }) as const;
   const notes = [
+    { code: "turns_left_out", count: 2 } as const,
     { code: "longest_raised" } as const,
-    replaced,
-    replaced,
-    { code: "rule_left_out", ruleName: null } as const,
+    // Two buttons of one rule, and another rule with the same name.
+    replaced("a"),
+    replaced("a"),
+    replaced("b"),
+    { code: "rule_left_out", ruleId: "c", ruleName: "" } as const,
   ];
+  const next =
+    "Rule “Next”: The same button of Kitchen starts it, not that of Hall.";
 
   expect(noteTexts(review({ notes }), HALL, KITCHEN)).toEqual([
+    "Damaged entries of the list are left out: 2",
     "The longest interval gets longer, because it cannot be below the shortest one.",
-    "Rule “Next”: The same button of Kitchen starts it, not that of Hall.",
+    next,
+    next,
     "Rule “Unnamed rule”: Studio cannot use this rule, so it is left out.",
   ]);
 });
@@ -295,9 +384,11 @@ it("says why there is no review, and what became of a copy", () => {
 
   // Only then can it be stored.
   for (const error of [lost, { code: "save_unconfirmed" }]) {
-    expect(copyFailure(error)).toContain("does not know whether");
+    expect(copyNews(error)).toContain("does not know whether");
   }
-  for (const code of ["schedule_changed", "copy_refused"]) {
-    expect(copyFailure({ code })).toContain("nothing was copied");
-  }
+  expect(copyNews({ code: "schedule_changed" })).toContain(
+    "nothing was copied"
+  );
+  // Another refusal has a text of its own.
+  expect(copyNews({ code: "unauthorized" })).toBe("");
 });

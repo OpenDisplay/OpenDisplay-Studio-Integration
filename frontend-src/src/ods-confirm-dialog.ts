@@ -44,9 +44,6 @@ export class OdsConfirmDialog extends LitElement {
         display: block;
         margin: 0 20px 18px;
       }
-      ha-button[hidden] {
-        display: none !important;
-      }
       .names {
         display: grid;
         gap: 6px;
@@ -85,9 +82,7 @@ export class OdsConfirmDialog extends LitElement {
     this.modal.focus();
   }
 
-  /** The second click of two was meant for what was there before. */
-  private accept(event: MouseEvent): void {
-    if (event.detail > 1) return;
+  private accept(): void {
     emit(this, "confirm-accept");
   }
 
@@ -105,6 +100,20 @@ export class OdsConfirmDialog extends LitElement {
         @click=${this.discard}
       >
         ${this.discardLabel}
+      </ha-button>
+    `;
+  }
+
+  private renderConfirm(): TemplateResult | typeof nothing {
+    if (!this.confirmLabel) return nothing;
+    return html`
+      <ha-button
+        variant=${this.discardLabel ? "brand" : "danger"}
+        appearance="filled"
+        .disabled=${this.busy}
+        @click=${this.accept}
+      >
+        ${this.confirmLabel}
       </ha-button>
     `;
   }
@@ -164,16 +173,7 @@ export class OdsConfirmDialog extends LitElement {
             >
               ${this.cancelLabel || strings.common.cancel}
             </ha-button>
-            ${this.renderDiscard()}
-            <ha-button
-              ?hidden=${!this.confirmLabel}
-              variant=${this.discardLabel ? "brand" : "danger"}
-              appearance="filled"
-              .disabled=${this.busy}
-              @click=${this.accept}
-            >
-              ${this.confirmLabel}
-            </ha-button>
+            ${this.renderDiscard()} ${this.renderConfirm()}
           </footer>
         </section>
       </dialog>
