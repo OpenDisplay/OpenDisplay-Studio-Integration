@@ -140,7 +140,7 @@ renderer's own code paths:
   all of it fits, and the ODL tab shows that size as `size`. One line is drawn as without a box.
   Several lines, and color markup with a `max_width`, get `exact_layout: true`. With an angle of its
   own, the text turns about the middle of the box, which the ODL tab shows as `pivot`. Text that is
-  too large at `min_size` hangs out, with a warning.
+  too large at `min_size` hangs out, with a warning. In an automatic layout its frame is the box.
 - **QR code.** The renderer builds the code with `version=1` and `fit=True`, so
   the number of modules grows with the data (21 modules for a few bytes, 37 for a
   36-byte address, ...). The side in pixels is
