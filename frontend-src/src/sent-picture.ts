@@ -50,7 +50,7 @@ export const goneText = (picture: SentPictureState | null): string => {
 
 /** What is wrong with the picture itself, whatever was tried with it. */
 const pictureProblem = (error: unknown): PictureProblem | undefined => {
-  const { gone, changed } = strings.displays.sentPicture;
+  const { gone, changed, unreachable } = strings.displays.sentPicture;
   switch (codeFrom(error)) {
     case "picture_gone": {
       const reason = messageFrom(error, "") as SentPictureState;
@@ -60,6 +60,8 @@ const pictureProblem = (error: unknown): PictureProblem | undefined => {
       return { text: gone, next: "none" };
     case "picture_changed":
       return { text: changed, next: "newer" };
+    case "no_device":
+      return { text: unreachable, next: "again" };
     default:
       return undefined;
   }

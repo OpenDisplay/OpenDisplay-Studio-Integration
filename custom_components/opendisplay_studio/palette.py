@@ -17,7 +17,7 @@ from typing import Any, Final
 type Rgb = tuple[int, int, int]
 
 # How much light e-paper reflects, as measured. Its green is dark.
-_ON_PAPER: Final = {"red": 0.11, "yellow": 0.83, "blue": 0.14, "green": 0.15}
+ON_PAPER: Final = {"red": 0.11, "yellow": 0.83, "blue": 0.14, "green": 0.15}
 _BLACK_ON_PAPER: Final = 0.045
 # How far the channels of a gray are apart at most.
 GRAY_SPREAD: Final = 15
@@ -95,7 +95,7 @@ def light_on_paper(color: Rgb) -> float:
     """Return how much light a color of a display reflects, from 0 to 1."""
     name = VALUE_BY_HEX.get("#{:02x}{:02x}{:02x}".format(*color), "")
     # What looks half as light as white reflects far less than half of the light.
-    return _ON_PAPER.get(name, light_of_dots(lightness_of(color) ** 2.2))
+    return ON_PAPER.get(name, light_of_dots(lightness_of(color) ** 2.2))
 
 
 def light_of_dots(share: float) -> float:

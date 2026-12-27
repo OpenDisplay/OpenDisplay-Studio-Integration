@@ -112,6 +112,7 @@
   "list_places.py",
   "listeners.py",
   "long_term_statistics.py",
+  "low_contrast.py",
   "margins.py",
   "measure.py",
   "media_source.py",

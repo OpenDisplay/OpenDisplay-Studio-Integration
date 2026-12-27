@@ -466,6 +466,11 @@ and is compared before each upload with what it was when the picture was drawn, 
 `async_send_picture` too. If it differs, the picture is drawn again. See the [color
 spec](docs/color-spec.md).
 
+If a render `checks_contrast`, `low_contrast.py` finds the texts and icons that are hard to tell from
+what is behind them. They are drawn once more, each in a color that is its number, and compared with
+the finished picture. `ContainedDrawing` makes one warning for each item of that. Nothing asks for
+it yet.
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -1315,11 +1320,11 @@ the list is empty. Each has:
 - `at` and `endedAt`: when it began and when it ended (null while it is open). With a `count` above
   1 these are the first beginning and the last end.
 - `dashboardId` and `dashboardName`, the name as it was then. Both are empty for the card with the
-  four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
-  while it waited.
-- `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
-  off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
+  four numbers. A test picture has no ID and the name `calibration_picture`. Else the ID is empty
+  for a dashboard that was never saved, the name for one that was deleted while it waited.
+- `cause`: `person`, `orientation_card`, `calibration_picture` (a test picture), `automation`, or
+  for a refresh `entity`, `content_time`, `longest_interval`, `saved`, `margins`, `battery_mark`
+  (the mark of a low battery was turned on or off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
   `retry`. `resent` is a person who sent an earlier picture again. `rule` and `rule_ended` are the
   start of a rule and the return after it or after a short message, `message` is such a message, and
   `next` and `previous` are a rule that moved the list.

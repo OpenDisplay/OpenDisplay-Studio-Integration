@@ -1651,6 +1651,7 @@ export interface DisplaysNews {
 export type SendCause =
   | "person"
   | "orientation_card"
+  | "calibration_picture"
   | "automation"
   | "entity"
   | "content_time"
@@ -1742,6 +1743,21 @@ export interface SentPicture {
   digest: string;
   /** When it was sent first. The entry can have begun before that. */
   at: string;
+}
+
+export type TestPictureKind = "colors" | "shades" | "text" | "edges";
+
+export interface WantedTestPicture {
+  device_id: string;
+  picture: TestPictureKind;
+  /** Only the edges can be drawn beside what the frame hides. */
+  beside_frame: boolean;
+}
+
+/** A test picture as the display would get it. */
+export interface TestPicture extends Pick<SentPicture, "picture" | "rotation"> {
+  /** Why Studio cannot make the colors of this display. */
+  fullColor: "no_library" | FullColorReason | null;
 }
 
 /** The last sends to one display, the newest first, told at first and at each change. */

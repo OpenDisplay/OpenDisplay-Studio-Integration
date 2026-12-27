@@ -491,6 +491,33 @@ export const german: StringsOverride = {
       refused:
         "Diese Pixel passen nicht zum Display. Es wurde nichts geändert.",
     },
+    testPictures: {
+      title: "Testbilder",
+      name: "Testbild",
+      intro:
+        "Sieh dir an, was dieses Display zeigen kann. Gesendet wird erst, wenn du auf den Knopf drückst.",
+      kinds: {
+        colors: "Farben",
+        shades: "Graustufen",
+        text: "Text",
+        edges: "Ränder",
+      },
+      help: {
+        colors: "Jede Farbe dieses Displays, jeweils als ganze Fläche.",
+        shades: "Von Schwarz nach Weiß. So sehen Fotos hier aus.",
+        text: "Suche die kleinste Größe, die du von deinem üblichen Platz aus lesen kannst.",
+        edges:
+          "Suche an jeder Kante die kleinste Zahl, deren Linie du siehst. Trage sie unter „Vom Rahmen verdeckt“ ein.",
+      },
+      besideFrame: "Neben dem Rahmen",
+      besideFrameHelp:
+        "Du solltest die äußere Linie an allen vier Seiten sehen.",
+      picture: (kind: string): string => `Testbild: ${kind}`,
+      replaces:
+        "Es ersetzt das Bild auf dem Display bis zur nächsten Aktualisierung.",
+      send: (display: string): string => `An ${display} senden`,
+      sent: "Gesendet. Ein schlafendes Display kann einige Minuten brauchen.",
+    },
     quietHours: "Ruhezeit",
     quietFrom: "Von",
     quietTo: "Bis",
@@ -884,6 +911,7 @@ export const german: StringsOverride = {
       causes: {
         person: "jemand das wollte",
         orientation_card: "jemand wissen wollte, wo beim Display oben ist",
+        calibration_picture: "jemand ein Testbild sehen wollte",
         automation: "eine Automation das wollte",
         content_time: "etwas darin von der Zeit abhängt",
         longest_interval: "der längste Abstand um war",

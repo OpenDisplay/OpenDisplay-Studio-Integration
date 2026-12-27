@@ -832,6 +832,9 @@ Under **More** you find:
 | Quiet hours | Off | Studio does not refresh the content then. Rules and turns go on. What you or an automation send still goes out |
 | Hidden by the frame | 0 at each edge | How many pixels the frame around the display covers. See [below](#keep-dashboards-clear-of-the-frame) |
 
+**Test pictures**, below these settings, show what the display can do. See
+[Try a display with test pictures](#try-a-display-with-test-pictures).
+
 You can still send any other dashboard to the display. The usual one comes back at the next update:
 when something in it changes, or at the latest after the longest interval. The editor tells you so.
 To keep a picture for longer, [pause the display](#pause-a-display).
@@ -984,6 +987,25 @@ All dashboards on that display then get a little smaller and keep their proporti
 is hidden. You need not change any of them, and exported files do not contain these pixels. The editor
 shows the hidden edges hatched around the dashboard. The frame can hide at most half of the width and
 half of the height. While Home Assistant cannot reach the display, the fields cannot be changed.
+
+You do not know how many pixels are hidden? Send the test picture **Edges**, which is explained next.
+
+### Try a display with test pictures
+
+In Studio's settings, under **Displays**, choose the display, open **More** and then
+**Test pictures**. Choose one to see it as the display gets it. Nothing is sent until you press
+**Send to …**. The picture stays on the display until the next update.
+
+| Picture | What it tells you |
+|---|---|
+| Colors | Every color of the display as a full area |
+| Shades | How photos look, from black to white |
+| Text | The smallest size that you can read from your usual place |
+| Edges | About how many pixels the frame hides |
+
+For **Edges**, look at each edge for the smallest number whose line you can see, and enter it under
+**Hidden by the frame**. After you have saved, turn on **Beside the frame** and send the picture
+again: the outer line should now be visible on all four sides.
 
 ## Send a dashboard from an automation
 

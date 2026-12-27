@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from collections.abc import Callable, Coroutine, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from hashlib import sha256
 from io import BytesIO
 from itertools import compress
@@ -24,12 +25,14 @@ from .fonts import DEFAULT_FONT
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
 from .item_failures import FailureKind, kind_of
 from .late_notice import with_late_notice
+from .low_contrast import SeenText, find_low_contrast, find_texts, number_texts
 from .measure import font_version
 from .missing_colors import replace_missing
 from .native_colors import Dots, NativeColors, color_library, in_native_colors
 from .odl import Box
 from .palette import Rgb
 from .primitives import is_photo
+from .render_warnings import WarningCode
 
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
@@ -88,6 +91,8 @@ class OdlRenderResult:
     timings: dict[str, float]
     # Whether all of the picture has colors of the display, also a margin around it.
     has_native_colors: bool = False
+    # Which elements are hard to see, by their position. Only if it was asked for.
+    low_contrast: dict[int, WarningCode] = field(default_factory=dict)
 
 
 def _with_clear_margin(image: Image.Image, margin: int) -> Image.Image:
@@ -254,8 +259,8 @@ class OdlRenderService:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._hanging = HangingRuns()
         self._ink_boxes: dict[bytes, InkBox | None] = {}
-        # The last failure of native colors that the log has.
-        self._color_failure: FailureKind | None = None
+        # The last failure of each kind of work that the log has.
+        self._told_failures: dict[str, FailureKind] = {}
 
     async def _async_in_slot[Result](
         self,
@@ -362,6 +367,7 @@ class OdlRenderService:
         uses_web: bool = True,
         colors: NativeColors | None = None,
         dithering: list[bool | None] | None = None,
+        checks_contrast: bool = False,
     ) -> OdlRenderResult:
         """
         Render ODL, check the size, then turn the picture clockwise by `rotation`.
@@ -374,7 +380,8 @@ class OdlRenderService:
         With `colors` the display gets only those, with dots in its photos. `dithering`
         can say for each element whether it has dots; for None, `colors` do. Without a
         library for that, or if it fails, the picture has full color. The result says
-        which one it is.
+        which one it is. With `checks_contrast` it also says which texts and icons are
+        hard to see, after another drawing of them that does not change the picture.
         """
         requested_at = monotonic()
 
@@ -390,6 +397,7 @@ class OdlRenderService:
                 "font_dirs": self._font_dirs,
             }
             painted = None
+            texts: list[SeenText] = []
             if colors is not None:
                 painted = await self._async_painted(
                     elements,
@@ -399,14 +407,23 @@ class OdlRenderService:
                     window,
                     dithering=dithering,
                     show_margin=show_margin,
+                    checks_contrast=checks_contrast,
                 )
             if painted is None:
                 image = await self._async_drawn(elements, picture)
                 colors_ms = 0.0
                 cut = _Cut.within(picture, margin, window)
+                if checks_contrast:
+                    texts = await self._async_texts(elements, picture, cut, image)
             else:
-                image, colors_ms = painted
+                image, colors_ms, texts = painted
                 cut = _Cut(margin, window) if show_margin else _Cut()
+            low_contrast = {}
+            if texts:
+                with self._checking():
+                    low_contrast = await asyncio.to_thread(
+                        lambda: find_low_contrast(texts, cut.of(image))
+                    )
             encoded_from = monotonic()
             png = await asyncio.to_thread(
                 _encode_png, image, rotation, cut, show_margin=show_margin
@@ -424,6 +441,7 @@ class OdlRenderService:
                 has_native_colors=painted is not None
                 and not cut.margin
                 and cut.window is None,
+                low_contrast=low_contrast,
             )
 
         return await self._async_in_slot(render)
@@ -454,10 +472,12 @@ class OdlRenderService:
         *,
         dithering: list[bool | None] | None,
         show_margin: bool,
-    ) -> tuple[Image.Image, float] | None:
+        checks_contrast: bool,
+    ) -> tuple[Image.Image, float, list[SeenText]] | None:
         """
         Return the picture in the colors of the display, and how long the colors took.
 
+        If it `checks_contrast`, the texts and icons to look at follow.
         Return None if that fails. The picture must then be drawn as it was designed.
         """
         try:
@@ -481,6 +501,10 @@ class OdlRenderService:
                 if not colors.dithers_all:
                     picture = {**picture, "background": background}
             image = await self._async_drawn(elements, picture)
+            cut = _Cut.within(picture, margin, window)
+            texts: list[SeenText] = []
+            if checks_contrast:
+                texts = await self._async_texts(elements, picture, cut, image)
             drawn_at = monotonic()
             photos = solid = plain_photos = None
             # What just has the look of the dashboard needs no picture of its own.
@@ -511,13 +535,13 @@ class OdlRenderService:
                 image,
                 photos,
                 colors,
-                _Cut.within(picture, margin, window),
+                cut,
                 dots=dots,
                 solid=solid,
                 plain_photos=plain_photos,
                 show_margin=show_margin,
             )
-            return painted, (monotonic() - drawn_at) * 1000
+            return painted, (monotonic() - drawn_at) * 1000, texts
         except asyncio.CancelledError, GeneratorExit, KeyboardInterrupt, SystemExit:
             raise
         # What cannot be drawn has nothing to do with its colors.
@@ -525,22 +549,44 @@ class OdlRenderService:
             raise
         # Colors never cost the picture. A Rust panic is not even an `Exception`.
         except BaseException as err:  # noqa: BLE001
-            self._tell_color_failure(kind_of(err))
+            self._tell_once("Pictures stay in full color", kind_of(err))
             return None
 
-    def _tell_color_failure(self, failure: FailureKind) -> None:
+    async def _async_texts(
+        self,
+        elements: list[dict[str, Any]],
+        picture: dict[str, Any],
+        cut: _Cut,
+        drawn: Image.Image,
+    ) -> list[SeenText]:
+        """Return the texts and icons to look at in the finished picture."""
+        clear, accent = cut._replace(background=(0, 0, 0, 0)), picture["accent_color"]
+        with self._checking():
+            numbered = await asyncio.to_thread(number_texts, elements, accent)
+            copies = [copy for copy, *_ in numbered]
+            alone = await _async_alone(copies, picture, [True] * len(copies))
+            return await asyncio.to_thread(
+                lambda: find_texts(numbered, clear.of(alone), clear.of(drawn))
+            )
+        return []
+
+    @contextmanager
+    def _checking(self) -> Iterator[None]:
+        """Go on without a warning if the check fails, which never costs the picture."""
+        try:
+            yield
+        except Exception as err:  # noqa: BLE001
+            self._tell_once("Could not check for low contrast", kind_of(err))
+
+    def _tell_once(self, message: str, failure: FailureKind) -> None:
         """
         Write a line in the log, but not again for each change in the editor.
 
         The message of the error can quote the address of a photo with a password.
         """
-        if failure != self._color_failure:
-            self._color_failure = failure
-            LOGGER.warning(
-                "Pictures stay in full color. Could not change their colors to those "
-                "of the display: %s in %s, line %d",
-                *failure,
-            )
+        if failure != self._told_failures.get(message):
+            self._told_failures[message] = failure
+            LOGGER.warning("%s: %s in %s, line %d", message, *failure)
 
     async def _async_render_error(
         self, error: Exception, elements: list[dict[str, Any]], **picture: Any

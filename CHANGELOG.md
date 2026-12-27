@@ -500,6 +500,10 @@
   new dashboard becomes a Draft. Before you save changes to a Ready dashboard, Studio names the
   displays that show it. Earlier versions say which were saved with changes of an assistant. Studio
   has no AI of its own.
+- See what a display can do with test pictures. Under "Displays", choose the display, open "More" and
+  then "Test pictures": all its colors, the shades from black to white, text at several sizes, and
+  numbered marks at the edges. The marks tell about how many pixels the frame hides. Studio sends a picture
+  only when you press the button, and it stays until the next update.
 
 ## 0.3.0
 

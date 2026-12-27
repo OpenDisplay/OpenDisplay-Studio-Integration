@@ -1693,6 +1693,32 @@ It can only be opened as a separate Draft.
 Accepted: after Studio is loaded again, the proposal can be applied.
 Since: 22.2b
 
+## What the check for low contrast does not find
+
+- Lines, shapes, codes, charts and the numbers in progress bars are not checked, nor is anything
+  after the first 255 texts and icons of a dashboard.
+- It uses typical colors of e-paper, not those of the exact display. In full color, it does not
+  find colors that only become the same on the display.
+- A text or icon with an outline is not checked, nor one that is turned by anything but a quarter
+  turn, or about a half pixel. An icon is not checked if another one lies completely on it.
+- A text with color marks is not checked if it can wrap or has a delimiter. Neither is an element of
+  an Inklet without `y`, whose place depends on the one before it.
+- Two colors in one text count together, so one unreadable word in a long text is not found.
+- A text covered by an area of its own color counts as one that cannot be seen.
+- It looks at the values of the moment, and runs only with a preview.
+- The check for proposals of assistants does not include it.
+
+Accepted: a missing warning is better than a wrong one, and no picture depends on it.
+Since: 17.12
+
+## An Inklet with `dithering: inherit` looks as if it had no setting
+
+In the YAML tab an Inklet can have `dithering: inherit`. Its photos then follow what it is in, while
+without the setting they start with dots. The properties show "Same as what it is in" for both.
+
+Accepted: the properties never write it for an Inklet. Choosing On or Off and going back removes it.
+Since: 17.3-2
+
 ## Dithering is not among the settings that several elements share
 
 With several elements selected, the properties have no Dithering, and a template cannot decide it.
@@ -1707,3 +1733,12 @@ it asks again, and the version gets the mark again. The same happens after an ed
 
 Accepted: the changes are in the dashboard, so one question too many is better than one too few.
 Since: 22.2c
+
+## A test picture that is open while the usual dashboard is turned
+
+If the usual dashboard of a display gets another rotation, or OpenDisplay other colors, while a test
+picture is shown, the picture stays as it was. **Send to …** draws it anew, so the display gets it
+the right way up.
+
+Accepted: choosing the picture again shows it as it is sent.
+Since: 17.13-3

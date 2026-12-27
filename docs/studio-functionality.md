@@ -68,11 +68,11 @@ A physical display is optional for design and Media Source use.
     asked for. A gray has its number instead. `shades` goes from black to white, once smoothly and
     once in steps of ten percent, made of dots like a photo. `text` has several sizes in two fonts, on white and on black.
     `edges` has a grid and numbered marks at each edge. Mark 8 is 8 pixels from its edge, so the
-    smallest number whose line can be seen tells how much the frame hides. It fills the whole panel,
+    smallest number whose line can be seen tells about how much the frame hides. It fills the whole panel,
     or with `beside_frame: true` exactly what the stored margins leave free. A tiny display
     gets no marks.
-  - With `send: true` it is drawn again and sent, and the answer is empty. A pause and the
-    shortest interval do not hold it back. It stays until the next update, which always goes out.
+  - With `send: true` it is drawn again and sent. The answer is empty, or `isReplaced: true` if a
+    newer picture took its place. A pause and the shortest interval do not hold it back. It stays until the next update, which always goes out.
   - It answers `no_device`, `render_failed` or `send_failed` as the card above. No dashboard,
     schedule or setting changes. The picture stays only in memory, and the send is in the last sends
     like any other.
@@ -468,7 +468,9 @@ there moves it. The points of a small line or polygon do not.
   and a group have it in **Colors**. The help says what the choice means now, from the containers
   around it and then the dashboard. What an element starts with stores nothing, which is on for an
   Image and the same as what it is in for the rest. So for an Image the latter is stored as
-  `inherit`. Without OpenDisplay from HACS it cannot be changed, and the help says why.
+  `inherit`. Resetting **Appearance** removes the setting too. Without OpenDisplay from HACS it
+  cannot be changed or reset, and the help says why. The help also says when OpenDisplay makes the
+  colors for another reason, or when the dots of the dashboard are "None".
 - Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
   in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
   Studio first asks and names the number of elements. They have fixed values and look the same; only
@@ -1329,6 +1331,7 @@ dashboards. The list and the details follow every change, whoever makes it.
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
 | **Show when the battery is low** (More) | On at first. Whether the pictures for the display have the mark of a low battery. Only for a display with a battery that Home Assistant knows |
 | **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+| **Test pictures** (More) | Four pictures that show what the display can do: Colors, Shades, Text and Edges. See below |
 
 **Copy to another display** replaces the usual dashboard or list, the intervals, the quiet hours and
 the rules of the display that you choose. One of another or an unknown size cannot be chosen, and
@@ -1365,6 +1368,14 @@ On the canvas the hidden edges are hatched around the dashboard. What hangs out 
 shows through. Positions and sizes stay those of the dashboard, so everything is edited as on a
 display without a frame. After a save the dashboard that is open in the same window gets a new
 picture. It does not become unsaved, and there is nothing to undo.
+
+**Test pictures** draws the chosen picture once it is opened, and nothing is sent before the user
+presses **Send to …**. The command is `calibration_picture`. For Edges, **Beside the frame** fills
+only what the stored pixels leave free. The switch is there only if at least one edge has pixels that
+count. If the stored pixels change or the display can be reached again, the picture is drawn anew. If
+OpenDisplay makes the colors of the display, a sentence below the picture says why. While Home
+Assistant cannot reach the display, that is said instead of a picture. In the last sends the reason is
+that somebody wanted to see a test picture.
 
 When the battery of a display is low, its pictures have a small mark in the top right corner of the
 upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.

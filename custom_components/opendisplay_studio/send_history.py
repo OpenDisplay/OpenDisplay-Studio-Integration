@@ -15,11 +15,12 @@ from uuid import uuid4
 if TYPE_CHECKING:
     from .kept_pictures import KeptPicture
 
-# A person sent a dashboard or the card of `orientation_card.py`, or an automation
-# called the action. All others are refreshes of Studio itself:
+# A person sent a dashboard, the card of `orientation_card.py` or a test picture, or an
+# automation called the action. All others are refreshes of Studio itself:
 type CauseKind = Literal[
     "person",
     "orientation_card",
+    "calibration_picture",
     "automation",
     # An entity that the picture uses changed. Its ID is the detail.
     "entity",
@@ -77,7 +78,9 @@ CAUSES: Final[frozenset[str]] = frozenset(get_args(CauseKind.__value__))
 RESULTS: Final[frozenset[str]] = frozenset(get_args(Result.__value__))
 PICTURES: Final = frozenset({"kept", *get_args(LostPicture.__value__)})
 # These a person or an automation asked for. All others are of Studio itself.
-ASKED_FOR: Final = frozenset({"person", "orientation_card", "automation", "resent"})
+ASKED_FOR: Final = frozenset(
+    {"person", "orientation_card", "calibration_picture", "automation", "resent"}
+)
 OPEN_RESULTS: Final = frozenset({"sending", "queued"})
 # With one of these the display shows what it showed before. Such sends in a row become
 # one, or a busy sensor would push out everything else.

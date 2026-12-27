@@ -47,6 +47,7 @@ const row = (values: Partial<LastSend> = {}) =>
 const CAUSES: Record<SendCause, string> = {
   person: "somebody asked for it",
   orientation_card: "somebody wanted to know which way up the display hangs",
+  calibration_picture: "somebody wanted to see a test picture",
   automation: "an automation asked for it",
   entity: "Outside temperature changed",
   content_time: "something in it depends on the time",
@@ -358,6 +359,10 @@ describe("what was sent", () => {
     expect(
       named({ dashboardId: "", dashboardName: "", cause: "orientation_card" })
     ).toBe("The card with the numbers");
+    const test = { dashboardId: "", dashboardName: "calibration_picture" };
+    expect(named({ ...test, cause: "resent" })).toBe("Test picture");
+    applyLanguage("de");
+    expect(named(test)).toBe("Testbild");
   });
 });
 

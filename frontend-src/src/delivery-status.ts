@@ -1,5 +1,5 @@
 import { clockOf, momentText, type Clock } from "./moment-text";
-import { isMessage } from "./short-messages";
+import { isMessage, isTestPicture } from "./short-messages";
 import { strings } from "./strings";
 import type {
   Delivery,
@@ -251,6 +251,9 @@ const textsFor = (
   const text = strings.delivery;
   if (isMessage(delivery.dashboardId)) return text.message;
   if (!delivery.dashboardName) return text.card;
+  if (isTestPicture(delivery.dashboardId, delivery.dashboardName)) {
+    return text.other(strings.displays.testPictures.name);
+  }
   return isOwn(delivery, state, context)
     ? text.own
     : text.other(delivery.dashboardName);

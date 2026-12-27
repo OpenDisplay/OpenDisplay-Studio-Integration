@@ -20,7 +20,7 @@ const ENTRY: LastSend = {
 };
 
 /** A picture of 800 x 480 with an arrow that points up, turned as the backend turns it. */
-const drawnPicture = (rotation: number): string => {
+export const drawnPicture = (rotation: number, text = "12 °C"): string => {
   const isOnSide = rotation % 180 !== 0;
   const [width, height] = isOnSide ? [480, 800] : [800, 480];
   const svg =
@@ -29,7 +29,7 @@ const drawnPicture = (rotation: number): string => {
     `translate(${-width / 2} ${-height / 2})">` +
     `<rect width="${width}" height="${height}" fill="white"/>` +
     `<path d="M${width / 2} 60l90 120h-180z" fill="red"/>` +
-    `<text x="40" y="${height - 60}" font-size="64">12 °C</text></g></svg>`;
+    `<text x="40" y="${height - 60}" font-size="64">${text}</text></g></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 

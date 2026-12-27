@@ -12,6 +12,7 @@ import type {
   ScheduleErrorCode,
   SendCause,
   SendFailure,
+  TestPictureKind,
   WaitingReason,
 } from "./types";
 
@@ -511,6 +512,31 @@ export const strings = {
         `Top and bottom can be at most ${most} pixels together.`,
       refused: "These pixels do not fit the display. Nothing changed.",
     },
+    testPictures: {
+      title: "Test pictures",
+      name: "Test picture",
+      intro:
+        "See what this display can show. Nothing is sent until you press the button.",
+      kinds: {
+        colors: "Colors",
+        shades: "Shades",
+        text: "Text",
+        edges: "Edges",
+      } satisfies Record<TestPictureKind, string>,
+      help: {
+        colors: "Every color of this display, each as a full area.",
+        shades: "From black to white. This is how photos look here.",
+        text: "Look for the smallest size that you can read from your usual place.",
+        edges:
+          "At each edge, look for the smallest number whose line you can see. Enter it under “Hidden by the frame”.",
+      } satisfies Record<TestPictureKind, string>,
+      besideFrame: "Beside the frame",
+      besideFrameHelp: "You should see the outer line on all four sides.",
+      picture: (kind: string): string => `Test picture: ${kind}`,
+      replaces: "It replaces the picture on the display until the next update.",
+      send: (display: string): string => `Send to ${display}`,
+      sent: "Sent. A display that is asleep can take some minutes.",
+    },
     quietHours: "Quiet hours",
     quietFrom: "From",
     quietTo: "To",
@@ -920,6 +946,7 @@ export const strings = {
         person: "somebody asked for it",
         orientation_card:
           "somebody wanted to know which way up the display hangs",
+        calibration_picture: "somebody wanted to see a test picture",
         automation: "an automation asked for it",
         content_time: "something in it depends on the time",
         longest_interval: "the longest interval was over",
