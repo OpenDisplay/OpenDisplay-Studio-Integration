@@ -5401,6 +5401,34 @@ var $o = 60, es = 3600, ts = (e, t) => {
 				noAnswer: "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again."
 			}
 		},
+		copy: {
+			open: "Copy to another display",
+			choose: (e) => `Which display gets the schedule of ${e}? That is its usual dashboard or list, how often it is updated, its quiet hours and its rules.`,
+			otherSize: "It has another size, so these dashboards do not fit.",
+			to: (e) => `Copy to ${e}`,
+			loading: "Looking at what changes…",
+			now: "Now",
+			after: "After copying",
+			on: "On",
+			off: "Off",
+			none: "None",
+			readsTheSame: "This changes too, although it reads the same here.",
+			inList: (e, t) => `${e}, number ${t} in the list`,
+			refused: (e) => `Nothing can be copied to ${e} yet:`,
+			notes: {
+				target_damaged: () => "The settings that the display has now cannot be used.",
+				turns_left_out: () => "Damaged entries of the list are left out.",
+				rule_left_out: () => "Studio cannot use this rule, so it is left out.",
+				longest_raised: () => "The longest interval gets longer, because it cannot be below the shortest one.",
+				button_replaced: (e, t) => `The same button of ${t} starts it, not that of ${e}.`,
+				source_named: (e) => `What starts it still belongs to ${e}. Check that after copying.`
+			},
+			changed: "Something was changed meanwhile, so nothing was copied. This is how it is now.",
+			unsure: "Studio does not know whether the schedule was copied. Look at what would still change.",
+			same: (e, t) => `${t} has the same schedule as ${e}. There is nothing to copy.`,
+			confirm: (e) => `Replace the schedule of ${e}`,
+			done: (e, t) => `${t} has the schedule of ${e} now. You can change each on its own.`
+		},
 		sentPicture: {
 			show: "Show the picture",
 			of: (e, t) => `Picture of ${e} for ${t}`,
@@ -9295,6 +9323,34 @@ var $o = 60, es = 3600, ts = (e, t) => {
 				saveAsNew: "Als neue Regel speichern",
 				noAnswer: "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal."
 			}
+		},
+		copy: {
+			open: "Auf ein anderes Display kopieren",
+			choose: (e) => `Welches Display bekommt den Zeitplan von ${e}? Dazu gehören das übliche Dashboard oder die Liste, die Abstände der Aktualisierungen, die Ruhezeit und die Regeln.`,
+			otherSize: "Es hat eine andere Größe. Deshalb passen diese Dashboards nicht.",
+			to: (e) => `Auf ${e} kopieren`,
+			loading: "Studio sieht nach, was sich ändert…",
+			now: "Jetzt",
+			after: "Nach dem Kopieren",
+			on: "An",
+			off: "Aus",
+			none: "Keine",
+			readsTheSame: "Auch das ändert sich, obwohl es hier gleich aussieht.",
+			inList: (e, t) => `${e}, Nummer ${t} in der Liste`,
+			refused: (e) => `Auf ${e} lässt sich noch nichts kopieren:`,
+			notes: {
+				target_damaged: () => "Die jetzigen Einstellungen des Displays sind unbrauchbar.",
+				turns_left_out: () => "Beschädigte Einträge der Liste fallen weg.",
+				rule_left_out: () => "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
+				longest_raised: () => "Der längste Abstand wird länger, weil er nicht unter dem kürzesten liegen kann.",
+				button_replaced: (e, t) => `Dieselbe Taste von ${t} startet sie, nicht die von ${e}.`,
+				source_named: (e) => `Was sie startet, gehört noch zu ${e}. Prüfe das nach dem Kopieren.`
+			},
+			changed: "Inzwischen wurde etwas geändert. Deshalb wurde nichts kopiert. So ist es jetzt.",
+			unsure: "Studio weiß nicht, ob der Zeitplan kopiert wurde. Sieh nach, was sich noch ändern würde.",
+			same: (e, t) => `${t} hat denselben Zeitplan wie ${e}. Es gibt nichts zu kopieren.`,
+			confirm: (e) => `Zeitplan von ${e} ersetzen`,
+			done: (e, t) => `${t} hat jetzt den Zeitplan von ${e}. Beide lassen sich einzeln ändern.`
 		},
 		sentPicture: {
 			show: "Bild ansehen",

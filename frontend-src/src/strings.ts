@@ -750,6 +750,50 @@ export const strings = {
           "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
       },
     },
+    /** What a display shows by itself goes to another one, after a look at what changes. */
+    copy: {
+      open: "Copy to another display",
+      choose: (source: string): string =>
+        `Which display gets the schedule of ${source}? That is its usual dashboard or list, ` +
+        "how often it is updated, its quiet hours and its rules.",
+      otherSize: "It has another size, so these dashboards do not fit.",
+      to: (target: string): string => `Copy to ${target}`,
+      loading: "Looking at what changes…",
+      now: "Now",
+      after: "After copying",
+      on: "On",
+      off: "Off",
+      none: "None",
+      readsTheSame: "This changes too, although it reads the same here.",
+      inList: (dashboard: string, place: number): string =>
+        `${dashboard}, number ${place} in the list`,
+      refused: (target: string): string =>
+        `Nothing can be copied to ${target} yet:`,
+      notes: {
+        target_damaged: (): string =>
+          "The settings that the display has now cannot be used.",
+        turns_left_out: (): string =>
+          "Damaged entries of the list are left out.",
+        rule_left_out: (): string =>
+          "Studio cannot use this rule, so it is left out.",
+        longest_raised: (): string =>
+          "The longest interval gets longer, because it cannot be below the shortest one.",
+        button_replaced: (source: string, target: string): string =>
+          `The same button of ${target} starts it, not that of ${source}.`,
+        source_named: (source: string): string =>
+          `What starts it still belongs to ${source}. Check that after copying.`,
+      },
+      changed:
+        "Something was changed meanwhile, so nothing was copied. This is how it is now.",
+      unsure:
+        "Studio does not know whether the schedule was copied. Look at what would still change.",
+      same: (source: string, target: string): string =>
+        `${target} has the same schedule as ${source}. There is nothing to copy.`,
+      confirm: (target: string): string => `Replace the schedule of ${target}`,
+      done: (source: string, target: string): string =>
+        `${target} has the schedule of ${source} now. You can change each on its own.`,
+    },
+
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",

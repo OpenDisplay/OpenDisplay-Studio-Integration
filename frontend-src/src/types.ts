@@ -1493,6 +1493,52 @@ export interface ScheduledDisplay {
   lastDashboardId?: string;
 }
 
+/** What of a display is copied to another one. */
+export interface CopiedSchedule {
+  schedule: DisplaySchedule;
+  rules: StoredRule[];
+}
+
+/** Why a schedule cannot be copied, and where in it. */
+export interface CopyProblem {
+  code:
+    | "dashboard_unknown"
+    | "dashboard_draft"
+    | "dashboard_broken"
+    | "display_size"
+    | "turn_too_short";
+  place: "dashboard" | "list" | "rule";
+  entryId?: string;
+  ruleName?: string;
+  dashboardId: string;
+  dashboardName: string | null;
+  pictureSize?: string;
+  minutes?: number;
+  minimumMinutes?: number;
+}
+
+/** What is not simply copied. */
+export interface CopyNote {
+  code:
+    | "target_damaged"
+    | "turns_left_out"
+    | "rule_left_out"
+    | "longest_raised"
+    | "button_replaced"
+    | "source_named";
+  ruleName?: string | null;
+}
+
+/** What a copy would change. The IDs in `after` are those of the source. */
+export interface CopyReview {
+  before: CopiedSchedule | null;
+  after: CopiedSchedule;
+  problems: CopyProblem[];
+  notes: CopyNote[];
+  /** Stands for all this. The copy is refused once anything of it is another. */
+  token: string;
+}
+
 /** All displays, told at first and at each change. */
 export interface DisplaysNews {
   displays: ScheduledDisplay[];
