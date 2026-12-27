@@ -401,7 +401,11 @@
   calendar for 20. The display then goes through the list by itself. If a time is shorter than
   the display may be updated, one of two buttons solves it: allow updates more often, or show the
   dashboard for longer. "Show only one" lets one dashboard take the place of the list, which is kept
-  for later.
+  for later. Unless the display is on a cable, Studio says about how many pictures a day the turns
+  cost.
+- Go through your dashboards with the buttons of the display. A rule can show the next or the previous
+  dashboard of the list. A dashboard can also stay until such a rule moves on. If there is none yet,
+  the details of the display say so and have a link that adds it.
 - Follow another time zone at once. When you change it in the settings of Home Assistant, rules that
   start at a time or by a time pattern use the new one, and so does the end of a rule that runs.
 - A time and a button of the display have shortcuts in a rule. The list of displays and the messages

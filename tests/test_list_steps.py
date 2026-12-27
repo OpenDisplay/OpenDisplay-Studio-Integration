@@ -93,8 +93,8 @@ class TestAPress:
     async def test_the_next_one_is_there_at_once_and_has_its_full_time(
         self, turns: Turns, slow: SlowUploads, log: Log
     ) -> None:
-        """Inside the shortest interval and in quiet hours."""
-        await turns.show(("A", 30), ("B", 20), quietHours=QUIET, minimumMinutes=15)
+        """Inside a shortest interval as long as the turn, and in quiet hours."""
+        await turns.show(("A", 10), ("B", 20), quietHours=QUIET, minimumMinutes=10)
         await add(turns)
         await turns.until(4)
         await press(turns)

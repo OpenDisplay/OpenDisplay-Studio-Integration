@@ -8,9 +8,15 @@ import {
   scheduleOf,
   usualLabel,
 } from "./display-schedules";
+import { hasMoveRule } from "./display-rules";
 import { momentText, type Clock } from "./moment-text";
 import { strings } from "./strings";
-import type { Dashboard, ListEntry, ScheduledDisplay } from "./types";
+import type {
+  Dashboard,
+  ListEntry,
+  ScheduledDisplay,
+  SentListEntry,
+} from "./types";
 
 /**
  * The dashboards that take turns on a display, in words. These are pure functions. The backend
@@ -88,6 +94,60 @@ export const longerTurns = (
     ...entry,
     minutes: minutes === null ? null : Math.max(minutes, interval),
   }));
+
+/** The entries that are not passed over. */
+const shownOf = <Entry extends Pick<ListEntry, "dashboardId">>(
+  list: Entry[],
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): Entry[] =>
+  list.filter(
+    ({ dashboardId: id }) =>
+      describedDashboard(id, display, dashboards).state === "ready"
+  );
+
+/**
+ * Whether a list cannot go on from a dashboard without a time, but could with a rule. If no other
+ * dashboard can be shown, a rule would change nothing.
+ */
+export const lacksMove = (
+  dashboardId: string,
+  list: Array<Pick<ListEntry, "dashboardId">>,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): boolean => {
+  const shown = shownOf(list, display, dashboards);
+  const ids = new Set(shown.map((entry) => entry.dashboardId));
+  return ids.has(dashboardId) && ids.size > 1 && !hasMoveRule(display);
+};
+
+const DAY = 24 * 60;
+
+/**
+ * How many pictures the turns of a list cost in a day, for a display that may run on a battery.
+ * Nobody knows if an entry stays until a rule moves on, and nothing changes with one dashboard.
+ */
+export const picturesText = (
+  list: SentListEntry[],
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  language: string
+): string => {
+  if (display.power === "external") return "";
+  const shown = shownOf(list, display, dashboards);
+  const changes = shown.filter(
+    ({ dashboardId }, place) =>
+      dashboardId !== shown[(place + 1) % shown.length].dashboardId
+  ).length;
+  const times = shown.flatMap(({ minutes }) => minutes ?? []);
+  if (changes === 0 || times.length < shown.length) return "";
+  const round = times.reduce((sum, minutes) => sum + minutes, 0);
+  const perDay = (DAY * changes) / round;
+  const { lessThanOne, aboutPictures } = strings.displays.list;
+  if (perDay < 1) return lessThanOne;
+  const count = Math.round(perDay);
+  return aboutPictures(count, new Intl.NumberFormat(language).format(count));
+};
 
 /** Until when it is the turn of now. Empty if nobody knows, or once that is over. */
 export const turnEnd = ({ turn }: ScheduledDisplay, clock: Clock): string =>

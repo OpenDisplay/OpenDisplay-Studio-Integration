@@ -1293,11 +1293,14 @@ export interface UsualDashboard {
   state: "ready" | "draft" | "broken" | "other_size" | "deleted";
 }
 
+/** A step in the list of a display. */
+export type Move = "next" | "previous";
+
 /** A dashboard, `null` for the usual one, or a step in the list of the display. */
 export type RuleTarget =
   | { dashboardId: string | null }
   /** Such a rule has no end. */
-  | { move: "next" | "previous" };
+  | { move: Move };
 
 /** When one of its triggers fires, a display shows a dashboard. */
 export interface DisplayRule {

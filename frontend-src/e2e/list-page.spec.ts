@@ -32,6 +32,16 @@ const RUNNING = {
   dashboardId: "weather",
   endsAt: "2026-12-24T18:28:00+00:00",
 };
+const NEXT = {
+  id: "next",
+  name: "Next",
+  enabled: true,
+  triggers: [{ trigger: "sun" }],
+  show: { move: "next" },
+  forMinutes: null,
+  until: null,
+  urgent: false,
+};
 const CHANGED = "This was changed elsewhere meanwhile.";
 const BEGINS = "shows this list instead of its usual dashboard";
 const ENDS_RULES = "all rules that run end";
@@ -95,12 +105,19 @@ test("a list is made with the keyboard and stored with one command", async ({
   await expect(unit(page, "Weather").getByRole("option")).toHaveText([
     "minutes",
     "hours",
+    "Until a rule moves on",
   ]);
   // At the top only the way down is left.
   await button(page, "Move up", "Weather").press("Enter");
   await expect(button(page, "Move down", "Weather")).toBeFocused();
   await expect(dashboard(page, 1)).toHaveValue("weather");
   await amount(page, "Weather").fill("20");
+  const pictures = "about 58 pictures a day";
+  await expect(editor(page)).toContainText(pictures);
+  await changeDisplay(page, "hallway", { power: "external" });
+  await expect(editor(page)).not.toContainText("pictures a day");
+  await changeDisplay(page, "hallway", { power: "unknown" });
+  await expect(editor(page)).toContainText(pictures);
   expect(await callCount(page, SET)).toBe(0);
 
   await onCommand(page, SET, "wait");
@@ -127,12 +144,23 @@ test("each row says what is wrong with it, and nothing is lost unasked", async (
 }) => {
   await openPage(page);
   await expect(editor(page)).toContainText("This one is passed over while");
-  // Only an entry that has no time already offers that.
-  await expect(unit(page, "My day").getByRole("option")).toHaveCount(2);
-  await expect(unit(page, "Weather").getByRole("option")).toHaveCount(3);
+  const row = editor(page).getByRole("listitem").first();
+  const needsRule = "This needs a rule that goes to the next dashboard.";
+  await unit(page, "My day").selectOption("Until a rule moves on");
+  await expect(amount(page, "My day")).toHaveCount(0);
+  await expect(row).toContainText(needsRule);
+  await expect(row).toContainText("you can add one on the page");
+  // Those that are off fill the display all the same.
+  const isOff = { ...NEXT, enabled: false };
+  const twenty = Array.from({ length: 20 }, (_, id) => ({ ...isOff, id }));
+  await changeDisplay(page, "hallway", { rules: twenty });
+  await expect(row).toContainText(`${needsRule} A display can have at most 20`);
+  await expect(row).not.toContainText("you can add one");
+  await changeDisplay(page, "hallway", { rules: [NEXT] });
+  await expect(row).not.toContainText(needsRule);
+  await unit(page, "My day").selectOption("minutes");
 
   await amount(page, "My day").fill("");
-  const row = editor(page).getByRole("listitem").first();
   await expect(row).toContainText("a whole number from 1 to 10,080");
   await amount(page, "My day").fill("10");
   await expect(row).toContainText(

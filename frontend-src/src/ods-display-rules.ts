@@ -4,6 +4,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   canShowUsual,
+  hasAllRules,
   hasOtherTimes,
   isRunning,
   isUsable,
@@ -31,9 +32,6 @@ import type {
 } from "./types";
 import "./ods-confirm-dialog";
 import "./ods-value-field";
-
-/** As in the backend, damaged ones included. */
-const MOST_RULES = 20;
 
 /** The rules of a display, what is wrong with them, and what the running one shows. */
 @customElement("ods-display-rules")
@@ -181,12 +179,8 @@ export class OdsDisplayRules extends LitElement {
     emit(this, "rule-change", { change: { type: "turn", id, name, enabled } });
   }
 
-  private get isFull(): boolean {
-    return this.display.rules.length >= MOST_RULES;
-  }
-
   private add(): void {
-    if (!this.isFull) emit(this, "rule-add");
+    if (!hasAllRules(this.display)) emit(this, "rule-add", {});
   }
 
   private edit(rule: StoredRule): void {
@@ -366,7 +360,7 @@ export class OdsDisplayRules extends LitElement {
         <p class="field-help">${failures.no_normal_dashboard}</p>
       `;
     }
-    const { isFull } = this;
+    const isFull = hasAllRules(this.display);
     return html`
       ${this.renderHelp(this.display.rules.length === 0 ? example : "")}
       <button

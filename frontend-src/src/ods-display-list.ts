@@ -7,18 +7,25 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import { listRows, turnEnd, type ListRow } from "./display-lists";
+import {
+  lacksMove,
+  listRows,
+  picturesText,
+  turnEnd,
+  type ListRow,
+} from "./display-lists";
+import { hasAllRules } from "./display-rules";
 import {
   choicesHelp,
   dashboardChoices,
   durationText,
   scheduleOf,
-  shownInTurn,
   usesList,
 } from "./display-schedules";
 import { emit, type OdsEvent } from "./events";
 import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
+import { renderHelp } from "./page-parts";
 import { strings } from "./strings";
 import {
   baseStyles,
@@ -88,6 +95,13 @@ export class OdsDisplayList extends LitElement {
       .note {
         flex-basis: 100%;
       }
+      .note .text-button {
+        padding: 6px 0;
+        font-size: inherit;
+        text-decoration: underline;
+        text-align: start;
+        cursor: pointer;
+      }
       p {
         margin: 0;
       }
@@ -149,16 +163,43 @@ export class OdsDisplayList extends LitElement {
     emit(this, "schedule-change", { changes: { dashboardId: null } });
   }
 
+  private addNextRule(): void {
+    emit(this, "rule-add", { show: { move: "next" } });
+  }
+
   private noteFor({ isTurn, canBeShown }: ListRow): string {
     const { turn, passedOver } = strings.displays.list;
     if (isTurn) return turn(turnEnd(this.display, clockOf(this.hass)));
     return canBeShown ? "" : passedOver;
   }
 
-  private renderRow(row: ListRow): TemplateResult {
+  /** What is missing where only a rule moves on. */
+  private renderStuck(): TemplateResult {
+    const { display } = this;
+    const { nothingMovesOn, addNextRule } = strings.displays.list;
+    return html`
+      <span class="note">
+        ${nothingMovesOn}
+        <button
+          type="button"
+          class="text-button"
+          ?hidden=${hasAllRules(display)}
+          @click=${this.addNextRule}
+        >
+          ${addNextRule}
+        </button>
+      </span>
+    `;
+  }
+
+  private renderRow(row: ListRow, rows: ListRow[]): TemplateResult {
+    const { display, dashboards } = this;
     const { stays } = strings.displays.list;
     const { language } = this.hass;
     const note = this.noteFor(row);
+    const isStuck =
+      row.minutes === null &&
+      lacksMove(row.dashboardId, rows, display, dashboards);
     return html`
       <li aria-current=${row.isTurn ? "true" : nothing}>
         <span class="name">${row.label}</span>
@@ -172,6 +213,7 @@ export class OdsDisplayList extends LitElement {
               `
             : nothing
         }
+        ${isStuck ? this.renderStuck() : nothing}
       </li>
     `;
   }
@@ -228,17 +270,20 @@ export class OdsDisplayList extends LitElement {
     if (state === "none") {
       return this.renderEdit("mdi:playlist-plus", list.makeNew);
     }
-    const rows = listRows(this.display, this.dashboards);
-    const isAnyShown = shownInTurn(this.display, this.dashboards) > 0;
-    const { automatic } = scheduleOf(this.display);
+    const { display, dashboards, hass } = this;
+    const rows = listRows(display, dashboards);
+    const pictures = picturesText(rows, display, dashboards, hass.language);
+    const isAnyShown = rows.some(({ canBeShown }) => canBeShown);
+    const { automatic } = scheduleOf(display);
     const stopped = automatic ? "" : list.stopped;
     const help = isAnyShown ? stopped : list.noneShown;
     return html`
       <span class="field-label" id="title">${list.count(rows.length)}</span>
       <ol aria-labelledby="title">
-        ${rows.map((row) => this.renderRow(row))}
+        ${rows.map((row) => this.renderRow(row, rows))}
       </ol>
       <p class="field-help" ?hidden=${!help}>${help}</p>
+      ${renderHelp(automatic ? pictures : "")}
       <div class="actions">
         ${this.renderShowOne()}
         ${this.renderEdit("mdi:pencil-outline", list.edit)}

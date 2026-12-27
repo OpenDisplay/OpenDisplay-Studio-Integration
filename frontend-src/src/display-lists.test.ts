@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { listRows, shownText, turnEnd } from "./display-lists";
+import {
+  lacksMove,
+  listRows,
+  picturesText,
+  shownText,
+  turnEnd,
+} from "./display-lists";
 import { hangingRotation } from "./display-margins";
 import { afterSendText } from "./display-pause";
 import { nextMoment } from "./display-rules";
@@ -11,7 +17,13 @@ import {
 } from "./display-schedules";
 import type { Clock } from "./moment-text";
 import { dashboardWith } from "./test-support";
-import type { Dashboard, ListEntry, ScheduledDisplay } from "./types";
+import type {
+  Dashboard,
+  DisplayRule,
+  ListEntry,
+  ScheduledDisplay,
+  StoredRule,
+} from "./types";
 
 const dashboard = (
   id: string,
@@ -159,6 +171,101 @@ describe("the dashboards in turn", () => {
     expect(shown({ pause: { until: null }, lastDashboardId: "day" })).toBe(
       "The day"
     );
+  });
+});
+
+describe("the pictures that the turns cost in a day", () => {
+  const costOf = (
+    entries: Array<[string, number | null]>,
+    values: Partial<ScheduledDisplay> = {}
+  ): string => {
+    const list = entries.map(([dashboardId, minutes]) => ({
+      dashboardId,
+      minutes,
+    }));
+    return picturesText(list, displayWith(values), ALL, "en");
+  };
+  const TWO: Array<[string, number]> = [
+    ["weather", 30],
+    ["day", 10],
+  ];
+
+  it("are the changes in a whole round, as often as that fits in a day", () => {
+    expect(costOf(TWO)).toContain("about 72 pictures a day");
+    // The same one twice is one picture, also from the end of the list to its start.
+    const twice: Array<[string, number]> = [
+      ["weather", 10],
+      ["day", 10],
+      ["weather", 10],
+      ["weather", 10],
+    ];
+    expect(costOf(twice)).toContain("about 72 pictures a day");
+    const daily: [string, number] = ["weather", 1440];
+    expect(costOf([daily, ["day", 1440]])).toContain("about 1 picture a day");
+    expect(costOf([daily, ["day", 1500]])).toContain(
+      "less than one picture a day"
+    );
+  });
+
+  it("do not count what is passed over", () => {
+    const passedOver: Array<[string, number | null]> = [
+      ["half", 60],
+      ["badge", null],
+    ];
+    expect(costOf([TWO[0], ...passedOver, TWO[1]])).toContain("about 72");
+    expect(costOf([TWO[0], ...passedOver])).toBe("");
+    expect(costOf(passedOver)).toBe("");
+  });
+
+  it("are not known if one stays, and cost nothing on a cable", () => {
+    expect(costOf([TWO[0], ["day", null]])).toBe("");
+    expect(costOf(TWO, { power: "external" })).toBe("");
+    expect(costOf(TWO, { power: "unknown" })).toContain("about 72");
+  });
+});
+
+describe("a dashboard that stays until a rule moves on", () => {
+  const rule: DisplayRule = {
+    id: "move",
+    name: "Move",
+    enabled: true,
+    triggers: [{ trigger: "sun" }],
+    show: { move: "next" },
+    forMinutes: null,
+    until: null,
+    urgent: false,
+  };
+  const lacksOneWith = (...rules: StoredRule[]): boolean =>
+    lacksMove("day", LIST, displayWith({ rules }), ALL);
+
+  it("lacks a rule unless one goes to the next or the previous dashboard", () => {
+    expect(lacksOneWith()).toBe(true);
+    expect(lacksOneWith({ ...rule, show: { dashboardId: "day" } })).toBe(true);
+    expect(lacksOneWith(rule)).toBe(false);
+    expect(lacksOneWith({ ...rule, show: { move: "previous" } })).toBe(false);
+  });
+
+  it("lacks one if the rule is off or damaged, or if nothing can start it", () => {
+    expect(lacksOneWith({ ...rule, enabled: false })).toBe(true);
+    const damaged = { id: "x", name: null, problem: "invalid_rule" } as const;
+    expect(lacksOneWith(damaged)).toBe(true);
+    const problem = "invalid_trigger";
+    expect(lacksOneWith({ ...rule, problem })).toBe(true);
+    // Another one can still start it, unless that is turned off.
+    const [sun] = rule.triggers;
+    const two = { ...rule, triggers: [sun, { trigger: "time" }], problem };
+    expect(lacksOneWith({ ...two, problem })).toBe(false);
+    const off = [sun, { trigger: "time", enabled: false }];
+    expect(lacksOneWith({ ...rule, triggers: off, problem })).toBe(true);
+  });
+
+  it("lacks nothing if it is passed over, or if no other one can be shown", () => {
+    const lacks = (dashboardId: string, ids: string[]): boolean => {
+      const list = ids.map((id) => ({ dashboardId: id, minutes: null }));
+      return lacksMove(dashboardId, list, displayWith(), ALL);
+    };
+    expect(lacks("half", ["weather", "day", "half"])).toBe(false);
+    expect(lacks("weather", ["weather", "half", "weather"])).toBe(false);
   });
 });
 

@@ -51,7 +51,7 @@ const timeOf = ({ at, ...more }: Trigger): string | undefined => {
 };
 
 /** Those that are not turned off. Of `enabled` with other values only Home Assistant knows. */
-const working = (triggers: Triggers): Triggers =>
+export const working = (triggers: Triggers): Triggers =>
   triggers
     .filter(({ enabled }) => enabled !== false)
     .map((trigger) => {

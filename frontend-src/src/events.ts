@@ -33,6 +33,7 @@ import type {
   PauseChange,
   DisplayRule,
   RuleChange,
+  RuleTarget,
   QuietHours,
   Rotation,
   Starter,
@@ -124,8 +125,9 @@ export interface OdsEventMap {
   "trigger-add": { trigger: DisplayRule["triggers"][number] };
   /** The `value` of the choice. */
   "choice-pick": { value: unknown };
-  /** Opens the page of a rule, or of one that is new. */
-  "rule-add": undefined;
+  /** Opens the page of a new rule. `show` is what it begins with, if that is known. */
+  "rule-add": { show?: RuleTarget };
+  /** Opens the page of a rule. */
   "rule-edit": { ruleId: string };
   /** The display has now what such a page sent, although no answer said so. */
   "page-stored": undefined;
