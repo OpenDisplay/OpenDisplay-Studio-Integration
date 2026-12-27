@@ -76,7 +76,12 @@ def test_the_pictures_of_a_dashboard_have_one_limit_together() -> None:
 
 @pytest.mark.parametrize(
     "kind",
-    ["data:image/PNG;base64,", "DATA:image/webp;BASE64,", "data:image/bmp;base64,"],
+    [
+        "data:image/PNG;base64,",
+        "DATA:image/webp;BASE64,",
+        "data:image/bmp;base64,",
+        "data:image/svg+xml;base64,",
+    ],
 )
 def test_every_picture_that_studio_reads_counts(kind: str) -> None:
     items = [
@@ -89,7 +94,7 @@ def test_every_picture_that_studio_reads_counts(kind: str) -> None:
 
 
 def test_only_a_picture_that_studio_reads_may_be_longer_than_an_address() -> None:
-    for address in ("https://example.org/", "data:image/svg+xml;base64,"):
+    for address in ("https://example.org/", "data:image/bmp;base64,"):
         item = picture_item("Garden", address.ljust(2049, "A"))
         with pytest.raises(DashboardValidationError, match="must contain 1-2048"):
             validate_dashboard(dashboard_with([item]), DEFAULT_REGISTRY)
@@ -197,10 +202,36 @@ async def test_a_template_that_fails_does_not_show_the_picture_it_gives(
         message: str = answer["error"]
         return message
 
-    drawing = "{{ 'data:image/svg+xml;base64,' ~ 'QUJD' * 1000 }}"
-    assert error(drawing, "url").endswith("(got 'data:image/svg+xml…')")
+    drawing = "{{ 'data:image/bmp;base64,' ~ 'QUJD' * 1000 }}"
+    assert error(drawing, "url").endswith("(got 'data:image/bmp…')")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' }}", "visible")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' | int }}", "xsize")
     # The loader reads these too.
     for start in ("DATA:image/png;base64,", "data:image/png;a=b c;BASE64,+ ."):
         assert "QUJD" not in error("{{ '" + start + "QUJD' }}", "visible")
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{{ gone ~ '" + WEBP + "SECRET' }}",
+        "{{ gone ~ 'data:image/svg+xml;base64,SECRET' }}",
+        """{{ gone ~ 'data:image/svg+xml,<svg xmlns="http://a/"><g id="SECRET"/>' }}""",
+        "{{ gone ~ 'data:image/svg+xml;base64,' ~ ('<!--SECRET' | base64_encode) }}",
+        "{{ gone.more ~ 'data:image/svg+xml,<g id=\"SECRET\"/>' }}",
+    ],
+)
+async def test_a_variable_that_does_not_exist_logs_no_picture(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture, template: str
+) -> None:
+    answer = evaluate_template(
+        hass, template, "url", "dlimg", (800, 480), relative=False
+    )
+
+    assert "'gone' is undefined" in caplog.text
+    assert "SECRET" not in f"{caplog.text}{answer.get('error')}"
+    # Any other template is logged in full by Home Assistant itself.
+    evaluate_template(
+        hass, "{{ gone ~ 'all' }}", "value", "text", (800, 480), relative=False
+    )
+    assert "{{ gone ~ 'all' }}" in caplog.text

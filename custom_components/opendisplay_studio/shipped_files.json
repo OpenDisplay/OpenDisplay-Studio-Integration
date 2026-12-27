@@ -189,6 +189,7 @@
   "svg_cleaning.py",
   "svg_drawings.py",
   "svg_helper.py",
+  "svg_pictures.py",
   "svg_styles.py",
   "switch.py",
   "template_entities.py",

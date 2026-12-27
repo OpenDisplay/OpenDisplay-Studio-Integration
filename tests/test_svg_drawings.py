@@ -240,6 +240,8 @@ def test_a_shutdown_leaves_no_process(
         assert request.cancelled()
         assert processes.are_gone()
     finally:
+        # A thread that ends later would still call the loop.
+        loop.run_until_complete(loop.shutdown_default_executor())
         loop.close()
 
 

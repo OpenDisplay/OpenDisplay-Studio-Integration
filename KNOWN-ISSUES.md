@@ -1287,3 +1287,39 @@ Since: 21.2a
 Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
 and its memory end it.
 Since: 17.10a
+
+## Some SVG drawings are not as sharp as they could be
+
+An Image that shows a whole drawing on a frame of more than 4 million pixels shows it smaller, in the
+middle: the renderer enlarges no picture for this. A drawing that is stretched has slightly soft
+edges, because it is drawn in its own proportions first.
+
+Accepted: larger pictures take too long on a small computer, and 2560 x 1440 is below the limit.
+Since: 17.10c
+
+## The Code view shows an SVG drawing in its own size if a template gives that of its frame
+
+Accepted: the size is not known then. The display itself has the right one.
+Since: 17.10c
+
+## Several costly SVG drawings hold up a picture
+
+Each may take 2 seconds, and they are drawn one after the other. After a failure it is not tried again for
+10 minutes.
+
+Accepted: a dashboard with many such drawings can only come from a file or from YAML.
+Since: 17.10c
+
+## The Code view keeps an SVG that a template holds
+
+Accepted: a template is shown and exported as it was written, and ODL knows no SVG. So the text of the
+Code view does not draw this Image elsewhere. The display itself shows it.
+Since: 17.10c
+
+## An SVG drawing that is much too long does not cover its frame
+
+If covering the frame takes more than 25 million pixels, such as 1000 to 1 in a square, a gray box
+with a warning is shown.
+
+Accepted: the renderer enlarges the whole drawing before it cuts it.
+Since: 17.10c
