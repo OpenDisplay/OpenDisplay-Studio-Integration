@@ -36,6 +36,7 @@ import type {
   Display,
   DisplayDevice,
   HomeAssistant,
+  ScheduledDisplay,
   Starter,
 } from "./types";
 
@@ -153,6 +154,7 @@ const rememberClosed = (): void => {
 export class GuideSession {
   private guide?: Guide;
   private isOpen = false;
+  private display?: ScheduledDisplay;
   private hadDevices = false;
   private lastId = 0;
   /** Counts the questions and the changes that make an answer to an older one void. */
@@ -241,6 +243,11 @@ export class GuideSession {
         void this.draw();
         break;
     }
+  }
+
+  /** What the user sees of the display. Nothing if nobody knows how it is now. */
+  public noteDisplay(display?: ScheduledDisplay): void {
+    this.display = display;
   }
 
   /** No answer came to that, but the backend tells that it is stored. */
@@ -418,7 +425,7 @@ export class GuideSession {
     if (!stored) return;
     const keepError = guide.isKept
       ? ""
-      : await this.keepUpToDate(guide, stored);
+      : await this.keepUpToDate(guide.id, stored);
     if (isSendMissing(guide)) await this.send(guide.id, stored, keepError);
     else if (this.isShown(guide.id)) this.change({ work: undefined });
     else if (keepError) {
@@ -440,18 +447,14 @@ export class GuideSession {
    * Makes it the usual dashboard of its display. Says why that did not work. One that was
    * stored by an earlier try may take turns there by now, and then the list has to stay.
    */
-  private async keepUpToDate(
-    { id, stored: before }: Guide,
-    stored: Dashboard
-  ): Promise<string> {
+  private async keepUpToDate(id: number, stored: Dashboard): Promise<string> {
     const hass = this.owner.hass();
     const { deviceId } = stored.display;
     if (!hass || !deviceId) return "";
     if (this.isShown(id)) this.change({ work: "storing" });
     let keepError = "";
     try {
-      const display = before && (await api.currentDisplay(hass, deviceId));
-      const changes = changesToKeep(display, stored.id);
+      const changes = changesToKeep(this.display, stored.id);
       await api.setDisplaySchedule(hass, deviceId, changes);
     } catch (reason) {
       keepError = scheduleFailure(reason);

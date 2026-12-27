@@ -1,15 +1,11 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import {
-  isKeptWith,
-  replacedDashboard,
-  replacedInTurn,
-} from "./display-schedules";
+import { isKeptWith, replacedText } from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
-import type { HomeAssistant } from "./types";
+import type { HomeAssistant, ScheduledDisplay } from "./types";
 
 /** Says in the guide what its confirmation turns on for the display, and what that replaces. */
 @customElement("ods-guide-updates")
@@ -53,7 +49,13 @@ export class OdsGuideUpdates extends LitElement {
     `;
   }
 
+  /** The display, as long as nothing can have changed there unseen. */
+  private get current(): ScheduledDisplay | undefined {
+    return this.watch.isCurrent ? this.watch.find(this.deviceId) : undefined;
+  }
+
   protected updated(): void {
+    emit(this, "guide-display", { display: this.current });
     if (this.failure && this.isKeptNow) emit(this, "guide-kept");
   }
 
@@ -69,18 +71,12 @@ export class OdsGuideUpdates extends LitElement {
   }
 
   /** One that is deleted needs no words, and before the answer nobody knows. */
-  private get replacedText(): string {
-    const { replaces, replacesInTurn, mayReplace } = strings.displays.guide;
-    const display = this.watch.find(this.deviceId);
-    if (!display) return mayReplace(this.deviceName);
-    const inTurn = replacedInTurn(display, this.dashboardId);
-    if (inTurn > 0) return replacesInTurn(this.deviceName, inTurn);
-    const name = replacedDashboard(display, this.dashboardId);
-    return name ? replaces(this.deviceName, name) : "";
-  }
-
   private renderReplaced(): TemplateResult | typeof nothing {
-    const text = this.replacedText;
+    const { guide } = strings.displays;
+    const { current } = this;
+    const text = current
+      ? replacedText(current, this.dashboardId, guide)
+      : guide.mayReplace(this.deviceName);
     if (!text) return nothing;
     return html`
       <p class="replaces">${text}</p>

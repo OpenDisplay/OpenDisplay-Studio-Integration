@@ -1,11 +1,11 @@
 import {
+  activeEntries,
   chosenLabel,
   describedDashboard,
   isOver,
   nameOf,
   runningText,
   scheduleOf,
-  usesList,
   usualLabel,
 } from "./display-schedules";
 import { momentText, type Clock } from "./moment-text";
@@ -21,33 +21,37 @@ export interface ListRow extends ListEntry {
   /** The name, with what is wrong with it. */
   label: string;
   canBeShown: boolean;
-  /** Whether it is the one that the display shows by itself now. */
-  isNow: boolean;
+  /** Whether it is its turn. Its picture can still be on the way. */
+  isTurn: boolean;
 }
 
-const entriesOf = (display: ScheduledDisplay): ListEntry[] =>
-  scheduleOf(display).list ?? [];
+/**
+ * The entry whose turn it is. None while a rule or a pause decides what is shown, and none while
+ * the display is not kept up to date, because nothing moves on then.
+ */
+const turnId = (display: ScheduledDisplay): string | undefined => {
+  const { turn, running, pause } = display;
+  const goesOn = scheduleOf(display).automatic && !running && !pause;
+  return goesOn ? turn?.entryId : undefined;
+};
 
-/** Each entry with what is told about it. The same dashboard can be there twice. */
+/** Each entry in use with what is told about it. The same dashboard can be there twice. */
 export const listRows = (
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): ListRow[] => {
-  const { turn, running, pause } = display;
-  return entriesOf(display).map((entry) => {
-    const { dashboardId } = entry;
+  const nowId = turnId(display);
+  const { unknown } = strings.displays.list;
+  return activeEntries(display).map((entry) => {
+    const { dashboardId, id } = entry;
     const dashboard = describedDashboard(dashboardId, display, dashboards);
     const canBeShown = dashboard.state === "ready";
     // The page is not told about broken ones either.
     const isUnknown = dashboard.state === "deleted";
-    // A rule shows something else, and in a pause the display keeps what it had.
-    const isTurnSeen = usesList(display) && !running && !pause;
-    return {
-      ...entry,
-      label: isUnknown ? strings.displays.list.unknown : chosenLabel(dashboard),
-      canBeShown,
-      isNow: isTurnSeen && canBeShown && entry.id === turn?.entryId,
-    };
+    const label = isUnknown ? unknown : chosenLabel(dashboard);
+    // An entry that is just being stored has no ID yet.
+    const isTurn = canBeShown && nowId !== undefined && id === nowId;
+    return { ...entry, label, canBeShown, isTurn };
   });
 };
 
@@ -67,9 +71,8 @@ export const shownText = (
   // Once the end is over, an earlier rule may run.
   if (running) return runningText(display, dashboards, clock);
   const usual = usualLabel(display, dashboards);
-  const now = listRows(display, dashboards).find(({ isNow }) => isNow);
+  const now = listRows(display, dashboards).find(({ isTurn }) => isTurn);
   if (!now) return usual;
-  const end = turnEnd(display, clock);
-  const { runningUntil } = strings.displays.rules;
-  return `${end ? runningUntil(now.label, end) : now.label} · ${usual}`;
+  const { turnOf } = strings.displays.list;
+  return `${usual} · ${turnOf(now.label, turnEnd(display, clock))}`;
 };

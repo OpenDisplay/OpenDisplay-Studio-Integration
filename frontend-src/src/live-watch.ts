@@ -17,6 +17,8 @@ export class LiveWatch<News> implements ReactiveController {
   public news?: News;
   /** Home Assistant refused to tell. What is known may be old. */
   public isRefused = false;
+  /** Whether the news are of the connection of now. Older ones are no ground for a change. */
+  public isCurrent = false;
   private readonly host: WatchHost;
   private readonly subscription: LiveSubscription<News>;
   /** An answer that comes late can still draw an element that was taken away. */
@@ -57,12 +59,15 @@ export class LiveWatch<News> implements ReactiveController {
 
   protected onNews(news: News): void {
     this.isRefused = false;
+    this.isCurrent = true;
     this.news = news;
     this.host.requestUpdate();
   }
 
   private onEnd(isRefused: boolean): void {
     clearTimeout(this.retryTimer);
+    if (this.isCurrent) this.host.requestUpdate();
+    this.isCurrent = false;
     if (!isRefused) return;
     this.isRefused = true;
     this.retryTimer = setTimeout(() => this.subscription.askAgain(), RETRY_MS);

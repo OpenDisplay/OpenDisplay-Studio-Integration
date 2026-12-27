@@ -126,7 +126,7 @@ test("it says so in general while nobody knows the usual one", async ({
   await press(page, "Skip");
 
   await expect(updates(page)).toContainText(
-    "If Hallway display has another usual dashboard, this one takes its place."
+    "If Hallway display has another usual dashboard or a list of dashboards, this one takes its place. A list is kept."
   );
 });
 
@@ -184,7 +184,7 @@ test("trying again does not stop a list that the dashboard is in by now", async 
     schedule: { ...schedule, list: [entry("weather"), entry("other")] },
   });
   await expect(updates(page)).toContainText(
-    "Hallway display shows 2 dashboards in turn. This one takes their place. The list is kept."
+    "Hallway display uses a list of 2 dashboards. This one takes its place. The list is kept."
   );
   await onCommand(page, SET, "unconfirmed");
   await send(page);

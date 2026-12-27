@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NO_SCHEDULE } from "./display-schedules";
 import { ScheduleChanges } from "./schedule-changes";
-import type { HomeAssistant, ListEntry, ScheduledDisplay } from "./types";
+import type { HomeAssistant, ScheduledDisplay, SentListEntry } from "./types";
 
 const DISPLAY: ScheduledDisplay = {
   deviceId: "hall",
@@ -144,33 +145,52 @@ describe("the changes of a schedule", () => {
     expect(changes.failureOf("hall")).toBe("");
   });
 
-  it("count a list as stored by its dashboards and times, whatever the IDs", async () => {
-    const list = [
+  it("count as stored if the news came before the answer was lost", async () => {
+    const stored = (minimumMinutes: number): ScheduledDisplay => {
+      const schedule = { ...NO_SCHEDULE, minimumMinutes };
+      return { ...DISPLAY, schedule };
+    };
+    const lose = async (...news: ScheduledDisplay[]): Promise<string> => {
+      const sending = changes.send(hass, DISPLAY, { minimumMinutes: 30 });
+      for (const display of news) changes.noteDisplays([display]);
+      commands.at(-1)?.fail({ code: 3, message: "Connection lost" });
+      await sending;
+      return changes.failureOf("hall");
+    };
+
+    // News of before the change prove nothing, nor do those that somebody else followed.
+    changes.noteDisplays([stored(30)]);
+    expect(await lose()).not.toBe("");
+    expect(await lose(stored(30), stored(45))).not.toBe("");
+    expect(await lose(stored(30))).toBe("");
+  });
+
+  it("count a list as stored by its dashboards, times and the IDs that were sent", async () => {
+    const list: SentListEntry[] = [
       { dashboardId: "weather", minutes: 30 },
-      { dashboardId: "day", minutes: null },
-    ] as ListEntry[];
+      { id: "y", dashboardId: "day", minutes: null },
+    ];
     const sending = changes.send(hass, DISPLAY, { dashboardId: null, list });
     commands[0].fail({ code: 3, message: "Connection lost" });
     await sending;
-    const tell = (first: number) =>
+    const tell = (first: number, second = "y") =>
       changes.noteDisplays([
         {
           ...DISPLAY,
           schedule: {
-            dashboardId: null,
+            ...NO_SCHEDULE,
             list: [
               { id: "x", dashboardId: "weather", minutes: first },
-              { id: "y", dashboardId: "day", minutes: null },
+              { id: second, dashboardId: "day", minutes: null },
             ],
-            automatic: false,
-            minimumMinutes: null,
-            longestMinutes: null,
-            quietHours: null,
           },
         },
       ]);
 
     tell(20);
+    expect(changes.failureOf("hall")).not.toBe("");
+    // The same dashboard twice, and the entries were not moved.
+    tell(30, "z");
     expect(changes.failureOf("hall")).not.toBe("");
     tell(30);
     expect(changes.failureOf("hall")).toBe("");

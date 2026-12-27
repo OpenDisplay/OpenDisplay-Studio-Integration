@@ -10,9 +10,8 @@ import type {
   DisplayChange,
   FreedContainer,
   DisplayList,
-  DisplaySchedule,
+  ScheduleChange,
   DisplaysNews,
-  ScheduledDisplay,
   FontInfo,
   HomeAssistant,
   InstalledCatalog,
@@ -376,22 +375,6 @@ export const subscribeDisplays = (
     { resubscribe: false }
   );
 
-/** A display as it is right now, for a change that depends on it. */
-export const currentDisplay = async (
-  { connection }: HomeAssistant,
-  deviceId: string
-): Promise<ScheduledDisplay | undefined> => {
-  let tell: (news: DisplaysNews) => void = () => undefined;
-  const told = new Promise<DisplaysNews>((resolve) => {
-    tell = resolve;
-  });
-  const unsubscribe = await subscribeDisplays(connection, (news) => tell(news));
-  const { displays } = await told;
-  // The connection may be gone, and the subscription with it.
-  void unsubscribe().catch(() => undefined);
-  return displays.find((display) => display.deviceId === deviceId);
-};
-
 /** Tells of the last sends to one display, as `subscribeDelivery` does. */
 export const subscribeSends = (
   connection: HomeAssistant["connection"],
@@ -434,7 +417,7 @@ export const resendPicture = (
 export const setDisplaySchedule = async (
   hass: HomeAssistant,
   deviceId: string,
-  changes: Partial<DisplaySchedule>
+  changes: ScheduleChange
 ): Promise<void> => {
   await hass.callWS({
     type: "opendisplay_studio/set_display_schedule",

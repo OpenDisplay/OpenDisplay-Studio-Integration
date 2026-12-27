@@ -1,14 +1,24 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import { customElement, property, query } from "lit/decorators.js";
 import { listRows, turnEnd, type ListRow } from "./display-lists";
 import {
   choicesHelp,
   dashboardChoices,
   durationText,
+  scheduleOf,
+  shownInTurn,
   usesList,
 } from "./display-schedules";
 import { emit, type OdsEvent } from "./events";
 import { clockOf } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import { strings } from "./strings";
 import {
   baseStyles,
@@ -76,19 +86,46 @@ export class OdsDisplayList extends LitElement {
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
 
+  @query("ods-choice-button, .change") private control?: HTMLElement;
+  /** The button that was pressed goes away, and the other one takes the focus. */
+  private wasPressed = false;
+  private shouldFocus = false;
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => [this.display]);
+  }
+
+  /** A refusal brings the list back, or takes it away again. */
+  protected willUpdate(changed: PropertyValues<this>): void {
+    const before = changed.get("display");
+    if (!before || usesList(before) === usesList(this.display)) return;
+    const { activeElement } = this.shadowRoot ?? {};
+    this.shouldFocus = this.wasPressed || Boolean(activeElement);
+    this.wasPressed = false;
+  }
+
+  protected updated(): void {
+    if (!this.shouldFocus) return;
+    this.shouldFocus = false;
+    this.control?.focus();
+  }
+
   private showOne(event: OdsEvent<"choice-pick">): void {
     event.stopPropagation();
     const dashboardId = String(event.detail.value);
+    this.wasPressed = true;
     emit(this, "schedule-change", { changes: { dashboardId } });
   }
 
   private useAgain(): void {
+    this.wasPressed = true;
     emit(this, "schedule-change", { changes: { dashboardId: null } });
   }
 
-  private noteFor({ isNow, canBeShown }: ListRow): string {
-    const { now, passedOver } = strings.displays.list;
-    if (isNow) return now(turnEnd(this.display, clockOf(this.hass)));
+  private noteFor({ isTurn, canBeShown }: ListRow): string {
+    const { turn, passedOver } = strings.displays.list;
+    if (isTurn) return turn(turnEnd(this.display, clockOf(this.hass)));
     return canBeShown ? "" : passedOver;
   }
 
@@ -97,7 +134,7 @@ export class OdsDisplayList extends LitElement {
     const { language } = this.hass;
     const note = this.noteFor(row);
     return html`
-      <li aria-current=${row.isNow ? "true" : nothing}>
+      <li aria-current=${row.isTurn ? "true" : nothing}>
         <span class="name">${row.label}</span>
         <span>
           ${row.minutes === null ? stays : durationText(row.minutes, language)}
@@ -136,7 +173,9 @@ export class OdsDisplayList extends LitElement {
   private renderKept(): TemplateResult {
     const { kept, useAgain } = strings.displays.list;
     return html`
-      <p class="field-help">${kept}</p>
+      <p class="field-help">
+        ${kept(scheduleOf(this.display).list?.length ?? 0)}
+      </p>
       <button type="button" class="change" @click=${this.useAgain}>
         <ha-icon icon="mdi:playlist-play"></ha-icon>
         ${useAgain}
@@ -146,21 +185,18 @@ export class OdsDisplayList extends LitElement {
 
   protected render(): TemplateResult {
     if (!usesList(this.display)) return this.renderKept();
-    const { title, noneShown } = strings.displays.list;
+    const { list } = strings.displays;
     const rows = listRows(this.display, this.dashboards);
-    const isAnyShown = rows.some(({ canBeShown }) => canBeShown);
+    const isAnyShown = shownInTurn(this.display, this.dashboards) > 0;
+    const { automatic } = scheduleOf(this.display);
+    const stopped = automatic ? "" : list.stopped;
+    const help = isAnyShown ? stopped : list.noneShown;
     return html`
-      <span class="field-label" id="title">${title}</span>
+      <span class="field-label" id="title">${list.count(rows.length)}</span>
       <ol aria-labelledby="title">
         ${rows.map((row) => this.renderRow(row))}
       </ol>
-      ${
-        isAnyShown
-          ? nothing
-          : html`
-              <p class="field-help">${noneShown}</p>
-            `
-      }
+      <p class="field-help" ?hidden=${!help}>${help}</p>
       ${this.renderShowOne()}
     `;
   }

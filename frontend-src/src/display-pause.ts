@@ -2,8 +2,8 @@ import {
   returningDashboard,
   ruleText,
   scheduleFailure,
+  shownInTurn,
   unitText,
-  usesList,
   type Choice,
   type TimeUnit,
 } from "./display-schedules";
@@ -82,6 +82,9 @@ export const afterSendText = (
   const rule = ruleText(display, dashboards, clock);
   if (rule) return rule;
   const name = returningDashboard(display, sentId);
-  const { returns, goesOn } = strings.displays.offer;
-  return name && (usesList(display) ? goesOn : returns)(display.name, name);
+  if (!name) return undefined;
+  const { list, offer } = strings.displays;
+  return shownInTurn(display, dashboards) > 1
+    ? list.goesOn
+    : offer.returns(display.name, name);
 };

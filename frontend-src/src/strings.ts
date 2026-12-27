@@ -22,9 +22,9 @@ const size = (width: number, height: number): string => `${width} × ${height}`;
 /** The switch of a display. Other texts name it. */
 const keepUpToDate = "Keep up to date";
 
-/** A damaged list can have a single one left. */
-const inTurn = (count: number): string =>
-  `${count} ${count === 1 ? "dashboard" : "dashboards"} in turn`;
+/** One that is damaged can have a single entry left. */
+const dashboardCount = (count: number): string =>
+  `${count} ${count === 1 ? "dashboard" : "dashboards"}`;
 
 export const strings = {
   common: {
@@ -359,18 +359,23 @@ export const strings = {
       `Longest interval: ${longest}.`,
     /** Several dashboards that take turns. */
     list: {
-      title: "Dashboards in turn",
-      count: inTurn,
+      count: (count: number): string => `List of ${dashboardCount(count)}`,
       stays: "Until a rule moves on",
       /** `time` is empty if nobody knows it. */
-      now: (time: string): string => (time ? `Now, until ${time}` : "Now"),
+      turn: (time: string): string =>
+        time ? `Its turn now, until ${time}` : "Its turn now",
+      turnOf: (dashboard: string, time: string): string =>
+        `Turn: ${dashboard}${time ? ` until ${time}` : ""}`,
+      goesOn: "The list goes on with the next update.",
+      stopped: `The list does not go on by itself while “${keepUpToDate}” is off.`,
       passedOver: "This one is passed over.",
       /** The page knows no more about it. */
       unknown: "A deleted or broken dashboard",
       noneShown: "None of these can be shown.",
       showOne: "Show only one",
       showOneHelp: "The list is kept, and you can use it again.",
-      kept: "This display also has a list of dashboards that take turns. It is kept.",
+      kept: (count: number): string =>
+        `This display also has a list of ${dashboardCount(count)}. It is kept.`,
       useAgain: "Use the list again",
     },
     more: "More",
@@ -667,7 +672,6 @@ export const strings = {
         `${display} gets exactly this picture, with the data of ${time}.`,
       returns: (name: string): string =>
         `“${name}” returns with the next update.`,
-      goesOn: "The dashboards in turn go on with the next update.",
       unreachable:
         "Home Assistant has to reach the display before you can send to it.",
       gone: "The picture is no longer there.",
@@ -792,16 +796,14 @@ export const strings = {
         `The usual dashboard of ${display} is “${name}”. The button puts this one in its place.`,
       keep: (display: string): string =>
         `Keep ${display} up to date with this dashboard`,
-      replacesInTurn: (display: string, count: number): string =>
-        `${display} shows ${inTurn(count)}. ` +
-        "The button puts this one in their place. The list is kept.",
+      replacesList: (display: string, count: number): string =>
+        `${display} uses a list of ${dashboardCount(count)}. ` +
+        "The button puts this one in its place. The list is kept.",
       keepInTurn: (display: string): string => `Keep ${display} up to date`,
       keepSeveral: "Keep these displays up to date with this dashboard",
       ask: "Studio can send this dashboard again whenever something in it changes.",
       returns: (display: string, name: string): string =>
         `${display} is kept up to date with “${name}”, which returns at the next update.`,
-      goesOn: (display: string): string =>
-        `${display} shows several dashboards in turn. That goes on at the next update.`,
       kept: (display: string): string =>
         `Studio now keeps ${display} up to date with this dashboard. ` +
         "You can change that in the settings, under Displays.",
@@ -813,10 +815,12 @@ export const strings = {
         "it sends the dashboard again when something in it changes.",
       replaces: (display: string, name: string): string =>
         `The usual dashboard of ${display} is “${name}”. This one takes its place.`,
-      replacesInTurn: (display: string, count: number): string =>
-        `${display} shows ${inTurn(count)}. This one takes their place. The list is kept.`,
+      replacesList: (display: string, count: number): string =>
+        `${display} uses a list of ${dashboardCount(count)}. ` +
+        "This one takes its place. The list is kept.",
       mayReplace: (display: string): string =>
-        `If ${display} has another usual dashboard, this one takes its place.`,
+        `If ${display} has another usual dashboard or a list of dashboards, ` +
+        "this one takes its place. A list is kept.",
       kept: (display: string): string =>
         `Studio keeps ${display} up to date with this dashboard. ` +
         "You can change that in the settings, under Displays.",

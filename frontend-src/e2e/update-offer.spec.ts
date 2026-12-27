@@ -164,7 +164,7 @@ test("before a list is replaced, the offer says so and that it is kept", async (
   await changeDisplay(page, "hallway", inTurn(["weather", "laundry"], true));
   await send(page);
   await expect(offer(page)).toContainText(
-    "Hallway display shows 2 dashboards in turn. The button puts this one in their place. The list is kept."
+    "Hallway display uses a list of 2 dashboards. The button puts this one in its place. The list is kept."
   );
   await expect(offer(page)).not.toContainText("“Weather”");
   expect(await callCount(page, SET)).toBe(0);

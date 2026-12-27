@@ -7,7 +7,7 @@ import {
   isHardOnBattery,
   longestChoices,
   nextUpdateText,
-  replacedDashboard,
+  replacedText,
   returningDashboard,
   scheduleFailure,
   shortestChoices,
@@ -504,19 +504,25 @@ describe("the dashboard that comes back", () => {
 });
 
 describe("the dashboard that another one takes the place of", () => {
+  const replaced = (display: ScheduledDisplay, newId: string): string =>
+    replacedText(display, newId, {
+      replaces: (_display, name) => name,
+      replacesList: () => "a list",
+    });
+
   it("is named, also when its switch is off or it is a draft", () => {
     const isOff = displayWith({ automatic: false });
 
-    expect(replacedDashboard(isOff, "day")).toBe("The weather");
+    expect(replaced(isOff, "day")).toBe("The weather");
     const isDraft = displayWith({}, { dashboard: usual("draft") });
-    expect(replacedDashboard(isDraft, "day")).toBe("The weather");
+    expect(replaced(isDraft, "day")).toBe("The weather");
   });
 
   it("is none if it is the same, was deleted, or there is none", () => {
-    expect(replacedDashboard(displayWith(), "weather")).toBeUndefined();
+    expect(replaced(displayWith(), "weather")).toBe("");
     const isGone = displayWith({}, { dashboard: usual("deleted", null) });
-    expect(replacedDashboard(isGone, "day")).toBeUndefined();
-    expect(replacedDashboard(displayWith(null), "day")).toBeUndefined();
+    expect(replaced(isGone, "day")).toBe("");
+    expect(replaced(displayWith(null), "day")).toBe("");
   });
 });
 

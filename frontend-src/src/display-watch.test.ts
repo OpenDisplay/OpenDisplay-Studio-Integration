@@ -88,10 +88,14 @@ describe("the displays", () => {
     subscriptions[0].tell(LATER);
 
     expect(watch.news).toBe(NEWS);
+    // Nothing is decided by them until the new connection tells.
+    expect(watch.isCurrent).toBe(false);
     listeners.get("ready")?.();
     await settle();
+    expect(watch.isCurrent).toBe(false);
     subscriptions[1].tell(LATER);
     expect(watch.news).toBe(LATER);
+    expect(watch.isCurrent).toBe(true);
   });
 
   it("are asked for again after a refusal, as while Home Assistant starts", async () => {

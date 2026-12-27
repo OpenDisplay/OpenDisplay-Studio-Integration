@@ -7,8 +7,7 @@ import {
   changesToKeep,
   isKeptWith,
   nextUpdateText,
-  replacedDashboard,
-  replacedInTurn,
+  replacedText,
 } from "./display-schedules";
 import type { Clock } from "./moment-text";
 import { dashboardWith } from "./test-support";
@@ -84,11 +83,19 @@ const CLOCK: Clock = {
   timeZone: "UTC",
   now: new Date("2026-12-25T10:00:00Z"),
 };
+/** Only one of them can be shown, however many there are. */
+const ONE_LEFT = ["weather", "half", "gone", "weather"].map(
+  (dashboardId, place) => ({ id: `${place}`, dashboardId, minutes: 30 })
+);
+const TEXTS = {
+  replaces: (_display: string, name: string) => name,
+  replacesList: (_display: string, count: number) => `list of ${count}`,
+};
 const RULE = { kind: "rule", ruleId: "r", dashboardId: "day" } as const;
 
 const now = (values: Partial<ScheduledDisplay> = {}): string[] =>
   listRows(displayWith(values), ALL)
-    .filter(({ isNow }) => isNow)
+    .filter(({ isTurn }) => isTurn)
     .map(({ id }) => id);
 
 describe("the dashboards in turn", () => {
@@ -97,9 +104,15 @@ describe("the dashboards in turn", () => {
     expect(now({ turn: { entryId: "c" } })).toEqual(["c"]);
     // Old news, while a change is saved.
     expect(now({ turn: { entryId: "gone" } })).toEqual([]);
+    // A list that is just being stored, whose entries have no IDs yet.
+    const list = LIST.map((entry) => ({ ...entry, id: undefined as never }));
+    const isNew = displayWith({ turn: undefined }, { list });
+    expect(listRows(isNew, ALL).some(({ isTurn }) => isTurn)).toBe(false);
   });
 
-  it("mark none while a rule or a pause decides what is on the display", () => {
+  it("mark none while a rule, a pause or nobody decides what is shown", () => {
+    const isOff = displayWith({}, { automatic: false });
+    expect(listRows(isOff, ALL).some(({ isTurn }) => isTurn)).toBe(false);
     expect(now({ running: RULE })).toEqual([]);
     expect(now({ pause: { until: null } })).toEqual([]);
   });
@@ -132,11 +145,16 @@ describe("the dashboards in turn", () => {
     expect(nextMoment(displayWith(), CLOCK.now)).toBe(40 * 60_000);
   });
 
-  it("are counted in the overview, with the one of now", () => {
+  it("are counted in the overview, with the one whose turn it is", () => {
     const shown = (values: Partial<ScheduledDisplay>) =>
       shownText(displayWith(values), ALL, CLOCK);
-    expect(shown({})).toBe("The weather until 10:40 · 3 dashboards in turn");
-    expect(shown({ turn: { entryId: "gone" } })).toBe("3 dashboards in turn");
+    expect(shown({})).toBe(
+      "List of 3 dashboards · Turn: The weather until 10:40"
+    );
+    expect(shown({ turn: { entryId: "gone" } })).toBe("List of 3 dashboards");
+    // The display can have any picture, and Studio does not change it.
+    const isOff = displayWith({ lastDashboardId: "day" }, { automatic: false });
+    expect(shownText(isOff, ALL, CLOCK)).toBe("List of 3 dashboards");
     expect(shown({ running: RULE })).toBe("The day");
     expect(shown({ pause: { until: null }, lastDashboardId: "day" })).toBe(
       "The day"
@@ -160,13 +178,19 @@ describe("the next update of a list", () => {
     expect(nextUpdateText(displayWith(), ALL, CLOCK)).toBe(
       "When something in the dashboard changes, or when it is the turn of another one. Longest interval: 1 hour."
     );
+    // No other one can follow.
+    expect(
+      nextUpdateText(displayWith({}, { list: ONE_LEFT }), ALL, CLOCK)
+    ).toBe(
+      "When something in the dashboard changes. Longest interval: 1 hour."
+    );
   });
 });
 
 describe("a dashboard that was sent or made while a list is in use", () => {
   it("never stops the list if it is one of it", () => {
     expect(changesToKeep(displayWith(), "day")).toEqual({ automatic: true });
-    expect(replacedInTurn(displayWith(), "day")).toBe(0);
+    expect(replacedText(displayWith(), "day", TEXTS)).toBe("");
     expect(isKeptWith(displayWith(), "day")).toBe(true);
     expect(isKeptWith(displayWith({}, { automatic: false }), "day")).toBe(
       false
@@ -176,8 +200,7 @@ describe("a dashboard that was sent or made while a list is in use", () => {
   it("takes the place of the whole list if it is another one, not of a usual one", () => {
     const changes = { dashboardId: "new", automatic: true };
     expect(changesToKeep(displayWith(), "new")).toEqual(changes);
-    expect(replacedInTurn(displayWith(), "new")).toBe(3);
-    expect(replacedDashboard(displayWith(), "new")).toBeUndefined();
+    expect(replacedText(displayWith(), "new", TEXTS)).toBe("list of 3");
     expect(isKeptWith(displayWith(), "new")).toBe(false);
   });
 
@@ -188,15 +211,17 @@ describe("a dashboard that was sent or made while a list is in use", () => {
     );
     expect(changesToKeep(display, "day").dashboardId).toBe("day");
     expect(isKeptWith(display, "day")).toBe(false);
-    expect(replacedInTurn(display, "day")).toBe(0);
+    expect(replacedText(display, "day", TEXTS)).toBe("The weather");
     expect(shownText(display, ALL, CLOCK)).toBe("The weather");
   });
 
   it("is followed by the list, without a promise which dashboard that will be", () => {
     const after = (sentId: string) =>
       afterSendText(displayWith(), sentId, true, ALL, CLOCK);
-    expect(after("day")).toBe(
-      "Hall shows several dashboards in turn. That goes on at the next update."
+    expect(after("day")).toBe("The list goes on with the next update.");
+    const isOne = displayWith({}, { list: ONE_LEFT });
+    expect(afterSendText(isOne, "day", true, ALL, CLOCK)).toContain(
+      "“The weather”, which returns"
     );
     expect(after("weather")).toBeUndefined();
   });

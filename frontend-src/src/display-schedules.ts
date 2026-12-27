@@ -6,6 +6,8 @@ import type {
   Dashboard,
   DisplaySchedule,
   MinuteRange,
+  ListEntry,
+  ScheduleChange,
   ScheduledDisplay,
   ScheduleErrorCode,
   UsualDashboard,
@@ -18,7 +20,7 @@ import type {
  */
 
 /** How a display is as long as the user decided nothing for it. */
-const NO_SCHEDULE: DisplaySchedule = {
+export const NO_SCHEDULE: DisplaySchedule = {
   dashboardId: null,
   automatic: false,
   minimumMinutes: null,
@@ -40,21 +42,24 @@ const LONGEST_CHOICES = [5, 10, 15, 20, 30, 45].concat(
 export const scheduleOf = ({ schedule }: ScheduledDisplay): DisplaySchedule =>
   schedule ?? NO_SCHEDULE;
 
-/** Whether the dashboards of its list take turns. A list beside a usual dashboard is only kept. */
-export const usesList = (display: ScheduledDisplay): boolean => {
-  const { dashboardId, list } = scheduleOf(display);
-  return dashboardId === null && Boolean(list?.length);
+/** The entries that take turns. A list beside a usual dashboard is only kept. */
+export const activeEntries = (display: ScheduledDisplay): ListEntry[] => {
+  const { dashboardId, list = [] } = scheduleOf(display);
+  return dashboardId === null ? list : [];
 };
+
+export const usesList = (display: ScheduledDisplay): boolean =>
+  activeEntries(display).length > 0;
 
 /** Whether a display shows something by itself, one dashboard or several in turn. */
 export const hasUsual = (display: ScheduledDisplay): boolean =>
   scheduleOf(display).dashboardId !== null || usesList(display);
 
-const isInList = (display: ScheduledDisplay, dashboardId: string): boolean =>
-  usesList(display) &&
-  Boolean(
-    scheduleOf(display).list?.some((entry) => entry.dashboardId === dashboardId)
-  );
+export const isInList = (
+  display: ScheduledDisplay,
+  dashboardId: string
+): boolean =>
+  activeEntries(display).some((entry) => entry.dashboardId === dashboardId);
 
 /** The intervals that apply, whether the user chose them or not. */
 export const intervalsOf = (
@@ -79,8 +84,8 @@ export const isHardOnBattery = (display: ScheduledDisplay): boolean =>
  */
 export const changesToStore = (
   display: ScheduledDisplay,
-  change: Partial<DisplaySchedule>
-): Partial<DisplaySchedule> => {
+  change: ScheduleChange
+): ScheduleChange => {
   const before = scheduleOf(display);
   const changes = { ...change };
   if (change.dashboardId && !hasUsual(display)) {
@@ -208,21 +213,24 @@ const fits = (
   return hasSizeOf(display, { width, height });
 };
 
-/** The usual dashboard that another one would take the place of. */
-export const replacedDashboard = (
-  display: ScheduledDisplay,
-  newId: string
-): string | undefined =>
-  usesList(display) ? undefined : otherDashboard(display, newId);
+/** How to say what another dashboard takes the place of. A list is kept then. */
+interface ReplacedTexts {
+  replaces: (display: string, name: string) => string;
+  replacesList: (display: string, count: number) => string;
+}
 
-/** How many dashboards in turn another one would take the place of. */
-export const replacedInTurn = (
+/** What another dashboard would take the place of. Empty if of nothing. */
+export const replacedText = (
   display: ScheduledDisplay,
-  newId: string
-): number =>
-  usesList(display) && !isInList(display, newId)
-    ? (scheduleOf(display).list?.length ?? 0)
-    : 0;
+  newId: string,
+  { replaces, replacesList }: ReplacedTexts
+): string => {
+  const entries = activeEntries(display);
+  if (isInList(display, newId)) return "";
+  if (entries.length > 0) return replacesList(display.name, entries.length);
+  const name = otherDashboard(display, newId);
+  return name ? replaces(display.name, name) : "";
+};
 
 export const canShow = (
   display: ScheduledDisplay,
@@ -242,6 +250,17 @@ export const describedDashboard = (
   if (status !== "ready") return { id, name, state: "draft" };
   const isOtherSize = display.width !== null && !fits(known, display);
   return { id, name, state: isOtherSize ? "other_size" : "ready" };
+};
+
+/** How many different dashboards can take turns. With fewer than two, no other one follows. */
+export const shownInTurn = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): number => {
+  const ids = activeEntries(display).map(({ dashboardId }) => dashboardId);
+  const isShown = (id: string): boolean =>
+    describedDashboard(id, display, dashboards).state === "ready";
+  return new Set(ids.filter(isShown)).size;
 };
 
 const usualOf = (
@@ -268,14 +287,13 @@ export const chosenLabel = ({ name, state }: UsualDashboard): string => {
   return labels[state];
 };
 
-/** The usual dashboard in a few words, how many take turns, or that there is none. */
+/** The usual dashboard in a few words, how long its list is, or that there is none. */
 export const usualLabel = (
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): string => {
-  if (usesList(display)) {
-    return strings.displays.list.count(scheduleOf(display).list?.length ?? 0);
-  }
+  const { length } = activeEntries(display);
+  if (length > 0) return strings.displays.list.count(length);
   const usual = usualOf(display, dashboards);
   return usual ? chosenLabel(usual) : strings.displays.noUsual;
 };
@@ -385,7 +403,8 @@ const updateText = (
   const { pending } = display;
   const { dashboardId, automatic } = scheduleOf(display);
   const { whenNeeded, whenNeededInTurn } = strings.displays;
-  const textFor = usesList(display) ? whenNeededInTurn : whenNeeded;
+  const canTurn = shownInTurn(display, dashboards) > 1;
+  const textFor = canTurn ? whenNeededInTurn : whenNeeded;
   const { shortest, longest } = intervalsOf(display);
   if (!pending) {
     return automatic
@@ -452,7 +471,7 @@ export const isKeptWith = (
 export const changesToKeep = (
   display: ScheduledDisplay | undefined,
   dashboardId: string
-): Partial<DisplaySchedule> =>
+): ScheduleChange =>
   display && isInList(display, dashboardId)
     ? { automatic: true }
     : { dashboardId, automatic: true };
