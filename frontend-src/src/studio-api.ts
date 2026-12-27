@@ -11,7 +11,7 @@ import type {
   Dashboard,
   DashboardImport,
   DashboardPicture,
-  DashboardVersion,
+  DashboardVersions,
   DeliveryNews,
   DisplayChange,
   FreedContainer,
@@ -273,16 +273,14 @@ export const getDashboard = (
   });
 
 /** The earlier versions that are kept of a dashboard, newest first. */
-export const listVersions = async (
+export const listVersions = (
   hass: HomeAssistant,
   dashboardId: string
-): Promise<DashboardVersion[]> => {
-  const result = await hass.callWS<{ versions: DashboardVersion[] }>({
+): Promise<DashboardVersions> =>
+  hass.callWS<DashboardVersions>({
     type: "opendisplay_studio/list_versions",
     dashboard_id: dashboardId,
   });
-  return result.versions;
-};
 
 /** The address of a picture of an earlier version, drawn with the data of now. */
 export const previewVersion = async (
@@ -349,12 +347,13 @@ export const composePreview = (
 export const previewSending = (
   hass: HomeAssistant,
   dashboard: ProposalReview["dashboard"],
-  withoutWeb = false
+  { withoutWeb = false, checksContrast = false } = {}
 ): Promise<SendingPreview> =>
   hass.callWS<SendingPreview>({
     type: "opendisplay_studio/preview_sending",
     dashboard: structuredClone(dashboard),
     ...(withoutWeb ? { without_web: true } : {}),
+    ...(checksContrast ? { checks_contrast: true } : {}),
   });
 
 /** The OpenDisplay devices a dashboard can be made for, and those out of reach. */

@@ -51,6 +51,7 @@ DASHBOARD_KEYS: Final = frozenset(
     {
         *("id", "schemaVersion", "name", "mode", "layout", "status", "language"),
         *("timeFormat", "display", "items", "createdAt", "updatedAt"),
+        "assistantChanges",
     }
 )
 DISPLAY_KEYS: Final = frozenset(
@@ -154,6 +155,7 @@ class DashboardOutliner:
         region_ids = _region_ids(layout)
         result: Outline = {
             **_numbers(dashboard, ("schemaVersion",)),
+            **_switches(dashboard, ("assistantChanges",)),
             **_present(dashboard, ("mode",), lambda value: choice(value, MODES)),
             **_present(dashboard, ("status",), lambda value: choice(value, STATUSES)),
             **_present(

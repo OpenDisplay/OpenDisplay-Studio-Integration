@@ -595,3 +595,42 @@ test("a display whose frame hides its edges is tried with them", async ({
   expect(await canvasPicture(page)).toBe(before);
   await expect(page.locator("ods-frame-cover")).toHaveCount(0);
 });
+
+test("what is hard to see on the tried display can be selected", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  const dialog = await openTrial(page);
+  const hint = dialog.getByText("Kitchen can hardly be seen on this display");
+  await expect(hint).toHaveCount(0);
+  const display = (await lastCall(page, PREVIEW))?.dashboard;
+  await page.evaluate(() =>
+    window.__ODS_E2E__.setWarnings([
+      {
+        code: "text_invisible",
+        itemId: "temperature",
+        itemName: "Kitchen",
+        isInklet: true,
+      },
+    ])
+  );
+
+  await chooseDevice(page, "kitchen");
+  await expect(hint).toBeVisible();
+  const drawn = await callCount(page, DRAW);
+  await onCommand(page, DRAW, "late");
+  await chooseProfile(page, "solum-2-6");
+  await expect(hint).toHaveCount(0);
+  await expect.poll(() => callCount(page, DRAW)).toBe(drawn + 1);
+  await finishCommands(page);
+  await expect(hint).toBeVisible();
+  await dialog.getByRole("button", { name: "Select Kitchen" }).click();
+
+  await expect(trial(page)).toHaveCount(0);
+  await expect(page.locator("ods-inspector .properties")).toBeFocused();
+  await expect(page.getByRole("treeitem", { name: /Kitchen/ })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  expect((await lastCall(page, PREVIEW))?.dashboard).toEqual(display);
+});

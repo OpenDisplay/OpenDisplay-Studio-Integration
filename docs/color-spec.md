@@ -136,6 +136,36 @@ first replaces such a color by what it is used for:
 - A switch shows the picture before color handling, for comparison. It changes only the view.
 - The margin around the display shows elements that hang out, without dithering.
 
+### Low contrast
+
+The editor and "Try another display" warn about a text or icon that is hard to see. The check
+(`low_contrast.py`) looks at the finished picture and changes nothing in it.
+
+| Color | How light it is on paper, from 0 to 1 |
+|---|---|
+| White | 1 |
+| Yellow | 0.83 |
+| Green | 0.15 |
+| Blue | 0.14 |
+| Red | 0.11 |
+| Black | 0.045 |
+
+- These are typical values of e-paper, not those of the exact display. Any other color, such as
+  orange or a gray, gets its value from the formula in `palette.py`.
+- The contrast is (lighter + 0.05) / (darker + 0.05), between the pixels of the text and the 2
+  pixels around them. Both are averages in squares of 8 pixels, so dots count as the shade they look
+  like.
+- **Hard to read:** the contrast is below 1.5 for more than a third of its pixels, such as yellow on
+  white (1.2). Red on black (1.7) is dark but readable, so it gives no warning as long as the
+  display has red.
+- **Can hardly be seen:** the contrast is below 1.02 for more than 90% of them.
+- What is covered or outside the display does not count. `KNOWN-ISSUES.md` lists what is not
+  checked.
+- If the picture stays in full color, the check looks at that. It cannot find colors that only
+  become the same on the display.
+- Sending, the Media Source, the pictures of the list, the guide and proposals of assistants do not
+  check, because it takes time.
+
 ### When a picture stays in full color
 
 Studio does the colors only if OpenDisplay then sends exactly these pixels. Otherwise the editor,

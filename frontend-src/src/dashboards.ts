@@ -390,9 +390,12 @@ export const draftCopy = (dashboard: Dashboard, name: string): Dashboard => ({
   id: "",
   name,
   status: "draft",
+  assistantChanges: undefined,
   createdAt: "",
   updatedAt: "",
 });
+
+const NO_CONTENT = { updatedAt: "", assistantChanges: undefined };
 
 /**
  * Whether a save changed nothing that the user made, so that no earlier version was kept.
@@ -402,8 +405,8 @@ export const hasSameContent = (
   before: Dashboard | BrokenDashboard,
   after: Dashboard
 ): boolean =>
-  JSON.stringify({ ...before, updatedAt: "" }) ===
-  JSON.stringify({ ...after, updatedAt: "" });
+  JSON.stringify({ ...before, ...NO_CONTENT }) ===
+  JSON.stringify({ ...after, ...NO_CONTENT });
 
 /** Whether a picture shows a dashboard as it is now; its name and status are not in it. */
 export const isPictureOf = (

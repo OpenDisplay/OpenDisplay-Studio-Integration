@@ -312,6 +312,10 @@
   display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
   OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
   "Sending". Without them the defaults apply.
+- See when a text or icon is hard to read on your display. Studio says so in the editor and in "Try
+  another display" if its color is too close to what is behind it, such as yellow on white, or
+  almost the same, such as red on black on a black and white display. Press "Select" beside the
+  warning to go to the element or Inklet. Studio does not change your colors.
 - Give an element, a container, a rule or the background any color. Turn off "Use only native colors"
   and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
   The color stays stored if you turn the switch on again. The color picker now also shows a color
@@ -497,6 +501,12 @@
 - Start a rule of a display with a tap or a swipe. Choose "A touch area" or "A swipe" when you make
   a rule, or "Make a rule for it" at a touch area in the editor. A swipe can turn the pages of a
   list of dashboards.
+- Let an AI assistant of Home Assistant propose a new dashboard or changes to one you have. Turn it
+  on under "Configure" of the integration; it is off at first. You review each proposal in Studio,
+  with a preview and a summary of the changes, and apply or discard it. Apply saves nothing, and a
+  new dashboard becomes a Draft. Before you save changes to a Ready dashboard, Studio names the
+  displays that show it. Earlier versions say which were saved with changes of an assistant. Studio
+  has no AI of its own.
 - See what a display can do with test pictures. Under "Displays", choose the display, open "More" and
   then "Test pictures": all its colors, the shades from black to white, text at several sizes, and
   numbered marks at the edges. The marks tell about how many pixels the frame hides. Studio sends a picture

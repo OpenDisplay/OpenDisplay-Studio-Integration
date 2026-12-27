@@ -27,6 +27,10 @@ export class OdsConfirmDialog extends LitElement {
       .dialog > header {
         padding-bottom: 12px;
       }
+      .dialog > header > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
       /* Only the text scrolls, so the title and the buttons are always there. */
       .content {
         min-height: 0;

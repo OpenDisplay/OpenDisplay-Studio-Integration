@@ -22,6 +22,7 @@ from tests.test_widgets import HELLO_MANIFEST, package, widget_item
 from .test_native_pictures import photo_url
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
     from pathlib import Path
 
     from homeassistant.core import HomeAssistant
@@ -312,3 +313,26 @@ async def test_a_failure_of_the_check_keeps_the_picture(
     assert warned(rendered) == {}
     assert caplog.text.count("Could not check for low contrast") == 1
     assert "secret" not in caplog.text
+
+
+async def test_only_the_editor_and_the_trial_of_a_display_ask_for_it(
+    call: Callable[..., Awaitable[Any]],
+) -> None:
+    def tried(palette: str) -> dict[str, Any]:
+        return {
+            **design(palette=palette),
+            "items": [{**words(color="yellow"), "name": "Sun"}],
+        }
+
+    told = {"code": HARD, "itemId": "words", "itemName": "Sun"}
+
+    editor = await call("compose_preview", dashboard=tried("bwry"))
+    trial = [
+        await call("preview_sending", dashboard=tried(palette), checks_contrast=True)
+        for palette in ("bwry", "bw")
+    ]
+    guide = await call("preview_sending", dashboard=tried("bwry"))
+
+    assert editor["result"]["warnings"] == [told]
+    assert [one["result"]["contrastWarnings"] for one in trial] == [[told], []]
+    assert guide["result"]["contrastWarnings"] == []

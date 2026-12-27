@@ -1,18 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  callCount,
   exportAs,
+  finishCommands,
   importFile,
+  lastCall,
   libraryItem,
+  onCommand,
   openDashboard,
   openDashboardMenu,
   openGallery,
   openKitchen,
+  openWithWidgets,
   showEntities,
+  showStep,
   skipEntities,
 } from "./helpers";
+import type { Dashboard } from "../src/types";
 
 /** What the backend says about a render is shown in the editor, never in the picture. */
 
+const PREVIEW = "opendisplay_studio/compose_preview";
 const PHONE = { width: 390, height: 812 };
 const DESKTOP = { width: 1440, height: 900 };
 const TOO_HIGH = "Kitchen: the content needs 40 px more height";
@@ -101,14 +109,7 @@ test("says it on a phone, which has no properties panel", async ({ page }) => {
   await expect(hint(page)).toBeHidden();
 });
 
-const previewCount = (page: Page) =>
-  page.evaluate(
-    () =>
-      window.__ODS_E2E__
-        .calls()
-        .filter((call) => call.type === "opendisplay_studio/compose_preview")
-        .length
-  );
+const previewCount = (page: Page) => callCount(page, PREVIEW);
 
 /** Move the element and wait for its new picture. */
 const moveKitchen = async (page: Page) => {
@@ -237,6 +238,118 @@ test("says it in the code view too", async ({ page }) => {
   await expect(
     page.locator("ods-code-view ha-alert", { hasText: TOO_HIGH })
   ).toBeVisible();
+});
+
+const contrastHint = (page: Page) =>
+  page.locator("ha-alert:visible", { hasText: "Kitchen is hard to read" });
+
+const warnAboutContrast = (page: Page, itemId = "temperature") =>
+  page.evaluate(
+    (id) =>
+      window.__ODS_E2E__.setWarnings([
+        {
+          code: "low_contrast",
+          itemId: id,
+          itemName: "Kitchen",
+          isInklet: true,
+        },
+      ]),
+    itemId
+  );
+
+const selectButton = (page: Page) =>
+  page.getByRole("button", { name: "Select Kitchen" });
+
+/** The panel with the properties, which is no landmark of its own. */
+const properties = (page: Page) => page.locator("ods-inspector .properties");
+
+const kitchenRow = (page: Page) =>
+  page.getByRole("treeitem", { name: /Kitchen/ });
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`selects what is hard to read at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openGallery(page);
+    await warnAboutContrast(page);
+    await openDashboard(page, "Kitchen display");
+    await expect(contrastHint(page)).toBeVisible();
+
+    await selectButton(page).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(selectButton(page)).toHaveCount(0);
+    await expect(contrastHint(page)).toBeVisible();
+    if (size === DESKTOP) {
+      await expect(kitchenRow(page)).toHaveAttribute("aria-selected", "true");
+      await expect(properties(page)).toBeFocused();
+    } else {
+      await expect(page.locator("ods-selection-bar")).toBeVisible();
+      await expect(page.locator("ods-app .shell")).toBeFocused();
+    }
+  });
+}
+
+test("still tells of the others with several elements selected", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await warnAboutContrast(page);
+  await openDashboard(page, "Kitchen display");
+  await libraryItem(page, "Rectangle").click();
+  await libraryItem(page, "Circle").click();
+  await page
+    .getByRole("treeitem", { name: /rectangle/ })
+    .click({ modifiers: ["Shift"] });
+  await expect(
+    page.locator("ods-inspector").getByRole("heading", { name: "2 elements" })
+  ).toBeVisible();
+
+  await selectButton(page).click();
+
+  await expect(kitchenRow(page)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[role=treeitem][aria-selected=true]")).toHaveCount(
+    1
+  );
+});
+
+test("selects nothing that was deleted since the picture", async ({ page }) => {
+  await openGallery(page);
+  await warnAboutContrast(page);
+  await openDashboard(page, "Kitchen display");
+  await expect(contrastHint(page)).toBeVisible();
+  await onCommand(page, PREVIEW, "late");
+  await kitchenRow(page).click();
+  await page.keyboard.press("Delete");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete element" })
+    .click();
+  await expect(kitchenRow(page)).toHaveCount(0);
+
+  await selectButton(page).click();
+
+  await expect(selectButton(page)).toBeVisible();
+  await finishCommands(page);
+});
+
+test("selects the region of an Inklet in the basic editor", async ({
+  page,
+}) => {
+  await openGallery(page);
+  await openWithWidgets(page, "AB");
+  await showStep(page, "Widgets");
+  const drawn = (await lastCall(page, PREVIEW))?.dashboard as Dashboard;
+  await warnAboutContrast(page, drawn.items[0]!.id);
+  const region = (letter: string) =>
+    page.getByRole("button", { name: `Region ${letter}`, exact: true });
+  await page.keyboard.press("Control+z");
+  await region("B").click();
+  await expect(region("B")).toHaveAttribute("aria-pressed", "true");
+
+  await selectButton(page).click();
+
+  await expect(region("A")).toHaveAttribute("aria-pressed", "true");
+  await expect(selectButton(page)).toHaveCount(0);
 });
 
 test("shows nothing when everything fits", async ({ page }) => {

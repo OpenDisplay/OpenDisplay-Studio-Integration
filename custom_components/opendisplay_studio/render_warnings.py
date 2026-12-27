@@ -42,6 +42,12 @@ class WarningCode(StrEnum):
     TEXT_INVISIBLE = "text_invisible"
 
 
+# About a text or icon whose colors are hard to tell from what is behind it.
+CONTRAST_CODES: Final = frozenset(
+    {WarningCode.LOW_CONTRAST, WarningCode.TEXT_INVISIBLE}
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Shortage:
     """An axis on which something needs more pixels than it has."""

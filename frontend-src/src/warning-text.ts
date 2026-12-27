@@ -1,5 +1,5 @@
 import { strings } from "./strings";
-import type { RenderWarning, SizeWarning } from "./types";
+import type { ContrastWarning, RenderWarning, SizeWarning } from "./types";
 
 /** The backend can be newer or older than a panel that a browser has kept. */
 const unknownText = (warning: { code: string; itemName?: string }): string =>
@@ -19,6 +19,24 @@ const sizeText = (warning: SizeWarning): string => {
   }
 };
 
+/** Whether a warning is about colors that are hard to tell apart. */
+export const isContrastWarning = (
+  warning: RenderWarning
+): warning is ContrastWarning =>
+  warning.code === "low_contrast" || warning.code === "text_invisible";
+
+const contrastText = ({
+  code,
+  itemName,
+  isInklet,
+}: ContrastWarning): string => {
+  const texts = strings.warnings;
+  if (code === "low_contrast") {
+    return (isInklet ? texts.lowContrastInside : texts.lowContrast)(itemName);
+  }
+  return (isInklet ? texts.invisibleInside : texts.invisible)(itemName);
+};
+
 /** What the editor shows for a warning, in the language of the panel. */
 export const warningText = (warning: RenderWarning): string => {
   const texts = strings.warnings;
@@ -29,6 +47,9 @@ export const warningText = (warning: RenderWarning): string => {
       return warning.partsDropped
         ? texts.withDroppedParts(sizeText(warning))
         : sizeText(warning);
+    case "low_contrast":
+    case "text_invisible":
+      return contrastText(warning);
     case "elements_dropped":
       return texts.elementsDropped(warning.itemName);
     case "frame_empty":

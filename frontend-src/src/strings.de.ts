@@ -1097,8 +1097,22 @@ export const german: StringsOverride = {
     },
   },
 
+  assistantSave: {
+    title: "Änderungen des KI-Assistenten speichern?",
+    shown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich, und ebenso diese Displays, wenn sie das Dashboard das nächste Mal zeigen:",
+    notShown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Kein Display zeigt das Dashboard von selbst.",
+    unknown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Studio konnte nicht feststellen, welche Displays das Dashboard von selbst zeigen.",
+    usual: "übliches Dashboard",
+    inList: "in der Liste",
+    rule: (name: string): string => `Regel „${name}“`,
+  },
+
   versions: {
     title: "Frühere Versionen",
+    assistantChanges: "Mit Änderungen eines KI-Assistenten.",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
     current: (time: string): string =>
       `Die aktuelle Version wurde am ${time} gespeichert.`,
@@ -2123,6 +2137,18 @@ export const german: StringsOverride = {
       height: (name: string, excess: number): string =>
         `${name}: Der Text braucht ${excess} px mehr Höhe`,
     },
+    lowContrast: (name: string): string =>
+      `${name}: auf diesem Display schwer zu lesen. Die Farbe ist der dahinter zu ähnlich.`,
+    lowContrastInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display schwer zu lesen. ` +
+      "Die Farbe ist der dahinter zu ähnlich.",
+    invisible: (name: string): string =>
+      `${name}: auf diesem Display kaum zu sehen. Die Farbe ist fast dieselbe wie dahinter.`,
+    invisibleInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display kaum zu sehen. ` +
+      "Die Farbe ist fast dieselbe wie dahinter.",
+    select: "Auswählen",
+    selectNamed: (name: string): string => `${name} auswählen`,
     withDroppedParts: (text: string): string =>
       `${text}. Einige Teile werden nicht gezeichnet.`,
     elementsDropped: (name: string): string =>

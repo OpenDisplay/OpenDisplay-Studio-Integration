@@ -533,6 +533,8 @@ export interface Dashboard {
     refreshMode?: RefreshMode;
   };
   items: StudioItem[];
+  /** Unsaved changes of an AI assistant are in it. What is loaded never has this. */
+  assistantChanges?: true;
   createdAt: string;
   updatedAt: string;
 }
@@ -1092,9 +1094,17 @@ export interface SizeWarning extends AboutItem {
   partsDropped?: boolean;
 }
 
+/** A text or icon whose color is close to what is behind it, or the same. */
+export interface ContrastWarning extends AboutItem {
+  code: "low_contrast" | "text_invisible";
+  /** Set if it is something in an Inklet, whose other parts can be clear. */
+  isInklet?: true;
+}
+
 /** What the backend tells about a render; `render_warnings.py` lists the same codes. */
 export type RenderWarning =
   | SizeWarning
+  | ContrastWarning
   | (AboutItem & { code: "elements_dropped" })
   | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
   | (AboutItem & { code: "widget_not_installed"; widget: string })
@@ -1177,6 +1187,8 @@ export interface SendingPreview {
   imageUrl: string;
   /** The names of the widgets that ask for a source in the picture. */
   sourcePrompts: string[];
+  /** What is hard to see in the picture. It is empty if nobody asked for the check. */
+  contrastWarnings: ContrastWarning[];
 }
 
 /** A dashboard that uses a font. */
@@ -1243,6 +1255,14 @@ export interface DashboardVersion {
   status: string;
   /** Why it cannot be used any more, or an empty string. */
   error: string;
+  /** Whether it was saved with changes of an AI assistant. */
+  assistantChanges: boolean;
+}
+
+/** The earlier versions, newest first, and the same mark of the version in use. */
+export interface DashboardVersions {
+  versions: DashboardVersion[];
+  assistantChanges: boolean;
 }
 
 /** The installed widgets, and the dashboards that depend on them. */
