@@ -175,11 +175,10 @@ def _paint(  # noqa: PLR0913
     Only that part is converted, because dots depend on what is beside them, and the
     editor has to show those of the display. Without `show_margin` the rest is cut off.
     """
-    mask = None
     if photos is not None:
         # Around the window there is no photo.
-        mask = cut._replace(background=(0, 0, 0, 0)).of(photos).getchannel("A")
-    shown = in_native_colors(library, cut.of(image), colors, mask, dots)
+        photos = cut._replace(background=(0, 0, 0, 0)).of(photos)
+    shown = in_native_colors(library, cut.of(image), colors, photos, dots)
     if not show_margin:
         return shown
     cut.put_back(image, shown)

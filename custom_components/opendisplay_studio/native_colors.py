@@ -82,14 +82,17 @@ def in_native_colors(
     """
     Return a copy of the picture that has only colors of the display.
 
-    Each pixel gets the nearest one. Where the mask `photos` is not black the picture is
-    made of dots instead, but what has exactly a color of the display stays solid there
-    too. So is what has exactly one of the colors in `dots`. This takes a while for a
-    large picture, so call it from a thread.
+    Each pixel gets the nearest one. Where `photos`, a picture of them alone, is not
+    clear, dots are made instead, but what has exactly a color of the display stays
+    solid there too. What has exactly one of the colors in `dots` becomes those, unless
+    a photo has it there. This takes a while for a large picture, so call it from a
+    thread.
     """
     native = _with_photos(library, picture, colors, photos)
     for color, imitated in (dots or {}).items():
         where = _where(picture, color)
+        if photos is not None:
+            where = ImageChops.subtract(where, _where(photos, color))
         if where.getbbox() is None:
             continue
         sheet = _sheet(library, picture.size, imitated, colors.method)
@@ -126,13 +129,16 @@ def _with_photos(
 ) -> Image.Image:
     """Return the nearest colors, with dots in the photos."""
     solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
-    if photos is None or photos.getbbox() is None or not colors.makes_dots:
+    if photos is None or not colors.makes_dots:
+        return solid
+    opacity = photos.getchannel("A")
+    if opacity.getbbox() is None:
         return solid
     if all(map(is_gray, palette_inks(colors.palette).values())):
         # Bright red and orange would count as white.
         picture = picture.convert("L")
     # A photo with a soft edge must not be mixed with the solid colors.
-    is_photo = photos.point(lambda opacity: 255 if opacity else 0)
+    is_photo = opacity.point(lambda value: 255 if value else 0)
     solid.paste(picture, mask=is_photo)
     # Of the whole display, or the dots of a photo would move with another photo.
     return _in_inks(library, solid, colors.palette, colors.method)

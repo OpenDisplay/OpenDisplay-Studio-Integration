@@ -28,6 +28,18 @@ async def test_the_dots_of_a_fill_stay_beside_a_photo(
     assert beside.crop(left).tobytes() == alone.crop(left).tobytes()
 
 
+async def test_a_photo_keeps_its_dots_beside_a_fill_of_its_color() -> None:
+    colors = NativeColors("bwr", "burkes")
+    orange = photo(50, 10, (255, 128, 0))
+    area = (50, 10, 110, 60)
+    alone, beside = [
+        opened(await render([*fills, orange], colors)).crop(area)
+        for fills in ([], [chart(0, 0, "#ff8000")])
+    ]
+    assert RED in colors_in(alone)
+    assert beside.tobytes() == alone.tobytes()
+
+
 async def test_a_text_on_dots_is_solid() -> None:
     text = {"type": "text", "value": "I", "x": 25, "y": 22, "size": 28}
     area = chart(0, 0, "#888888")

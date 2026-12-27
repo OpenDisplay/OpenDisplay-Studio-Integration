@@ -14,21 +14,29 @@ from functools import partial
 from itertools import pairwise
 from typing import Any, Final, NamedTuple, cast
 
-from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
+from odl_renderer.colors import NAMED_COLORS, ColorResolver  # type: ignore[import-untyped]
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
 from .palette import Rgb, is_gray, lightness_of, palette_inks
-from .primitives import DEFAULT_PRIMITIVES, FILL, PAPER
+from .primitives import DEFAULT_PRIMITIVES, FILL, INK, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
-BLACK: Final = "#000000"
-WHITE: Final = "#ffffff"
+# The shortest name of each color. The renderer breaks and cuts a text before it reads
+# the colors written in it, so a longer name could cost some of the words.
+_NAMES: Final[dict[Rgb, str]] = {
+    color[:3]: name
+    for name, color in sorted(NAMED_COLORS.items(), key=lambda named: -len(named[0]))
+}
+BLACK: Final = _NAMES[0, 0, 0]
+WHITE: Final = _NAMES[255, 255, 255]
 _LIGHT_INK: Final = 0.9
 _LIGHT_AREA: Final = 0.5
 # In degrees of the color wheel. Dots of two colors further apart look gray.
 _CLOSE: Final = 30
 _CAN_MIX: Final = 120
+# In pixels.
+_LINE: Final = 2
 # The renderer reads this of an icon before `fill`, and Inklets write it.
 _COLOR: Final = {"key": "color", "shape": "color"}
 # By type. A photo is made of dots anyway, and can be too large for a copy.
@@ -56,7 +64,7 @@ def replace_missing(
         # The nearest gray is a good choice there.
         return Replaced(elements, background, {})
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
-    background = replacing.color(background, {"colorUse": FILL})
+    background = replacing.color(background, FILL)
     return Replaced([*map(replacing.element, elements)], background, replacing.dots)
 
 
@@ -68,6 +76,25 @@ def _hue(color: Rgb) -> float:
 def _turn(hue: float, other: float) -> int:
     """Return how far apart two hues are, in degrees."""
     return round(abs((other - hue + 180) % 360 - 180))
+
+
+def _use(field: dict[str, Any], element: dict[str, Any]) -> str:
+    """Return what a color field of an element is for."""
+    for switch, use in field.get("colorUseWith", {}).items():
+        if element.get(switch):
+            return str(use)
+    use = field.get("colorUse", INK)
+    return INK if use == FILL and _is_line(element) else str(use)
+
+
+def _is_line(element: dict[str, Any]) -> bool:
+    """Return whether this is a rectangle of one or two pixels, such as a divider."""
+    ends = [element.get(f"{axis}_{end}") for axis in "xy" for end in ("start", "end")]
+    if element["type"] != "rectangle" or not all(isinstance(end, int) for end in ends):
+        return False
+    left, right, top, bottom = cast("list[int]", ends)
+    # Both ends are drawn.
+    return min(abs(right - left), abs(bottom - top)) < _LINE
 
 
 class _Replacing:
@@ -88,21 +115,24 @@ class _Replacing:
         # The renderer has colors of its own for a field that is left out.
         whole = {**RENDERER_DEFAULTS.get(element_type, {}), **element}
         changed = deepcopy(whole)
-        walk_color_fields(_FIELDS[element_type], changed, self.color)
-        # A color written in a text has no definition, so it is ink.
+        marks = whole.get("color") or whole.get("fill") or BLACK
+
+        def replaced(name: str, field: dict[str, Any]) -> str:
+            return self.color(name, _use(field, whole), marks)
+
+        walk_color_fields(_FIELDS[element_type], changed, replaced)
         change_markup(changed, partial(renamed_markup, rename=self.color))
         return element if changed == whole else changed
 
-    def color(self, name: str, field: dict[str, Any] | None = None) -> str:
-        """Return the name of what is drawn for a color."""
-        *channels, opacity = self._resolver.resolve(name)
-        color = cast("Rgb", tuple(channels))
+    def color(self, name: str, use: str = INK, marks: str = BLACK) -> str:
+        """Return the name of what is drawn for a color, or for paper under `marks`."""
+        *color, opacity = self._resolver.resolve(name)
+        color = cast("Rgb", tuple(color))
         if opacity < 255 or color in self._inks:
             return name
-        use = (field or {}).get("colorUse")
         if use == PAPER:
-            # Dots or a color would make a code hard to read.
-            return WHITE if lightness_of(color) >= _LIGHT_AREA else BLACK
+            ink = self._resolver.resolve(self.color(marks))[:3]
+            return WHITE if lightness_of(ink) < _LIGHT_AREA else BLACK
         return self._fill(name, color) if use == FILL else self._ink(color)
 
     def _ink(self, color: Rgb) -> str:
@@ -112,7 +142,8 @@ class _Replacing:
             by_turn = {_turn(hue, _hue(ink)): ink for ink in reversed(self._colored)}
             turn = min(by_turn, default=180)
             if turn <= _CLOSE:
-                return "#{:02x}{:02x}{:02x}".format(*by_turn[turn])
+                ink = by_turn[turn]
+                return _NAMES.get(ink) or "#{:02x}{:02x}{:02x}".format(*ink)
         return WHITE if lightness_of(color) > _LIGHT_INK else BLACK
 
     def _fill(self, name: str, color: Rgb) -> str:
