@@ -13,6 +13,7 @@ import {
   isContainer,
   locate,
   moveItem,
+  type Translate,
 } from "./tree";
 import type {
   ContainerBackground,
@@ -163,9 +164,6 @@ export const ungroupItem = (dashboard: Dashboard, id: string): string[] => {
   return group.children.map((child) => child.id);
 };
 
-/** Adds `dx`/`dy` to the coordinates an item stores. */
-const shift = translateItem;
-
 /**
  * Puts a new item, whose coordinates are display coordinates, into a container (the top
  * level when `parentId` is undefined) as its last child and keeps it where it is on screen.
@@ -179,7 +177,7 @@ export const insertOnDisplay = (
   bounds: Record<string, ItemBounds> = {}
 ): void => {
   const { x, y } = displayOrigin(dashboard.items, parentId, bounds);
-  shift(item, -x, -y);
+  translateItem(item, -x, -y);
   keepInReach(item, dashboard.display, definitions);
   insertItem(dashboard, item, parentId);
 };
@@ -192,7 +190,8 @@ export const insertOnDisplay = (
 export const reparentByDrop = (
   dashboard: Dashboard,
   id: string,
-  parentId: string | undefined
+  parentId: string | undefined,
+  translate: Translate = translateItem
 ): void => {
   const from = locate(dashboard.items, id);
   if (!from || from.parent?.id === parentId) return;
@@ -200,7 +199,7 @@ export const reparentByDrop = (
     parentId === undefined
       ? topLevelAncestor(dashboard, id)
       : ancestorChildOf(dashboard, id, parentId);
-  moveItem(dashboard, id, parentId, shift);
+  moveItem(dashboard, id, parentId, translate);
   if (!leaving) return;
   const placed = locate(dashboard.items, id);
   const anchor = locate(dashboard.items, leaving.id);

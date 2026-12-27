@@ -29,7 +29,6 @@ import {
   allItems,
   ancestors,
   displayOrigin,
-  insertItem,
   isAutomatic,
   isContainer,
   isDebugGrid,
@@ -37,6 +36,7 @@ import {
   locate,
   outermost,
   removeFromTree,
+  replaceItem,
   slotBeside,
   type Offset,
 } from "./tree";
@@ -393,6 +393,30 @@ export const itemOnDisplay = (
   return item;
 };
 
+/** What is stored says where everything is. */
+const STORED: Places = { bounds: {}, freed: [] };
+
+/**
+ * An element as it is in another container, or at the top level, where it stays in its place on
+ * the display but for a move `by` some pixels. The dashboard does not change.
+ */
+const broughtTo = (
+  items: StudioItem[],
+  itemId: string,
+  containerId: string | undefined,
+  places: Places = STORED,
+  by: Offset = { x: 0, y: 0 }
+): StudioItem | undefined => {
+  const item = itemOnDisplay(items, itemId, places);
+  if (!item) return undefined;
+  const origin = displayOrigin(items, containerId, places.bounds);
+  translateItem(item, by.x - origin.x, by.y - origin.y);
+  return item;
+};
+
+/** For a move of an element that has its new place already. */
+const hasItsPlace = (): void => undefined;
+
 /**
  * Leaves an item that was moved by hand in the container it was dropped on. Its place in there
  * can be too far away to be stored, and then it comes back as far as it has to.
@@ -403,9 +427,16 @@ export const settleDrop = (
   parentId: string | undefined,
   definitions: PrimitiveDefinition[]
 ): void => {
-  reparentByDrop(dashboard, id, parentId);
-  const item = locate(dashboard.items, id)?.item;
-  if (item) keepInReach(item, dashboard.display, definitions);
+  const { items } = dashboard;
+  const parent = locate(items, id)?.parent;
+  const item =
+    parent?.id === parentId
+      ? locate(items, id)?.item
+      : broughtTo(items, id, parentId);
+  if (!item) return;
+  keepInReach(item, dashboard.display, definitions);
+  replaceItem(dashboard, item);
+  reparentByDrop(dashboard, id, parentId, hasItsPlace);
 };
 
 /** An element that was `id` in `items`, on its way into another container. */
@@ -519,25 +550,6 @@ const moveIntoLayout = (
   insertAt(dashboard, [arrival], containerId, index, definitions);
 };
 
-/** Moves an element to where nothing arranges it, and leaves it where it is on the display. */
-const moveToPlace = (
-  dashboard: Dashboard,
-  move: TreeMove,
-  containerId: string | undefined,
-  places: Places,
-  definitions: PrimitiveDefinition[]
-): void => {
-  const { items } = dashboard;
-  const item = itemOnDisplay(items, move.itemId, places);
-  if (!item) return;
-  const origin = displayOrigin(items, containerId, places.bounds);
-  const { by = { x: 0, y: 0 } } = move;
-  translateItem(item, by.x - origin.x, by.y - origin.y);
-  keepInReach(item, dashboard.display, definitions);
-  removeFromTree(dashboard, item.id);
-  insertItem(dashboard, item, containerId, indexFor(items, move));
-};
-
 /**
  * Moves an element in the tree. In an absolute container it stays where it is on the display,
  * for which `places` is needed if a layout has placed something on the way.
@@ -549,22 +561,23 @@ export const moveInTree = (
   places?: Places
 ): void => {
   const { items } = dashboard;
-  if (move.targetId && isWithin(items, move.targetId, move.itemId)) return;
+  const { itemId, targetId, edge, by } = move;
+  if (targetId && isWithin(items, targetId, itemId)) return;
   if (moveRefusal(dashboard, move, definitions)) return;
   const change = newParent(items, move);
   if (change?.to && isAutomatic(change.to)) {
     moveIntoLayout(dashboard, move, change.to.id, definitions);
-  } else if (change && places) {
-    moveToPlace(dashboard, move, change.to?.id, places, definitions);
-  } else if (!change && move.by) {
-    // It stays in its absolute container, which a layout has placed.
-    const item = locate(items, move.itemId)?.item;
-    if (!item) return;
-    translateItem(item, move.by.x, move.by.y);
-    keepInReach(item, dashboard.display, definitions);
-  } else {
-    moveLayer(dashboard, move.itemId, move.targetId, move.edge);
-    const item = change && locate(items, move.itemId)?.item;
-    if (item) keepInReach(item, dashboard.display, definitions);
+    return;
   }
+  if (!change && !by) {
+    moveLayer(dashboard, itemId, targetId, edge);
+    return;
+  }
+  const container = change ? change.to : locate(items, itemId)?.parent;
+  const item = broughtTo(items, itemId, container?.id, places, by);
+  if (!item) return;
+  keepInReach(item, dashboard.display, definitions);
+  replaceItem(dashboard, item);
+  // One that stays in its container, which a layout has placed, keeps its order.
+  if (change) moveLayer(dashboard, itemId, targetId, edge, hasItsPlace);
 };
