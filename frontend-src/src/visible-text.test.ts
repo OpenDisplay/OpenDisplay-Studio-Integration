@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { visibleText } from "./visible-text";
+import { visibleLines, visibleText } from "./visible-text";
 
 describe("visibleText", () => {
   it("keeps an address and a template as they are", () => {
@@ -30,5 +30,13 @@ describe("visibleText", () => {
 
     expect(text).toHaveLength(2048);
     expect(hidden).toBe(2952);
+  });
+});
+
+describe("visibleLines", () => {
+  it("writes out only what turns the text around", () => {
+    expect(visibleLines("One\n  \u202Etwo\u2069\n")).toBe(
+      "One\n  \\u{202e}two\\u{2069}\n"
+    );
   });
 });

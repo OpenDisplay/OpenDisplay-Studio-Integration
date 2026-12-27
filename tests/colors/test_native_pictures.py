@@ -66,10 +66,10 @@ SIX_COLORS = (BLACK, WHITE, YELLOW, RED, BLUE, GREEN)
 BWR = {BLACK, WHITE, RED}
 
 
-def photo_url() -> str:
+def photo_url(color: Color = (150, 150, 150)) -> str:
     content = BytesIO()
     # One gray, so that black and white in the result can only be dots.
-    Image.new("RGB", (10, 10), (150, 150, 150)).save(content, format="PNG")
+    Image.new("RGB", (10, 10), color).save(content, format="PNG")
     return f"data:image/png;base64,{b64encode(content.getvalue()).decode()}"
 
 

@@ -318,7 +318,7 @@ class PrimitiveRegistry:
 
     @cached_property
     def dithered_types(self) -> frozenset[str]:
-        """Return the types that are made of dots, such as photos."""
+        """Return the types that start with dots, such as photos."""
         return frozenset(
             primitive_type
             for primitive_type, definition in self._definitions.items()
@@ -706,3 +706,8 @@ def _normalize_text(field: dict[str, Any], value: object, name: str) -> str:
 DEFAULT_PRIMITIVES: Final = PrimitiveRegistry.from_directory(
     BUILTIN_PRIMITIVE_DIRECTORY
 )
+
+
+def is_photo(element: dict[str, Any]) -> bool:
+    """Return whether an ODL element starts with dots."""
+    return element.get("type") in DEFAULT_PRIMITIVES.dithered_types

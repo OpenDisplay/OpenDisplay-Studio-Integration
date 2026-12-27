@@ -2631,7 +2631,11 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.2b** The option in the dashboard settings, free colors, and what the panel says. Another
     display keeps the colors of a dashboard.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
-  container. The closest setting wins, and Image elements start with it on.
+  container. The closest setting wins, and Image elements start with it on, also with an SVG
+  drawing. "Off" is the normal look: text, icons and lines are solid, light areas can have dots. The
+  properties show the setting only in Advanced; the YAML tab takes it in both.
+  - [x] **17.3-1** The setting in the backend and in the YAML tab.
+  - [ ] **17.3-2** The setting in the properties.
 - [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
@@ -2943,7 +2947,7 @@ tap during a refresh does nothing.
 Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything
 works without it.
 
-- [ ] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
+- [x] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
   dashboards, list Inklets and displays, find the entities that are shared with
   assistants, and propose a new dashboard or changes to an existing one. Check proposals
   with the editor's validation and report warnings and element positions. Apply the
@@ -2951,28 +2955,30 @@ works without it.
   previews. Only the user can approve those requests.
   - A proposal stays separate from the working copy and saved dashboard. The tools cannot
     approve proposals, save, delete, send, change Ready status or modify schedules.
-  - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for
+  - *Done (22.1a):* the backend can draw a dashboard without loading its web addresses, for
     the review of a proposal, and without anything of the home, for the check that an assistant is
     told about. In the review, a camera or image entity of Home Assistant may still fetch its
-    picture from the web by itself. Only the tool that waits for 22.1d uses the check, so there is
-    nothing to see in Studio.
-  - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
+    picture from the web by itself.
+  - *Done (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
     dashboards there are. The overview of Studio's settings says whether it is on, with a link to
     the page of the integration.
-  - *Done so far (22.1c):* an assistant can read a dashboard as it is saved, with its texts, its
+  - *Done (22.1c):* an assistant can read a dashboard as it is saved, with its texts, its
     templates and the ids of the entities in it, shared with assistants or not. Studio leaves out
     live values and pictures, and hides addresses, passwords and tokens that it recognizes. It can
     also ask which Inklets and primitives there are and what each can be set to, and find the
     entities that are shared with assistants, without their values. It is told how a dashboard is
     written, with the limits of the validators.
-  - *Prepared so far (22.1d):* the backend can read the YAML of a proposal as the editor does, and
-    keep proposals in memory for the user, apart from the dashboards. A tool for a new dashboard is
-    ready, but it is not offered yet, so an assistant cannot propose anything.
+  - *Done (22.1d):* an assistant can propose a new dashboard, or changes to a saved one as small
+    operations. It writes YAML, which is read as in the editor. Entities that are new in it have to
+    be shared with assistants, and the assistant hears of errors, warnings and positions. Proposals
+    wait in memory for the user, apart from the dashboards, for 7 days or until
+    a restart, and are forgotten when the switch goes off.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
-  Applying creates an unsaved Draft or edits the working copy in one undo step. If the
-  working copy or saved version changed since the proposal, preserve both and require a
-  fresh review against the latest edits. Offer a separate Draft to avoid overwriting work.
+  Applying edits the working copy in one undo step and saves nothing. If the working copy or
+  saved version changed since the proposal, preserve both and require a fresh review against
+  the latest edits. Offer a separate Draft to avoid overwriting work. A separate Draft and a
+  new dashboard are stored as a Draft at once, like an import.
   - Only an explicit user save publishes edits to a Ready dashboard. Before saving, name
     affected schedules and explain that the Media Source will change. Check for conflicts
     (13.7) and mark saved assistant changes in version history (13.8).

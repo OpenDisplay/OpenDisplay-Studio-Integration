@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from .debug_grid import DEBUG_GRID, expand_debug_grids
 from .fit_elements import fitted
-from .flatten import flatten_items, translate_elements
+from .flatten import Placed, flatten_items, translate_elements
 from .item_failures import ItemFailures, error_text
 from .odl import Box
 from .pivots import async_sharp
@@ -51,8 +51,10 @@ WARNINGS_ABOUT_CONTENT: Final = frozenset(
 class Draw(Protocol):
     """Draw elements, with everything else about the picture already given."""
 
-    async def __call__(self, *, elements: list[dict[str, Any]]) -> OdlRenderResult:
-        """Return the picture."""
+    async def __call__(
+        self, *, elements: list[dict[str, Any]], dithering: list[bool | None]
+    ) -> OdlRenderResult:
+        """Return the picture. `dithering` says for each element if it has dots."""
 
 
 class ContainedDrawing:
@@ -83,9 +85,8 @@ class ContainedDrawing:
         display = dashboard["display"]
         self._size = (display["width"], display["height"])
         self._language = dashboard["language"]
-        self._items = {
-            placed.item["id"]: placed.item
-            for placed in flatten_items(dashboard["items"])
+        self._placed: dict[str, Placed] = {
+            placed.item["id"]: placed for placed in flatten_items(dashboard["items"])
         }
         self.source_prompts = compiled.source_prompts.copy()
         self.example_messages = compiled.example_messages.copy()
@@ -124,11 +125,19 @@ class ContainedDrawing:
         self._parts = await self._async_placed(self._compiled_parts)
         while True:
             try:
-                return await draw(elements=[element for _, element in self._parts])
+                return await draw(
+                    elements=[element for _, element in self._parts],
+                    dithering=[self._dithers(*part) for part in self._parts],
+                )
             except OdlElementError as err:
                 if err.index >= len(self._parts):
                     raise
                 await self._async_contain(self._parts[err.index][0], err.reason)
+
+    def _dithers(self, item_id: str, element: dict[str, Any]) -> bool | None:
+        if item_id == MARK_ID:
+            return None
+        return self._placed[item_id].dithers(element)
 
     async def _async_placed(self, parts: list[Part]) -> list[Part]:
         """Return the elements as they are drawn, in the coordinates of the picture."""
@@ -167,7 +176,7 @@ class ContainedDrawing:
         if item_id == MARK_ID:
             self._drop_mark(error)
             return
-        item = self._items[item_id]
+        item = self._placed[item_id].item
         placeholder: list[dict[str, Any]] = []
         if item_id in self.example_messages:
             placeholder = self.example_messages.pop(item_id)

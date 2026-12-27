@@ -41,6 +41,7 @@ const reloadFailure = (error: unknown): string => {
 const KNOWN_FAILURES = new Map<string, (error: unknown) => string>([
   ["layout_does_not_fit", () => strings.app.layoutDoesNotFit],
   ["mode_is_fixed", () => strings.app.modeIsFixed],
+  ["proposal_unknown", () => strings.proposals.gone],
   ["reload_failed", reloadFailure],
   ["save_unconfirmed", () => strings.app.saveUnconfirmed],
 ]);
