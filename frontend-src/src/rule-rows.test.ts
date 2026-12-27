@@ -6,9 +6,12 @@ import {
   withComparison,
   withDraft,
   withNewRow,
+  withPalette,
   withRow,
   type RuleRow,
 } from "./rule-rows";
+import { isKnownBinding } from "./entity-rules";
+import { primitiveDefinitions } from "./test-support";
 import type { ColorRule, RulesBinding } from "./types";
 
 const above = (value: number, color = "red"): ColorRule => ({
@@ -146,5 +149,36 @@ describe("the comparisons to choose from", () => {
     ["nothing that is known", undefined],
   ])("has all for an entity with %s", (_name, state) => {
     expect(comparisonsFor(state, "equal")).toEqual(ALL);
+  });
+});
+
+describe("a_rule_with_a_free_color_can_be_edited", () => {
+  const FREE = "#12ab34";
+
+  it("is known, and keeps its color when the limit changes", () => {
+    const binding: RulesBinding = {
+      kind: "rules",
+      entity: "sensor.x",
+      rules: [above(25, FREE)],
+    };
+    const fields =
+      primitiveDefinitions.find(({ type }) => type === "text")?.fields ?? [];
+    expect(isKnownBinding("color", binding, fields)).toBe(true);
+
+    expect(typed(rowsWith(above(25, FREE)), 0, 30)).toEqual([above(30, FREE)]);
+  });
+
+  it("keeps it for a rule without a value on another display", () => {
+    const rows = withNewRow([], undefined, FREE);
+
+    expect(withPalette(rows, "bw", "black")).toEqual(rows);
+
+    // Orange is a color of another display, although it is stored as a code.
+    const [orange] = withPalette(
+      withNewRow([], undefined, "#ff8000"),
+      "bw",
+      "black"
+    );
+    expect(orange.draft.color).toBe("white");
   });
 });

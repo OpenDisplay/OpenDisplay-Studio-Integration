@@ -7,7 +7,13 @@ import { emit, type OdsEvent } from "./events";
 import { isSeriesField } from "./series";
 import { UNCHANGED, valueForForm, valueFromForm } from "./field-codecs";
 import { fieldFormSchema } from "./item-fields";
-import { colorHex, colorLabel, PALETTE_SWATCHES } from "./palettes";
+import {
+  colorHex,
+  colorLabel,
+  lackingColorLabel,
+  PALETTE_SWATCHES,
+  sourceColorHex,
+} from "./palettes";
 import { resolveLimit } from "./primitives";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
@@ -161,6 +167,8 @@ export class OdsValueField extends LitElement {
   @property({ attribute: false }) public value: unknown;
   @property() public palette: PaletteId = "bw";
   @property({ attribute: false }) public display = { width: 800, height: 480 };
+  /** Whether a color of any code can be picked, and not only those of the display. */
+  @property({ type: Boolean }) public anyColor = false;
   @property({ type: Boolean }) public disabled = false;
   /**
    * The value stands for several elements that do not all have it, which the control says. A switch
@@ -512,13 +520,13 @@ export class OdsValueField extends LitElement {
     const found = PALETTE_SWATCHES[this.palette].find(
       (color) => color.value === value
     );
-    return colorLabel(found?.id ?? value);
+    return found ? colorLabel(found.id) : lackingColorLabel(value);
   }
 
   private renderColor(): TemplateResult {
     const value = String(this.plainValue ?? "");
     const empty = this.mixed ? strings.inspector.mixed : this.emptyName;
-    const hex = value ? colorHex(value, this.palette) : undefined;
+    const hex = colorHex(value, this.palette) ?? sourceColorHex(value);
     const clearable = this.field.nullable && value !== "" && !this.disabled;
     return html`
       <div
@@ -681,6 +689,7 @@ export class OdsValueField extends LitElement {
         .field=${this.field}
         .value=${this.value}
         .palette=${this.palette}
+        .anyColor=${this.anyColor}
         .disabled=${this.disabled}
       ></ods-ranges-field>
     `;
@@ -774,7 +783,9 @@ export class OdsValueField extends LitElement {
           isColor
             ? html`
                 <ods-color-picker
+                  .hass=${this.hass}
                   .palette=${this.palette}
+                  .anyColor=${this.anyColor}
                   .value=${this.mixed ? undefined : String(this.value ?? "")}
                   .nullable=${Boolean(this.field.nullable)}
                   .emptyLabel=${this.emptyName}

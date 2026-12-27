@@ -127,12 +127,14 @@ describe("display settings", () => {
     expect(dashboard.display.background).toBe("red");
   });
 
-  it("ignores a background the palette does not have", () => {
+  it("sets the background to a color that only another display has", () => {
     const dashboard = dashboardWith([], { palette: "bw" });
 
     setDisplayBackground(dashboard, "red");
+    expect(dashboard.display.background).toBe("red");
 
-    expect(dashboard.display.background).toBe("white");
+    setDisplayBackground(dashboard, "pink");
+    expect(dashboard.display.background).toBe("red");
   });
 
   it("keeps the device when only the padding changes", () => {

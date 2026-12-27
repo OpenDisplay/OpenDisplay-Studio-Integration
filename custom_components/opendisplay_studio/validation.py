@@ -6,7 +6,10 @@ import re
 from datetime import time
 from typing import NoReturn
 
-from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS
+from custom_components.opendisplay_studio.palette import (
+    SUPPORTED_COLORS,
+    VALUE_BY_HEX,
+)
 
 MAX_TEXT_LENGTH = 4096
 MAX_EXPRESSION_LENGTH = 2048
@@ -33,7 +36,8 @@ MAX_NESTING = 200
 MAX_ID_LENGTH = 64
 # Not `\d`, which takes the digits of every script.
 CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
-COLORS = SUPPORTED_COLORS | {"accent", "transparent"}
+COLORS = SUPPORTED_COLORS | {"accent"}
+COLOR_CODE = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 class DashboardValidationError(ValueError):
@@ -199,11 +203,21 @@ def clock_time(value: object, name: str) -> time:
 
 
 def color(value: object, name: str, *, allow_none: bool = False) -> str | None:
-    """Return a supported colour name; `None` and "transparent" only if allowed."""
+    """
+    Return a color as it is stored; `None` and "transparent" only if allowed.
+
+    That is the value of a palette, or a code such as `#12ab34` for one that none has. A
+    code is always accepted, or a dashboard would break with `nativeColors` on.
+    """
     if allow_none and (value is None or value == "transparent"):
         return None
-    if not isinstance(value, str) or value not in COLORS - {"transparent"}:
+    if not isinstance(value, str):
         fail(f"{name} is not a supported palette color")
+    if COLOR_CODE.fullmatch(value):
+        code = value.lower()
+        return VALUE_BY_HEX.get(code, code)
+    if value not in COLORS:
+        fail(f"{name} is not a supported palette color or a code such as #12ab34")
     return value
 
 

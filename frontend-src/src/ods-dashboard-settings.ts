@@ -7,7 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { colorFields, colorHelp } from "./color-settings";
+import { colorFields, colorHelp, usesNativeColors } from "./color-settings";
 import {
   dashboardFormData,
   dashboardFormHelper,
@@ -212,11 +212,14 @@ export class OdsDashboardSettings extends LitElement {
       displayReason: device?.fullColorReason,
       isResized: misfitDevice(display, this.devices) !== undefined,
     };
-    const data = dashboardFormData(this.draft);
+    const data = {
+      ...dashboardFormData(this.draft),
+      nativeColors: usesNativeColors(display, this.hasColorLibrary),
+    };
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this.canSwitchColors ? data : { ...data, nativeColors: true }}
+        .data=${data}
         .schema=${colorFields(display, this.uploadSettings, this.canSwitchColors)}
         .computeLabel=${dashboardFormLabel}
         .computeHelper=${colorHelp(display, situation)}

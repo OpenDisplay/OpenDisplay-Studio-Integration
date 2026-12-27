@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from functools import cache
 from pathlib import PureWindowsPath
 from typing import Any, Final
@@ -19,6 +20,7 @@ from custom_components.opendisplay_studio.safe_values import UNKNOWN
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 
 from .options import (
+    RANGES_SELECTOR,
     SIMPLE_SELECTORS,
     normalize_value,
     option_fields,
@@ -68,7 +70,7 @@ def _show_when(value: object) -> dict[str, list[Any]]:
         message = "must name exactly one option and its value"
         raise vol.Invalid(message)
     key, wanted = next(iter(value.items()))
-    values = wanted if isinstance(wanted, list) else [wanted]
+    values = [*wanted] if isinstance(wanted, list) else [wanted]
     if not values:
         message = "must name at least one value"
         raise vol.Invalid(message)
@@ -286,7 +288,22 @@ def parse_manifest(raw: object, folder: str) -> dict[str, Any]:
         raise ManifestError(message, _safe_path(first, raw)) from err
     _check_references(manifest, folder)
     _check_conditions(manifest, folder)
+    _keep_default_colors(manifest)
     return manifest
+
+
+def _keep_default_colors(manifest: dict[str, Any]) -> None:
+    """Write the colors of the defaults as a dashboard stores them."""
+    for key, field in option_fields(manifest).items():
+        is_color = not {"opendisplay_color", RANGES_SELECTOR}.isdisjoint(
+            field["selector"]
+        )
+        if is_color and field.get("default") is not None:
+            # A default that is wrong is told where the option is used, as any other.
+            with suppress(DashboardValidationError):
+                field["default"] = normalize_value(
+                    field["selector"], field["default"], key
+                )
 
 
 def _pick_problem(
@@ -350,12 +367,18 @@ def _check_references(manifest: dict[str, Any], folder: str) -> None:
 def _value_problem(
     needed: str, field: dict[str, Any], values: list[Any], choices: Choices
 ) -> str | None:
-    """Return why the option `needed` could never have one of the values."""
+    """
+    Return why the option `needed` could never have one of the values.
+
+    They are kept as a dashboard stores them, or the panel would not find them equal.
+    """
     if next(iter(field["selector"])) not in SIMPLE_SELECTORS:
         return f"{needed} has no single simple value, so nothing can depend on it"
     try:
-        for value in values:
-            normalize_value(field["selector"], value, needed, choices(needed))
+        for index, value in enumerate(values):
+            values[index] = normalize_value(
+                field["selector"], value, needed, choices(needed)
+            )
             if isinstance(value, float) and not math.isfinite(value):
                 return f"{needed} can never be {value}"
     except DashboardValidationError as err:

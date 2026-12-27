@@ -558,7 +558,8 @@ display:
 ```
 
 - `nativeColors`: `false` makes everything of dots that the display lacks, also text and lines, which
-  can be harder to read. Without the line, the dashboard uses only native colors as described above.
+  can be harder to read. You can then pick any color with **Custom color…** in the color picker.
+  Without the line, the dashboard uses only native colors as described above. Your colors stay stored.
   This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.

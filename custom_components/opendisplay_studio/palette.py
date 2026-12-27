@@ -44,6 +44,10 @@ HEX_BY_COLOR: Final[dict[str, str]] = {
     for color in definition["colors"]
 }
 
+VALUE_BY_HEX: Final[dict[str, str]] = {
+    hex_color: value for value, hex_color in HEX_BY_COLOR.items()
+}
+
 
 def accent_color_for_palette(palette: str) -> str:
     """Return the renderer accent used by a display palette."""
@@ -75,7 +79,7 @@ def has_grays(palette: str) -> bool:
 
 def lightness(color: str) -> float:
     """Return how light a supported color looks, from 0 for black to 1 for white."""
-    return lightness_of(_channels(HEX_BY_COLOR[color]))
+    return lightness_of(_channels(HEX_BY_COLOR.get(color, color)))
 
 
 def lightness_of(color: Rgb) -> float:

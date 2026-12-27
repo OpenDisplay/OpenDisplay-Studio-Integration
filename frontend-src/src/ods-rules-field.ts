@@ -131,6 +131,8 @@ export class OdsRulesField extends LitElement {
     RulesBinding | ConditionBinding;
   /** An entity to start with, if the element shows one already. */
   @property() public suggestedEntity = "";
+  /** Whether a color of any code can be picked. */
+  @property({ type: Boolean }) public anyColor = false;
   @property({ type: Boolean }) public disabled = false;
 
   /** What is edited, stored or not; nothing while the field has no rules. */
@@ -290,9 +292,11 @@ export class OdsRulesField extends LitElement {
       <ods-value-field
         class=${className}
         compact
+        .hass=${this.hass}
         .field=${field}
         .value=${values[field.key]}
         .palette=${this.palette}
+        .anyColor=${this.anyColor}
         .disabled=${this.disabled}
         @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
           this.onRowChange(row, event)}
