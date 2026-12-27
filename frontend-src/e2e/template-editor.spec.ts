@@ -24,7 +24,8 @@ const editor = (page: Page, key: string) =>
   page.locator(`ha-code-editor[data-expression="${key}"]`);
 const typing = (page: Page, key: string) =>
   editor(page, key).getByRole("textbox");
-const suggestions = (page: Page) => page.getByRole("option");
+const suggestions = (page: Page) =>
+  page.getByRole("listbox").getByRole("option");
 const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
 const selectReading = (page: Page) =>
   page.locator(".layer-row").filter({ hasText: "Reading" }).first().click();

@@ -70,6 +70,8 @@ export type Binding = EntityBinding | RulesBinding | ConditionBinding;
 /** Beside an item's literal fields too; a field has a template or a binding, never both. */
 export type ItemBindings = Record<string, Binding>;
 
+export type DitheringChoice = "on" | "off" | "inherit";
+
 export interface ItemState {
   id: string;
   /** What the structure tree and dialogs call the item; unique in a dashboard. */
@@ -83,7 +85,7 @@ export interface ItemState {
   /** Makes the item a touch area. Areas with the same name do the same. */
   touch?: { name: string };
   /** Whether it is made of dots, and what is in it too; absent for how its kind starts. */
-  dithering?: "on" | "off" | "inherit";
+  dithering?: DitheringChoice;
 }
 
 /** What an item stores for its widget, in the form that `version` of the package has. */

@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   builtinWidgetCount,
   chooseAnchor,
+  lastCall,
   libraryItem,
+  openDashboard,
   openKitchen,
   withoutRandomUuid,
 } from "./helpers";
@@ -1374,6 +1376,48 @@ test.describe("the image picker", () => {
   });
 });
 
+test("an Image can do without dots, in one step that can be undone", async ({
+  page,
+}) => {
+  const dithering = page.getByRole("combobox", { name: "Dithering" });
+  const stored = async () => {
+    const dashboard = (
+      await lastCall(page, "opendisplay_studio/compose_preview")
+    )?.dashboard as { items: object[] };
+    return dashboard.items.at(-1);
+  };
+  await libraryItem(page, "Image").click();
+  await expect(dithering).toHaveValue("on");
+
+  await dithering.selectOption("Off");
+  await expect.poll(stored).toHaveProperty("dithering", "off");
+  await expect(page.locator(".properties")).toContainText(
+    "Light parts can disappear."
+  );
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
+  await expect.poll(stored).not.toHaveProperty("dithering");
+  await expect(dithering).toHaveValue("on");
+
+  await test.step("a reset of the section takes it back too", async () => {
+    await dithering.selectOption("Off");
+    await page.getByRole("button", { name: "cover", exact: true }).click();
+    await page.getByTitle("Reset Appearance to the defaults").click();
+    await expect(dithering).toHaveValue("on");
+    await expect.poll(stored).not.toHaveProperty("dithering");
+    await undo.click();
+    await expect.poll(stored).toMatchObject({
+      dithering: "off",
+      primitive: { resize_method: "cover" },
+    });
+  });
+
+  await page.goto("/?no-color-library");
+  await openDashboard(page, "Kitchen display");
+  await libraryItem(page, "Image").click();
+  await expect(dithering).toBeDisabled();
+});
+
 test.describe("the fields of a container", () => {
   test("offers the standard container fields and display colors", async ({
     page,
@@ -1393,7 +1437,7 @@ test.describe("the fields of a container", () => {
       await expect(
         page.getByRole("combobox", { name: "Layout", exact: true })
       ).toHaveValue("absolute");
-      await expect(page.locator("ods-value-field")).toHaveCount(10);
+      await expect(page.locator("ods-value-field")).toHaveCount(11);
       await expect(page.locator("ha-form")).toHaveCount(0);
     });
 

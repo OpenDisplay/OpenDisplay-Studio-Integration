@@ -1304,6 +1304,22 @@ export const german: StringsOverride = {
     ditherModes: { none: "Keine", ordered: "Geordnet" },
   },
 
+  dithering: {
+    choices: { inherit: "Wie das, worin es liegt", on: "An", off: "Aus" },
+    help: {
+      on: "Gut für Fotos. Text und Linien sind vielleicht schlechter zu lesen, außer in einer Farbe des Displays.",
+      off: "Text, Symbole und Linien bleiben ohne Punkte. Helle Flächen können trotzdem aus Punkten entstehen.",
+      photoOff:
+        "Jeder Punkt bekommt die nächstliegende Farbe des Displays. Helle Teile können verschwinden.",
+    },
+    now: {
+      on: "Jetzt an: Farben, die das Display nicht hat, entstehen aus Punkten.",
+      off: "Jetzt aus: Text, Symbole und Linien bleiben ohne Punkte.",
+      photoOff:
+        "Jetzt aus: Jeder Punkt bekommt die nächstliegende Farbe des Displays. Helle Teile können verschwinden.",
+    },
+  },
+
   sending: {
     title: "Senden",
     help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",

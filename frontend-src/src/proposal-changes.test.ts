@@ -93,6 +93,7 @@ describe("changeTexts", () => {
     ["box", "width", "Width"],
     ["box", "background.width", "Outline width"],
     ["box", "locked", "Locked"],
+    ["box", "dithering", "Dithering"],
     // Nothing is left out only because nobody named it.
     ["card", "widget.options.extra.deep", "widget.options.extra.deep"],
   ])("calls %s %s “%s”", (id, way, label) => {

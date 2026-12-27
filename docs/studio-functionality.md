@@ -446,7 +446,7 @@ there moves it. The points of a small line or polygon do not.
   label and choices. Different values show "Mixed". An emptied number goes back to the default of
   each element, and the button beside a mixed one that may be left out sets it to "Auto" or "None". A change is one undo step. Locked elements and fields
   with a template or a rule stay as they are, and a line gives their number. Not offered are
-  the position, size and turn of the element itself, so also the size of a text or an icon, and texts,
+  the position, size, turn and dithering of the element itself, so also the size of a text or an icon, and texts,
   entities, sources, pictures, lists, rules and the sliders of a photo. Settings such as **Rotate** of
   two photos or **Text size** of two Inklets are offered.
   A selection with a container or a group has none, and neither has Basic.
@@ -462,6 +462,14 @@ there moves it. The points of a small line or polygon do not.
   be arranged is refused with the reason. Its children have a handle for the width and one for the
   height, where the layout leaves them to the child. Groups omit the background, select as a unit and scale their contents when resized. Enter
   or double-click to edit members.
+- Choose under **Dithering** whether an element is made of dots: on, off, or the same as what it is
+  in. It is last in **Appearance** of a primitive and in **Background** of a container. An Inklet
+  and a group have it in **Colors**. The help says what the choice means now, from the containers
+  around it and then the dashboard. What an element starts with stores nothing, which is on for an
+  Image and the same as what it is in for the rest. So for an Image the latter is stored as
+  `inherit`. Resetting **Appearance** removes the setting too. Without OpenDisplay from HACS it
+  cannot be changed or reset, and the help says why. The help also says when OpenDisplay makes the
+  colors for another reason, or when the dots of the dashboard are "None".
 - Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
   in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
   Studio first asks and names the number of elements. They have fixed values and look the same; only

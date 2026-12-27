@@ -231,6 +231,7 @@ import {
   type Direction,
 } from "./region-splits";
 import { withRotation } from "./rotation";
+import { setDithering } from "./dithering";
 import { turnableIds, turnRight } from "./turn-items";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import {
@@ -5967,6 +5968,13 @@ export class OdsApp extends LitElement {
     this.mutate((next) => replaceItem(next, withRotation(item, degrees)));
   }
 
+  private onDitheringChange(event: OdsEvent<"dithering-change">): void {
+    const { selectedItemId: id, primitives } = this;
+    this.mutate((dashboard) =>
+      setDithering({ dashboard, primitives }, id, event.detail.choice)
+    );
+  }
+
   private onContainerBackgroundChange(
     event: OdsEvent<"container-background-change">
   ): void {
@@ -6024,10 +6032,12 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"primitive-fields-reset">
   ): void {
     if (!this.canEditFields(Object.keys(event.detail.values))) return;
-    const { values } = event.detail;
-    this.mutate((next) =>
-      resetPrimitiveFields(next, this.selectedItemId, values, this.primitives)
-    );
+    const { values, dithering } = event.detail;
+    const { selectedItemId: id, primitives } = this;
+    this.mutate((dashboard) => {
+      resetPrimitiveFields(dashboard, id, values, primitives);
+      if (dithering) setDithering({ dashboard, primitives }, id, dithering);
+    });
   }
 
   private onPrimitiveChange(event: OdsEvent<"primitive-change">): void {
@@ -6472,6 +6482,7 @@ export class OdsApp extends LitElement {
         .preview=${this.preview}
         .displayName=${this.pictureDeviceName}
         .hasColorLibrary=${this.hasColorLibrary}
+        .devices=${this.displayDevices}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
@@ -6507,6 +6518,7 @@ export class OdsApp extends LitElement {
         @settings-open=${this.openSettings}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
+        @dithering-change=${this.onDitheringChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
         @binding-change=${this.onBindingChange}

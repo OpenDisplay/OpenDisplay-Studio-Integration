@@ -1692,3 +1692,18 @@ It can only be opened as a separate Draft.
 
 Accepted: after Studio is loaded again, the proposal can be applied.
 Since: 22.2b
+
+## An Inklet with `dithering: inherit` looks as if it had no setting
+
+In the YAML tab an Inklet can have `dithering: inherit`. Its photos then follow what it is in, while
+without the setting they start with dots. The properties show "Same as what it is in" for both.
+
+Accepted: the properties never write it for an Inklet. Choosing On or Off and going back removes it.
+Since: 17.3-2
+
+## Dithering is not among the settings that several elements share
+
+With several elements selected, the properties have no Dithering, and a template cannot decide it.
+
+Accepted: a container or group around them sets it for all, except for an Image, which has its own.
+Since: 17.3-2

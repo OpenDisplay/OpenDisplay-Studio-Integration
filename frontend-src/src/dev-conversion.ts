@@ -60,7 +60,7 @@ export const mockConvertedWidget = (
     element("21.4 °C", "text", { value: "21.4 °C", x: 40, y: 8, size: 24 }),
   ];
   const { id, name, locked, hidden, expressions, bindings, layoutRules } = item;
-  const { rotation } = item;
+  const { rotation, dithering } = item;
   return {
     id,
     name,
@@ -78,5 +78,6 @@ export const mockConvertedWidget = (
     ...(bindings && { bindings }),
     ...(layoutRules && { layoutRules }),
     ...(rotation && { rotation }),
+    ...(dithering && { dithering }),
   };
 };
