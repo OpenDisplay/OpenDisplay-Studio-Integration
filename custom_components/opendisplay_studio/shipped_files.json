@@ -120,6 +120,7 @@
   "prepared_primitives.py",
   "primitives/__init__.py",
   "private_attributes.py",
+  "quarter_turn.py",
   "raw_yaml.py",
   "refresh_entities.py",
   "refresh_rules.py",
