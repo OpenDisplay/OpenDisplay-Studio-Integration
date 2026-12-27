@@ -1,8 +1,9 @@
 """
 The tool that finds the entities of the home that the user shares with assistants.
 
-It asks which entities are shared before it looks at any text, and it searches only what
-the answer shows. So nothing in an answer depends on something that is hidden.
+It asks which entities are shared before it looks at anything else of them, and it
+searches only what the answer shows. So nothing in an answer depends on something that
+is hidden.
 """
 
 from __future__ import annotations
@@ -10,20 +11,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Final, override
 
 import voluptuous as vol
-from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS
-from homeassistant.const import (
-    CURRENCY_CENT,
-    CURRENCY_DOLLAR,
-    CURRENCY_EURO,
-    UnitOfEnergy,
-    UnitOfVolume,
-)
-from homeassistant.generated.currencies import ACTIVE_CURRENCIES
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 
 from .assistant_access import Refusal
-from .assistant_hiding import HIDDEN, is_shared, shown_name
+from .assistant_hiding import HIDDEN, SharedThings, is_shared, only_harmless
 from .assistant_tools import (
     ANSWERS_ARE_DATA,
     ReadingTool,
@@ -36,7 +28,7 @@ from .home_entities import HomeEntities, checked_config, entity_config
 from .strangers_text import MAX_NAME_SHOWN, shown_text
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, State
 
     from .widgets import WidgetRegistry
 
@@ -55,13 +47,8 @@ HOW_TO_SHARE: Final = (
     'share more in the settings of Home Assistant, under "Voice assistants" and '
     '"Expose".'
 )
-_MONEY: Final = (*ACTIVE_CURRENCIES, CURRENCY_CENT, CURRENCY_DOLLAR, CURRENCY_EURO)
-_UNITS: Final = frozenset(
-    [
-        *(str(unit) for units in DEVICE_CLASS_UNITS.values() for unit in units if unit),
-        *(f"{one}/{per}" for one in _MONEY for per in (*UnitOfEnergy, *UnitOfVolume)),
-    ]
-)
+# Of the text to search for.
+LONGEST_SEARCH: Final = 200
 
 
 class FindEntities(ReadingTool):
@@ -72,8 +59,8 @@ class FindEntities(ReadingTool):
     description = (
         "Find entities of this home for the sources of Inklets. It searches only those "
         "that the user shares with assistants, and never tells their values. Without "
-        "any input it lists all of them. If more is true, there are others: search for "
-        f"something more exact. {ANSWERS_ARE_DATA}"
+        f"any input it lists the first {USUAL_LIMIT} by name. If more is true, there "
+        f"are others: search for something more exact. {ANSWERS_ARE_DATA}"
     )
     parameters = vol.Schema(
         {
@@ -81,7 +68,7 @@ class FindEntities(ReadingTool):
                 "text",
                 default="",
                 description="Optional. Words that all are in the id, name or area.",
-            ): str,
+            ): vol.All(str, vol.Length(max=LONGEST_SEARCH)),
             vol.Optional(
                 "domain", description="Optional. Such as sensor or calendar."
             ): str,
@@ -105,19 +92,23 @@ class FindEntities(ReadingTool):
         config: dict[str, Any] = {}
         if "for_source" in inputs:
             config = _source_config(hass.data[DOMAIN].widgets, inputs["for_source"])
-            # The first time, this can read a file.
-            await hass.async_add_executor_job(checked_config, config)
-        offered = HomeEntities(hass).offered(config)
-        if offered is None:
+        nothing_shared = SharedThings(hass, "")
+        # What fits a filter would tell what the filter hides.
+        if only_harmless(config, nothing_shared) != config:
             raise RefusedError(SOURCE_UNKNOWN)
-        shared = [
-            _known(hass, entity_id)
-            for entity_id in offered
-            if inputs.get("domain") in {None, entity_id.partition(".")[0]}
-            and is_shared(hass, entity_id)
-        ]
+        # The first time, this can read a file.
+        checked = await hass.async_add_executor_job(checked_config, config)
+        shared = {
+            state.entity_id: state
+            for state in hass.states.async_all(inputs.get("domain"))
+            if is_shared(hass, state.entity_id)
+        }
+        fitting = HomeEntities(hass, shared.values()).fitting(checked)
+        if fitting is None:
+            raise RefusedError(SOURCE_UNKNOWN)
+        known = [_known(hass, shared[entity_id]) for entity_id in fitting]
         return await hass.async_add_executor_job(
-            _found, shared, inputs["text"], inputs["limit"]
+            _found, known, nothing_shared, inputs["text"], inputs["limit"]
         )
 
 
@@ -132,25 +123,26 @@ def _source_config(registry: WidgetRegistry, name: str) -> dict[str, Any]:
     raise RefusedError(SOURCE_UNKNOWN)
 
 
-def _known(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
+def _known(hass: HomeAssistant, state: State) -> dict[str, Any]:
     """Return what a shared entity has, before any check, in the event loop."""
-    state = hass.states.get(entity_id)
-    entry = er.async_get(hass).async_get(entity_id)
+    entry = er.async_get(hass).async_get(state.entity_id)
     area_id = er.async_get_effective_area_id(hass, entry) if entry else None
     area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return {
-        "id": entity_id,
-        "name": state.name if state else None,
+        "id": state.entity_id,
+        "name": state.name,
         "area": area.name if area else None,
-        "unit": state.attributes.get("unit_of_measurement") if state else None,
-        "device_class": state.attributes.get("device_class") if state else None,
+        "unit": state.attributes.get("unit_of_measurement"),
+        "device_class": state.attributes.get("device_class"),
     }
 
 
-def _found(shared: list[dict[str, Any]], text: str, limit: int) -> dict[str, Any]:
+def _found(
+    known: list[dict[str, Any]], nothing_shared: SharedThings, text: str, limit: int
+) -> dict[str, Any]:
     """Return the entities with all words. It takes too long for the event loop."""
-    words = text.casefold().split()
-    entities = [_shown(entity) for entity in shared]
+    words = set(text.casefold().split())
+    entities = [_shown(entity, nothing_shared) for entity in known]
     found = [entity for entity in entities if _has_words(entity, words)]
     found.sort(key=by_name)
     answer = {
@@ -161,19 +153,18 @@ def _found(shared: list[dict[str, Any]], text: str, limit: int) -> dict[str, Any
     return within_limit(answer)
 
 
-def _shown(entity: dict[str, Any]) -> Entity:
+def _shown(entity: dict[str, Any], nothing_shared: SharedThings) -> Entity:
     """Return what is plain of an entity, and leave out what it does not have."""
     shown = {"id": entity["id"], "name": HIDDEN}
     for key in ("name", "area", "unit", "device_class"):
+        text = entity[key]
         # An integration can give anything as an attribute.
-        if text := str(entity[key] or ""):
-            is_known = key == "unit" and text in _UNITS
-            plain = text if is_known else shown_name(text)
-            shown[key] = shown_text(plain, MAX_NAME_SHOWN)
+        if isinstance(text, str) and text:
+            shown[key] = shown_text(nothing_shared.text(text), MAX_NAME_SHOWN)
     return shown
 
 
-def _has_words(entity: Entity, words: list[str]) -> bool:
+def _has_words(entity: Entity, words: set[str]) -> bool:
     """Return whether every word is in a text that the answer shows."""
     texts = [entity["id"], entity["name"], entity.get("area", HIDDEN)]
     searched = "\n".join(text for text in texts if text != HIDDEN).casefold()

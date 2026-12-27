@@ -19,6 +19,7 @@ from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.opendisplay_studio import assistant_access
+from custom_components.opendisplay_studio.assistant_tools import ReadingTool
 from custom_components.opendisplay_studio.const import DOMAIN
 
 from .test_devices import ColorScheme, add_device
@@ -256,6 +257,43 @@ async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
     assert codes == ["turned_off"] * 6
     with pytest.raises(HomeAssistantError):
         await assistant.chat()
+
+
+@pytest.mark.parametrize("inputs", [{"types": ["text"]}, {"types": ["unknown"]}])
+@pytest.mark.parametrize("change", ["switch", "user"])
+async def test_who_loses_access_during_a_call_gets_no_answer(
+    assistant: Assistant,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+    inputs: dict[str, Any],
+) -> None:
+    await assistant.turn(on=True)
+    # The first user is the owner, whom nobody can deactivate.
+    await assistant.sign_in()
+    await assistant.sign_in()
+    [tool] = [
+        tool
+        for tool in (await assistant.chat()).tools
+        if tool.name == "describe_elements"
+    ]
+    assert isinstance(tool, ReadingTool)
+    read = tool.async_read
+
+    async def read_during_the_change(*arguments: Any) -> dict[str, Any]:
+        if change == "switch":
+            await assistant.turn(on=False)
+        else:
+            user = await assistant.hass.auth.async_get_user(assistant.user_id or "")
+            assert user is not None
+            await assistant.hass.auth.async_update_user(user, is_active=False)
+        return await read(*arguments)
+
+    monkeypatch.setattr(tool, "async_read", read_during_the_change)
+
+    answer = await assistant.use(tool, **inputs)
+
+    expected = "turned_off" if change == "switch" else "not_allowed"
+    assert (answer.keys(), answer["error"]) == ({"error", "message"}, expected)
 
 
 async def test_displays_are_listed_without_addresses(

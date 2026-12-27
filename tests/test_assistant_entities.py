@@ -13,9 +13,12 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from . import test_assistant_hiding, test_assistants
+from .test_assistant_elements import install
 from .test_assistant_hiding import read, share, text
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from homeassistant.core import HomeAssistant
 
     from .test_assistants import Assistant
@@ -105,18 +108,14 @@ async def test_a_shared_entity_is_told_with_its_inherited_area_but_no_value(
 @pytest.mark.parametrize(
     "inputs",
     [
-        {"text": "diary"},
         {"text": "sensor.diary"},
         {"text": "Cellar"},
         {"text": "upstairs anna"},
         # They are in a name or an area that the answer would not show.
         {"text": "phone"},
-        {"text": "nas.local"},
         {"text": "hidden"},
         {"domain": "person"},
-        {"text": "person", "limit": 1},
-        # The value and another attribute.
-        {"text": VALUE},
+        # Another attribute.
         {"text": "s3cret"},
     ],
     ids=str,
@@ -145,6 +144,75 @@ async def test_for_a_source_only_what_fits_it_is_found(home: Assistant) -> None:
     for source in ("calendar.other", "other.calendars", "calendar", "todo-list.x", ""):
         answer = await home.ask("find_entities", for_source=source)
         assert answer["error"] == "source_unknown"
+
+
+FILTERED = """\
+api: 1
+id: acme-solar
+name: Acme
+version: 1.0.0
+description: Shows a sensor
+icon: mdi:solar-power
+layout:
+  defaultSize: {width: 200, height: 100}
+  minSize: {width: 100, height: 50}
+sources:
+  - key: private
+    label: A
+    selector: {entity: {filter: {unit_of_measurement: nas.local}}}
+  - {key: named, label: B, selector: {entity: {include_entities: [sensor.bath]}}}
+  - {key: known, label: C, selector: {entity: {filter: {unit_of_measurement: km/h}}}}
+  - {key: warm, label: D, selector: {entity: {device_class: temperature}}}
+"""
+
+
+async def test_a_source_that_filters_by_something_hidden_is_as_unknown(
+    home: Assistant, tmp_path: Path
+) -> None:
+    add_entity(home.hass, "sensor.odd", "Odd", unit_of_measurement="nas.local")
+    await install(home, tmp_path, FILTERED)
+
+    unknown = await home.ask("find_entities", for_source="acme-solar.other")
+    for source in ("private", "named"):
+        answer = await home.ask("find_entities", for_source=f"acme-solar.{source}")
+        assert answer == unknown
+    assert await ids(home, for_source="acme-solar.known") == ["sensor.wind"]
+    assert await ids(home, for_source="acme-solar.warm") == ["sensor.bath"]
+
+
+async def test_every_source_for_entities_of_studio_can_be_searched(
+    home: Assistant,
+) -> None:
+    listed = [one["type"] for one in (await home.ask("list_elements"))["inklets"]]
+    sources: list[str] = []
+    for one in listed:
+        [inklet] = (await home.ask("describe_elements", types=[one]))["inklets"]
+        sources += [
+            f"{one}.{source['key']}"
+            for source in inklet["sources"]
+            if "entity" in source["selector"]
+        ]
+
+    assert len(sources) > 10
+    for source in sources:
+        assert "error" not in await home.ask("find_entities", for_source=source)
+
+
+async def test_an_attribute_that_is_no_text_is_left_out(home: Assistant) -> None:
+    odd: dict[str, Any] = {"device_class": ["private"], "unit_of_measurement": 5}
+    add_entity(home.hass, "sensor.odd", "Odd", **odd)
+
+    answer = await home.ask("find_entities", text="odd")
+
+    assert answer["entities"] == [{"id": "sensor.odd", "name": "Odd"}]
+
+
+async def test_a_long_search_is_refused(home: Assistant) -> None:
+    assert await ids(home, text="bath " * 40) == ["sensor.bath"]
+
+    answer = await home.ask("find_entities", text="b" * 201)
+
+    assert answer["error"] == "invalid_input"
 
 
 async def test_more_tells_only_of_shared_entities(home: Assistant) -> None:

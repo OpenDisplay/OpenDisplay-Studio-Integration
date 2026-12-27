@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+import pytest
 from homeassistant.helpers.json import json_bytes
 
 from custom_components.opendisplay_studio.widget_reload import (
@@ -51,11 +52,12 @@ options:
 """
 
 
-async def install(reader: Assistant, tmp_path: Path) -> None:
+async def install(reader: Assistant, tmp_path: Path, manifest: str = ACME) -> None:
     """Add a good Inklet and a broken one while Home Assistant runs."""
     reader.hass.config.config_dir = str(tmp_path)
     folder = installed_widgets_path(reader.hass)
-    write_package(folder / "acme_solar", package_files(manifest=ACME))
+    name = manifest.split("id: ")[1].split("\n", maxsplit=1)[0].replace("-", "_")
+    write_package(folder / name, package_files(manifest=manifest))
     broken = ACME.replace("acme-solar", "acme-broken").replace("api: 1", "api: 99")
     write_package(folder / "acme_broken", package_files(manifest=broken))
     await async_reload_widgets(reader.hass)
@@ -100,6 +102,8 @@ async def test_a_description_has_the_choices_limits_and_defaults(
     assert (size["min"], size["max"], size["default"]) == (6, 256, 32)
     [data] = [field for field in plot["fields"] if field["key"] == "data"]
     assert "sensor" in data["nested"][0]["domains"]
+    assert (plot["geometry"], plot["extent"]) == ("box", {"x": 320, "y": 160})
+    assert [field.get("axis") for field in plot["fields"][:2]] == ["x", "y"]
 
 
 async def test_an_inklet_added_at_run_time_is_there_with_only_its_plain_texts(
@@ -129,6 +133,21 @@ async def test_an_inklet_added_at_run_time_is_there_with_only_its_plain_texts(
     assert [one for one in private if one in everything] == []
 
 
+@pytest.mark.parametrize("name", ["acme-1234567", "x" * 65])
+async def test_an_inklet_whose_type_is_of_no_use_is_in_no_answer(
+    reader: Assistant, tmp_path: Path, name: str
+) -> None:
+    """The first looks like a number of a phone. No dashboard can store the second."""
+    await install(reader, tmp_path, ACME.replace("acme-solar", name))
+
+    inklets = (await types_of(reader))["inklets"]
+    answer = await reader.ask("describe_elements", types=[name])
+
+    assert not {name, HIDDEN} & set(inklets)
+    assert "clock" in inklets
+    assert answer["error"] == "type_unknown"
+
+
 async def test_an_unknown_type_or_too_many_are_refused_without_a_part_of_an_answer(
     reader: Assistant,
 ) -> None:
@@ -146,11 +165,8 @@ async def test_an_unknown_type_or_too_many_are_refused_without_a_part_of_an_answ
 async def test_an_answer_that_would_be_too_large_is_refused_and_never_cut(
     reader: Assistant, tmp_path: Path
 ) -> None:
-    reader.hass.config.config_dir = str(tmp_path)
     label = "word " * 7000
-    package = package_files(manifest=ACME.replace("label: Mode", f"label: {label}"))
-    write_package(installed_widgets_path(reader.hass) / "acme_solar", package)
-    await async_reload_widgets(reader.hass)
+    await install(reader, tmp_path, ACME.replace("label: Mode", f"label: {label}"))
     assert "acme-solar" in (await types_of(reader))["inklets"]
 
     answer = await reader.ask("describe_elements", types=["acme-solar"])

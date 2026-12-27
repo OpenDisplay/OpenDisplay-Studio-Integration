@@ -1227,3 +1227,10 @@ Since: 22.1c
 `find_entities` shows a unit if a device class of Home Assistant has it, if it is a price such as
 `EUR/kWh` or if it is plain text. Any other one with a slash, such as `ct/kWh`, is `(hidden)`.
 Since: 22.1c
+
+## An assistant does not see some harmless things of Studio
+
+A version or a number with a letter directly before it, such as `v1.2`, is `(hidden)`, because it has
+the form of an entity id. An Inklet whose type has the form of a phone number, such as
+`acme-1234567`, or is longer than 64 characters is not listed for assistants.
+Since: 22.1c

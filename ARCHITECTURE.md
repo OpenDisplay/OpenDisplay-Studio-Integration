@@ -1370,9 +1370,10 @@ of its MCP Server, so off means not registered. Until the switch is on, neither 
 nor anything of `helpers.llm` is loaded. The overview in the settings only tells the state of the
 switch (`assistant_access`).
 
-- Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
-  went off. Only an active administrator gets an answer. A voice device names no user, and the users
-  of Home Assistant itself, such as that of the Supervisor, are no persons.
+- Each call of a tool asks `async_refusal` before the work and once more before the answer goes out,
+  because a chat keeps its tools after the switch went off, also while one of them works. Only an
+  active administrator gets an answer. A voice device names no user, and the users of Home Assistant
+  itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
 - The tools only read, and an answer goes to the provider of the assistant. In `assistant_tools.py`
@@ -1380,8 +1381,9 @@ switch (`assistant_access`).
   sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
   and the definitions of the primitives at each call and have no list of their own, so a new package
-  or field is in the next answer. A broken package is in neither. The 8 types that one call may
-  describe fit 32 KB, whichever of Studio they are. An answer that is larger is refused.
+  or field is in the next answer. A broken package is in neither, nor is one whose type is not plain
+  or longer than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever
+  of Studio they are. An answer that is larger is refused.
 - An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
   through the same rule as a dashboard, with no entity taken as shared, because its maker can write
   anything there. The texts of Studio are given as they are.
@@ -1395,11 +1397,12 @@ switch (`assistant_access`).
 - An entity is shown if it exists here and is shared under "Voice assistants".
 - Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
   signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
-  digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
-  breaks and without them and the blanks around them. The color marks of the renderer, such as
-  `[red]`, are taken out before that. The names in both lists follow the same rule, and the lists
-  are sorted by what is shown. Known icons, the fonts of Studio and the random id of an element are
-  shown too.
+  digits, unless it is a number, a time, a day or an abbreviation. With a letter directly before it,
+  a number counts as a part of an id, such as `esp32.123`. It has to pass with its line breaks and
+  without them and the blanks around them. The color marks of the renderer, such as `[red]`, are
+  taken out before that. The names in both lists follow the same rule, and the lists are sorted by
+  what is shown. Known icons, units (`_UNITS`), the fonts of Studio and the random id of an element
+  are shown too.
 - A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
   numbers that are plain on their own and together, and functions in `_READING` that begin with the
   written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
@@ -1417,9 +1420,10 @@ switch (`assistant_access`).
 - `find_entities` (`assistant_entities.py`) asks first what is shared and then searches only the
   texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
   was found, the order is that of the shown names, and each answer has the same sentence on how to
-  share more. Of a state it reads the name, the unit and the device class. A unit is shown if a
-  device class has it, if it is a price for energy or a volume in a currency that Home Assistant
-  knows, or if it is plain. An unknown source is refused by its definition alone.
+  share more. Of a state it reads the name, the unit and the device class. A unit is shown if it
+  is one of `_UNITS` or plain. Those are the units of all device classes, and the prices for energy
+  or a volume in the currencies of Home Assistant. An unknown source is refused by its definition
+  alone, and so is one that filters by something that is not plain.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.

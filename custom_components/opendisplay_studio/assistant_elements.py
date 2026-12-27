@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Final, override
 import voluptuous as vol
 
 from .assistant_access import Refusal
-from .assistant_hiding import SharedThings, only_harmless
+from .assistant_hiding import SharedThings, is_plain, only_harmless
 from .assistant_tools import (
     ANSWERS_ARE_DATA,
     ReadingTool,
@@ -21,6 +21,7 @@ from .assistant_tools import (
 )
 from .const import DOMAIN
 from .primitives import DEFAULT_PRIMITIVES
+from .validation import MAX_ID_LENGTH
 from .widgets.options import option_fields
 
 if TYPE_CHECKING:
@@ -38,9 +39,12 @@ TYPE_UNKNOWN: Final = Refusal(
     "type_unknown",
     "There is no element with one of these types. Use types from list_elements.",
 )
-# What only the inspector of the editor needs to know of a field.
+# What only the editor needs to know of a primitive or a field.
 _ONLY_FOR_THE_EDITOR: Final = frozenset(
-    ["advanced", "axis", "entityValue", "section", "sharedAs", "studio", "visible"]
+    """
+    advanced automaticPlacement category entityValue icon order section sharedAs studio
+    visible
+    """.split()  # noqa: SIM905
 )
 _OF_OTHERS: Final = (
     "builtin is false for an Inklet that somebody else made. All its texts are theirs."
@@ -101,7 +105,7 @@ class DescribeElements(ReadingTool):
 
 def _listed(registry: WidgetRegistry, nothing_shared: SharedThings) -> Definition:
     """Return a line about each element. It takes too long for the event loop."""
-    inklets = _inklets(registry, nothing_shared, registry.widget_types)
+    inklets = _inklets(registry, nothing_shared, _usable_types(registry))
     names = ("type", "name", "description")
     answer = {
         "inklets": [
@@ -121,16 +125,26 @@ def _described(
     registry: WidgetRegistry, nothing_shared: SharedThings, types: set[str]
 ) -> Definition:
     """Return all about some elements. An Inklet and a primitive can share a type."""
-    if not types <= registry.widget_types | DEFAULT_PRIMITIVES.types:
+    inklet_types = types & _usable_types(registry)
+    if not types <= inklet_types | DEFAULT_PRIMITIVES.types:
         raise RefusedError(TYPE_UNKNOWN)
     answer = {
-        "inklets": _inklets(registry, nothing_shared, types & registry.widget_types),
+        "inklets": _inklets(registry, nothing_shared, inklet_types),
         "primitives": [
             _primitive(DEFAULT_PRIMITIVES.definition(primitive_type))
             for primitive_type in sorted(types & DEFAULT_PRIMITIVES.types)
         ],
     }
     return within_limit(answer)
+
+
+def _usable_types(registry: WidgetRegistry) -> set[str]:
+    """Return the Inklets that an answer can name and a dashboard can store."""
+    return {
+        widget_type
+        for widget_type in registry.widget_types
+        if len(widget_type) <= MAX_ID_LENGTH and is_plain(widget_type)
+    }
 
 
 def _inklets(
@@ -154,11 +168,9 @@ def _inklets(
 
 
 def _primitive(definition: Definition) -> Definition:
-    fields = [
-        {key: value for key, value in field.items() if key not in _ONLY_FOR_THE_EDITOR}
-        for field in definition["fields"]
-    ]
-    return {
-        **{key: definition[key] for key in ("type", "name", "description")},
-        "fields": fields,
-    }
+    fields = [_without_editor(field) for field in definition["fields"]]
+    return _without_editor(definition) | {"fields": fields}
+
+
+def _without_editor(values: Definition) -> Definition:
+    return {k: value for k, value in values.items() if k not in _ONLY_FOR_THE_EDITOR}

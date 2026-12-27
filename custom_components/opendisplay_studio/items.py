@@ -23,6 +23,7 @@ from .primitives import PrimitiveRegistry
 from .strangers_text import is_printable
 from .validation import (
     MAX_EMBEDDED_LENGTH,
+    MAX_ID_LENGTH,
     DashboardValidationError,
     boolean,
     box,
@@ -350,7 +351,7 @@ def _widget_body(widget: dict[str, Any], registry: WidgetRegistry) -> dict[str, 
 
 def _content_body(widget: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
     """Validate a widget's sources and options; keep those of an uninstalled widget."""
-    widget_type = string(widget.get("type"), "widget.type", 64)
+    widget_type = string(widget.get("type"), "widget.type", MAX_ID_LENGTH)
     if widget_type in registry.widget_types:
         return _installed_body(widget, registry.package(widget_type), registry)
     # The package may return; until then the item keeps everything it had.

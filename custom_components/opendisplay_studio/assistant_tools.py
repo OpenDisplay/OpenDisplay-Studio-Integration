@@ -106,13 +106,10 @@ class ReadingTool(llm.Tool):
             refusal = await async_refusal(hass, llm_context.context)
             if refusal is not None:
                 return _refused(refusal)
-            return llm.ToolResult(
-                await self.async_read(hass, self.parameters(tool_input.tool_args))
-            )
-        except RefusedError as err:
-            return _refused(err.refusal)
-        except vol.Invalid:
-            return _refused(INVALID_INPUT)
+            result = await self._async_result(hass, tool_input)
+            # The user can take the right away while a tool works.
+            refusal = await async_refusal(hass, llm_context.context)
+            return result if refusal is None else _refused(refusal)
         except Exception as err:  # noqa: BLE001 - whatever is wrong
             # Its message can name anything, so the log has only its type and place.
             LOGGER.error(
@@ -121,6 +118,17 @@ class ReadingTool(llm.Tool):
                 *kind_of(err),
             )
             return _refused(FAILED)
+
+    async def _async_result(
+        self, hass: HomeAssistant, tool_input: llm.ToolInput
+    ) -> llm.ToolResult:
+        try:
+            inputs = self.parameters(tool_input.tool_args)
+            return llm.ToolResult(await self.async_read(hass, inputs))
+        except RefusedError as err:
+            return _refused(err.refusal)
+        except vol.Invalid:
+            return _refused(INVALID_INPUT)
 
     @abstractmethod
     async def async_read(
