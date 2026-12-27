@@ -195,6 +195,7 @@ import {
   type EditorView,
   type GalleryFailure,
   type OdsEvent,
+  type SettingsTab,
   type PanelTabId,
 } from "./events";
 import {
@@ -903,6 +904,8 @@ export class OdsApp extends LitElement {
    * without closing them, so a paste that waits is void too.
    */
   private openingRound = 0;
+  /** The tab that the settings open with. */
+  private settingsTab: SettingsTab = "overview";
   @state() private displayDevices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @state() private unavailableDisplays: string[] = [];
@@ -4756,7 +4759,8 @@ export class OdsApp extends LitElement {
     this.pictures.see(event.detail.dashboardIds);
   }
 
-  private openSettings(): void {
+  private openSettings(event: OdsEvent<"settings-open">): void {
+    this.settingsTab = event.detail.tab;
     this.show("settings");
   }
 
@@ -5917,6 +5921,7 @@ export class OdsApp extends LitElement {
       ${this.renderGuideNews()} ${this.renderNotice()}
       <ods-settings
         .hass=${this.hass}
+        .tab=${this.settingsTab}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
         .picturesOutdated=${this.drawAgainFor}

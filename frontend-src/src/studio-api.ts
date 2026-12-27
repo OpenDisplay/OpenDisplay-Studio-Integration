@@ -11,6 +11,7 @@ import type {
   FreedContainer,
   DisplayList,
   ScheduleChange,
+  DisplayHealthNews,
   DisplaysNews,
   FontInfo,
   HomeAssistant,
@@ -376,6 +377,17 @@ export const subscribeDisplays = (
     { resubscribe: false }
   );
 
+/** Tells of the condition of all displays, as `subscribeDelivery` does. */
+export const subscribeDisplayHealth = (
+  connection: HomeAssistant["connection"],
+  tell: (news: DisplayHealthNews) => void
+): Promise<() => Promise<void>> =>
+  connection.subscribeMessage<DisplayHealthNews>(
+    tell,
+    { type: "opendisplay_studio/subscribe_display_health" },
+    { resubscribe: false }
+  );
+
 /** Tells of the last sends to one display, as `subscribeDelivery` does. */
 export const subscribeSends = (
   connection: HomeAssistant["connection"],
@@ -392,12 +404,14 @@ export const subscribeSends = (
 export const sentPicture = (
   hass: HomeAssistant,
   deviceId: string,
-  sendId: string
+  sendId: string,
+  isSmall = false
 ): Promise<SentPicture> =>
   hass.callWS<SentPicture>({
     type: "opendisplay_studio/sent_picture",
     device_id: deviceId,
     send_id: sendId,
+    ...(isSmall && { small: true }),
   });
 
 /** Sends that picture to the same display again. `digest` is that of the one on the screen. */

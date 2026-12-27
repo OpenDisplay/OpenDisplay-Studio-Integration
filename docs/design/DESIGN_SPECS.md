@@ -91,9 +91,11 @@ sharing are not part of the gallery.
 Settings opens from the gallery and has one tab for each subject: an overview, the displays,
 the fonts and the widgets. Each tab begins with what it is for.
 
-`Displays` has two levels. The first is a list with one row for each display: its name, its usual
-dashboard and its last update, and below that, with an icon and words, what needs a look, such as
-a pause or a low battery. The whole row opens the details of its display, and `All displays` or
+A button beside `Settings` in the gallery leads to `Displays` and counts those that need attention.
+`Displays` has two levels. The first is a list with one row for each display: a small copy of its
+last picture, its name, its usual dashboard and its last update, and below that, with an icon and
+words, why it needs attention, or a pause. Those that need attention come first, but no row moves
+while the user looks at the list. The whole row opens the details of its display, and `All displays` or
 Escape leads back. The focus goes to the name of the display on the way in and to its row on the
 way back. A single display is open at once, without a list.
 

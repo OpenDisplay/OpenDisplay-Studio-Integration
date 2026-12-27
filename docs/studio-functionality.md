@@ -1180,8 +1180,19 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 The tab **Displays** of the settings lists every display that Home Assistant has reached at least
 once. A row has the name, the usual dashboard and the last update. While a rule runs, it has the
 dashboard of the rule and until when instead, and in a pause the one that got there last, if Studio
-knows it. It says if the display is paused, if its battery is low, if it cannot be reached, and if
-some of its settings cannot be used. It opens the details, and **All displays** or Escape leads back
+knows it. A small copy of the last picture stands beside it, if Studio still has it. If OpenDisplay
+did not say that this one arrived, the row says "not confirmed".
+
+A display needs attention for one of these reasons, and its row names each with an icon: settings
+that cannot be used, a dashboard that was deleted, is a Draft, is broken or has another size, a last
+picture that did not arrive, a low battery, or no contact. A pause is named too, but is no reason.
+Neither is a display that sleeps, a picture that waits, or anything that is unknown. Those that need
+attention come first, then the others by name. The order is made when the tab opens and when a
+display comes or goes, so that no row moves away while you look. Displays that are set up but were
+never reached are named below. **Displays** in the list of dashboards opens this tab and counts the
+displays that need attention.
+
+A row opens the details, and **All displays** or Escape leads back
 to the row. Escape first closes what is open inside. A single display is open at once, without a
 list. If the open display is removed, the list comes back and says so.
 

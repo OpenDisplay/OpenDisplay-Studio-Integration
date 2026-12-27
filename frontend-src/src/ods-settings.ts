@@ -1,6 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { emit } from "./events";
+import { emit, type SettingsTab } from "./events";
 import { loadFonts } from "./font-catalog";
 import type { GuideNews } from "./guide-session";
 import { NO_PACKAGE_WORK, type PackageState } from "./package-work";
@@ -16,8 +16,6 @@ import "./ods-settings-displays";
 import "./ods-settings-fonts";
 import "./ods-settings-overview";
 import "./ods-settings-widgets";
-
-export type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 
 /** What each tab is for and what can be done there. */
 const about = (): Record<

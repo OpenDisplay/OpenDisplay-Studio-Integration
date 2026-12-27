@@ -6,6 +6,8 @@ import {
   queryAll,
   state,
 } from "lit/decorators.js";
+import { attentionCount } from "./display-health";
+import { DisplayWatch } from "./display-watch";
 import { listDashboards, type DashboardSort } from "./dashboards";
 import { focusOnce, inputValue } from "./dom";
 import {
@@ -15,6 +17,7 @@ import {
   type GalleryFailure,
   type OdsEvent,
 } from "./events";
+import { HealthWatch } from "./health-watch";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
 import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
@@ -90,6 +93,15 @@ export class OdsGallery extends LitElement {
         height: 17px;
         line-height: 1;
         --mdc-icon-size: 17px;
+      }
+      .dashboard-attention {
+        min-width: 18px;
+        padding: 3px 5px;
+        border: 1px solid var(--warning-color);
+        border-radius: 999px;
+        color: var(--studio-text);
+        font-size: 11px;
+        font-weight: 700;
       }
       .dashboard-library-tools {
         display: grid;
@@ -256,6 +268,9 @@ export class OdsGallery extends LitElement {
   @queryAll("ods-dashboard-card")
   private cards!: NodeListOf<OdsDashboardCard>;
 
+  private readonly displays = new DisplayWatch(this);
+  private readonly health = new HealthWatch(this);
+
   /** The boxes on the screen. A card can show another dashboard after a search. */
   private readonly boxesOnScreen = new Set<Element>();
   private readonly screen = new IntersectionObserver((entries) =>
@@ -362,7 +377,11 @@ export class OdsGallery extends LitElement {
   }
 
   private openSettings(): void {
-    emit(this, "settings-open");
+    emit(this, "settings-open", { tab: "overview" });
+  }
+
+  private openDisplays(): void {
+    emit(this, "settings-open", { tab: "displays" });
   }
 
   private importFile(): void {
@@ -550,6 +569,38 @@ export class OdsGallery extends LitElement {
     `;
   }
 
+  private renderDisplaysButton(): TemplateResult {
+    const count = attentionCount(
+      this.displays.news?.displays,
+      this.health.news?.displays
+    );
+    const { tabs } = strings.settings;
+    const { needAttention } = strings.displays.health;
+    const name =
+      count > 0 ? `${tabs.displays}: ${needAttention(count)}` : tabs.displays;
+    return html`
+      <ha-button
+        class="dashboard-displays-button"
+        appearance="plain"
+        aria-label=${name}
+        title=${name}
+        @click=${this.openDisplays}
+      >
+        <span class="dashboard-new-button-label">
+          <ha-icon icon="mdi:monitor"></ha-icon>
+          <span>${tabs.displays}</span>
+          ${
+            count > 0
+              ? html`
+                  <span class="dashboard-attention">${count}</span>
+                `
+              : nothing
+          }
+        </span>
+      </ha-button>
+    `;
+  }
+
   protected render(): TemplateResult {
     const dashboards = listDashboards(
       this.dashboards,
@@ -574,6 +625,7 @@ export class OdsGallery extends LitElement {
             </div>
           </div>
           <div class="dashboard-library-actions">
+            ${this.renderDisplaysButton()}
             <ha-button
               class="dashboard-settings-button"
               appearance="plain"

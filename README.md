@@ -741,8 +741,9 @@ this on, and nothing turns on by itself:
 - In Home Assistant, choose it with the entity **Dashboard** of the display. See
   [Control a display from Home Assistant](#control-a-display-from-home-assistant).
 
-**Displays** lists all your displays, each with its dashboard, its last update and what needs a look,
-such as a low battery. Choose one to see everything about it. A single display is open at once.
+**Displays** lists all your displays, each with its dashboard and a small copy of its last picture.
+Those that need attention come first, with the reason, such as a low battery or a picture that did
+not arrive. The button **Displays** in the list of dashboards leads there and counts them. Choose one to see everything about it. A single display is open at once.
 
 The switch **Keep up to date** is there, and you see when the last picture arrived, what waits and
 why. **Last sends** answers why a display changed, or why it did not: each of the last 20 sends of

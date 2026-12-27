@@ -10,6 +10,7 @@ import {
 import {
   callCount,
   changeDisplay,
+  changeHealth,
   finishCommands,
   lastCall,
   onCommand,
@@ -65,6 +66,8 @@ test.describe("the list", () => {
       pause: { until: "2026-12-24T19:20:00+00:00" },
       battery: { level: 12, isLow: true, isMarkShown: true },
     });
+    const lastConfirmed = { sendId: "a", at: "2026-12-24T18:10:00Z" };
+    await changeHealth(page, "hallway", { lastConfirmed });
 
     await expect(overview(page)).toHaveCount(2);
     await expect(page.locator("ods-display-details")).toHaveCount(0);

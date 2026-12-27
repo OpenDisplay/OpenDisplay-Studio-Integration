@@ -843,6 +843,23 @@ export const german: StringsOverride = {
           "OpenDisplay wurde währenddessen ausgeschaltet oder neu geladen",
       },
     },
+    health: {
+      needAttention: (count: number): string =>
+        count === 1
+          ? "1 braucht Aufmerksamkeit"
+          : `${count} brauchen Aufmerksamkeit`,
+      dashboards: {
+        deleted: "Das Dashboard wurde gelöscht",
+        draft: "Das Dashboard ist ein Entwurf",
+        broken: "Das Dashboard ist defekt",
+        other_size: "Das Dashboard hat eine andere Größe",
+      },
+      notArrived: "Das letzte Bild kam nicht an",
+      lastSent: (time: string): string =>
+        `Zuletzt gesendet: ${time} (nicht bestätigt)`,
+      neverReached: (names: string): string =>
+        `Eingerichtet, aber nie erreicht: ${names}`,
+    },
     changeFailed:
       "Die Einstellungen des Displays konnten nicht geändert werden",
     noAnswer:

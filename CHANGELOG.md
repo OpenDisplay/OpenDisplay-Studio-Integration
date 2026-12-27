@@ -139,6 +139,10 @@
   pictures stay in the memory of Home Assistant until it restarts, and Studio never writes them to a
   file. "Last sends" also keeps the last update that is known to have reached the display, however
   many failed since.
+- See at a glance which displays need your attention. The list of displays puts them first and says
+  why, such as a deleted dashboard, a picture that did not arrive or a low battery, beside a small
+  copy of the last picture. In the list of dashboards the new button "Displays" leads there and
+  counts them. Displays that are set up but were never reached are named too.
 - Studio can tell the condition of each display: battery, signal, last contact, whether it can be
   reached, firmware and what it has. What Home Assistant does not know is told as unknown, and never
   as a warning. The page that shows it follows in the panel.

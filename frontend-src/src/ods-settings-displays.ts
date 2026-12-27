@@ -3,11 +3,13 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BatteryMarkSaves } from "./battery-mark-saves";
+import { attentionCount, attentionFirst } from "./display-health";
 import { DisplayWatch } from "./display-watch";
 import { focusedElement, focusOnce } from "./dom";
 import type { OdsEvent } from "./events";
 import { hasNoFocus } from "./floating-part";
 import type { GuideNews } from "./guide-session";
+import { HealthWatch } from "./health-watch";
 import { createId } from "./ids";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { MarginSaves } from "./margin-saves";
@@ -125,6 +127,9 @@ export class OdsSettingsDisplays extends LitElement {
   private notedNews?: DisplaysNews;
 
   private readonly watch = new DisplayWatch(this);
+  private readonly health = new HealthWatch(this);
+  /** The IDs as they stand in the list. New news mark a row, but do not move it. */
+  private order: string[] = [];
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
   private readonly marginSaves = new MarginSaves(() => this.requestUpdate());
   private readonly markSaves = new BatteryMarkSaves(() => this.requestUpdate());
@@ -145,7 +150,24 @@ export class OdsSettingsDisplays extends LitElement {
     this.noteNews();
     if (!this.hasUpdated && this.firstDeviceId) this.enter(this.firstDeviceId);
     if (this.watch.news) this.chooseLevel(this.watch.news);
+    this.noteOrder();
     this.hadFocus = Boolean(this.shadowRoot?.activeElement);
+  }
+
+  /** Whether the condition is known, or will not be told soon. */
+  private get canOrder(): boolean {
+    return this.health.news !== undefined || this.health.isRefused;
+  }
+
+  /** Only when the tab opens and when a display comes or goes. */
+  private noteOrder(): void {
+    const { displays } = this.watch.news ?? {};
+    if (!displays || !this.canOrder) return;
+    const isSame =
+      displays.length === this.order.length &&
+      displays.every(({ deviceId }) => this.order.includes(deviceId));
+    if (isSame) return;
+    this.order = attentionFirst(displays, this.health.news?.displays);
   }
 
   /** Each news once. Old ones say nothing about a command that failed after them. */
@@ -496,6 +518,7 @@ export class OdsSettingsDisplays extends LitElement {
         <ods-display-overview
           .hass=${this.hass}
           .display=${this.asShown(display)}
+          .health=${this.health.find(display.deviceId)}
           .dashboards=${this.dashboards}
           @display-open=${this.onOpen}
         ></ods-display-overview>
@@ -617,10 +640,32 @@ export class OdsSettingsDisplays extends LitElement {
       ({ deviceId }) => deviceId === this.openedId
     );
     if (opened) return this.renderDetails(opened);
+    return this.renderList(news.displays);
+  }
+
+  private renderList(displays: ScheduledDisplay[]): TemplateResult {
+    if (!this.canOrder) {
+      return html`
+        <p role="status">${strings.displays.loading}</p>
+      `;
+    }
+    const count = attentionCount(displays, this.health.news?.displays);
+    const rows = this.order.flatMap(
+      (id) => displays.find(({ deviceId }) => deviceId === id) ?? []
+    );
     return html`
+      ${
+        count > 0
+          ? html`
+              <p class="attention">
+                ${strings.displays.health.needAttention(count)}
+              </p>
+            `
+          : nothing
+      }
       <ul class="list">
         ${repeat(
-          news.displays,
+          rows,
           ({ deviceId }) => deviceId,
           (display) => this.renderRow(display)
         )}
@@ -628,10 +673,24 @@ export class OdsSettingsDisplays extends LitElement {
     `;
   }
 
+  /** One of several displays, and a page of one, stand alone. */
+  private renderNeverReached(): TemplateResult | typeof nothing {
+    const names = this.health.news?.neverReached ?? [];
+    const isAlone = this.openedId && (this.hasList || this.openedPage);
+    if (names.length === 0 || isAlone) return nothing;
+    const { health, openIntegrations } = strings.displays;
+    return html`
+      <p>
+        ${health.neverReached(names.join(", "))}.
+        <a href=${INTEGRATIONS_PAGE}>${openIntegrations}</a>
+      </p>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       ${this.renderRefused()} ${this.renderPausesLost()} ${this.renderNotice()}
-      ${this.renderDisplays()}
+      ${this.renderDisplays()} ${this.renderNeverReached()}
     `;
   }
 }

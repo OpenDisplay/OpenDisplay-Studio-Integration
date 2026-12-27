@@ -271,9 +271,7 @@ test("the hint names every dashboard that lost a version", async ({ page }) => {
   await expect(library).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(library).not.toHaveAttribute("tabindex");
-  await expect(
-    library.getByRole("button", { name: "Open settings" })
-  ).toBeFocused();
+  await expect(library.getByRole("button", { name: "Displays" })).toBeFocused();
 });
 
 test.describe("with the dashboard open in the editor", () => {

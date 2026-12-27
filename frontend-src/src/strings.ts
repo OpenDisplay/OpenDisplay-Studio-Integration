@@ -11,6 +11,7 @@ import type {
   ScheduleErrorCode,
   SendCause,
   SendFailure,
+  UsualDashboard,
   WaitingReason,
 } from "./types";
 
@@ -874,6 +875,21 @@ export const strings = {
           "the picture could not be sent. The log of Home Assistant says why",
         upload_stopped: "OpenDisplay was turned off or loaded again meanwhile",
       } satisfies Record<SendFailure, string>,
+    },
+    /** What needs attention. */
+    health: {
+      needAttention: (count: number): string =>
+        count === 1 ? "1 needs attention" : `${count} need attention`,
+      dashboards: {
+        deleted: "The dashboard was deleted",
+        draft: "The dashboard is a draft",
+        broken: "The dashboard is broken",
+        other_size: "The dashboard has another size",
+      } satisfies Record<Exclude<UsualDashboard["state"], "ready">, string>,
+      notArrived: "The last picture did not arrive",
+      lastSent: (time: string): string => `Last sent: ${time} (not confirmed)`,
+      neverReached: (names: string): string =>
+        `Set up, but never reached: ${names}`,
     },
     changeFailed: "Could not change the settings of the display",
     noAnswer:

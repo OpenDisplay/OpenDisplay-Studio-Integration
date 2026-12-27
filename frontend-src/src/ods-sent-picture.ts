@@ -3,7 +3,6 @@ import {
   html,
   LitElement,
   nothing,
-  svg,
   type PropertyValues,
   type TemplateResult,
 } from "lit";
@@ -27,7 +26,6 @@ import {
   loadProblem,
   nextDashboard,
   resendProblem,
-  uprightPlacement,
   type PictureProblem,
 } from "./sent-picture";
 import { strings } from "./strings";
@@ -38,25 +36,15 @@ import type {
   HomeAssistant,
   LastSend,
   ScheduledDisplay,
-  SentPicture,
 } from "./types";
+import {
+  loadSentPicture,
+  renderUpright,
+  type LoadedPicture,
+} from "./upright-picture";
 
 /** So long a newer picture is shown before it can be sent. */
 const LOOK_FIRST_MS = 800;
-
-/** A picture that is loaded, and the size it has. */
-interface LoadedPicture extends SentPicture {
-  width: number;
-  height: number;
-}
-
-const measured = async (sent: SentPicture): Promise<LoadedPicture> => {
-  const image = new Image();
-  image.src = sent.picture;
-  await image.decode();
-  const { naturalWidth: width, naturalHeight: height } = image;
-  return { ...sent, width, height };
-};
 
 /**
  * Shows the picture of one of the last sends to a display, and sends exactly that one again.
@@ -159,8 +147,7 @@ export class OdsSentPicture extends LitElement {
     this.problem = undefined;
     this.shown = undefined;
     try {
-      const sent = await api.sentPicture(hass, display.deviceId, send.id);
-      this.shown = await measured(sent);
+      this.shown = await loadSentPicture(hass, display.deviceId, send.id);
     } catch (error) {
       this.problem = loadProblem(error);
     }
@@ -263,26 +250,7 @@ export class OdsSentPicture extends LitElement {
           `
         : nothing;
     }
-    const { width, height, transform } = uprightPlacement(
-      shown,
-      shown.rotation
-    );
-    return html`
-      <svg
-        role="img"
-        aria-label=${strings.displays.sentPicture.picture}
-        style=${`--shape: ${width / height}`}
-        viewBox=${`0 0 ${width} ${height}`}
-        width=${width}
-      >
-        ${svg`<image
-          href=${shown.picture}
-          width=${shown.width}
-          height=${shown.height}
-          transform=${transform}
-        ></image>`}
-      </svg>
-    `;
+    return renderUpright(shown, strings.displays.sentPicture.picture);
   }
 
   /** What became of it then. */

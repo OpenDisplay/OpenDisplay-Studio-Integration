@@ -4,11 +4,17 @@ import { comingMoments, nextChangeText } from "./coming-changes";
 import { pausedText } from "./display-pause";
 import { shownText } from "./display-lists";
 import { emit } from "./events";
-import { clockOf, momentText } from "./moment-text";
+import { attentionOf, lastUpdateText, type Attention } from "./display-health";
+import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
-import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
-import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
+import type {
+  Dashboard,
+  DisplayHealth,
+  HomeAssistant,
+  ScheduledDisplay,
+} from "./types";
+import "./ods-kept-picture";
 
 /** One display in the list of all of them. A press opens everything about it. */
 @customElement("ods-display-overview")
@@ -89,6 +95,7 @@ export class OdsDisplayOverview extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public health?: DisplayHealth;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
 
   @query("button") private button?: HTMLElement;
@@ -107,8 +114,7 @@ export class OdsDisplayOverview extends LitElement {
   }
 
   private renderState(
-    text: string,
-    icon: string,
+    { text, icon }: Attention,
     isWarning = false
   ): TemplateResult | typeof nothing {
     if (!text) return nothing;
@@ -121,29 +127,12 @@ export class OdsDisplayOverview extends LitElement {
   }
 
   private renderStates(): TemplateResult {
-    const { display } = this;
-    const { battery, isLoaded, error, marginsError } = display;
-    const text = strings.displays;
-    const isDamaged = Boolean(error ?? marginsError);
-    const unreachable = isLoaded ? "" : text.unreachable;
-    const lowBattery = battery?.isLow ? text.battery.low(battery.level) : "";
+    const { display, health } = this;
+    const paused = pausedText(display, clockOf(this.hass));
     return html`
       <span class="states">
-        ${this.renderState(
-          isDamaged ? text.damagedInList : "",
-          "mdi:alert-outline",
-          true
-        )}
-        ${this.renderState(
-          pausedText(display, clockOf(this.hass)),
-          "mdi:pause"
-        )}
-        ${this.renderState(
-          lowBattery,
-          "mdi:battery-alert-variant-outline",
-          true
-        )}
-        ${this.renderState(unreachable, "mdi:lan-disconnect")}
+        ${attentionOf(display, health).map((one) => this.renderState(one, true))}
+        ${this.renderState({ text: paused, icon: "mdi:pause" })}
       </span>
     `;
   }
@@ -151,15 +140,20 @@ export class OdsDisplayOverview extends LitElement {
   protected render(): TemplateResult {
     const { display, dashboards } = this;
     const clock = clockOf(this.hass);
-    const last = momentText(display.lastDeliveredAt, clock);
+    const last = lastUpdateText(display, this.health, clock);
     const name = shownText(display, dashboards, clock);
     const next = nextChangeText(display, dashboards, clock);
-    const shown = [
-      ...(name ? [name] : []),
-      ...(last ? [`${strings.displays.lastUpdate}: ${last}`] : []),
-    ];
+    const { lastHandedOver, lastConfirmed } = this.health ?? {};
+    const shown = [...(name ? [name] : []), ...(last ? [last] : [])];
     return html`
       <button type="button" @click=${this.open}>
+        <ods-kept-picture
+          small
+          aria-hidden="true"
+          .hass=${this.hass}
+          .deviceId=${display.deviceId}
+          .picture=${lastHandedOver ?? lastConfirmed ?? undefined}
+        ></ods-kept-picture>
         <span class="text">
           <span class="name">${display.name}</span>
           <span class="shown">${shown.join(" · ")}</span>
