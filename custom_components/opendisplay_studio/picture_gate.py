@@ -5,7 +5,7 @@ from __future__ import annotations
 from math import isfinite
 from typing import TYPE_CHECKING, Any, Final
 
-from .images import MEDIA_SOURCE_PREFIX, is_web_address, picture_address
+from .images import may_use_web, picture_address
 from .odl import ITEM_MARK, Box
 from .outside_access import Access, UnloadedPicture
 from .placeholders import unloaded_picture_elements
@@ -16,21 +16,9 @@ if TYPE_CHECKING:
 
     type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 
-# The media sources that are files of this Home Assistant. Another one can ask a server
-# as soon as it is resolved. Text to speech sends the text in its address.
-LOCAL_MEDIA: Final = tuple(
-    f"{MEDIA_SOURCE_PREFIX}{source}/"
-    for source in ("media_source", "image_upload", "ai_task")
-)
 FRAME_KEYS: Final = ("x", "y", "xsize", "ysize")
 # What a box takes over from its picture.
 KEPT_KEYS: Final[tuple[str, ...]] = (ITEM_MARK, "visible", "rotation")
-
-
-def _may_use_web(address: str) -> bool:
-    if address.startswith(MEDIA_SOURCE_PREFIX):
-        return not address.startswith(LOCAL_MEDIA)
-    return is_web_address(address)
 
 
 def _frame(element: dict[str, Any]) -> Box | None:
@@ -77,7 +65,7 @@ class PictureGate:
         address = picture_address(element)
         if address is None or self._access is Access.FULL:
             return False
-        return not self._access.reads_home or _may_use_web(address)
+        return not self._access.reads_home or may_use_web(address)
 
     def _with_boxes(self, elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
         label = common_strings(self._language)["picture_not_loaded"]

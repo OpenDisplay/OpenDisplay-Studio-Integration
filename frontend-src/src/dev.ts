@@ -1761,6 +1761,9 @@ const hass: HomeAssistant = {
       if (!hasRoomFor({ layout, display })) return refuseLayout();
       return mockLayoutFrames({ layout, display }) as T;
     }
+    if (message.type === "opendisplay_studio/assistant_access") {
+      return { isOn: false } as T;
+    }
     if (message.type === "opendisplay_studio/list_fonts") {
       return { fonts: describeFonts() } as T;
     }

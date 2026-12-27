@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   lastCall,
   libraryItem,
+  onCommand,
   openDashboard,
   openGallery,
   openKitchen,
@@ -18,6 +19,22 @@ const LORA = {
   mimeType: "font/ttf",
   buffer: Buffer.from("not really a font, the harness does not read it"),
 };
+
+const ASSISTANTS = "opendisplay_studio/assistant_access";
+
+/** From now on the backend says that AI assistants may use Studio. */
+const turnAssistantsOn = (page: Page) =>
+  page.evaluate((command) => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    const callWS = (message: { type: string }): Promise<unknown> =>
+      message.type === command
+        ? Promise.resolve({ isOn: true })
+        : hass.callWS(message);
+    panel.hass = { ...hass, callWS };
+  }, ASSISTANTS);
 
 const settingsButton = (page: Page) =>
   page.getByRole("button", { name: "Open settings" });
@@ -57,6 +74,30 @@ test("shows the settings overview and returns to the dashboard list", async ({
     await expect(tiles.filter({ hasText: "Fonts installed" })).toContainText(
       "9"
     );
+  });
+
+  await test.step("says that assistants are off, and where to change it", async () => {
+    const line = page.locator("ods-settings-overview .assistants");
+    await expect(line).toContainText("AI assistants: off");
+    await expect(line.getByRole("link")).toHaveAttribute(
+      "href",
+      "/config/integrations/integration/opendisplay_studio"
+    );
+  });
+
+  await test.step("asks again when the overview opens again", async () => {
+    const line = page.locator("ods-settings-overview .assistants");
+    await turnAssistantsOn(page);
+    await openTab(page, "Fonts");
+    await openTab(page, "Overview");
+    await expect(line).toContainText("AI assistants: on");
+
+    // An old answer does not stay while there is no new one.
+    await onCommand(page, ASSISTANTS, "wait");
+    await openTab(page, "Fonts");
+    await openTab(page, "Overview");
+    await expect(page.locator("ods-settings-overview .tile")).toHaveCount(4);
+    await expect(line).toHaveCount(0);
   });
 
   await test.step("returns to the dashboard list", async () => {

@@ -1129,15 +1129,24 @@ export class OdsCanvas extends LitElement {
 
   /**
    * Shows where letting go would take an element: the container it goes to, and the place in
-   * it if that arranges its elements. Without a place, nothing is shown any more.
+   * it if that arranges its elements. Without a place, nothing is shown any more. An element
+   * without an id is new, and goes into a container also while its place in there is not known.
    */
   public showDropPlace(place?: DropPlace, itemId = ""): void {
     this.marker = place?.kind === "layout" ? place.slot.marker : undefined;
     const parent = locate(this.dashboard.items, itemId)?.parent;
+    const goal = place?.kind === "refused" ? undefined : place;
     const isGoingIn =
-      place?.kind === "layout" ||
-      (place?.kind === "absolute" && place.containerId !== parent?.id);
-    this.dropContainerId = isGoingIn ? (place.containerId ?? "") : "";
+      !itemId ||
+      goal?.kind === "layout" ||
+      (goal?.kind === "absolute" && goal.containerId !== parent?.id);
+    this.dropContainerId = (isGoingIn && goal?.containerId) || "";
+  }
+
+  /** Shows where a new element would go, again with each picture, until it gets no `placeOf`. */
+  public followNew(placeOf?: () => DropPlace | undefined): void {
+    this.refreshDrag = placeOf && (() => this.showDropPlace(placeOf()));
+    this.showDropPlace(placeOf?.());
   }
 
   /** The display pixel under a screen point, or undefined outside the canvas. */

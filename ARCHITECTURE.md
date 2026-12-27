@@ -1355,9 +1355,10 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
   the renderer writes its own errors to the log of Home Assistant, with their text.
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
-- A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
-  `ai_task`). Resolving another one can already send its address. A text to be spoken is never
-  resolved, wherever its address comes from: `images.py` refuses `media-source://tts/`.
+- A media source counts as the web unless it is a file of the home (`OUTSIDE_MEDIA` in
+  `images.py`). Resolving another one can already send its address. The list of web addresses at an
+  import uses the same rule. A text to be spoken and a dashboard of Studio are never resolved,
+  wherever the address comes from: `images.py` refuses the sources in `NO_PICTURE_SOURCES`.
 
 ### AI assistants
 
@@ -1366,7 +1367,8 @@ page. `assistant_access.py` follows it without a reload: it registers the API `o
 with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
 entry begins, also one that then fails. Home Assistant may offer each registered API to all clients
 of its MCP Server, so off means not registered. Until the switch is on, neither `assistant_api.py`
-nor anything of `helpers.llm` is loaded.
+nor anything of `helpers.llm` is loaded. The overview in the settings only tells the state of the
+switch (`assistant_access`).
 
 - Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
   went off. Only an active administrator gets an answer. A voice device names no user, and the users
