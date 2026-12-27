@@ -359,7 +359,7 @@ def _validate_primitive(
         if walk.has_debug_grid:
             fail("primitive.type: a dashboard can have only one debug_grid")
         walk.has_debug_grid = True
-    known = walk.primitives.field_keys(primitive_type)
+    known = walk.primitives.template_keys(primitive_type)
     single = _single(relative=place.relative)
     if place.relative:
         single |= walk.primitives.coordinate_keys(primitive_type)

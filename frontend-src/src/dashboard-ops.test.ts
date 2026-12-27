@@ -380,7 +380,13 @@ describe("a text that shows an entity", () => {
     ],
     [
       "a reset",
-      (dashboard) => resetPrimitiveFields(dashboard, "t", { value: "Text" }),
+      (dashboard) =>
+        resetPrimitiveFields(
+          dashboard,
+          "t",
+          { value: "Text" },
+          primitiveDefinitions
+        ),
     ],
   ])("shows %s instead of it", (_name, edit) => {
     const dashboard = boundDashboard();
@@ -436,7 +442,7 @@ describe("a text that shows an entity", () => {
     setPrimitiveField(dashboard, "t", "size", 40, primitiveDefinitions);
     setItemExpression(dashboard, "t", "x", "{{ 1 }}");
     setItemExpression(dashboard, "t", "value", null);
-    resetPrimitiveFields(dashboard, "t", { size: 20 });
+    resetPrimitiveFields(dashboard, "t", { size: 20 }, primitiveDefinitions);
 
     expect(dashboard.items[0].bindings).toEqual(bindings);
   });
@@ -472,7 +478,12 @@ describe("a color and the visibility that depend on an entity", () => {
   it("lose them one by one, by hand or with a reset", () => {
     const dashboard = ruled();
 
-    resetPrimitiveFields(dashboard, "t", { color: "black" });
+    resetPrimitiveFields(
+      dashboard,
+      "t",
+      { color: "black" },
+      primitiveDefinitions
+    );
     expect(dashboard.items[0].bindings).toEqual({ visible });
 
     setItemBinding(dashboard, "t", "visible", null);
@@ -522,7 +533,12 @@ describe("resetPrimitiveFields", () => {
     const dashboard = dashboardWith([item]);
     setPrimitiveField(dashboard, "t", "size", 40, primitiveDefinitions);
 
-    resetPrimitiveFields(dashboard, "t", { size: 20, color: "black" });
+    resetPrimitiveFields(
+      dashboard,
+      "t",
+      { size: 20, color: "black" },
+      primitiveDefinitions
+    );
 
     expect(dashboard.items[0]).toMatchObject({
       primitive: { size: 20, color: "black" },
@@ -537,7 +553,7 @@ describe("resetPrimitiveFields", () => {
     };
     const dashboard = dashboardWith([item]);
 
-    resetPrimitiveFields(dashboard, "t", { size: 20 });
+    resetPrimitiveFields(dashboard, "t", { size: 20 }, primitiveDefinitions);
 
     expect(dashboard.items[0]).toMatchObject({ expressions: { x: "{{ 5 }}" } });
   });
@@ -551,7 +567,7 @@ describe("resetPrimitiveFields", () => {
     };
     const dashboard = dashboardWith([locked]);
 
-    resetPrimitiveFields(dashboard, "t", { size: 20 });
+    resetPrimitiveFields(dashboard, "t", { size: 20 }, primitiveDefinitions);
 
     expect(dashboard.items[0]).toMatchObject({ primitive: { size: 33 } });
   });

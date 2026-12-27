@@ -250,6 +250,10 @@ export interface DlimgPrimitive extends Turnable {
   focus_x?: number;
   focus_y?: number;
   rotate: number;
+  /** How much the user changed the look, from -100 to 100. Missing is not at all. */
+  brightness?: number;
+  contrast?: number;
+  color_strength?: number;
 }
 /** The whole photo at an address, small and upright, with the size of the original. */
 export interface SmallPicture {
@@ -638,6 +642,7 @@ export interface PackageReview {
 }
 export type FieldShape =
   | "number"
+  | "slider"
   | "coordinate"
   | "boolean"
   | "enum"
@@ -691,6 +696,8 @@ export interface PrimitiveField {
   entityValue?: boolean;
   /** Only Studio knows it, not ODL: missing until the user chooses, and not in the ODL tab. */
   studio?: boolean;
+  /** Not shown for a display that has only black, white and grays. */
+  needsColors?: boolean;
   /** The kinds of entity a field is for. */
   domains?: string[];
   /** The fields of an `object`, or of each entry of `objects`. */

@@ -146,6 +146,7 @@ async def test_the_part_is_stored_but_neither_in_the_code_nor_for_the_renderer(
             "id": "driven",
             "expressions": {"focus_x": "{{ 60 }}"},
         },
+        {**primitive_item({**element, "y": 50, "contrast": 1}), "id": "adjusted"},
     ]
 
     dashboard = validate_dashboard(dashboard_with(items), DEFAULT_REGISTRY)
@@ -153,12 +154,13 @@ async def test_the_part_is_stored_but_neither_in_the_code_nor_for_the_renderer(
         hass, dashboard, for_device=False, with_margin=True
     )
 
-    chosen, driven = (item["primitive"] for item in dashboard["items"])
+    chosen, driven, _ = (item["primitive"] for item in dashboard["items"])
     assert chosen["focus_x"] == 12.5
     assert "focus_y" not in chosen
     assert "focus_y" not in driven
     assert "resize_method: crop" in rendered.compiled.yaml
     assert "focus" not in rendered.compiled.yaml
+    assert "contrast" not in rendered.compiled.yaml
     # 150 pixels too many across, and the middle of the 60 too many down.
     picture = await render(rendered.compiled.elements)
     assert picture.getpixel((0, 0))[:2] == (19, 30)

@@ -458,9 +458,23 @@ const dropDriven = (
   if (Object.keys(driven).length === 0) delete item[name];
 };
 
-/** The part that was chosen in one photo means nothing in another one. */
-const centerPhoto = ({ primitive }: PrimitiveItem): void => {
-  if (primitive.type === "dlimg") storePart(primitive);
+/**
+ * Gives a primitive other values. What only Studio knows is missing while it has no value. With
+ * another photo all of that goes: a part and a look that suited one photo mean nothing in another.
+ */
+const mergeValues = (
+  item: PrimitiveItem,
+  values: Record<string, unknown>,
+  definitions: PrimitiveDefinition[],
+  isAnotherPhoto = false
+): void => {
+  const merged: Record<string, unknown> = { ...item.primitive, ...values };
+  const fields = definitionFor(item, definitions)?.fields ?? [];
+  for (const { key } of fields.filter(({ studio }) => studio)) {
+    if (isAnotherPhoto || merged[key] === null) delete merged[key];
+  }
+  // The values are typed loosely; the definition already decided what they may hold.
+  item.primitive = merged as unknown as Primitive;
 };
 
 /**
@@ -487,9 +501,7 @@ const setValues = (
     (key) => item.bindings?.[key]?.kind === "entity"
   );
   dropDriven(item, "bindings", replaced);
-  if (changed.includes(PICTURE_KEY)) centerPhoto(item);
-  // The values are typed loosely; the definition already decided what they may hold.
-  item.primitive = { ...item.primitive, ...limited } as Primitive;
+  mergeValues(item, limited, definitions, changed.includes(PICTURE_KEY));
   keepCornersApart(item, Object.keys(values), display);
 };
 
@@ -531,14 +543,12 @@ export const setPrimitiveField = (
 export const resetPrimitiveFields = (
   dashboard: Dashboard,
   itemId: string,
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  definitions: PrimitiveDefinition[]
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive" || item.locked) return;
-  // The values are the defaults of the definition, which decided what a field may hold.
-  item.primitive = { ...item.primitive, ...values } as Primitive;
-  // Without a value it would not be the same as before a part was chosen.
-  if ("focus_x" in values || "focus_y" in values) centerPhoto(item);
+  mergeValues(item, values, definitions);
   dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
   dropDriven(item, "expressions", Object.keys(values));

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   colorHex,
   colorLabel,
+  hasColors,
   sourceColorLabel,
   PALETTE_COLORS,
   PALETTE_IDS,
@@ -24,6 +25,12 @@ describe("the palettes", () => {
       "MONO",
       "SEVEN_COLOR",
     ]);
+  });
+
+  it("have colors, except those of black, white and grays", () => {
+    const withoutColors = PALETTE_IDS.filter((palette) => !hasColors(palette));
+
+    expect(withoutColors).toEqual(["bw", "grayscale4", "grayscale16"]);
   });
 
   it("have as many colors as their scheme says", () => {
