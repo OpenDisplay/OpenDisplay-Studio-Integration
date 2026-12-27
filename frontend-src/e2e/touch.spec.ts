@@ -18,6 +18,7 @@ import {
   row,
 } from "./layout-helpers";
 import {
+  doubleTap,
   dragWithFinger,
   fingersOn,
   moveFingers,
@@ -207,7 +208,7 @@ test.describe("one finger in Advanced", () => {
   });
 
   test("opens a group with a double tap", async ({ page }) => {
-    await tap(page, await middleOf(outline(page, "group")), 2);
+    await doubleTap(page, await middleOf(outline(page, "group")));
     await expect(outline(page, "group")).toHaveClass(/entered/);
     await tap(page, await middleOf(outline(page, "inside")));
     await expect(outline(page, "inside")).toHaveClass(/selected/);

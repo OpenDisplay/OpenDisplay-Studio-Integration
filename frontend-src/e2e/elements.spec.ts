@@ -4,6 +4,7 @@ import {
   lastCall,
   openDashboard,
   openGallery,
+  pressAtOnce,
   openKitchen,
   withoutRandomUuid,
 } from "./helpers";
@@ -679,9 +680,7 @@ test.describe("ods-canvas", () => {
     await kitchenWidget(page).click();
     await expect(xField(page)).toHaveValue("40");
 
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
+    await pressAtOnce(page, "ArrowRight", 3);
     await expect(xField(page)).toHaveValue("43");
 
     await page.getByRole("button", { name: "Undo" }).click();

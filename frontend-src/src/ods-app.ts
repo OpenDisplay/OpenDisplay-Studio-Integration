@@ -877,6 +877,7 @@ export class OdsApp extends LitElement {
     question?: AssistantSave;
   };
   @state() private error = "";
+  @state() private saveError = "";
   /** Kept apart from `error`, which composing the preview sets and clears by itself. */
   @state() private galleryFailure?: GalleryFailure;
   @state() private draggingCatalog = false;
@@ -1491,6 +1492,7 @@ export class OdsApp extends LitElement {
     this.error = "";
     try {
       const created = await this.addNew(withFittingLayout(this.newDashboard));
+      this.saveError = "";
       this.current = structuredClone(created);
       this.comparesColors = false;
       this.viewedDisplay = undefined;
@@ -1576,6 +1578,7 @@ export class OdsApp extends LitElement {
     const { hass, current: sent } = this;
     if (!hass || !sent) return;
     this.saving = true;
+    this.saveError = "";
     this.beingSaved = sent;
     try {
       const { dashboard: saved, versionLost } = await api.updateDashboard(
@@ -1640,7 +1643,7 @@ export class OdsApp extends LitElement {
     if (overwriting) {
       this.conflictError = message;
     } else {
-      this.error = message;
+      this.saveError = message;
     }
   }
 
@@ -2426,6 +2429,7 @@ export class OdsApp extends LitElement {
   /** Puts a stored dashboard in the editor, in place of what is there. */
   private loadDashboard(dashboard: Dashboard): void {
     this.leaveCurrentItems();
+    this.saveError = "";
     this.current = structuredClone(dashboard);
     this.comparesColors = false;
     this.sendChoice = undefined;
@@ -6787,12 +6791,12 @@ export class OdsApp extends LitElement {
     `;
   }
 
-  private renderError(): TemplateResult | typeof nothing {
-    if (!this.error) {
+  private renderError(message = this.error): TemplateResult | typeof nothing {
+    if (!message) {
       return nothing;
     }
     return html`
-      <ha-alert alert-type="error">${this.error}</ha-alert>
+      <ha-alert alert-type="error">${message}</ha-alert>
     `;
   }
 
@@ -7117,7 +7121,8 @@ export class OdsApp extends LitElement {
             this.shortcutsOpen = true;
           }}
         ></ods-header>
-        ${this.renderError()} ${this.renderVersionLost()} ${this.renderNotice()}
+        ${this.renderError(this.saveError)} ${this.renderError()}
+        ${this.renderVersionLost()} ${this.renderNotice()}
         ${this.renderMisfit(dashboard)} ${this.renderTab(dashboard)}
         ${this.renderHints()} ${this.renderImportDialog()}
         ${this.renderShortcutsDialog()} ${this.renderSettingsDialog()}

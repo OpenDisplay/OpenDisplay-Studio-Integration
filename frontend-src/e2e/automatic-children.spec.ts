@@ -8,6 +8,7 @@ import {
   onCommand,
   openDashboard,
   openGallery,
+  pressAtOnce,
 } from "./helpers";
 import type { ContainerItem, Dashboard, StudioItem } from "../src/types";
 
@@ -81,34 +82,6 @@ const pictureIsAskedFor = async (page: Page): Promise<void> => {
     )
     .toContainEqual(items);
 };
-
-/** Presses a key several times at once, however slow the machine is. */
-const pressAtOnce = (
-  page: Page,
-  key: string,
-  times: number,
-  altKey = false
-): Promise<void> =>
-  page.evaluate(
-    ([name, count, alt]) => {
-      let target = document.activeElement ?? document.body;
-      while (target.shadowRoot?.activeElement) {
-        target = target.shadowRoot.activeElement;
-      }
-      for (let press = 0; press < count; press += 1) {
-        target.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: name,
-            altKey: alt,
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-          })
-        );
-      }
-    },
-    [key, times, altKey] as const
-  );
 
 /** Drops a row on the upper edge, the middle or the lower edge of another one. */
 const dropRow = async (
