@@ -137,7 +137,7 @@ display and no settings. `upload_settings.py` alone turns the dithering and refr
 dashboard into data of that action, and leaves out what the installed OpenDisplay does not offer.
 
 `message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
-white. No action uses it yet. `message_text` trims the text and removes control characters.
+white. No action starts one yet. `message_text` trims the text and removes control characters.
 `message_element` finds the largest size at which all words are whole. If the text does not even fit
 at 12 px, a word that is too long goes on in the next line, and what has no room is cut off with
 "...". The room for it is what the [margins](#margins) leave free, without a twentieth of the
@@ -145,6 +145,9 @@ shorter side at each edge. The text is made for that room and not made smaller a
 `hanging_rotation.py` says which way up the picture is, because a message has no dashboard. The
 normal dashboard of the display counts first, then the last one that a send showed there, then those
 that are linked to it, if they agree. `hangingRotation` in the panel does not know the second one.
+`async_draw_message` returns the picture for one display, with its
+[mark of a low battery](#mark-of-a-low-battery). Any error in it becomes the same
+`OdlRenderError` without a cause, because the first one can quote the text and errors are logged.
 
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
@@ -459,12 +462,13 @@ normal dashboard. A start puts a rule on top and counts anew. One without an end
 ones without an end. `until` is the next time that the clock says so after the start.
 
 **A short message** runs beside the rules, like one with an end that is in a hurry. Nothing starts
-one yet (ROADMAP 15.12d). `Message` in `what_runs.py` has an ID of its own that begins with
-`message-` (`is_message_id`). It stands wherever that of a dashboard stands: in the target, the last
-sends and the forecast. So its start, its end, the return and the order are those of rules. It can
-always be shown. It is stored as `{kind: "message", id, startedAt, endsAt}`, with at most 7 days
-between the two times. `RunningRules.show_message` counts at most 12 new ones an hour on a display,
-in a `RuleLimit` of their own.
+one yet (ROADMAP 15.12d). `MessageRefresher` [sends it](#automatic-refreshing). `Message` in
+`what_runs.py` has an ID of its own that begins with `message-` (`is_message_id`). It stands
+wherever that of a dashboard stands: in the target, the last sends and the forecast. So its start,
+its end, the return and the order are those of rules. It can always be shown. It is stored as
+`{kind: "message", id, startedAt, endsAt}`, with at most 7 days between the two times.
+`RunningRules.show_message` counts at most 12 new ones an hour on a display, in a `RuleLimit` of
+their own.
 
 After a restart the text is lost, and nobody can draw the message again. All it can do is stay on
 the display until its end, or until Studio sends anything else there. Then it is over for good:
@@ -888,6 +892,13 @@ without a rule.
 [a rule that runs](#rules). It begins two
 minutes after the start of Home Assistant, because many entities come late, and ends with the config
 entry.
+
+For a [message](#rules) that is a `MessageRefresher`. It sends and tries again in the same way, but
+draws a message instead of a dashboard. Nothing in that can change, so it is never refreshed, also
+not on a display that is kept up to date. `async_send_picture` gets the ID twice: `dashboard` is for
+the last sends, and `target_id` lets `is_overridden` stop a message that is over. A card and a
+picture that is sent again have no `target_id`. A message that lost its text in a restart has no
+refresher.
 
 `refresh_rules.py` is pure and says when a display is **due**: five seconds after the first change
 of an entity that its picture uses, at `next_change_at`, and at the longest interval after the last

@@ -18,8 +18,10 @@ from .const import DOMAIN
 from .devices import OPENDISPLAY_DOMAIN, display_name
 from .display_refresher import DisplayRefresher, Waiting
 from .listeners import Listeners
+from .message_refresher import MessageRefresher
 from .refresh_rules import DisplayRetries
 from .send_history import Cause
+from .what_runs import Message, is_message_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
     from .display_settings import SettingsChange
     from .send_history import CauseKind
     from .sending import Outcome
+    from .what_runs import Target
 
 # Many entities are not there yet when Home Assistant has started.
 START_TIME: Final = timedelta(minutes=2)
@@ -84,7 +87,7 @@ class AutoRefresh:
             return refresher.waiting
         if self._is_ready or not self._stops or not self._is_wanted(device_id):
             return None
-        target = self._studio.running_rules.target(device_id)
+        target = self._target(device_id)
         return target and Waiting("starting", target.dashboard_id, self._begins_at)
 
     def retries_of(self, device_id: str) -> DisplayRetries:
@@ -95,6 +98,22 @@ class AutoRefresh:
         """Return whether a display would get its picture now but for other displays."""
         refresher = self._refreshers.get(device_id)
         return refresher is not None and refresher.waits_for_others
+
+    def _target(self, device_id: str) -> Target | None:
+        """
+        Return what Studio has to bring to a display.
+
+        That is no message from before a restart: it is there, and nobody could draw it.
+        """
+        target = self._studio.running_rules.target(device_id)
+        if target and target.running and target.running.has_lost_text:
+            return None
+        return target
+
+    def _is_automatic(self, device_id: str, dashboard_id: str) -> bool:
+        """Return whether the content is refreshed. That of a message never changes."""
+        is_automatic = device_id in self._studio.schedules.automatic()
+        return is_automatic and not is_message_id(dashboard_id)
 
     def _is_wanted(self, device_id: str) -> bool:
         """Return whether Studio sends to a display by itself."""
@@ -219,20 +238,19 @@ class AutoRefresh:
         self._look_at_all()
 
     def _update_refreshers(self, cause: CauseKind) -> None:
-        rules = self._studio.running_rules
         wanted = {
             device_id: target
             for device_id in self._studio.schedules.all()
             if self._may_begin(device_id)
             and self._is_wanted(device_id)
             and display_name(self._hass, device_id) is not None
-            and (target := rules.target(device_id)) is not None
+            and (target := self._target(device_id)) is not None
         }
         for device_id in list(self._refreshers):
             if device_id not in wanted:
                 self._stop_one(device_id)
         for device_id, target in wanted.items():
-            self._follow(device_id, target.dashboard_id, Cause(cause))
+            self._follow(device_id, target, Cause(cause))
 
     def _may_begin(self, device_id: str) -> bool:
         """
@@ -254,12 +272,12 @@ class AutoRefresh:
         self._begun_early.add(device_id)
         return True
 
-    def _follow(self, device_id: str, dashboard_id: str, cause: Cause) -> None:
-        """Have the refresher of the dashboard that a display should show now."""
+    def _follow(self, device_id: str, target: Target, cause: Cause) -> None:
+        """Have the refresher of what a display should show now."""
+        dashboard_id = target.dashboard_id
         refresher = self._refreshers.get(device_id)
         rules = self._studio.running_rules
         resting = self._resting[device_id]
-        is_automatic = device_id in self._studio.schedules.automatic()
         if refresher is not None and refresher.dashboard_id != dashboard_id:
             change = rules.change(device_id)
             if change is None or not change.is_next_turn:
@@ -275,14 +293,22 @@ class AutoRefresh:
         for lost_id in resting.keys() - rules.may_return(device_id):
             resting.pop(lost_id).stop()
         if refresher is None:
-            refresher = DisplayRefresher(
-                self._hass, device_id, dashboard_id, cause, self._listeners.tell
-            )
-            refresher.is_automatic = is_automatic
+            refresher = self._new_refresher(device_id, target, cause)
+            refresher.is_automatic = self._is_automatic(device_id, dashboard_id)
             refresher.drawn_at = self._drawn_at.pop(device_id, None)
         self._refreshers[device_id] = refresher
         for one in self._refreshers_of(device_id):
+            is_automatic = self._is_automatic(device_id, one.dashboard_id)
             one.note_automatic(is_automatic=is_automatic)
+
+    def _new_refresher(
+        self, device_id: str, target: Target, cause: Cause
+    ) -> DisplayRefresher:
+        tell = self._listeners.tell
+        if isinstance(target.rule, Message):
+            return MessageRefresher(self._hass, device_id, target.rule, cause, tell)
+        dashboard_id = target.dashboard_id
+        return DisplayRefresher(self._hass, device_id, dashboard_id, cause, tell)
 
     def _stop_one(self, device_id: str) -> None:
         refresher = self._refreshers.pop(device_id)

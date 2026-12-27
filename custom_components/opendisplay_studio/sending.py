@@ -624,19 +624,22 @@ def _note_served(
         _studio(hass).pending_sends.note_served(device_id, request.asked)
 
 
-async def async_send_picture(
+async def async_send_picture(  # noqa: PLR0913
     hass: HomeAssistant,
     device_id: str,
     get_picture: Callable[[], Awaitable[KeptPicture]],
     request: SendRequest,
     dashboard: dict[str, str] | None = None,
+    *,
+    target_id: str = "",
 ) -> SentDashboard:
     """
-    Upload a picture that is no dashboard as it is now, for a person.
+    Upload a picture that is no dashboard as it is now.
 
     It replaces what the display shows, so the next send of a dashboard always goes out.
     A picture that was asked for later is never replaced.
-    `dashboard` has the ID and the name of the one that an older picture is of.
+    `dashboard` has the ID and the name of the one that an older picture is of. A
+    message goes out only as long as it is the target of the display, by `target_id`.
     """
     shown = dashboard or {"id": "", "name": ""}
     with (
@@ -653,6 +656,7 @@ async def async_send_picture(
             await async_only_offered(hass, picture.settings),
             # Without the ID of the dashboard: what an automation asked for with newer
             # data must not be dropped, and the display does not count as up to date.
+            target_id,
             dashboard_name=shown["name"],
             request=number,
             origin=request.origin,
