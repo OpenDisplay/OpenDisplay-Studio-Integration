@@ -18,11 +18,13 @@ from .const import DOMAIN
 from .dashboard_list import (
     ListEntry,
     Place,
+    Turns,
     dashboard_ends_at,
-    entry_beside,
+    dashboard_of,
     next_with,
     place_after_change,
     place_at,
+    place_beside,
     restored_place,
     turn_ends_at,
 )
@@ -137,8 +139,17 @@ class ListPlaces:
 
     def dashboard_id(self, owner: str) -> str | None:
         """Return the dashboard whose turn it is now, or None without a list."""
+        found = self.turns(owner)
+        return found and dashboard_of(*found)
+
+    def turns(self, owner: str) -> Turns | None:
+        """
+        Return the list as it is at this moment. None if none is in use.
+
+        No entry has a time while the display is not kept up to date.
+        """
         found = self._now(owner)
-        return found and _dashboard_of(*found)
+        return found and Turns(found[0].entries, found[1])
 
     def _now(self, owner: str) -> tuple[_Known, Place] | None:
         """Return the place at this moment. None if no list is in use."""
@@ -235,13 +246,16 @@ class ListPlaces:
         if found is None:
             return None
         known, place = found
-        can_show = known.can_show.__contains__
-        if not can_show(_dashboard_of(known, place) or ""):
+        moved = place_beside(
+            Turns(known.entries, place),
+            move,
+            dt_util.utcnow(),
+            known.can_show.__contains__,
+        )
+        if moved is None:
             return None
-        entry = entry_beside(known.entries, place, move, can_show)
-        if entry is None:
+        if moved.entry_id == place.entry_id:
             return False
-        moved = place.moved_to(entry.id, dt_util.utcnow())
         self._known[owner] = known
         self._places[owner] = replace(moved, moved_by=(move, rule_name))
         self._save()
@@ -263,7 +277,7 @@ class ListPlaces:
             place is not None
             and known is not None
             and not place.has_arrived
-            and _dashboard_of(known, place) == dashboard_id
+            and dashboard_of(known.entries, place) == dashboard_id
         ):
             since = moment or min(place.since, dt_util.utcnow())
             self._places[owner] = replace(place, since=since, has_arrived=True)
@@ -277,8 +291,8 @@ class ListPlaces:
         Else it could be over by then, and the dashboard would be left out.
         """
         place = self._places.get(owner)
-        if place is not None and not place.has_arrived and until > place.since:
-            self._places[owner] = replace(place, since=until)
+        if place is not None:
+            self._places[owner] = place.waiting_until(until)
 
     @callback
     def hold(self, owner: str, *, is_held: bool) -> bool:
@@ -300,7 +314,8 @@ class ListPlaces:
             self.note_wait(owner, place.since + (now - max(since, place.since)))
         return is_waiting
 
-    def _is_held(self, owner: str) -> bool:
+    def is_held(self, owner: str) -> bool:
+        """Return whether the time stands still of a turn that has not arrived."""
         return self.is_waiting(owner) and owner in self._held_since
 
     def is_waiting(self, owner: str) -> bool:
@@ -339,7 +354,7 @@ class ListPlaces:
         for owner in self._places:
             end = self.next_turn_at(owner)
             if end is not None:
-                is_held = end <= dt_util.utcnow() and self._is_held(owner)
+                is_held = end <= dt_util.utcnow() and self.is_held(owner)
                 ends.append(dt_util.utcnow() + HELD_TIME if is_held else end)
         return ends
 
@@ -351,14 +366,9 @@ class ListPlaces:
         known, place = found
         end = turn_ends_at(known.entries, place, known.can_show.__contains__)
         # Nobody knows until when a turn is held.
-        is_known = end is not None and not self._is_held(owner)
+        is_known = end is not None and not self.is_held(owner)
         ends_at = {"endsAt": end.isoformat()} if end and is_known else {}
         return {"turn": {"entryId": place.entry_id, **ends_at}}
-
-
-def _dashboard_of(known: _Known, place: Place) -> str | None:
-    entries = known.schedule.entries
-    return next((one.dashboard_id for one in entries if one.id == place.entry_id), None)
 
 
 def _after_change(old: Schedule, new: Schedule, place: Place) -> Place:

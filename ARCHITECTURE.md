@@ -503,10 +503,12 @@ normal one. The panel does not promise after a send that this one returns while 
 
 **What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the
 changes after now and before the next midnight of Home Assistant, by time. Each has `at`, the
-`dashboardId`, and as `cause` `rule` (with the `ruleName`), `rule_ended` or `pause_ended`.
-`coming_changes.py` is pure and goes from moment to moment: the fixed times that `ArmedRules` has
-armed, the ends of rules and the end of a pause. At each it asks the functions of `what_runs.py`
-what is shown then, so there is no second copy of the rules.
+`dashboardId`, and as `cause` `rule`, `rule_ended`, `pause_ended`, or for a
+[list](#lists-of-dashboards) `turn`, `next` or `previous`. A `rule` and a rule that moves the list
+have the `ruleName`. `coming_changes.py` is pure and goes from moment to moment: the fixed times that
+`ArmedRules` has armed, the ends of rules, the turns that are seen, and the end of a pause. At each
+it asks the functions of `what_runs.py` and `dashboard_list.py` what is shown then, so there is no
+second copy of the rules. `Plan` is what the owner knows, and `Display` what belongs to one display.
 
 - A moment gives one line, and only if the dashboard changes. What starts and ends below something
   else counts, but is not told. A dashboard that cannot be shown is never promised.
@@ -515,12 +517,38 @@ what is shown then, so there is no second copy of the rules.
   with one after today, there are no items.
 - They are the times at which a display should change. Uploads, sleep and the shortest interval can
   make a picture later. A picture that somebody sent is no change that comes.
+- A step of a rule that is not urgent is told for when the rule fires, but its picture waits for the
+  shortest interval since the last delivery, and the time of its turn counts from then. The forecast
+  keeps what is on the display and since when (`_there_id`, `_delivered_at`), and what is still to
+  arrive (`_picture_at`), apart from what should be shown. A picture that failed is not there. A
+  rule in a hurry also speeds up a picture that waits, and nothing waits if nobody wants any more
+  what is there (`nobody_wants`, which `RunningRules` uses too).
 - A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
   longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
   reached, and starts that are made up for.
 - At most 30 items are told, and about 500 moments or 1000 starts looked at. With more, `isCut` is
   true.
-- A display with a list has no `coming` yet, nor has one for which the calculation failed.
+- At one moment first rules end, then the next turn begins, and then rules start or move the list, in
+  the order of the rules.
+- The time of a turn counts from its arrival, and here an upload takes no time. What is there
+  already, because a rule showed it or since before a pause, does not begin anew. So turns come
+  later than told if uploads take long, and the panel hears of it at each arrival. The forecast also
+  leaves out the five seconds before a paced picture, and that new content of a dashboard is a
+  delivery too, after which the next picture waits. **By then a step of a rule can lead to another
+  dashboard than was told**, because it counts from the one whose turn it is.
+- Of a turn that has not arrived and is about to, the time counts from the next whole minute, or
+  each news would have another time. That can be up to a minute too late. While an upload goes on
+  the panel hears nothing new, so what it knows is late by that upload. If the display sleeps or
+  fails, or has to wait, the turn ends as if nothing arrived, because the list goes on. It arrives
+  with the next picture that is sent, for example after a rule.
+- Of the turns in a row only three are told. The third has `inTurnUntil`: until then others follow.
+  It is there only if a turn was left out, and it can end without another item, because a rule then
+  keeps what is there. A rule that nobody sees does not end it. An entry that stays is told in any
+  case. A list that goes round is not looked at turn by turn meanwhile, however short its turns
+  are.
+- The fixed times are ordered by the minute when a rule is armed, and are looked at only as far as
+  the forecast goes (`moments_in`). Rules that move a list are left out if none is in use.
+- For a display for which the calculation failed, `coming` is left out.
 
 `coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as
 that is open. It looks again at midnight, in another time zone, and every 15 minutes because the

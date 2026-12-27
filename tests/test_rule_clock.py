@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
-from typing import TYPE_CHECKING, Any
+from datetime import UTC, datetime, time, timedelta, tzinfo
+from typing import TYPE_CHECKING, Any, override
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,8 +11,10 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.opendisplay_studio.rule_clock import (
+    by_minute,
     fixed_times,
     last_time,
+    moments_in,
     times_between,
 )
 from custom_components.opendisplay_studio.rule_triggers import (
@@ -121,4 +123,34 @@ async def test_the_clock_changes(
     known = times_between(fixed_times(checked), after, until, BERLIN)
     moments = [datetime.fromisoformat(one).replace(tzinfo=UTC) for one in expected]
     assert known == moments
+    one_by_one = moments_in([by_minute(fixed_times(checked))], after, until, BERLIN)
+    assert list(one_by_one) == [(moment, [0]) for moment in moments]
     assert fired == moments
+
+
+def test_many_times_in_an_hour_are_little_work() -> None:
+    """Nothing is worked out for each of them, and nothing for those that come later."""
+
+    class Zone(tzinfo):
+        looks = 0
+
+        @override
+        def utcoffset(self, _moment: datetime | None) -> timedelta:
+            Zone.looks += 1
+            return timedelta(hours=1)
+
+        @override
+        def dst(self, _moment: datetime | None) -> timedelta:
+            return timedelta()
+
+    clocks = [time(12, minute, second) for minute in range(60) for second in range(20)]
+    times = [by_minute(fixed_times([trigger(*clocks)]))] * 20
+    midnight = THURSDAY + timedelta(hours=13)
+
+    moments = moments_in(times, THURSDAY, midnight, Zone())
+
+    first = THURSDAY.replace(hour=11)
+    assert next(moments) == (first, list(range(20)))
+    assert len(list(moments)) == 1199
+    # Two for each half an hour.
+    assert Zone.looks < 60

@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 LIST_LENGTH: Final = (2, 20)
 # How long one of them can be shown, in minutes.
 TURN_MINUTES: Final = (1, 7 * 24 * 60)
+# A trigger can fire at the begin and at the end of a press, or a rule can have two for
+# it. Yet it moves a list by one only.
+STEP_TIME: Final = timedelta(seconds=1)
 ENTRY_KEYS: Final = frozenset({"id", "dashboardId", "minutes"})
 PLACE_KEYS: Final = frozenset({"entryId", "since", "hasArrived"})
 
@@ -155,6 +158,19 @@ class Place:
         """Return the place of an entry whose turn begins."""
         return Place(entry_id, at, more=self.more)
 
+    def waiting_until(self, until: datetime) -> Place:
+        """Return it if its first picture may not go out before."""
+        if self.has_arrived or until <= self.since:
+            return self
+        return replace(self, since=until)
+
+
+class Turns(NamedTuple):
+    """The dashboards that take turns, and whose turn it is."""
+
+    entries: tuple[ListEntry, ...]
+    place: Place
+
 
 def restored_place(value: object) -> Place | None:
     """Return a stored place, or None if it is damaged."""
@@ -165,6 +181,11 @@ def restored_place(value: object) -> Place | None:
         return None
     more = {key: value[key] for key in value if key not in PLACE_KEYS}
     return Place(entry_id, since, value.get("hasArrived") is True, more=more)
+
+
+def dashboard_of(entries: Sequence[ListEntry], place: Place) -> str | None:
+    """Return the dashboard whose turn it is."""
+    return next((one.dashboard_id for one in entries if one.id == place.entry_id), None)
 
 
 def _index(entries: Sequence[ListEntry], entry_id: str) -> int | None:
@@ -330,3 +351,25 @@ def entry_beside(
         ),
         None,
     )
+
+
+def is_same_step(moved_at: datetime | None, now: datetime) -> bool:
+    """Return whether a rule moved the list just now, and may not do so again."""
+    # The clock may have gone back meanwhile.
+    return moved_at is not None and abs(now - moved_at) < STEP_TIME
+
+
+def place_beside(
+    turns: Turns, move: Move, at: datetime, can_show: Callable[[str], bool]
+) -> Place | None:
+    """
+    Return the place after a rule moved the list.
+
+    It is the one of now if no other dashboard can be shown, and None if nothing at all
+    can be.
+    """
+    entries, place = turns
+    if not can_show(dashboard_of(entries, place) or ""):
+        return None
+    entry = entry_beside(entries, place, move, can_show)
+    return place if entry is None else place.moved_to(entry.id, at)

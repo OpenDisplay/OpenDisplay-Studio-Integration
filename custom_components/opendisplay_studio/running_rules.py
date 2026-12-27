@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .dashboard_list import is_same_step
 from .delivery_record import stored_time
 from .devices import display_name
 from .due_changes import (
@@ -46,6 +47,7 @@ from .what_runs import (
     Running,
     Target,
     ends_at,
+    nobody_wants,
     restored_running,
     still_running,
     what_should_show,
@@ -73,9 +75,6 @@ SAVE_INTERVAL: Final = timedelta(minutes=1)
 SAVE_TURNS_INTERVAL: Final = timedelta(minutes=15)
 # A touch is told many times a second. Of those only the first one draws anew.
 PRESS_TIME: Final = timedelta(seconds=10)
-# A trigger can fire at the begin and at the end of a press, or a rule can have two for
-# it. Yet it moves a list by one only.
-STEP_TIME: Final = timedelta(seconds=1)
 # A timer may be late, so a fixed time counts as missed until this has passed.
 LATENESS: Final = timedelta(seconds=2)
 
@@ -405,6 +404,10 @@ class RunningRules:
             self._listeners.tell(owner)
         return has_change
 
+    def moved_at(self, owner: str, rule_id: str) -> datetime | None:
+        """Return when a rule moved the list of a display last, if that is recent."""
+        return self._moved_at.get((owner, rule_id))
+
     def _move(
         self,
         owner: str,
@@ -421,9 +424,7 @@ class RunningRules:
         would find another dashboard afterwards.
         """
         now, source = dt_util.utcnow(), (owner, rule.id)
-        moved_at = self._moved_at.get(source)
-        # The clock may have gone back meanwhile.
-        is_same = moved_at is not None and abs(now - moved_at) < STEP_TIME
+        is_same = is_same_step(self.moved_at(*source), now)
         if is_same or self._studio.pauses.current(owner) is not None:
             return False
         has_news = self.look_again(owner)
@@ -434,7 +435,7 @@ class RunningRules:
             return False
         # What is older counts no more, and its rule may be gone.
         recent = {
-            key: at for key, at in self._moved_at.items() if abs(now - at) < STEP_TIME
+            key: at for key, at in self._moved_at.items() if is_same_step(at, now)
         }
         self._moved_at = {**recent, source: now}
         if not has_moved:
@@ -762,7 +763,7 @@ class RunningRules:
     def _target_from_list(self, device_id: str) -> Target | None:
         """Return what a display should show if the next turn changes it."""
         target = self._targets.get(device_id)
-        return target if target is not None and _is_from_list(target) else None
+        return target if target is not None and target.is_from_list else None
 
     def _go_on_with_turn(self, delivery: Delivery) -> None:
         """
@@ -956,7 +957,7 @@ class RunningRules:
         `change` is the one that there was for it already.
         """
         place = self.places.outstanding(device_id)
-        if place is None or not _is_from_list(target):
+        if place is None or not target.is_from_list:
             return None
         if change is not None:
             return change
@@ -973,7 +974,7 @@ class RunningRules:
     def next_dashboard_at(self, device_id: str) -> datetime | None:
         """Return when a display gets the next dashboard of its list, if known."""
         target = self._targets.get(device_id)
-        if target is None or not _is_from_list(target):
+        if target is None or not target.is_from_list:
             return None
         return self.places.next_dashboard_at(device_id)
 
@@ -1019,6 +1020,11 @@ class RunningRules:
     def _showing(self, device_id: str) -> Showing:
         logged = self._studio.send_log.last_shown(device_id)
         return showing(self._latest(device_id), logged)
+
+    def shown_dashboard(self, device_id: str) -> str | None:
+        """Return the dashboard that a display shows now, if that is known."""
+        dashboards = self._showing(device_id).dashboards
+        return next(iter(dashboards)) if len(dashboards) == 1 else None
 
     def _is_there(self, device_id: str, target: Target) -> bool:
         """Return whether a display shows a dashboard since before the restart."""
@@ -1188,17 +1194,14 @@ class RunningRules:
     def _what_is_over(
         self, device_id: str, target: Target, ended: list[Running]
     ) -> set[str]:
-        """
-        Return the dashboards that a display may show although nothing asks for them.
-
-        The normal one is among them only if a rule that just ended showed it.
-        """
-        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        wanted = self._dashboards_of(device_id, self.still_running(device_id))
-        if normal_id and normal_id not in self._dashboards_of(device_id, ended):
-            wanted.add(normal_id)
-        shown = self._showing(device_id).dashboards
-        return set(shown - wanted - {target.dashboard_id})
+        """Return the dashboards that a display may show although it should not."""
+        return nobody_wants(
+            set(self._showing(device_id).dashboards),
+            target.dashboard_id,
+            self._studio.schedules.normal_dashboard_id(device_id),
+            running=self._dashboards_of(device_id, self.still_running(device_id)),
+            ended=self._dashboards_of(device_id, ended),
+        )
 
     def _stop_timer(self) -> None:
         if self._cancel_timer is not None:
@@ -1318,11 +1321,6 @@ def _with_hurry_of(rule: Rule | None, change: Change, before: Rule | None) -> Ch
     if rule.is_hurried == before.is_hurried:
         return change
     return replace(change, pace="at_once" if rule.is_hurried else "paced")
-
-
-def _is_from_list(target: Target) -> bool:
-    """Return whether the next turn of a list changes it: no rule names a dashboard."""
-    return target.rule is None or target.rule.dashboard_id is None
 
 
 def _cause_of(place: Place) -> Cause:

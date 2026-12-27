@@ -357,6 +357,14 @@ Studio asks only for its own ways out: back, Escape and the tabs. Save the rule 
 Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
 
+## The turns of a list can come later than Studio foresees for today
+The time of a dashboard counts from the arrival of its picture, and Studio reckons with none that
+takes time (15.8b). With slow uploads that adds up over the day. The times are corrected at each
+arrival. While a display fails or sleeps, its turns are told as if nothing arrived. A rule that goes
+to the next dashboard counts from the one of that moment, so after late turns it can lead to another
+one than was told in the morning. Where the shortest interval, failed uploads and rules overlap,
+what is told is only approximate.
+Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).
 ## Turning a very long text into a template can prevent saving
 With about 2,000 characters or more, the template that `{}` starts can be too long, and Save is refused.
 Undo it, or shorten the template to at most 2,048 characters.
