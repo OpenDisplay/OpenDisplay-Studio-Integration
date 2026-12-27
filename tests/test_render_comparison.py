@@ -548,7 +548,9 @@ def test_every_field_has_another_value_than_its_default_somewhere(
 ) -> None:
     owners = [each for each in primitives if each["type"] == definition["type"]]
 
-    assert missing_values(definition["fields"], owners, definition["type"]) == []
+    # No stored dashboard has a field that is newer than the approved pictures.
+    fields = [field for field in definition["fields"] if not field.get("studio")]
+    assert missing_values(fields, owners, definition["type"]) == []
 
 
 def test_the_dashboards_use_every_palette_rotation_and_a_colored_background() -> None:

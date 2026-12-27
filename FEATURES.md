@@ -60,7 +60,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | "Show an entity" in the properties of a Text element: pick the entity, its decimals, its unit and the text before and after it (R 19.3) | Keep |
 | Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the ODL tab. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
-| Cropping a photo | A photo cropped to fill its frame gives no choice of which part stays | The user chooses which part of the photo stays (R 17.7) |
+| Cropping a photo | A photo that fills its frame keeps its middle. Another part can be stored and is drawn, but only in the YAML of a dashboard (R 17.7a) | The user chooses which part of the photo stays (R 17.7) |
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
 | Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |

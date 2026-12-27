@@ -466,3 +466,10 @@ button while it was down. The integration from HACS starts the rule at once. A w
 again.
 Accepted: That integration does not tell the begin of each press. No step removes it.
 Since: 15.2e
+
+## A photo with a chosen part is a little softer on a display whose frame hides pixels
+Studio cuts such a photo to its element first. If the frame of the display hides some pixels, the
+whole dashboard is made smaller afterwards, and this photo is scaled a second time. The chosen part
+stays right. A way around: none is needed on most displays, because their frame hides nothing.
+Accepted: Studio draws a dashboard for several displays from one set of loaded pictures.
+Since: 17.7a

@@ -121,6 +121,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _check_aliases(field, where)
     if "domains" in field:
         _check_domains(field, where)
+    if "studio" in field and (nested or field.get("optional") is not True):
+        _malformed(f"{where}: a field of Studio must be optional and not nested")
     if "entityValue" in field and (nested or shape != "text"):
         _malformed(f"{where}: only a text that is not nested may show an entity")
     if shape in {"object", "objects"}:
@@ -308,12 +310,15 @@ class PrimitiveRegistry:
         normalized: dict[str, Any] = {"type": primitive_type}
         for field in definition["fields"]:
             try:
-                normalized[field["key"]] = self._normalize_field(
+                value = self._normalize_field(
                     field, primitive, (width, height), relative=relative
                 )
             except DashboardValidationError as err:
                 err.field = field["key"]
                 raise
+            # Older dashboards stay as they are: an unset field of Studio is not stored.
+            if value is not None or not field.get("studio"):
+                normalized[field["key"]] = value
         if not expressed & self.coordinate_keys(primitive_type):
             try:
                 self.check_geometry(normalized)
@@ -429,6 +434,11 @@ class PrimitiveRegistry:
         """Return the ODL element for a primitive: fields left unset are omitted."""
         definition = self._definitions[primitive["type"]]
         return _without_unset(definition["fields"], primitive)
+
+    def without_studio_fields(self, element: dict[str, Any]) -> dict[str, Any]:
+        """Return an element without the fields that only Studio knows, not ODL."""
+        own = self._keys(element["type"], lambda field: field.get("studio", False))
+        return {key: value for key, value in element.items() if key not in own}
 
     def check_geometry(self, value: dict[str, Any]) -> None:
         """Reject a box or line whose fields, taken together, draw nothing."""

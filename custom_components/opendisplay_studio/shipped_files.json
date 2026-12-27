@@ -191,6 +191,7 @@
   "websocket_files.py",
   "websocket_fonts.py",
   "websocket_health.py",
+  "websocket_images.py",
   "websocket_orientation.py",
   "websocket_packages.py",
   "websocket_rules.py",

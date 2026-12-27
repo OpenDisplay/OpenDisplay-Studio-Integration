@@ -89,6 +89,14 @@ shell keeps the upload and decides about the answer when it comes, because the f
 can be gone by then. Only then does the dashboard change. The element stores the path under `/media`
 that `images.py` reads, and nothing else is stored.
 
+`focus_x` and `focus_y` of an image say which part stays when it fills its frame. `studio: true` in
+`dlimg.yml` marks them: they are stored only when set, `PrimitiveRegistry.without_studio_fields`
+takes them out of the Code view and of what the renderer gets, and `visible: false` keeps them out
+of the inspector. `images.py` cuts such a picture itself, right after loading. Without them nothing
+changes for the renderer. `image_preview` (`websocket_images.py`, administrators only) gives the
+panel the whole picture, upright and at most 640 px, through the same loader and its limits. The
+browser never loads the address itself, because it can be a camera or need a password.
+
 For both preview and Media Source resolution, the backend performs the same
 steps:
 

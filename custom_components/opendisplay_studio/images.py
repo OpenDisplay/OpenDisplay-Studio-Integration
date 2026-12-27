@@ -16,6 +16,7 @@ from base64 import b64decode
 from dataclasses import dataclass
 from functools import partial
 from io import BytesIO
+from math import ceil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -26,6 +27,7 @@ from homeassistant.util.hass_dict import HassKey
 from PIL import ExifTags, Image
 
 from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
+from .primitives import DEFAULT_PRIMITIVES
 from .render_warnings import RenderWarning, WarningCode
 
 if TYPE_CHECKING:
@@ -53,8 +55,15 @@ BASE64_MARK: Final = ";base64,"
 MAX_DATA_TYPE_LENGTH: Final = 40
 
 NOT_A_PICTURE: Final = "this is not a picture Studio can read"
+# The message of a camera or a media source can name an address with its password.
+ANY_ADDRESS: Final = re.compile(r"\S+://\S+")
+# The longest side of the picture in which the panel lets the user choose a part.
+SMALL_PICTURE_SIDE: Final = 640
 # The renderer refuses to enlarge a picture for these, and draws nothing at all then.
 FILLING_METHODS: Final = ("cover", "crop")
+# How much of what these cut off goes on the left and at the top, in percent.
+FOCUS_KEYS: Final = ("focus_x", "focus_y")
+MIDDLE: Final = 50
 
 # Degrees clockwise that the EXIF mark of a camera asks for, by how it was held.
 # The renderer turns a picture by any angle, so these cost nothing more.
@@ -93,6 +102,27 @@ class _Source:
     turn: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class SmallPicture:
+    """An upright picture for the panel, and the size of the one it was made from."""
+
+    jpeg: bytes
+    width: int
+    height: int
+
+
+async def async_small_picture(hass: HomeAssistant, url: str) -> SmallPicture:
+    """
+    Return the picture at an address, small enough for the panel.
+
+    It is loaded and checked as for drawing. Raises `ImageSourceError`.
+    """
+    source = await _async_source(hass, url)
+    if isinstance(source, ImageSourceError):
+        raise source
+    return await _async_decode(hass, partial(_small_picture, source))
+
+
 async def async_load_images(
     hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[RenderWarning]
 ) -> list[dict[str, Any]]:
@@ -119,9 +149,10 @@ async def async_load_images(
         source = sources[_address(element)]
         if isinstance(source, ImageSourceError):
             continue
-        upright = _upright(element, source.turn)
+        plain = DEFAULT_PRIMITIVES.without_studio_fields(element)
+        upright = _upright(plain, source.turn)
         if element.get("resize_method") in FILLING_METHODS:
-            fill = partial(_filling_if_possible, upright, source)
+            fill = partial(_filling_if_possible, upright, source, _focus(element))
             loaded.append(await _async_decode(hass, fill))
         else:
             loaded.append({**upright, "url": source.for_renderer})
@@ -293,7 +324,33 @@ def _upright(element: dict[str, Any], turn: int) -> dict[str, Any]:
     return {**element, "rotate": own_turn + turn}
 
 
-def _filling_if_possible(element: dict[str, Any], source: _Source) -> dict[str, Any]:
+def _small_picture(source: _Source) -> SmallPicture:
+    picture = Image.open(BytesIO(source.content))
+    sides = (SMALL_PICTURE_SIDE, SMALL_PICTURE_SIDE)
+    # A large JPEG is decoded smaller at once.
+    picture.draft(picture.mode, sides)
+    picture.thumbnail(sides)
+    # A JPEG has no transparency.
+    colors = picture.convert("RGBA").rotate(-source.turn, expand=True)
+    paper = Image.new("RGBA", colors.size, "white")
+    paper.alpha_composite(colors)
+    output = BytesIO()
+    paper.convert("RGB").save(output, format="JPEG", quality=85)
+    width, height = source.size
+    if source.turn % 180:
+        width, height = height, width
+    return SmallPicture(output.getvalue(), width, height)
+
+
+def _focus(element: dict[str, Any]) -> tuple[Any, Any] | None:
+    """Return which part of a picture the user chose, or None for the middle."""
+    across, down = (element.get(key, MIDDLE) for key in FOCUS_KEYS)
+    return None if across == down == MIDDLE else (across, down)
+
+
+def _filling_if_possible(
+    element: dict[str, Any], source: _Source, focus: tuple[Any, Any] | None
+) -> dict[str, Any]:
     """
     Return the element with a picture that fills its frame, if one can be made.
 
@@ -301,38 +358,74 @@ def _filling_if_possible(element: dict[str, Any], source: _Source) -> dict[str, 
     and only there is it known which item has to be left out.
     """
     try:
-        return _filling(element, source)
+        return _filling(element, source, focus)
     except Exception:  # noqa: BLE001 - the renderer reports what is wrong
         return {**element, "url": source.for_renderer}
 
 
-def _filling(element: dict[str, Any], source: _Source) -> dict[str, Any]:
+def _filling(
+    element: dict[str, Any], source: _Source, focus: tuple[Any, Any] | None
+) -> dict[str, Any]:
     """
     Return the element with a picture that is large enough to fill its frame.
 
     One that is smaller on both axes is turned as the element says, and its middle is
-    enlarged to the frame. The renderer draws any other one itself.
+    enlarged to the frame. The renderer draws any other one itself, but only the middle.
+    So with a chosen part each picture is turned and cut to the frame here.
     """
     unchanged = {**element, "url": source.for_renderer}
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
         return unchanged  # Only an Inklet can have such values.
     # No turn makes a side shorter than the shorter one, so this needs no decoding.
-    if min(source.size) >= min(width, height):
+    if focus is None and min(source.size) >= min(width, height):
         return unchanged
     picture = Image.open(BytesIO(source.content))
     turned = picture.rotate(-turn, expand=True) if turn else picture
-    if turned.width >= width or turned.height >= height:
+    is_smaller = turned.width < width and turned.height < height
+    if focus is None and not is_smaller:
         return unchanged
-    scale = max(width / turned.width, height / turned.height)
-    left = (turned.width - width / scale) / 2
-    top = (turned.height - height / scale) / 2
-    enlarged = turned.resize(
+    shares = tuple(share / 100 for share in focus or (MIDDLE, MIDDLE))
+    is_cut_only = element["resize_method"] == "crop" and not is_smaller
+    if focus is not None:
+        # A display can make the frame smaller afterwards. Then the renderer makes this
+        # picture smaller as a whole, and does not cut it once more.
+        element = {**element, "resize_method": "stretch"}
+    if is_cut_only:
+        cut = _cut(turned, (int(width), int(height)), shares)
+    else:
+        cut = _scaled_cut(turned, (width, height), shares)
+    return {**element, "url": cut, "rotate": 0}
+
+
+def _scaled_cut(
+    picture: Image.Image, frame: tuple[float, float], shares: tuple[float, ...]
+) -> Image.Image:
+    """Return a picture that just covers a frame, without what is beside the frame."""
+    width, height = frame
+    scale = max(width / picture.width, height / picture.height)
+    beside = picture.width - width / scale
+    below = picture.height - height / scale
+    left, top = beside * shares[0], below * shares[1]
+    right = picture.width - beside * (1 - shares[0])
+    bottom = picture.height - below * (1 - shares[1])
+    return picture.resize(
         (int(width), int(height)),
         Image.Resampling.LANCZOS,
-        box=(max(left, 0), max(top, 0), turned.width - left, turned.height - top),
+        box=(max(left, 0), max(top, 0), right, bottom),
     )
-    return {**element, "url": enlarged, "rotate": 0}
+
+
+def _cut(
+    picture: Image.Image, frame: tuple[int, int], shares: tuple[float, ...]
+) -> Image.Image:
+    """Return the part of a picture in a frame, in its own size as the renderer does."""
+    left, top = (
+        # On a side where the picture is shorter than its frame, it stays in the middle.
+        ceil((side - wanted) * (share if side > wanted else 0.5))
+        for side, wanted, share in zip(picture.size, frame, shares, strict=True)
+    )
+    return picture.crop((left, top, left + frame[0], top + frame[1]))
 
 
 async def _async_web_image(hass: HomeAssistant, url: str) -> bytes:
@@ -368,6 +461,10 @@ def _data_in_address(url: str) -> bytes:
         raise ImageSourceError(NOT_A_PICTURE) from err
 
 
+def _without_addresses(error: Exception) -> str:
+    return ANY_ADDRESS.sub("…", str(error))
+
+
 async def _async_media_source_path(hass: HomeAssistant, uri: str) -> Path:
     """
     Resolve a media source of any kind (local media, Image upload, …) to its file.
@@ -381,7 +478,7 @@ async def _async_media_source_path(hass: HomeAssistant, uri: str) -> Path:
     try:
         playable = await media_source.async_resolve_media(hass, uri, None)
     except media_source.Unresolvable as err:
-        raise ImageSourceError(str(err)) from err
+        raise ImageSourceError(_without_addresses(err)) from err
     if playable.path is None:
         message = "this media source gives no file Home Assistant can read"
         raise ImageSourceError(message)
@@ -404,7 +501,7 @@ async def _async_entity_image(hass: HomeAssistant, entity_id: str) -> bytes:
     try:
         return bytes((await fetch(hass, entity_id)).content)
     except HomeAssistantError as err:
-        raise ImageSourceError(str(err)) from err
+        raise ImageSourceError(_without_addresses(err)) from err
 
 
 def _local_path(hass: HomeAssistant, url: str) -> Path:

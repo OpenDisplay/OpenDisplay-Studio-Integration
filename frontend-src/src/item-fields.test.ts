@@ -182,6 +182,12 @@ describe("primitiveFields", () => {
       "outline",
       "width",
     ]);
+    // The part of a photo that stays is not chosen as two numbers.
+    expect(names(primitiveItem("dlimg", "i"), "appearance")).toEqual([
+      "url",
+      "resize_method",
+      "rotate",
+    ]);
   });
 
   it("lists what is not a number in the layout section with the layout, the anchor first", () => {
