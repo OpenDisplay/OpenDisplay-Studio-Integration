@@ -498,6 +498,10 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
   with one after today, there are no items.
 - They are the times at which a display should change. Uploads, sleep and the shortest interval can
   make a picture later. A picture that somebody sent is no change that comes.
+- A step of a rule that is not urgent is told for when the rule fires, but its picture waits for the
+  shortest interval since the last delivery, and the time of its turn counts from then. The forecast
+  keeps what is on the display and since when (`_there_id`, `_delivered_at`), and what is still to
+  arrive (`_picture_at`), apart from what should be shown.
 - A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
   longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
   reached, and starts that are made up for.
@@ -505,15 +509,24 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
   true.
 - At one moment first rules end, then the next turn begins, and then rules start or move the list, in
   the order of the rules.
-- The time of a turn counts from its arrival, and here each picture arrives at once. What is there
+- The time of a turn counts from its arrival, and here an upload takes no time. What is there
   already, because a rule showed it or since before a pause, does not begin anew. So turns come
-  later than told if uploads take long, and the panel hears of it at each arrival.
+  later than told if uploads take long, and the panel hears of it at each arrival. The forecast also
+  leaves out the five seconds before a paced picture, and that new content of a dashboard is a
+  delivery too, after which the next picture waits. **By then a step of a rule can lead to another
+  dashboard than was told**, because it counts from the one whose turn it is.
 - Of a turn that has not arrived and is about to, the time counts from the next whole minute, or
-  each news would have another time. If the display sleeps or fails, or has to wait, the turn ends as
-  if nothing arrived, because the list goes on.
-- Of the turns in a row only three are told. The third has `inTurnUntil`: until then others follow. A
-  rule that nobody sees does not end that. An entry that stays is told in any case. A list that goes
-  round is not looked at turn by turn meanwhile, however short its turns are.
+  each news would have another time. That can be up to a minute too late. While an upload goes on
+  the panel hears nothing new, so what it knows is late by that upload. If the display sleeps or
+  fails, or has to wait, the turn ends as if nothing arrived, because the list goes on. It arrives
+  with the next picture that is sent, for example after a rule.
+- Of the turns in a row only three are told. The third has `inTurnUntil`: until then others follow.
+  It is there only if a turn was left out, and it can end without another item, because a rule then
+  keeps what is there. A rule that nobody sees does not end it. An entry that stays is told in any
+  case. A list that goes round is not looked at turn by turn meanwhile, however short its turns
+  are.
+- The fixed times are ordered by the minute when a rule is armed, and are looked at only as far as
+  the forecast goes (`moments_in`). Rules that move a list are left out if none is in use.
 - For a display for which the calculation failed, `coming` is left out.
 
 `coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as

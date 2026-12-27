@@ -291,8 +291,8 @@ class ListPlaces:
         Else it could be over by then, and the dashboard would be left out.
         """
         place = self._places.get(owner)
-        if place is not None and not place.has_arrived and until > place.since:
-            self._places[owner] = replace(place, since=until)
+        if place is not None:
+            self._places[owner] = place.waiting_until(until)
 
     @callback
     def hold(self, owner: str, *, is_held: bool) -> bool:

@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .dashboard_list import is_same_step
 from .delivery_record import stored_time
 from .devices import display_name
 from .due_changes import (
@@ -73,9 +74,6 @@ SAVE_INTERVAL: Final = timedelta(minutes=1)
 SAVE_TURNS_INTERVAL: Final = timedelta(minutes=15)
 # A touch is told many times a second. Of those only the first one draws anew.
 PRESS_TIME: Final = timedelta(seconds=10)
-# A trigger can fire at the begin and at the end of a press, or a rule can have two for
-# it. Yet it moves a list by one only.
-STEP_TIME: Final = timedelta(seconds=1)
 # A timer may be late, so a fixed time counts as missed until this has passed.
 LATENESS: Final = timedelta(seconds=2)
 
@@ -405,6 +403,10 @@ class RunningRules:
             self._listeners.tell(owner)
         return has_change
 
+    def moved_at(self, owner: str, rule_id: str) -> datetime | None:
+        """Return when a rule moved the list of a display last, if that is recent."""
+        return self._moved_at.get((owner, rule_id))
+
     def _move(
         self,
         owner: str,
@@ -421,9 +423,7 @@ class RunningRules:
         would find another dashboard afterwards.
         """
         now, source = dt_util.utcnow(), (owner, rule.id)
-        moved_at = self._moved_at.get(source)
-        # The clock may have gone back meanwhile.
-        is_same = moved_at is not None and abs(now - moved_at) < STEP_TIME
+        is_same = is_same_step(self.moved_at(*source), now)
         if is_same or self._studio.pauses.current(owner) is not None:
             return False
         has_news = self.look_again(owner)
@@ -434,7 +434,7 @@ class RunningRules:
             return False
         # What is older counts no more, and its rule may be gone.
         recent = {
-            key: at for key, at in self._moved_at.items() if abs(now - at) < STEP_TIME
+            key: at for key, at in self._moved_at.items() if is_same_step(at, now)
         }
         self._moved_at = {**recent, source: now}
         if not has_moved:
@@ -1092,7 +1092,7 @@ class RunningRules:
         It is as fast as the start of its rule was, and as new as that.
         """
         running, rule = target.running, target.rule
-        is_hurried = rule is not None and (rule.is_urgent or rule.has_end)
+        is_hurried = rule is not None and rule.is_hurried
         cause = Cause("rule", rule.name if rule else None)
         pace: Pace = "at_once" if is_hurried else "paced"
         since = running.asked if running else 0
@@ -1300,7 +1300,7 @@ def _change_by(
     context: Context | None = None,
 ) -> Change:
     """Return the change that the start of a rule asks for."""
-    is_hurried = is_press or rule.is_urgent or rule.has_end
+    is_hurried = is_press or rule.is_hurried
     return Change(
         asked,
         "at_once" if is_hurried else "paced",

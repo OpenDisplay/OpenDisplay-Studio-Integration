@@ -80,6 +80,11 @@ class Rule:
         """Whether it shows its dashboard only for a while."""
         return self.for_minutes is not None or self.until is not None
 
+    @property
+    def is_hurried(self) -> bool:
+        """Whether it goes out without regard to the shortest interval."""
+        return self.is_urgent or self.has_end
+
     def runs_like(self, other: Rule) -> bool:
         """Return whether both start and end at the same times, whatever they show."""
         return (self.triggers, self.for_minutes, self.until) == (

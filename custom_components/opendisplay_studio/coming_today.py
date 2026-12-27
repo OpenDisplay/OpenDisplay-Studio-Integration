@@ -86,6 +86,10 @@ class ComingToday:
             rule.id: studio.running_rules.limit.ends_at((device_id, rule.id))
             for rule in rules
         }
+        moves = {
+            rule.id: studio.running_rules.moved_at(device_id, rule.id) for rule in rules
+        }
+        turns = studio.running_rules.places.turns(device_id)
         plan = Plan(
             rules,
             {
@@ -93,15 +97,18 @@ class ComingToday:
                 for rule in rules
             },
             studio.running_rules.still_running(device_id),
-            studio.schedules.normal_dashboard_id(device_id),
+            None if turns else studio.schedules.normal_dashboard_id(device_id),
             {rule_id: until for rule_id, until in limits.items() if until is not None},
-            studio.running_rules.places.turns(device_id),
+            turns,
+            {rule_id: at for rule_id, at in moves.items() if at is not None},
         )
         display = Display(
             lambda one: dashboard_problem(self._hass, one, device_id) is None,
             studio.pauses.current(device_id),
             studio.running_rules.shown_dashboard(device_id),
+            studio.delivery_times.last(device_id),
             _is_on_its_way(studio, device_id),
+            studio.schedules.minimum_interval(device_id),
         )
         now, zone = dt_util.utcnow(), dt_util.get_default_time_zone()
         return coming_changes(plan, display, now, zone)
@@ -133,9 +140,12 @@ class ComingToday:
 
 def _is_on_its_way(studio: OpenDisplayStudioData, device_id: str) -> bool:
     """Return whether a display that waits for a dashboard gets it now."""
-    if studio.running_rules.places.is_held(device_id):
+    rules = studio.running_rules
+    if rules.places.is_held(device_id):
         return True
     latest = studio.sent_pictures.latest(device_id)
     # A display that sleeps gets it at some time, and so does one that failed.
     is_asleep = latest is not None and latest.status == "queued"
-    return not is_asleep and studio.auto_refresh.waiting_for(device_id) is None
+    if is_asleep or studio.auto_refresh.waiting_for(device_id) is not None:
+        return False
+    return rules.places.is_waiting(device_id) or rules.change(device_id) is not None

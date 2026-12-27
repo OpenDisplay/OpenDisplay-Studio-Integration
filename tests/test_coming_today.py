@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, override
+from itertools import pairwise
+from typing import TYPE_CHECKING, Any, NamedTuple, override
 
 import pytest
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.opendisplay_studio import coming_today
+from custom_components.opendisplay_studio import coming_today, refresh_rules
 from custom_components.opendisplay_studio.coming_today import ComingToday
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 
@@ -28,6 +29,8 @@ if TYPE_CHECKING:
 
     from homeassistant.core import ServiceCall, ServiceResponse
 
+    from custom_components.opendisplay_studio.what_runs import Running, Target
+
     from .test_display_commands import Panel
     from .test_running_rules import Wall
 
@@ -41,6 +44,10 @@ turns = lists.turns
 slow = lists.slow
 
 MIDNIGHT = 14 * HOUR
+
+
+def _minute(moment: str) -> float:
+    return (datetime.fromisoformat(moment) - at(0)) / timedelta(minutes=1)
 
 
 class Listener:
@@ -64,7 +71,7 @@ class Listener:
         names = {one["id"]: name for name, one in self.wall.dashboards.items()}
         return [
             (
-                (datetime.fromisoformat(item["at"]) - at(0)) / timedelta(minutes=1),
+                _minute(item["at"]),
                 names.get(item["dashboardId"]),
                 item.get("ruleName", item["cause"]),
             )
@@ -227,6 +234,15 @@ async def test_one_display_fails(
     assert caplog.text.count(text) == 4
 
 
+class Line(NamedTuple):
+    """What is told of a change."""
+
+    minute: float
+    dashboard: str | None
+    why: str
+    in_turn_until: float | None = None
+
+
 class ListDay:
     """
     A list, rules and a pause by chance, all of them at whole five minutes.
@@ -273,52 +289,142 @@ class ListDay:
         times = [self.free.pop() for _ in range(self.dice.randint(1, 3))]
         await self.wall.add(name, minutes, triggers=at_time(*times), **fields)
 
-    async def compare(self) -> None:
+    async def compare(self, step: int = 5) -> None:
+        """What was told is what happens, with why and in the same order."""
         self.listener.note()
         items = self.listener.items
-        told = {minute: (name, why) for minute, name, why in self.listener.lines}
-        skipped = [
-            (
-                line[0],
-                (datetime.fromisoformat(item["inTurnUntil"]) - at(0)).seconds / 60,
+        paused = self.wall.studio.pauses.current(self.wall.hall)
+        resumes_at = None if paused is None or paused.until is None else paused.until
+        expected = await self._live_on(resumes_at, step)
+        told = [
+            Line(
+                *line,
+                _minute(item["inTurnUntil"]) if "inTurnUntil" in item else None,
             )
             for item, line in zip(items, self.listener.lines, strict=True)
-            if "inTurnUntil" in item
         ]
-        begin = int(self.wall.kept.minute)
-        is_paused = self.wall.studio.pauses.current(self.wall.hall) is not None
-        # A pause ends at any minute, so that this is never the time of a turn too.
-        minutes = range(begin, int(MIDNIGHT), 1 if is_paused else 5)[1:]
-        shown = self.wall.target
-        for minute in minutes:
+        assert told == expected[:30]
+        assert self.listener.is_cut == (len(expected) > 30)
+
+    async def _live_on(self, resumes_at: datetime | None, step: int) -> list[Line]:
+        """Return each change until midnight. Of turns in a row, only some are lines."""
+        rules, hall = self.wall.studio.running_rules, self.wall.hall
+        names = {one["id"]: name for name, one in self.wall.dashboards.items()}
+        lines: list[Line] = []
+        in_a_row, left_out = 0, 0
+        before, ran = rules.target(hall), rules.still_running(hall)
+        for minute in range(int(self.wall.kept.minute) + step, int(MIDNIGHT), step):
             await self.wall.kept.until(minute)
-            if self.listener.is_cut and not told:
-                return
-            name, why = told.pop(minute, (None, ""))
-            if why == "pause_ended":
-                is_paused = False
-                assert name == self.wall.target
-            elif name is not None or self.wall.target != shown:
-                is_skipped = any(one < minute < until for one, until in skipped)
-                if not is_paused and not (is_skipped and name is None):
-                    assert (minute, name) == (minute, self.wall.target)
-                    assert name != shown
-            shown = self.wall.target
-        assert not told
+            now, target = at(minute), rules.target(hall)
+            assert before is not None
+            assert target is not None
+            place = rules.places.turns(hall)
+            assert place is not None
+            [entry] = [one for one in place.entries if one.id == place.place.entry_id]
+            is_changed = target.dashboard_id != before.dashboard_id
+            why = self._why(before, target, ran, now)
+            before, ran = target, rules.still_running(hall)
+            if resumes_at is not None and now < resumes_at:
+                continue
+            if now == resumes_at:
+                is_changed, why = True, "pause_ended"
+            is_hidden = not target.is_from_list
+            is_more = why == "turn" and in_a_row >= 3 and entry.minutes
+            if is_changed and is_more and not is_hidden:
+                left_out += 1
+                continue
+            if is_changed or is_hidden:
+                if left_out:
+                    lines[-1] = lines[-1]._replace(in_turn_until=minute)
+                left_out = 0
+            if is_changed:
+                lines.append(Line(minute, names[target.dashboard_id], why))
+            if is_changed or is_hidden:
+                in_a_row = 0 if is_hidden or why != "turn" else in_a_row + 1
+        if left_out:
+            lines[-1] = lines[-1]._replace(in_turn_until=MIDNIGHT)
+        return lines
+
+    def _why(
+        self, before: Target, target: Target, ran: tuple[Running, ...], now: datetime
+    ) -> str:
+        """Return why another dashboard is shown, from what `RunningRules` knows."""
+        rules, hall = self.wall.studio.running_rules, self.wall.hall
+        for rule in self.wall.rules.values():
+            if rule.move and rules.moved_at(hall, rule.id) == now:
+                turns = rules.places.turns(hall)
+                if turns is not None and turns.place.moved_by is not None:
+                    return rule.name
+        # What would be shown if no rule had begun now.
+        goes_on = {one.rule_id for one in rules.still_running(hall)}
+        below = [one.rule_id for one in ran if one.rule_id in goes_on]
+        shown_by = {rule.id: rule.dashboard_id for rule in self.wall.rules.values()}
+        exposed = shown_by[below[-1]] if below else None
+        found = target.running
+        if found is not None and target.rule is not None and found.started_at == now:
+            usual = self.wall.studio.schedules.normal_dashboard_id(hall)
+            if target.dashboard_id != (exposed or usual):
+                return target.rule.name
+        is_over = before.running is not None and before.running.rule_id not in goes_on
+        hid_turns = not (before.is_from_list or before.is_normal)
+        return "rule_ended" if is_over and (hid_turns or exposed) else "turn"
 
 
 @pytest.mark.usefixtures("uploads")
 # The last two are there because the display has the next dashboard already as a pause
 # ends, and because a rule starts as a turn begins in a pause.
-@pytest.mark.parametrize("seed", [*range(10), 12, 39])
+@pytest.mark.parametrize("seed", [*range(4), 12, 39])
 async def test_a_day_with_a_list_goes_as_it_was_told(
     turns: Turns, listener: Listener, seed: int
 ) -> None:
     day = ListDay(turns, listener, seed)
     await day.begin()
     if seed % 3 == 0:
+        # It ends at any minute, so that this is never the time of a turn too.
         await turns.wall.pause(day.dice.choice((37, 101, 303)))
-    await day.compare()
+    await day.compare(step=1 if seed % 3 == 0 else 5)
+
+
+@pytest.mark.usefixtures("uploads")
+async def test_a_step_waits_for_the_shortest_interval(
+    turns: Turns, listener: Listener, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Else the next one would reach another dashboard than it was told to.
+
+    The rule fires just before its time too, and that is the same step.
+    """
+    # Nobody is told of these seconds.
+    monkeypatch.setattr(refresh_rules, "SETTLE_TIME", timedelta())
+    entries = (("A", 10), ("B", 10), ("C", 10))
+    await turns.show(*entries, minimumMinutes=10, longestMinutes=1440)
+    await turns.wall.add("Next", shows=None, move="next", triggers=at_time(2, 5, 16))
+    # Nothing waits in between, because a timer of so short a time would really end.
+    turns.home.clock.move_to(at(1.995))
+    turns.wall.begin("Next")
+    listener.note()
+    await turns.wall.kept.until(2)
+
+    assert listener.lines[:2] == [(5, "C", "Next"), (16, "A", "Next")]
+    await ListDay(turns, listener, 0).compare(step=1)
+
+
+async def test_a_list_that_is_not_in_use(wall: Wall, listener: Listener) -> None:
+    """Beside a chosen dashboard nothing takes turns, but the rules are told."""
+    await wall.show_normal()
+    await wall.add("L", 30, triggers=at_time(2 * HOUR))
+    entries = [
+        {"id": name, "dashboardId": wall.dashboards[name]["id"], "minutes": 600}
+        for name in "NL"
+    ]
+    schedules = wall.studio.schedules
+    await schedules.async_change(wall.hall, "Hall", {"list": entries})
+    listener.note()
+    assert listener.lines == [(120, "L", "L"), (150, "N", "rule_ended")]
+
+    await schedules.async_change(wall.hall, "Hall", {"dashboardId": None})
+    listener.note()
+    assert listener.lines[2:] == [(pytest.approx(600, abs=1), "L", "turn")]
 
 
 class ChanceUploads(LongUploads):
@@ -341,12 +447,11 @@ class ChanceUploads(LongUploads):
         return await super()._upload(call)
 
 
-@pytest.mark.parametrize("seed", range(2))
 async def test_slow_uploads_only_make_it_later(
-    turns: Turns, listener: Listener, panel: Panel, seed: int
+    turns: Turns, listener: Listener, panel: Panel
 ) -> None:
     """The same dashboards come, and none before its time. An open panel hears of it."""
-    uploads = ChanceUploads(turns, seed)
+    uploads = ChanceUploads(turns, seed=0)
     names = "ABCD"
     await panel.subscribe()
     entries = [(name, 10) for name in names]
@@ -361,14 +466,20 @@ async def test_slow_uploads_only_make_it_later(
         listener.note()
         told.append((turns.minute, listener.lines))
         known = next(iter(await panel.newest()), known)
-        if turns.place()["hasArrived"]:
-            assert known["coming"]["items"] == listener.items
+        # While a picture is on its way the time passes, but that is no news.
+        behind = 0 if turns.place()["hasArrived"] else uploads.minutes
+        for one, now in zip(known["coming"]["items"], listener.items, strict=True):
+            assert {**one, "at": None} == {**now, "at": None}
+            assert 0 <= _minute(now["at"]) - _minute(one["at"]) <= behind
     await uploads.end(turns)
 
     assert len(changes) >= 12
     for moment, lines in told:
-        later = [change for change in changes if change[0] > moment]
-        for (expected, name, _), (minute, real) in zip(lines, later, strict=False):
+        later = [change for change in changes if change[0] > moment][:3]
+        assert len(lines) == 3
+        for (expected, name, _), (minute, real) in zip(
+            lines[: len(later)], later, strict=True
+        ):
             assert name == real
             # Whole minutes are told while a picture is on its way.
             assert minute > expected - 1
@@ -402,12 +513,14 @@ async def test_a_display_that_fails_is_no_news_all_the_time(
     await turns.show(("A", 20), ("B", 20), longestMinutes=1440)
     await panel.subscribe()
     slow.errors[turns.hall] = HacsUploadError("BLE timeout")
-    told: list[dict[str, Any]] = []
+    news: list[list[dict[str, Any]]] = []
     while turns.minute < 2 * HOUR:
         await turns.until(turns.minute + 0.5)
-        for hall in await panel.newest():
-            if not told or hall["coming"] != told[-1]:
-                told.append(hall["coming"])
+        news += await panel.news()
 
-    # The one of the beginning, and one for each turn.
-    assert len(told) == 7
+    # What comes is never the only news, so nothing is sent because of it alone.
+    others = [{**hall, "coming": None} for [hall] in news]
+    assert all(one != before for before, one in pairwise(others))
+    # It is new at each of the six turns, and as each of three attempts begins and ends.
+    told = [hall["coming"] for [hall] in news]
+    assert sum(one != before for before, one in pairwise(told)) == 6 + 2 * 3

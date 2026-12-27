@@ -20,7 +20,7 @@ from custom_components.opendisplay_studio.dashboard_list import (
     Place,
     Turns,
 )
-from custom_components.opendisplay_studio.rule_clock import FixedTime
+from custom_components.opendisplay_studio.rule_clock import FixedTime, by_minute
 from custom_components.opendisplay_studio.rules import Rule
 from custom_components.opendisplay_studio.send_rules import Paused
 from custom_components.opendisplay_studio.what_runs import Running
@@ -50,7 +50,7 @@ class Day:
         self.now = now or at("10:00")
         self.zone = zone
         self.rules: list[Rule] = []
-        self.times: dict[str, tuple[FixedTime, ...]] = {}
+        self.times: dict[str, list[FixedTime]] = {}
         self.running: tuple[Running, ...] = ()
         self.limited_until: dict[str, datetime] = {}
         self.unusable: set[str] = set()
@@ -58,6 +58,17 @@ class Day:
         # What is on the display, and whether another picture is about to be there.
         self.shown: str | None = None
         self.is_on_its_way = False
+        self.delivered_at: datetime | None = None
+        self.interval = timedelta()
+        # When rules moved the list just now.
+        self.moved_at: dict[str, datetime] = {}
+
+    def _first(self) -> str | None:
+        """Return the dashboard of a turn that has arrived."""
+        turns = self.turns
+        return (
+            turns.entries[0].dashboard_id if turns and turns.place.has_arrived else None
+        )
 
     def take_turns(
         self,
@@ -88,9 +99,9 @@ class Day:
         self.rules.append(
             Rule(name, name, True, [], dashboard_id, minutes, end or None, False, move)  # noqa: FBT003
         )
-        self.times[name] = tuple(
+        self.times[name] = [
             FixedTime(time.fromisoformat(clock), EVERY_DAY) for clock in clocks
-        )
+        ]
 
     def runs(self, name: str, since: str) -> None:
         self.running = (*self.running, Running(name, at(since)))
@@ -98,17 +109,20 @@ class Day:
     def comes(self, paused: Paused | None = None) -> Coming:
         plan = Plan(
             tuple(self.rules),
-            self.times,
+            {name: by_minute(times) for name, times in self.times.items()},
             self.running,
             "n",
             self.limited_until,
             self.turns,
+            self.moved_at,
         )
         display = Display(
             lambda one: one not in self.unusable,
             paused,
-            self.shown,
+            self.shown or self._first(),
+            self.delivered_at,
             self.is_on_its_way,
+            self.interval,
         )
         return coming_changes(plan, display, self.now, self.zone)
 
@@ -179,6 +193,13 @@ class TestADayOfRules:
             ("11:00", "e", "E"),
             ("11:30", "n", "rule_ended"),
         ]
+
+        # A step shows C, but then a rule shows the dashboard whose turn it was.
+        day = Day()
+        day.take_turns(("a", 30), ("b", 30), ("c", 30))
+        day.add("Next", "10:30", move="next")
+        day.add("Breakfast", "10:30", minutes=20, shows="b")
+        assert day.lines()[0] == ("10:30", "b", "Breakfast")
 
     def test_where_the_day_begins_and_ends(self) -> None:
         day = Day()
@@ -322,10 +343,7 @@ class TestLimits:
         day.add("L", *clocks[:15], minutes=5)
         assert (len(day.lines()), day.comes().is_cut) == (30, False)
 
-        day.times["L"] = (
-            *day.times["L"],
-            FixedTime(time.fromisoformat(clocks[15]), EVERY_DAY),
-        )
+        day.times["L"].append(FixedTime(time.fromisoformat(clocks[15]), EVERY_DAY))
         assert (len(day.lines()), day.comes().is_cut) == (30, True)
 
     def test_a_rule_fires_all_day(self) -> None:
@@ -430,6 +448,12 @@ class TestAList:
         ]
         assert day.in_turn_until[:4] == [None, None, "12:15", None]
 
+        # The fourth turn does not come, because a step takes its place.
+        day.add("Back", "10:40", move="previous")
+        day.add("K", "10:45", minutes=5)
+        assert day.lines()[2:4] == [("10:30", "b", "turn"), ("10:45", "k", "K")]
+        assert day.in_turn_until[:4] == [None] * 4
+
     @pytest.mark.parametrize(
         ("clock", "expected"),
         [
@@ -459,13 +483,72 @@ class TestAList:
         moved = next(one for one in day.comes().items if one.rule_name == "Next")
         assert moved.cause == "next"
 
+    def test_a_step_waits_for_the_shortest_interval(self) -> None:
+        """Its time counts from then, so the next step does not leave one out."""
+        day = Day()
+        day.take_turns(("a", 10), ("b", 10), ("c", 10))
+        day.delivered_at, day.interval = day.now, timedelta(minutes=10)
+        day.add("Next", "10:01", "10:15", move="next")
+        # B is there since 10:10, so C waits until 10:20.
+        assert day.lines()[:3] == [
+            ("10:01", "b", "Next"),
+            ("10:15", "c", "Next"),
+            ("10:30", "a", "turn"),
+        ]
+
+        # A rule with an end does not wait, and B comes at once after it.
+        day.times["Next"].pop()
+        day.add("L", "10:05", minutes=1)
+        day.add("Back", "10:18", move="previous")
+        assert day.lines()[1:6] == [
+            ("10:05", "l", "L"),
+            ("10:06", "b", "rule_ended"),
+            ("10:16", "c", "turn"),
+            ("10:18", "b", "Back"),
+            ("10:36", "c", "turn"),
+        ]
+
+        # Nothing passes the end of a pause, also if a rule ends with it. So A waits.
+        day = Day()
+        day.take_turns(("a", 10), ("b", 10), arrived=False)
+        day.shown, day.interval = "l", timedelta(minutes=10)
+        day.delivered_at = day.now
+        day.add("L", minutes=5)
+        day.runs("L", "09:59")
+        assert day.lines(Paused(at("10:04")))[:2] == [
+            ("10:04", "a", "pause_ended"),
+            ("10:20", "b", "turn"),
+        ]
+
+    def test_a_rule_moved_it_just_now(self) -> None:
+        """Its button and its time at the same moment are one step."""
+        day = Day(at("09:59:59.600"))
+        day.take_turns(("a", 30), ("b", 30), ("c", 30), since="09:59")
+        day.add("Next", "10:00", move="next")
+        day.moved_at["Next"] = day.now
+        assert day.lines()[0] == ("10:29", "b", "turn")
+
+        day.add("Another", "10:00", move="next")
+        assert day.lines()[0] == ("10:00", "b", "Another")
+
     def test_a_rule_cannot_move_it(self) -> None:
         """Without another dashboard it only ends the rules, as in `RunningRules`."""
         day = Day()
         day.add("L", "11:00", minutes=60)
-        day.add("Back", "11:30", move="previous")
-        assert day.lines()[1:] == [("12:00", "n", "rule_ended")]
+        # These are more than anybody looks at, but without a list they do nothing.
+        clocks = [
+            f"{hour}:{minute:02}" for hour in range(12, 21) for minute in range(60)
+        ]
+        day.add("Back", "11:30", *clocks, move="previous")
+        day.add("E", "22:00", minutes=60)
+        assert day.lines()[1:] == [
+            ("12:00", "n", "rule_ended"),
+            ("22:00", "e", "E"),
+            ("23:00", "n", "rule_ended"),
+        ]
+        assert not day.comes().is_cut
 
+        del day.rules[-1]
         day.take_turns(("a", 30), ("b", 10))
         day.unusable.add("b")
         assert day.lines()[1:] == [("11:30", "a", "rule_ended")]
@@ -508,6 +591,19 @@ class TestAList:
         day.is_on_its_way = is_on_its_way
 
         assert day.lines()[0] == (expected, "b", "turn")
+
+    def test_a_turn_arrives_after_a_rule(self) -> None:
+        """What was shown before the rule is not what waited for its turn."""
+        day = Day(at("10:05"))
+        day.take_turns(("b", 30), ("c", 30), arrived=False)
+        day.shown = "a"
+        day.add("L", "10:10", minutes=10)
+
+        assert day.lines()[:3] == [
+            ("10:10", "l", "L"),
+            ("10:20", "b", "rule_ended"),
+            ("10:50", "c", "turn"),
+        ]
 
     def test_many_turns_are_not_looked_at(
         self, monkeypatch: pytest.MonkeyPatch

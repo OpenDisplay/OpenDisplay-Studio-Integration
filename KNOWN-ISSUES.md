@@ -377,5 +377,7 @@ Since: 15.2d1
 ## The turns of a list can come later than Studio foresees for today
 The time of a dashboard counts from the arrival of its picture, and Studio reckons with none that
 takes time (15.8b). With slow uploads that adds up over the day. The times are corrected at each
-arrival. While a display fails or sleeps, its turns are told as if nothing arrived.
+arrival. While a display fails or sleeps, its turns are told as if nothing arrived. A rule that goes
+to the next dashboard counts from the one of that moment, so after late turns it can lead to another
+one than was told in the morning.
 Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).

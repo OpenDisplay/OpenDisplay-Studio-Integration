@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 LIST_LENGTH: Final = (2, 20)
 # How long one of them can be shown, in minutes.
 TURN_MINUTES: Final = (1, 7 * 24 * 60)
+# A trigger can fire at the begin and at the end of a press, or a rule can have two for
+# it. Yet it moves a list by one only.
+STEP_TIME: Final = timedelta(seconds=1)
 ENTRY_KEYS: Final = frozenset({"id", "dashboardId", "minutes"})
 PLACE_KEYS: Final = frozenset({"entryId", "since", "hasArrived"})
 
@@ -154,6 +157,12 @@ class Place:
     def moved_to(self, entry_id: str, at: datetime) -> Place:
         """Return the place of an entry whose turn begins."""
         return Place(entry_id, at, more=self.more)
+
+    def waiting_until(self, until: datetime) -> Place:
+        """Return it if its first picture may not go out before."""
+        if self.has_arrived or until <= self.since:
+            return self
+        return replace(self, since=until)
 
 
 class Turns(NamedTuple):
@@ -342,6 +351,12 @@ def entry_beside(
         ),
         None,
     )
+
+
+def is_same_step(moved_at: datetime | None, now: datetime) -> bool:
+    """Return whether a rule moved the list just now, and may not do so again."""
+    # The clock may have gone back meanwhile.
+    return moved_at is not None and abs(now - moved_at) < STEP_TIME
 
 
 def place_beside(
