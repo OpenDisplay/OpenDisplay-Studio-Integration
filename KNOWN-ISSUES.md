@@ -1206,6 +1206,26 @@ reload, or if nothing was copied here yet.
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
 
+## Native colors (17.2a-3)
+
+- A picture stays in full color while OpenDisplay is not loaded, for example without any display, and
+  in the first moments after a start of Home Assistant. OpenDisplay then makes the dots, as before.
+- Studio remembers the colors of a display that is not loaded only until Home Assistant restarts.
+  Until it is loaded again, its pictures have the colors that the dashboard is designed for.
+- After the update to native colors each display gets one new picture, also if nothing looks different.
+- A color that the display does not have becomes its nearest one. Light grays become white and
+  disappear, a dark gray becomes red on a display with six colors, and red becomes white on one with
+  black and white. This happens to a dashboard that is made for another display.
+- A picture also stays in full color, in the editor too, if OpenDisplay would not send exactly the
+  pixels that Studio makes. That is so for a dashboard of another size than its display, for a
+  display with a "Display mode" other than the default in OpenDisplay from HACS, and for a color
+  scheme that Studio does not know. OpenDisplay then makes the colors with the settings of the
+  dashboard, as before.
+- Studio reads the display mode from what OpenDisplay 4.2 and 4.3 keep for a display. If a later
+  version keeps it elsewhere, Studio takes the display for one in its default mode.
+- An older picture that is sent again from the last sends keeps the colors and settings it had, also
+  if the display was set to another mode or other colors since.
+
 ## Studio does not notice a picture from the app on a phone
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio

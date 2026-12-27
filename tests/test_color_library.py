@@ -32,6 +32,11 @@ BW = NativeColors("bw", "burkes")
 PRIVATE = "https://user:secret@camera.local"
 
 
+@pytest.fixture(autouse=True)
+def color_library_of_opendisplay() -> None:
+    """Each test here says itself which library is loaded."""
+
+
 class RustPanicError(BaseException):
     """What a panic of a library in Rust is: no `Exception`."""
 

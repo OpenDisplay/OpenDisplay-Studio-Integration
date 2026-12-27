@@ -26,6 +26,8 @@ _FITTING_VERSION: Final = re.compile(r"7\.[1-9][0-9]*\.[0-9]+")
 _NEEDED_NAMES: Final = ("DitherOptions", "Palette", "dither_image")
 # Each pixel gets the nearest color, without dots.
 _WITHOUT_DOTS: Final = "none"
+# As OpenDisplay does it for a dashboard that does not say.
+DEFAULT_METHOD: Final = "burkes"
 
 
 class NativeColors(NamedTuple):
