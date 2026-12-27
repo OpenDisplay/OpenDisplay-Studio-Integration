@@ -1,9 +1,11 @@
-import { makesColors } from "./color-settings";
+import { fullColorText } from "./color-settings";
+import { colorSituation } from "./display-choice";
 import { definitionFor } from "./item-fields";
 import { strings } from "./strings";
 import { ancestors, findItem } from "./tree";
 import type {
   Dashboard,
+  DisplayDevice,
   DitheringChoice,
   PrimitiveDefinition,
   PrimitiveField,
@@ -17,6 +19,7 @@ export const DITHERING_CHOICES: DitheringChoice[] = ["inherit", "on", "off"];
 interface Scene {
   dashboard: Dashboard;
   primitives: PrimitiveDefinition[];
+  devices?: DisplayDevice[];
   hasColorLibrary?: boolean;
 }
 
@@ -44,7 +47,7 @@ export const setDithering = (
   choice: DitheringChoice
 ): void => {
   const item = findItem(scene.dashboard.items, itemId);
-  if (!item) return;
+  if (!item || item.locked) return;
   delete item.dithering;
   if (ditheringOf(item, scene) !== choice) item.dithering = choice;
 };
@@ -59,11 +62,15 @@ const isDithered = (item: StudioItem, scene: Scene): boolean => {
 
 /** What the choice does, and for "same as" what that is now. */
 export const ditheringHelp = (item: StudioItem, scene: Scene): string => {
-  const { now, help } = strings.dithering;
-  if (!makesColors(scene.hasColorLibrary)) {
-    return strings.colorSettings.fullColor.noLibrary;
-  }
-  const texts = ditheringOf(item, scene) === "inherit" ? now : help;
+  const { colorSettings, dithering } = strings;
+  const { devices, hasColorLibrary } = scene;
+  const { display } = scene.dashboard;
+  const situation = colorSituation(display, devices, hasColorLibrary);
+  const fullColor = fullColorText(situation);
+  if (fullColor) return fullColor;
+  if (display.ditherMode === "none") return colorSettings.ditherModeHelp;
+  const isInherited = ditheringOf(item, scene) === "inherit";
+  const texts = isInherited ? dithering.now : dithering.help;
   if (isDithered(item, scene)) return texts.on;
   return isPhoto(item, scene) ? texts.photoOff : texts.off;
 };

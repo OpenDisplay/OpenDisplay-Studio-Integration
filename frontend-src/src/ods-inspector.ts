@@ -77,6 +77,7 @@ import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
   ColumnGrid,
   Dashboard,
+  DisplayDevice,
   HaFormSchema,
   HomeAssistant,
   ItemBounds,
@@ -502,6 +503,7 @@ export class OdsInspector extends LitElement {
   @property() public displayName = "";
   /** Whether Studio can make the colors itself; `undefined` if it is not known. */
   @property({ attribute: false }) public hasColorLibrary?: boolean;
+  @property({ attribute: false }) public devices: DisplayDevice[] = [];
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
@@ -1887,13 +1889,19 @@ export class OdsInspector extends LitElement {
       item.expressions,
       item.bindings
     );
+    const start = ditheringOf({ ...item, dithering: undefined }, this);
+    const isDitheringChanged =
+      makesColors(this.hasColorLibrary) && ditheringOf(item, this) !== start;
     const reset = (): void =>
-      emit(this, "primitive-fields-reset", { values: defaultValues(changed) });
+      emit(this, "primitive-fields-reset", {
+        values: defaultValues(changed),
+        dithering: isDitheringChanged ? start : undefined,
+      });
     return html`
       <details class="inspector-section" open>
         ${this.renderResettableSummary(
           strings.inspector.appearance,
-          changed.length > 0,
+          changed.length > 0 || isDitheringChanged,
           reset
         )}
         <div class="section-body">

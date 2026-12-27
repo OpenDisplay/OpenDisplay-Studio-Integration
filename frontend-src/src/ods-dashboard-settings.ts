@@ -27,7 +27,7 @@ import {
   type DashboardFormData,
   type DashboardSettings,
 } from "./dashboards";
-import { misfitDevice } from "./display-choice";
+import { colorSituation } from "./display-choice";
 import {
   reviewNotes,
   colorMapping,
@@ -217,12 +217,8 @@ export class OdsDashboardSettings extends LitElement {
 
   private renderColorSettings(): TemplateResult {
     const { display } = this.draft;
-    const device = this.devices.find(({ id }) => id === display.deviceId);
-    const situation = {
-      hasColorLibrary: this.hasColorLibrary,
-      displayReason: device?.fullColorReason,
-      isResized: misfitDevice(display, this.devices) !== undefined,
-    };
+    const { devices, hasColorLibrary } = this;
+    const situation = colorSituation(display, devices, hasColorLibrary);
     const data = {
       ...dashboardFormData(this.draft),
       nativeColors: usesNativeColors(display, this.hasColorLibrary),

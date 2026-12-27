@@ -467,7 +467,9 @@ there moves it. The points of a small line or polygon do not.
   and a group have it in **Colors**. The help says what the choice means now, from the containers
   around it and then the dashboard. What an element starts with stores nothing, which is on for an
   Image and the same as what it is in for the rest. So for an Image the latter is stored as
-  `inherit`. Without OpenDisplay from HACS it cannot be changed, and the help says why.
+  `inherit`. Resetting **Appearance** removes the setting too. Without OpenDisplay from HACS it
+  cannot be changed or reset, and the help says why. The help also says when OpenDisplay makes the
+  colors for another reason, or when the dots of the dashboard are "None".
 - Convert an Inklet to elements from its context menu, in an advanced dashboard. It becomes a group
   in the same place, with the same name and lock, of the texts, icons and shapes that it draws now.
   Studio first asks and names the number of elements. They have fixed values and look the same; only

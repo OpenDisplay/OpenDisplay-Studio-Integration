@@ -6032,10 +6032,12 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"primitive-fields-reset">
   ): void {
     if (!this.canEditFields(Object.keys(event.detail.values))) return;
-    const { values } = event.detail;
-    this.mutate((next) =>
-      resetPrimitiveFields(next, this.selectedItemId, values, this.primitives)
-    );
+    const { values, dithering } = event.detail;
+    const { selectedItemId: id, primitives } = this;
+    this.mutate((dashboard) => {
+      resetPrimitiveFields(dashboard, id, values, primitives);
+      if (dithering) setDithering({ dashboard, primitives }, id, dithering);
+    });
   }
 
   private onPrimitiveChange(event: OdsEvent<"primitive-change">): void {
@@ -6480,6 +6482,7 @@ export class OdsApp extends LitElement {
         .preview=${this.preview}
         .displayName=${this.pictureDeviceName}
         .hasColorLibrary=${this.hasColorLibrary}
+        .devices=${this.displayDevices}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}
