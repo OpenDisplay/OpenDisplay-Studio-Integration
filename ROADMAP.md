@@ -1377,6 +1377,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
     four jobs and run the full suite with four workers per Home Assistant version. Keep
     all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Divide the backend tests between two jobs with one overall result, `Checks`. Read the
+    states of the built-in widgets once in the slow tests, and count colors without room for 16
+    million. Measure the coverage only on GitHub. No test was removed. The aim is half of the
+    584 seconds that pytest took in Integration 52023827872; the first run has to confirm it.
   - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
     in English, German and Polish. Keep the four corners, the four inner points and
     the first intermediate width at minimum height, where Room status can lose its

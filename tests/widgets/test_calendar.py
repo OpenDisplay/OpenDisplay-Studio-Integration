@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -24,9 +23,9 @@ from custom_components.opendisplay_studio.widgets.calendar.events import (
 from custom_components.opendisplay_studio.widgets.calendar.provider import (
     fetch_range,
 )
-from scripts.widget_devkit.scenario import context_for, load_states, with_options
+from scripts.widget_devkit.scenario import context_for, with_options
 from tests.test_widgets import compile_widget, serve_calendars, widget_item
-from tests.widgets.test_catalog import widget_folder
+from tests.widgets.test_catalog import built_in_state
 from tests.widgets.text_boxes import outside, overlapping, text_box
 
 if TYPE_CHECKING:
@@ -40,7 +39,7 @@ DAY_NAMES = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
 
 
 def _state(state_id: str = "upcoming") -> dict[str, Any]:
-    return copy.deepcopy(load_states(widget_folder(WIDGET))[state_id])
+    return built_in_state(WIDGET, state_id)
 
 
 def _draw(

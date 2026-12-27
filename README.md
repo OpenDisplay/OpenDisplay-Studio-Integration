@@ -1291,6 +1291,14 @@ serves it on `127.0.0.1:4173` for four Playwright workers. Each worker runs a se
 headless Chromium process with its own clipboard. For manual testing with live updates,
 use `npm run dev:e2e` and stop it before running the browser tests.
 
+Only GitHub measures the test coverage every time. To see locally which lines the tests of a
+file reach, add two options, here for the schedules:
+
+```bash
+python -m pytest tests/test_schedules.py \
+  --cov=custom_components.opendisplay_studio --cov-report=term-missing
+```
+
 After adding, renaming or removing a Python file of the integration, also of an Inklet, run
 `python -m scripts.shipped_files`. The problem report names only the files on that list.
 
@@ -1358,13 +1366,16 @@ the checks. Manual runs and release validation always run.
 
 `.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
 library revisions selected in the workflow.
-It has four jobs:
+It has these jobs:
 
 - **Build the library wheels** looks up the four revisions once. The other jobs use them.
-- **Checks** runs Ruff and `mypy`, checks the layout schema and runs the full test suite on
-  one Home Assistant: the newest stable version that `pytest-homeassistant-custom-component`
-  supports. The workflow looks it up, and warns while there is a newer release. The suite uses
-  four `pytest-xdist` workers with `--dist worksteal`. A skipped test fails the run.
+- **Tests (1/2)** and **Tests (2/2)** share the full test suite, on one Home Assistant: the
+  newest stable version that `pytest-homeassistant-custom-component` supports. The workflow
+  looks it up, and warns while there is a newer release. Each job uses four `pytest-xdist`
+  workers with `--dist worksteal`, and a skipped test fails it. The first one also runs Ruff
+  and `mypy` and checks the layout schema. `scripts/integration/suite_parts.py` lists the paths
+  of the first job. The second one runs everything else that pytest finds under `tests/`.
+  Each prints the coverage of its own part only.
   Versions from the oldest supported one, 2026.10.0 in `hacs.json`, up to the tested one are
   not tested.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
@@ -1378,6 +1389,7 @@ It has four jobs:
   it, have the pictures reviewed, then set `APPROVED_STUDIO` to that commit in a second
   commit of the same pull request. `scripts/render_comparison/__init__.py` explains this and
   how to compare locally, also two versions of the renderer.
+- **Checks** is the overall result. It fails unless all other jobs of this workflow succeeded.
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
 that differ. The scripts behind the jobs are in `scripts/integration`. There is no nightly
