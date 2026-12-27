@@ -545,12 +545,13 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
   else counts, but is not told. A dashboard that cannot be shown is never promised.
 - In a pause everything goes on unseen. Its end always is a line, unless there is too much to look
   at before it. The `dashboardId` is null if nothing is sent then: the normal dashboard cannot be
-  shown, or `automatic` is off and no change waits. `_note_change` decides that as `RunningRules`
-  does: what a person sent stays, unless a rule begins after it. Without an end, or with one after
-  today, there are no items.
+  shown, or `automatic` is off and no change waits. Without an end, or with one after today, there
+  are no items.
+- With `automatic` off only what is sent is told, so the end of a rule can be left out. `_note_change`
+  decides that as `RunningRules` does: what a person sent stays, unless a rule begins after it.
 - `validUntil` is that midnight. After it the forecast says nothing, also not that nothing comes.
 - They are the times at which a display should change. Uploads, sleep and the shortest interval can
-  make a picture later. A picture that somebody sent is no change that comes.
+  make a picture later.
 - A step of a rule that is not urgent is told for when the rule fires, but its picture waits for the
   shortest interval since the last delivery, and the time of its turn counts from then. The forecast
   keeps what is on the display and since when (`_there_id`, `_delivered_at`), and what is still to

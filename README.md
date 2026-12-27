@@ -829,8 +829,8 @@ lines, and the list of displays names the next change.
   rule for the next or previous dashboard shows after that is only "probably" right.
 - Of many turns in a row, only the first three are listed, and until when the dashboards go on in
   turn. A dashboard that then stays is listed too.
-- When a [pause](#pause-a-display) ends, a dashboard is named only if Studio sends it then. If "Keep up
-  to date" is off, a picture that you sent stays.
+- Only what Studio sends is listed. If "Keep up to date" is off, a picture that you sent stays when a
+  rule or a [pause](#pause-a-display) ends, until another rule begins.
 - Rules that wait for something other than a fixed time are not listed, because nobody knows when that
   happens.
 

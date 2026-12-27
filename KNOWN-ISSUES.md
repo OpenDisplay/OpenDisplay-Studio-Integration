@@ -542,13 +542,6 @@ differently, so fine lines can look a little different after a slider leaves 0.
 Accepted: Without adjustments every photo has to stay exactly as it was. No step removes it yet.
 Since: 17.8
 
-## A usual dashboard shown by a rule later today is named as if that were certain
-A rule can show the usual dashboard of a display that shows several in turn. If turns come before it, which
-one that is depends on when their pictures arrive. "Later today" does not say "probably" there, as it does for
-the next or previous dashboard.
-Accepted: The time is right, and the line follows with the next news. No step removes it yet.
-Since: 15.8c
-
 ## In the hour that comes twice in autumn, "Later today" shows the same time twice
 When the clock goes back, a rule at 02:30 starts twice that night. Both lines say 02:30, and nothing tells
 which one is meant.

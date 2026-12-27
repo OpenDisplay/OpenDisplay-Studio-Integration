@@ -566,6 +566,17 @@ class TestAList:
         lines = [(line.dashboard_id, line.is_likely) for line in day.comes().items]
         assert lines[:4] == [("b", False), ("d", True), ("l", False), ("a", True)]
 
+        # So is the usual dashboard that a rule shows over another one after turns.
+        day = Day()
+        day.take_turns(("a", 60), ("b", 10), ("c", 60))
+        day.add("Next", "10:02", move="next")
+        day.add("L", "10:05", minutes=90)
+        day.add("Usual", "10:50", minutes=10, shows=None)
+        assert ("c", "Usual", True) in [
+            (line.dashboard_id, line.rule_name, line.is_likely)
+            for line in day.comes().items
+        ]
+
         # A is there, so its end is certain, and what follows in the list too.
         day = Day()
         day.take_turns(("a", 10), ("b", 60))

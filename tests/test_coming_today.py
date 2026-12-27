@@ -260,6 +260,105 @@ async def test_a_pause_ends_without_updates(  # noqa: PLR0913, PLR0917 - the par
     assert [name for _, name in wall.times[sent:]] == ([expected] if expected else [])
 
 
+class Story(NamedTuple):
+    """What runs as a person sends C at 10:20, and which rules begin after that."""
+
+    running: tuple[str, ...]
+    times: dict[str, tuple[int, ...]]
+    expected: list[tuple[int, str]]
+    is_sent_by_hand: bool = True
+
+
+STORIES = {
+    # What the person sent stays, but not for a rule that begins later.
+    "a rule ends": Story(("L",), {}, []),
+    "a rule begins after one that ended": Story(
+        ("L",), {"K": (120,)}, [(120, "K"), (140, "N")]
+    ),
+    "a rule ends above an older one": Story(
+        ("Long", "L"), {"K": (120,)}, [(120, "K"), (140, "G"), (300, "N")]
+    ),
+    "a rule shows the usual dashboard": Story((), {"Usual": (120,)}, [(120, "N")]),
+    "a rule only lasts longer": Story(("L",), {"L": (50,)}, []),
+    "nobody sent anything": Story(("L",), {}, [(60, "N")], is_sent_by_hand=False),
+}
+
+
+@pytest.mark.parametrize("name", STORIES)
+@pytest.mark.usefixtures("uploads")
+async def test_only_what_is_sent_is_told_without_updates(
+    wall: Wall, listener: Listener, name: str
+) -> None:
+    """With updates the usual dashboard would come back at some time after all."""
+    story = STORIES[name]
+    await wall.show_normal(automatic=False)
+    await wall.send("N")
+    await wall.add("C", triggers=at_time(-HOUR))
+    rules: dict[str, dict[str, Any]] = {
+        "L": {"minutes": 50},
+        "K": {"minutes": 20},
+        "Long": {"minutes": 290, "shows": "G"},
+        "Usual": {"minutes": 60, "shows": None},
+    }
+    for one in {*story.running, *story.times}:
+        times = at_time(*story.times.get(one, (-HOUR,)))
+        await wall.add(one, triggers=times, **rules[one])
+    await wall.kept.until(10)
+    for one in story.running:
+        await wall.start(one)
+    await wall.kept.until(20)
+    if story.is_sent_by_hand:
+        await wall.send("C")
+    sent = len(wall.times)
+    listener.note()
+    told = [(minute, one) for minute, one, _ in listener.lines]
+    await wall.kept.every_half_minute_until(310)
+
+    assert wall.times[sent:] == story.expected
+    assert told == story.expected
+
+
+@pytest.mark.usefixtures("uploads")
+async def test_the_usual_dashboard_comes_back_with_updates(
+    wall: Wall, listener: Listener
+) -> None:
+    await wall.show_normal()
+    await wall.add("C", triggers=at_time(-HOUR))
+    await wall.add("L", 50, triggers=at_time(-HOUR))
+    await wall.kept.until(10)
+    await wall.start("L")
+    await wall.kept.until(20)
+    await wall.send("C")
+    listener.note()
+
+    assert listener.lines == [(60, "N", "rule_ended")]
+
+
+@pytest.mark.usefixtures("uploads")
+async def test_only_rules_move_a_list_without_updates(
+    turns: Turns, listener: Listener
+) -> None:
+    """No turn comes. A step replaces what a person sent, and is there after a rule."""
+    wall = turns.wall
+    await turns.show(("A", 30), ("B", 30), ("D", 30), automatic=False)
+    await wall.send("A")
+    await wall.add("C", triggers=at_time(-HOUR))
+    step: dict[str, Any] = {"shows": None, "is_urgent": True}
+    await wall.add("Next", move="next", triggers=at_time(120, 200), **step)
+    await wall.add("Back", move="previous", triggers=at_time(240), **step)
+    await wall.add("L", 20, triggers=at_time(40, 150))
+    await wall.kept.until(20)
+    await wall.send("C")
+    sent = len(wall.times)
+    listener.note()
+    told = [(minute, one) for minute, one, _ in listener.lines]
+    await wall.kept.every_half_minute_until(310)
+
+    shown = [(40, "L"), (60, "A"), (120, "B"), (150, "L"), (170, "B"), (200, "D")]
+    assert wall.times[sent:] == [*shown, (240, "B")]
+    assert told == [*shown, (240, "B")]
+
+
 async def test_a_change_waits_for_the_end_of_the_pause(
     wall: Wall, listener: Listener, uploads: Uploads
 ) -> None:
