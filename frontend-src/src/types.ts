@@ -788,7 +788,7 @@ export type DashboardDesign = Pick<
 > &
   Partial<Pick<Dashboard, "language" | "timeFormat" | "layout">>;
 
-/** A web address a dashboard file would load. */
+/** A web address, or media source that may contact the internet, that a dashboard file loads. */
 export interface WebAddress {
   /** Stands for the address, which can be very long, when it is chosen. */
   id: string;

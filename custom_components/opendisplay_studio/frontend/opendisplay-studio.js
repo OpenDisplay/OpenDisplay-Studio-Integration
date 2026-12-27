@@ -7074,7 +7074,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		},
 		webAddresses: {
 			title: "Pictures from the web",
-			help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. Leave out every address you do not trust. Nothing is loaded before you confirm.",
+			help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. An address with media-source:// belongs to an integration of your Home Assistant, which may contact the internet. Leave out every address you do not trust. Nothing is loaded before you confirm.",
 			usedBy: (e) => `Used by: ${e}`,
 			template: "This is a template. It can send values from your Home Assistant to the server.",
 			shortened: (e) => `The text goes on for ${e} more characters.`,
@@ -11534,7 +11534,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		},
 		webAddresses: {
 			title: "Bilder aus dem Internet",
-			help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Bevor du bestätigst, wird nichts geladen.",
+			help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Eine Adresse mit media-source:// gehört zu einer Integration deines Home Assistant, die das Internet nutzen kann. Lass jede Adresse weg, der du nicht vertraust. Bevor du bestätigst, wird nichts geladen.",
 			usedBy: (e) => `Verwendet von: ${e}`,
 			template: "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an den Server senden.",
 			shortened: (e) => `Der Text ist noch ${e} Zeichen länger.`,

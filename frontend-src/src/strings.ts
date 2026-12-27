@@ -2535,7 +2535,7 @@ export const strings = {
     },
     webAddresses: {
       title: "Pictures from the web",
-      help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. Leave out every address you do not trust. Nothing is loaded before you confirm.",
+      help: "The dashboard can load these addresses each time it is drawn. Their servers can see that, and your home's internet address. Each is shown with its server, which can send Studio on to another one. An address with media-source:// belongs to an integration of your Home Assistant, which may contact the internet. Leave out every address you do not trust. Nothing is loaded before you confirm.",
       usedBy: (names: string): string => `Used by: ${names}`,
       template:
         "This is a template. It can send values from your Home Assistant to the server.",
