@@ -1,12 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   back,
+  DAY,
   details,
   KEPT,
   loseSecondAnswer,
   NOW,
   openDisplays,
   row,
+  WEATHER,
 } from "./displays-helpers";
 import {
   callCount,
@@ -44,6 +46,25 @@ const MORNING = {
   until: "09:00",
 };
 const DAMAGED = { id: "damaged-1", name: null, problem: "invalid_rule" };
+/** With an area that can be tapped. */
+const TOUCHED = {
+  ...WEATHER,
+  items: [
+    {
+      id: "lamp",
+      name: "Lamp",
+      kind: "container",
+      locked: false,
+      hidden: false,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      children: [],
+      touch: { name: "Lamp" },
+    },
+  ],
+};
 /** The two OpenDisplay integrations have other words for a press. */
 const UP = {
   entityId: "event.hallway_up",
@@ -98,6 +119,10 @@ const atTime = (page: Page): Locator =>
   starts(page).getByRole("button", { name: "At a time" });
 const onButton = (page: Page): Locator =>
   starts(page).getByRole("button", { name: "A button on this display" });
+const onArea = (page: Page): Locator =>
+  starts(page).getByRole("button", { name: "A touch area" });
+const bySwipe = (page: Page): Locator =>
+  starts(page).getByRole("button", { name: "A swipe" });
 /** One of several buttons of the display. */
 const choice = (page: Page, name: string | RegExp): Locator =>
   page.locator("ods-popover").getByRole("button", { name });
@@ -985,6 +1010,61 @@ test("a time and a button of the display are added with a short way", async ({
   await expect(rule(page, "Morning")).toContainText(
     "Started by: something in Home Assistant, Up, Down, 06:30, 07:00"
   );
+});
+
+test("a swipe and a touch area start a rule, and one that is gone is named", async ({
+  page,
+}) => {
+  const list = [
+    { id: "a", dashboardId: "day", minutes: 30 },
+    { id: "b", dashboardId: "weather", minutes: null },
+  ];
+  const touch = {
+    schedule: { ...KEPT, dashboardId: null, list },
+    touchEntityId: "event.hallway_touch",
+  };
+  await openDisplays(page, { dashboards: [DAY, TOUCHED] });
+  await setRules(page, [], touch);
+  await add(page).click();
+  await bySwipe(page).click();
+  await choice(page, "Swipe right").click();
+  await expect(starts(page).getByRole("status")).toContainText("“Swipe right”");
+  await expect(shown(page)).toHaveValue("previous");
+  await bySwipe(page).click();
+  await choice(page, "Swipe left").click();
+  await expect(shown(page)).toHaveValue("next");
+  await press(page, "Remove");
+  await expect(shown(page)).toHaveValue("previous");
+  await press(page, "Remove");
+  await expect(shown(page)).toHaveValue("weather");
+  await shown(page).selectOption("previous");
+  await bySwipe(page).click();
+  await choice(page, "Swipe left").click();
+  await onArea(page).click();
+  await expect(shown(page)).toHaveValue("previous");
+  await save(page).click();
+
+  const received = (name: string) => ({
+    trigger: "event.received",
+    target: { entity_id: [touch.touchEntityId] },
+    options: { event_type: [name] },
+  });
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: {
+      triggers: [received("swipe_left"), received("Lamp")],
+      show: { move: "previous" },
+    },
+  });
+  await expect(section(page)).toContainText(
+    "Started by: Swipe left, Touch area Lamp"
+  );
+  await expect(section(page).getByRole("alert")).toHaveCount(0);
+
+  const missing = "No dashboard for this display has a touch area “Door”.";
+  await setRules(page, [{ ...MORNING, triggers: [received("Door")] }]);
+  await expect(rule(page, "Morning").getByRole("alert")).toHaveText(missing);
+  await edit(page, "Morning").click();
+  await expect(starts(page).getByRole("alert")).toHaveText(missing);
 });
 
 test("no more is added than a rule can have", async ({ page }) => {

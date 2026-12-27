@@ -4,10 +4,11 @@ import { emit, type OdsEvent } from "./events";
 import { buttonTrigger, timeTrigger } from "./rule-triggers";
 import { strings } from "./strings";
 import { baseStyles, stateStyles } from "./studio-styles";
-import type { DisplayButton } from "./types";
+import { areaStarts, swipeStarts } from "./touch-starts";
+import type { Dashboard, DisplayButton, ScheduledDisplay } from "./types";
 import "./ods-choice-button";
 
-/** The short ways to what starts most rules: a time, and a button of the display itself. */
+/** The short ways to what starts most rules: a time, and buttons and touch of the display. */
 @customElement("ods-trigger-shortcuts")
 export class OdsTriggerShortcuts extends LitElement {
   static styles = [
@@ -23,66 +24,70 @@ export class OdsTriggerShortcuts extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) public buttons: DisplayButton[] = [];
+  @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ type: Boolean }) public disabled = false;
 
   private addTime(): void {
     if (!this.disabled) emit(this, "trigger-add", { trigger: timeTrigger() });
   }
 
-  private addButton(button: DisplayButton): void {
-    if (this.disabled) return;
-    emit(this, "trigger-add", { trigger: buttonTrigger(button) });
-  }
-
   private onChoice(event: OdsEvent<"choice-pick">): void {
-    this.addButton(event.detail.value as DisplayButton);
+    const trigger = buttonTrigger(event.detail.value as DisplayButton);
+    emit(this, "trigger-add", { trigger });
   }
 
-  private renderShortcut(
-    label: string,
-    icon: string,
-    press: () => void
-  ): TemplateResult {
+  private renderTime(): TemplateResult {
     // With `disabled` it would lose the focus.
     return html`
       <button
         type="button"
         class="change"
         aria-disabled=${this.disabled ? "true" : "false"}
-        @click=${press}
+        @click=${this.addTime}
       >
-        <ha-icon icon=${icon}></ha-icon>
-        ${label}
+        <ha-icon icon="mdi:clock-outline"></ha-icon>
+        ${strings.displays.rules.page.atTime}
       </button>
     `;
   }
 
-  private renderButtons(): TemplateResult | typeof nothing {
-    const { onButton, whichButton } = strings.displays.rules.page;
-    const icon = "mdi:gesture-tap-button";
-    const [first, ...others] = this.buttons;
-    if (!first) return nothing;
-    if (others.length === 0) {
-      return this.renderShortcut(onButton, icon, () => this.addButton(first));
-    }
+  private renderStarts(
+    starts: DisplayButton[],
+    icon: string,
+    label: string,
+    heading = label
+  ): TemplateResult | typeof nothing {
+    if (starts.length === 0) return nothing;
     return html`
       <ods-choice-button
         .icon=${icon}
-        .label=${onButton}
-        .heading=${whichButton}
-        .choices=${this.buttons.map((one) => ({ value: one, label: one.name }))}
+        .label=${label}
+        .heading=${heading}
+        .choices=${starts.map((one) => ({ value: one, label: one.name }))}
         .disabled=${this.disabled}
+        skips-single
         @choice-pick=${this.onChoice}
       ></ods-choice-button>
     `;
   }
 
   protected render(): TemplateResult {
-    const { atTime } = strings.displays.rules.page;
+    const { display, dashboards } = this;
+    const { onButton, whichButton, onArea, bySwipe } =
+      strings.displays.rules.page;
+    const areas = areaStarts(display, dashboards);
+    const swipes = swipeStarts(display);
     return html`
-      ${this.renderShortcut(atTime, "mdi:clock-outline", this.addTime)}
-      ${this.renderButtons()}
+      ${this.renderTime()}
+      ${this.renderStarts(
+        display.buttons ?? [],
+        "mdi:gesture-tap-button",
+        onButton,
+        whichButton
+      )}
+      ${this.renderStarts(areas, "mdi:gesture-tap", onArea)}
+      ${this.renderStarts(swipes, "mdi:gesture-swipe", bySwipe)}
     `;
   }
 }

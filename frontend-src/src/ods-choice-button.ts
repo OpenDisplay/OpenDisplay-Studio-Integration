@@ -40,6 +40,9 @@ export class OdsChoiceButton extends LitElement {
   @property({ attribute: false }) public choices: Array<Choice<unknown>> = [];
   @property({ type: Number }) public width = 220;
   @property({ type: Boolean }) public disabled = false;
+  /** With a single choice there is nothing to ask. */
+  @property({ type: Boolean, attribute: "skips-single" })
+  public skipsSingle = false;
 
   /** Where the button is on screen while the choices are shown. */
   @state() private anchor?: DOMRect;
@@ -58,9 +61,14 @@ export class OdsChoiceButton extends LitElement {
     if (this.disabled) this.anchor = undefined;
   }
 
+  private get asks(): boolean {
+    return !this.skipsSingle || this.choices.length !== 1;
+  }
+
   private async open(): Promise<void> {
     const isJustClosed = Date.now() - this.closedAt < REOPEN_GUARD_MS;
     if (this.disabled || isJustClosed) return;
+    if (!this.asks) return this.pick(this.choices[0].value);
     this.anchor = this.button.getBoundingClientRect();
     await this.updateComplete;
     this.firstChoice?.focus();
@@ -114,7 +122,7 @@ export class OdsChoiceButton extends LitElement {
         type="button"
         class="change"
         aria-label=${this.spoken ?? nothing}
-        aria-haspopup="dialog"
+        aria-haspopup=${this.asks ? "dialog" : nothing}
         aria-disabled=${this.disabled ? "true" : "false"}
         @click=${this.open}
       >

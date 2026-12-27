@@ -12,6 +12,7 @@ import { endOf, isSameEnd, storedEnd, type RuleEnd } from "./rule-end";
 import { triggersFailure } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
+import type { OdsEventMap } from "./events";
 import type {
   Dashboard,
   DisplayRule,
@@ -291,7 +292,7 @@ export const newRule = (
   id: string,
   display: ScheduledDisplay,
   dashboards: Dashboard[],
-  show?: RuleTarget
+  { show, trigger }: OdsEventMap["rule-add"] = {}
 ): DisplayRule => {
   // With a list, the usual one is the one whose turn it is.
   const usualId = scheduleOf(display).dashboardId ?? display.dashboard?.id;
@@ -302,7 +303,7 @@ export const newRule = (
     id,
     name: "",
     enabled: true,
-    triggers: [],
+    triggers: trigger ? [trigger] : [],
     show: show ?? { dashboardId: other?.id ?? null },
     forMinutes: null,
     until: null,

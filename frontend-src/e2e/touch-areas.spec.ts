@@ -2,10 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TouchArea } from "../src/types";
 import { undo } from "./basic-helpers";
 import {
+  changeDisplay,
   lastCall,
   onCommand,
   openDashboard,
   openWithDashboards,
+  SCHEDULE,
   storedDashboard,
 } from "./helpers";
 import { anySheet, boxOf, PHONE, tab } from "./narrow-helpers";
@@ -52,9 +54,14 @@ const nameField = (page: Page) =>
 const row = (page: Page, name: string) =>
   page.getByRole("treeitem", { name: new RegExp(name) });
 
-const open = async (page: Page, items: object[], address = "/") => {
+const open = async (
+  page: Page,
+  items: object[],
+  { address = "/", devices = ["hallway"] } = {}
+) => {
   await openWithDashboards(page, [storedDashboard("hall", "Hall", { items })], {
     address,
+    devices,
   });
   // The mock draws nothing, so it does not know the areas either.
   await page.waitForFunction(() => window.__ODS_E2E__.hassRevision() >= 2);
@@ -162,9 +169,67 @@ test("the canvas shows the areas of the preview while they matter, or as long as
   await expect(area(page)).toHaveCount(0);
 });
 
+const makeRule = (page: Page) =>
+  section(page).getByRole("button", { name: "Make a rule for it" });
+const settings = (page: Page) => page.locator("ods-settings-displays");
+const showLamp = async (page: Page) => {
+  await openDashboard(page, "Hall");
+  await row(page, "Lamp").click();
+};
+
+test("a saved touch area leads to a new rule for the display that can show it", async ({
+  page,
+}) => {
+  const touchEntityId = "event.hallway_display_touch";
+  const marked = { ...LAMP, touch: { name: "Lamp" } };
+  await open(page, [marked], { devices: ["hallway", "kitchen"] });
+  await showLamp(page);
+  await nameField(page).fill("Light");
+  await nameField(page).press("Enter");
+  await expect(makeRule(page)).toBeDisabled();
+  await expect(section(page)).toContainText("Save the dashboard first.");
+  await undo(page).click();
+
+  await makeRule(page).click();
+  await expect(settings(page).getByRole("alert")).toContainText(
+    "No matching display has Touch enabled."
+  );
+  await page.getByRole("button", { name: "Back to dashboards" }).click();
+  const schedule = { ...SCHEDULE, dashboardId: "hall", automatic: true };
+  await changeDisplay(page, "hallway", { touchEntityId, schedule });
+  // The other one has another size.
+  await changeDisplay(page, "kitchen", { touchEntityId: "event.kitchen" });
+  await showLamp(page);
+  await makeRule(page).click();
+  const rule = page.locator("ods-rule-page");
+  await expect(rule).toContainText("Hallway display");
+  await expect(rule.getByLabel("Target")).toHaveValue(/hallway_display_touch/);
+  await rule.getByRole("button", { name: "Edit in YAML" }).click();
+  await expect(rule.getByLabel("YAML")).toHaveValue(
+    /"options":\s*{\s*"event_type":\s*\[\s*"Lamp"\s*\]\s*}/
+  );
+
+  await rule.getByRole("button", { name: "Hallway display" }).click();
+  await page.getByRole("button", { name: "Back to dashboards" }).click();
+  await changeDisplay(page, "kitchen", { width: 800, height: 480 });
+  await showLamp(page);
+  await makeRule(page).click();
+  await expect(settings(page).getByRole("alert")).toHaveText(
+    "For which display?"
+  );
+  await settings(page).getByRole("button", { name: "Kitchen" }).click();
+  await expect(settings(page)).toContainText("has no usual dashboard yet");
+  await expect(rule).toHaveCount(0);
+  expect(await lastCall(page, "opendisplay_studio/set_display_rule")).toBe(
+    undefined
+  );
+});
+
 test("the section fits a phone in German", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await open(page, [{ ...LAMP, touch: { name: "Lamp" } }], "/?lang=de");
+  await open(page, [{ ...LAMP, touch: { name: "Lamp" } }], {
+    address: "/?lang=de",
+  });
   await page.getByRole("button", { name: /Hall/ }).first().click();
   await tab(page, "Elemente").click();
   await row(page, "Lamp").click();

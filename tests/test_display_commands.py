@@ -183,7 +183,7 @@ async def test_the_usual_dashboard_of_a_display_out_of_reach_is_not_called_unfit
     assert told["dashboard"] == {"id": x["id"], "name": "X", "state": "ready"}
 
 
-async def test_the_buttons_that_can_start_a_rule(
+async def test_the_buttons_and_the_touch_that_can_start_a_rule(
     hass: HomeAssistant, home: Home, panel: Panel
 ) -> None:
     registry = er.async_get(hass)
@@ -209,18 +209,22 @@ async def test_the_buttons_that_can_start_a_rule(
     add("touch_0", "touch_down", "touch_move", "touch_up")
     add("button_0_2", "press_start", disabled_by=er.RegistryEntryDisabler.USER)
     add("button_0_3", "press_start", platform="mqtt")
+    # An area can have the name of a press, and is no button.
+    touch = add("touch", "swipe_left", "press_start", platform="opendisplay_studio")
     [hall] = await panel.subscribe()
     told = {"entityId": first, "name": "button_0_0", "pressType": "button_up"}
     other = {"entityId": second, "name": "button_0_1", "pressType": "press_start"}
     assert hall["buttons"] == [told, other]
+    assert hall["touchEntityId"] == touch
 
     registry.async_update_entity(first, new_entity_id="event.up", name="Up")
     registry.async_update_entity(second, disabled_by=er.RegistryEntryDisabler.USER)
     [hall] = await panel.newest()
     assert hall["buttons"] == [{**told, "entityId": "event.up", "name": "Up"}]
     registry.async_remove("event.up")
+    registry.async_update_entity(touch, disabled_by=er.RegistryEntryDisabler.USER)
     [hall] = await panel.newest()
-    assert "buttons" not in hall
+    assert not {"buttons", "touchEntityId"} & set(hall)
 
 
 async def test_a_file_that_cannot_be_read_is_told_apart_from_no_schedule(
