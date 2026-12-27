@@ -256,8 +256,8 @@ and a **reset** link puts it back in one step; rarely needed fields wait under
 A photo of your own needs no detour. Choose **Upload a photo** above the picture of an Image element,
 or drop the file on that field, on an Image element or on the empty canvas. Studio saves it in the
 media of Home Assistant, in the folder `opendisplay_studio` under **My media**, and tells you so. It
-takes JPEG, PNG, WebP, GIF and BMP files up to 16 MB. A HEIC photo has to be saved as JPEG first; an
-iPhone does that by itself when you use the button. Studio never deletes an uploaded photo, so remove
+takes JPEG, PNG, WebP, GIF and BMP files up to 16 MB. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first. Studio never deletes an uploaded photo, so remove
 what you do not need any more in the media browser of Home Assistant.
 
 <p align="center">

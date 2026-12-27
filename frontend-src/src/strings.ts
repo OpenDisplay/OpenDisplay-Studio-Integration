@@ -2253,13 +2253,18 @@ export const strings = {
         "and try again.",
       notAPhoto: (name: string): string =>
         `“${name}” is not a photo that Studio can show. Use a JPEG, PNG, WebP, GIF or BMP file.`,
+      damaged: (name: string): string =>
+        `“${name}” cannot be opened. It may be damaged or incomplete. Try another file.`,
       unreadable: (name: string): string =>
         `“${name}” cannot be read. A folder cannot be uploaded, only a photo.`,
     },
     noMediaFolder:
-      "Home Assistant does not find its media folder, so the photo cannot be saved. Create the folder “media” beside the file configuration.yaml, or every folder that “media_dirs” names there, and try again.",
+      "Home Assistant does not find a media folder, so the photo cannot be saved. Check that every folder under “media_dirs” in the file configuration.yaml exists. Without that entry, it is the folder /media on Home Assistant OS.",
     notAllowed:
-      "Home Assistant did not take the photo, because only administrators can upload.",
+      "Home Assistant did not take the photo. Sign in again, or ask an administrator: only administrators can upload.",
+    noRoom: (limit: string): string =>
+      `The dashboard already has ${limit} elements, the most it can have. ` +
+      "Delete one, or drop the photo on an Image element.",
     tooLargeForServer:
       "The photo is too large for the way to Home Assistant, such as a proxy. Make it smaller, or upload it at home.",
     notStored:

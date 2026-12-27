@@ -70,18 +70,23 @@ const savePhoto = async (
   }
   const folder = await mediaFolder(hass);
   signal.throwIfAborted();
+  const place = `${folder.id}/${PHOTO_FOLDER}`;
   const body = new FormData();
-  body.append("media_content_id", `${folder.id}/${PHOTO_FOLDER}`);
+  body.append("media_content_id", place);
   body.append("file", photo);
   const response = await hass.fetchWithAuth?.(UPLOAD_ADDRESS, {
     method: "POST",
     body,
     signal,
+    // Another server must not get the photo, nor say which picture Studio loads.
+    redirect: "error",
   });
   if (!response?.ok) throw refusalFrom(response?.status ?? 0);
   const saved: { media_content_id: string } = await response.json();
+  const address = `${place}/${photo.name}`;
+  if (saved.media_content_id !== address) throw new Error("unexpected answer");
   return {
-    picture: mediaReference(saved.media_content_id) ?? saved.media_content_id,
+    picture: mediaReference(address) ?? address,
     // Home Assistant has this name in every language.
     place: ["My media", ...folder.title, PHOTO_FOLDER].join(" / "),
   };
@@ -92,6 +97,11 @@ export type UsePhoto = (
   picture: string,
   isWanted: () => boolean
 ) => boolean | Promise<boolean>;
+
+interface PhotoResult {
+  text: string;
+  isUsed?: boolean;
+}
 
 interface PhotoOwner {
   hass: () => HomeAssistant | undefined;
@@ -120,47 +130,53 @@ export class PhotoUpload {
     return this.running?.name ?? "";
   }
 
-  public async send([file, ...others]: File[], use: UsePhoto): Promise<void> {
+  public async send(files: File[], use: UsePhoto): Promise<void> {
     const { owner } = this;
     const hass = owner.hass();
+    const [file] = files;
     if (!file || !hass) return;
     if (this.running) {
       owner.warn(strings.photo.busy(this.name));
       return;
     }
-    const running = { name: file.name, stopper: new AbortController() };
-    const { signal } = running.stopper;
-    this.running = running;
+    const stopper = new AbortController();
+    const { signal } = stopper;
+    this.running = { name: file.name, stopper };
     this.tell("");
-    const finish = (): void => {
-      if (signal.aborted) return;
-      this.running = undefined;
-      owner.changed();
-    };
+    let result: PhotoResult;
+    try {
+      result = await this.saveAndUse(hass, files, use, signal);
+    } finally {
+      if (!signal.aborted) {
+        this.running = undefined;
+        owner.changed();
+      }
+    }
+    if (signal.aborted) return;
+    if (result.isUsed) this.tell(result.text);
+    else owner.warn(result.text);
+  }
+
+  /** What became of the photo, in words. */
+  private async saveAndUse(
+    hass: HomeAssistant,
+    [file, ...others]: File[],
+    use: UsePhoto,
+    signal: AbortSignal
+  ): Promise<PhotoResult> {
+    const { saved, savedOnly, onlyFirst, offline } = strings.photo;
     let photo: SavedPhoto;
     try {
       photo = await savePhoto(hass, file, signal);
     } catch (error) {
-      if (signal.aborted) return;
-      finish();
       const isKnown = error instanceof PhotoFailure;
-      owner.warn(isKnown ? error.message : strings.photo.offline(file.name));
-      return;
+      return { text: isKnown ? error.message : offline(file.name) };
     }
-    if (signal.aborted) return;
-    let isUsed: boolean;
-    try {
-      isUsed = await use(photo.picture, () => !signal.aborted);
-    } finally {
-      finish();
-    }
-    if (signal.aborted) return;
-    const { saved, savedOnly, onlyFirst } = strings.photo;
+    if (signal.aborted) return { text: "" };
+    const isUsed = await use(photo.picture, () => !signal.aborted);
     const { place } = photo;
     const text = isUsed ? saved(place) : savedOnly(file.name, place);
-    const all = others.length > 0 ? `${text} ${onlyFirst}` : text;
-    if (isUsed) this.tell(all);
-    else owner.warn(all);
+    return { isUsed, text: others.length > 0 ? `${text} ${onlyFirst}` : text };
   }
 
   /** Says it as long as every notice of Studio is there. */
@@ -171,16 +187,14 @@ export class PhotoUpload {
     this.owner.changed();
   }
 
-  public closeNews(): void {
-    this.tell("");
-  }
+  public readonly closeNews = (): void => this.tell("");
 
   /** Cancels the upload, and says whether there was one. */
-  public stop(): boolean {
+  public readonly stop = (): boolean => {
     if (!this.running) return false;
     this.running.stopper.abort();
     this.running = undefined;
     this.tell(strings.photo.stopped);
     return true;
-  }
+  };
 }

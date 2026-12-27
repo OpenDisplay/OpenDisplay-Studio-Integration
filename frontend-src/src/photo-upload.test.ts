@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoUpload } from "./photo-upload";
 import type { HomeAssistant } from "./types";
 
@@ -46,6 +46,12 @@ const uploader = ({
 };
 
 describe("PhotoUpload", () => {
+  beforeEach(() => {
+    vi.stubGlobal("createImageBitmap", async () => ({
+      close: () => undefined,
+    }));
+  });
+
   it.each([
     ["the only folder", folder("pictures"), "/media/pictures", "My media / "],
     ["the first of several", severalFolders, "/media/nas", "My media / nas / "],
@@ -77,9 +83,13 @@ describe("PhotoUpload", () => {
           throw { code: "browse_media_failed", message: "no directory" };
         },
       },
-      "Create the folder “media”",
+      "every folder under “media_dirs”",
     ],
-    ["the user may not", failingWith(401), "only administrators"],
+    [
+      "the login is over, or the user may not",
+      failingWith(401),
+      "Sign in again",
+    ],
     ["a proxy takes less", failingWith(413), "too large for the way"],
     ["the disk is full", failingWith(500), "could not save the photo"],
     ["something else is wrong", failingWith(400), "error 400"],
@@ -87,6 +97,27 @@ describe("PhotoUpload", () => {
       "the connection breaks",
       { upload: () => Promise.reject(new TypeError("Failed to fetch")) },
       "“image.jpg” could not be uploaded. Check the connection",
+    ],
+    [
+      "another server would get the photo",
+      {
+        // As a browser does with an answer that leads to another address.
+        upload: (init) =>
+          init.redirect === "error"
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : store(init),
+      },
+      "could not be uploaded",
+    ],
+    [
+      "the answer names another picture",
+      {
+        upload: () =>
+          Response.json({
+            media_content_id: "https://elsewhere.example/a.jpg",
+          }),
+      },
+      "could not be uploaded",
     ],
   ])("says in words that %s", async (_, server, words) => {
     const { work, warnings } = uploader(server);

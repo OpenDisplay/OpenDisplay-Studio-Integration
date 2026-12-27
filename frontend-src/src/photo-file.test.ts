@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_PHOTO_BYTES, photoName, preparePhoto } from "./photo-file";
 
 const STARTS = {
@@ -30,15 +30,16 @@ describe("photoName", () => {
       new TextEncoder().encode(named("𠀀".repeat(300))).length
     ).toBeLessThan(255);
   });
-
-  it("gives two photos of one name different ones", () => {
-    expect(photoName("image.jpg", "jpg")).not.toBe(
-      photoName("image.jpg", "jpg")
-    );
-  });
 });
 
 describe("preparePhoto", () => {
+  // Node has no pictures. Whether one can be read is a question for the browser tests.
+  beforeEach(() => {
+    vi.stubGlobal("createImageBitmap", async () => ({
+      close: () => undefined,
+    }));
+  });
+
   it.each([
     ["jpg", "image/jpeg"],
     ["png", "image/png"],

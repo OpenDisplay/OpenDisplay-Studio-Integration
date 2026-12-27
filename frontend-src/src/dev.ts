@@ -2026,7 +2026,7 @@ const hass: HomeAssistant = {
       return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
     }
     if (message.type === "media_source/browse_media") {
-      return photos.browse() as T;
+      return photos.browse(message.media_content_id) as T;
     }
     if (message.type === "opendisplay_studio/dashboard_picture") {
       const dashboard = storedDashboard(String(message.dashboard_id));

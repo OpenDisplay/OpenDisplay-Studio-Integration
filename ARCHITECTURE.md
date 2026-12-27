@@ -83,7 +83,8 @@ on when its dialog or the settings are closed, and the result is told where the 
 
 A photo goes to Home Assistant's own upload (`/api/media_source/local_source/upload`); the
 integration has no command for it. In the panel, `photo-file.ts` checks and names the file,
-`photo-upload.ts` sends one at a time, and `photo-target.ts` knows which element can take it. The
+`photo-upload.ts` sends one at a time, and takes only an answer that names that file.
+`photo-target.ts` knows which element can take it, and keeps the place for a new one. The
 shell keeps the upload and decides about the answer when it comes, because the field or the element
 can be gone by then. Only then does the dashboard change. The element stores the path under `/media`
 that `images.py` reads, and nothing else is stored.

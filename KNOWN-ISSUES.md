@@ -403,8 +403,8 @@ does. Only people who can log in to Home Assistant can open the file.
 
 ## HEIC and AVIF photos cannot be uploaded
 
-Studio says so before it sends anything. An iPhone makes a JPEG by itself when the button is used,
-but not when a file is dropped. Save the photo as JPEG first.
+Studio says so before it sends anything. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first.
 
 ## Going to the YAML or ODL tab stops an upload
 

@@ -14,11 +14,12 @@ const PHOTO_TYPES = {
 
 type PhotoExtension = keyof typeof PHOTO_TYPES;
 
-/** An iPhone turns its own kind of photo into a JPEG when a page asks only for these. */
+/** Without HEIC, so that an iPhone may turn its own kind of photo into a JPEG. */
 export const PHOTO_ACCEPT = Object.values(PHOTO_TYPES).join(",");
 
 /** Why a file is not sent at all. */
-export type PhotoProblem = "tooLarge" | "heic" | "notAPhoto" | "unreadable";
+export type PhotoProblem =
+  "tooLarge" | "heic" | "notAPhoto" | "damaged" | "unreadable";
 
 /** The first letters of a file, by their place in it, that tell its kind. */
 const MARKS: Array<[PhotoExtension | "heic", RegExp]> = [
@@ -54,6 +55,17 @@ export const photoName = (
   return `${name}-${random.slice(0, RANDOM_LENGTH)}.${extension}`;
 };
 
+/** Whether the browser can read all of a photo. It keeps no large picture of it. */
+const isWhole = async (photo: File): Promise<boolean> => {
+  try {
+    const size = { resizeWidth: 1, resizeHeight: 1 };
+    (await createImageBitmap(photo, size)).close();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * The file as it is sent, with its new name, or why it cannot be. What is in the file tells its
  * kind, because Studio looks there too, and a photo can have the wrong ending.
@@ -73,7 +85,8 @@ export const preparePhoto = async (
   if (!kind) return "notAPhoto";
   if (kind === "heic") return "heic";
   if (file.size > MAX_PHOTO_BYTES) return "tooLarge";
-  return new File([file], photoName(file.name, kind), {
+  const photo = new File([file], photoName(file.name, kind), {
     type: PHOTO_TYPES[kind],
   });
+  return (await isWhole(photo)) ? photo : "damaged";
 };

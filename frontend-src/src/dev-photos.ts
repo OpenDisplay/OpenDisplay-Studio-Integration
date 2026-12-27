@@ -23,7 +23,7 @@ export class MockPhotos {
   private readonly waiting: Array<() => void> = [];
   private isHeld = false;
 
-  /** Lets the next uploads wait until they are released. */
+  /** The next photos are stored, but their answers wait until they are released. */
   public readonly hold = (): void => {
     this.isHeld = true;
   };
@@ -37,7 +37,10 @@ export class MockPhotos {
 
   public readonly saved = (): string[] => [...this.files.keys()];
 
-  public browse(): object {
+  public browse(mediaContentId: unknown): object {
+    if (mediaContentId !== LOCAL_MEDIA) {
+      throw refusal("browse_media_failed", "Unknown media source.");
+    }
     const folders = this.folders.map((name) => ({
       media_content_id: `${LOCAL_MEDIA}/${name}/.`,
       title: `${name} files`,
@@ -55,30 +58,38 @@ export class MockPhotos {
     path: string,
     init?: RequestInit
   ): Promise<Response | undefined> {
-    if (path !== UPLOAD_ADDRESS || !(init?.body instanceof FormData)) {
-      return undefined;
+    if (path !== UPLOAD_ADDRESS) return undefined;
+    if (init?.method !== "POST" || !(init.body instanceof FormData)) {
+      return new Response(null, { status: 405 });
     }
-    const folder = init.body.get("media_content_id");
+    const folder = String(init.body.get("media_content_id"));
+    const isKnown = this.folders.some((name) =>
+      folder.startsWith(`${LOCAL_MEDIA}/${name}/`)
+    );
     const file = init.body.get("file");
-    if (!(file instanceof File) || !file.type.startsWith("image/")) {
+    const isPhoto = file instanceof File && file.type.startsWith("image/");
+    if (!isKnown || !isPhoto) {
       return new Response(null, { status: 400 });
     }
-    const address = await asAddress(file);
-    if (this.isHeld) {
-      await new Promise<void>((resolve, reject) => {
-        this.waiting.push(resolve);
-        init.signal?.addEventListener("abort", () => {
-          this.waiting.splice(this.waiting.indexOf(resolve), 1);
-          reject(new DOMException("aborted", "AbortError"));
-        });
+    const id = `${folder}/${file.name}`;
+    if (this.status === 200) {
+      const stored = id.replace(`${LOCAL_MEDIA}/`, "/media/");
+      this.files.set(stored, await asAddress(file));
+    }
+    if (this.isHeld) await this.untilReleased(init.signal);
+    return this.status === 200
+      ? Response.json({ media_content_id: id })
+      : new Response(null, { status: this.status });
+  }
+
+  private untilReleased(signal?: AbortSignal | null): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.waiting.push(resolve);
+      signal?.addEventListener("abort", () => {
+        this.waiting.splice(this.waiting.indexOf(resolve), 1);
+        reject(new DOMException("aborted", "AbortError"));
       });
-    }
-    if (this.status !== 200) {
-      return new Response(null, { status: this.status });
-    }
-    const id = `${String(folder)}/${file.name}`;
-    this.files.set(id.replace(`${LOCAL_MEDIA}/`, "/media/"), address);
-    return Response.json({ media_content_id: id });
+    });
   }
 
   /** The uploaded photos on the display, as far as the harness goes. */

@@ -2246,13 +2246,19 @@ export const german: StringsOverride = {
       notAPhoto: (name) =>
         `„${name}“ ist kein Foto, das Studio zeigen kann. Nimm eine Datei in JPEG, PNG, ` +
         "WebP, GIF oder BMP.",
+      damaged: (name) =>
+        `„${name}“ lässt sich nicht öffnen. Vielleicht ist die Datei beschädigt oder ` +
+        "unvollständig. Versuche es mit einer anderen.",
       unreadable: (name) =>
         `„${name}“ lässt sich nicht lesen. Ein Ordner kann nicht hochgeladen werden, nur ein Foto.`,
     },
     noMediaFolder:
-      "Home Assistant findet seinen Medienordner nicht, deshalb kann das Foto nicht gespeichert werden. Lege neben der Datei configuration.yaml den Ordner „media“ an, oder jeden Ordner, den „media_dirs“ dort nennt, und versuche es noch einmal.",
+      "Home Assistant findet einen Medienordner nicht, deshalb kann das Foto nicht gespeichert werden. Prüfe, ob es jeden Ordner gibt, der in der Datei configuration.yaml unter „media_dirs“ steht. Ohne diesen Eintrag ist es bei Home Assistant OS der Ordner /media.",
     notAllowed:
-      "Home Assistant hat das Foto nicht angenommen, weil nur Administratoren hochladen dürfen.",
+      "Home Assistant hat das Foto nicht angenommen. Melde dich neu an, oder frage einen Administrator: Nur Administratoren dürfen hochladen.",
+    noRoom: (limit) =>
+      `Das Dashboard hat schon ${limit} Elemente, mehr sind nicht möglich. Lösche eines, ` +
+      "oder lass das Foto auf einem Bild los.",
     tooLargeForServer:
       "Das Foto ist zu groß für den Weg zu Home Assistant, etwa für einen Proxy. Verkleinere es, oder lade es zu Hause hoch.",
     notStored:

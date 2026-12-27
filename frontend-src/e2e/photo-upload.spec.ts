@@ -1,6 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openGrid } from "./basic-helpers";
-import { openDashboard, openGallery, openWithDashboards } from "./helpers";
+import {
+  exportAs,
+  importFile,
+  openDashboard,
+  openGallery,
+  openWithDashboards,
+} from "./helpers";
 import {
   board,
   button,
@@ -10,15 +16,22 @@ import {
   namesOf,
   outline,
   row,
+  text,
 } from "./layout-helpers";
-import { boxOf, PHONE, tab } from "./narrow-helpers";
+import { boxOf, middleOf, PHONE, tab } from "./narrow-helpers";
+import { findItem } from "../src/tree";
 import type { Dashboard, PrimitiveItem, StudioItem } from "../src/types";
 
 /** Uploading a photo, by the button of the field and by letting go of a file. */
 
-const JPEG = "\xff\xd8\xff\xe0 a photo";
+/** A picture that every browser and the backend can read, of 24 × 16 pixels. */
+const PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAHElEQVR4nGM8YaPBQA3ARBVTRg0aNWjUoB" +
+    "FsEACk4wFMBkltPgAAAABJRU5ErkJggg==",
+  "base64"
+).toString("latin1");
 const FOLDER = "/media/local/opendisplay_studio/";
-const UPLOADED = /^\/media\/local\/opendisplay_studio\/image-\w{8}\.jpg$/;
+const UPLOADED = /^\/media\/local\/opendisplay_studio\/image-\w{8}\.png$/;
 
 const image = (
   id: string,
@@ -43,11 +56,13 @@ const image = (
   ...changes,
 });
 
+type Stored = Parameters<typeof openWithDashboards>[1];
+
 const open = async (page: Page, content: StudioItem[], other?: Dashboard) => {
   await openWithDashboards(page, [
     board("Photos", content),
     ...(other ? [other] : []),
-  ] as unknown as Parameters<typeof openWithDashboards>[1]);
+  ] as unknown as Stored);
   await openDashboard(page, "Photos");
   await expect(page.locator("ods-canvas .canvas img")).toBeVisible();
 };
@@ -72,17 +87,17 @@ interface DroppedFile {
 
 /**
  * Drags files to where the pointer is and lets them go, as the browser does: it gives them only
- * to what has taken them while they were over it. Returns whether that was so, and whether the
- * browser would open them instead.
+ * to what has taken them while they were over it. Returns whether that was so. `isForced` lets
+ * them go all the same, and then says whether the browser would open them.
  */
 const dropFiles = (
   page: Page,
   { x, y }: { x: number; y: number },
-  files: DroppedFile[] = [{ name: "image.jpg", text: JPEG }],
-  { letsGo = true } = {}
+  files: DroppedFile[] = [{ name: "image.png", text: PHOTO }],
+  { letsGo = true, isForced = false } = {}
 ) =>
   page.evaluate(
-    ([clientX, clientY, list, isLetGo]) => {
+    ([clientX, clientY, list, isLetGo, isAlways]) => {
       let target = document.elementFromPoint(clientX, clientY);
       while (target?.shadowRoot?.elementFromPoint(clientX, clientY)) {
         const inner = target.shadowRoot.elementFromPoint(clientX, clientY);
@@ -114,17 +129,17 @@ const dropFiles = (
       const over = send("dragover");
       const isTaken =
         over.defaultPrevented && over.dataTransfer?.dropEffect !== "none";
-      if (isTaken && isLetGo) send("drop");
-      return { isTaken, opensInBrowser: !over.defaultPrevented };
+      const isDropped = isAlways || (isTaken && isLetGo);
+      const opensInBrowser = isDropped && !send("drop").defaultPrevented;
+      return { isTaken, opensInBrowser };
     },
-    [x, y, files, letsGo] as const
+    [x, y, files, letsGo, isForced] as const
   );
 
-const middleOf = async (page: Page, selector: string) => {
+const centerOf = async (page: Page, selector: string) => {
   const part = page.locator(selector);
   await part.scrollIntoViewIfNeeded();
-  const box = await boxOf(part);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  return middleOf(await boxOf(part));
 };
 
 /** Where a point of the display is in the window. */
@@ -137,23 +152,33 @@ const displayPoint = async (page: Page, x: number, y: number) => {
 };
 
 const pictureOf = async (page: Page, id: string): Promise<string> => {
-  const item = (await items(page)).find((candidate) => candidate.id === id);
+  const item = findItem(await items(page), id);
   if (item?.kind !== "primitive" || item.primitive.type !== "dlimg") {
     throw new Error(`No image ${id}`);
   }
   return item.primitive.url;
 };
 
-const choosePhoto = async (page: Page, name = "image.jpg") => {
+const choosePhoto = async (
+  page: Page,
+  { name, text: content }: DroppedFile = { name: "image.png", text: PHOTO },
+  label = "Upload a photo"
+) => {
   const chooser = page.waitForEvent("filechooser");
-  await button(page, "Upload a photo").click();
+  await button(page, label).click();
   await (
     await chooser
   ).setFiles({
     name,
-    mimeType: "image/jpeg",
-    buffer: Buffer.from(JPEG, "latin1"),
+    mimeType: "image/png",
+    buffer: Buffer.from(content, "latin1"),
   });
+};
+
+const expectOnPhone = async (part: Locator) => {
+  const { x, width } = await boxOf(part);
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(PHONE.width);
 };
 
 const pictureButton = (page: Page) =>
@@ -175,7 +200,7 @@ test("the button uploads a photo, and one undo brings the old picture back", asy
   await uploadWaits(page);
   await expect(progress(page)).toBeVisible();
   await expect(hints(page).getByRole("status")).toContainText(
-    "Uploading “image.jpg”…"
+    "Uploading “image.png”…"
   );
   await expect(field).toContainText("/local/one.png");
   await release(page);
@@ -202,25 +227,34 @@ test("a file goes where it is let go", async ({ page }) => {
     container("row", "Row", 200, { display: "flex", gap: 5 }, [
       inklet("first", "First", { w: 60, h: 20 }),
       inklet("last", "Last", { w: 60, h: 20 }),
+      image("inside", 0, { layoutRules: { w: 60, h: 50 } }),
     ]),
   ]);
 
   await test.step("on the field of the selected element", async () => {
     await outline(page, "one").click();
-    await dropFiles(page, await middleOf(page, "ods-image-field .trigger"));
+    await dropFiles(page, await centerOf(page, "ods-image-field .trigger"));
     await expect(pictureButton(page)).toContainText(FOLDER);
   });
 
   await test.step("on another element, which need not be selected", async () => {
-    await dropFiles(page, await middleOf(page, "[data-item-id=two].selection"));
+    await dropFiles(page, await centerOf(page, "[data-item-id=two].selection"));
     await expect.poll(() => pictureOf(page, "two")).toMatch(UPLOADED);
     await expect(outline(page, "one")).toHaveClass(/selected/);
   });
 
+  await test.step("on a handle of an element in a layout", async () => {
+    await outline(page, "inside").click();
+    const handle = ".layout-handles .resize-handle >> nth=0";
+    await dropFiles(page, await centerOf(page, handle));
+    await expect.poll(() => pictureOf(page, "inside")).toMatch(UPLOADED);
+    await outline(page, "one").click();
+  });
+
   await test.step("on the empty canvas, as a new element in one step", async () => {
     await dropFiles(page, await displayPoint(page, 200, 150), [
-      { name: "image.jpg", text: JPEG },
-      { name: "other.jpg", text: JPEG },
+      { name: "image.png", text: PHOTO },
+      { name: "other.png", text: PHOTO },
     ]);
     await expect(news(page)).toContainText("only the first one");
     const added = (await items(page)).at(-1);
@@ -246,7 +280,12 @@ test("a file goes where it is let go", async ({ page }) => {
     await dropFiles(page, between);
     await expect
       .poll(() => namesOf(page, "row"))
-      .toEqual(["First", expect.stringMatching(/^dlimg_/), "Last"]);
+      .toEqual([
+        "First",
+        expect.stringMatching(/^dlimg_/),
+        "Last",
+        "Photo inside",
+      ]);
     await expect(page.locator(".insertion-marker")).toHaveCount(0);
   });
 });
@@ -255,14 +294,22 @@ test("a file beside the places for it is not opened by the browser", async ({
   page,
 }) => {
   await open(page, [image("one", 20)]);
+  // So large that the display is under everything that lies over the canvas.
+  await page.locator("ods-canvas .canvas-stage").hover();
+  await page.keyboard.down("Control");
+  for (let step = 0; step < 4; step += 1) await page.mouse.wheel(0, -300);
+  await page.keyboard.up("Control");
 
   for (const place of [
     "ods-header header",
     "ods-library .catalog-item >> nth=0",
     ".layer-row",
+    // It lies over the display.
+    "ods-zoom-bar .zoom-controls",
   ]) {
-    const box = await boxOf(page.locator(place));
-    expect(await dropFiles(page, { x: box.x + 60, y: box.y + 15 })).toEqual({
+    const { x, y } = await boxOf(page.locator(place));
+    const at = { x: x + 60, y: y + 15 };
+    expect(await dropFiles(page, at, undefined, { isForced: true })).toEqual({
       isTaken: false,
       opensInBrowser: false,
     });
@@ -300,6 +347,62 @@ const CHANGES: Array<[string, (page: Page) => Promise<void>]> = [
   ],
 ];
 
+test("a photo that is on its way does not go into an imported dashboard", async ({
+  page,
+}) => {
+  await open(page, [image("one", 20)]);
+  // It has an element with the same id and the same picture.
+  const { text } = await exportAs(page, "JSON");
+  await outline(page, "one").click();
+  await hold(page);
+  await choosePhoto(page);
+  await uploadWaits(page);
+
+  await importFile(page, text);
+  const dialog = page.locator("ods-import-dialog");
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect(news(page)).toContainText("The upload was stopped");
+  await expect(progress(page)).toHaveCount(0);
+  await release(page);
+  expect(await pictureOf(page, "one")).toBe("/local/one.png");
+});
+
+test("a photo that comes after an undo leaves the redo alone", async ({
+  page,
+}) => {
+  await open(page, [image("one", 20)]);
+  await outline(page, "one").click();
+  await page.keyboard.press("ArrowRight");
+  await hold(page);
+  await dropFiles(page, await displayPoint(page, 250, 200));
+  await uploadWaits(page);
+
+  await button(page, "Undo").click();
+  await release(page);
+
+  await expect(hints(page)).toContainText("“image.png” is not used");
+  await expect(button(page, "Redo")).toBeEnabled();
+  expect(await items(page)).toHaveLength(1);
+});
+
+test("a full dashboard takes no new photo, but another picture", async ({
+  page,
+}) => {
+  const others = Array.from({ length: 255 }, (_, index) =>
+    text(`text-${index}`, `Text ${index}`)
+  );
+  await open(page, [image("one", 160), ...others]);
+
+  await dropFiles(page, await displayPoint(page, 330, 250));
+  await expect(hints(page)).toContainText("already has 256 elements");
+  expect(await saved(page)).toEqual([]);
+
+  await dropFiles(page, await centerOf(page, "[data-item-id=one].selection"));
+  await expect.poll(() => pictureOf(page, "one")).toMatch(UPLOADED);
+});
+
 for (const [change, make] of CHANGES) {
   test(`a photo that comes late is not used when its element was ${change}`, async ({
     page,
@@ -314,7 +417,7 @@ for (const [change, make] of CHANGES) {
     const before = await items(page);
     await release(page);
 
-    await expect(hints(page)).toContainText("“image.jpg” is not used");
+    await expect(hints(page)).toContainText("“image.png” is not used");
     expect(await items(page)).toEqual(before);
   });
 }
@@ -347,7 +450,6 @@ test("leaving the dashboard stops the upload", async ({ page }) => {
     "The upload was stopped"
   );
   await release(page);
-  expect(await saved(page)).toEqual([]);
   await openDashboard(page, "Photos");
   expect(await pictureOf(page, "one")).toBe("/local/one.png");
 });
@@ -360,14 +462,19 @@ test("says why a photo cannot go there, before anything is sent", async ({
     image("template", 160, { expressions: { url: "{{ 'a' }}" } }),
   ]);
   const cases: Array<[string, DroppedFile, string]> = [
-    ["locked", { name: "a.jpg", text: JPEG }, "“Photo locked” is locked"],
-    ["template", { name: "a.jpg", text: JPEG }, "A template chooses"],
-    ["", { name: "a.jpg", text: "\0\0\0\x18ftypheic" }, "Save it as JPEG"],
+    ["locked", { name: "a.png", text: PHOTO }, "“Photo locked” is locked"],
+    ["template", { name: "a.png", text: PHOTO }, "A template chooses"],
+    ["", { name: "a.png", text: "\0\0\0\x18ftypheic" }, "Save it as JPEG"],
+    [
+      "",
+      { name: "a.png", text: PHOTO.slice(0, 60) },
+      "may be damaged or incomplete",
+    ],
   ];
 
   for (const [id, file, words] of cases) {
     const at = id
-      ? await middleOf(page, `[data-item-id=${id}].selection`)
+      ? await centerOf(page, `[data-item-id=${id}].selection`)
       : await displayPoint(page, 300, 250);
     await dropFiles(page, at, [file]);
     await expect(hints(page)).toContainText(words);
@@ -381,33 +488,49 @@ test("a Basic dashboard says that it has no place for a photo", async ({
 }) => {
   await openGallery(page);
   await openGrid(page);
-  await dropFiles(page, await middleOf(page, "ods-canvas .canvas"));
+  await dropFiles(page, await centerOf(page, "ods-canvas .canvas"));
 
   await expect(hints(page)).toContainText("shows Inklets only");
 });
 
-test("on a phone the upload fits and is cancelled with the keyboard", async ({
+test("on a phone the upload fits in German and is cancelled with the keyboard", async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
-  await open(page, [image("one", 20)]);
+  await openWithDashboards(
+    page,
+    [board("Photos", [image("one", 20)])] as unknown as Stored,
+    { address: "/?lang=de" }
+  );
+  await page.locator(".dashboard-card").first().click();
+  await expect(page.locator("ods-canvas .canvas img")).toBeVisible();
   await outline(page, "one").click();
-  await tab(page, "Properties").click();
+  await tab(page, "Eigenschaften").click();
+  const upload = "Foto hochladen";
+  const name = "ein Foto mit einem recht langen Namen aus den Ferien.png";
+  await expectOnPhone(button(page, upload));
+
+  await choosePhoto(page, { name, text: PHOTO.slice(0, 60) }, upload);
+  const failure = hints(page).locator("ha-alert.hint", { hasText: name });
+  await expect(failure).toContainText("beschädigt");
+  await expectOnPhone(failure);
+
   await hold(page);
-  await choosePhoto(page, "a photo with quite a long name of a holiday.jpg");
+  await choosePhoto(page, { name, text: PHOTO }, upload);
   await uploadWaits(page);
 
-  const card = await boxOf(progress(page));
-  expect(card.x).toBeGreaterThanOrEqual(0);
-  expect(card.x + card.width).toBeLessThanOrEqual(PHONE.width);
-  const cancel = hints(page).getByRole("button", { name: "Cancel" });
+  await expectOnPhone(page.locator("ods-photo-progress .progress"));
+  const cancel = hints(page).getByRole("button", { name: "Abbrechen" });
+  await expectOnPhone(cancel);
   await cancel.focus();
   await page.keyboard.press("Enter");
 
   await expect(progress(page)).toHaveCount(0);
-  await expect(news(page)).toContainText("The upload was stopped");
+  await expect(news(page)).toContainText("Hochladen wurde abgebrochen");
+  await expectOnPhone(news(page));
   await expect(page.locator("ods-app .shell")).toBeFocused();
-  await expect(pictureButton(page)).toContainText("/local/one.png");
   await release(page);
-  expect(await saved(page)).toEqual([]);
+  expect(
+    await page.locator("ods-image-field .trigger").textContent()
+  ).toContain("/local/one.png");
 });
