@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { attentionFirst, attentionOf, lastUpdateText } from "./display-health";
+import {
+  attentionFirst,
+  attentionOf,
+  conditionFacts,
+  lastUpdateText,
+} from "./display-health";
 import type { Clock } from "./moment-text";
 import type {
+  DisplayCapabilities,
   DisplayHealth,
   LastPicture,
   LastSend,
@@ -122,5 +128,72 @@ describe("the last update", () => {
     ],
   ])("is told as what it was: %s", (_what, known, text) => {
     expect(lastUpdateText(updated, known, CLOCK)).toBe(text);
+  });
+});
+
+describe("the condition", () => {
+  const facts = (...[shown, known]: Parameters<typeof attentionOf>) =>
+    Object.fromEntries(
+      conditionFacts(shown, known, CLOCK).map(({ label, value }) => [
+        label,
+        value,
+      ])
+    );
+
+  it("says unknown instead of a guess", () => {
+    expect(facts(display(), health())).toEqual({
+      Battery: "Unknown",
+      Bluetooth: "Unknown",
+      Signal: "Unknown",
+      "Last heard by Bluetooth": "Unknown",
+      Model: "Unknown",
+      Firmware: "Unknown",
+      "What it has": "Known once Home Assistant reaches the display",
+    });
+  });
+
+  it("names what is known, and what the display does not tell", () => {
+    const capabilities: DisplayCapabilities = {
+      width: 800,
+      height: 480,
+      colors: ["black", "white", "red"],
+      power: "external",
+      buttons: 2,
+      hasTouch: false,
+      hasLight: true,
+      hasBuzzer: false,
+      hasNfc: null,
+      hasWifi: null,
+      hasClimateSensor: false,
+    };
+    const known = health({
+      isReachable: true,
+      signal: -67,
+      lastContactAt: "2026-12-24T18:19:00Z",
+      firmware: "1.8",
+      model: "EP75",
+      capabilities,
+    });
+
+    // One on a cable has no battery to tell of.
+    expect(facts(display({ power: "external" }), known)).toEqual({
+      Bluetooth: "Reachable",
+      Signal: "Good (−67 dBm)",
+      "Last heard by Bluetooth": "18:19",
+      Model: "EP75",
+      Firmware: "1.8",
+      Colors: "Black / white / red",
+      "What it has": "2 buttons, light. Unknown: NFC, Wi-Fi",
+    });
+  });
+
+  it.each([
+    [-60, "Strong"],
+    [-75, "Good"],
+    [-90, "Weak"],
+    [-91, "Very weak"],
+  ])("calls %i dBm by its strength", (signal, word) => {
+    const { Signal } = facts(display(), health({ signal }));
+    expect(Signal).toBe(`${word} (−${-signal} dBm)`);
   });
 });

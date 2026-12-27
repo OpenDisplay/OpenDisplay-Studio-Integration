@@ -38,6 +38,10 @@ export const PALETTE_COLORS: Record<PaletteId, string[]> = Object.fromEntries(
   PALETTE_IDS.map((id) => [id, data[id].colors.map((color) => color.value)])
 ) as Record<PaletteId, string[]>;
 
+/** The palette that has exactly these colors, if there is one. */
+export const paletteOf = (colors: string[]): PaletteId | undefined =>
+  PALETTE_IDS.find((id) => PALETTE_COLORS[id].join() === colors.join());
+
 export const PALETTE_SWATCHES: Record<PaletteId, PaletteColor[]> =
   Object.fromEntries(PALETTE_IDS.map((id) => [id, data[id].colors])) as Record<
     PaletteId,

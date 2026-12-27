@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DAY, KEPT, NOW, openDisplays, row } from "./displays-helpers";
+import { back, DAY, KEPT, NOW, openDisplays, row } from "./displays-helpers";
 import {
   changeDisplay,
   changeHealth,
@@ -7,7 +7,7 @@ import {
   setLastSends,
 } from "./helpers";
 
-/** What needs attention, in the list of displays and in the list of dashboards. */
+/** What needs attention, in the list of displays, in the details and in the list of dashboards. */
 
 const HALL = "Hallway display";
 const KITCHEN = "Kitchen e-paper";
@@ -36,6 +36,7 @@ const NEWER = {
 };
 const SENT = { id: "a", at: "2026-12-24T18:10:00Z", picture: "kept" };
 
+const condition = (page: Page) => page.locator("ods-display-condition");
 const names = (page: Page) => page.locator("ods-display-overview .name");
 const wayIn = (page: Page) =>
   page.locator(".dashboard-library").getByRole("button", { name: "Displays" });
@@ -57,6 +58,10 @@ test("what was dropped does not take the place of what was confirmed", async ({
 
   await expect(row(page, KITCHEN).locator("image")).toHaveCount(1);
   await expect(summary).toHaveCount(0);
+  await row(page, KITCHEN).click();
+  await expect(condition(page).getByRole("img")).toBeVisible();
+  await expect(condition(page)).toContainText("18:10 · My day");
+  await expect(condition(page)).toContainText("The display is asleep");
 
   const reason = "expired";
   const endedAt = "2026-12-24T18:19:00Z";
@@ -64,11 +69,16 @@ test("what was dropped does not take the place of what was confirmed", async ({
     waiting: null,
     lastProblem: { ...NEWER, result: "dropped", reason, endedAt },
   });
+  await expect(condition(page)).toContainText(
+    "Did not reach the display: it did not wake up in time"
+  );
+  await expect(condition(page)).toContainText("18:10 · My day");
+  await expect(condition(page).getByRole("img")).toHaveCount(1);
 
+  await back(page).click();
   await expect(row(page, KITCHEN)).toContainText(
     "The last picture did not arrive"
   );
-  await expect(row(page, KITCHEN).locator("image")).toHaveCount(1);
   await expect(summary).toHaveText("1 needs attention");
   await expect(row(page, HALL)).toContainText("Paused until you resume");
   await expect(row(page, HALL)).not.toContainText("attery");
@@ -77,6 +87,45 @@ test("what was dropped does not take the place of what was confirmed", async ({
   await page.getByRole("tab", { name: "Fonts" }).click();
   await page.getByRole("tab", { name: "Displays" }).click();
   await expect(names(page)).toHaveText([KITCHEN, HALL]);
+});
+
+test("the details tell the condition and lead to the device", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await changeHealth(page, "hallway", { signal: -67, firmware: "1.8" });
+
+  await expect(condition(page)).toContainText("Good (−67 dBm)");
+  await expect(
+    condition(page).getByRole("link", { name: "Open in Home Assistant" })
+  ).toHaveAttribute("href", "/config/devices/device/hallway");
+});
+
+test("a picture that is gone or was only handed over is told as that", async ({
+  page,
+}) => {
+  await openDisplays(page);
+  await setLastSends(page, "hallway", [SENT]);
+  const lastConfirmed = { ...CONFIRMED, picture: "restarted" };
+  await changeHealth(page, "hallway", { lastConfirmed });
+
+  await expect(condition(page)).toContainText("Last confirmed picture");
+  await expect(condition(page)).toContainText(
+    "Studio keeps pictures only until Home Assistant restarts"
+  );
+  await expect(condition(page).getByRole("img")).toHaveCount(0);
+
+  await changeHealth(page, "hallway", {
+    lastConfirmed: null,
+    lastHandedOver: { ...CONFIRMED, changedByOthersAt: "2026-12-24T18:12:00Z" },
+  });
+  await expect(condition(page).getByRole("img")).toBeVisible();
+  await expect(condition(page)).toContainText("Last sent picture");
+  await expect(condition(page)).toContainText(
+    "OpenDisplay does not report whether it arrived"
+  );
+  await expect(condition(page)).toContainText("(18:12)");
+  await expect(condition(page)).not.toContainText("confirmed");
 });
 
 test("displays that were never reached are named in one line", async ({

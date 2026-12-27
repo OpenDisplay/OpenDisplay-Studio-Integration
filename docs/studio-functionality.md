@@ -1203,16 +1203,16 @@ dashboards. The list and the details follow every change, whoever makes it.
 
 | In the details | What it says or does |
 |---|---|
+| **Condition** | The last picture that is known to have arrived, with its time and dashboard. It is the picture that was sent, never one that is drawn again. If it is gone, its place says why. **Last sent picture** stands above it if OpenDisplay took a newer one without saying whether it arrived. If something else sent to the display since, it says so, as far as Home Assistant knows. Below, apart from it: what waits, and the last send that did not arrive, until the next one does |
+| **Battery**, **Bluetooth**, **Signal** and more (Condition) | The battery in percent, or that it is low, from 15 % down until 20 % again. There is none with a cable. Whether the display can be reached, its signal, when it was last heard, its model and firmware, its colors and what it has, such as buttons. The signal is strong down to −60 dBm, good to −75 and weak to −90. What nobody knows is **Unknown**. **Open in Home Assistant** leads to the device |
 | **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, it says until when, with the day if that is not today, and has **Resume** and **Change** instead. **Change** gives the pause another length, counted from now, and nothing is sent in between. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
-| **Last update** | When a picture of Studio last arrived |
 | **Next update** | When the next one goes out and what it waits for. If nothing waits: when something in the dashboard changes, with the longest interval. During a pause: after the pause. While a rule runs: its dashboard, and until when. If only the user can solve what is wrong, such as a deleted dashboard, it says that too |
 | **Last sends** | The last sends of Studio to the display, the newest first: five, and up to 20 after **Show all**. See below |
 | **Shortest interval** (More) | 1 minute to 1 day. The default is 15 minutes, or 1 minute with a cable. Below 15 minutes on battery or unknown power there is a warning. One above the longest interval raises that too |
 | **Longest interval** (More) | 5 minutes to 7 days, at first 1 hour. After it Studio checks the dashboard and sends it if the display shows anything else, also over the picture of another sender |
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
-| **Battery low (12 %)** | Under the name, from 15 % down until the battery has 20 % again. Without a percent while the display does not tell it |
 | **Show when the battery is low** (More) | On at first. Whether the pictures for the display have the mark of a low battery. Only for a display with a battery that Home Assistant knows |
 | **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
 

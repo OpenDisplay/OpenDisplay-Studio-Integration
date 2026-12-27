@@ -535,6 +535,7 @@ export class OdsSettingsDisplays extends LitElement {
         data-display=${display.deviceId}
         .hass=${this.hass}
         .display=${this.asShown(display)}
+        .health=${this.health.find(display.deviceId)}
         .dashboards=${this.dashboards}
         .tell=${this.tell}
         .failure=${this.changes.failureOf(display.deviceId)}

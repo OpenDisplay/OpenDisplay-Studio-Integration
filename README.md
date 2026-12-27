@@ -745,8 +745,11 @@ this on, and nothing turns on by itself:
 Those that need attention come first, with the reason, such as a low battery or a picture that did
 not arrive. The button **Displays** in the list of dashboards leads there and counts them. Choose one to see everything about it. A single display is open at once.
 
-The switch **Keep up to date** is there, and you see when the last picture arrived, what waits and
-why. **Last sends** answers why a display changed, or why it did not: each of the last 20 sends of
+**Condition** shows the last picture that is known to have arrived, and apart from it what waits or
+did not get there. It also says how full the battery is, how good the signal is, when the display was
+last heard and what it has. What nobody knows is called unknown.
+
+The switch **Keep up to date** is there too, and you see what comes next and why. **Last sends** answers why a display changed, or why it did not: each of the last 20 sends of
 Studio has a sentence such as "Updated because Outside temperature changed" or "Not sent: the picture
 is the same".
 

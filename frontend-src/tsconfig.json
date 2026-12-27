@@ -110,6 +110,7 @@
     "src/health-watch.ts",
     "src/upright-picture.ts",
     "src/ods-kept-picture.ts",
+    "src/ods-display-condition.ts",
     "src/ods-header.ts",
     "src/ods-export-button.ts",
     "src/ods-send-button.ts",

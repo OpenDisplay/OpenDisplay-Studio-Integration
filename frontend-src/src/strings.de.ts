@@ -844,6 +844,7 @@ export const german: StringsOverride = {
       },
     },
     health: {
+      title: "Zustand",
       needAttention: (count: number): string =>
         count === 1
           ? "1 braucht Aufmerksamkeit"
@@ -857,8 +858,44 @@ export const german: StringsOverride = {
       notArrived: "Das letzte Bild kam nicht an",
       lastSent: (time: string): string =>
         `Zuletzt gesendet: ${time} (nicht bestätigt)`,
+      confirmedPicture: "Letztes bestätigtes Bild",
+      sentPicture: "Zuletzt gesendetes Bild",
+      changedByOthers: (time: string): string =>
+        `Etwas anderes hat seitdem an dieses Display gesendet (${time}). ` +
+        "Vielleicht zeigt es jetzt ein anderes Bild.",
       neverReached: (names: string): string =>
         `Eingerichtet, aber nie erreicht: ${names}`,
+      openDevice: "In Home Assistant öffnen",
+      unknown: "Unbekannt",
+      bluetooth: "Bluetooth",
+      reachable: "Erreichbar",
+      signal: "Signal",
+      signals: {
+        strong: "Stark",
+        good: "Gut",
+        weak: "Schwach",
+        veryWeak: "Sehr schwach",
+      },
+      lastContact: "Zuletzt über Bluetooth gehört",
+      model: "Modell",
+      firmware: "Firmware",
+      colors: "Farben",
+      has: "Ausstattung",
+      hasOnceReached: "Bekannt, sobald Home Assistant das Display erreicht",
+      noParts: "Keine Tasten oder anderen Extras",
+      unknownParts: (names: string): string => `Unbekannt: ${names}`,
+      parts: {
+        buttons: (count: number | null): string => {
+          if (count === null) return "Tasten";
+          return `${count} ${count === 1 ? "Taste" : "Tasten"}`;
+        },
+        touch: "Touch",
+        light: "Licht",
+        buzzer: "Summer",
+        nfc: "NFC",
+        wifi: "WLAN",
+        climate: "Sensor für Temperatur oder Feuchte",
+      },
     },
     changeFailed:
       "Die Einstellungen des Displays konnten nicht geändert werden",

@@ -876,8 +876,9 @@ export const strings = {
         upload_stopped: "OpenDisplay was turned off or loaded again meanwhile",
       } satisfies Record<SendFailure, string>,
     },
-    /** What needs attention. */
+    /** What needs attention, and the condition of a display. */
     health: {
+      title: "Condition",
       needAttention: (count: number): string =>
         count === 1 ? "1 needs attention" : `${count} need attention`,
       dashboards: {
@@ -888,8 +889,45 @@ export const strings = {
       } satisfies Record<Exclude<UsualDashboard["state"], "ready">, string>,
       notArrived: "The last picture did not arrive",
       lastSent: (time: string): string => `Last sent: ${time} (not confirmed)`,
+      confirmedPicture: "Last confirmed picture",
+      sentPicture: "Last sent picture",
+      /** The time stands in brackets, because it can have a day. */
+      changedByOthers: (time: string): string =>
+        `Something else sent to this display since (${time}), so it may show another picture now.`,
       neverReached: (names: string): string =>
         `Set up, but never reached: ${names}`,
+      openDevice: "Open in Home Assistant",
+      unknown: "Unknown",
+      bluetooth: "Bluetooth",
+      reachable: "Reachable",
+      signal: "Signal",
+      signals: {
+        strong: "Strong",
+        good: "Good",
+        weak: "Weak",
+        veryWeak: "Very weak",
+      },
+      lastContact: "Last heard by Bluetooth",
+      model: "Model",
+      firmware: "Firmware",
+      colors: "Colors",
+      has: "What it has",
+      hasOnceReached: "Known once Home Assistant reaches the display",
+      noParts: "No buttons or other extras",
+      unknownParts: (names: string): string => `Unknown: ${names}`,
+      parts: {
+        /** `count` is null if nobody knows it. */
+        buttons: (count: number | null): string => {
+          if (count === null) return "buttons";
+          return `${count} ${count === 1 ? "button" : "buttons"}`;
+        },
+        touch: "touch",
+        light: "light",
+        buzzer: "buzzer",
+        nfc: "NFC",
+        wifi: "Wi-Fi",
+        climate: "temperature or humidity sensor",
+      },
     },
     changeFailed: "Could not change the settings of the display",
     noAnswer:
