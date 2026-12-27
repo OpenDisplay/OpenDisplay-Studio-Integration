@@ -12,7 +12,10 @@ import pytest
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    mock_device_registry,
+)
 
 from custom_components.opendisplay_studio.dashboard_files import (
     DashboardFileError,
@@ -427,6 +430,18 @@ class TestSelectors:
         }
         assert offered(model="Lamp") == set()
         assert "deprecated" not in caplog.text
+
+        # The ID of a device from before Home Assistant split it stands for all parts.
+        parts = {}
+        for name in ("heat", "light"):
+            part = MockConfigEntry(domain=name)
+            part.add_to_hass(hass)
+            parts[name] = dr.DeviceEntry(
+                id=name, config_entry_id=part.entry_id, composite_device_id=device.id
+            )
+        mock_device_registry(hass, parts)
+        for name in parts:
+            assert offered(integration=name) == {registered.entity_id}
 
     @pytest.mark.parametrize(
         ("capabilities", "fits"),

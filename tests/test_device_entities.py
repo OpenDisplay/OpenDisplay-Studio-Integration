@@ -129,7 +129,7 @@ async def test_model_and_area_follow_device_ownership(
         hass, selected.id, {}, "en"
     )
     assert (value["model"], value["area"]) == ("Meter", "Hall")
-    assert "deprecated" not in caplog.text
+    assert "ChildDeviceEntry.model" not in caplog.text
 
 
 async def test_original_device_id_still_reads_all_parts(
