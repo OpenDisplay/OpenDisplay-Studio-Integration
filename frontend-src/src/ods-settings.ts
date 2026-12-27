@@ -3,6 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { emit, type SettingsTab } from "./events";
 import { loadFonts } from "./font-catalog";
 import type { GuideNews } from "./guide-session";
+import { loadAssistantsOn } from "./studio-api";
 import { NO_PACKAGE_WORK, type PackageState } from "./package-work";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
@@ -194,10 +195,12 @@ export class OdsSettings extends LitElement {
   @query("nav [aria-selected=true]") private openTab?: HTMLElement;
 
   @state() private fontCount = 0;
+  /** Unknown until the backend has told. */
+  @state() private assistantsOn?: boolean;
 
   connectedCallback(): void {
     super.connectedCallback();
-    void this.countFonts();
+    this.loadOverview();
   }
 
   protected willUpdate(): void {
@@ -207,6 +210,21 @@ export class OdsSettings extends LitElement {
   /** The button that led here is gone. */
   protected firstUpdated(): void {
     this.openTab?.focus({ preventScroll: true });
+  }
+
+  private loadOverview(): void {
+    void this.countFonts();
+    void this.askAssistants();
+  }
+
+  private async askAssistants(): Promise<void> {
+    if (!this.hass) return;
+    try {
+      this.assistantsOn = await loadAssistantsOn(this.hass);
+    } catch {
+      // The overview then says nothing of them.
+      this.assistantsOn = undefined;
+    }
   }
 
   private async countFonts(): Promise<void> {
@@ -232,7 +250,7 @@ export class OdsSettings extends LitElement {
     if (tab === this.tab || !this.mayLeave()) return;
     this.tab = tab;
     this.firstDeviceId = "";
-    if (tab === "overview") void this.countFonts();
+    if (tab === "overview") this.loadOverview();
   }
 
   private renderTab(tab: ReturnType<typeof tabs>[number]): TemplateResult {
@@ -303,6 +321,7 @@ export class OdsSettings extends LitElement {
         .dashboards=${this.dashboards}
         .widgets=${this.widgets}
         .fontCount=${this.fontCount}
+        .assistantsOn=${this.assistantsOn}
       ></ods-settings-overview>
     `;
   }

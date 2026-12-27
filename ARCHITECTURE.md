@@ -1366,7 +1366,8 @@ page. `assistant_access.py` follows it without a reload: it registers the API `o
 with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
 entry begins, also one that then fails. Home Assistant may offer each registered API to all clients
 of its MCP Server, so off means not registered. Until the switch is on, neither `assistant_api.py`
-nor anything of `helpers.llm` is loaded.
+nor anything of `helpers.llm` is loaded. The overview in the settings only tells the state of the
+switch (`assistant_access`).
 
 - Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
   went off. Only an active administrator gets an answer. A voice device names no user, and the users

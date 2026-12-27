@@ -59,6 +59,15 @@ test("shows the settings overview and returns to the dashboard list", async ({
     );
   });
 
+  await test.step("says that assistants are off, and where to change it", async () => {
+    const line = page.locator("ods-settings-overview .assistants");
+    await expect(line).toContainText("AI assistants: off");
+    await expect(line.getByRole("link")).toHaveAttribute(
+      "href",
+      "/config/integrations/integration/opendisplay_studio"
+    );
+  });
+
   await test.step("returns to the dashboard list", async () => {
     await page.getByRole("button", { name: "Back to dashboards" }).click();
 

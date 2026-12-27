@@ -2163,6 +2163,9 @@ export const german: StringsOverride = {
       fontsInstalled: "Installierte Schriftarten",
       mostUsed: "Widgets in Ihren Dashboards",
       noneUsed: "Noch kein Widget liegt auf einem Dashboard.",
+      assistantsOn: "KI-Assistenten: an",
+      assistantsOff: "KI-Assistenten: aus",
+      changeAssistants: "In Home Assistant ändern",
     },
     fonts: {
       install: "Schriftart installieren",
