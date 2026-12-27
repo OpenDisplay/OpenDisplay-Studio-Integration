@@ -264,6 +264,18 @@ export const strings = {
         `“${name}” did not reach this display: ${why}`,
       unknown: `OpenDisplay did not report whether “${name}” arrived on this display`,
     }),
+    message: {
+      replaced: "A newer picture was sent to this display meanwhile: a message",
+      waiting: (until: string): string =>
+        "A message is waiting for this display. " +
+        `It goes out when the display wakes up, by ${until} at the latest`,
+      arrived: (time: string): string =>
+        `A message arrived on this display at ${time}`,
+      dropped: (why: string): string =>
+        `A message did not reach this display: ${why}`,
+      unknown:
+        "OpenDisplay did not report whether a message arrived on this display",
+    },
     card: {
       replaced: "A newer picture was sent to this display meanwhile",
       waiting: (until: string): string =>
@@ -565,6 +577,20 @@ export const strings = {
       untilResumed: "Nothing until you resume.",
       othersNotListed: "Rules that wait for something else are not listed.",
       mayBeMore: "There may be more today.",
+    },
+    /** A short message in the place of a dashboard. */
+    message: {
+      name: "A message",
+      isShown: (time: string): string => `A message is shown until ${time}.`,
+      isWaiting: "A message is waiting for this display.",
+      backTo: "back to the message",
+      inPause:
+        "The display is paused, so what it shows changes only after the pause.",
+      chooseUsual: "Choose a usual dashboard to end the message.",
+      usualNotShown:
+        "The usual dashboard cannot be shown now. Choose another one above to end the message.",
+      endsWithSave:
+        "A message is shown now. When you save, it ends, and all rules that run end too.",
     },
     /** What a display shows when something happens. */
     rules: {

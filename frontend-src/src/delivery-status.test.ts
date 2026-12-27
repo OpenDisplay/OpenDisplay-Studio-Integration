@@ -44,6 +44,7 @@ const dropped = (
 ) => delivery(uploadId, "dropped", { expiresAt: EXPIRY, reason, ...changes });
 const kitchen = { dashboardId: "kitchen", dashboardName: "Kitchen" };
 const card = { dashboardId: "", dashboardName: "" };
+const message = { dashboardId: "message-0f3a", dashboardName: "" };
 
 const news = (
   latest: Delivery | null,
@@ -180,6 +181,7 @@ describe("a send that a newer one replaced", () => {
     ["queued", kitchen, `${REPLACED}: “Kitchen”`],
     ["delivered", card, REPLACED],
     ["sending", card, REPLACED],
+    ["delivered", message, `${REPLACED}: a message`],
     ["delivered", {}, OWN],
     ["unconfirmed", {}, OWN],
     ["sending", {}, OWN],
@@ -469,6 +471,14 @@ describe("a picture that waits", () => {
     );
   });
 
+  it("can be a message, which is not called a card", () => {
+    const waiting = queued(1, message);
+
+    expect(text(told(news(waiting, [waiting])))).toBe(
+      "A message is waiting for this display. It goes out when the display wakes up, by Fri 18:20 at the latest"
+    );
+  });
+
   it("is the newest one if there are several", () => {
     const other = queued(2, kitchen);
 
@@ -529,12 +539,15 @@ describe("the end of a wait", () => {
     });
   });
 
-  it("names another dashboard and the card", () => {
+  it("names another dashboard, the card and a message", () => {
     const ends = [
       arrived(1, kitchen),
       dropped(1, "replaced", kitchen),
       arrived(1, card),
       dropped(1, "replaced", card),
+      arrived(1, message),
+      dropped(1, "expired", message),
+      delivery(1, "unconfirmed", { expiresAt: EXPIRY, ...message }),
     ];
 
     expect(ends.map((end) => text(told(news(end, [], end))))).toEqual([
@@ -542,6 +555,9 @@ describe("the end of a wait", () => {
       "“Kitchen” did not reach this display: a newer picture took its place",
       "The card with the numbers arrived at 14:05",
       "The card with the numbers did not reach the display: a newer picture took its place",
+      "A message arrived on this display at 14:05",
+      "A message did not reach this display: it did not wake up in time",
+      "OpenDisplay did not report whether a message arrived on this display",
     ]);
   });
 

@@ -11,9 +11,11 @@ import {
 import {
   callCount,
   changeDisplay,
+  changeHealth,
   finishCommands,
   lastCall,
   onCommand,
+  setLastSends,
 } from "./helpers";
 
 /** The rules of a display in its details: what they do, what is wrong and which one runs. */
@@ -474,6 +476,68 @@ test("the rule that runs is named, and can be ended", async ({ page }) => {
   await expect(state(page)).toBeEmpty();
   await expect(title(page)).toBeFocused();
   await expect(section(page)).not.toContainText("Runs now");
+  expect(await lastCall(page, END)).toEqual({
+    type: END,
+    device_id: "hallway",
+  });
+});
+
+test("a message is named on a phone in German, and the keyboard ends it", async ({
+  page,
+}) => {
+  const name = "Hallway display";
+  const pause = { until: "2026-12-24T19:20:00+00:00" };
+  const message = {
+    dashboardId: "message-0f3a",
+    dashboardName: "",
+    at: "2026-12-24T18:20:00Z",
+  };
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDisplays(page, {
+    devices: ["hallway", "kitchen"],
+    language: "de",
+    settings: "Einstellungen öffnen",
+  });
+  await changeDisplay(page, "hallway", {
+    schedule: KEPT,
+    running: { kind: "message", endsAt: "2026-12-24T18:30:00+00:00" },
+  });
+  await changeHealth(page, "hallway", {
+    lastConfirmed: { ...message, sendId: "a", picture: null },
+  });
+  await setLastSends(page, "hallway", [
+    { ...message, id: "a", cause: "message", detail: null },
+  ]);
+  await expect(row(page, name)).toContainText("Eine Nachricht bis 18:30");
+  await row(page, name).click();
+
+  await expect(state(page)).toHaveText("Eine Nachricht bis 18:30");
+  await expect(details(page)).toContainText(
+    "Eine Nachricht wird bis 18:30 gezeigt."
+  );
+  for (const part of ["ods-display-condition", "ods-last-sends"]) {
+    await expect(page.locator(part)).toContainText("Eine Nachricht");
+  }
+  await expect(details(page)).not.toContainText("Regel läuft");
+  await expect(details(page)).not.toContainText("gelöscht");
+  await changeDisplay(page, "hallway", { pause });
+  await expect(section(page)).toContainText(
+    "Deshalb ändert sich erst nach der Pause, was es zeigt."
+  );
+  await changeDisplay(page, "hallway", { pause: null });
+  const body = page.locator("ods-settings .settings");
+  expect(
+    await body.evaluate((part) => part.scrollWidth - part.clientWidth)
+  ).toBe(0);
+
+  await section(page)
+    .getByRole("button", { name: "Übliches Dashboard zeigen" })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(state(page)).toBeEmpty();
+  await expect(
+    section(page).getByRole("heading", { name: "Regeln" })
+  ).toBeFocused();
   expect(await lastCall(page, END)).toEqual({
     type: END,
     device_id: "hallway",

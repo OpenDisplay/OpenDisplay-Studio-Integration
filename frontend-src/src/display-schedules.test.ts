@@ -481,6 +481,51 @@ describe("while a rule runs", () => {
   });
 });
 
+describe("while a message is shown", () => {
+  const ID = "message-0f3a";
+  const running = {
+    kind: "message",
+    endsAt: "2026-12-25T10:10:00Z",
+  } as const;
+  const told = (values: Partial<ScheduledDisplay>) => {
+    const display = displayWith({}, { running, ...values });
+    return {
+      shown: shownText(display, [dashboard("weather")], CLOCK),
+      next: nextUpdateText(display, [dashboard("weather")], CLOCK),
+    };
+  };
+  const EVERY =
+    "When something in the dashboard changes. Longest interval: 1 hour.";
+  const shown = "A message until 10:10";
+
+  it("is told until its end, and never as a rule", () => {
+    const next = `${EVERY} A message is shown until 10:10.`;
+    expect(told({})).toEqual({ shown, next });
+    expect(told({ lastDashboardId: ID })).toEqual({ shown, next });
+    // Without news, something else may run after its end.
+    const isOver = { ...running, endsAt: "2026-12-25T10:00:00Z" };
+    expect(told({ running: isOver })).toEqual({ shown: "", next: EVERY });
+  });
+
+  it("does not claim that the display has it already, or still", () => {
+    const pending = { reason: "uploading", dashboardId: ID } as const;
+    expect(told({ pending })).toEqual({
+      shown,
+      next: "A message is waiting for this display. Another picture is on its way to the display.",
+    });
+    // A person has sent something else over it.
+    expect(told({ lastDashboardId: "weather" })).toEqual({
+      shown,
+      next: EVERY,
+    });
+  });
+
+  it("stays in a pause that begins meanwhile", () => {
+    const pause = { until: null };
+    expect(told({ pause, lastDashboardId: ID }).shown).toBe("A message");
+  });
+});
+
 describe("the dashboard that comes back", () => {
   it("is the usual one until it is on the display again", () => {
     expect(returningDashboard(displayWith(), "day")).toBe("The weather");

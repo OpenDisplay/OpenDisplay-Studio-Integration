@@ -6,6 +6,7 @@ import {
   momentText,
   type Clock,
 } from "./moment-text";
+import { isMessage } from "./short-messages";
 import { strings } from "./strings";
 import type { ComingChange, Dashboard, ScheduledDisplay } from "./types";
 
@@ -55,7 +56,10 @@ const wordsFor = (
   const text = strings.displays.coming;
   if (dashboardId === null) return { what: text.pauseEnds, more: "" };
   const name = nameFor(dashboardId);
-  const what = cause === "rule_ended" ? text.backTo(name) : name;
+  const back = isMessage(dashboardId)
+    ? strings.displays.message.backTo
+    : text.backTo(name);
+  const what = cause === "rule_ended" ? back : name;
   const reason = ruleName ? text.byRule(ruleName) : "";
   return {
     what: isLikely ? text.probably(what) : what,

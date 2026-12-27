@@ -234,7 +234,9 @@ export class OdsDisplayRules extends LitElement {
   private renderPauseHelp(): TemplateResult | typeof nothing {
     const { running, pause } = this.display;
     if (!running || !pause) return nothing;
-    return this.renderHelp(strings.displays.rules.inPause);
+    const { message, rules } = strings.displays;
+    const { inPause } = running.kind === "message" ? message : rules;
+    return this.renderHelp(inPause);
   }
 
   private renderTimesHelp(clock: Clock): TemplateResult | typeof nothing {

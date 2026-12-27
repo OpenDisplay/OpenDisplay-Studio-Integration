@@ -20,6 +20,7 @@ import type {
   DisplayRule,
   RuleErrorCode,
   RuleProblem,
+  RunningMessage,
   RunningRule,
   ScheduledDisplay,
   StoredRule,
@@ -244,6 +245,17 @@ describe("the rule that runs", () => {
       expect(usualHelp({ ...display, running: null })).toBe("");
     }
   );
+
+  it("does not call a message a rule if there is no way back", () => {
+    const message = { kind: "message", endsAt: "2026-12-25T10:10:00Z" };
+    const help = (dashboard: UsualDashboard | null) =>
+      usualHelp(hall({ running: message as RunningMessage, dashboard }));
+    expect(help({ id: "weather", name: "Weather", state: "ready" })).toBe("");
+    expect(help(null)).toBe("Choose a usual dashboard to end the message.");
+    expect(help({ id: "weather", name: "Weather", state: "draft" })).toBe(
+      "The usual dashboard cannot be shown now. Choose another one above to end the message."
+    );
+  });
 
   it("says whose times these are only if the reader has others", () => {
     const tokyo = { ...CLOCK, timeZone: "Asia/Tokyo" };
