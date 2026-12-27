@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import resource
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Final
 from unittest.mock import patch
@@ -54,6 +55,7 @@ async def _draw(hass: HomeAssistant, dashboard: dict[str, Any]) -> dict[str, flo
         "compile": rendered.compiled.compile_ms,
         "queue": timings["queue"],
         "draw": timings["render"],
+        "colors": timings["colors"],
         "encode": timings["encode"],
     }
     total = rendered.pipeline_ms
@@ -98,6 +100,9 @@ def main() -> None:
     parser.add_argument("out", type=Path, help="JSON file to write, beside a PNG")
     parser.add_argument("--warm", type=int, required=True)
     parsed = parser.parse_args()
+    # In a real installation OpenDisplay loads it. Studio uses only a loaded one, and
+    # with a version that does not fit the colors take no time.
+    import_module("epaper_dithering")
     result = asyncio.run(measure(parsed.config, parsed.name, parsed.warm))
     parsed.out.with_suffix(".png").write_bytes(result.pop("picture"))
     parsed.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")

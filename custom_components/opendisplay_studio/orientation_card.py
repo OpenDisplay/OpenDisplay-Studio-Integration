@@ -9,7 +9,8 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-    from .rendering import OdlRenderService
+    from .native_colors import NativeColors
+    from .rendering import OdlRenderResult, OdlRenderService
 
 # Parts of the shorter side: the font size, which makes a number a quarter as high, and
 # how far the middle of a number is from the edges. So a casing covers no number, and
@@ -58,15 +59,15 @@ def orientation_card(width: int, height: int) -> list[dict[str, Any]]:
 
 
 async def async_draw_orientation_card(
-    hass: HomeAssistant, width: int, height: int
-) -> bytes:
-    """Return the PNG of the card, not turned: it shows how the display hangs itself."""
+    hass: HomeAssistant, width: int, height: int, colors: NativeColors | None = None
+) -> OdlRenderResult:
+    """Return the picture of the card, not turned: it shows how the display hangs."""
     renderer: OdlRenderService = hass.data[DOMAIN].renderer
-    result = await renderer.async_render(
+    return await renderer.async_render(
         width=width,
         height=height,
         elements=orientation_card(width, height),
         background="white",
         accent_color="black",
+        colors=colors,
     )
-    return result.png

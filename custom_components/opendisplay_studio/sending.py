@@ -628,6 +628,8 @@ async def async_send_picture(  # noqa: PLR0913
     """
     Upload a picture that is no dashboard as it is now.
 
+    `get_picture` is asked again if the display is set up anew before the upload.
+
     It replaces what the display shows, so the next send of a dashboard always goes out.
     A picture that was asked for later is never replaced.
     `dashboard` has the ID and the name of the one that an older picture is of. A
@@ -640,12 +642,17 @@ async def async_send_picture(  # noqa: PLR0913
     ):
         send = sends[device_id]
         number = _sent_pictures(hass).number_request()
-        picture = await get_picture()
-        _studio(hass).kept_pictures.keep(send, picture)
+        drawn_for: tuple[Any, ...] | None = None
+        while drawn_for != panel_traits(hass, device_id):
+            # The display can be set up anew meanwhile, and must not get that picture.
+            drawn_for = panel_traits(hass, device_id)
+            picture = await get_picture()
+            _studio(hass).kept_pictures.keep(send, picture)
+            settings = await async_only_offered(hass, picture.settings)
         drawing = Drawing(
             picture.png,
             picture.digest,
-            await async_only_offered(hass, picture.settings),
+            settings,
             # Only a message has an ID here. A card or an older picture has none: what
             # an automation asked for with newer data must not be dropped, and the
             # display does not count as up to date.

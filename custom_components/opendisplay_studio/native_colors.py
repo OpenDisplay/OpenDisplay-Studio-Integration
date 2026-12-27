@@ -19,7 +19,7 @@ from typing import Final, NamedTuple
 
 from PIL import Image, ImageChops
 
-from .palette import Rgb, is_gray, palette_inks
+from .palette import GRAY_SPREAD, Rgb, has_grays, is_gray, palette_inks
 
 _LIBRARY: Final = "epaper_dithering"
 # From 7.1 on, below 8. What is no plain release does not count.
@@ -27,6 +27,8 @@ _FITTING_VERSION: Final = re.compile(r"7\.[1-9][0-9]*\.[0-9]+")
 _NEEDED_NAMES: Final = ("DitherOptions", "Palette", "dither_image")
 # Each pixel gets the nearest color, without dots.
 _WITHOUT_DOTS: Final = "none"
+# The darkest gray that is nearer to white than to black for the library.
+_WHITE_FROM: Final = 100
 # As OpenDisplay does it for a dashboard that does not say.
 DEFAULT_METHOD: Final = "burkes"
 
@@ -128,7 +130,8 @@ def _with_photos(
     photos: Image.Image | None,
 ) -> Image.Image:
     """Return the nearest colors, with dots in the photos."""
-    solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
+    drawn = picture if has_grays(colors.palette) else _without_grays(picture)
+    solid = _in_inks(library, drawn, colors.palette, _WITHOUT_DOTS)
     if photos is None or not colors.makes_dots:
         return solid
     opacity = photos.getchannel("A")
@@ -142,6 +145,23 @@ def _with_photos(
     solid.paste(picture, mask=is_photo)
     # Of the whole display, or the dots of a photo would move with another photo.
     return _in_inks(library, solid, colors.palette, colors.method)
+
+
+def _without_grays(picture: Image.Image) -> Image.Image:
+    """
+    Return the picture with each gray made black or white.
+
+    Red is the nearest color of a dark gray, so a turned black text had red edges.
+    """
+    picture = picture.convert("RGB")
+    red, green, blue = picture.split()
+    most = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    least = ImageChops.darker(ImageChops.darker(red, green), blue)
+    spread = ImageChops.subtract(most, least)
+    is_gray_there = spread.point(lambda value: 255 if value <= GRAY_SPREAD else 0)
+    black_or_white = most.point(lambda value: 255 if value >= _WHITE_FROM else 0)
+    picture.paste(black_or_white.convert("RGB"), mask=is_gray_there)
+    return picture
 
 
 def _in_inks(

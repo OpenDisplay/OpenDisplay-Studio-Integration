@@ -129,16 +129,26 @@ def _native_colors(
     It only gets them if OpenDisplay then sends exactly these pixels. Resizing would
     mix the dots of a photo.
     """
+    display = dashboard["display"]
+    method = display.get("ditherMode", DEFAULT_METHOD)
+    colors = colors_of_display(hass, device_id, display["palette"], method)
+    if colors is None or device_id is None:
+        return colors
+    return None if is_resized(hass, dashboard, device_id) else colors
+
+
+def colors_of_display(
+    hass: HomeAssistant,
+    device_id: str | None,
+    designed_for: str,
+    method: str = DEFAULT_METHOD,
+) -> NativeColors | None:
+    """Return the colors of a display for a picture of its size, None for full color."""
     # Asked here, so that a picture from before OpenDisplay was loaded is drawn again.
     if color_library() is None:
         return None
-    if device_id is not None and is_resized(hass, dashboard, device_id):
-        return None
-    display = dashboard["display"]
-    palette = native_palette(hass, device_id, display["palette"])
-    if palette is None:
-        return None
-    return NativeColors(palette, display.get("ditherMode", DEFAULT_METHOD))
+    palette = native_palette(hass, device_id, designed_for)
+    return None if palette is None else NativeColors(palette, method)
 
 
 def preview_margin(display: dict[str, Any]) -> int:

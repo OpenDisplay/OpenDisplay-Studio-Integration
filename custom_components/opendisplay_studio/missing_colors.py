@@ -3,6 +3,7 @@ Replace colors that a display lacks, by what they are used for.
 
 The nearest color of a display is often white, and red text then disappears. Here text,
 icons and lines stay solid and readable. A fill becomes dots, or black if it is dark.
+On a display with grays, each color becomes the gray that is as dark as it looks.
 Only what is drawn changes, never the dashboard or its code.
 """
 
@@ -18,7 +19,7 @@ from odl_renderer.colors import NAMED_COLORS, ColorResolver  # type: ignore[impo
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
-from .palette import Rgb, is_gray, lightness_of, palette_inks
+from .palette import Rgb, has_grays, is_gray, lightness_of, palette_inks
 from .primitives import DEFAULT_PRIMITIVES, FILL, INK, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
@@ -60,9 +61,6 @@ def replace_missing(
 ) -> Replaced:
     """Return the elements without the colors that a palette lacks."""
     inks = [*palette_inks(palette).values()]
-    if any(is_gray(ink) and 0 < ink[0] < 255 for ink in inks):
-        # The nearest gray is a good choice there.
-        return Replaced(elements, background, {})
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
     background = replacing.color(background, FILL)
     return Replaced([*map(replacing.element, elements)], background, replacing.dots)
@@ -105,6 +103,7 @@ class _Replacing:
         self._palette = palette
         self._inks = inks
         self._colored = [ink for ink in inks if not is_gray(ink)]
+        self._has_grays = has_grays(palette)
         self._resolver = resolver
 
     def element(self, element: dict[str, Any]) -> dict[str, Any]:
@@ -128,12 +127,30 @@ class _Replacing:
         """Return the name of what is drawn for a color, or for paper under `marks`."""
         *color, opacity = self._resolver.resolve(name)
         color = cast("Rgb", tuple(color))
-        if opacity < 255 or color in self._inks:
+        if opacity < 255:
             return name
+        is_hidden = use == PAPER and self._hides(color, marks)
+        if color in self._inks and not is_hidden:
+            return name
+        if self._has_grays and not is_hidden:
+            return name if is_gray(color) else self._as_dark(color)
         if use == PAPER:
             ink = self._resolver.resolve(self.color(marks))[:3]
             return WHITE if lightness_of(ink) < _LIGHT_AREA else BLACK
         return self._fill(name, color) if use == FILL else self._ink(color)
+
+    def _hides(self, paper: Rgb, marks: str) -> bool:
+        """Return whether marks that differ from their paper become the same gray."""
+        ink = cast("Rgb", self._resolver.resolve(marks)[:3])
+        is_same = self._has_grays and self._as_dark(ink) == self._as_dark(paper)
+        return is_same and ink != paper
+
+    def _as_dark(self, color: Rgb) -> str:
+        """Return the gray that is as dark as a color looks, not the nearest one."""
+        level = lightness_of(color) * 255
+        gray = min((ink[0] for ink in self._inks), key=lambda ink: abs(ink - level))
+        # Both digits of a gray of a display are the same, and a short name is better.
+        return "#" + f"{gray % 16:x}" * 3
 
     def _ink(self, color: Rgb) -> str:
         if not is_gray(color):

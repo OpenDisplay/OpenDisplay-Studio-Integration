@@ -463,6 +463,12 @@
 - See media sources that may contact the internet, such as internet radio, before you import a
   dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
   one. Your own media folders and uploaded images are not listed.
+- See a dashboard in the colors of its display. With OpenDisplay from HACS (4.1 or newer), the
+  editor, the Media Source and every send show photos as dots, as the display does. Text, icons and
+  lines stay solid: a color that the display lacks becomes a close one or black, so red text no longer
+  disappears on black and white. Fills in such a color become dots, or black if they are dark. On a
+  display with grays a color becomes the gray that is as dark as it looks. Short messages have the
+  colors of the display too. With the OpenDisplay that comes with Home Assistant nothing changes.
 - Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
   and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
   it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas

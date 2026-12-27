@@ -99,6 +99,12 @@ async def test_a_red_photo_does_not_vanish_without_colors(palette: str) -> None:
     assert 60 < lightness < 90
 
 
+async def test_a_turned_black_text_has_no_red_edges() -> None:
+    text = {"type": "text", "value": "Bins", "x": 60, "y": 50, "size": 30}
+    turned = opened(await render([{**text, "rotation": 30}], BURKES))
+    assert colors_in(turned) == {BLACK, WHITE}
+
+
 @pytest.mark.parametrize("window", [None, WINDOW])
 async def test_the_editor_shows_the_dots_of_the_display(window: Box | None) -> None:
     # Both hang out of the window and of the display.
