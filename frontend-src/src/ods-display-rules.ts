@@ -234,7 +234,15 @@ export class OdsDisplayRules extends LitElement {
   private renderPauseHelp(): TemplateResult | typeof nothing {
     const { running, pause } = this.display;
     if (!running || !pause) return nothing;
-    return this.renderHelp(strings.displays.rules.inPause);
+    const { message, rules } = strings.displays;
+    const { inPause } = running.kind === "message" ? message : rules;
+    return this.renderHelp(inPause);
+  }
+
+  private renderRunningHelp(): TemplateResult {
+    return html`
+      ${this.renderHelp(usualHelp(this.display))} ${this.renderPauseHelp()}
+    `;
   }
 
   private renderTimesHelp(clock: Clock): TemplateResult | typeof nothing {
@@ -244,12 +252,13 @@ export class OdsDisplayRules extends LitElement {
 
   private renderRunning(clock: Clock): TemplateResult {
     const text = runningText(this.display, this.dashboards, clock);
+    const isMessageOver = this.display.running?.kind === "message" && !text;
     return html`
       <div class=${classMap({ state: true, marked: text !== "" })}>
         <p role="status" .textContent=${text}></p>
         ${this.renderEnd()}
       </div>
-      ${this.renderHelp(usualHelp(this.display))} ${this.renderPauseHelp()}
+      ${isMessageOver ? nothing : this.renderRunningHelp()}
     `;
   }
 

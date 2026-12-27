@@ -252,6 +252,19 @@ export const german: StringsOverride = {
         `OpenDisplay hat nicht gemeldet, ob das Dashboard „${name}“ ` +
         "auf diesem Display angekommen ist",
     }),
+    message: {
+      replaced:
+        "Inzwischen wurde ein neueres Bild an dieses Display gesendet: eine Nachricht",
+      waiting: (until: string): string =>
+        "Eine Nachricht wartet auf dieses Display. " +
+        `Sie wird übertragen, sobald das Display aufwacht, spätestens ${until}`,
+      arrived: (time: string): string =>
+        `Eine Nachricht ist auf diesem Display angekommen (${time})`,
+      dropped: (why: string): string =>
+        `Eine Nachricht hat dieses Display nicht erreicht: ${why}`,
+      unknown:
+        "OpenDisplay hat nicht gemeldet, ob eine Nachricht auf diesem Display angekommen ist",
+    },
     card: {
       replaced: "Inzwischen wurde ein neueres Bild an dieses Display gesendet",
       waiting: (until: string): string =>
@@ -547,6 +560,20 @@ export const german: StringsOverride = {
       othersNotListed:
         "Regeln, die auf etwas anderes warten, stehen nicht in der Liste.",
       mayBeMore: "Vielleicht kommt heute noch mehr.",
+    },
+    message: {
+      name: "Eine Nachricht",
+      isShown: (time: string): string =>
+        `Eine Nachricht wird bis ${time} gezeigt.`,
+      isWaiting: "Eine Nachricht wartet auf dieses Display.",
+      backTo: "zurück zur Nachricht",
+      inPause:
+        "Das Display ist pausiert. Deshalb ändert sich erst nach der Pause, was es zeigt.",
+      chooseUsual: "Wähle ein übliches Dashboard, um die Nachricht zu beenden.",
+      usualNotShown:
+        "Das übliche Dashboard kann gerade nicht gezeigt werden. Wähle oben ein anderes, um die Nachricht zu beenden.",
+      endsWithSave:
+        "Wenn du speicherst, endet die Nachricht, und alle laufenden Regeln enden auch.",
     },
     rules: {
       title: "Regeln",

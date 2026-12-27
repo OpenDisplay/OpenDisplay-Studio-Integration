@@ -633,3 +633,11 @@ which can be long with "Keep up to date" off. A way around: send the dashboard y
 start a message before 15.12d.
 Accepted: Both need a rare order of events within a short time. No step removes it yet.
 Since: 15.12b1
+
+## The editor calls a message that is sent again the card with the numbers
+If a person sends the picture of a short message again and the display sleeps, the editor says that
+the card with the numbers waits for this display, and later how that ended. The picture itself is
+right, and "Last sends" calls it "A message". A way around: look there. Nothing can start a message
+before 15.12d.
+Accepted: Only a name is wrong, and only while such a picture waits. No step removes it yet.
+Since: 15.12c

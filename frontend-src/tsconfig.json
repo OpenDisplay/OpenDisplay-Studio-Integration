@@ -91,6 +91,7 @@
     "src/dev-connection.ts",
     "src/dev-packages.ts",
     "src/last-sends.ts",
+    "src/short-messages.ts",
     "src/sent-picture.ts",
     "src/ods-last-sends.ts",
     "src/ods-sent-picture.ts",

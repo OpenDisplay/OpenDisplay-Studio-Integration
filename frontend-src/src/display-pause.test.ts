@@ -187,6 +187,16 @@ it("says only which rule runs, and until when", () => {
   expect(sentTo({ running: isOver })).toBeUndefined();
 });
 
+it("says nothing of a message that a sent picture has covered", () => {
+  const running = {
+    kind: "message",
+    endsAt: "2026-12-25T21:40:00Z",
+  } as const;
+  expect(sentTo({ running, lastDashboardId: "day" })).toBeUndefined();
+  // The picture of a message that is sent again comes without an ID.
+  expect(sentTo({ running, lastDashboardId: "" })).toBeUndefined();
+});
+
 describe("a pause that was refused", () => {
   it("is explained", () => {
     expect(pauseFailure({ code: "invalid_pause", message: "no" })).toBe(

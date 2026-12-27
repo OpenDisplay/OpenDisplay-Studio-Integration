@@ -1,4 +1,5 @@
 import { clockOf, momentText, type Clock } from "./moment-text";
+import { isMessage } from "./short-messages";
 import { strings } from "./strings";
 import type {
   Delivery,
@@ -248,6 +249,7 @@ const textsFor = (
   context: MessageContext
 ) => {
   const text = strings.delivery;
+  if (isMessage(delivery.dashboardId)) return text.message;
   if (!delivery.dashboardName) return text.card;
   return isOwn(delivery, state, context)
     ? text.own

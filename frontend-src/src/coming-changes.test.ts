@@ -65,6 +65,20 @@ describe("what comes later today", () => {
     ]);
   });
 
+  it("names a message without an ID or a rule", () => {
+    const items = [
+      at("18:00", "message-0f3a", "rule_ended"),
+      at("18:10", "weather", "rule_ended"),
+      at("19:00", "message-0f3a", "pause_ended"),
+    ];
+
+    expect(linesOf(displayWith(items))).toEqual([
+      "18:00 back to the message",
+      "18:10 back to Weather",
+      "19:00 A message (after the pause)",
+    ]);
+  });
+
   it("promises less for turns and for what depends on them", () => {
     const items = [
       at("13:00", "weather", "next", { ruleName: "Button" }),
