@@ -132,6 +132,10 @@ export interface TextPrimitive extends TextStyle {
   anchor: string | null;
   max_width: number | null;
   truncate: boolean;
+  /** Only Studio knows it: the text shrinks to a box of this height, as wide as `max_width`. */
+  fit_height?: number | null;
+  /** Only Studio knows it: the smallest size the text shrinks to; `size` is the largest. */
+  min_size?: number | null;
 }
 export interface MultilinePrimitive extends TextStyle {
   type: "multiline";

@@ -242,6 +242,15 @@ async def test_a_text_that_cannot_look_the_same_is_named_and_still_placed(
     assert abs(placed["y"]) < 10
 
 
+async def test_a_text_with_a_box_keeps_its_width(call: Call) -> None:
+    label = text("One two three", max_width=220, fit_height=41, rules={"w": 90})
+
+    result = await freed(call, [automatic("auto", COLUMN, [label])])
+
+    stored = result["container"]["children"][0]["primitive"]
+    assert (stored["max_width"], stored["fit_height"]) == (220, 41)
+
+
 async def test_the_search_for_wrap_widths_ends(call: Call) -> None:
     """No width gives these lines, because each try is answered with others."""
 

@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Final
 
-from .exact_text import TextFitter
+from .exact_text import FittedText, TextFitter, has_box, without_box
 from .flatten import Placed, shift_primitive
 from .measure import (
     font_directories_in_use,
@@ -24,6 +24,8 @@ from .render_warnings import RenderWarning, WarningCode, item_warning
 
 # The size of a text that names none, as in the renderer.
 DEFAULT_TEXT_SIZE: Final = 20
+# What the box of a text decides when it shrinks to it.
+_BOX_FIELDS: Final = frozenset({"size", "pivot"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +35,8 @@ class PreparedPrimitive:
     element: dict[str, Any] | None
     box: Box
     warnings: list[RenderWarning]
-    # The fields that the frame decided, for a primitive in an automatic container.
+    # The fields that the frame decided, for a primitive in an automatic container, or
+    # the box of a text that shrinks to it.
     frame_fields: frozenset[str] = frozenset()
 
 
@@ -54,6 +57,9 @@ def needs_exact_text(element: dict[str, Any]) -> bool:
 
 def prepare_element(element: dict[str, Any], fitter: TextFitter) -> dict[str, Any]:
     """Return the element that is drawn for a primitive with a place of its own."""
+    if has_box(element):
+        return fitter.fit_to_own_box(element).element
+    element = without_box(element)
     return fitter.fit(element).element if needs_exact_text(element) else element
 
 
@@ -98,14 +104,24 @@ def _prepare(
     display: tuple[int, int],
     fitter: TextFitter,
 ) -> PreparedPrimitive:
+    if has_box(element):
+        fitted = fitter.fit_to_own_box(element)
+        decided = _BOX_FIELDS & fitted.element.keys()
+        return _prepared_text(item, fitted, decided)
+    element = without_box(element)
     if not needs_exact_text(element):
         return PreparedPrimitive(element, primitive_box(element, display), [])
-    fitted = fitter.fit(element)
+    return _prepared_text(item, fitter.fit(element))
+
+
+def _prepared_text(
+    item: dict[str, Any], fitted: FittedText, decided: frozenset[str] = frozenset()
+) -> PreparedPrimitive:
     warnings = [
         item_warning(item, WarningCode.TEXT_OVERFLOW, shortage)
         for shortage in fitted.shortages
     ]
-    return PreparedPrimitive(fitted.element, fitted.box, warnings)
+    return PreparedPrimitive(fitted.element, fitted.box, warnings, decided)
 
 
 def prepare_primitives(

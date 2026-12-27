@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import odl_layout  # type: ignore[import-untyped]
 import pytest
+import yaml  # type: ignore[import-untyped]
 from odl_renderer import generate_image  # type: ignore[import-untyped]
 
 from custom_components.opendisplay_studio import (
@@ -362,6 +363,127 @@ async def test_the_code_view_shows_how_the_lines_are_drawn(hass: HomeAssistant) 
     result = await compiled(hass, [text_item(anchor="lt", **TYPED)])
 
     assert "exact_layout: true" in result.yaml
+
+
+BOX = {"max_width": 101, "fit_height": 41, "min_size": 12}
+
+
+@pytest.mark.parametrize(
+    ("value", "size", "missing"),
+    [
+        ("Hi", 28, []),
+        ("Temperature", 14, []),
+        ("A small box for words", 14, []),
+        ("Donaudampfschifffahrt", 12, ["width"]),
+        ("One\ntwo\nthree\nfour", 12, ["height"]),
+    ],
+)
+async def test_a_text_shrinks_to_its_box(
+    hass: HomeAssistant, value: str, size: int, missing: list[str]
+) -> None:
+    item = text_item(x=170, y=90, value=value, anchor="mm", size=28, **BOX)
+
+    result = await compiled(hass, [item])
+
+    assert result.elements[0]["size"] == size
+    # Where the panel draws it too, although half of an odd side is no whole pixel.
+    assert result.item_bounds["label"] == {
+        "x": 120,
+        "y": 70,
+        "width": 101,
+        "height": 41,
+    }
+    assert [warning.as_dict()["axis"] for warning in result.warnings] == missing
+    left, top, right, bottom = ink_box(
+        await shown_in_the_editor(hass, dashboard([item]))
+    )
+    if not missing:
+        assert left >= 120
+        assert top >= 70
+        assert right <= 221
+        assert bottom <= 111
+
+
+@pytest.mark.parametrize("fields", [{"value": "Hgjp"}, TYPED], ids=["one", "typed"])
+async def test_a_text_that_fits_its_box_keeps_its_pixels(
+    hass: HomeAssistant, fields: dict[str, Any]
+) -> None:
+    plain = text_item(anchor="lt", **fields)
+    boxed = text_item(anchor="lt", **fields, max_width=200, fit_height=90, min_size=12)
+
+    result = await compiled(hass, [boxed])
+
+    assert result.item_bounds["label"]["height"] == 90
+    assert not result.elements[0].keys() & {"fit_height", "min_size"}
+    assert same_picture(
+        await shown_in_the_editor(hass, dashboard([boxed])),
+        await shown_in_the_editor(hass, dashboard([plain])),
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "words", "fields"),
+    [
+        ("[red]Hi[/red]", "Hi", {"truncate": True}),
+        ("[red]One[/red] two", "One two", {}),
+    ],
+)
+async def test_the_markup_of_colors_takes_no_room_in_the_box(
+    hass: HomeAssistant, value: str, words: str, fields: dict[str, Any]
+) -> None:
+    async def ink_size(shown: str, **colors: bool) -> tuple[int, int]:
+        place = {"x": 100, "y": 90, "anchor": "lt", "size": 28}
+        item = text_item(value=shown, **place, **BOX, **fields, **colors)
+        left, top, right, bottom = ink_box(
+            await shown_in_the_editor(hass, dashboard([item]))
+        )
+        assert left >= 100
+        assert top >= 90
+        assert right <= 201
+        assert bottom <= 131
+        return right - left, bottom - top
+
+    assert await ink_size(value, parse_colors=True) == await ink_size(words)
+
+
+@pytest.mark.parametrize("value", ["Living room 21", "Bring the bins out"])
+async def test_a_turned_text_stays_in_its_turned_box(
+    hass: HomeAssistant, value: str
+) -> None:
+    fields = {"value": value, "anchor": "lt", "size": 40, "rotation": 90, **BOX}
+    item = nested(text_item(x=110, y=50, **fields))
+
+    display = await received_by_the_display(hass, dashboard([item]))
+
+    # 101 x 41 pixels at (170, 90), about the whole pixel in their middle.
+    left, top, right, bottom = ink_box(display)
+    assert left >= 199
+    assert top >= 60
+    assert right <= 240
+    assert bottom <= 161
+    assert same_picture(display, await shown_in_the_editor(hass, dashboard([item])))
+    in_code = yaml.safe_load((await compiled(hass, [item])).yaml)
+    assert not in_code[0].keys() & {"fit_height", "min_size"}
+    drawn = await generate_image(360, 184, in_code)
+    assert same_picture(display, drawn.convert("RGB"))
+
+
+async def test_a_new_value_gets_another_size(hass: HomeAssistant) -> None:
+    item = text_item(anchor="lt", **BOX)
+    template = "{{ states('sensor.room') }}"
+    item["expressions"] = {"value": template, "size": "{{ 20 + 8 }}"}
+
+    async def size_for(state: str) -> int:
+        hass.states.async_set("sensor.room", state)
+        result = await compiled(hass, [item])
+        assert result.warnings == []
+        in_code = yaml.safe_load(result.yaml)[0]
+        assert in_code["value"] == template
+        assert in_code["size"] == result.elements[0]["size"]
+        return int(in_code["size"])
+
+    states = ("Hi", "Temperature", "Hi")
+    assert [await size_for(state) for state in states] == [28, 14, 28]
 
 
 async def test_text_is_measured_outside_the_event_loop_by_one_measurer(

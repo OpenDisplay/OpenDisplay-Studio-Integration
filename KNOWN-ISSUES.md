@@ -964,6 +964,40 @@ to. On a long, flat display that can be a lot.
 Accepted: the shift is seen at once, and one undo takes it back. No step changes it yet.
 Since: 19.7c
 
+## A copy of the ODL of a shrunk text does not shrink
+
+The ODL tab shows a Text with a box in the size it has at that moment. If its value is a template,
+the template stays in the ODL, so a copy of it used outside Studio keeps that size when the value
+changes. The same is true of the point it turns about if a template sets its place.
+
+Accepted: ODL has no setting for a text that shrinks. In Studio the size follows every value.
+Since: 19.8
+
+## The outline of a text can reach out of its box
+
+The outline of a Text with one line and a stroke can reach out of the box it shrinks to, on each
+side by up to its own width. Leave that much room around the box.
+
+Accepted: a text that fits is drawn exactly as without a box, and so is its outline.
+Since: 19.8
+
+## A text does not shrink to its box in an automatic layout
+
+In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
+without a box. When the layout is taken away it shrinks again, and Studio says that it looks
+different. Put the text into a plain container in the layout, and it shrinks there.
+
+Accepted for now: step 19.8b decides it.
+Since: 19.8
+
+## Colored words in a box stand a little higher or lower
+
+One line with color markup that shrinks to its box is not at the same height in it as the same line
+without the markup: some pixels lower at the top of the box, and some higher at its bottom. It stays
+in the box.
+
+Accepted: only the exact layout of the renderer measures such a line as it is drawn.
+Since: 19.8
 ## A Text copied from another dashboard can shift by some pixels in something turned
 
 The backend tells where the middle of the letters is only while something in the dashboard is turned.

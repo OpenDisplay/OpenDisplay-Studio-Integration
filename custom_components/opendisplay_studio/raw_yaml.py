@@ -54,10 +54,12 @@ def _primitive_element(placed: Placed, prepared: PreparedPrimitive) -> Element:
             element[key] = _shifted_template(template, offset)
         elif key != "visible":
             element[key] = template
-    if prepared.element is not None and prepared.element.get("exact_layout"):
+    if prepared.element is None:
+        return element
+    if prepared.element.get("exact_layout"):
         # The renderer draws some texts only with its exact text layout.
         element["exact_layout"] = True
-    return element
+    return element | {key: prepared.element[key] for key in prepared.frame_fields}
 
 
 def _drawn_element(

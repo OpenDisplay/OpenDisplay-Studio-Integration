@@ -16,7 +16,7 @@ the backend validates from the same data.
 
 | Type | Geometry | Position and size | Other fields |
 |---|---|---|---|
-| `text` | point | x, y, size | value, color, anchor, max_width, truncate, font, align, spacing, stroke_width, stroke_fill, parse_colors |
+| `text` | point | x, y, size | value, color, anchor, max_width, truncate, font, align, spacing, stroke_width, stroke_fill, parse_colors; only in Studio: fit_height, min_size |
 | `multiline` | point | x, y, size, offset_y | value, delimiter, color, anchor, font, align, spacing, stroke_width, stroke_fill, parse_colors |
 | `rectangle` | box | x_start, y_start, x_end, y_end | fill, outline, width, radius, corners |
 | `rectangle_pattern` | pattern | x_start, y_start, x_size, y_size, x_offset, y_offset, x_repeat, y_repeat | fill, outline, width, radius, corners |
@@ -135,6 +135,12 @@ renderer's own code paths:
   it. ODL copied from there fails in the renderer once the text gets a second line. Add
   `exact_layout: true` to such a copy, or use the anchor `lm`, `mm` or `rm`. Studio itself
   checks the text at every render.
+- **Text that shrinks to its box** (`fit_height`). Its box is `max_width` by `fit_height`, placed by
+  the anchor. `exact_text.py` looks for the largest size from `size` down to `min_size` with which
+  all of it fits, and the ODL tab shows that size as `size`. One line is drawn as without a box.
+  Several lines, and color markup with a `max_width`, get `exact_layout: true`. With an angle of its
+  own, the text turns about the middle of the box, which the ODL tab shows as `pivot`. Text that is
+  too large at `min_size` hangs out, with a warning.
 - **QR code.** The renderer builds the code with `version=1` and `fit=True`, so
   the number of modules grows with the data (21 modules for a few bytes, 37 for a
   36-byte address, ...). The side in pixels is
