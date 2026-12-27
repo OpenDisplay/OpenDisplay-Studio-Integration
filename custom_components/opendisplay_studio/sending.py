@@ -43,7 +43,11 @@ from .send_rules import (
     decide,
     is_stuck,
 )
-from .upload_settings import async_accepted_settings, async_only_offered
+from .upload_settings import (
+    async_accepted_settings,
+    async_only_offered,
+    async_settings_without_dithering,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Iterator
@@ -489,6 +493,8 @@ async def _async_send_due(
     number = _sent_pictures(hass).number_request()
     shutdown = Shutdown(hass)
     settings = await async_accepted_settings(hass, dashboard)
+    # Of a picture in the colors of its display, OpenDisplay changes no pixel.
+    without_dithering = await async_settings_without_dithering(hass, settings)
     dashboard_id = dashboard.get("id", "")
 
     def shown_on(device_id: str) -> ShownPicture | None:
@@ -505,11 +511,11 @@ async def _async_send_due(
     )
 
     @cache
-    def drawing_of(png: bytes) -> Drawing:
+    def drawing_of(png: bytes, *, has_native_colors: bool) -> Drawing:
         return Drawing(
             png,
             png_digest(png),
-            settings,
+            without_dithering if has_native_colors else settings,
             dashboard_id,
             dashboard["name"],
             number,
@@ -518,7 +524,8 @@ async def _async_send_due(
         )
 
     def drawing_for(device_id: str) -> Drawing:
-        drawing = drawing_of(rendered[device_id].picture.png)
+        picture = rendered[device_id].picture
+        drawing = drawing_of(picture.png, has_native_colors=picture.has_native_colors)
         data = rendered[device_id].display_data
         return drawing._replace(display_data=data) if data else drawing
 

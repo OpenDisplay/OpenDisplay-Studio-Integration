@@ -17,6 +17,7 @@ from pytest_homeassistant_custom_component.common import mock_config_flow
 from custom_components.opendisplay_studio import (
     OpenDisplayStudioData,
     compiler,
+    native_colors,
     sending,
 )
 from custom_components.opendisplay_studio.armed_rules import ArmedRules
@@ -96,6 +97,16 @@ def without_slow_inklets(monkeypatch: pytest.MonkeyPatch) -> None:
 def hass_config_dir(hass_tmp_config_dir: str) -> str:
     """Keep font installs and removals out of other workers' configurations."""
     return hass_tmp_config_dir
+
+
+@pytest.fixture(autouse=True)
+def color_library_of_opendisplay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Hide the library for colors, which another test may have loaded.
+
+    The tests about colors have a fixture of this name that does not hide it.
+    """
+    monkeypatch.setattr(native_colors, "_LIBRARY", "no_library_for_colors")
 
 
 @pytest.fixture

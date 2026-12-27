@@ -1,0 +1,213 @@
+"""Every picture of a dashboard has the colors that its display can show."""
+
+from __future__ import annotations
+
+import asyncio
+from base64 import b64encode
+from io import BytesIO
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from opendisplay import ColorScheme, DitherMode, prepare_image
+from opendisplay.models.capabilities import DeviceCapabilities
+from PIL import Image
+
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.delivery import (
+    async_render_dashboard,
+    picture_traits,
+)
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    WidgetRegistry,
+)
+from tests.test_display_margins import (
+    ROTATIONS,
+    hide,
+    turned_display,
+)
+from tests.test_items import text
+from tests.test_output_matches_preview import (
+    received_by_the_display,
+    same_picture,
+    shown_in_the_editor,
+)
+from tests.test_preview_sending import as_picture, shown_picture
+from tests.test_send_dashboard import (
+    LANDSCAPE,
+    Uploads,
+    add_display,
+    design,
+    media_picture,
+    send,
+)
+from tests.test_widgets import HELLO_MANIFEST, package, widget_item
+
+from .test_native_colors import BLACK, INKS, RED, WHITE, colors_in
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+    from pathlib import Path
+
+    from homeassistant.core import HomeAssistant
+
+    from custom_components.opendisplay_studio import OpenDisplayStudioData
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
+
+CHART = (60, 60, 159, 159)
+PHOTO = (200, 60, 299, 159)
+# What `add_display` sets up.
+BWR = {BLACK, WHITE, RED}
+
+
+def photo_url() -> str:
+    content = BytesIO()
+    # One gray, so that black and white in the result can only be dots.
+    Image.new("RGB", (10, 10), (150, 150, 150)).save(content, format="PNG")
+    return f"data:image/png;base64,{b64encode(content.getvalue()).decode()}"
+
+
+def photo(x: int, y: int) -> dict[str, Any]:
+    place = {"x": x, "y": y, "xsize": 100, "ysize": 100}
+    primitive = {"type": "dlimg", "url": photo_url(), **place}
+    return {"id": f"photo{x}", "kind": "primitive", "primitive": primitive}
+
+
+def chart() -> dict[str, Any]:
+    """Return an orange area, which these displays cannot show, and so is solid."""
+    left, top, right, bottom = CHART
+    ends = {"x_start": left, "y_start": top, "x_end": right, "y_end": bottom}
+    primitive = {"type": "rectangle", **ends, "fill": "#ff8000", "width": 0}
+    return {"id": "chart", "kind": "primitive", "primitive": primitive}
+
+
+def colorful(**display: Any) -> dict[str, Any]:
+    """Return a dashboard whose texts have soft edges, with one photo hanging out."""
+    value = design(**display)
+    words = text(x=100, y=200, value="Dinner at seven", size=30)
+    value["items"] += [chart(), photo(200, 60), photo(-40, 300), words]
+    return value
+
+
+@pytest.fixture
+def uploads(hass: HomeAssistant, action: None) -> Uploads:
+    return Uploads(hass)
+
+
+@pytest.mark.parametrize("rotation", ROTATIONS)
+async def test_every_way_to_a_picture_gives_the_same_native_colors(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    call: Call,
+    rotation: int,
+) -> None:
+    hall = add_display(hass, "Hall")
+    await hide(studio, hall)
+    display = turned_display(rotation, deviceId=hall)
+    value = colorful(**display)
+    dashboard = await studio.dashboards.async_create(value)
+
+    # Two drawings at a time.
+    _, png = await asyncio.gather(
+        send(hass, dashboard["id"]), media_picture(hass, dashboard["id"])
+    )
+
+    sent = as_picture(uploads.pictures[hall])
+    assert colors_in(sent) == BWR
+    assert same_picture(sent, as_picture(png))
+    seen = sent.rotate(rotation, expand=True)
+    # Beside what the frame leaves free, only the editor shows what hangs out there.
+    fit = picture_traits(hass, dashboard, hall).fit
+    assert fit is not None
+    window = fit.window
+    free = (window.x, window.y, window.right, window.bottom)
+    editor = await shown_in_the_editor(hass, dashboard)
+    assert same_picture(editor.crop(free), seen.crop(free))
+    as_designed = await studio.dashboards.async_create(
+        {**value, "display": {**value["display"], "mediaAsDesigned": True}}
+    )
+    designed = as_picture(await media_picture(hass, as_designed["id"]))
+    assert same_picture(designed, seen)
+    result = (await call("preview_sending", dashboard=dashboard))["result"]
+    assert same_picture(shown_picture(studio, result), seen)
+
+
+@pytest.mark.parametrize("palette", ["bwr", "spectra6"])
+async def test_a_photo_has_dots_and_a_chart_beside_it_is_solid(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, palette: str
+) -> None:
+    # Without a display it is the palette that the dashboard is designed for.
+    dashboard = await studio.dashboards.async_create(colorful(palette=palette))
+
+    picture = await received_by_the_display(hass, dashboard)
+
+    assert colors_in(picture) <= INKS[palette]
+    [solid] = colors_in(picture.crop(CHART))
+    assert solid not in {BLACK, WHITE}
+    assert {BLACK, WHITE} <= colors_in(picture.crop(PHOTO))
+
+
+async def test_two_displays_get_the_colors_of_each(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
+) -> None:
+    hall, door = add_display(hass, "Hall"), add_display(hass, "Door")
+    entry = hass.config_entries.async_entry_for_domain_unique_id("opendisplay", "Door")
+    assert entry is not None
+    entry.runtime_data.device_config.displays[0].color_scheme_enum = ColorScheme.MONO
+    dashboard = await studio.dashboards.async_create(colorful(palette="spectra6"))
+
+    await send(hass, dashboard["id"], hall, door)
+
+    assert colors_in(as_picture(uploads.pictures[hall])) == BWR
+    assert colors_in(as_picture(uploads.pictures[door])) == {BLACK, WHITE}
+
+
+SHOWS_A_PHOTO = """
+def render(context):
+    place = {{"x": context.box.x, "y": context.box.y, "xsize": 100, "ysize": 100}}
+    return [{{"type": "dlimg", "url": "{url}", **place}}]
+
+
+RENDERER = render
+"""
+
+
+async def test_the_photo_of_an_inklet_has_dots_too(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    manifest = HELLO_MANIFEST.format(widget_id="frame")
+    package(tmp_path, "frame", manifest, SHOWS_A_PHOTO.format(url=photo_url()))
+    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+    value = {**design(palette="bw"), "items": [widget_item("frame")]}
+    dashboard = validate_dashboard(value, studio.widgets)
+
+    rendered = await async_render_dashboard(hass, dashboard, for_device=True)
+
+    assert colors_in(as_picture(rendered.picture.png)) == {BLACK, WHITE}
+
+
+@pytest.mark.parametrize("mode", [DitherMode.NONE, DitherMode.BURKES])
+@pytest.mark.parametrize(
+    ("palette", "scheme"),
+    [("bwr", ColorScheme.BWR), ("spectra6", ColorScheme.BWGBRY)],
+)
+async def test_opendisplay_changes_no_pixel(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    palette: str,
+    scheme: ColorScheme,
+    mode: DitherMode,
+) -> None:
+    dashboard = await studio.dashboards.async_create(colorful(palette=palette))
+    picture = await received_by_the_display(hass, dashboard)
+
+    capabilities = DeviceCapabilities(*LANDSCAPE, scheme)
+    options = {"capabilities": capabilities, "dither_mode": mode, "compress": False}
+    prepared = prepare_image(picture, **options)[2]
+
+    # Each color of the picture became one color of the panel, and always the same.
+    colors, panel = picture.get_flattened_data(), prepared.get_flattened_data()
+    pairs = set(zip(colors, panel, strict=True))
+    assert len(pairs) == len(colors_in(picture)) == len({ink for _, ink in pairs})

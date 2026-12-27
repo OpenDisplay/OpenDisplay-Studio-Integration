@@ -1169,3 +1169,14 @@ reload, or if nothing was copied here yet.
 
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
+
+## Native colors (17.2a-3)
+
+- A picture stays in full color while OpenDisplay is not loaded, for example without any display, and
+  in the first moments after a start of Home Assistant. OpenDisplay then makes the dots, as before.
+- Studio remembers the colors of a display that is not loaded only until Home Assistant restarts.
+  Until it is loaded again, its pictures have the colors that the dashboard is designed for.
+- After the update to native colors each display gets one new picture, also if nothing looks different.
+- A color that the display does not have becomes its nearest one. Light grays become white and
+  disappear, a dark gray becomes red on a display with six colors, and red becomes white on one with
+  black and white. This happens to a dashboard that is made for another display.

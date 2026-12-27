@@ -385,6 +385,24 @@ def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
     return None if panel is None else panel.size
 
 
+def native_palette(
+    hass: HomeAssistant, device_id: str | None, designed_for: str
+) -> str | None:
+    """
+    Return the palette of what a display can show, None if Studio does not know it.
+
+    While the display is not loaded that is the last one seen. For one that was never
+    loaded it is the palette that the dashboard is designed for.
+    """
+    if device_id is None:
+        return designed_for
+    palettes: dict[str, str | None] = hass.data[DOMAIN].display_palettes
+    panel = _own_panel(hass, device_id)
+    if panel is not None:
+        palettes[device_id] = known_palette(panel.color_scheme)
+    return palettes.get(device_id, designed_for)
+
+
 def configured_rotation(hass: HomeAssistant, device_id: str) -> int | None:
     """Return how far OpenDisplay turns each picture, None if it is not loaded."""
     panel = _own_panel(hass, device_id)

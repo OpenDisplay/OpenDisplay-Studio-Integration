@@ -12,9 +12,10 @@ from .compiler import CompiledDashboard, async_compile_dashboard
 from .const import DOMAIN, LOGGER
 from .contained_drawing import ContainedDrawing
 from .data_providers.shared_readings import SharedReadings
-from .devices import png_digest
+from .devices import native_palette, png_digest
 from .display_settings import fit_on, needs_battery_mark
 from .items import every_item
+from .native_colors import DEFAULT_METHOD, NativeColors, color_library
 from .outside_access import Access
 from .palette import accent_color_for_palette
 from .pivots import async_find_middles, async_sharp
@@ -48,6 +49,8 @@ class PictureTraits(NamedTuple):
     fit: Fit | None
     # Whether it says that the battery of the display is low.
     has_battery_mark: bool
+    # The colors that it can show, None if the picture stays in full color.
+    colors: NativeColors | None = None
 
 
 # Those of a picture for no display.
@@ -110,8 +113,23 @@ def picture_traits(
 ) -> PictureTraits:
     """Return what a display changes about a picture of a dashboard now."""
     return PictureTraits(
-        fit_on(hass, dashboard, device_id), needs_battery_mark(hass, device_id)
+        fit_on(hass, dashboard, device_id),
+        needs_battery_mark(hass, device_id),
+        _native_colors(hass, dashboard["display"], device_id),
     )
+
+
+def _native_colors(
+    hass: HomeAssistant, display: dict[str, Any], device_id: str | None
+) -> NativeColors | None:
+    """Return the colors of a display for a picture, None if it stays in full color."""
+    # Asked here, so that a picture from before OpenDisplay was loaded is drawn again.
+    if color_library() is None:
+        return None
+    palette = native_palette(hass, device_id, display["palette"])
+    if palette is None:
+        return None
+    return NativeColors(palette, display.get("ditherMode", DEFAULT_METHOD))
 
 
 def preview_margin(display: dict[str, Any]) -> int:
@@ -391,6 +409,7 @@ async def _async_draw(  # noqa: PLR0913
             show_margin=with_margin,
             window=fit and fit.window,
             uses_web=access is Access.FULL,
+            colors=traits.colors,
         )
     )
     compiled = replace(
@@ -405,7 +424,8 @@ async def _async_draw(  # noqa: PLR0913
     pipeline_ms = round((monotonic() - started) * 1000, 2)
     LOGGER.info(
         "Rendered dashboard=%s canvas=%dx%d rotation=%d queue=%.2f ms data=%.2f ms "
-        "compile=%.2f ms render=%.2f ms encode=%.2f ms pipeline=%.2f ms bytes=%d",
+        "compile=%.2f ms render=%.2f ms colors=%.2f ms encode=%.2f ms "
+        "pipeline=%.2f ms bytes=%d",
         dashboard.get("id", "unsaved"),
         display["width"],
         display["height"],
@@ -414,6 +434,7 @@ async def _async_draw(  # noqa: PLR0913
         compiled.data_ms,
         compiled.compile_ms,
         picture.timings["render"],
+        picture.timings["colors"],
         picture.timings["encode"],
         pipeline_ms,
         len(picture.png),

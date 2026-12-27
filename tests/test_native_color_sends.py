@@ -1,0 +1,141 @@
+"""Studio tells OpenDisplay to leave a picture alone only if it has done the colors."""
+
+from __future__ import annotations
+
+import sys
+from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import Mock
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from PIL import Image
+
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
+
+from .test_color_library import NAME, library
+from .test_send_dashboard import Uploads, add_display, save, send
+from .test_upload_settings import HACS_FIELDS, offer
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
+    from homeassistant.core import HomeAssistant
+
+    from custom_components.opendisplay_studio import OpenDisplayStudioData
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
+
+CHOSEN = {"ditherMode": "atkinson", "refreshMode": "fast"}
+
+
+@pytest.fixture(autouse=True)
+def color_library_of_opendisplay(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    """Load a library that makes each picture black, and return what it calls."""
+    dither = Mock(side_effect=lambda picture, *_: Image.new("P", picture.size))
+    monkeypatch.setitem(sys.modules, NAME, library(dither))
+    return dither
+
+
+@pytest.fixture
+def uploads(hass: HomeAssistant, action: None) -> Uploads:
+    uploads = Uploads(hass, "delivered")
+    offer(hass, HACS_FIELDS)
+    return uploads
+
+
+def modes(uploads: Uploads) -> dict[str, Any]:
+    """Return how OpenDisplay was asked to make the colors of each display."""
+    return {
+        call.data["device_id"]: call.data.get("dither_mode") for call in uploads.calls
+    }
+
+
+def set_scheme(hass: HomeAssistant, name: str, scheme: Any) -> None:
+    entry = hass.config_entries.async_entry_for_domain_unique_id("opendisplay", name)
+    assert entry is not None
+    [panel] = entry.runtime_data.device_config.displays
+    panel.color_scheme_enum = scheme
+
+
+async def test_each_display_is_told_what_was_done_for_it(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    color_library_of_opendisplay: Mock,
+) -> None:
+    hall, new = add_display(hass, "Hall"), add_display(hass, "New")
+    # A color scheme that came after this version of Studio.
+    set_scheme(hass, "New", 250)
+    dashboard = await save(studio, **CHOSEN)
+    # Black and white stay what they are, so that both displays get the same picture.
+    color_library_of_opendisplay.side_effect = lambda picture, *_: Image.frombytes(
+        "P", picture.size, picture.convert("L").point(lambda gray: gray > 127).tobytes()
+    )
+
+    await send(hass, dashboard["id"], hall, new)
+
+    assert modes(uploads) == {hall: "none", new: "atkinson"}
+    assert {call.data["refresh_mode"] for call in uploads.calls} == {"fast"}
+    assert uploads.pictures[hall] == uploads.pictures[new]
+
+
+@pytest.mark.parametrize("trouble", ["old", "fails"])
+async def test_without_native_colors_opendisplay_makes_the_dots(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    color_library_of_opendisplay: Mock,
+    trouble: str,
+) -> None:
+    hall, door = add_display(hass, "Hall"), add_display(hass, "Door")
+    if trouble == "old":
+        sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
+    else:
+        color_library_of_opendisplay.side_effect = ValueError
+    chosen, plain = await save(studio, **CHOSEN), await save(studio, "Plain")
+
+    await send(hass, chosen["id"], hall)
+    await send(hass, plain["id"], door)
+
+    assert modes(uploads) == {hall: "atkinson", door: None}
+
+
+async def test_a_display_that_is_not_loaded_keeps_its_last_colors(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    async def palette_for(device_id: str) -> str | None:
+        dashboard = await save(studio, palette="bwy", deviceId=device_id)
+        rendered = await async_render_dashboard(hass, dashboard, for_device=True)
+        return rendered.traits.colors and rendered.traits.colors.palette
+
+    hall, new = add_display(hass, "Hall"), add_display(hass, "New")
+    set_scheme(hass, "New", 250)
+    never_seen = add_display(hass, "Bad", loaded=False)
+    assert await palette_for(hall) == "bwr"
+    assert await palette_for(new) is None
+    assert await palette_for(never_seen) == "bwy"
+
+    for entry in hass.config_entries.async_loaded_entries("opendisplay"):
+        cast("Any", entry).mock_state(hass, ConfigEntryState.NOT_LOADED)
+
+    assert await palette_for(hall) == "bwr"
+    assert await palette_for(new) is None
+
+
+async def test_a_small_picture_from_before_opendisplay_was_loaded_is_drawn_again(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dashboard = await save(studio, deviceId=add_display(hass, "Hall"))
+    fields = {"dashboard_id": dashboard["id"]}
+    with monkeypatch.context() as start:
+        start.delitem(sys.modules, NAME)
+        before = (await call("dashboard_picture", **fields, draw=True))["result"]
+        assert before["isCurrent"]
+
+    assert not (await call("dashboard_picture", **fields))["result"]["isCurrent"]
+    after = (await call("dashboard_picture", **fields, draw=True))["result"]
+    assert after["isCurrent"]
+    assert after["picture"] != before["picture"]

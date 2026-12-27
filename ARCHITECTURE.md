@@ -371,6 +371,15 @@ change makes a display due that Studio keeps up to date, but only if its battery
 battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so
 that an open editor follows it.
 
+### Native colors of a display
+
+`PictureTraits.colors` has the palette of the display and the dithering method, or None for full
+color: without a fitting `epaper-dithering` in memory, or for a color scheme that Studio does not
+know. `native_palette` in `devices.py` keeps the last palette of each display in memory for the time
+that it is not loaded, and else takes that of the dashboard. `OdlRenderResult.has_native_colors`
+says whether the step worked. Only then `sending.py` asks for `dither_mode: none`. Otherwise the
+upload has the method of the dashboard. See the [color spec](docs/color-spec.md).
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
