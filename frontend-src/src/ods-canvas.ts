@@ -101,9 +101,8 @@ import {
 import { hasZoomBar, roomForFit } from "./canvas-bars";
 import { displayBox, shownArea } from "./framed-picture";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
-import { itemLocks } from "./locks";
+import { hasTurnedSquares, itemLocks } from "./locks";
 import { clamp } from "./math";
-import { hasTurnedSquares } from "./turned-resize";
 import { canTurn, turnableIds } from "./turn-items";
 import { sizeMatching } from "./match-size";
 import { measuredBox, type Measurement } from "./measured-box";

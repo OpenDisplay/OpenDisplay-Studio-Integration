@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itemBounds, resizeConstraints } from "./geometry";
 import { sizeLimit } from "./primitives";
+import { hasTurnedSquares } from "./locks";
 import type { ResizeHandle } from "./resize";
 import { centerOf, withRotation } from "./rotation";
 import { ownFrame, ownSeenBox, type PicturedTurns } from "./seen-places";
@@ -16,7 +17,6 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
-import { hasTurnedSquares } from "./turned-resize";
 import { boundsOf } from "./turned-space";
 import type { ItemBounds, StudioItem } from "./types";
 
