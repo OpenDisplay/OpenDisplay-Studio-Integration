@@ -45002,7 +45002,7 @@ var oU = (e, t) => d(e.items, t).map((e) => e.id), sU = "opendisplay_studio.clip
 	}
 	applyLayoutChange({ change: e, select: t }) {
 		let n = this.current?.layout;
-		this.mutate(e);
+		this.mutate(e, !1);
 		let r = this.current?.layout;
 		!this.current || !r || !n || (t ? this.selectRegion(t(n, r) ?? "") : this.keepExistingSelection(this.current), this.composePreview());
 	}

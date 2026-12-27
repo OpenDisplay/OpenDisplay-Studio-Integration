@@ -89,6 +89,7 @@ for (const widgets of ["", "A"]) {
   test(`a single ${kind} cell is split in both directions`, async ({
     page,
   }) => {
+    await page.clock.install();
     await openGrid(page, widgets);
     const inA = widgets ? "sensor-card_1" : "";
     await cell(page, 1, 1).click();
@@ -98,7 +99,9 @@ for (const widgets of ["", "A"]) {
     await expect
       .poll(() => regions(page))
       .toEqual(["A 0,0 194×236", ...GRID.slice(1), "E 202,0 194×236"]);
-    await expect.poll(() => callCount(page, PREVIEW)).toBe(previews + 1);
+    // Another preview would come after the pause that is made while somebody types.
+    await page.clock.runFor(1000);
+    expect(await callCount(page, PREVIEW)).toBe(previews + 1);
     expect(await widgetsInRegions(page)).toEqual([inA, "", "", "", ""]);
 
     await undo(page).click();
