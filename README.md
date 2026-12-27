@@ -742,8 +742,9 @@ Good to know:
   shows the mark for the display of the dashboard. It is not in your dashboard or in exported files.
   To turn it off for a display, choose the display under **Displays**, open **More** and turn off
   **Show when the battery is low**.
-- **A Status strip updates the display at every check.** Its time is always new, so the picture is
-  never the same. Choose a longer longest interval if the display runs on a battery.
+- **A Status strip says when the picture was made.** A new time or another signal alone updates
+  nothing, so the strip can be hours or days old while nothing else changes. A new number of the
+  battery does update the display, at the next check.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
 ### Keep dashboards clear of the frame
@@ -811,7 +812,7 @@ never arrives, for example because OpenDisplay gave up, that call goes out as so
 This needs OpenDisplay from HACS.
 
 A display that already shows exactly this picture is skipped, and the response says
-`unchanged` for it. When the settings that OpenDisplay gets change, it is sent once more. Studio
+`unchanged` for it. The time and the signal in a Status strip do not count as a difference. When the settings that OpenDisplay gets change, it is sent once more. Studio
 cannot see everything that changes a display, such as an upload from a phone. Add `force: true`
 to send the picture anyway:
 
@@ -1189,6 +1190,11 @@ To take a package away, press the bin on its card. If dashboards still use it, S
 first. They keep their settings and show a placeholder. How to make a package is in the
 [guide for authors](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
 
+Another integration can bring widgets too. They are in the Library as soon as it is set up, and go
+when you disable or remove it. The card of each widget says where it comes from: built in, yours, or
+the name of the integration. If you write an integration, the guide says
+[how to add widgets to it](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#ship-inklets-with-your-integration).
+
 ## Installation
 
 1. Click **Open this integration in HACS**, download OpenDisplay Studio, and
@@ -1345,9 +1351,10 @@ too. If pip reports a conflict between the two, update both checkouts. See the
 ### Checks of `studio_v2`
 
 Pushes and pull requests skip automatic checks when they change only top-level Markdown,
-Markdown or checksums directly under `docs/`, or files in `docs/design/` and `docs/ha-frontend/`.
-Generated widget docs and changes that also touch code still run the checks. Manual runs
-and release validation always run.
+Markdown or checksums directly under `docs/`, files in `docs/design/`, `docs/ha-frontend/`,
+`docs/images/`, `.claude/` and `licenses/`, or the top-level `LICENSE`.
+Generated widget docs, Markdown in `frontend-src/` and changes that also touch code still run
+the checks. Manual runs and release validation always run.
 
 `.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
 library revisions selected in the workflow.

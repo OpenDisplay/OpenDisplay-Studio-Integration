@@ -69,7 +69,9 @@ def _log_errors(errors: Collection[LoadError], before: Collection[LoadError]) ->
     for error in errors:
         if error not in before:
             LOGGER.warning(
-                "Widget package %s was skipped: %s", error.folder, error.message
+                "Widget package %s was skipped: %s",
+                error.origin.named(error.folder),
+                error.message,
             )
 
 

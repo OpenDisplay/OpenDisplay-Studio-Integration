@@ -2443,6 +2443,11 @@ the same display.
   - [ ] **15.7c** Lists on the tab `Displays`.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
+  - [x] **15.8a** Studio works out which changes by rules and by a pause are still to come today, and
+    proves it against a simulated day. Nothing shows it yet.
+  - [ ] **15.8b** The same for the turns of a list and for rules that move it.
+  - [ ] **15.8c** The details of a display list what comes later today, and the overview says what
+    comes next.
 - [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
   with a switch in Home Assistant. Block automated and triggered Studio sends, including
   refreshes, list turns, automations calling Studio (even with `force`), urgent button and
@@ -2629,13 +2634,13 @@ acceptance of phase 9.
   of the pick, `"@pick.<key>"`, for every package. The charts still show only states, because Home
   Assistant keeps no statistics of attributes. An entity can be picked once in a Sensor list, so two
   of its attributes need two Inklets.
-- [ ] **18.3 Status strip.** The time of the last update, and the battery and signal of the
+- [x] **18.3 Status strip.** The time of the last update, and the battery and signal of the
   dashboard's own display, without any setup. Values the display does not report are left out.
-  *Done so far:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
+  *Done:* the Inklet `status-strip`, and `displayData` in `widget.yml` for every package that
   needs data about the display itself. A picture for several displays is drawn for each of them
   then, with its own battery and signal.
-  *Still open (18.3b), and needed before a release:* the time alone must not send a picture. Until
-  then a display with this Inklet gets a new picture at every check.
+  A new time or signal alone sends no picture, and a new battery level does. Each picture that goes
+  out has the new time and signal. A provider says with `settled` what alone is no reason to send.
 - [x] **18.4 Room or person status.** Free or busy, until when, and what is next, from a calendar.
   Titles are hidden by default.
   *Done as `room-status`.* "Busy" is a filled block and "Free" an outline, so they differ without
@@ -2770,9 +2775,12 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
   - [x] **20.4a** The hook for integrations: their packages come, go and win an ID by fixed rules, and
-    one that is broken harms nobody.
-  - [ ] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
+    one that does not load is reported and skipped.
+  - [x] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
     authors.
+  - [ ] **20.4c** Before a release: a mistake in one Inklet cannot stop the others. A migration that
+    hangs, a text that cannot be sent and a file that is no regular file stay the problem of that
+    package.
 - [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when
   this step starts.
 

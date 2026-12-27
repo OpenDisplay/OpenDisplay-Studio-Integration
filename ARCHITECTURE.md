@@ -11,7 +11,20 @@ Studio stores the dashboards with their earlier versions (`versions.py`), and fo
 [schedule](#automatic-refreshing), [the rules that run now](#rules), the [settings](#margins), a
 [pause](#pause) and its end, the time of the last update, the [last sends](#the-last-sends) and
 since when [its updates fail](#a-display-that-cannot-be-updated). It also stores the
-[group templates](#group-templates) of the Library.
+[group templates](#group-templates) of the Library. For rules it keeps until when their
+triggers were checked, and for a [list of dashboards](#lists-of-dashboards) the place in it. Later it
+will also keep the user's own looks (ROADMAP 19.9).
+
+A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
+one widget in each, and the backend sets the frames.
+
+`items` is a tree of `primitive`, `widget` and `container`. The last sibling is drawn on top. A
+group is a container with `grouped: true` and no background. Children store coordinates relative to
+their container; the compiler makes them absolute. A container directly on the display can have
+`fillsWidth` and `fillsHeight`; the backend then sets that side to the working area.
+
+Items may hang out of the display. Positions go from one display length before it to one length
+after it, sizes up to twice the display (`validation.py`).
 
 The frontend edits that document through Home Assistant WebSocket commands. It
 does not persist dashboards in `localStorage` and does not render widgets with a
@@ -480,6 +493,31 @@ or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` 
 normal one. The panel does not promise after a send that this one returns while a rule shows another
 (`returningDashboard`).
 
+**What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the
+changes after now and before the next midnight of Home Assistant, by time. Each has `at`, the
+`dashboardId`, and as `cause` `rule` (with the `ruleName`), `rule_ended` or `pause_ended`.
+`coming_changes.py` is pure and goes from moment to moment: the fixed times that `ArmedRules` has
+armed, the ends of rules and the end of a pause. At each it asks the functions of `what_runs.py`
+what is shown then, so there is no second copy of the rules.
+
+- A moment gives one line, and only if the dashboard changes. What starts and ends below something
+  else counts, but is not told. A dashboard that cannot be shown is never promised.
+- In a pause everything goes on unseen. Its end always is a line, unless there is too much to look
+  at before it. The `dashboardId` is null if the normal dashboard cannot be shown. Without an end, or
+  with one after today, there are no items.
+- They are the times at which a display should change. Uploads, sleep and the shortest interval can
+  make a picture later. A picture that somebody sent is no change that comes.
+- A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
+  longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
+  reached, and starts that are made up for.
+- At most 30 items are told, and about 500 moments or 1000 starts looked at. With more, `isCut` is
+  true.
+- A display with a list has no `coming` yet, nor has one for which the calculation failed.
+
+`coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as
+that is open. It looks again at midnight, in another time zone, and every 15 minutes because the
+clock can jump. Those looks tell something only if `coming` is another one.
+
 In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
 deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
 the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
@@ -685,7 +723,8 @@ The panel gets all of this with two commands, both for administrators only:
   With a list it is the dashboard of now, and `turn` has the `entryId` and, if it ends, `endsAt`.
   `pending` has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an
   automation goes before a refresh. `pause` is null, or has the time `until` which the display is
-  paused, null if the pause has no end. The message has the `error` `schedules_unreadable` if the
+  paused, null if the pause has no end. `coming` is what
+  [comes later today](#rules). The message has the `error` `schedules_unreadable` if the
   file with the schedules could not be read. No display has a schedule then, and none can be
   changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `list`,
@@ -720,10 +759,11 @@ An Inklet with `displayData` shows something about the display itself, such as S
 battery and signal. A dashboard with one is compiled and drawn for each display of a send
 (`_async_render_for_each` in `delivery.py`). Any other dashboard still has one compile for all.
 
-`SharedReadings` keeps the time and all other readings of the first compile for the next ones. So
-no source of an Inklet is asked twice. Each compile gets copies, because a renderer may change what
-it is given. Images, templates and the history of plots are read for each display, so they can
-differ when something changes in between.
+`SharedReadings` keeps the time and all readings of the first compile for the next ones. The data of
+a display has its ID in the key. So no source of an Inklet is asked twice in a send, unless its data
+cannot be copied, or an upload that it waited for failed. Each compile gets copies, because a
+renderer may change what it is given. Images, templates and the history of plots are read for each
+display, so they can differ when something changes in between.
 
 `DataResolver.request_display` asks the provider with the ID of the device, or with `NO_DISPLAY`
 for a dashboard without one. This ID is never a dependency and is in no warning. Old data does not
@@ -732,6 +772,18 @@ stand in for a failed reading, because an old battery or time would look like a 
 the mark of a low battery use the same rule, though not at the same moment. Previews, the list,
 versions and the Media Source take the linked display. Only the preview follows the battery sensor.
 An update by itself does not, because the sensor belongs to the display that the picture goes to.
+
+A new time or signal alone sends nothing. The pixels decide, and `sending.py` knows no Inklet:
+
+- Each `Delivery` keeps the data about the display that its picture was drawn with (`display_data`),
+  in memory only. `SentPictures.current` returns the newest one if the display has it or gets it.
+- `_async_render_for_each` then draws with `DataProvider.settled`, which puts the old time and signal
+  into the new data. The same picture is compared as any other, and ends as `unchanged`. For another
+  one it draws again with the data as it was read. So a send that is needed costs a second drawing.
+- This is done for each Inklet. One that could not be drawn has nothing to compare and gets the new
+  data, so that it can recover. The others beside it are still compared.
+- `is_settled` marks a picture with an old time. It never goes out: if the upload that it waited for
+  fails, the dashboard is read and drawn again first.
 
 ### Condition of a display
 

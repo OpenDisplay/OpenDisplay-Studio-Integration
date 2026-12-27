@@ -143,7 +143,7 @@ class Story:
         self.number += 1
         key = (self.wall.hall, self.wall.rules[name].id)
         limit = self.wall.studio.running_rules.limit
-        is_limited = limit._ends_at(key) is not None
+        is_limited = limit.ends_at(key) is not None
         await self.wall.fire(name)
         newest = self.newest()
         if newest and newest.rule == name and self.minute - newest.minute < HOUR:

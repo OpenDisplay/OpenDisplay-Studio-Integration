@@ -301,7 +301,7 @@ class TestArriving:
 
         [bad] = result["widgetErrors"]
         assert bad["originName"] == shown
-        assert bad["message"].startswith(f"From {shown}: ")
+        assert shown not in bad["message"]
         [good] = [entry for entry in result["widgets"] if entry["origin"] == ACME]
         assert good["originName"] == shown
         details = review["error"]["translation_placeholders"]
@@ -545,11 +545,11 @@ class TestBroken:
         assert error["folder"] == ACME
         assert error["origin"] == ACME
         assert error["originName"] == "Acme Solar"
-        assert error["message"].startswith("From Acme Solar: ")
+        assert "Acme Solar" not in error["message"]
         assert reason in error["message"]
         assert origins(studio) == {WIDGET_ID: ZETA}
         [told] = warnings(caplog)
-        assert "From Acme Solar: " in told
+        assert f"{ACME} from Acme Solar" in told
 
         # Whoever asks for a reload gets one, also when it fails again.
         await async_reload_widgets(others.hass)
@@ -690,7 +690,7 @@ class TestBroken:
         assert origins(studio) == {WIDGET_ID: ACME}
         [error] = errors(studio)
         assert (error["folder"], error["origin"]) == ("broken", ACME)
-        assert error["message"].startswith("From Acme Solar: SystemExit")
+        assert error["message"].startswith("SystemExit")
 
     async def test_each_package_that_hangs_is_named(
         self,
@@ -1069,8 +1069,7 @@ class TestTheSameId:
         assert studio.widgets.package("weather").builtin
         [error] = errors(studio)
         assert error["message"] == (
-            "From Acme Solar: id weather is already used by an Inklet of "
-            "OpenDisplay Studio"
+            "id weather is already used by an Inklet of OpenDisplay Studio"
         )
 
     @pytest.mark.parametrize("integration_first", [True, False])
@@ -1108,9 +1107,8 @@ class TestTheSameId:
 
         assert origins(studio) == {WIDGET_ID: ACME}
         [error] = errors(studio)
-        assert error["message"] == (
-            f"From Zeta: id {WIDGET_ID} is already used by Acme Solar"
-        )
+        assert error["originName"] == "Zeta"
+        assert error["message"] == f"id {WIDGET_ID} is already used by Acme Solar"
 
     async def test_when_the_winner_goes_the_other_one_comes(
         self, hass: HomeAssistant, others: OtherIntegrations

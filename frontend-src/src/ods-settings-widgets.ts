@@ -10,7 +10,7 @@ import { customElement, property, query } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { focusedElement, focusOnce } from "./dom";
 import { emit, type OdsEvent } from "./events";
-import { belongsToUser, folderOf } from "./installed-packages";
+import { belongsToUser, folderOf, originText } from "./installed-packages";
 import { namedSentence } from "./named-sentence";
 import type { PackageResult } from "./package-results";
 import { workingText } from "./package-texts";
@@ -136,7 +136,8 @@ export class OdsSettingsWidgets extends LitElement {
       }
       .chip {
         padding: 2px 8px;
-        border-radius: 999px;
+        /* Round for one line, and clear of the text when a long name takes several. */
+        border-radius: 10px;
         background: var(--secondary-background-color, #eef1f2);
         color: var(--studio-muted);
         font-size: 11px;
@@ -243,9 +244,7 @@ export class OdsSettingsWidgets extends LitElement {
   private renderWidget(widget: WidgetDefinition): TemplateResult {
     const { width, height } = widget.layout.defaultSize;
     const { id, name, author } = widget;
-    const { custom, builtin } = strings.settings.widgets;
     const isOwn = belongsToUser(widget);
-    const origin = isOwn ? custom : (widget.originName ?? builtin);
     return html`
       <li class="widget" data-widget=${widget.id}>
         ${this.renderPicture(widget)}
@@ -269,7 +268,7 @@ export class OdsSettingsWidgets extends LitElement {
         }
         <div class="meta">
           <span class="chip">${widget.category}</span>
-          <span class="chip"><bdi>${origin}</bdi></span>
+          <span class="chip">${originText(widget)}</span>
           <span class="chip">
             ${strings.settings.widgets.version(widget.version)}
           </span>
@@ -296,6 +295,9 @@ export class OdsSettingsWidgets extends LitElement {
           }
         </span>
         <p><bdi>${message}</bdi></p>
+        <div class="meta">
+          <span class="chip">${originText(error)}</span>
+        </div>
       </li>
     `;
   }

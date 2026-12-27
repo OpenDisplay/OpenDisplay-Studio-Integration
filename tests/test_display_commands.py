@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
@@ -108,6 +109,7 @@ async def test_every_display_and_each_change(
         "pending": None,
         "running": None,
         "pause": None,
+        "coming": {"items": []},
         "rules": [],
         "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
     }
@@ -193,10 +195,14 @@ async def test_a_file_that_cannot_be_read_is_told_apart_from_no_schedule(
 async def test_nothing_is_told_after_the_panel_was_closed(
     hass: HomeAssistant, home: Home, panel: Panel, call: Call
 ) -> None:
-    event = dr.EVENT_DEVICE_REGISTRY_UPDATED
-    listeners = hass.bus.async_listeners()[event]
+    def listeners() -> list[int]:
+        known = hass.bus.async_listeners()
+        events = (dr.EVENT_DEVICE_REGISTRY_UPDATED, EVENT_CORE_CONFIG_UPDATE)
+        return [known.get(event, 0) for event in events]
+
+    before = listeners()
     await panel.subscribe()
-    assert hass.bus.async_listeners()[event] == listeners + 1
+    assert listeners() == [count + 1 for count in before]
     await panel.client.send_json_auto_id(
         {"type": "unsubscribe_events", "subscription": 1}
     )
@@ -205,7 +211,7 @@ async def test_nothing_is_told_after_the_panel_was_closed(
     assert (await call(SET, device_id=home.hall, minimumMinutes=5))["success"]
 
     assert await panel.newest() == []
-    assert hass.bus.async_listeners()[event] == listeners
+    assert listeners() == before
 
 
 async def test_why_a_picture_waits(

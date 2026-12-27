@@ -91,20 +91,25 @@ class ArmedRules:
         self._is_begun = False
         self._stops: list[CALLBACK_TYPE] = []
         self._cancel_retry: CALLBACK_TYPE | None = None
-        self._listeners = Listeners[str]("Could not tell that a trigger does not work")
+        self._listeners = Listeners[str]("Could not tell whether a trigger works")
 
     @property
     def _studio(self) -> OpenDisplayStudioData:
         return cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
 
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
-        """Call `listener` with a display when `problem` changes for its rules."""
+        """Call `listener` with a display if a `problem` or `fixed_times` change."""
         return self._listeners.add(listener)
 
     def problem(self, device_id: str, rule_id: str) -> str | None:
         """Return why a trigger of a rule does not work, in Home Assistant's words."""
         armed = self._armed.get((device_id, rule_id))
         return armed.error if armed else None
+
+    def fixed_times(self, device_id: str, rule_id: str) -> tuple[FixedTime, ...]:
+        """Return the times of the day at which Home Assistant will start a rule."""
+        armed = self._armed.get((device_id, rule_id))
+        return tuple(armed.times) if armed else ()
 
     @callback
     def start(self) -> None:
@@ -207,8 +212,7 @@ class ArmedRules:
         schedule = self._studio.schedules.get(device_id)
         if schedule is None or display_name(self._hass, device_id) is None:
             return {}
-        rules = (rule for rule in schedule.rules if isinstance(rule, Rule))
-        return {rule.id: rule for rule in rules if rule.is_enabled}
+        return {rule.id: rule for rule in schedule.enabled_rules}
 
     def _disarm(self, key: RuleKey) -> None:
         for stop in self._armed.pop(key).stops:
@@ -243,6 +247,7 @@ class ArmedRules:
             return
         # Meanwhile nobody else tries the same ones.
         triggers, armed.refused = armed.refused, []
+        known = (armed.error, len(armed.times))
         # All at once, so that one that hangs holds up no other.
         errors = await asyncio.gather(
             *(
@@ -258,7 +263,6 @@ class ArmedRules:
             for trigger, error in zip(triggers, errors, strict=True)
             if error is not None
         ]
-        was_known = armed.error
         armed.error = next((error for error in errors if error is not None), None)
         armed.is_ready = True
         if since is not None:
@@ -266,7 +270,7 @@ class ArmedRules:
         self._note_watched(key[0])
         if armed.error is not None:
             self._log(key[0], name, armed)
-        if armed.error != was_known:
+        if (armed.error, len(armed.times)) != known:
             self._listeners.tell(key[0])
 
     async def _async_arm(

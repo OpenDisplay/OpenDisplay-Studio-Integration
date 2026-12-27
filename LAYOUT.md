@@ -38,6 +38,7 @@ For each change that crosses repositories, record the tested revisions together.
 Check renderer metrics against drawn text, run the layout fixtures with those metrics,
 then test Studio with the matching packages. Use published package versions for release.
 The shared branch name does not change installed dependencies.
+Each repository releases independently.
 
 [engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
 [future]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT_BACKLOG.md

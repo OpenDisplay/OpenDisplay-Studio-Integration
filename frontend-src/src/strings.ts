@@ -1939,6 +1939,7 @@ export const strings = {
       reload: "Reload widgets",
       builtin: "Built in",
       custom: "Yours",
+      fromIntegration: (integration: string): string => `From ${integration}`,
       version: (version: string): string => `Version ${version}`,
       defaultSize: "Default size",
       errors: "Packages that did not load",

@@ -1333,6 +1333,24 @@ export interface Pause {
   until: string | null;
 }
 
+/** Another dashboard that a display will show. */
+export interface ComingChange {
+  /** Before the next midnight in Home Assistant. */
+  at: string;
+  /** `null` if a pause ends and the usual dashboard cannot be shown. */
+  dashboardId: string | null;
+  cause: "rule" | "rule_ended" | "pause_ended";
+  /** Only for the start of a rule. */
+  ruleName?: string;
+}
+
+/** What is known to change until midnight, by time. Many triggers cannot be foreseen. */
+export interface ComingChanges {
+  items: ComingChange[];
+  /** There may be more than these. */
+  isCut?: true;
+}
+
 /** What to do with the pause of a display. */
 export type PauseChange =
   | {
@@ -1395,6 +1413,8 @@ export interface ScheduledDisplay {
   /** What takes the place of the usual dashboard now. */
   running: RunningRule | null;
   pause: Pause | null;
+  /** Unknown for a display with a list, and if it could not be worked out. */
+  coming?: ComingChanges;
   /** When a picture of Studio last got there. */
   lastDeliveredAt?: string;
   /** Whose picture was sent last, if it got there and that is known. */

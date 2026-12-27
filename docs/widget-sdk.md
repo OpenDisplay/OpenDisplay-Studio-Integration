@@ -238,8 +238,21 @@ displayData:
 
 `context.data["display"]` is again a list with one entry. Any value in it can be `None`, because a
 dashboard need not have a display and a display need not report everything. When a dashboard goes to
-several displays, your widget is drawn for each of them. Think twice before you show the time
-`drawn_at`: it is always new, so the display gets a new picture at every check.
+several displays, your widget is drawn for each of them. The time `drawn_at` and the
+`signal` are new nearly every time, but alone they send no picture. If your own provider returns
+such a value, say so with `settled`:
+
+```python
+def settled(self, value, shown):
+    return {**value, "drawn_at": shown["drawn_at"]}
+```
+
+`shown` is the data in the picture that the display has. Studio draws your widget with what you
+return. If the picture is the same, the display is left alone. Else it gets one with the new `value`.
+Take only what nobody would miss from `shown`: a change of it stays unseen until something else sends
+a picture. Do not use `context.now` for such a time, because `settled` cannot change that.
+`settled` must be quick and only compute. It is called in the event loop of Home Assistant, so
+reading a file or waiting there would hold everything up.
 
 ## 3. Draw inside the box
 
@@ -466,6 +479,111 @@ backslash, nothing of the package runs. The warning then says
 and items on a dashboard keep their settings and show the placeholder of a missing widget. Copy the
 file into the folder, correct the path and reload. A link in a package that you copied by hand is
 followed, also to a file elsewhere.
+
+### Ship Inklets with your integration
+
+If you write an integration for Home Assistant, it can bring its own Inklets. Whoever installs it has
+them in the Library as soon as it is set up, without a ZIP file and without a question, and gets their updates with
+the integration. The settings say "From" and the name of your integration on their cards.
+
+[`examples/custom_components/hello_inklet/`](../examples/custom_components/hello_inklet) is a complete
+integration that does this. To try it:
+
+1. Copy the folder to `/config/custom_components/` and restart Home Assistant.
+2. Add **Hello Inklet** under **Devices & services**. It has one number, **Visitors**.
+3. Open a dashboard in Studio, add **Visitors** from the Library and pick that number for it.
+4. Change the number in Home Assistant. The Inklet shows the new one, and below it the highest since the
+   integration started. The example does not store this record, so it begins again after a restart or a
+   reload of the integration.
+
+To do the same in your integration:
+
+1. **Put your packages into one folder** of your integration, with one folder for each Inklet. The
+   format is the same as for any other package:
+
+   ```text
+   custom_components/hello_inklet/
+   ├── __init__.py, manifest.json, …     # your integration as it is
+   ├── opendisplay_studio.py             # new: tells Studio where the Inklets are
+   └── inklets/
+       └── hello_inklet_visitors/        # widget.yml, renderer.py, provider.py, …
+   ```
+
+2. **Add `opendisplay_studio.py`** beside `__init__.py`, with this function:
+
+   ```python
+   from pathlib import Path
+
+
+   def async_get_widget_folder(hass):
+       """Return the folder with the packages, one folder for each Inklet."""
+       return Path(__file__).parent / "inklets"
+   ```
+
+   Only Studio reads this file. Your integration works without Studio, and `manifest.json` stays as it
+   is. The function runs in the event loop, so only return the path: do not read files or wait.
+
+3. **Begin each `id` with your domain**, such as `hello-inklet-visitors`. If two Inklets have the same
+   ID, those of Studio win, then those that the user added, then the integrations by the alphabet of
+   their domains. The other one is listed under **Packages that did not load**. So if you tried your
+   Inklet in `/config/opendisplay_studio/widgets/` before, remove that copy in the settings of Studio.
+   Otherwise the card says "Yours", and the Inklet of your integration is not used.
+
+4. **Read your data in `provider.py`.** An entity of yours needs no provider: use
+   [`entity_state`](#read-an-attribute-of-an-entity) and a selector with
+   `filter: { integration: hello_inklet }`, so that the user sees only your entities. Write a provider
+   for what only your integration knows. The picked entity leads to its entry:
+
+   ```python
+   from homeassistant.helpers import entity_registry as er
+
+   entity = er.async_get(hass).async_get(source_id)
+   loaded = hass.config_entries.async_loaded_entries("hello_inklet")
+   entry_id = entity.config_entry_id if entity else None
+   entry = next((one for one in loaded if one.entry_id == entry_id), None)
+   if entry is None:
+       return self.placeholder(source_id)
+   most = entry.runtime_data.most
+   ```
+
+   This works with several entries, and it refuses an entity of another integration, which a dashboard
+   from another home can name. Do not take `loaded[0]` instead: that is only right with
+   `single_config_entry` in `manifest.json`. With two solar plants it would show the data of the first
+   one beside an entity of the second.
+
+   Studio draws again when an entity in `entities_read` changes, which is the picked one unless you say
+   otherwise. So change your own data first and write the state of the entity after it.
+
+5. **Draw something when there is no data.** Your entry can be starting, or not reach its device. The
+   example then draws "No number yet".
+
+**Check it** as described [below](#6-test-it), with your folder as `--root`:
+
+```bash
+python -m scripts.widget_devkit check --root examples/custom_components/hello_inklet/inklets
+```
+
+Your integration is not installed there. So do not import it at the top of `provider.py`. If you need
+something from it, import it inside `async_fetch`, with the full name:
+`from custom_components.hello_inklet import …`. Relative imports do not work in a package.
+
+**What to expect:**
+
+- **After changing a file, restart Home Assistant.** **Reload widgets** loads again only packages that
+  failed. If `opendisplay_studio.py` itself cannot be imported or lacks the function, that needs a
+  restart too, and the message says so. For quick work on the picture use the [preview](#5-preview-it-with-simulated-states).
+- **At a start your Inklets come after your integration is set up.** Until then a dashboard shows a
+  placeholder. Displays that Studio keeps up to date wait two minutes, so they do not get that picture.
+- **They go when the user disables or removes your integration.** Dashboards keep the settings and
+  show a placeholder until it is back. An entry that only fails to start changes nothing.
+- **If something is wrong**, the settings show it under **Packages that did not load**, with the name of
+  your integration, and so does the log. Your other Inklets still load.
+- **To rename or remove an option**, add a migration, as for [any package](#change-an-option-later).
+  Do not remove an Inklet that dashboards may use.
+- `minStudioVersion` is only needed for what is newer than this feature. An older Studio does not look
+  for the file.
+
+The [reference](inklet-spec.md#inklets-of-other-integrations) has all rules and limits.
 
 ### Change an option later
 

@@ -1,4 +1,4 @@
-"""What the pictures of one dashboard for several displays have in common."""
+"""What is read once for all pictures of a dashboard that are drawn for one send."""
 
 from __future__ import annotations
 
@@ -16,7 +16,10 @@ if TYPE_CHECKING:
 
 class SharedReadings:
     """
-    The time and the data that all of these pictures show.
+    The time and the data that these pictures show.
+
+    There is one for each display, and a second one if the first was only compared. The
+    data about a display has its ID in the key, so another one never gets it.
 
     Data is copied on its way in and out, because an Inklet can change what it is given.
     """
@@ -37,17 +40,18 @@ class SharedReadings:
 
     def keep(self, key: RequestKey, reading: Any) -> None:
         """Remember what a source returned, unless it cannot be copied."""
-        copy = _copy_of(reading)
+        copy = copy_of(reading)
         if copy is not None:
             self._readings[key] = copy
 
     def get(self, key: RequestKey) -> Any | None:
         """Return what a source returned for an earlier picture, if that is known."""
         reading = self._readings.get(key)
-        return None if reading is None else _copy_of(reading)
+        return None if reading is None else copy_of(reading)
 
 
-def _copy_of(reading: Any) -> Any | None:
+def copy_of(reading: Any) -> Any | None:
+    """Return a copy of a reading, or None if it cannot be copied."""
     try:
         return deepcopy(reading)
     # A package can return anything, also what cannot be copied.

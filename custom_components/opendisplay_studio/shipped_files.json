@@ -12,6 +12,8 @@
   "cache.py",
   "color_mapping.py",
   "column_grid.py",
+  "coming_changes.py",
+  "coming_today.py",
   "compat.py",
   "compiler.py",
   "config_flow.py",
