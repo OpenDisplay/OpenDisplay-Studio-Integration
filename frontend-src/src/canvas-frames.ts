@@ -3,11 +3,18 @@ import type { StudioItem, ItemBounds } from "./types";
 
 type Bounds = Record<string, ItemBounds>;
 
+/** The box of an item. An id can also be called as something that every object has. */
+export const boundsFor = (
+  bounds: Bounds,
+  id: string
+): ItemBounds | undefined =>
+  Object.hasOwn(bounds, id) ? bounds[id] : undefined;
+
 const findFrames = (items: StudioItem[], pictured: Bounds): Bounds => {
   const frames = { ...pictured };
   let shift = { x: 0, y: 0 };
   for (const { item, offset, arranged } of withOffsets(items)) {
-    const frame = pictured[item.id];
+    const frame = boundsFor(pictured, item.id);
     if (arranged) {
       if (frame) {
         const { x, y } = frame;
@@ -22,16 +29,25 @@ const findFrames = (items: StudioItem[], pictured: Bounds): Bounds => {
   return frames;
 };
 
-const known = new WeakMap<Bounds, { items: StudioItem[]; frames: Bounds }>();
+/**
+ * The same calculation, done once for each picture and the elements that it was last asked
+ * for. The canvas asks again for each frame it draws.
+ */
+export const keptPerPicture = <Result>(
+  calculate: (items: StudioItem[], bounds: Bounds) => Result
+): typeof calculate => {
+  const known = new WeakMap<Bounds, { items: StudioItem[]; result: Result }>();
+  return (items, bounds) => {
+    const last = known.get(bounds);
+    if (last?.items === items) return last.result;
+    const result = calculate(items, bounds);
+    known.set(bounds, { items, result });
+    return result;
+  };
+};
 
 /**
  * Where everything is on the canvas now. `pictured` is where the last picture had it. An
  * automatic container that was moved since then has taken along what is in it.
  */
-export const canvasFrames = (items: StudioItem[], pictured: Bounds): Bounds => {
-  const last = known.get(pictured);
-  if (last?.items === items) return last.frames;
-  const frames = findFrames(items, pictured);
-  known.set(pictured, { items, frames });
-  return frames;
-};
+export const canvasFrames = keptPerPicture(findFrames);
