@@ -1246,7 +1246,7 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
       `pytest-homeassistant-custom-component` supports. What needs no plugin runs on the
       latest stable release. This also holds for L0.3 and L6.1.
     - **Also decided on 2026-12-26:** the oldest supported version is 2026.10.0, and
-      `hacs.json` names it. Code that only older versions need is still there.
+      `hacs.json` names it. Code that only older versions need is gone.
   - Require wheels for supported Home Assistant Python versions on Linux amd64 and
     aarch64, both glibc and musl. Target Windows x64 and Apple Silicon macOS for
     development. Use the stable ABI where supported.
@@ -2478,7 +2478,7 @@ the same display.
   - [x] **15.8b** The same for the turns of a list and for rules that move it.
   - [x] **15.8c** The details of a display list what comes later today, and the overview says what
     comes next.
-- [ ] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
+- [x] **15.9 Pause.** A display can be paused for a set time or until it is resumed, in Studio and
   with a switch in Home Assistant. Block automated and triggered Studio sends, including
   refreshes, list turns, automations calling Studio (even with `force`), urgent button and
   touch rules, triggered messages and automatic retries. Manual sends, including history

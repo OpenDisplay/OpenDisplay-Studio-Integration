@@ -418,8 +418,8 @@ else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
 a rule changes, a config entry is loaded, or an entity comes, goes or gets another ID. A check that
-takes longer than 30 seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing
-is noticed from Home Assistant 2026.8 on.
+takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger whose helper is missing has
+the problem `trigger_missing`.
 
 **The triggers.** `armed_rules.py` (`ArmedRules`) has the triggers of each rule that is on, with the
 helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fires calls
@@ -427,9 +427,9 @@ helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fi
 `variables` of a trigger are left out.
 
 - They begin before the event of the start of Home Assistant, so that a trigger can hear that.
-  Before 2026.8 they begin after it, as those of automations did. They end when Studio is unloaded,
-  and for one rule when it is changed, deleted or turned off, or its display is removed. A rule is
-  armed anew only if its triggers change, because a "for 5 minutes" begins again then.
+  They end when Studio is unloaded, and for one rule when it is changed, deleted or turned off, or
+  its display is removed. A rule is armed anew only if its triggers change, because a "for 5
+  minutes" begins again then.
 - Home Assistant plans a `time` and a `time_pattern` trigger ahead, and does not do so again in
   another time zone. When the zone is changed in the settings, Studio ends these at once and arms
   them like new ones, also those in a list. If one is refused then, the panel says so and it is

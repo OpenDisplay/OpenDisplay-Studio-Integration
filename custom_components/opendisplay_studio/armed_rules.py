@@ -35,9 +35,7 @@ from .rule_clock import (
     last_time,
 )
 from .rule_triggers import (
-    CAN_ARM_BEFORE_THE_START,
     Steps,
-    async_before_the_start,
     async_listen_to,
     async_validated,
     follows_the_clock,
@@ -156,12 +154,10 @@ class ArmedRules:
             self._stops.append(async_at_started(self._hass, self._plan_retry))
         if self._hass.state is not CoreState.not_running:
             self._begin()
-        elif CAN_ARM_BEFORE_THE_START:
-            # Before the event of the start, so that a trigger can hear that.
-            self._stops.append(async_before_the_start(self._hass, self._async_begin))
         else:
-            # Before 2026.8 the trigger is told of the start when it is armed.
-            self._stops.append(async_at_started(self._hass, self._begin_after_start))
+            # Before the event of the start, so that a trigger can hear that.
+            begin = HassJob(self._async_begin)
+            self._stops.append(self._hass.async_add_startup_job(begin))
 
     @callback
     def stop(self) -> None:
@@ -183,18 +179,13 @@ class ArmedRules:
             # One that takes longer goes on, but the start does not wait for it.
             await asyncio.wait(tasks, timeout=START_SECONDS)
 
-    @callback
-    def _begin_after_start(self, _hass: HomeAssistant) -> None:
-        self._begin(is_start=True)
-        self._plan_retry(self._hass)
-
-    def _begin(self, *, is_start: bool = False) -> list[asyncio.Task[None]]:
+    def _begin(self) -> list[asyncio.Task[None]]:
         """Arm all rules, and make up for the fixed times since Studio last did so."""
         self._is_begun = True
         return [
             task
             for device_id in self._studio.schedules.all()
-            for task in self._look(device_id, is_first=True, is_start=is_start)
+            for task in self._look(device_id, is_first=True)
         ]
 
     @callback
@@ -209,7 +200,7 @@ class ArmedRules:
             self._look(device_id)
 
     def _look(
-        self, device_id: str, *, is_first: bool = False, is_start: bool = False
+        self, device_id: str, *, is_first: bool = False
     ) -> list[asyncio.Task[None]]:
         """Arm the rules that are new or do not work, and disarm the others."""
         known = self._known.get(device_id, {})
@@ -230,7 +221,7 @@ class ArmedRules:
             if key not in self._armed:
                 self._armed[key] = _ArmedRule(refused=single_triggers(rule.triggers))
             if self._armed[key].refused:
-                tasks.append(self._try(key, rule.name, since, is_start=is_start))
+                tasks.append(self._try(key, rule.name, since))
             elif since is not None:
                 self._make_up(key, since)
         self._note_watched(device_id)
@@ -282,18 +273,14 @@ class ArmedRules:
         key: RuleKey,
         name: str,
         since: datetime | None = None,
-        *,
-        is_start: bool = False,
     ) -> asyncio.Task[None]:
         """Arm the triggers of a rule that do not work so far."""
         return self._hass.async_create_background_task(
-            self._async_try(key, name, since, is_start=is_start),
+            self._async_try(key, name, since),
             "Listen to the triggers of a rule",
         )
 
-    async def _async_try(
-        self, key: RuleKey, name: str, since: datetime | None, *, is_start: bool
-    ) -> None:
+    async def _async_try(self, key: RuleKey, name: str, since: datetime | None) -> None:
         armed = self._armed.get(key)
         if armed is None:
             return
@@ -303,10 +290,7 @@ class ArmedRules:
         zone_changes = self._zone_changes
         # All at once, so that one that hangs holds up no other.
         errors = await asyncio.gather(
-            *(
-                self._async_arm(key, armed, trigger, name, is_start=is_start)
-                for trigger in triggers
-            )
+            *(self._async_arm(key, armed, trigger, name) for trigger in triggers)
         )
         if self._armed.get(key) is not armed:
             # The rule was changed meanwhile, or Studio was unloaded.
@@ -336,8 +320,6 @@ class ArmedRules:
         armed: _ArmedRule,
         trigger: dict[str, Any],
         name: str,
-        *,
-        is_start: bool,
     ) -> str | None:
         """Listen to one trigger. Return why that is not possible, or None."""
         stops: list[CALLBACK_TYPE] = []
@@ -347,9 +329,7 @@ class ArmedRules:
             checked = await async_validated(self._hass, [trigger])
             action = partial(self._note_fired, key, armed)
             for one in checked:
-                stop = await async_listen_to(
-                    self._hass, one, action, name, is_start=is_start
-                )
+                stop = await async_listen_to(self._hass, one, action, name)
                 stops.append(stop)
         except RuleRefusedError as err:
             _stop_all(stops)
