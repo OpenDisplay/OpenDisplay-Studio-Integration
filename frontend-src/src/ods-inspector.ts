@@ -105,6 +105,7 @@ import {
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
+import { selectWarnedButton } from "./select-warned";
 import { warningText } from "./warning-text";
 import "./ods-entity-field";
 import "./ods-expression-field";
@@ -660,11 +661,15 @@ export class OdsInspector extends LitElement {
     return "itemId" in warning && this.selectedItemIds.includes(warning.itemId);
   }
 
+  private readonly selectWarned = (itemId: string): void =>
+    emit(this, "item-select", { itemId });
+
   private renderWarnings(warnings: RenderWarning[]): TemplateResult[] {
     return warnings.map(
       (warning) => html`
         <ha-alert class="warning" alert-type="warning">
           ${warningText(warning)}
+          ${selectWarnedButton(warning, this.selectWarned, this.selectedItemIds)}
         </ha-alert>
       `
     );

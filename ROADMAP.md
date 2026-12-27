@@ -2674,14 +2674,14 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.10e** The dialog to paste one, and the entry in the library.
 - [ ] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.
-- [ ] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
+- [x] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
   color conversion for the display being previewed, including a temporary one (16.17).
   Name the element or Inklet and explain when its colors are too close or become identical.
   Let the user select it from the warning. Keep warnings out of the picture and leave the
   colors alone. Test a pair that becomes identical on monochrome, a low-contrast pair that
   stays distinct, and clear black on white. Changing displays must refresh the warnings.
-  - [x] **17.12-1** The check in the backend, which nothing asks for yet.
-  - [ ] **17.12-2** The warnings in the editor and the trial of a display, with a button to select.
+  - [x] **17.12-1** The check in the backend.
+  - [x] **17.12-2** The warnings in the editor and the trial of a display, with a button to select.
 - [x] **17.13 Display calibration pictures.** From display settings, preview native color
   swatches, a gray ramp, solid fills, text at several sizes and an alignment grid with
   numbered edge marks. Let the user compare the grid with and without the margins (16.14)

@@ -2170,6 +2170,18 @@ export const strings = {
       height: (name: string, excess: number): string =>
         `${name}: the text needs ${excess} px more height`,
     },
+    lowContrast: (name: string): string =>
+      `${name}: hard to read on this display. Its color is too close to the one behind it.`,
+    lowContrastInside: (name: string): string =>
+      `A text or icon in ${name} is hard to read on this display. ` +
+      "Its color is too close to the one behind it.",
+    invisible: (name: string): string =>
+      `${name}: cannot be seen on this display. It has the same color as what is behind it.`,
+    invisibleInside: (name: string): string =>
+      `A text or icon in ${name} cannot be seen on this display. ` +
+      "It has the same color as what is behind it.",
+    select: "Select",
+    selectNamed: (name: string): string => `Select ${name}`,
     withDroppedParts: (text: string): string =>
       `${text}. Some parts are not drawn.`,
     elementsDropped: (name: string): string =>

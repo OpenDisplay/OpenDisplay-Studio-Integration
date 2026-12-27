@@ -236,6 +236,7 @@
     "src/dev-trigger-picker.ts",
     "src/visible-text.ts",
     "src/warning-text.ts",
+    "src/select-warned.ts",
     "src/modal-dialog.ts",
     "src/error-message.ts",
     "src/ods-series-field.ts",

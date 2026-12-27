@@ -12,9 +12,11 @@ import { messageFrom } from "./error-message";
 import { emit, type OdsEvent } from "./events";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { PREVIEW_DELAY_MS } from "./preview-refresh";
+import { selectWarnedButton } from "./select-warned";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { Dashboard, Display, DisplayDevice, HomeAssistant } from "./types";
+import { warningText } from "./warning-text";
 import "./ods-display-picker";
 import "./ods-note";
 
@@ -162,17 +164,27 @@ export class OdsDisplayTrial extends LitElement {
 
   private renderNotes(): TemplateResult | typeof nothing {
     const { tried } = this;
-    if (!tried || tried.notes.length + tried.sourcePrompts.length === 0) {
+    if (!tried) return nothing;
+    const { notes, sourcePrompts, contrastWarnings } = tried;
+    if (notes.length + sourcePrompts.length + contrastWarnings.length === 0) {
       return nothing;
     }
     return html`
       <div class="notes" aria-busy=${this.isDrawing}>
-        ${tried.notes.map(
+        ${notes.map(
           (note) => html`
             <ods-note .note=${note}></ods-note>
           `
         )}
-        ${this.renderPrompts(tried.sourcePrompts)}
+        ${contrastWarnings.map(
+          (warning) => html`
+            <ha-alert alert-type="warning">
+              ${warningText(warning)}
+              ${selectWarnedButton(warning, (itemId) => emit(this, "item-select", { itemId }))}
+            </ha-alert>
+          `
+        )}
+        ${this.renderPrompts(sourcePrompts)}
       </div>
     `;
   }

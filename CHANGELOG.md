@@ -312,6 +312,10 @@
   display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
   OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
   "Sending". Without them the defaults apply.
+- See when a text or icon is hard to read on your display. Studio says so in the editor and in "Try
+  another display" if its color is too close to what is behind it, such as yellow on white, or the
+  same, such as red on black on a black and white display. Press "Select" beside the warning to go
+  to the element or Inklet. Studio does not change your colors.
 - Give an element, a container, a rule or the background any color. Turn off "Use only native colors"
   and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
   The color stays stored if you turn the switch on again. The color picker now also shows a color

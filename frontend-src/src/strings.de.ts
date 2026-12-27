@@ -2123,6 +2123,18 @@ export const german: StringsOverride = {
       height: (name: string, excess: number): string =>
         `${name}: Der Text braucht ${excess} px mehr Höhe`,
     },
+    lowContrast: (name: string): string =>
+      `${name}: auf diesem Display schwer zu lesen. Die Farbe ist der dahinter zu ähnlich.`,
+    lowContrastInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display schwer zu lesen. ` +
+      "Die Farbe ist der dahinter zu ähnlich.",
+    invisible: (name: string): string =>
+      `${name}: auf diesem Display nicht zu sehen. Die Farbe ist dieselbe wie dahinter.`,
+    invisibleInside: (name: string): string =>
+      `Ein Text oder Symbol in ${name} ist auf diesem Display nicht zu sehen. ` +
+      "Die Farbe ist dieselbe wie dahinter.",
+    select: "Auswählen",
+    selectNamed: (name: string): string => `${name} auswählen`,
     withDroppedParts: (text: string): string =>
       `${text}. Einige Teile werden nicht gezeichnet.`,
     elementsDropped: (name: string): string =>

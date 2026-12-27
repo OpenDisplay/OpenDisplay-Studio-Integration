@@ -757,7 +757,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 |---|---|---|---|
 | Preview | — | Keep | Compare delivery pixels at all four rotations. |
 | Photos in the preview | R17.4 | Shared | Compare before and after colour handling in preview. |
-| Low contrast | R17.12 | Shared | Check final contrast and identify affected items. |
+| Low contrast | — | Shared | Check final contrast and identify affected items. |
 | Display calibration | R17.13 | Shared | Test actual edges, colours and orientation. |
 | Dithering only parts | R17.3 | Shared | Preserve coverage and paint order through clips. |
 | Native colors of the display | R17.2 | Shared | Retain original colours across palettes. |

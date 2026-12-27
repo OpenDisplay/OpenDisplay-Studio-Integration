@@ -239,6 +239,42 @@ test("says it in the code view too", async ({ page }) => {
   ).toBeVisible();
 });
 
+const contrastHint = (page: Page) =>
+  page.locator("ha-alert:visible", { hasText: "Kitchen is hard to read" });
+
+const kitchenRow = (page: Page) =>
+  page.getByRole("treeitem", { name: /Kitchen/ });
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`selects what is hard to read at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openGallery(page);
+    await page.evaluate(() =>
+      window.__ODS_E2E__.setWarnings([
+        {
+          code: "low_contrast",
+          itemId: "temperature",
+          itemName: "Kitchen",
+          isInklet: true,
+        },
+      ])
+    );
+    await openDashboard(page, "Kitchen display");
+    const select = page.getByRole("button", { name: "Select Kitchen" });
+    await expect(contrastHint(page)).toBeVisible();
+
+    await select.click();
+
+    await expect(select).toHaveCount(0);
+    await expect(contrastHint(page)).toBeVisible();
+    if (size === DESKTOP) {
+      await expect(kitchenRow(page)).toHaveAttribute("aria-selected", "true");
+    } else {
+      await expect(page.locator("ods-selection-bar")).toBeVisible();
+    }
+  });
+}
+
 test("shows nothing when everything fits", async ({ page }) => {
   await openKitchen(page);
 

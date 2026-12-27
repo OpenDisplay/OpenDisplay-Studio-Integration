@@ -295,6 +295,7 @@ import { ProposalDesk } from "./proposal-desk";
 import { TemplateLibrary, type TemplateQuestion } from "./template-library";
 import "./ods-template-dialog";
 import { strings } from "./strings";
+import { selectWarnedButton } from "./select-warned";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
 import {
@@ -2706,6 +2707,12 @@ export class OdsApp extends LitElement {
     this.triedDashboard = undefined;
   }
 
+  /** What is hard to see on the tried display is changed in the editor. */
+  private selectTried(event: OdsEvent<"item-select">): void {
+    this.closeDisplayTrial();
+    this.onItemSelect(event);
+  }
+
   /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
   private async pictureOf(
     hass: HomeAssistant,
@@ -2792,6 +2799,7 @@ export class OdsApp extends LitElement {
         .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
+        @item-select=${this.selectTried}
       ></ods-display-trial>
     `;
   }
@@ -6875,6 +6883,7 @@ export class OdsApp extends LitElement {
     if (!first || this.hintPlace?.isOverSheet) {
       return nothing;
     }
+    // The button is not the action of the alert, because it would take the place of the X.
     return html`
       <div class="hint narrow-warning">
         <ha-alert
@@ -6887,6 +6896,17 @@ export class OdsApp extends LitElement {
               warnings.length === 1
                 ? warningText(first)
                 : strings.warnings.several(warnings.length)
+            }
+          </div>
+          <div>
+            ${
+              warnings.length === 1
+                ? selectWarnedButton(
+                    first,
+                    (id) => this.selectItem(id),
+                    this.selection
+                  )
+                : nothing
             }
           </div>
         </ha-alert>

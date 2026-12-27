@@ -106,11 +106,11 @@ export const tryOn = async (
       ? await settledChange(hass, settings, { ...questions, agreed })
       : found;
   if (!change) return undefined;
-  const picture = await api.previewSending(hass, {
-    ...dashboard,
-    ...settings,
-    ...change.content,
-  });
+  const picture = await api.previewSending(
+    hass,
+    { ...dashboard, ...settings, ...change.content },
+    { checksContrast: true }
+  );
   return isWanted()
     ? { ...picture, notes: trialNotes(found?.review) }
     : undefined;

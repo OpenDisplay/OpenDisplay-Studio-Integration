@@ -1092,9 +1092,17 @@ export interface SizeWarning extends AboutItem {
   partsDropped?: boolean;
 }
 
+/** A text or icon whose color is close to what is behind it, or the same. */
+export interface ContrastWarning extends AboutItem {
+  code: "low_contrast" | "text_invisible";
+  /** Set if it is something in an Inklet, whose other parts can be clear. */
+  isInklet?: true;
+}
+
 /** What the backend tells about a render; `render_warnings.py` lists the same codes. */
 export type RenderWarning =
   | SizeWarning
+  | ContrastWarning
   | (AboutItem & { code: "elements_dropped" })
   | (AboutItem & { code: "frame_empty"; axis: LayoutAxis })
   | (AboutItem & { code: "widget_not_installed"; widget: string })
@@ -1177,6 +1185,8 @@ export interface SendingPreview {
   imageUrl: string;
   /** The names of the widgets that ask for a source in the picture. */
   sourcePrompts: string[];
+  /** What is hard to see in the picture. It is empty if nobody asked for the check. */
+  contrastWarnings: ContrastWarning[];
 }
 
 /** A dashboard that uses a font. */

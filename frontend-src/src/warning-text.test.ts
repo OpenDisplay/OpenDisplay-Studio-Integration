@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "./i18n";
-import type { LayoutAxis, RenderWarning, SizeWarning } from "./types";
+import type {
+  ContrastWarning,
+  LayoutAxis,
+  RenderWarning,
+  SizeWarning,
+} from "./types";
 import { warningKey, warningText } from "./warning-text";
 
 const shortage = (
@@ -92,6 +97,26 @@ describe("the text of a warning", () => {
     applyLanguage(language);
 
     expect(warningText(missing("sensor.attic"))).toBe(text);
+  });
+
+  it.each<[string, ContrastWarning["code"], string, string]>([
+    [
+      "en",
+      "low_contrast",
+      "Weather: hard to read on this display.",
+      "A text or icon in Weather is hard to read on this display.",
+    ],
+    [
+      "de",
+      "text_invisible",
+      "Weather: auf diesem Display nicht zu sehen.",
+      "Ein Text oder Symbol in Weather ist auf diesem Display nicht zu sehen.",
+    ],
+  ])("says in %s what is hard to see: %s", (language, code, own, inside) => {
+    applyLanguage(language);
+
+    expect(warningText({ ...item, code })).toContain(own);
+    expect(warningText({ ...item, code, isInklet: true })).toContain(inside);
   });
 
   it("names what a warning without an item is about", () => {

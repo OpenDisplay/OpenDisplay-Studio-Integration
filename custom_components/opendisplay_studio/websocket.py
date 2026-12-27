@@ -35,6 +35,7 @@ from .native_colors import color_library
 from .outside_access import Access
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
+from .render_warnings import CONTRAST_CODES
 from .rendering import OdlRenderService
 from .sdk.locale import dashboard_languages
 from .send_checks import known_name, refusal
@@ -301,6 +302,7 @@ async def _async_draw(
             with_margin=editor,
             examples=editor,
             access=Access.WITHOUT_WEB if msg.get("without_web") else Access.FULL,
+            checks_contrast=editor or msg.get("checks_contrast", False),
         )
     except Exception as err:  # noqa: BLE001
         report_failed_drawing(connection, msg, err)
@@ -499,6 +501,8 @@ async def websocket_compose_preview(
         vol.Required("dashboard"): dict,
         # For a proposal, whose web addresses the user has not allowed yet.
         vol.Optional("without_web", default=False): bool,
+        # Only when the user looks for what is hard to see, because it takes time.
+        vol.Optional("checks_contrast", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -520,6 +524,11 @@ async def websocket_preview_sending(
         {
             "imageUrl": _picture_url(hass, rendered),
             "sourcePrompts": source_prompts(rendered),
+            "contrastWarnings": [
+                warning.as_dict()
+                for warning in rendered.compiled.warnings
+                if warning.code in CONTRAST_CODES
+            ],
         },
     )
 
