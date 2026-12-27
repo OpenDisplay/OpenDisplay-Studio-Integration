@@ -897,8 +897,10 @@ For a [message](#rules) that is a `MessageRefresher`. It sends and tries again i
 draws a message instead of a dashboard. Nothing in that can change, so it is never refreshed, also
 not on a display that is kept up to date. `async_send_picture` gets the ID twice: `dashboard` is for
 the last sends, and `target_id` lets `is_overridden` stop a message that is over. A card and a
-picture that is sent again have no `target_id`. A message that lost its text in a restart has no
-refresher.
+picture that is sent again have no `target_id`. New margins or another switch of the mark do not
+send a message again. Its next attempt, if there is one, uses them. A message that lost its text in
+a restart has no refresher. One under a rule or another message has none either, so nothing keeps
+its text once it is over. It gets a new one when it comes back.
 
 `refresh_rules.py` is pure and says when a display is **due**: five seconds after the first change
 of an entity that its picture uses, at `next_change_at`, and at the longest interval after the last

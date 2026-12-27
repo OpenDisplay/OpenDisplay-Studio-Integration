@@ -654,8 +654,9 @@ async def async_send_picture(  # noqa: PLR0913
             picture.png,
             picture.digest,
             await async_only_offered(hass, picture.settings),
-            # Without the ID of the dashboard: what an automation asked for with newer
-            # data must not be dropped, and the display does not count as up to date.
+            # Only a message has an ID here. A card or an older picture has none: what
+            # an automation asked for with newer data must not be dropped, and the
+            # display does not count as up to date.
             target_id,
             dashboard_name=shown["name"],
             request=number,

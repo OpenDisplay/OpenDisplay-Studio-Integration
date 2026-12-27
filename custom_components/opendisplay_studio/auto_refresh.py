@@ -112,8 +112,10 @@ class AutoRefresh:
 
     def _is_automatic(self, device_id: str, dashboard_id: str) -> bool:
         """Return whether the content is refreshed. That of a message never changes."""
-        is_automatic = device_id in self._studio.schedules.automatic()
-        return is_automatic and not is_message_id(dashboard_id)
+        if is_message_id(dashboard_id):
+            return False
+        schedule = self._studio.schedules.get(device_id)
+        return schedule is not None and schedule.is_automatic
 
     def _is_wanted(self, device_id: str) -> bool:
         """Return whether Studio sends to a display by itself."""
@@ -290,7 +292,9 @@ class AutoRefresh:
             refresher = resting.pop(dashboard_id, None)
             if refresher is not None:
                 refresher.wake()
-        for lost_id in resting.keys() - rules.may_return(device_id):
+        # A message does not rest. It may end there unnoticed, and would keep its text.
+        kept = {one for one in rules.may_return(device_id) if not is_message_id(one)}
+        for lost_id in resting.keys() - kept:
             resting.pop(lost_id).stop()
         if refresher is None:
             refresher = self._new_refresher(device_id, target, cause)

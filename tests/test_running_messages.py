@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import gc
 import json
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 import pytest
+from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context
 from homeassistant.helpers import device_registry as dr
 from PIL import ImageChops
+from pytest_homeassistant_custom_component.common import async_capture_events
 
-from custom_components.opendisplay_studio import message_picture, sending
+from custom_components.opendisplay_studio import rendering, sending
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.message_picture import async_draw_message
+from custom_components.opendisplay_studio.message_refresher import MessageRefresher
 from custom_components.opendisplay_studio.resending import async_resend
 from custom_components.opendisplay_studio.running_rules import (
     RUNNING_KEY,
@@ -25,7 +30,7 @@ from custom_components.opendisplay_studio.schedule_copies import (
     async_copy_schedule,
     review_copy,
 )
-from custom_components.opendisplay_studio.what_runs import is_message_id
+from custom_components.opendisplay_studio.what_runs import Message, is_message_id
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 
 from . import test_coming_today as coming
@@ -436,6 +441,7 @@ class TestItsSend:
     ) -> None:
         """After one minute, then five. Never after its end, but then the return is."""
         await begin(wall)
+        calls = async_capture_events(wall.hass, EVENT_CALL_SERVICE)
         await wall.until(1)
         uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
         await messages.show(10)
@@ -449,9 +455,13 @@ class TestItsSend:
         in_time = works_at == 1.5
         during = await messages.picture() if in_time else await wall.picture("N")
         assert arrived == [during, await wall.picture("N")]
-        # Three attempts were in vain, and the return needs its second one.
         assert messages.sent == ([(11, "N")] if in_time else [(11, "N"), (12, "N")])
-        assert len(uploads.calls) == (4 if in_time else 6)
+        times = [
+            one.time_fired for one in calls if one.data["service"] == "upload_image"
+        ]
+        # The return needs a second attempt too, if the first one is in vain.
+        tried_at = (1, 2, 11) if in_time else (1, 2, 7, 11, 12)
+        assert times == [at(minute) for minute in tried_at]
 
     @pytest.mark.parametrize("wakes_at", [5, 12])
     async def test_the_display_sleeps(
@@ -514,6 +524,7 @@ class TestItsSend:
         self, wall: Wall, messages: Messages, uploads: Uploads
     ) -> None:
         kitchen = add_display(wall.hass, "Kitchen", SMALL)
+        await hide(wall.studio, kitchen, SMALL, top=60)
         await begin(wall)
         await wall.kept.show(wall.dashboards["X"], kitchen, automatic=False)
         full = await messages.picture()
@@ -529,17 +540,22 @@ class TestItsSend:
         mark = ImageChops.difference(picture(full), hall).getbbox()
         assert mark == (764, 4, 796, 20)
         assert small.size == SMALL
+        expected = await async_draw_message(wall.hass, kitchen, WORDS)
+        assert uploads.pictures[kitchen] == expected.png
+        ink = ImageChops.invert(small.convert("L")).getbbox()
+        assert ink is not None
+        assert ink[1] >= 60
         # Black on white, so without the red of the mark.
         assert len(small.getcolors() or []) == 2
 
     async def test_nothing_draws_it_anew(
-        self, wall: Wall, messages: Messages, uploads: Uploads
+        self, wall: Wall, messages: Messages, uploads: Uploads, log: Log
     ) -> None:
         """Also not on a display that is kept up to date."""
         await begin(wall, automatic=True, minimumMinutes=1, longestMinutes=5)
         await wall.until(1)
         await messages.show(20)
-        count = len(uploads.calls)
+        count, causes = len(uploads.calls), await log.causes()
         assert uploads.pictures[wall.hall] == await messages.picture()
 
         await wall.draft("X")
@@ -553,8 +569,61 @@ class TestItsSend:
         await wall.until(20)
 
         assert len(uploads.calls) == count
+        # Not even in vain.
+        assert await log.causes() == causes
         await wall.until(22)
         assert uploads.pictures[wall.hall] == await wall.picture("N")
+
+    async def test_the_margins_change_during_its_upload(
+        self, wall: Wall, messages: Messages, sleeping: SleepingDisplays
+    ) -> None:
+        await begin(wall)
+        await wall.until(1)
+        sleeping.gate = asyncio.Event()
+        messages.begin(10)
+        await wall.home.wait_for(lambda: len(sleeping.uploads) == 2)
+        await hide(wall.studio, wall.hall)
+        await wall.home.settle_beside_uploads()
+        sleeping.gate.set()
+        await wall.until(10)
+
+        assert len(sleeping.uploads) == 2
+
+    async def test_the_margins_change_while_it_waits_for_the_next_attempt(
+        self, wall: Wall, messages: Messages, uploads: Uploads
+    ) -> None:
+        await begin(wall)
+        await wall.until(1)
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await messages.show(10)
+        uploads.errors.clear()
+        before = await messages.picture()
+        await hide(wall.studio, wall.hall)
+        await wall.until(1.5)
+        assert len(uploads.calls) == 2
+        await wall.until(2.5)
+
+        # It has the margins of then.
+        after = await messages.picture()
+        assert uploads.pictures[wall.hall] == after != before
+
+    async def test_it_ends_under_another_one(
+        self, wall: Wall, messages: Messages, uploads: Uploads
+    ) -> None:
+        """Then its text is nowhere in memory any more."""
+        await begin(wall)
+        await wall.until(1)
+        await messages.show(3, "Only this test has it")
+        await messages.show(HOUR, "Another one")
+        await wall.until(5)
+
+        assert uploads.pictures[wall.hall] == await messages.picture("Another one")
+        gc.collect()
+        objects = gc.get_objects()
+        texts = {one.text for one in objects if type(one) is Message}
+        texts |= {one._text for one in objects if type(one) is MessageRefresher}
+        assert "Another one" in texts
+        assert "Only this test has it" not in texts
 
     async def test_a_picture_that_cannot_be_drawn(  # noqa: PLR0913, PLR0917 - the fixtures
         self,
@@ -570,11 +639,11 @@ class TestItsSend:
         await begin(wall)
         await wall.until(1)
 
-        def fail(message: str, _box: object) -> None:
-            raise ValueError(message)
+        def fail(*_: object, **__: object) -> None:
+            raise ValueError(WORDS)
 
         with monkeypatch.context() as patched:
-            patched.setattr(message_picture, "message_element", fail)
+            patched.setattr(rendering, "generate_image", fail)
             await messages.show(10)
         [send, *_] = await log.sends()
         assert (send["result"], send["reason"]) == ("failed", "render_failed")
@@ -655,6 +724,10 @@ class TestARestart:
             assert newest.kept is not None
             chosen = (newest.id, newest.kept.digest)
             await async_resend(wall.hass, wall.hall, *chosen, Context())
+            again = log.sends(wall.hall)[0]
+            assert again.cause.kind == "resent"
+            assert again.dashboard_id == newest.dashboard_id
+            assert is_message_id(again.dashboard_id)
         elif step == "older":
             # It had waited for the display.
             log.sends(wall.hall)[1].ended_at = at(2.5)
@@ -690,7 +763,12 @@ class TestARestart:
         await wall.until(2.9)
         before = list(messages.sent)
         uploads.errors.clear()
-        problems.set_loaded(True)
+        if "cannot go" in story.steps:
+            await wall.until(3)
+            wall.studio.auto_refresh.stop()
+            # Only N, and nobody hears any more that the display is there again.
+            assert len(uploads.calls) == 1
+            problems.set_loaded(True)
         await be_off(wall, problems, 3, story.end)
         await wall.until(story.end + 0.5)
 

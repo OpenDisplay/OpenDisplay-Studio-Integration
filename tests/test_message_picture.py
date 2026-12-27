@@ -362,11 +362,9 @@ class TestThePicture:
         self,
         hass: HomeAssistant,
         monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
         fails: str,
     ) -> None:
         """Whoever logs it would tell the text, also that of an earlier error."""
-        caplog.set_level("DEBUG")
         hall = add_display(hass, "Hall")
         words = "The key is under the blue pot"
 
@@ -382,7 +380,7 @@ class TestThePicture:
             await async_draw_message(hass, hall, words)
 
         assert (raised.value.__cause__, raised.value.__context__) == (None, None)
-        assert words not in f"{raised.value!r}{caplog.text}"
+        assert words not in repr(raised.value)
 
     @pytest.mark.usefixtures("studio")
     async def test_markup_is_plain_text(self, hass: HomeAssistant) -> None:

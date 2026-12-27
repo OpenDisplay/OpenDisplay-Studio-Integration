@@ -39,12 +39,18 @@ class MessageRefresher(DisplayRefresher):
         tell: Callable[[], None],
     ) -> None:
         """Take a message that still has its text."""
+        if message.text is None:
+            raise ValueError("a message without its text")
         super().__init__(hass, device_id, message.id, cause, tell)
-        self._text = message.text or ""
+        self._text = message.text
 
     @override
     def _current_version(self) -> tuple[object, object]:
         return (None, None)
+
+    @override
+    def draw_anew(self, cause: Cause) -> None:
+        """Leave a message as it is. The next attempt has the settings of then."""
 
     @override
     def _check(self) -> None:
