@@ -1,6 +1,7 @@
 import {
   insertionRefusal,
   moveRefusal,
+  pasteRefusal,
   type Refusal,
   type TreeMove,
 } from "./automatic-children";
@@ -127,11 +128,15 @@ const placeInLayout = (
   };
 };
 
-/** What letting go of an element at a point of the display does; a new one is in no container. */
+/**
+ * What letting go of an element at a point of the display does; a new one is in no container.
+ * `isTemplate` is for one that stands for a template.
+ */
 export const dropPlaceAt = (
   scene: CanvasScene,
   item: StudioItem,
-  point: Offset
+  point: Offset,
+  isTemplate = false
 ): DropPlace => {
   const { dashboard, definitions } = scene;
   const { items } = dashboard;
@@ -147,13 +152,14 @@ export const dropPlaceAt = (
   );
   const parent = locate(items, item.id)?.parent;
   // A new element has no place in the tree yet, so it cannot leave anything.
+  const askAboutNew = isTemplate ? pasteRefusal : insertionRefusal;
   const refusal = locate(items, item.id)
     ? moveRefusal(
         dashboard,
         { itemId: item.id, targetId: container?.id ?? "", edge: "inside" },
         definitions
       )
-    : insertionRefusal(dashboard, [item], container?.id, definitions);
+    : askAboutNew(dashboard, [item], container?.id, definitions);
   if (refusal) return { kind: "refused", refusal };
   if (container && isAutomatic(container)) {
     return placeInLayout(scene, item, container, point);

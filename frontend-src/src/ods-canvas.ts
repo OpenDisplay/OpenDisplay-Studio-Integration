@@ -1106,7 +1106,11 @@ export class OdsCanvas extends LitElement {
   }
 
   /** What letting go of an element at a point of the display would do. */
-  public dropPlaceAt(item: StudioItem, point: Offset): DropPlace {
+  public dropPlaceAt(
+    item: StudioItem,
+    point: Offset,
+    isTemplate = false
+  ): DropPlace {
     const scale = (this.canvas?.getBoundingClientRect().width ?? 0) || 1;
     return dropPlaceAt(
       {
@@ -1118,7 +1122,8 @@ export class OdsCanvas extends LitElement {
         edge: (EDGE_OF_CONTAINER * this.dashboard.display.width) / scale,
       },
       item,
-      point
+      point,
+      isTemplate
     );
   }
 
@@ -2186,8 +2191,8 @@ export class OdsCanvas extends LitElement {
   }
 
   /**
-   * Says why an item cannot be dragged or resized: something is turned, a position field is an
-   * expression, or both sides of a container follow the display.
+   * Says why an item cannot be dragged or resized: others in the selection are turned differently,
+   * a position field is an expression, or both sides of a container follow the display.
    */
   private renderReasons(item: StudioItem): (TemplateResult | typeof nothing)[] {
     const { policy, selectedItemIds } = this;
@@ -2195,7 +2200,8 @@ export class OdsCanvas extends LitElement {
     const driven = this.lockReason(position, scalingBlockedBy);
     const full = isFullSize(item) ? strings.canvas.fillsDisplay : "";
     const isHeld =
-      selectedItemIds.includes(item.id) && policy.isHeldByRotation([item.id]);
+      selectedItemIds.includes(item.id) &&
+      policy.isHeldByRotation(selectedItemIds);
     if (isHeld && !driven) {
       const turned = rotationNotice(policy, selectedItemIds);
       return [this.renderReason("turned-lock", "rotate-right", turned)];
