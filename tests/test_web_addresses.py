@@ -65,8 +65,8 @@ TEMPLATE = "https://spy.example/?{{ states('alarm_control_panel.home') }}"
 
 FRAME_MANIFEST = """\
 api: 1
-id: photo-frame
-name: Photo frame
+id: photo-panel
+name: Photo panel
 version: 1.0.0
 description: Shows a photo.
 icon: mdi:image
@@ -136,7 +136,7 @@ def png() -> bytes:
 
 @pytest.fixture
 def frame_here(tmp_path: Path) -> Installation:
-    package(tmp_path, "photo_frame", FRAME_MANIFEST, FRAME_RENDERER)
+    package(tmp_path, "photo_panel", FRAME_MANIFEST, FRAME_RENDERER)
     registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
     assert registry.errors == []
     return Installation(registry, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
@@ -168,11 +168,11 @@ class TestSharedCases:
     def test_the_limit_and_the_installed_widget_are_the_same(
         self, frame_here: Installation
     ) -> None:
-        file = advanced(widget_item("photo-frame"))
+        file = advanced(widget_item("photo-panel"))
         (item,) = new(file, installation=frame_here)["design"]["items"]
 
         assert SHARED["limit"] == MAX_WEB_ADDRESSES
-        assert SHARED["installed"] == {"photo-frame": item["widget"]["options"]}
+        assert SHARED["installed"] == {"photo-panel": item["widget"]["options"]}
 
     @pytest.mark.parametrize(
         "case", SHARED["cases"], ids=[case["name"] for case in SHARED["cases"]]
