@@ -52,12 +52,18 @@ async def async_sharp(
     return {**element, "pivot": [pivot[0] - margin, pivot[1] - margin]}
 
 
+def own_degrees(element: Element) -> float | None:
+    """Return by how much an element is turned, or None if that is no number."""
+    try:
+        return float(element.get("rotation") or 0)
+    except OverflowError, TypeError, ValueError:
+        return None  # The renderer says what is wrong with it.
+
+
 def _is_quarter_turn(element: Element) -> bool:
     """Whether an element is turned by 90 or 270 degrees, in either direction."""
-    try:
-        return float(element.get("rotation") or 0) % 180 == 90
-    except TypeError, ValueError:
-        return False  # The renderer says what is wrong with it.
+    degrees = own_degrees(element)
+    return degrees is not None and degrees % 180 == 90
 
 
 def _can_get_pivot(element: Element) -> bool:
@@ -69,6 +75,14 @@ def _can_get_pivot(element: Element) -> bool:
         and element["type"] not in UNMEASURED_TYPES
         and not PLACE_KEYS.isdisjoint(element)
     )
+
+
+def turning_point(element: Element, ink: InkBox) -> tuple[float, float]:
+    """Return what an element turns about: the middle of its ink, or a whole pixel."""
+    left, top, right, bottom = ink
+    middle = ((left + right) / 2, (top + bottom) / 2)
+    whole = whole_pivot(ink) if _is_quarter_turn(element) else None
+    return whole or middle
 
 
 async def _async_ink(
@@ -98,9 +112,6 @@ async def async_find_pivots(
         ink = await _async_ink(element, measure, margin)
         if ink is None:
             continue
-        left, top, right, bottom = ink
-        middle = ((left + right) / 2, (top + bottom) / 2)
-        whole = whole_pivot(ink) if _is_quarter_turn(element) else None
-        x, y = whole or middle
+        x, y = turning_point(element, ink)
         pivots[item_id] = {"x": x - margin, "y": y - margin}
     return pivots

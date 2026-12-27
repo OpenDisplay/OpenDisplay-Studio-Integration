@@ -33,6 +33,7 @@ from tests.test_automatic_layout import FLEX, automatic
 from tests.test_display_margins import BREAKS
 from tests.test_items import HEIGHT, WIDTH, container
 from tests.test_items import dashboard as dashboard_with
+from tests.test_measure import ink_box
 from tests.test_primitive_rotation import black_box, black_picture_url
 from tests.test_widgets import HELLO_MANIFEST, package, widget_item
 from tests.turned_dashboards import turned_by_pillow, with_turns
@@ -358,18 +359,128 @@ async def test_a_debug_grid_keeps_showing_the_places_of_the_display(
     assert same(await on_display(hass, with_turns(value, {"c": 90})), upright)
 
 
+def angled(x: int, y: int) -> list[Item]:
+    """Return elements with a quarter turn of their own, 280 x 120 from this place."""
+    text = {"value": "Hall", "y": y + 50, "rotation": 90}
+    image = {"url": black_picture_url(20, 10), "xsize": 40, "ysize": 60}
+    return [
+        # Alone the first is blurred at 90 degrees and the second is sharp.
+        primitive("blurred", "text", x=x + 10, size=20, **text),
+        primitive("sharp", "text", x=x + 60, size=26, **text),
+        primitive(
+            "icon", "icon", value="home", x=x + 120, y=y + 40, size=41, rotation=180
+        ),
+        primitive("image", "dlimg", x=x + 180, y=y + 30, rotation=90, **image),
+        primitive(
+            "back", "text", **{**text, "x": x + 230, "size": 23, "rotation": -90}
+        ),
+    ]
+
+
+@pytest.mark.parametrize("degrees", [90, 180, 270])
+async def test_elements_with_a_quarter_turn_of_their_own(
+    hass: HomeAssistant, degrees: int
+) -> None:
+    group = container("c", angled(0, 0), x=250, y=170, width=281, height=120)
+    value = checked([group])
+    margin = preview_margin(value["display"])
+    expected = turned_by_pillow(
+        await in_editor(hass, value), (390 + margin, 230 + margin), degrees
+    )
+
+    assert same(await in_editor(hass, with_turns(value, {"c": degrees})), expected)
+
+
+async def test_a_quarter_turn_beside_the_frame_of_a_display(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fit = fit_between((WIDTH, HEIGHT), Margins(30, 21, 47, 80))
+    assert fit is not None
+    monkeypatch.setattr(delivery, "fit_on", lambda *_: fit)
+    group = container("c", angled(0, 0), x=250, y=170, width=281, height=120)
+    value = checked([group])
+    point = (fit.across(390), fit.down(230))
+    expected = turned_by_pillow(await on_display(hass, value), point, 90)
+
+    assert same(await on_display(hass, with_turns(value, {"c": 90})), expected)
+
+
+async def test_a_quarter_turn_whose_upright_place_is_not_in_the_picture(
+    hass: HomeAssistant,
+) -> None:
+    frame = {"y": 210, "width": 701, "height": 120}
+    seen = checked([container("c", angled(0, 0), x=0, **frame)])
+    beside = checked([container("c", angled(0, 0), x=-330, **frame)])
+    margin = preview_margin(seen["display"])
+    point = (350 + margin, 270 + margin)
+    expected = turned_by_pillow(await in_editor(hass, seen), point, 90)
+
+    turned = await in_editor(hass, with_turns(beside, {"c": 90}))
+
+    size = (600, turned.height)
+    assert same(turned.crop((0, 0, *size)), expected.crop((330, 0, 930, size[1])))
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"rotation": 90, "pivot": [330, 200]},
+        {"rotation": 37},
+        {"rotation": 37, "pivot": [330, 200]},
+        {"mirror": "h"},
+        {"mirror": "v", "rotation": 90},
+        {"mirror": "h", "pivot": [330, 200]},
+    ],
+    ids=[
+        "a quarter turn about a point",
+        "another angle",
+        "another angle about a point",
+        "mirrored",
+        "mirrored and turned",
+        "mirrored about a point",
+    ],
+)
+async def test_everything_else_is_at_most_a_pixel_beside_its_place(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    tmp_path: Path,
+    changes: dict[str, Any],
+) -> None:
+    element = {"type": "text", "value": "Hall", "x": 330, "y": 200, "size": 40}
+    install(studio, tmp_path, f"RENDERER = lambda _: {[element | changes]!r}\n")
+    frame = {"x": 250, "y": 120, "width": 301, "height": 200}
+    value = checked([widget_item("told", frame=frame)], studio.widgets)
+    expected = turned_by_pillow(await on_display(hass, value), (400, 220), 90)
+
+    turned = await on_display(hass, with_turns(value, {"w": 90}))
+
+    # Other angles have gray edges, and so has a mirrored text.
+    found, wanted = (
+        ink_box(picture.point(lambda value: 255 if value > 127 else 0))
+        for picture in (turned, expected)
+    )
+    assert found == pytest.approx(wanted, abs=1)
+    if "mirror" not in changes and changes["rotation"] == 90:
+        assert same(turned, expected)
+
+
 async def test_an_element_without_a_plain_place_or_with_an_angle_does_not_fail(
     hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
 ) -> None:
     plain = {"type": "text", "value": "Hall", "x": 130, "y": 80, "size": 20}
     below = {key: value for key, value in plain.items() if key != "y"}
     changes: list[dict[str, Any]] = [
-        {"rotation": 90},
+        {"rotation": "90"},
+        {"rotation": 90, "x": 130.5},
         {"rotation": 37, "pivot": ["50%", "50%"]},
         {"mirror": "h", "pivot": "tl"},
         {"x": 130.5},
     ]
-    elements = [below, *({**plain, **change} for change in changes)]
+    elements = [
+        below,
+        {**below, "rotation": 90},
+        *({**plain, **change} for change in changes),
+    ]
     install(studio, tmp_path, f"RENDERER = lambda context: {elements!r}\n")
     frame = {"x": 0, "y": 0, "width": 200, "height": 100}
     value = checked(
