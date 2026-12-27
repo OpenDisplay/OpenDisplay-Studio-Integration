@@ -1220,16 +1220,37 @@ export const german: StringsOverride = {
       `Der äußere Abstand lässt auf diesem Display keinen Platz. Wähle höchstens ${largest} Pixel.`,
   },
 
+  colorSettings: {
+    title: "Farben",
+    nativeColors: "Nur Farben des Displays verwenden",
+    withNative:
+      "Text, Symbole und Linien bleiben ohne Punkte. Eine Farbe, die das Display nicht hat, wird zu einer ähnlichen, zu Grau oder zu Schwarz. Fotos und helle Flächen entstehen aus Punkten.",
+    withAny:
+      "Du kannst jede Farbe wählen. Alles, was das Display nicht hat, entsteht aus Punkten, auch Text und Linien. Das kann schlechter lesbar sein.",
+    fullColor: {
+      noLibrary:
+        "Dafür brauchst du OpenDisplay aus HACS, ab Version 4.1. Bis dahin sendet Studio alle Farben, und OpenDisplay setzt die Punkte. Wenn du es gerade aktualisiert hast, starte Home Assistant neu.",
+      otherSize:
+        "Dieses Dashboard hat eine andere Größe als sein Display. OpenDisplay ändert die Größe und setzt die Punkte. Das Display kann also anders aussehen als die Vorschau.",
+      ofDisplay: {
+        display_mode:
+          "In OpenDisplay hat dieses Display einen eigenen „Anzeigemodus“. Dort macht OpenDisplay die Farben. Das Display kann also anders aussehen als die Vorschau.",
+        unknown_colors:
+          "Studio kennt die Farben dieses Displays nicht. OpenDisplay macht sie. Das Display kann also anders aussehen als die Vorschau.",
+      },
+    },
+    ditherMode: "Wie Punkte gesetzt werden",
+    ditherModeHelp:
+      "„Keine“ setzt keine Punkte und nimmt die nächstliegende Farbe, auch in Fotos.",
+    ditherModes: { none: "Keine", ordered: "Geordnet" },
+  },
+
   sending: {
     title: "Senden",
     help: "Gilt, wenn Studio das Dashboard sendet. Eine Automation, die die Media Source hochlädt, hat eigene Einstellungen.",
     byDefault: "Standard von OpenDisplay",
     notOffered: (name: string): string =>
       `${name} (von deinem OpenDisplay nicht angeboten)`,
-    ditherMode: "Dithering",
-    ditherModeHelp:
-      "Wie Farben, die das Display nicht hat, aus Punkten entstehen. „Keine“ nimmt die nächstliegende Farbe. Die Vorschau zeigt es nicht.",
-    ditherModes: { none: "Keine", ordered: "Geordnet" },
     refreshMode: "Aktualisierungsmodus",
     refreshModeHelp:
       "„Vollständig“ entfernt alle Reste des alten Bildes. „Schnell“ und „Teilweise“ flackern weniger, können aber Reste hinterlassen, und nicht jedes Display unterstützt sie.",

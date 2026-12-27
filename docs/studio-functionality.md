@@ -63,7 +63,9 @@ A physical display is optional for design and Media Source use.
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
   [guide](#the-guide) shows these names. As `uploadSettings` it answers the values of `ditherMode` and
-  `refreshMode` that the installed OpenDisplay offers.
+  `refreshMode` that the installed OpenDisplay offers. `hasColorLibrary` says whether OpenDisplay
+  brings the library with which Studio makes [the colors](color-spec.md) itself. Each device has a
+  `fullColorReason`: `display_mode` or `unknown_colors` if Studio cannot make them for it, else null.
 - `list_devices` also answers the `margins` of each device: how many pixels its frame hides at the
   top, right, bottom and left. They belong to the display and not to a dashboard. Every dashboard
   gets smaller there, without stretching, so that all of it can be seen. The previews, the pictures
@@ -79,10 +81,13 @@ A physical display is optional for design and Media Source use.
 - The button in the header shows the size and the device of the open dashboard and opens
   Dashboard settings, from every tab. Dashboard settings in the menu of a card opens the
   dashboard first. The dialog has the name, language, time format, the choice of a display and
-  the other display settings. The collapsed section **Sending** has dithering and the refresh mode,
+  the other display settings. The collapsed section **Colors** has the switch **Use only native
+  colors** and **How dots are placed**, which is the dithering method. Turning the switch on removes
+  `nativeColors`. If OpenDisplay makes the colors, the help of the switch says why instead. The
+  collapsed section **Sending** has the refresh mode. The method and the refresh mode are lists,
   each with **Default of OpenDisplay** first and then what `uploadSettings` has, or every value if
   the panel could not ask. A value that is set but not offered stays, marked as not offered; a
-  send uses the default instead. The New dashboard dialog does not have this section. Apply makes
+  send uses the default instead. The New dashboard dialog does not have these sections. Apply makes
   one undo step of all of it, and Save stores it. An edited YAML has to be applied or discarded
   first.
 - Another size, palette or padding goes through `change_display`. The backend fits the elements

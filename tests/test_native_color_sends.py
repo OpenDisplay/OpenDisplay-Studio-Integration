@@ -254,6 +254,28 @@ async def test_opendisplay_makes_the_colors_of_a_drive_mode(
     assert modes(uploads) == {hall: "atkinson", door: "none"}
 
 
+async def test_the_panel_learns_why_a_display_gets_full_color(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call
+) -> None:
+    for name in ("Hall", "Door", "Attic"):
+        add_display(hass, name)
+    runtime_of(hass, "Hall").drive_mode = "colour16"
+    set_scheme(hass, "Door", 250)
+
+    listed = (await call("list_devices"))["result"]
+    sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
+    without = (await call("list_devices"))["result"]
+
+    assert {one["name"]: one["fullColorReason"] for one in listed["devices"]} == {
+        "Attic": None,
+        "Door": "unknown_colors",
+        "Hall": "display_mode",
+    }
+    assert listed["hasColorLibrary"] is True
+    assert without["hasColorLibrary"] is False
+    assert without["devices"] == listed["devices"]
+
+
 @pytest.mark.usefixtures("action", "unpaced")
 async def test_another_drive_mode_needs_the_picture_again(
     hass: HomeAssistant, studio: OpenDisplayStudioData, monkeypatch: pytest.MonkeyPatch

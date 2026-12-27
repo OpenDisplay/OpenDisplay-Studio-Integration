@@ -1189,17 +1189,25 @@ test.describe("what the new display lacks", () => {
 });
 
 test.describe("how the dashboard is sent", () => {
-  /** The section is collapsed until it is opened. */
+  /** The sections are collapsed until they are opened. */
   const openSending = async (page: Page): Promise<Locator> => {
     const dialog = await openSettings(page);
     await expect(dithering(dialog)).toBeHidden();
-    await dialog.getByText("Sending", { exact: true }).click();
+    await openSections(dialog);
     await expect(dithering(dialog)).toBeVisible();
     return dialog;
   };
 
+  const openSections = async (dialog: Locator) => {
+    await dialog.getByText("Colors", { exact: true }).click();
+    await dialog.getByText("Sending", { exact: true }).click();
+  };
+
+  const nativeColors = (dialog: Locator) =>
+    dialog.getByRole("checkbox", { name: "Use only native colors" });
+
   const dithering = (dialog: Locator) =>
-    dialog.getByRole("combobox", { name: "Dithering" });
+    dialog.getByRole("combobox", { name: "How dots are placed" });
 
   const refresh = (dialog: Locator) =>
     dialog.getByRole("combobox", { name: "Refresh mode" });
@@ -1229,7 +1237,6 @@ test.describe("how the dashboard is sent", () => {
     const dialog = await openSending(page);
     await expect(dithering(dialog)).toHaveValue("default");
     await expect(refresh(dialog)).toHaveValue("default");
-    await expect(dialog).toContainText("The preview does not show it.");
     await expect(dialog).toContainText("has its own settings");
     await chooseBoth(dialog);
     await apply(page);
@@ -1263,6 +1270,48 @@ test.describe("how the dashboard is sent", () => {
     await expect(
       page.getByRole("textbox", { name: "Dashboard YAML" })
     ).toHaveValue(/ditherMode: atkinson\n +refreshMode: fast/);
+  });
+
+  test("uses any color after the switch is turned off", async ({ page }) => {
+    await openKitchen(page);
+    const before = await previewed(page);
+    const dialog = await openSending(page);
+    await expect(nativeColors(dialog)).toBeChecked();
+    await expect(dialog).toContainText("Text, icons and lines stay solid.");
+    await nativeColors(dialog).click();
+    await expect(dialog).toContainText("You can pick any color.");
+    await apply(page);
+
+    await expect
+      .poll(async () => (await previewed(page)).display.nativeColors)
+      .toBe(false);
+    await button(page, "Undo").click();
+    await expect.poll(() => previewed(page)).toEqual(before);
+  });
+
+  test("cannot be switched without OpenDisplay from HACS", async ({ page }) => {
+    await page.goto("/?no-color-library");
+    await openDashboard(page, "Kitchen display");
+    await tab(page, "YAML").click();
+    const text = page.getByRole("textbox", { name: "Dashboard YAML" });
+    const yaml = await text.inputValue();
+    await text.fill(
+      yaml.replace(/^( +)mediaAsDesigned: false$/m, "$&\n$1nativeColors: false")
+    );
+    await button(page, "Apply").click();
+    const dialog = await openSending(page);
+    await expect(nativeColors(dialog)).toBeDisabled();
+    await expect(nativeColors(dialog)).toBeChecked();
+    await expect(dialog).toContainText("This needs OpenDisplay from HACS");
+    await dithering(dialog).selectOption("atkinson");
+    await apply(page);
+
+    // What is stored stays, although the switch shows on.
+    await expect
+      .poll(async () => previewed(page))
+      .toMatchObject({
+        display: { nativeColors: false, ditherMode: "atkinson" },
+      });
   });
 
   test("goes back to the default of OpenDisplay", async ({ page }) => {
@@ -1320,7 +1369,7 @@ test.describe("how the dashboard is sent", () => {
     await review(page)
       .getByRole("button", { name: "Back", exact: true })
       .click();
-    await settings(page).getByText("Sending", { exact: true }).click();
+    await openSections(settings(page));
     await expect(dithering(settings(page))).toHaveValue("atkinson");
     await applyReviewed(page);
 
@@ -1407,6 +1456,7 @@ test.describe("how the dashboard is sent", () => {
       .getByRole("button", { name: title })
       .click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByText("Farben", { exact: true }).click();
     await dialog.getByText(sending, { exact: true }).click();
 
     const lists = dialog.locator("details[open]").getByRole("combobox");

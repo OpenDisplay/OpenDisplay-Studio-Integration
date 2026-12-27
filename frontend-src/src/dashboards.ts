@@ -7,6 +7,11 @@ import {
 } from "./display-profiles";
 import { ACCENT, colorLabel } from "./palettes";
 import {
+  colorFormData,
+  withColorSettings,
+  type ColorFormData,
+} from "./color-settings";
+import {
   sendingFormData,
   sendingHelp,
   withSendingSettings,
@@ -110,7 +115,7 @@ const rotationFrom = (value: string, current: Rotation): Rotation => {
 export type DashboardSort = "updated" | "name";
 
 /** The fields of the forms about the display of a dashboard. */
-export interface DisplayFormData extends SendingFormData {
+export interface DisplayFormData extends ColorFormData, SendingFormData {
   width: number;
   height: number;
   palette: PaletteId;
@@ -196,6 +201,7 @@ export const displayFormData = (display: Display): DisplayFormData => ({
   padding: display.padding,
   snapSize: display.snapSize,
   mediaAsDesigned: display.mediaAsDesigned,
+  ...colorFormData(display),
   ...sendingFormData(display),
 });
 
@@ -234,7 +240,8 @@ export const displayFromForm = (
   const areColorsKept =
     palette === display.palette && value.background === display.background;
   return withTurnedColumns(display, {
-    ...withSendingSettings(display, value),
+    // Always in this order, as the backend has them: put back, they are no change.
+    ...withSendingSettings(withColorSettings(display, value), value),
     ...(isResized ? { profileId: "custom", deviceId: null } : {}),
     ...canvas,
     rotation,

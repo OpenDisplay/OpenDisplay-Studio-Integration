@@ -1541,3 +1541,11 @@ edges.
 
 Accepted: that is what the option does, and it is on unless the user turns it off.
 Since: 17.2b-1
+
+## Dashboard settings do not always say that OpenDisplay makes the colors
+
+The section "Colors" gives no reason if the color library fails while a picture is drawn, or while
+the display is not loaded.
+
+Accepted: a failure is in the log, and the reason is there again once the display is loaded.
+Since: 17.2b-2

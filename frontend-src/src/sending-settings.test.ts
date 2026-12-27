@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { colorFields, colorHelp } from "./color-settings";
 import {
   dashboardFormData,
   dashboardFormHelper,
@@ -49,9 +50,11 @@ const choicesOf = (
   display = displayWith(),
   offered?: OfferedSettings
 ): Choice[] => {
-  const field = sendingFields(display, offered)
-    .flatMap(fieldsIn)
-    .find((entry) => entry.name === name);
+  const sections = [
+    ...colorFields(display, offered),
+    ...sendingFields(display, offered),
+  ];
+  const field = sections.flatMap(fieldsIn).find((entry) => entry.name === name);
   const { select } = field?.selector as { select: { options: Choice[] } };
   return select.options;
 };
@@ -133,11 +136,12 @@ describe("the choices of how a dashboard is sent", () => {
   it("are explained, also what does not follow them", () => {
     const help = dashboardFormHelper(0);
     const [section] = sendingFields(displayWith());
-    const [dithering, refresh] = fieldsIn(section);
+    const [refresh] = fieldsIn(section);
+    const [, dithering] = fieldsIn(colorFields(displayWith())[0]);
+    const aboutColors = colorHelp(displayWith(), { isResized: false });
 
     expect(help(section)).toContain("automation");
-    expect(help(dithering)).toContain("nearest color");
-    expect(help(dithering)).toContain("preview");
+    expect(aboutColors(dithering)).toContain("nearest color");
     expect(help(refresh)).toContain("traces");
   });
 });

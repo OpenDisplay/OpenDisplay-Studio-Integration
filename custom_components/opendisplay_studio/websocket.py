@@ -31,6 +31,7 @@ from .devices import (
 )
 from .display_change import change_display
 from .icons import ICON_CODEPOINTS, SORTED_ICON_NAMES
+from .native_colors import color_library
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
 from .rendering import OdlRenderService
@@ -586,6 +587,7 @@ async def websocket_list_devices(
             "devices": _devices_with_margins(hass),
             "unavailable": list_unavailable_displays(hass),
             "uploadSettings": await async_offered_choices(hass),
+            "hasColorLibrary": color_library() is not None,
         },
     )
 

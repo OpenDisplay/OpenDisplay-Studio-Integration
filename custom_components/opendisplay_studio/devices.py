@@ -6,7 +6,7 @@ import asyncio
 import json
 from hashlib import sha256
 from math import hypot
-from typing import TYPE_CHECKING, Any, Final, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -77,6 +77,9 @@ def known_palette(color_scheme: Any) -> str | None:
     return PALETTE_BY_COLOR_SCHEME.get(str(getattr(color_scheme, "name", None)))
 
 
+# `FullColorReason` of the panel has the same values.
+type FullColorReason = Literal["display_mode", "unknown_colors"]
+
 # The configuration has 16 bits for the size of a panel.
 MOST_IN_CONFIGURATION: Final = 0xFFFF
 
@@ -92,6 +95,13 @@ class _Panel(NamedTuple):
     # What OpenDisplay from HACS draws in for each upload, None for the ordinary way. A
     # drive mode can have other colors than the panel.
     drive_mode: Any
+
+    @property
+    def full_color_reason(self) -> FullColorReason | None:
+        """Return why Studio cannot make the colors, None if it knows them."""
+        if self.drive_mode is not None:
+            return "display_mode"
+        return None if known_palette(self.color_scheme) else "unknown_colors"
 
     @property
     def size(self) -> tuple[int, int]:
@@ -236,6 +246,7 @@ def _describe_display(
         "height": height,
         "palette": palette,
         "colors": list(PALETTE_COLORS[palette]),
+        "fullColorReason": panel.full_color_reason,
     }
 
 
@@ -414,8 +425,8 @@ def native_palette(
     palettes: dict[str, str | None] = hass.data[DOMAIN].display_palettes
     panel = _own_panel(hass, device_id)
     if panel is not None:
-        has_mode = panel.drive_mode is not None
-        palettes[device_id] = None if has_mode else known_palette(panel.color_scheme)
+        is_known = panel.full_color_reason is None
+        palettes[device_id] = known_palette(panel.color_scheme) if is_known else None
     return palettes.get(device_id, designed_for)
 
 

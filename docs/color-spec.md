@@ -1,14 +1,14 @@
 # Color and dithering
 
-Written 23 December 2026. Every picture that Studio makes for a display has native colors, by default
-with dots only in its photos and in fills of colors that the display lacks: the preview, the Media
-Source, a send, a short message and the card for hanging a display. The option **Use only native
-colors** is in the YAML tab only, as `display.nativeColors`. Not built yet: its switch, colors that
-the user mixes, the other options below, the measured colors and shades made of dots. This spec
-belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
-dithering only parts, native colors, and shades made of dots. It ranks below the
-[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
-[roadmap](../ROADMAP.md).
+Written 23 December 2026. Every picture that Studio makes for a display has native colors, by
+default with dots only in its photos and in fills of colors that the display lacks: the preview, the
+Media Source, a send, a short message and the card for hanging a display. The option **Use only
+native colors** is in the section **Colors** of Dashboard settings, and `display.nativeColors` in
+the YAML tab. Not built yet: colors that the user mixes, the other options below, the measured
+colors and shades made of dots. This spec belongs to the color targets in the [feature
+targets](../FEATURES.md): photos in the preview, dithering only parts, native colors, and shades
+made of dots. It ranks below the [vision](../VISION.md) and the feature targets. The steps are in
+phase 17 of the [roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -129,6 +129,10 @@ settings of the dashboard. That is so:
   its own colors,
 - if Studio does not know the color scheme of the display,
 - without a fitting library, or if it fails.
+
+Dashboard settings say why, one reason at a time: the library, the "Display mode", the unknown
+colors, then the size. Only the log tells that the library failed. Without a fitting library the
+switch for the option shows on and cannot be changed, and the stored value stays.
 
 If a display is set up anew after a picture was drawn for it, the picture is drawn again before it
 is sent.

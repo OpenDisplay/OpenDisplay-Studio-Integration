@@ -3,6 +3,7 @@ import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
+  FullColorReason,
   Move,
   RefreshMode,
   RuleErrorCode,
@@ -1248,16 +1249,29 @@ export const strings = {
       `The outer padding leaves no room on this display. Choose ${largest} pixels or less.`,
   },
 
-  /** How OpenDisplay takes the picture. The names of the methods are those it uses. */
-  sending: {
-    title: "Sending",
-    help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
-    byDefault: "Default of OpenDisplay",
-    notOffered: (name: string): string =>
-      `${name} (not offered by your OpenDisplay)`,
-    ditherMode: "Dithering",
+  /** Who makes the colors, and how. The names of the methods are those of OpenDisplay. */
+  colorSettings: {
+    title: "Colors",
+    nativeColors: "Use only native colors",
+    withNative:
+      "Text, icons and lines stay solid. A color that the display lacks becomes a similar one, a gray, or black. Photos and light areas are made of dots.",
+    withAny:
+      "You can pick any color. Everything the display lacks is made of dots, also text and lines, which can be harder to read.",
+    fullColor: {
+      noLibrary:
+        "This needs OpenDisplay from HACS, version 4.1 or newer. Until then Studio sends full color, and OpenDisplay makes the dots. If you have just updated it, restart Home Assistant.",
+      otherSize:
+        "This dashboard has another size than its display. OpenDisplay resizes the picture and makes the dots, so the display can look different from the preview.",
+      ofDisplay: {
+        display_mode:
+          'In OpenDisplay this display has a "Display mode" of its own. OpenDisplay makes the colors there, so the display can look different from the preview.',
+        unknown_colors:
+          "Studio does not know the colors of this display. OpenDisplay makes them, so the display can look different from the preview.",
+      } satisfies Record<FullColorReason, string>,
+    },
+    ditherMode: "How dots are placed",
     ditherModeHelp:
-      "How colors the display lacks are made of dots. None uses the nearest color. The preview does not show it.",
+      '"None" makes no dots and takes the nearest color, also in photos.',
     ditherModes: {
       none: "None",
       burkes: "Burkes",
@@ -1270,6 +1284,15 @@ export const strings = {
       jarvis_judice_ninke: "Jarvis, Judice & Ninke",
       dizzy: "Dizzy",
     } satisfies Record<DitherMode, string>,
+  },
+
+  /** How OpenDisplay takes the picture. */
+  sending: {
+    title: "Sending",
+    help: "Used when Studio sends the dashboard. An automation that uploads the Media Source has its own settings.",
+    byDefault: "Default of OpenDisplay",
+    notOffered: (name: string): string =>
+      `${name} (not offered by your OpenDisplay)`,
     refreshMode: "Refresh mode",
     refreshModeHelp:
       "Full removes all traces of the old picture. Fast and partial flash less but can leave traces, and not every display supports them.",

@@ -30,6 +30,7 @@ import {
   turnedRotation,
 } from "./dashboards";
 import { applyLanguage } from "./i18n";
+import { colorFields } from "./color-settings";
 import { sendingFields } from "./sending-settings";
 import { dashboardWith, textItem } from "./test-support";
 import type { Dashboard, StudioFormSchema } from "./types";
@@ -352,6 +353,7 @@ describe("the forms of the settings", () => {
     collect(sizeFields());
     collect(paletteFields(["bw"]));
     collect(drawingFields(dashboardWith().display));
+    collect(colorFields(dashboardWith().display));
     collect(sendingFields(dashboardWith().display));
     names.push("rotation");
     expect(names.sort()).toEqual(
