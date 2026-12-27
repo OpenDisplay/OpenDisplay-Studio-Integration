@@ -1852,7 +1852,7 @@ const hass: HomeAssistant = {
     }
     if (message.type === "opendisplay_studio/calibration_picture") {
       if (!message.send) {
-        const picture = drawnPicture(0);
+        const picture = drawnPicture(0, String(message.picture));
         return { picture, rotation: 0, fullColor: null } as T;
       }
       if (refusesSend(message.device_id)) return refuse("send_failed", REFUSED);

@@ -68,11 +68,11 @@ A physical display is optional for design and Media Source use.
     asked for. A gray has its number instead. `shades` goes from black to white, once smoothly and
     once in steps of ten percent, made of dots like a photo. `text` has several sizes in two fonts, on white and on black.
     `edges` has a grid and numbered marks at each edge. Mark 8 is 8 pixels from its edge, so the
-    smallest number whose line can be seen tells how much the frame hides. It fills the whole panel,
+    smallest number whose line can be seen tells about how much the frame hides. It fills the whole panel,
     or with `beside_frame: true` exactly what the stored margins leave free. A tiny display
     gets no marks.
-  - With `send: true` it is drawn again and sent, and the answer is empty. A pause and the
-    shortest interval do not hold it back. It stays until the next update, which always goes out.
+  - With `send: true` it is drawn again and sent. The answer is empty, or `isReplaced: true` if a
+    newer picture took its place. A pause and the shortest interval do not hold it back. It stays until the next update, which always goes out.
   - It answers `no_device`, `render_failed` or `send_failed` as the card above. No dashboard,
     schedule or setting changes. The picture stays only in memory, and the send is in the last sends
     like any other.

@@ -101,6 +101,13 @@ it("says why a picture is not shown", () => {
   expect(loadProblem({ code: "picture_gone", message: "no_room" }).next).toBe(
     "none"
   );
+  const unreachable = { code: "no_device", message: "In English" };
+  for (const problem of [
+    loadProblem(unreachable),
+    resendProblem(unreachable),
+  ]) {
+    expect(problem.text).toContain("has to reach the display");
+  }
   expect(loadProblem({ code: 3 })).toEqual({
     text: "The picture could not be loaded.",
     next: "again",

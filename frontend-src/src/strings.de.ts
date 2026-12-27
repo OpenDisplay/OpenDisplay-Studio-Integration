@@ -493,6 +493,7 @@ export const german: StringsOverride = {
     },
     testPictures: {
       title: "Testbilder",
+      name: "Testbild",
       intro:
         "Sieh dir an, was dieses Display zeigen kann. Gesendet wird erst, wenn du auf den Knopf drückst.",
       kinds: {

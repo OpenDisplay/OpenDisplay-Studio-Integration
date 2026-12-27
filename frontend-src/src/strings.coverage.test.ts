@@ -35,7 +35,6 @@ const SAME_IN_EVERY_LANGUAGE = new Set<string>([
   "expression.placeholder",
   "zoom.preset",
   "code.status.idle",
-  "displays.testPictures.kinds.text",
   "fields.x",
   "fields.y",
   "settings.overview.times",

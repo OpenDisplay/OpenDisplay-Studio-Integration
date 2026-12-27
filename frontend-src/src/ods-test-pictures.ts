@@ -27,6 +27,8 @@ import type {
 import { renderUpright, withSize } from "./upright-picture";
 import "./ods-value-field";
 
+type ShownPicture = TestPicture & Size & { kind: TestPictureKind };
+
 const NO_MARGINS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const kindField = (): PrimitiveField => ({
@@ -38,6 +40,12 @@ const kindField = (): PrimitiveField => ({
   options: Object.keys(strings.displays.testPictures.kinds),
   optionLabels: strings.displays.testPictures.kinds,
 });
+
+/** What of a display changes its picture, to compare. */
+const drawnFor = (display: ScheduledDisplay): string => {
+  const { isLoaded, width, height, margins, marginsError } = display;
+  return JSON.stringify([isLoaded, width, height, margins, marginsError]);
+};
 
 const besideFrameField = (): PrimitiveField => ({
   key: "besideFrame",
@@ -93,19 +101,18 @@ export class OdsTestPictures extends LitElement {
   @state() private isOpen = false;
   @state() private kind: TestPictureKind = "colors";
   @state() private wantsBesideFrame = false;
-  @state() private shown?: TestPicture & Size;
-  @state() private step: "drawing" | "shown" | "sending" | "sent" = "drawing";
+  @state() private shown?: ShownPicture;
+  @state() private isDrawing = false;
+  @state() private isSending = false;
+  @state() private hasSent = false;
   @state() private problem = "";
-  /** An answer counts only as long as nothing else was chosen. */
+  /** A drawn picture counts only as long as nothing else was chosen. */
   private round = 0;
 
   protected willUpdate(changed: PropertyValues<this>): void {
     const before = changed.get("display");
     if (!before) return;
-    const { isLoaded, margins } = this.display;
-    const isSame =
-      before.isLoaded === isLoaded && hasSameMargins(before.margins, margins);
-    if (!isSame) void this.draw();
+    if (drawnFor(before) !== drawnFor(this.display)) void this.draw();
   }
 
   /** Without usable margins the frame hides nothing that Studio knows of. */
@@ -125,40 +132,41 @@ export class OdsTestPictures extends LitElement {
 
   private async draw(): Promise<void> {
     this.round += 1;
-    const { round } = this;
+    const { round, kind } = this;
     if (!this.isOpen || !this.display.isLoaded) return;
-    this.step = "drawing";
+    this.isDrawing = true;
+    this.hasSent = false;
     this.problem = "";
     try {
       const answer = await api.testPicture(this.hass, this.wanted);
       const shown = await withSize(answer);
       if (round !== this.round) return;
-      this.shown = shown;
-      this.step = "shown";
+      this.shown = { ...shown, kind };
     } catch (error) {
       if (round !== this.round) return;
       this.shown = undefined;
       this.problem = loadProblem(error).text;
     }
+    this.isDrawing = false;
   }
 
   private onSend(event: MouseEvent): void {
     // The second press of a double click must not send it again.
-    if (this.step !== "sending" && event.detail <= 1) void this.send();
+    if (!this.isSending && event.detail <= 1) void this.send();
   }
 
   private async send(): Promise<void> {
-    const { round } = this;
-    this.step = "sending";
+    this.isSending = true;
+    this.hasSent = false;
     this.problem = "";
     try {
-      await api.sendTestPicture(this.hass, this.wanted);
-      if (round === this.round) this.step = "sent";
+      const answer = await api.sendTestPicture(this.hass, this.wanted);
+      this.hasSent = !answer?.isReplaced;
+      if (answer?.isReplaced) this.problem = strings.delivery.card.replaced;
     } catch (error) {
-      if (round !== this.round) return;
-      this.step = "shown";
       this.problem = resendProblem(error).text;
     }
+    this.isSending = false;
   }
 
   private onToggle(event: Event): void {
@@ -180,18 +188,17 @@ export class OdsTestPictures extends LitElement {
 
   private renderBesideFrame(): TemplateResult | typeof nothing {
     if (!this.canBeBesideFrame) return nothing;
-    const { besideFrameHelp } = strings.displays.testPictures;
     return html`
       <ods-value-field
         .field=${besideFrameField()}
         .value=${this.wantsBesideFrame}
+        .disabled=${this.isSending}
         @primitive-field-change=${this.onBesideFrame}
       ></ods-value-field>
-      ${renderHelp(this.wantsBesideFrame ? besideFrameHelp : "")}
     `;
   }
 
-  private renderPicture(shown: TestPicture & Size): TemplateResult {
+  private renderPicture(shown: ShownPicture): TemplateResult {
     const { kinds, picture } = strings.displays.testPictures;
     const { name, width, height } = this.display;
     const size = strings.common.sizeInPixels(width ?? 0, height ?? 0);
@@ -202,20 +209,20 @@ export class OdsTestPictures extends LitElement {
       isResized: false,
     });
     return html`
-      ${renderUpright(shown, picture(kinds[this.kind]))}
+      ${renderUpright(shown, picture(kinds[shown.kind]))}
       ${renderHelp(`${name} · ${size}`)} ${renderHelp(colors ?? "")}
     `;
   }
 
   private renderSend(): TemplateResult {
     const { replaces, send } = strings.displays.testPictures;
-    const isSending = this.step === "sending";
+    const { isSending } = this;
     return html`
       ${renderHelp(replaces)}
       <ha-button
         appearance="filled"
         aria-busy=${isSending ? "true" : "false"}
-        .disabled=${this.step === "drawing"}
+        .disabled=${this.isDrawing}
         @click=${this.onSend}
       >
         ${isSending ? strings.header.sendingToDevice : send(this.display.name)}
@@ -230,33 +237,35 @@ export class OdsTestPictures extends LitElement {
         ${renderHelp(sentPicture.unreachable)}
       `;
     }
-    const { shown, step, problem } = this;
-    const isDrawing = step === "drawing" && !problem;
+    const { shown, isDrawing, wanted } = this;
+    const help = wanted.beside_frame
+      ? testPictures.besideFrameHelp
+      : testPictures.help[this.kind];
     return html`
       ${renderHelp(testPictures.intro)}
       <ods-value-field
         compact
         .field=${kindField()}
         .value=${this.kind}
+        .disabled=${this.isSending}
         @primitive-field-change=${this.onKind}
       ></ods-value-field>
-      ${renderHelp(testPictures.help[this.kind])} ${this.renderBesideFrame()}
+      ${renderHelp(help)} ${this.renderBesideFrame()}
       ${isDrawing && !shown ? renderHelp(sentPicture.loading) : nothing}
       ${shown ? this.renderPicture(shown) : nothing}
       ${shown ? this.renderSend() : nothing}
       <div role="status">
-        ${renderAlert("warning", problem)}
-        ${renderHelp(step === "sent" ? testPictures.sent : "")}
+        ${renderAlert("warning", this.problem)}
+        ${renderHelp(this.hasSent ? testPictures.sent : "")}
       </div>
     `;
   }
 
   protected render(): TemplateResult {
-    const isDrawing = this.step === "drawing" && !this.problem;
     return html`
       <details class="disclosure" @toggle=${this.onToggle}>
         <summary>${strings.displays.testPictures.title}</summary>
-        <div class="content" aria-busy=${isDrawing ? "true" : "false"}>
+        <div class="content" aria-busy=${this.isDrawing ? "true" : "false"}>
           ${this.isOpen ? this.renderContent() : nothing}
         </div>
       </details>

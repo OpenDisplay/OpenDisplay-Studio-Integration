@@ -8,10 +8,13 @@ from itertools import combinations, cycle
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
+from homeassistant.core import Context
 from PIL import Image, ImageFont
 
+from custom_components.opendisplay_studio import websocket_calibration
 from custom_components.opendisplay_studio.calibration_pictures import (
     KINDS,
+    async_draw_calibration_picture,
     colors_picture,
     edges_picture,
     shades_picture,
@@ -24,6 +27,10 @@ from custom_components.opendisplay_studio.fonts import (
 )
 from custom_components.opendisplay_studio.margins import NO_MARGINS
 from custom_components.opendisplay_studio.odl import Box
+from custom_components.opendisplay_studio.sending import (
+    SendRequest,
+    async_send_dashboard,
+)
 
 from .test_display_margins import MARGINS, hide, turned_display
 from .test_orientation_card import ink_box
@@ -37,6 +44,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
+    from custom_components.opendisplay_studio.kept_pictures import KeptPicture
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
@@ -184,10 +192,35 @@ async def test_it_is_only_sent_when_asked_and_changes_nothing_of_studio(
     assert uploads.displays == [hall] * 2
     assert kept() == before
     latest = studio.send_log.sends(hall)[0]
-    assert (latest.cause.kind, latest.is_of_studio) == ("calibration_picture", False)
+    assert (latest.cause.kind, latest.is_of_studio) == (SHOW, False)
+    # So that it is not taken for the card with the numbers.
+    assert (latest.dashboard_id, latest.dashboard_name) == ("", SHOW)
     # The display shows something else now, so the unchanged dashboard goes out again.
     await send(hass, dashboard["id"])
     assert uploads.displays == [hall] * 3
+
+
+async def test_it_is_told_that_a_newer_picture_took_its_place(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    uploads: Uploads,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hall = add_display(hass, "Hall")
+    dashboard = await save(studio, deviceId=hall)
+
+    async def draw_slowly(*args: Any, **options: Any) -> KeptPicture:
+        other = SendRequest("person", force=True, context=Context())
+        await async_send_dashboard(hass, dashboard, [hall], other)
+        return await async_draw_calibration_picture(*args, **options)
+
+    name = "async_draw_calibration_picture"
+    monkeypatch.setattr(websocket_calibration, name, draw_slowly)
+    answer = await call(SHOW, device_id=hall, picture="colors", send=True)
+
+    assert answer["result"] == {"isReplaced": True}
+    assert uploads.displays == [hall]
 
 
 async def test_only_an_administrator_gets_it_and_only_for_a_loaded_display(

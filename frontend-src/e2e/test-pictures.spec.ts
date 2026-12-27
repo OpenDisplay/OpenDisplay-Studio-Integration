@@ -21,6 +21,16 @@ const choice = (page: Page, name: string) =>
   panel(page).getByRole("button", { name, exact: true });
 const picture = (page: Page) => panel(page).getByRole("img");
 
+const drawing = (page: Page) => picture(page).locator("image");
+const sentPictures = (page: Page) =>
+  page.evaluate(
+    (type) =>
+      window.__ODS_E2E__
+        .calls()
+        .filter((call) => call.type === type && call.send !== false).length,
+    PICTURE
+  );
+
 const open = async (page: Page, more = "More", title = "Test pictures") => {
   await details(page).getByText(more, { exact: true }).click();
   await panel(page).getByText(title, { exact: true }).click();
@@ -42,7 +52,8 @@ test.describe("test pictures", () => {
     await finishCommands(page);
     await expect(button(page, "Send to Hallway display")).toBeEnabled();
     await expect(picture(page)).toHaveAccessibleName("Test picture: Edges");
-    expect(await lastCall(page, PICTURE)).toMatchObject({ send: false });
+    await expect(drawing(page)).toHaveAttribute("href", /edges/);
+    expect(await sentPictures(page)).toBe(0);
 
     // Without margins there is nothing to compare.
     const beside = panel(page).getByRole("switch", {
@@ -59,6 +70,8 @@ test.describe("test pictures", () => {
     const before = await callCount(page, PICTURE);
     await button(page, "Send to Hallway display").dblclick();
     await expect(button(page, "Sending…")).toBeVisible();
+    await expect(choice(page, "Colors")).toBeDisabled();
+    await expect(beside).toBeDisabled();
     await finishCommands(page);
     const sent = panel(page).getByText("Sent. A display that is asleep");
     await expect(sent).toBeVisible();

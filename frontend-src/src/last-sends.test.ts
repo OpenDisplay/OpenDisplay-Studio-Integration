@@ -359,6 +359,10 @@ describe("what was sent", () => {
     expect(
       named({ dashboardId: "", dashboardName: "", cause: "orientation_card" })
     ).toBe("The card with the numbers");
+    const test = { dashboardId: "", dashboardName: "calibration_picture" };
+    expect(named({ ...test, cause: "resent" })).toBe("Test picture");
+    applyLanguage("de");
+    expect(named(test)).toBe("Testbild");
   });
 });
 

@@ -390,11 +390,12 @@ export const testPicture = (
   wanted: WantedTestPicture
 ): Promise<TestPicture> => calibrationPicture(hass, wanted, false);
 
-/** Sends that test picture to the display. */
+/** Sends that test picture to the display, or tells that a newer one took its place. */
 export const sendTestPicture = (
   hass: HomeAssistant,
   wanted: WantedTestPicture
-): Promise<null> => calibrationPicture(hass, wanted, true);
+): Promise<Pick<SentDashboard, "isReplaced"> | null> =>
+  calibrationPicture(hass, wanted, true);
 
 /** Renders the dashboard as the device shows it and uploads it to the device. */
 export const sendToDevice = (

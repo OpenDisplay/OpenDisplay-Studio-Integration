@@ -51,13 +51,21 @@ async def async_answer_sending(
     cause: CauseKind,
     draw: Callable[[], Awaitable[KeptPicture]],
 ) -> None:
-    """Send what `draw` returns, also if the display shows it already."""
+    """
+    Send what `draw` returns, also if the display shows it already.
+
+    The answer is empty, unless a newer picture took the place of this one.
+    """
     device_id = msg["device_id"]
     context = connection.context(msg)
     request = SendRequest("person", force=True, context=context, cause=Cause(cause))
 
-    async def send() -> None:
-        sent = await async_send_picture(hass, device_id, draw, request)
+    async def send() -> dict[str, Any] | None:
+        # The panel knows the card by its empty name, and a test picture by this one.
+        name = "" if cause == "orientation_card" else cause
+        shown: dict[str, str] = {"id": "", "name": name}
+        sent = await async_send_picture(hass, device_id, draw, request, shown)
         sent.delivery_to(device_id)
+        return {"isReplaced": True} if sent.is_replaced(device_id) else None
 
     await async_answer(hass, connection, msg, send)

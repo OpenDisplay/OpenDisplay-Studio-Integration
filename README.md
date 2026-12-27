@@ -976,7 +976,7 @@ In Studio's settings, under **Displays**, choose the display, open **More** and 
 | Colors | Every color of the display as a full area |
 | Shades | How photos look, from black to white |
 | Text | The smallest size that you can read from your usual place |
-| Edges | How many pixels the frame hides |
+| Edges | About how many pixels the frame hides |
 
 For **Edges**, look at each edge for the smallest number whose line you can see, and enter it under
 **Hidden by the frame**. After you have saved, turn on **Beside the frame** and send the picture

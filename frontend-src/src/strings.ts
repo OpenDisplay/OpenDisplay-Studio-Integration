@@ -514,6 +514,7 @@ export const strings = {
     },
     testPictures: {
       title: "Test pictures",
+      name: "Test picture",
       intro:
         "See what this display can show. Nothing is sent until you press the button.",
       kinds: {
