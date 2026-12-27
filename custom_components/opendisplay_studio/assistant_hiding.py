@@ -202,6 +202,12 @@ def hide_private(
     return _shown(design, "", shared, hidden), hidden
 
 
+def only_harmless(value: Element, shared: SharedThings) -> Element:
+    """Return data that somebody else made with only its harmless texts."""
+    harmless: Element = _shown(value, "", shared, [])
+    return harmless
+
+
 def _shown(value: Any, place: str, shared: SharedThings, hidden: list[str]) -> Any:
     """Return a value with only its harmless texts, and note where others were."""
     if isinstance(value, list):

@@ -2937,8 +2937,9 @@ works without it.
     the page of the integration.
   - *Done so far (22.1c):* an assistant can read a dashboard. Studio hides what it recognizes as
     private and what it does not understand, such as entities that the user did not share with
-    assistants. It cannot recognize everything: what a plain sentence says is sent. An assistant
-    does not know the format of a dashboard or the Inklets yet.
+    assistants. It cannot recognize everything: what a plain sentence says is sent. It can also
+    ask which Inklets and primitives there are and what each can be set to. It does not know the
+    frame of a dashboard yet, nor which entities it could use.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

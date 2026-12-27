@@ -55,6 +55,9 @@ DASHBOARD_BROKEN: Final = Refusal(
 TOO_LARGE: Final = Refusal(
     "answer_too_large", "This dashboard is too large for an assistant."
 )
+TOO_MUCH: Final = Refusal(
+    "answer_too_large", "This answer would be too large. Ask for less at once."
+)
 # The most bytes of an answer.
 MAX_ANSWER: Final = 32 * 1024
 # Of a design, before anything of it is hidden. A larger one is not looked through.
@@ -69,6 +72,13 @@ class RefusedError(Exception):
         """Keep the reason."""
         super().__init__(refusal.code)
         self.refusal = refusal
+
+
+def within_limit(answer: dict[str, Any], refusal: Refusal = TOO_MUCH) -> dict[str, Any]:
+    """Return an answer if it is not too large. One is never cut."""
+    if len(json_bytes(answer)) > MAX_ANSWER:
+        raise RefusedError(refusal)
+    return answer
 
 
 def _refused(refusal: Refusal) -> llm.ToolResult:
@@ -230,9 +240,7 @@ def _answer(
     """Return a design for an assistant. It takes too long for the event loop."""
     design, hidden = hide_private(shared, design, registry)
     answer = {"version": version, "yaml": dump(design), "hidden": hidden}
-    if len(json_bytes(answer)) > MAX_ANSWER:
-        raise RefusedError(TOO_LARGE)
-    return answer
+    return within_limit(answer, TOO_LARGE)
 
 
 def _by_name(entry: dict[str, Any]) -> tuple[str, str]:

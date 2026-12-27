@@ -1375,9 +1375,16 @@ switch (`assistant_access`).
   of Home Assistant itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`.
-  They only read, and an answer goes to the provider of the assistant. So a list has only ids,
-  names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- The tools only read, and an answer goes to the provider of the assistant. In `assistant_tools.py`
+  are `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names,
+  sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
+  and the definitions of the primitives at each call and have no list of their own, so a new package
+  or field is in the next answer. A broken package is in neither. The 8 types that one call may
+  describe fit 32 KB, whichever of Studio they are. An answer that is larger is refused.
+- An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
+  through the same rule as a dashboard, with no entity taken as shared, because its maker can write
+  anything there. The texts of Studio are given as they are.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
   A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
   still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken

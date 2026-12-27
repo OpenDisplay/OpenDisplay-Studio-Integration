@@ -1214,3 +1214,10 @@ in the editor nor in the YAML tab.
 Accepted by the maintainer: at other angles text and lines look rough on small displays, and layouts,
 squares and drops would all need more work.
 Since: 19.7
+
+## An assistant gets no list of elements when there are very many Inklets of others
+
+An answer of `list_elements` or `describe_elements` above 32 KB is refused as a whole. For the list
+that takes about 50 more Inklets whose names and descriptions are as long as allowed, or 130 of usual
+length. One Inklet with a definition above 32 KB cannot be described either.
+Since: 22.1c
