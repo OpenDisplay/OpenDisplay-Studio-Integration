@@ -1,5 +1,5 @@
 import { momentText, type Clock } from "./moment-text";
-import { isMessage } from "./short-messages";
+import { isMessage, isTestPicture } from "./short-messages";
 import { strings } from "./strings";
 import type { HomeAssistant, LastPicture, LastSend } from "./types";
 
@@ -129,8 +129,9 @@ export const dashboardOf = ({
   dashboardId,
   dashboardName,
 }: LastSend | LastPicture): string => {
-  const { deleted, sends, message } = strings.displays;
+  const { deleted, sends, message, testPictures } = strings.displays;
   if (isMessage(dashboardId)) return message.name;
+  if (isTestPicture(dashboardId, dashboardName)) return testPictures.name;
   if (dashboardName) return dashboardName;
   return dashboardId ? deleted : sends.card;
 };

@@ -121,6 +121,7 @@
     "src/health-watch.ts",
     "src/kept-pictures.ts",
     "src/upright-picture.ts",
+    "src/ods-test-pictures.ts",
     "src/ods-kept-picture.ts",
     "src/ods-display-condition.ts",
     "src/ods-header.ts",
