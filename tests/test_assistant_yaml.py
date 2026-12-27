@@ -30,7 +30,7 @@ def refusal(text: str) -> YamlReadError:
         read_yaml(text)
     # What is around the error can get into a log with it.
     assert error.value.__cause__ is None
-    assert error.value.__suppress_context__ or error.value.__context__ is None
+    assert error.value.__context__ is None
     return error.value
 
 
@@ -96,6 +96,9 @@ def test_a_number_that_python_cannot_use_is_refused(text: str) -> None:
 def test_a_text_that_is_nested_too_deeply_is_refused(opening: str) -> None:
     # The parser would need an hour for all of it, or more levels than Python has.
     assert refusal(opening * (MAX_TEXT // len(opening))).code == "tooDeep"
+
+
+def test_the_deepest_text_that_is_read_has_exactly_the_limit() -> None:
     assert read_yaml("[" * MAX_NESTING + "]" * MAX_NESTING)
     assert refusal("[" * (MAX_NESTING + 1) + "]" * (MAX_NESTING + 1)).code == "tooDeep"
 

@@ -3,12 +3,14 @@ Reads the YAML that an assistant writes, as the editor reads that of a user.
 
 `frontend-src/src/dashboard-yaml.ts` is the other reader. Both are tested with the cases
 in `tests/fixtures/dashboard_yaml.json`. This one refuses a little more, such as a tab
-after a value, but what both read has the same values.
+after a value. What both read has the same values, but for a few rare texts, such as
+the last empty lines of a block of lines. The validators check what comes out.
 """
 
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Final
 
 import yaml  # type: ignore[import-untyped]
@@ -32,7 +34,8 @@ _NUMBER: Final = re.compile(
 )
 # From here on the browser cannot tell each whole number from the next.
 _FIRST_INEXACT: Final = 2**53
-# Neither visible nor a blank. The readers disagree on which of them end a line.
+# Control characters, the other ends of a line, the byte order mark and half characters.
+# The readers disagree on some of them.
 _HIDDEN_CHARACTER: Final = re.compile(
     r"[^\t\n\r -~\u00a0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd"
     r"\U00010000-\U0010ffff]|\r(?!\n)"
@@ -84,10 +87,11 @@ def read_yaml(text: str) -> Any:
         is_quote = "quoted" in (err.context or "")
         mark = err.context_mark if is_quote else err.problem_mark
         line = min(mark.line, text.count("\n")) + 1
-        raise YamlReadError("invalid", line) from None
     except ValueError:
         # Such as an escape for a character that does not exist.
-        raise YamlReadError("invalid") from None
+        line = None
+    # After the handler, because an error that is raised in it keeps the text.
+    raise YamlReadError("invalid", line)
 
 
 def _document(events: Iterator[Any]) -> Any:
@@ -144,10 +148,9 @@ def _plain(text: str, line: int) -> Any:
         return _WORDS[text]
     if not _NUMBER.fullmatch(text):
         return text
-    try:
+    with suppress(OverflowError, ValueError):
         number = float(int(text, 0) if text[1:2] in {"o", "x"} else text)
         whole = int(number)
-    except OverflowError, ValueError:
-        # JSON has no infinite number either.
-        raise YamlReadError("invalid", line) from None
-    return whole if whole == number and abs(whole) < _FIRST_INEXACT else number
+        return whole if whole == number and abs(whole) < _FIRST_INEXACT else number
+    # JSON has no infinite number either.
+    raise YamlReadError("invalid", line)

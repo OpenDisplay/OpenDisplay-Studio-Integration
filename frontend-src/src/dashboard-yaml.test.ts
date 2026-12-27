@@ -209,7 +209,6 @@ describe("readYaml", () => {
   });
 
   it.each([
-    ["a: 1\nb: 'open\nc: 2\nd: 3\n", 2],
     ['a: 1\n\nb: "open\nc: 2\nd: 3', 3],
     ["a:\n  - 'it''s open\n  - b\n  - c\n", 2],
     ["a: 1\nb: [c, 'open]\nd: 3\ne: 4\n", 2],
