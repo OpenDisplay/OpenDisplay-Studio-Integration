@@ -40,6 +40,8 @@ display can fetch.
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
+- **The value of an entity in a text.** Pick the entity, its decimals and its unit. No template
+  needed. See [Show an entity in a text](#show-an-entity-in-a-text).
 - **Your data in any property.** Switch the `{}` toggle next to a field and
   type a Home Assistant template. The panel re-renders when the entities it
   reads change.
@@ -195,6 +197,21 @@ does its file.
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/polygon-editor.webp" alt="Editing the points of a polygon" width="900">
 </p>
+
+## Show an entity in a text
+
+Select a text and choose **Show an entity** below it. Pick the entity, and the text shows its value.
+
+| Setting | What it does |
+|---|---|
+| **Decimals** | As reported, or 0 to 3 |
+| **Unit** | As reported, none, or your own |
+| **Before**, **After** | Text around the value. Spaces count: write one after "Kitchen:" to get "Kitchen: 21.5" |
+
+An entity that is missing or has no value now shows "—". **Write text instead** brings back the
+text you had. For anything more, the `{}` button beside the entity makes a template that shows the
+same entity, with your unit and your texts. Home Assistant writes the value then: without your
+decimals, with numbers and words in English, and with "unknown" or "unavailable" in place of "—".
 
 ## Turn anything
 

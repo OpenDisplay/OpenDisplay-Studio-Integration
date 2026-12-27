@@ -76,6 +76,7 @@ import {
   widgetFieldAsPrimitive,
 } from "./widget-fields";
 import { warningText } from "./warning-text";
+import "./ods-entity-field";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
 import "./ods-child-rules";
@@ -809,6 +810,27 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** The same, with the way to show the value of an entity as well. */
+  private renderEntityField(
+    item: StudioItem,
+    { key, label }: PrimitiveField,
+    control: TemplateResult
+  ): TemplateResult {
+    return html`
+      <ods-entity-field
+        .hass=${this.hass}
+        .itemId=${item.id}
+        .fieldKey=${key}
+        .label=${label}
+        .expression=${item.expressions?.[key]}
+        .binding=${item.bindings?.[key]}
+        .disabled=${item.locked}
+      >
+        ${control}
+      </ods-entity-field>
+    `;
+  }
+
   private renderVisibility(item: StudioItem): TemplateResult {
     return this.renderExpressible(
       item,
@@ -1383,7 +1405,11 @@ export class OdsInspector extends LitElement {
     `;
     return html`
       <div class=${`value-field ${this.fieldSpan(field)}`}>
-        ${this.renderExpressible(item, field.key, field.label, control)}
+        ${
+          field.entityValue
+            ? this.renderEntityField(item, field, control)
+            : this.renderExpressible(item, field.key, field.label, control)
+        }
       </div>
     `;
   }

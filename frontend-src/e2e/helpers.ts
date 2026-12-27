@@ -590,3 +590,16 @@ export const openSection = async (page: Page, name: RegExp) => {
     await section.locator("summary").click();
   }
 };
+
+/** Home Assistant has an element only once the page gets the event `load-<name>`. */
+export const defineLater = (page: Page, name: string) =>
+  page.addInitScript((late) => {
+    const define = customElements.define.bind(customElements);
+    customElements.define = (one, element) => {
+      if (one === late) {
+        window.addEventListener(`load-${one}`, () => define(one, element));
+      } else {
+        define(one, element);
+      }
+    };
+  }, name);

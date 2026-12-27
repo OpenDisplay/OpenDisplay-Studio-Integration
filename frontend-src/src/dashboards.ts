@@ -12,7 +12,7 @@ import {
   withSendingSettings,
   type SendingFormData,
 } from "./sending-settings";
-import { isNameTooLong, MAX_NAME_LENGTH, shortName } from "./stored-limits";
+import { isNameTooLong, MAX_NAME_LENGTH, shortText } from "./stored-limits";
 import { strings } from "./strings";
 import type {
   BrokenDashboard,
@@ -358,7 +358,7 @@ const namesInUse = (all: Named[], language: string): Set<string> =>
 
 /** The name with the suffix; a long name is shortened so that both fit, whole letters only. */
 const nameWithSuffix = (name: string, suffix: string): string => {
-  const shortened = shortName(name, MAX_NAME_LENGTH - suffix.length);
+  const shortened = shortText(name, MAX_NAME_LENGTH - suffix.length);
   return `${shortened.trimEnd()}${suffix}`;
 };
 

@@ -74,8 +74,10 @@ class _Resolver:
     def resolve(self, items: list[dict[str, Any]], *, relative: bool) -> list[Any]:
         return [self._resolve_item(item, relative=relative) for item in items]
 
-    def _render(self, template: str) -> object:
-        info = Template(template, self._hass).async_render_to_info(parse_result=True)
+    def _render(self, template: str, *, parse_result: bool = True) -> object:
+        info = Template(template, self._hass).async_render_to_info(
+            parse_result=parse_result
+        )
         resolution = self.resolution
         resolution.entities |= set(info.entities)
         resolution.domains |= set(info.domains)
@@ -140,6 +142,11 @@ class _Resolver:
     ) -> object:
         value = self._render(template)
         definition = self._primitives.field(primitive_type, key)
+        is_plain = isinstance(value, str | int | float | None)
+        if definition["shape"] == "text" and not is_plain:
+            # Home Assistant takes "[21.5]" for a list and "21,5" for two numbers. In a
+            # text they are what they look like. `none` stays no value.
+            value = self._render(template, parse_result=False)
         try:
             return self._primitives.normalize_field(
                 primitive_type,

@@ -17,6 +17,7 @@ import type { LayoutRuleValues } from "./layout-schema";
 import type { PackageReference } from "./package-work";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
+  Binding,
   ImportChoices,
   BrokenDashboard,
   ColumnGrid,
@@ -311,6 +312,8 @@ export interface OdsEventMap {
   "container-background-change": { value: Record<string, unknown> };
   /** `template` is the new expression, `null` for back to the literal, `undefined` to start one. */
   "expression-change": { key: string; template: string | null | undefined };
+  /** What a field shows without a template, or `null` for its literal again. */
+  "binding-change": { key: string; binding: Binding | null };
   // confirm dialog
   "confirm-accept": undefined;
   "confirm-cancel": undefined;

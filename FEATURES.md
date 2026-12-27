@@ -58,7 +58,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Shades made of dots | Only the display's own colors can be picked | Extra fill colors made of dots of the display's own colors, such as light gray or pink ([color spec](docs/color-spec.md), R 17.5) |
 | **Primitives and data** | | |
 | ODL primitives | All 16 types | Keep |
-| Value of an entity in a text | The user writes a template | Pick the entity, its decimals and its unit in a Text element (R 19.3) |
+| Value of an entity in a text | "Show an entity" in the properties of a Text element: pick the entity, its decimals, its unit and the text before and after it (R 19.3) | Keep |
 | Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the ODL tab. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
 | Cropping a photo | A photo cropped to fill its frame gives no choice of which part stays | The user chooses which part of the photo stays (R 17.7) |
 | Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |

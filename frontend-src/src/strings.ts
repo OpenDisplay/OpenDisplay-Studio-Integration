@@ -1775,7 +1775,8 @@ export const strings = {
   code: {
     eyebrow: "Generated output",
     title: "Generated ODL YAML",
-    description: "Read-only output generated from the current dashboard.",
+    description:
+      "Read-only output generated from the current dashboard. Values of entities are those of this moment.",
     copyLabel: "Copy generated ODL YAML",
     yaml: "Generated ODL YAML",
     copy: { idle: "Copy YAML", copied: "Copied", failed: "Copy failed" },
@@ -2143,6 +2144,22 @@ export const strings = {
     settings: "Line settings",
     add: "Add series",
     remove: (number: number): string => `Remove series ${number}`,
+  },
+
+  entityValue: {
+    show: "Show an entity",
+    writeText: "Write text instead",
+    entity: "Entity",
+    decimals: "Decimals",
+    unit: "Unit",
+    asReported: "As reported",
+    noUnit: "None",
+    own: "Own",
+    ownUnit: "Own unit",
+    before: "Before",
+    after: "After",
+    spacesHelp:
+      "Spaces count. Add a space after “Kitchen:” if you want “Kitchen: 21.5”.",
   },
 
   importDialog: {

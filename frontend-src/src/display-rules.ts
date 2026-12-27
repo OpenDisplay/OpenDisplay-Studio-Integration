@@ -2,7 +2,7 @@ import { durationText, labelOf, scheduleFailure } from "./display-schedules";
 import { codeFrom } from "./error-message";
 import { momentText, timeOfDayText, type Clock } from "./moment-text";
 import { sortedJson } from "./sorted-json";
-import { shortName } from "./stored-limits";
+import { shortText } from "./stored-limits";
 import { strings } from "./strings";
 import type {
   Dashboard,
@@ -108,7 +108,7 @@ const isPlainProblem = (problem: string): problem is PlainProblem =>
 const MOST_WORDS = 300;
 
 export const shortWords = (words: string): string => {
-  const short = shortName(words, MOST_WORDS);
+  const short = shortText(words, MOST_WORDS);
   return short === words ? words : `${short}…`;
 };
 
