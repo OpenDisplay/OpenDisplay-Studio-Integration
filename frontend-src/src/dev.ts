@@ -2029,6 +2029,9 @@ const hass: HomeAssistant = {
     if (message.type === "media_source/browse_media") {
       return photos.browse(message.media_content_id) as T;
     }
+    if (message.type === "opendisplay_studio/image_preview") {
+      return (await photos.preview()) as T;
+    }
     if (message.type === "opendisplay_studio/dashboard_picture") {
       const dashboard = storedDashboard(String(message.dashboard_id));
       if (dashboardErrors.has(dashboard.id)) throw notFound();
@@ -2139,7 +2142,16 @@ declare global {
       /** The local media of Home Assistant, where photos are uploaded to. */
       photos: Pick<
         MockPhotos,
-        "folders" | "status" | "hold" | "release" | "waitingUploads" | "saved"
+        | "folders"
+        | "status"
+        | "hold"
+        | "release"
+        | "waitingUploads"
+        | "saved"
+        | "previewFailure"
+        | "previewSize"
+        | "holdPreviews"
+        | "releasePreviews"
       >;
       /** The group templates that are stored. */
       templates: Pick<MockTemplates, "set" | "lose" | "listening">;

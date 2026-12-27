@@ -1,4 +1,8 @@
 import type { PasteTarget } from "./clipboard";
+import { definitionFor } from "./item-fields";
+import { measuredBox, type PicturedDashboard } from "./measured-box";
+import { isCutToFrame } from "./photo-part";
+import { displayBox } from "./selection-gesture";
 import { roomLeft } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -12,6 +16,7 @@ import type {
   Dashboard,
   DlimgPrimitive,
   ItemBounds,
+  PrimitiveItem,
   StudioItem,
 } from "./types";
 
@@ -44,6 +49,73 @@ export const replaceablePicture = (
   item: StudioItem | undefined
 ): string | undefined =>
   item && !photoRefusal(item) ? imageOf(item)?.url : undefined;
+
+const METHOD_KEY = "resize_method";
+/** What the dialog has to know of a photo to show it as it is drawn. */
+const SHOWN_BY_DIALOG = [PICTURE_KEY, METHOD_KEY, "rotate"];
+const SIZE_KEYS = ["xsize", "ysize"];
+
+/** A photo in whose element the user can choose the part that stays. */
+export interface PhotoToCut {
+  image: DlimgPrimitive;
+  /** The size that the element is drawn with, also in an automatic layout. */
+  frame: ItemBounds;
+}
+
+/** Why no part can be chosen. What a template gives is only known to the backend. */
+const cutRefusal = (
+  item: PrimitiveItem,
+  { primitives }: PicturedDashboard
+): string | undefined => {
+  const { locked, partFromTemplate, fromTemplate } = strings.photoPart;
+  const { expressions = {} } = item;
+  if (item.locked) return locked;
+  if ("focus_x" in expressions || "focus_y" in expressions) {
+    return partFromTemplate;
+  }
+  const field = definitionFor(item, primitives)?.fields.find(
+    ({ key }) => SHOWN_BY_DIALOG.includes(key) && key in expressions
+  );
+  return field && fromTemplate(field.label);
+};
+
+/** Whether the size comes from a template that is not in the last picture. */
+const isSizeUnknown = (
+  { id, expressions = {} }: PrimitiveItem,
+  { preview }: PicturedDashboard
+): boolean => {
+  const drawn = findItem(preview?.composedFrom.items ?? [], id)?.expressions;
+  const isMeasured = preview?.itemBounds[id] !== undefined;
+  return SIZE_KEYS.some(
+    (key) =>
+      key in expressions && !(isMeasured && drawn?.[key] === expressions[key])
+  );
+};
+
+/**
+ * The photo of an element that is cut to fill its frame, or why its part cannot be chosen now.
+ * Undefined for any other element.
+ */
+export const photoToCut = (
+  scene: PicturedDashboard,
+  itemId: string
+): PhotoToCut | string | undefined => {
+  const item = findItem(scene.dashboard.items, itemId);
+  const image = imageOf(item);
+  if (item?.kind !== "primitive" || !image) return undefined;
+  const isMethodDriven = METHOD_KEY in (item.expressions ?? {});
+  if (!isCutToFrame(image) && !isMethodDriven) return undefined;
+  const refusal = cutRefusal(item, scene);
+  if (refusal) return refusal;
+  const frame = displayBox(scene.dashboard, itemId, (measured, arranged) =>
+    measuredBox(scene, measured, arranged)
+  );
+  const hasRoom = frame && frame.width >= 1 && frame.height >= 1;
+  if (!hasRoom || isSizeUnknown(item, scene)) {
+    return strings.photoPart.noFrame;
+  }
+  return { image, frame };
+};
 
 /** The place in a dashboard where a photo was let go, for the element that it becomes there. */
 export class PhotoSpot {

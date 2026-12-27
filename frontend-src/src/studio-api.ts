@@ -36,6 +36,7 @@ import type {
   Starter,
   StarterRequest,
   StoredDashboard,
+  SmallPicture,
   WidgetConfig,
   WidgetCatalog,
   WidgetsNews,
@@ -734,4 +735,24 @@ export const deleteFont = async (
     force,
   });
   return result.fonts;
+};
+
+/** The photos that the backend is still loading, by address. */
+const loadingPhotos = new Map<string, Promise<SmallPicture>>();
+
+/**
+ * The whole photo at an address, loaded by the backend. It loads one after another, and each
+ * can take a while. So whoever asks again before the answer is there gets the same one.
+ */
+export const imagePreview = (
+  hass: HomeAssistant,
+  url: string
+): Promise<SmallPicture> => {
+  const loading = loadingPhotos.get(url);
+  if (loading) return loading;
+  const answer = hass
+    .callWS<SmallPicture>({ type: "opendisplay_studio/image_preview", url })
+    .finally(() => loadingPhotos.delete(url));
+  loadingPhotos.set(url, answer);
+  return answer;
 };

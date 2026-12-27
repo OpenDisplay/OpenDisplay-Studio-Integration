@@ -58,6 +58,60 @@ export const dialogStyles = css`
   }
 `;
 
+/** The look of a dialog around a picture; its buttons stay in view on a phone. */
+export const pictureDialogStyles = css`
+  .dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(620px, 100%);
+    overflow: hidden;
+  }
+  .dialog > header {
+    align-items: start;
+    gap: 10px;
+  }
+  .dialog > header,
+  .dialog > footer {
+    flex: none;
+  }
+  .body {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 20px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .body p {
+    margin: 0;
+  }
+  .note {
+    color: var(--studio-muted);
+    font-size: 12px;
+  }
+  .place {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    color: var(--studio-muted);
+  }
+  @media (max-width: 600px) {
+    .scrim {
+      padding: 10px;
+    }
+  }
+  @media (max-height: 520px) {
+    .dialog {
+      display: block;
+      overflow: auto;
+    }
+  }
+`;
+
 /** The dialogs on the page. */
 const openDialogs = new Set<ModalDialog>();
 
