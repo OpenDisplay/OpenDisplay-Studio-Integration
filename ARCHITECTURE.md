@@ -785,6 +785,49 @@ there. Any other one takes the place of the list. The request of an automation f
 dashboard is void once the list has moved on. For the 24 hours of a display that cannot be updated,
 a turn is no new choice. The problem report has only the number of entries (`listEntries`).
 
+### Copying a schedule
+
+`schedule_copies.py` copies the schedule of one display to another, after a review. Nothing in the
+panel asks for it yet. Two commands, both for administrators only, take `from_device_id`,
+`to_device_id` and, if the user allows another shortest interval, `minimum_minutes`:
+
+- `opendisplay_studio/review_schedule_copy` stores nothing and answers `{before, after, problems,
+  notes, token}`. `before` (null without a schedule that can be used) and `after` have `schedule`
+  and `rules` like a display of `subscribe_displays`. `after` has the IDs of the source.
+- `opendisplay_studio/copy_display_schedule` also takes the `token` and answers `{schedule}`. The
+  token is a digest of both stored entries, `after` and `notes`. All is worked out again while the
+  store holds its lock, so nobody confirms what was not shown. After a save without an answer a
+  second try is `schedule_changed`, because the first one may have worked.
+
+Copied are the usual dashboard, the list (also one that is kept aside), the switch, the longest
+interval, the quiet hours and all rules. Each turn and rule gets a new ID. The shortest interval of
+the destination stays, and so does all that is in other files: margins, battery mark, pause and
+sends.
+
+- A **problem** refuses everything. It has a `code` and a `place`: `dashboard`, `list` with the
+  `entryId`, or `rule` with `ruleId` and `ruleName`, and the `dashboardId` and `dashboardName` (null
+  if it was deleted). The codes are `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
+  `display_size` (with `displaySize` and `pictureSize`), and `turn_too_short` (with `minutes` and
+  `minimumMinutes`), which is checked only for a list in use. Rules that are off count too.
+- A **note** says what is not simply copied: `target_damaged` (the schedule that is replaced could
+  not be used), `turns_left_out` with their `count`, `rule_left_out` (both are damaged in the
+  source), `longest_raised` with `from` and `to` in minutes, `button_replaced` with the entity IDs
+  `from` and `to`, and `source_named`. Those about a rule have `ruleId` and `ruleName`.
+- `copied_triggers.py` puts the button or touch area of the destination in the place of the same one
+  of the source, wherever its entity ID is a whole string. Both OpenDisplay integrations end the
+  `unique_id` of the same button alike, such as `button_0_1`. If the destination has none that is
+  enabled, or a template or a trigger names a button or the display itself, that stays and the note
+  is `source_named`. Other entities of the source are not mentioned.
+- The errors are `display_unknown`, `display_unavailable` (its size is not known since the start),
+  `same_display`, `no_schedule` (the source has no usual dashboard), `invalid_schedule` (also if
+  that of the source is damaged), `schedule_changed`, `turn_too_short` (if nothing else is wrong),
+  `copy_refused` and `save_unconfirmed`. The message of a refusal names each place.
+
+`RunningRules.start_over` ends what runs on the destination and lets the list begin with its first
+dashboard. That is after the save, but before anybody hears of it, so nobody sees half of a change.
+Then it is as after any choice: the cause is `chosen`, the shortest interval and a pause hold, and a
+copied rule with a fixed time and an end that would run now starts as if it had just been saved.
+
 ### Automatic refreshing
 
 `schedules.py` has what the user decides for each display: its normal dashboard or a

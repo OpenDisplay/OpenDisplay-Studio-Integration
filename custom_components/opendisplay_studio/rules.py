@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from .validation import (
     MAX_ID_LENGTH,
     DashboardValidationError,
+    RefusedError,
     boolean,
     check_nesting,
     clock_time,
@@ -42,13 +43,8 @@ KEYS: Final = frozenset(
 SHOW_KEYS: Final = frozenset({"dashboardId", "move"})
 
 
-class RuleRefusedError(DashboardValidationError):
-    """A rule cannot be stored, for a reason that the panel knows by its code."""
-
-    def __init__(self, code: str, message: str) -> None:
-        """Keep the code beside the message."""
-        super().__init__(message)
-        self.code = code
+class RuleRefusedError(RefusedError):
+    """A rule cannot be stored."""
 
 
 @dataclass(frozen=True, slots=True)

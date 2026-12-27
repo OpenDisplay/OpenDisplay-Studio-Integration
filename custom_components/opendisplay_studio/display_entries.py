@@ -107,15 +107,24 @@ class DisplayEntries[Entry]:
         """Return why the stored entry of a display cannot be used."""
         return self._errors.get(device_id)
 
+    def stored(self, device_id: str) -> object:
+        """Return the entry of a display as it is in the file, also a damaged one."""
+        return self._data["displays"].get(device_id)
+
     async def _async_store(
-        self, device_id: str, name: str, change: Callable[[object], object | None]
+        self,
+        device_id: str,
+        name: str,
+        change: Callable[[object], object | None],
+        *,
+        before_news: Callable[[], None] | None = None,
     ) -> None:
         """
         Store what `change` makes of an entry, or raise what is wrong with it.
 
         `change` gets what is stored, None if nothing is or if that cannot be used. It
         returns what takes its place, None for nothing. `name` is that of the display,
-        for the error.
+        for the error. `before_news` is called when all is saved, but nobody was told.
         """
         async with self._lock:
             if not self._is_readable:
@@ -131,4 +140,6 @@ class DisplayEntries[Entry]:
             self._data = data
             _put(self._entries, device_id, entry)
             self._errors.pop(device_id, None)
+            if before_news is not None:
+                before_news()
             self._listeners.tell(device_id)

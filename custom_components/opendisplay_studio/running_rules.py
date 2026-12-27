@@ -603,6 +603,19 @@ class RunningRules:
         self._plan_save()
         self._listeners.tell(owner)
 
+    @callback
+    def start_over(self, owner: str) -> None:
+        """
+        End what runs and let the list begin, because the whole schedule is another one.
+
+        It tells nobody, because the news of the schedule follow.
+        """
+        self._forget_starts(owner)
+        self.places.forget(owner)
+        if self._running.get(owner):
+            self._look(owner, ended_for="chosen")
+        self._plan_save()
+
     def _forget_starts(self, owner: str) -> bool:
         """
         Forget what could still be made up for, and what a newer Studio had started.

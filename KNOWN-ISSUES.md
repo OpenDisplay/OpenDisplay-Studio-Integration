@@ -554,3 +554,13 @@ When the clock goes back, a rule at 02:30 starts twice that night. Both lines sa
 which one is meant.
 Accepted: The order is right, and it is one hour a year. No step removes it yet.
 Since: 15.8c
+
+- **A copied rule can still react to the first display.** When a schedule is copied to another
+  display (15.15a), a button in a trigger is replaced by the same button of that display. It is not
+  if the display has no such button, if a template names it, or if the trigger is for the whole
+  display. Pressing the button of the first display then changes both. The review says so for each
+  such rule. Way around: change the trigger of the copied rule.
+
+- **A copy without an answer cannot simply be sent again.** If the connection is lost while a
+  schedule is copied (15.15a), a second try says that a schedule was changed, also if the first one
+  worked. Way around: look at the new review, which shows whether anything is left to change.

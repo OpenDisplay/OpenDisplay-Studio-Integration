@@ -2562,6 +2562,11 @@ the same display.
     the confirmed copy. Never replace the group's schedule through a member.
   - Test cancellation, an incompatible dashboard in a rule and a successful copy. Edit the
     copy and check after a restart that only the destination follows the new times.
+  - [x] **15.15a** Studio can review and make a copy, in one save. The review names every dashboard
+    that does not fit, also in a rule that is off, and nothing is copied then. The destination keeps
+    its shortest interval, and a copied rule uses the button of the destination. Nothing in the
+    panel asks for a copy yet.
+  - [ ] **15.15b** The panel shows the review and copies a schedule from the details of a display.
 
 - [x] **15.16 Resend a picture from delivery history.** In a display's history (15.5), show
   the original picture, its time and the destination. `Resend` sends the same PNG with the
