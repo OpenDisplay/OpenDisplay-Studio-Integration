@@ -117,6 +117,18 @@ test.describe("the canvas menu", () => {
     );
   });
 
+  test("scrolls in a panel that is lower than it", async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 300 });
+    await row(page, "reading").click({ button: "right" });
+    const shown = await menu(page).boundingBox();
+    expect(shown?.y).toBe(8);
+    expect(shown?.height).toBe(284);
+
+    await page.keyboard.press("End");
+
+    await expect(menuItem(page, /./).last()).toBeInViewport({ ratio: 1 });
+  });
+
   test("on empty canvas offers only paste", async ({ page }) => {
     const point = await displayPoint(page, 300, 300);
 

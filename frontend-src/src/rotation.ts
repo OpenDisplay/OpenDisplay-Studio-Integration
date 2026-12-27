@@ -129,9 +129,8 @@ export const withRotation = <Item extends StudioItem>(
     turned.primitive.rotation = storedRotation(degrees);
     return turned;
   }
-  const quarter = QUARTER_TURNS.find((turn) => turn === positive(degrees));
-  if (quarter) turned.rotation = quarter;
-  else delete turned.rotation;
+  // Not deleted: the field keeps its place, so a turn all the way round changes nothing.
+  turned.rotation = QUARTER_TURNS.find((turn) => turn === positive(degrees));
   return turned;
 };
 

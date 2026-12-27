@@ -25,9 +25,7 @@ var e = "rotation", t = [
 	return u(i ? Math.round(a / 15) * 15 : Math.round(a));
 }, p = (e) => e === 0 ? null : e, m = (e, r) => {
 	let i = structuredClone(e);
-	if (i.kind === "primitive") return n(i.primitive) ? (i.primitive.rotation = p(r), i) : e;
-	let a = t.find((e) => e === l(r));
-	return a ? i.rotation = a : delete i.rotation, i;
+	return i.kind === "primitive" ? n(i.primitive) ? (i.primitive.rotation = p(r), i) : e : (i.rotation = t.find((e) => e === l(r)), i);
 }, h = (e) => m(e, u(i(e) + 90)), g = {
 	x: 0,
 	y: 0
@@ -28740,6 +28738,9 @@ var JI = ({ key: e, shiftKey: t }, n, r) => {
         width: 228px;
       }
       .menu {
+        /* The panel is as high as the window. 8 px stay free above and below. */
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
         padding: 5px;
         border: 1px solid var(--studio-border);
         border-radius: 8px;

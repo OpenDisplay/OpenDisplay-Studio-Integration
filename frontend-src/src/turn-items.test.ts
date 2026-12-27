@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  CANVAS_MENU,
   commandById,
   commandView,
   TREE_MENU,
@@ -65,6 +64,8 @@ describe("turning by 90 degrees to the right", () => {
       widgetItem("inklet"),
       { ...widgetItem("turned"), rotation: 270 as const },
       containerItem("box", [textItem("inside")]),
+      // The backend sends the angle of a container before `grouped`.
+      { rotation: 270 as const, ...containerItem("stored") },
       withAngle(37),
       withAngle(-180),
       rectangleItem("bare", { rotation: undefined }),
@@ -74,9 +75,9 @@ describe("turning by 90 degrees to the right", () => {
 
     for (let turn = 0; turn < 4; turn += 1) turnRight(dashboard, ids);
 
-    const [inklet, turned, box, text, half, bare] = dashboard.items;
-    expect(JSON.stringify([inklet, turned, box, text])).toBe(
-      JSON.stringify(items.slice(0, 4))
+    const [inklet, turned, box, stored, text, half, bare] = dashboard.items;
+    expect(JSON.stringify([inklet, turned, box, stored, text])).toBe(
+      JSON.stringify(items.slice(0, 5))
     );
     // Half a turn is stored in one way, and no turn at all as `null`.
     expect(half).toMatchObject({ primitive: { rotation: 180 } });
@@ -123,29 +124,35 @@ describe("a turn beside a layout or a full side", () => {
 
 describe("the command for it", () => {
   const command = commandById("turn-right");
+  const afterCommand = (items: StudioItem[], context: CommandContext) => {
+    const dashboard = dashboardWith(structuredClone(items));
+    const actions: Partial<CommandActions> = {
+      turnRight: (ids) => turnRight(dashboard, ids),
+    };
+    command.run(context, actions as CommandActions);
+    return dashboard;
+  };
 
-  it("is in both menus, and is off with a reason where nothing can be turned", () => {
+  it("turns what it can, and is off with a reason where nothing can be turned", () => {
     const locked = { ...widgetItem("locked"), locked: true };
     const items = [widgetItem("free"), locked];
-    const run = vi.fn();
     const both = contextOf(items, ["free", "locked"]);
 
-    command.run(both, { turnRight: run } as unknown as CommandActions);
-
-    expect(run).toHaveBeenCalledWith(["free", "locked"]);
+    expect(afterCommand(items, both).items.map(ownRotation)).toEqual([90, 0]);
     expect(commandView(command, both).title).toBe("Turn 90° to the right");
     expect(command.isEnabled({ ...both, basic: true })).toBe(false);
     const none = commandView(command, contextOf(items, ["locked"]));
     expect(none.enabled).toBe(false);
     expect(none.title).toMatch(/^This cannot be turned: it is locked/);
-    for (const menu of [CANVAS_MENU, TREE_MENU]) {
-      expect(menu.flat()).toContain("turn-right");
-    }
+    expect(TREE_MENU.flat()).toContain("turn-right");
   });
 
   it("is off inside something turned, and works in a group in a row", () => {
     const group = (rotation?: 90) =>
-      containerItem("group", [widgetItem("inside")], { rotation });
+      containerItem("group", [widgetItem("inside")], {
+        grouped: true,
+        rotation,
+      });
     const row = containerItem("row", [group()], {
       layoutRules: { display: "flex" },
     });

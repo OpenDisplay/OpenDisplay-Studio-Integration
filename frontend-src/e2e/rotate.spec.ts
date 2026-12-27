@@ -331,24 +331,24 @@ test("the button turns an Inklet by 90 degrees, and one undo takes it back", asy
 
 test("the properties turn an Inklet, and turn it back", async ({ page }) => {
   await selectUprightInklet(page);
-  const choose = (degrees: string) =>
+  const option = (degrees: string) =>
     page
       .getByRole("group", { name: "Rotation" })
-      .getByRole("button", { name: degrees, exact: true })
-      .click();
+      .getByRole("button", { name: degrees, exact: true });
   const hint = page.getByText("Position and size are those before turning.");
   await expect(hint).toHaveCount(0);
 
-  await choose("270°");
+  await option("270°").click();
 
   await expect
     .poll(() => placeOf(outline(page, "clock")))
     .toEqual([120, 80, 40, 80]);
   await expect(hint).toBeVisible();
+  await expect(option("270°")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("ods-inspector").getByLabel("Width")).toHaveValue(
     "80"
   );
-  await choose("0°");
+  await option("0°").click();
   await expect(hint).toHaveCount(0);
   expect((await items(page))[0]).not.toHaveProperty("rotation");
 });
