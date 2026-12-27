@@ -206,11 +206,12 @@ Select a text and choose **Show an entity** below it. Pick the entity, and the t
 |---|---|
 | **Decimals** | As reported, or 0 to 3 |
 | **Unit** | As reported, none, or your own |
-| **Before**, **After** | Text around the value, such as `Kitchen: `. Spaces count |
+| **Before**, **After** | Text around the value. Spaces count: write one after "Kitchen:" to get "Kitchen: 21.5" |
 
 An entity that is missing or has no value now shows "—". **Write text instead** brings back the
 text you had. For anything more, the `{}` button beside the entity makes a template that shows the
-same entity, with your unit and your texts. It does not keep the decimals.
+same entity, with your unit and your texts. Home Assistant writes the value then: without your
+decimals, with numbers and words in English, and with "unknown" or "unavailable" in place of "—".
 
 ## Turn anything
 

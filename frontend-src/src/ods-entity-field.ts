@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import {
   entityValue,
   entityValueFields,
@@ -14,16 +15,12 @@ import {
   type EntityValueField,
 } from "./entity-value";
 import { emit, type OdsEvent } from "./events";
+import { openEntityPicker, type EntityPicker } from "./home-assistant-elements";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type { Binding, HomeAssistant, PrimitiveField } from "./types";
 import "./ods-expression-field";
 import "./ods-value-field";
-
-/** Home Assistant's picker, whose list can be opened from outside. */
-interface EntityPicker extends HTMLElement {
-  open?: () => void | Promise<void>;
-}
 
 /** The fields that take a whole row; two short choices share one. */
 const isWide = ({ shape }: PrimitiveField): boolean => shape !== "enum";
@@ -46,6 +43,9 @@ export class OdsEntityField extends LitElement {
       ha-entity-picker {
         display: block;
         min-width: 0;
+      }
+      .field-help {
+        margin: 6px 0 0;
       }
       .text-button {
         min-height: 24px;
@@ -99,7 +99,11 @@ export class OdsEntityField extends LitElement {
   private async chooseEntity(): Promise<void> {
     this.isChoosing = true;
     await this.updateComplete;
-    await this.picker?.open?.();
+    const { picker } = this;
+    if (!picker) return;
+    const isWanted = (): boolean =>
+      this.isChoosing && picker === this.picker && picker.isConnected;
+    await openEntityPicker(picker, isWanted);
   }
 
   private writeText(): void {
@@ -114,6 +118,8 @@ export class OdsEntityField extends LitElement {
 
   private onEntityPicked(event: CustomEvent<{ value?: string }>): void {
     event.stopPropagation();
+    // It reports only when its list has closed, and may belong to another element by then.
+    if (event.currentTarget !== this.picker) return;
     const entity = event.detail.value;
     if (entity) this.change(entityValue(entity, this.binding));
   }
@@ -141,7 +147,7 @@ export class OdsEntityField extends LitElement {
   }
 
   private renderPicker(): TemplateResult {
-    return html`
+    const picker = html`
       <ha-entity-picker
         .hass=${this.hass}
         .value=${this.binding?.entity ?? ""}
@@ -151,6 +157,9 @@ export class OdsEntityField extends LitElement {
         @input=${this.onSearch}
         @value-changed=${this.onEntityPicked}
       ></ha-entity-picker>
+    `;
+    return html`
+      ${keyed(this.itemId, picker)}
     `;
   }
 
@@ -173,6 +182,7 @@ export class OdsEntityField extends LitElement {
       <div class="value-fields">
         ${entityValueFields(this.binding).map((one) => this.renderSetting(one))}
       </div>
+      <p class="field-help">${strings.entityValue.spacesHelp}</p>
     `;
   }
 

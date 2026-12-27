@@ -31,7 +31,7 @@ import { MockTemplates } from "./dev-group-templates";
 import { MockPackages, type MockPackage } from "./dev-packages";
 import type { MockUpload } from "./dev-package-uploads";
 import { MockSends } from "./dev-sends";
-import "./dev-entity-picker";
+import { takeEarlyProperties } from "./dev-entity-picker";
 import {
   mockAutomaticFrames,
   mockFreedContainer,
@@ -422,13 +422,7 @@ const defineForm = (): void => {
       private hassValue: unknown;
       constructor() {
         super();
-        // As Lit does: what was set before goes through the setters now.
-        for (const name of FORM_PROPERTIES) {
-          if (!Object.hasOwn(this, name)) continue;
-          const value: unknown = Reflect.get(this, name);
-          Reflect.deleteProperty(this, name);
-          Reflect.set(this, name, value);
-        }
+        takeEarlyProperties(this, FORM_PROPERTIES);
       }
       set hass(value: unknown) {
         this.hassValue = value;

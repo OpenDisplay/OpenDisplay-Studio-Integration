@@ -2097,6 +2097,8 @@ export const strings = {
     ownUnit: "Own unit",
     before: "Before",
     after: "After",
+    spacesHelp:
+      "Spaces count. Add a space after “Kitchen:” if you want “Kitchen: 21.5”.",
   },
 
   importDialog: {

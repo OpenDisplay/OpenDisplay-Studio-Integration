@@ -2086,6 +2086,8 @@ export const german: StringsOverride = {
     ownUnit: "Eigene Einheit",
     before: "Davor",
     after: "Danach",
+    spacesHelp:
+      "Leerzeichen zählen. Für „Küche: 21,5“ nach „Küche:“ ein Leerzeichen eingeben.",
   },
 
   importDialog: {

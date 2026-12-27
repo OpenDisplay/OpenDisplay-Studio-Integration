@@ -1539,7 +1539,8 @@ export const polish: StringsOverride = {
   code: {
     eyebrow: "Wygenerowany wynik",
     title: "Wygenerowany YAML ODL",
-    description: "Wynik tylko do odczytu, wygenerowany z bieżącego dashboardu.",
+    description:
+      "Wynik tylko do odczytu, wygenerowany z bieżącego dashboardu. Wartości encji są z tej chwili.",
     copyLabel: "Kopiuj wygenerowany YAML ODL",
     yaml: "Wygenerowany YAML ODL",
     copy: {

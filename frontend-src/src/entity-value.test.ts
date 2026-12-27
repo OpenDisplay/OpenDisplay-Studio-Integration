@@ -3,6 +3,7 @@ import {
   entityTemplate,
   entityValue,
   entityValueFields,
+  isEntityBinding,
   withEntityValue,
 } from "./entity-value";
 import type { EntityBinding } from "./types";
@@ -34,7 +35,8 @@ describe("the value of an entity in a text", () => {
 
   it("stores decimals as a number, and the texts with their spaces", () => {
     expect(withEntityValue(kitchen, "decimals", "0").decimals).toBe(0);
-    expect(withEntityValue(kitchen, "decimals", "auto").decimals).toBe("auto");
+    const rounded: EntityBinding = { ...kitchen, decimals: 2 };
+    expect(withEntityValue(rounded, "decimals", "auto").decimals).toBe("auto");
     expect(withEntityValue(kitchen, "before", "In: ").before).toBe("In: ");
     expect(withEntityValue(kitchen, "after", " !").after).toBe(" !");
   });
@@ -55,6 +57,36 @@ describe("the value of an entity in a text", () => {
     expect(typed.unit).toEqual({ text: "degrees" });
     expect(withEntityValue(typed, "unit", "own", "°C")).toEqual(typed);
     expect(withEntityValue(typed, "unit", "none").unit).toBe("none");
+  });
+
+  it("takes no more of a reported unit than can be stored", () => {
+    const own = (unit: string) => withEntityValue(kitchen, "unit", "own", unit);
+
+    expect(own("🙂".repeat(101)).unit).toEqual({ text: "🙂".repeat(100) });
+    expect(own("\0K").unit).toEqual({ text: "K" });
+  });
+
+  it("asks for a text with a line break in a field that keeps it", () => {
+    const shapes = entityValueFields({ ...kitchen, before: "In:\n" }).map(
+      ({ field }) => field.shape
+    );
+
+    expect(shapes).toEqual(["enum", "enum", "text", "string"]);
+  });
+
+  it("is known only in the form that this version stores", () => {
+    const own = { ...kitchen, unit: { text: "K" }, decimals: 2 };
+
+    expect([kitchen, own].every(isEntityBinding)).toBe(true);
+    for (const other of [
+      { ...kitchen, kind: "rules" },
+      { ...kitchen, format: "short" },
+      { ...kitchen, unit: null },
+      { kind: "entity", entity: "sensor.kitchen" },
+      null,
+    ]) {
+      expect(isEntityBinding(other)).toBe(false);
+    }
   });
 });
 

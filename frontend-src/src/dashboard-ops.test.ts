@@ -373,10 +373,6 @@ describe("a text that shows an entity", () => {
       (dashboard) => setItemExpression(dashboard, "t", "value", "{{ 1 }}"),
     ],
     [
-      "a template that starts from the text",
-      (dashboard) => setItemExpression(dashboard, "t", "value", undefined),
-    ],
-    [
       "a typed text",
       (dashboard) =>
         setPrimitiveField(dashboard, "t", "value", "New", primitiveDefinitions),
@@ -423,12 +419,13 @@ describe("a text that shows an entity", () => {
     expect(dashboard.items[0]).toHaveProperty("bindings.value");
   });
 
-  it("is what a template starts from", () => {
+  it("is what a template that replaces it starts from", () => {
     const dashboard = boundDashboard();
 
     setItemExpression(dashboard, "t", "value", undefined);
 
     expect(dashboard.items[0].expressions?.value).toContain("sensor.kitchen");
+    expect(dashboard.items[0]).not.toHaveProperty("bindings");
   });
 
   it("keeps the entity when something else changes", () => {

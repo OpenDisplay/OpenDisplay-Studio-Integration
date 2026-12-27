@@ -1,11 +1,35 @@
 import type { HomeAssistant } from "./types";
 
+/** As Lit does: what was set on an element before it was defined goes through the setters. */
+export const takeEarlyProperties = (
+  element: HTMLElement,
+  names: readonly string[]
+): void => {
+  for (const name of names) {
+    if (!Object.hasOwn(element, name)) continue;
+    const value: unknown = Reflect.get(element, name);
+    Reflect.deleteProperty(element, name);
+    Reflect.set(element, name, value);
+  }
+};
+
 /**
  * The harness's stand-in for Home Assistant's `ha-entity-picker`. What matters is where its
  * list is: as in the frontends 20260624.3 (2026.7) and 20261125.7 (2026.12), a modal
  * `<dialog>` in the picker's own shadow root. The browser puts it above our dialog. Escape
  * and a click beside it close only the list, and a choice is reported once the list is gone.
  */
+const PROPERTIES = [
+  "hass",
+  "includeDomains",
+  "includeEntities",
+  "excludeEntities",
+  "disabled",
+  "hideClearIcon",
+  "label",
+  "value",
+];
+
 class DemoEntityPicker extends HTMLElement {
   private hassValue?: HomeAssistant;
   private current = "";
@@ -16,6 +40,11 @@ class DemoEntityPicker extends HTMLElement {
   private isDisabled = false;
   private hidesClear = false;
   private readonly root = this.attachShadow({ mode: "open" });
+
+  constructor() {
+    super();
+    takeEarlyProperties(this, PROPERTIES);
+  }
 
   set hass(value: HomeAssistant | undefined) {
     this.hassValue = value;
@@ -54,6 +83,7 @@ class DemoEntityPicker extends HTMLElement {
 
   private draw(): void {
     if (!this.isConnected || this.root.querySelector("dialog")) return;
+    const hadFocus = this.root.activeElement !== null;
     const field = document.createElement("button");
     field.type = "button";
     field.style.cssText = "width:100%;height:32px;text-align:start";
@@ -62,6 +92,7 @@ class DemoEntityPicker extends HTMLElement {
     field.disabled = this.isDisabled;
     field.addEventListener("click", () => this.open());
     this.root.replaceChildren(field);
+    if (hadFocus) field.focus();
     if (this.current && !this.isDisabled && !this.hidesClear) {
       const clear = document.createElement("button");
       clear.type = "button";
@@ -103,6 +134,13 @@ class DemoEntityPicker extends HTMLElement {
         })
       );
     search.addEventListener("input", showOffered);
+    // As in the real one, Enter picks from the list that the search left.
+    search.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      [chosen] = this.offered(search.value);
+      dialog.close();
+    });
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.close();
     });

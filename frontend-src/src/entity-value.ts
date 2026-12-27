@@ -1,4 +1,5 @@
 import { quoted } from "./expressions";
+import { shortText } from "./stored-limits";
 import { strings } from "./strings";
 import type { EntityBinding, PrimitiveField } from "./types";
 
@@ -26,6 +27,38 @@ export const entityValue = (
   after: previous?.after ?? "",
 });
 
+const isUnit = (value: unknown): boolean => {
+  if (typeof value !== "object" || value === null) {
+    return value === "auto" || value === "none";
+  }
+  return "text" in value && typeof value.text === "string";
+};
+
+const isDecimals = (value: unknown): boolean =>
+  value === "auto" || typeof value === "number";
+
+const isText = (value: unknown): boolean => typeof value === "string";
+
+const PARTS: Record<keyof EntityBinding, (value: unknown) => boolean> = {
+  kind: (value) => value === "entity",
+  entity: isText,
+  decimals: isDecimals,
+  unit: isUnit,
+  before: isText,
+  after: isText,
+};
+
+/** Whether something from outside, such as another version of Studio, is such a binding. */
+export const isEntityBinding = (value: unknown): value is EntityBinding => {
+  if (typeof value !== "object" || value === null) return false;
+  const found = new Map<string, unknown>(Object.entries(value));
+  const known = Object.entries(PARTS);
+  return (
+    found.size === known.length &&
+    known.every(([key, isValid]) => isValid(found.get(key)))
+  );
+};
+
 const choice = (
   key: string,
   label: string,
@@ -40,12 +73,16 @@ const choice = (
   optionLabels,
 });
 
-const part = (key: string, label: string): PrimitiveField => ({
-  key,
-  label,
-  shape: "string",
-  section: "appearance",
-  maxLength: MAX_PART_LENGTH,
+/** A text of the user. One line is enough, unless there is a line break to keep. */
+const part = (key: string, label: string, value: string): EntityValueField => ({
+  field: {
+    key,
+    label,
+    shape: /[\r\n]/.test(value) ? "text" : "string",
+    section: "appearance",
+    maxLength: MAX_PART_LENGTH,
+  },
+  value,
 });
 
 /** The settings of an entity in a text, each with its value, in the order they are shown. */
@@ -59,7 +96,6 @@ export const entityValueFields = ({
   const auto = text.asReported;
   const units = { auto, none: text.noUnit, [OWN_UNIT]: text.own };
   const own = typeof unit === "string" ? undefined : unit.text;
-  const ownUnit = { field: part("ownUnit", text.ownUnit), value: own ?? "" };
   return [
     {
       field: choice("decimals", text.decimals, DECIMALS, { auto }),
@@ -69,9 +105,9 @@ export const entityValueFields = ({
       field: choice("unit", text.unit, Object.keys(units), units),
       value: typeof unit === "string" ? unit : OWN_UNIT,
     },
-    ...(own === undefined ? [] : [ownUnit]),
-    { field: part("before", text.before), value: before },
-    { field: part("after", text.after), value: after },
+    ...(own === undefined ? [] : [part("ownUnit", text.ownUnit, own)]),
+    part("before", text.before, before),
+    part("after", text.after, after),
   ];
 };
 
@@ -84,7 +120,8 @@ const withUnit = (
     return { ...binding, unit: chosen };
   }
   const hasOwn = typeof binding.unit !== "string";
-  return hasOwn ? binding : { ...binding, unit: { text: reportedUnit } };
+  const text = shortText(reportedUnit.replaceAll("\0", ""), MAX_PART_LENGTH);
+  return hasOwn ? binding : { ...binding, unit: { text } };
 };
 
 /**

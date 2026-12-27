@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { limitedTextFrom } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { isSeriesField } from "./series";
 import { UNCHANGED, valueForForm, valueFromForm } from "./field-codecs";
@@ -218,6 +219,12 @@ export class OdsValueField extends LitElement {
     const typed = Number(text);
     const value = this.field.decimal ? typed : Math.round(typed);
     this.change(Math.min(maximum, Math.max(minimum, value)));
+  }
+
+  /** Not `maxlength`: the browser counts some characters twice, and the backend does not. */
+  private onTyping(event: Event): void {
+    const { maxLength } = this.field;
+    if (maxLength !== undefined) limitedTextFrom(event, maxLength);
   }
 
   /** A text that has to be there comes back when it is emptied: it could not be saved. */
@@ -464,6 +471,8 @@ export class OdsValueField extends LitElement {
           aria-label=${this.field.label}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
           @change=${this.onLongTextChange}
         ></textarea>
       `;
@@ -473,9 +482,10 @@ export class OdsValueField extends LitElement {
         <input
           type="text"
           aria-label=${this.field.label}
-          maxlength=${this.field.maxLength ?? nothing}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
           @change=${this.onTextChange}
         />
       </div>

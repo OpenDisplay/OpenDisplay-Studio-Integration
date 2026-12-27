@@ -61,7 +61,8 @@ import {
   isStorable,
   keepCornersApart,
   MAX_WIDGET_PADDING,
-  shortName,
+  MAX_NAME_LENGTH,
+  shortText,
 } from "./stored-limits";
 import type {
   Binding,
@@ -394,7 +395,7 @@ export const renameItem = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   const trimmed = name.trim();
-  if (item && trimmed) item.name = shortName(trimmed);
+  if (item && trimmed) item.name = shortText(trimmed, MAX_NAME_LENGTH);
 };
 
 export const setWidgetOptions = (

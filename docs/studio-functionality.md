@@ -526,10 +526,15 @@ bindings:
   100 characters. If even that is too long, the colors in both texts stay as they are.
 - Nothing is read for an element that is hidden by hand. One that a template hides does not make a
   picture due and gives no warning.
-- **Write text instead**, a template and a reset each replace the entity. The old text was kept and
-  comes back. An own unit starts as the one that the entity has.
+- **Write text instead**, a template and a reset each replace the entity. The first brings back the
+  old text, which was kept. A reset sets the text of a new element. An own unit starts as the one
+  that the entity has, cut to the 100 characters that can be stored.
+- Elements from the clipboard that show something this version of Studio does not know are not pasted.
 - The `{}` toggle starts a template from the entity, with its unit as reported or an own one, and the
-  texts around it. It leaves out the decimals and writes numbers and words as Home Assistant does.
+  texts around it. It leaves out the decimals and writes numbers and words as Home Assistant does,
+  so an entity without a value shows `unknown` or `unavailable`, and spaces at both ends are lost.
+- What a template of a text gives is drawn as it is written, also if Home Assistant takes it for a
+  list, as with `[21.5]` or `21,5`. Only `None` is no text.
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files

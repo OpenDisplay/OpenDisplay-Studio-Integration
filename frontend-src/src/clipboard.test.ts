@@ -4,6 +4,7 @@ import {
   COPY_OFFSET,
   copyItems,
   duplicateItems,
+  hasUnknownBindings,
   pasteIntoLayout,
   pasteItems,
   pasteNeedsPlaces,
@@ -22,7 +23,7 @@ import {
   widgetItem,
 } from "./test-support";
 import { allItems, bringToFront, locate, sendToBack, stepItems } from "./tree";
-import type { ContainerItem, Dashboard, StudioItem } from "./types";
+import type { Binding, ContainerItem, Dashboard, StudioItem } from "./types";
 
 const ids = (items: StudioItem[]) => items.map((item) => item.id);
 
@@ -760,5 +761,31 @@ describe("a template that comes to the dashboard", () => {
       x: 30,
       y: 40,
     });
+  });
+});
+
+describe("elements of another version of Studio", () => {
+  const value: Binding = {
+    kind: "entity",
+    entity: "sensor.kitchen",
+    decimals: "auto",
+    unit: "auto",
+    before: "",
+    after: "",
+  };
+  const rules = { ...value, kind: "rules" } as unknown as Binding;
+  const isUnknown = (item: StudioItem): boolean =>
+    hasUnknownBindings([containerItem("c", [item])], primitiveDefinitions);
+
+  it("are known by what follows an entity, also in a container", () => {
+    const text = textItem("t");
+
+    expect(isUnknown(text)).toBe(false);
+    expect(isUnknown({ ...text, bindings: { value } })).toBe(false);
+    expect(isUnknown({ ...text, bindings: { value: rules } })).toBe(true);
+    expect(isUnknown({ ...text, bindings: { color: value } })).toBe(true);
+    expect(isUnknown({ ...rectangleItem("r"), bindings: { value } })).toBe(
+      true
+    );
   });
 });

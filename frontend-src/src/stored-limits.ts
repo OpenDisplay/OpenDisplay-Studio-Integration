@@ -31,23 +31,27 @@ type Size = "width" | "height";
 
 const SIDES: Record<Axis, Size> = { x: "width", y: "height" };
 
-/** A name with no more than `length` characters, counted as the backend counts them. */
-export const shortName = (name: string, length = MAX_NAME_LENGTH): string =>
-  Array.from(name).slice(0, length).join("");
+/** A text with no more than `length` characters, counted as the backend counts them. */
+export const shortText = (text: string, length: number): string =>
+  Array.from(text).slice(0, length).join("");
 
 /**
- * What was typed into the field of a name, with no more characters than a name can have. What is
- * too much is left out before the caret, where it was typed, and not at the end.
+ * What was typed into a field, with no more characters than it can have. What is too much is
+ * left out before the caret, where it was typed, and not at the end.
  */
-export const typedName = (
+export const typedText = (
   value: string,
-  caret: number
-): { name: string; caret: number } => {
+  caret: number,
+  length: number
+): { text: string; caret: number } => {
   const before = Array.from(value.slice(0, caret));
   const after = Array.from(value.slice(caret));
-  const room = Math.max(0, MAX_NAME_LENGTH - after.length);
+  const room = Math.max(0, length - after.length);
   const kept = before.slice(0, room).join("");
-  return { name: shortName(kept + after.join("")), caret: kept.length };
+  return {
+    text: shortText(kept + after.join(""), length),
+    caret: kept.length,
+  };
 };
 
 export const isNameTooLong = (name: string): boolean =>

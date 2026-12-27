@@ -61,12 +61,6 @@ Pressing Enter can disable the button you just used. Press Tab to find the next 
 Accepted: A disabled button cannot keep keyboard focus.
 Since: 19.1
 
-## A text edit can prevent saving and remove its entity link
-Clearing Text or turning a long value into a template with `{}` can block Save.
-Undo the edit. Keep some text and limit the whole template to 2,048 characters.
-Planned: 19.3b
-Since: 19.3a
-
 ## Leaving through the Home Assistant sidebar can lose edits
 Switching panels can close the editor without asking. Apply YAML changes and save before leaving.
 Accepted: The browser warns when the page closes, but switching panels can keep the page open.
@@ -375,13 +369,21 @@ Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
 
 ## Turning a very long text into a template can prevent saving
-With more than about 2,000 characters, the template that `{}` starts is too long, and Save is refused.
-Undo it, or make the template shorter than 2,048 characters.
+With about 2,000 characters or more, the template that `{}` starts can be too long, and Save is refused.
+Undo it, or shorten the template to at most 2,048 characters.
 Accepted: A text can be longer than a template, and so long a text on a display is rare.
 Since: 19.3b
 
-## A template made from an entity loses its decimals
-Choosing `{}` beside an entity in a text starts a template that shows the value as reported.
-For one decimal write `{{ states('sensor.kitchen') | round(1) }} °C`, with your own entity and unit.
+## A template made from an entity can look different
+Choosing `{}` beside an entity in a text starts a template that Home Assistant writes, not Studio:
+- It has no decimals set. For one decimal of an entity with a number, write
+  `{{ states('sensor.kitchen') | round(1) }} °C`, with your own entity and unit. Without a number, such as
+  while the entity is unavailable, the text is then not drawn.
+- Numbers and words are not in the language of the dashboard: `21.5` and `on`, not `21,5` and "An".
+- An entity that is missing or has no value shows `unknown` or `unavailable`, also with your own unit,
+  and not "—".
+- Spaces at the start and the end of the text are lost, and a number that stands alone can lose zeros
+  at its end.
+Use the entity without a template to keep all of this.
 Accepted: The template stays easy to read.
 Since: 19.3b

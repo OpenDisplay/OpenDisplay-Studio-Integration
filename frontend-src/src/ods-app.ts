@@ -33,6 +33,7 @@ import {
   besideOthers,
   copyItems,
   duplicateItems,
+  hasUnknownBindings,
   pasteIntoLayout,
   pasteItems,
   pasteNeedsPlaces,
@@ -3002,6 +3003,10 @@ export class OdsApp extends LitElement {
   ): void {
     const dashboard = this.current;
     if (!dashboard || !data) return;
+    if (hasUnknownBindings(data.items, this.primitives)) {
+      this.refusal = strings.structure.pasteFailed;
+      return;
+    }
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
     if (this.isRefused(data.items, target.parentId)) return;
     const { parentId } = target;

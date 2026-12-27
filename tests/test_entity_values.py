@@ -449,8 +449,12 @@ class TestWhatIsDrawn:
                 {"unit": {"text": "deg"}, "before": "{{ it's "},
                 "{{ '{{ it\\'s ' }}{{ states('sensor.kitchen') }} deg",
             ),
+            (
+                {"unit": "none", "before": "[", "after": "]"},
+                "[{{ states('sensor.kitchen') }}]",
+            ),
         ],
-        ids=["its unit", "a brace"],
+        ids=["its unit", "a brace", "a list in Python"],
     )
     async def test_the_template_that_the_editor_starts_with_changes_nothing(
         self, draw: Studio, changes: Item, template: str
