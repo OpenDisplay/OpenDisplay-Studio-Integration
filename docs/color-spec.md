@@ -73,10 +73,13 @@ first replaces such a color by what it is used for:
 - A gray pixel that is left, such as at the soft edge of a turned black text, becomes black or white
   on a display without grays, never a color.
 - Ink is always solid. On a dotted fill it stays solid too.
-- A color of the display never changes.
+- A color of the display never changes, except for the paper below.
 - On a display with 4 or 16 grays the table does not count. Ink, fill and paper alike become the
   gray whose lightness is closest to that of the color, without dots, as in a photo. So red becomes
   the dark gray of four. A gray becomes the nearest one.
+- If the marks and the paper of a QR code or a percentage become the same gray that way, the paper
+  becomes white or black, whichever is further from the marks. That is so for a paper in a color of
+  the display too. Marks and paper that the design gives the same color stay as they are.
 - `colorUse` in the primitive definitions says what a color is for. Without it a color is ink.
   `colorUseWith` has another use for while a switch is on: a progress bar that shows its percentage
   writes it in the color of its fill or of its background, so the fill is ink then.

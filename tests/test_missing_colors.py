@@ -113,6 +113,26 @@ def test_the_percentage_of_a_progress_bar_is_solid() -> None:
     assert len(dots) == 2
 
 
+@pytest.mark.parametrize(
+    ("marks", "paper", "expected"),
+    [
+        ("blue", "black", WHITE),
+        ("yellow", "white", BLACK),
+        ("red", "#555555", WHITE),
+        ("red", "#aaaaaa", "#aaaaaa"),
+        # Somebody wants to see nothing.
+        ("black", "black", "black"),
+    ],
+)
+def test_marks_stay_visible_on_grays(marks: str, paper: str, expected: str) -> None:
+    code, _ = replaced(
+        {"type": "qrcode", "data": "x", "color": marks, "bgcolor": paper}, "grayscale4"
+    )
+    bar = {"type": "progress_bar", "fill": marks, "background": paper}
+    percentage, _ = replaced({**bar, "show_percentage": True}, "grayscale4")
+    assert code["bgcolor"] == percentage["background"] == expected
+
+
 @pytest.mark.parametrize(("thickness", "is_solid"), [(1, True), (2, True), (3, False)])
 @pytest.mark.parametrize("sides", ["xy", "yx"])
 def test_a_thin_rectangle_is_a_line(

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from .battery_mark import battery_mark
 from .const import DOMAIN
 from .delivery import colors_of_display
-from .devices import list_display_devices, png_digest, sent_picture_size
+from .devices import listed_display, png_digest, sent_picture_size
 from .display_settings import fit_on, needs_battery_mark
 from .exact_text import TextFitter
 from .fit_elements import fitted
@@ -188,8 +188,7 @@ async def async_draw_message(
 
     Nothing that comes out of here says anything of the text, because errors are logged.
     """
-    devices = {device["id"]: device for device in list_display_devices(hass)}
-    device = devices.get(device_id)
+    device = listed_display(hass, device_id)
     if device is None:
         raise refusal("display_unavailable", display=known_name(hass, device_id))
     try:

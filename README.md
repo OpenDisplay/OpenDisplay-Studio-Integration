@@ -534,7 +534,7 @@ Studio then tells you the result for each display: whether the picture is there,
 display wakes up, or could not be sent.
 
 The dashboard is turned the same way for every display. If one hangs another way round, duplicate the
-dashboard and turn the copy. Colors that a display lacks are made of dots.
+dashboard and turn the copy.
 
 ### Dithering and refresh mode
 
@@ -542,8 +542,9 @@ Colors that a display lacks can be made of dots, which is called dithering. With
 HACS (4.1 or newer), Studio does that itself. The editor then shows the picture as the display gets
 it: photos and light fills are made of dots, and text, icons and lines stay solid. A color that the
 display lacks becomes a close one or black there. Short messages have the colors of the display too.
-With the OpenDisplay that comes with Home Assistant, Studio sends full color, and OpenDisplay makes
-the whole picture of dots.
+Studio does the colors only if the dashboard has the size of its display, the display is in its
+default "Display mode", and Studio knows its colors. Otherwise, and with the OpenDisplay that comes
+with Home Assistant, Studio sends full color, and OpenDisplay makes the whole picture of dots.
 
 Two settings say how the dots are made, and how the display changes to the new picture. Choose them
 under **Sending** in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML

@@ -1405,6 +1405,7 @@ On a display with red and without grays, the soft edge of a black drawing can ge
 
 Accepted: a drawing counts as a photo, and its grays become dots of all colors of the display.
 Since: 17.2a-4
+
 ## An SVG drawing has no text and no pictures in it
 
 The dialog names what it leaves out.
@@ -1450,4 +1451,12 @@ that are as dark look the same. A color with transparency and the soft edge of a
 become the nearest gray, so a half transparent red can be too light.
 
 Accepted: every color has to become one of the grays.
+Since: 17.2a-4
+
+## A color inside a text can cost some letters on a display with grays
+
+`[r]Hot[/r]` is drawn as `[#555]Hot[/#555]` there. The renderer breaks and cuts a text with these names
+in it, so a text with a maximum width can lose more letters than before.
+
+Accepted: the renderer has no short name for these grays.
 Since: 17.2a-4

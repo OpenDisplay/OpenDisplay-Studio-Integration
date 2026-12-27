@@ -130,6 +130,47 @@ async def test_a_message_and_the_card_have_the_colors_of_the_display(  # noqa: P
     assert is_black == (dither_mode == "none")
 
 
+@pytest.mark.parametrize("command", ["message", "card"])
+@pytest.mark.parametrize("change", ["mode", "scheme", "size"])
+async def test_a_display_that_changes_during_the_drawing_is_drawn_for_again(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    uploads: Uploads,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    change: str,
+) -> None:
+    hall = add_display(hass, "Hall")
+    draw = studio.renderer.async_render
+    sizes = []
+
+    async def draw_and_change(**options: Any) -> Any:
+        sizes.append((options["width"], options["height"]))
+        drawn = await draw(**options)
+        if len(sizes) == 1:
+            [panel] = runtime_of(hass, "Hall").device_config.displays
+            if change == "mode":
+                runtime_of(hass, "Hall").drive_mode = "colour16"
+            elif change == "scheme":
+                panel.color_scheme_enum = 250
+            else:
+                panel.pixel_width, panel.pixel_height = 400, 300
+        return drawn
+
+    monkeypatch.setattr(studio.renderer, "async_render", draw_and_change)
+    if command == "card":
+        assert (await call("send_orientation_card", device_id=hall))["success"]
+    else:
+        message = partial(async_draw_message, hass, hall, "Dinner")
+        request = sending.SendRequest("person", force=True, context=Context())
+        await sending.async_send_picture(hass, hall, message, request)
+
+    is_smaller = change == "size"
+    assert sizes == [LANDSCAPE, (400, 300) if is_smaller else LANDSCAPE]
+    assert modes(uploads) == {hall: "none" if is_smaller else None}
+
+
 @pytest.mark.parametrize("trouble", ["old", "fails"])
 async def test_without_native_colors_opendisplay_makes_the_dots(
     hass: HomeAssistant,

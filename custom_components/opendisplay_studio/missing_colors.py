@@ -127,14 +127,23 @@ class _Replacing:
         """Return the name of what is drawn for a color, or for paper under `marks`."""
         *color, opacity = self._resolver.resolve(name)
         color = cast("Rgb", tuple(color))
-        if opacity < 255 or color in self._inks:
+        if opacity < 255:
             return name
-        if self._has_grays:
+        is_hidden = use == PAPER and self._hides(color, marks)
+        if color in self._inks and not is_hidden:
+            return name
+        if self._has_grays and not is_hidden:
             return name if is_gray(color) else self._as_dark(color)
         if use == PAPER:
             ink = self._resolver.resolve(self.color(marks))[:3]
             return WHITE if lightness_of(ink) < _LIGHT_AREA else BLACK
         return self._fill(name, color) if use == FILL else self._ink(color)
+
+    def _hides(self, paper: Rgb, marks: str) -> bool:
+        """Return whether marks that differ from their paper become the same gray."""
+        ink = cast("Rgb", self._resolver.resolve(marks)[:3])
+        is_same = self._has_grays and self._as_dark(ink) == self._as_dark(paper)
+        return is_same and ink != paper
 
     def _as_dark(self, color: Rgb) -> str:
         """Return the gray that is as dark as a color looks, not the nearest one."""

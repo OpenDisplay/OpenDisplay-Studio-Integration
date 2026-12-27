@@ -453,7 +453,7 @@ it was designed. Only if it worked `sending.py` asks for `dither_mode: none`. Ot
 has the method of the dashboard. A message and the card for hanging ask `colors_of_display` in
 `delivery.py`, and `settings_of_picture` for the same setting. `panel_traits` is what a display is
 set up as. It is part of `picture_key`, and is compared before each upload with what it was when the
-picture was drawn. See the [color spec](docs/color-spec.md).
+picture was drawn, in `async_send_picture` too. If it differs, the picture is drawn again. See the [color spec](docs/color-spec.md).
 
 ### Pause
 
