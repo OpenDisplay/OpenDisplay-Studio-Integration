@@ -296,19 +296,27 @@ test("saving changes of an assistant asks once and marks the version", async ({
   await expect(question).toHaveCount(0);
   expect(await callCount(page, UPDATE)).toBe(0);
 
+  // Two presses make one question, and overwriting another save has its own.
+  await page.evaluate(() =>
+    window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+  );
   await page.keyboard.press("Control+s");
+  await page.keyboard.press("Control+s");
+  await question.getByRole("button", { name: "Save" }).click();
+  await expect(question).toHaveCount(0);
+  await page.getByRole("button", { name: /^Overwrite the newer/ }).click();
   await question.getByRole("button", { name: "Save" }).click();
   await expect(button(page, "Save")).toBeDisabled();
   await nameField(page).fill("My kitchen");
   await button(page, "Save").click();
-  await expect.poll(() => callCount(page, UPDATE)).toBe(2);
+  await expect.poll(() => callCount(page, UPDATE)).toBe(3);
   await expect(question).toHaveCount(0);
 
   await button(page, "Dashboards").click();
   await openDashboardMenu(page, "My kitchen");
   await page.getByRole("menuitem", { name: /^Earlier versions/ }).click();
   const versions = page.getByRole("dialog", { name: "Earlier versions" });
-  await expect(versions.getByRole("listitem")).toHaveCount(2);
+  await expect(versions.getByRole("listitem")).toHaveCount(3);
   await expect(versions.getByRole("listitem").first()).toContainText(MARK);
   await expect(versions.getByText(MARK)).toHaveCount(1);
 });

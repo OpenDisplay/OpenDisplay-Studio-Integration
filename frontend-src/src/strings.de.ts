@@ -1072,7 +1072,7 @@ export const german: StringsOverride = {
   assistantSave: {
     title: "Änderungen des KI-Assistenten speichern?",
     shown:
-      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich, und diese Displays zeigen die Änderungen jetzt oder bei ihrer nächsten Aktualisierung:",
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich, und ebenso diese Displays, wenn sie das Dashboard das nächste Mal zeigen:",
     notShown:
       "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Kein Display zeigt das Dashboard von selbst.",
     unknown:

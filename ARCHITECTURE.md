@@ -1596,12 +1596,15 @@ switch (`assistant_access`).
   takes the way of the YAML tab: the same question about web addresses, one undo step and no save. A
   separate Draft and a new dashboard take the way of an import.
 - `takeProposal` in the panel sets `assistantChanges: true` in the dashboard, so undo takes it away.
-  A save stores it. What the store gives out never has it, so the next save is without. Only
+  A save stores it. The store gives out dashboards without it, so the next save has none. Only
   `list_versions` tells it, of the version in use and of each earlier one. A save that changes
-  nothing keeps it, and going back to a version brings its mark back. It is no content, and copies,
-  files and the YAML tab do not have it.
-- Before a dashboard with the mark is saved as Ready, `assistant-save.ts` reads the displays once
-  and names those that show it: as the usual one, in their list, or by a rule that is on.
+  nothing leaves it as it was, and going back to a version brings its mark back. It is no content,
+  and copies, files and the YAML tab do not have it. Only the export of a broken dashboard can, as
+  it is the record as it is stored.
+- Before a dashboard with the mark is saved as Ready, `assistant-save.ts` reads the displays once,
+  for at most 3 seconds, and names those that show it: as the usual one, in their list, or by a rule
+  that is on. The answer counts only for the dashboard as it was then. Overwriting a newer version
+  has a question of its own.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

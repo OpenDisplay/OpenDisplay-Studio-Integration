@@ -496,7 +496,7 @@
   list of dashboards.
 - Let an AI assistant of Home Assistant propose a new dashboard or changes to one you have. Turn it
   on under "Configure" of the integration; it is off at first. You review each proposal in Studio,
-  with both pictures and each change in words, and apply or discard it. Apply saves nothing, and a
+  with a preview and a summary of the changes, and apply or discard it. Apply saves nothing, and a
   new dashboard becomes a Draft. Before you save changes to a Ready dashboard, Studio names the
   displays that show it. Earlier versions say which were saved with changes of an assistant. Studio
   has no AI of its own.

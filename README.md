@@ -776,10 +776,10 @@ have. Studio has no AI of its own, and this is off until you turn it on:
    hall."
 
 A proposal only waits. Studio shows it under **Proposals of AI assistants** in the list of
-dashboards, and in the editor of the dashboard that it is about. **Review** shows the dashboard now
-and as proposed, with each change in words. **Apply** puts the changes in the editor as one undo
-step and saves nothing. A new dashboard becomes a Draft. **Discard** forgets the proposal. Proposals
-also go away after 7 days, when Home Assistant restarts, or when you turn this off.
+dashboards, and in the editor of the dashboard that it is about. **Review** shows a preview and sums
+up the changes to a dashboard you have. **Apply** puts them in the editor as one undo step and saves
+nothing. A new dashboard becomes a Draft. **Discard** forgets the proposal. Proposals also go away
+after 7 days, when Home Assistant restarts, or when you turn this off.
 
 Before you save such changes to a Ready dashboard, Studio names the displays that show it. **Earlier
 versions** says which versions were saved with changes of an assistant.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { affectedDisplays, assistantSave } from "./assistant-save";
 import { NO_SCHEDULE } from "./display-schedules";
 import { strings } from "./strings";
@@ -50,12 +50,25 @@ describe("the displays that a save changes", () => {
   });
 
   it("can be unknown, and then the question says so", async () => {
-    const connection = { subscribeMessage: () => Promise.reject(new Error()) };
-    const hass = { connection } as unknown as HomeAssistant;
-
-    expect(await assistantSave(hass, "kitchen")).toEqual({
-      body: strings.assistantSave.unknown,
-      names: [],
+    vi.useFakeTimers();
+    const stop = vi.fn(() => Promise.resolve());
+    let begin: (stopLate: typeof stop) => void = () => undefined;
+    const late = new Promise<typeof stop>((resolve) => {
+      begin = resolve;
     });
+    const unknown = { body: strings.assistantSave.unknown, names: [] };
+
+    for (const ask of [() => Promise.reject(new Error()), () => late]) {
+      const connection = { subscribeMessage: ask };
+      const hass = { connection } as unknown as HomeAssistant;
+      const question = assistantSave(hass, "kitchen");
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await question).toEqual(unknown);
+    }
+    // One that begins too late ends at once.
+    begin(stop);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stop).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

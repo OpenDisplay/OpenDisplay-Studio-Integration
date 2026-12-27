@@ -868,8 +868,12 @@ export class OdsApp extends LitElement {
   /** Why the open dashboard could not be saved, until the user chose what to do. */
   @state() private conflict?: SaveConflict;
   @state() private conflictError = "";
-  /** The question before changes of an AI assistant are saved. */
-  @state() private assistantSave?: AssistantSave;
+  /** The question before changes of an AI assistant are saved, once the displays are read. */
+  @state() private assistantSave?: {
+    dashboard: Dashboard;
+    save: () => Promise<void>;
+    question?: AssistantSave;
+  };
   @state() private error = "";
   /** Kept apart from `error`, which composing the preview sets and clears by itself. */
   @state() private galleryFailure?: GalleryFailure;
@@ -1502,29 +1506,35 @@ export class OdsApp extends LitElement {
     await this.composePreview();
   }
   /** Changes of an AI assistant go into a Ready dashboard only after a question. */
-  private async askToSave(): Promise<void> {
+  private async askToSave(save = () => this.saveDashboard()): Promise<void> {
     const { hass, current } = this;
     if (!current?.assistantChanges || current.status !== "ready") {
-      await this.saveDashboard();
+      await save();
       return;
     }
-    if (!hass) return;
+    if (!hass || this.assistantSave?.dashboard === current) return;
+    const asked = { dashboard: current, save };
+    this.assistantSave = asked;
     const question = await assistantSave(hass, current.id);
-    if (this.current?.id === current.id) this.assistantSave = question;
+    if (this.assistantSave === asked) {
+      this.assistantSave = { ...asked, question };
+    }
   }
 
   private closeAssistantSave(): void {
     this.assistantSave = undefined;
   }
 
+  /** The answer counts only for the dashboard as it was when the user was asked. */
   private acceptAssistantSave(): void {
+    const { assistantSave: asked } = this;
     this.closeAssistantSave();
-    void this.saveDashboard();
+    if (asked?.dashboard === this.current) void asked?.save();
   }
 
   private renderAssistantSave(): TemplateResult | typeof nothing {
-    const { assistantSave: question } = this;
-    if (!question) return nothing;
+    const { dashboard, question } = this.assistantSave ?? {};
+    if (!question || dashboard !== this.current) return nothing;
     return html`
       <ods-confirm-dialog
         eyebrow=${this.current?.name ?? ""}
@@ -1655,7 +1665,8 @@ export class OdsApp extends LitElement {
     }
     if (conflict.kind === "deleted") return;
     if (choice === "overwrite") {
-      void this.storeChanges(conflict.dashboard.updatedAt, true);
+      const { updatedAt } = conflict.dashboard;
+      void this.askToSave(() => this.storeChanges(updatedAt, true));
     } else if (conflict.kind === "newer") {
       this.openNewer(conflict.dashboard);
     }
@@ -7026,7 +7037,7 @@ export class OdsApp extends LitElement {
           @dashboard-settings-open=${this.openDashboardSettings}
           @view-change=${this.onViewChange}
           @toggle-ready=${this.toggleReady}
-          @dashboard-save=${this.askToSave}
+          @dashboard-save=${() => void this.askToSave()}
           @send-to-device=${this.sendToDevice}
           @send-menu-open=${this.checkDisplay}
           @send-menu-gone=${this.focusPage}

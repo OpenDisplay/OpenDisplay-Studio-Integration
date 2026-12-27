@@ -552,7 +552,8 @@ class DashboardStore:
                         "the version that would be replaced cannot be stored"
                     )
             else:
-                dashboard.update(_mark(current.stored))
+                # The mark is about what was changed, so it stays as it is too.
+                dashboard = {**_without_mark(dashboard), **_mark(current.stored)}
                 if not await self._versions.async_clear_staged(dashboard_id, version):
                     # Preserve the timestamp that keeps a possible staged copy hidden.
                     dashboard["updatedAt"] = version

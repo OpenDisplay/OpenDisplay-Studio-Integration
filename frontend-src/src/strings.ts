@@ -1102,7 +1102,7 @@ export const strings = {
   assistantSave: {
     title: "Save the changes of the AI assistant?",
     shown:
-      "This dashboard is Ready. The Media Source changes, and these displays show the changes now or with their next update:",
+      "This dashboard is Ready. The Media Source changes, and so do these displays when they next show the dashboard:",
     notShown:
       "This dashboard is Ready. The Media Source changes. No display shows the dashboard by itself.",
     unknown:

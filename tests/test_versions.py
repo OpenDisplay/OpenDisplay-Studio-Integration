@@ -131,6 +131,8 @@ async def test_a_version_with_changes_of_an_assistant_has_a_mark(
         earlier = [entry["assistantChanges"] for entry in answer["versions"]]
         return answer["assistantChanges"], earlier
 
+    kitchen = await save(call, kitchen, assistantChanges=True)
+    assert await marks() == (False, [])
     second = await save(call, kitchen, name="Second", assistantChanges=True)
     assert await marks() == (True, [False])
     # The next save is without it, unless the user changed nothing.

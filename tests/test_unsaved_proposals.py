@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
+from custom_components.opendisplay_studio.versions import storage_key
 
 from . import test_assistant_hiding, test_assistants, test_auto_refresh
 from . import test_paced_sends as paced
@@ -25,8 +26,6 @@ home = paced.home
 call = paced.call
 kept = test_auto_refresh.kept
 
-STORED = (STORAGE_KEY, f"{DOMAIN}.schedules")
-
 
 async def test_displays_and_the_media_source_change_only_with_a_save(
     hass: HomeAssistant,
@@ -39,15 +38,21 @@ async def test_displays_and_the_media_source_change_only_with_a_save(
     dashboard = await kept.save("Now")
     dashboard_id = dashboard["id"]
     await kept.show(dashboard)
+    stores = (STORAGE_KEY, storage_key(dashboard_id), f"{DOMAIN}.schedules")
+    known = len(uploads.calls)
 
     async def shown() -> tuple[bytes, bytes, Any]:
         """Return what a refresh sends, the Media Source, and what is stored."""
+        nonlocal known
+        # Nothing was sent since the last look.
+        assert len(uploads.calls) == known
         uploads.pictures.clear()
         # The same picture would not be sent again, so another one comes first.
         for value in (21, 20):
             kept.measure(value)
             await kept.until(kept.minute + 2)
-        stored = deepcopy([hass_storage.get(key) for key in STORED])
+        stored = deepcopy([hass_storage.get(key) for key in stores])
+        known = len(uploads.calls)
         media = await media_picture(hass, dashboard_id)
         return uploads.pictures[kept.home.hall], media, stored
 
@@ -73,6 +78,9 @@ async def test_displays_and_the_media_source_change_only_with_a_save(
     assert await shown() == before
 
     marked = {**proposed, "assistantChanges": True}
+    assert (await call("compose_preview", dashboard=marked))["success"]
+    assert await shown() == before
+
     answer = await call("update_dashboard", dashboard_id=dashboard_id, dashboard=marked)
     assert answer["success"], answer
     sent, media, stored = await shown()
