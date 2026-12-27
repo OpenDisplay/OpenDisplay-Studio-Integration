@@ -187,13 +187,17 @@ export const hasOtherTimes = (
 
 /** In how many milliseconds the first of the times shown here is over, if there is one. */
 export const nextMoment = (
-  { running, rules, turn }: ScheduledDisplay,
+  { running, rules, turn, coming }: ScheduledDisplay,
   now: Date
 ): number | undefined => {
   const ignored = rules.map((rule) =>
     isUsable(rule) ? rule.ignoredUntil : undefined
   );
-  const left = [running?.endsAt, turn?.endsAt, ...ignored]
+  const changes = (coming?.items ?? []).flatMap(({ at, inTurnUntil }) => [
+    at,
+    inTurnUntil,
+  ]);
+  const left = [running?.endsAt, turn?.endsAt, ...ignored, ...changes]
     .map((moment) => Date.parse(moment ?? "") - now.getTime())
     .filter((time) => time > 0);
   return left.length > 0 ? Math.min(...left) : undefined;

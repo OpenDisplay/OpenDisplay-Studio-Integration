@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import type { GuideNews } from "./guide-session";
 import { goneNote, newestFirst, sendRow, type SendRow } from "./last-sends";
 import { clockOf, type Clock } from "./moment-text";
+import { ShowAll } from "./show-all";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -98,11 +99,12 @@ export class OdsLastSends extends LitElement {
   /** Says in the page why a picture was not sent after its dialog was closed. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
-  @state() private isShowingAll = false;
   /** The send whose picture is shown, as it was told last. */
   @state() private opened?: LastSend;
   /** The row that the focus is in, or comes back to. It stays although newer ones push it out. */
   @state() private heldId = "";
+
+  private readonly showAll = new ShowAll(this, FIRST);
 
   @query("li.held") private heldRow?: HTMLElement;
   @query("h3") private heading?: HTMLElement;
@@ -129,14 +131,6 @@ export class OdsLastSends extends LitElement {
   private onRowBlur(): void {
     // The dialog has the focus then, and gives it back.
     if (!this.opened) this.heldId = "";
-  }
-
-  private onToggle(): void {
-    this.isShowingAll = !this.isShowingAll;
-  }
-
-  private onLeave(): void {
-    this.requestUpdate();
   }
 
   private renderPictureButton(
@@ -197,26 +191,6 @@ export class OdsLastSends extends LitElement {
     `;
   }
 
-  private renderButton(count: number): TemplateResult | typeof nothing {
-    // The list can get shorter, and the focus must not be lost with the button.
-    const focused = this.shadowRoot?.activeElement;
-    const isInUse = this.isShowingAll || focused?.classList.contains("toggle");
-    if (count <= FIRST && !isInUse) return nothing;
-    const { showAll, showFewer } = strings.displays.sends;
-    const label = this.isShowingAll ? showFewer : showAll(count);
-    return html`
-      <button
-        class="text-button toggle"
-        aria-expanded=${this.isShowingAll ? "true" : "false"}
-        aria-label=${`${label}: ${this.display.name}`}
-        @click=${this.onToggle}
-        @blur=${this.onLeave}
-      >
-        ${label}
-      </button>
-    `;
-  }
-
   /** Such a row has no button, and the reason is the same for all of them. */
   private renderGone(shown: LastSend[]): TemplateResult | typeof nothing {
     const text = goneNote(shown);
@@ -235,8 +209,7 @@ export class OdsLastSends extends LitElement {
     const clock = clockOf(this.hass);
     const ordered = newestFirst(sends);
     const shown = ordered.filter(
-      ({ id }, index) =>
-        this.isShowingAll || index < FIRST || id === this.heldId
+      ({ id }, index) => this.showAll.shows(index) || id === this.heldId
     );
     return html`
       <ul>
@@ -246,7 +219,8 @@ export class OdsLastSends extends LitElement {
           (send) => this.renderSend(send, clock)
         )}
       </ul>
-      ${this.renderGone(shown)} ${this.renderButton(sends.length)}
+      ${this.renderGone(shown)}
+      ${this.showAll.renderButton(sends.length, this.display.name)}
     `;
   }
 

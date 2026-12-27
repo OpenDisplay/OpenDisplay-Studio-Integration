@@ -527,7 +527,7 @@ no request is stored, and `is_overridden` asks once more right before the upload
 `opendisplay_studio/end_display_rules` takes `device_id`, is for administrators only and ends all
 that runs. The error is `display_unknown`. `subscribe_displays` has `running` for each display, null
 or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
-normal one. While a rule runs, the panel says only which one and until when (`ruleText`), and not
+normal one. After a send the panel says only which rule runs and until when (`ruleText`), and not
 what comes next: an automation can go first, a send can fail, and what a person sent stays at the
 end of the rule. After that end it names no rule until news come, because an earlier one can run
 then.
@@ -584,6 +584,10 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
 `coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as
 that is open. It looks again at midnight, in another time zone, and every 15 minutes because the
 clock can jump. Those looks tell something only if `coming` is another one.
+
+`coming-changes.ts` puts it into words for `ods-display-coming` in the details and for the list of
+displays, and works out no change itself. It leaves out what is over, says "about" for turns, and
+"probably" for a dashboard that depends on earlier turns. Without `coming` it says nothing at all.
 
 In the panel, `display-schedules.ts` has all sentences that name what a display shows: `shownText`
 for the list of displays, `nextUpdateText`, and `ruleText` for the texts after a send. In a pause

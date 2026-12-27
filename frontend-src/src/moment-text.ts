@@ -51,6 +51,17 @@ const dayNumber = (moment: Date, timeZone?: string): number => {
   return day / (24 * 60 * 60 * 1000);
 };
 
+/** Whether a day begins then, in the time zone of the clock. */
+export const isMidnight = (
+  moment: string | undefined,
+  { timeZone }: Clock
+): boolean => {
+  const time = Date.parse(moment ?? "");
+  if (Number.isNaN(time)) return false;
+  const before = dayNumber(new Date(time - 1), timeZone);
+  return dayNumber(new Date(time), timeZone) !== before;
+};
+
 const clockOptions = (
   locale: HomeAssistant["locale"]
 ): Intl.DateTimeFormatOptions => ({

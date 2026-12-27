@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { nextChangeText } from "./coming-changes";
 import { pausedText } from "./display-pause";
 import { shownText } from "./display-lists";
 import { emit } from "./events";
@@ -147,6 +148,7 @@ export class OdsDisplayOverview extends LitElement {
     const clock = clockOf(this.hass);
     const last = momentText(display.lastDeliveredAt, clock);
     const name = shownText(display, dashboards, clock);
+    const next = nextChangeText(display, dashboards, clock);
     const shown = [
       ...(name ? [name] : []),
       ...(last ? [`${strings.displays.lastUpdate}: ${last}`] : []),
@@ -156,6 +158,13 @@ export class OdsDisplayOverview extends LitElement {
         <span class="text">
           <span class="name">${display.name}</span>
           <span class="shown">${shown.join(" · ")}</span>
+          ${
+            next
+              ? html`
+                  <span class="shown">${next}</span>
+                `
+              : nothing
+          }
           ${this.renderStates()}
         </span>
         <ha-icon class="open" icon="mdi:chevron-right"></ha-icon>
