@@ -12,14 +12,14 @@ Where the library does not fit, the second command fails, because it finds no te
 
 from importlib import metadata
 
+from custom_components.opendisplay_studio.native_colors import is_fitting_version
+
 
 def _library_fits() -> bool:
     try:
-        installed = metadata.version("epaper-dithering")
+        return is_fitting_version(metadata.version("epaper-dithering"))
     except metadata.PackageNotFoundError:
         return False
-    major, minor = installed.split(".")[:2]
-    return (7, 1) <= (int(major), int(minor)) < (8, 0)
 
 
 collect_ignore_glob = [] if _library_fits() else ["test_*.py"]

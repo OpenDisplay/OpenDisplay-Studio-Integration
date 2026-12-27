@@ -21,14 +21,10 @@ from PIL import Image, ImageChops, ImageDraw
 from .const import LOGGER
 from .fonts import DEFAULT_FONT
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
+from .item_failures import FailureKind, kind_of
 from .late_notice import with_late_notice
 from .measure import font_version
-from .native_colors import (
-    NativeColors,
-    NativeColorsError,
-    color_library,
-    in_native_colors,
-)
+from .native_colors import NativeColors, color_library, in_native_colors
 from .odl import Box
 from .primitives import DEFAULT_PRIMITIVES
 
@@ -87,7 +83,7 @@ class OdlRenderResult:
 
     png: bytes
     timings: dict[str, float]
-    # Whether every pixel has a color of the display, so that nothing is left to dither.
+    # Whether all of the picture has colors of the display, also a margin around it.
     has_native_colors: bool = False
 
 
@@ -226,8 +222,8 @@ class OdlRenderService:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._hanging = HangingRuns()
         self._ink_boxes: dict[bytes, InkBox | None] = {}
-        # The last reason that the log has for a picture without native colors.
-        self._color_failure = ""
+        # The last failure of native colors that the log has.
+        self._color_failure: FailureKind | None = None
 
     async def _async_in_slot[Result](
         self,
@@ -370,21 +366,24 @@ class OdlRenderService:
                 image = painted
                 if not show_margin:
                     cut = _Cut()
-            painted_at = monotonic()
+            encoded_from = monotonic()
             png = await asyncio.to_thread(
                 _encode_png, image, rotation, cut, show_margin=show_margin
             )
             completed_at = monotonic()
+            colors_ms = 0.0 if painted is None else (encoded_from - rendered_at) * 1000
             return OdlRenderResult(
                 png=png,
                 timings={
                     "queue": round((started_at - requested_at) * 1000, 2),
                     "render": round((rendered_at - started_at) * 1000, 2),
-                    "colors": round((painted_at - rendered_at) * 1000, 2),
-                    "encode": round((completed_at - painted_at) * 1000, 2),
+                    "colors": round(colors_ms, 2),
+                    "encode": round((completed_at - encoded_from) * 1000, 2),
                     "total": round((completed_at - requested_at) * 1000, 2),
                 },
-                has_native_colors=painted is not None,
+                has_native_colors=painted is not None
+                and not cut.margin
+                and cut.window is None,
             )
 
         return await self._async_in_slot(render)
@@ -400,16 +399,16 @@ class OdlRenderService:
         show_margin: bool,
     ) -> Image.Image | None:
         """Return the picture in the colors of the display, or None if that fails."""
-        library = color_library()
-        if library is None:
-            return None
-        photo_elements = [
-            element
-            for element in elements
-            if colors.makes_dots
-            and element["type"] in DEFAULT_PRIMITIVES.dithered_types
-        ]
         try:
+            library = color_library()
+            if library is None:
+                return None
+            photo_elements = [
+                element
+                for element in elements
+                if colors.makes_dots
+                and element.get("type") in DEFAULT_PRIMITIVES.dithered_types
+            ]
             photos = None
             if photo_elements:
                 # Pictures are loaded already, and must not be loaded again.
@@ -418,20 +417,25 @@ class OdlRenderService:
             return await asyncio.to_thread(
                 _paint, library, image, photos, colors, cut, show_margin=show_margin
             )
-        except Exception as err:  # noqa: BLE001 - colors never cost the picture
-            # The renderer may quote the address of a photo, which can hold a password.
-            is_known = isinstance(err, NativeColorsError)
-            self._tell_color_failure(str(err) if is_known else type(err).__name__)
+        except asyncio.CancelledError, GeneratorExit, KeyboardInterrupt, SystemExit:
+            raise
+        # Colors never cost the picture. A Rust panic is not even an `Exception`.
+        except BaseException as err:  # noqa: BLE001
+            self._tell_color_failure(kind_of(err))
             return None
 
-    def _tell_color_failure(self, reason: str) -> None:
-        """Write a line in the log, but not again for each change in the editor."""
-        if reason != self._color_failure:
-            self._color_failure = reason
+    def _tell_color_failure(self, failure: FailureKind) -> None:
+        """
+        Write a line in the log, but not again for each change in the editor.
+
+        The message of the error can quote the address of a photo with a password.
+        """
+        if failure != self._color_failure:
+            self._color_failure = failure
             LOGGER.warning(
-                "Pictures stay in full color, because their colors could not be "
-                "changed to those of the display: %s",
-                reason,
+                "Pictures stay in full color. Could not change their colors to those "
+                "of the display: %s in %s, line %d",
+                *failure,
             )
 
     async def _async_render_error(

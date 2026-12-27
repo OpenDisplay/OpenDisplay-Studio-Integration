@@ -10,8 +10,8 @@ OpenDisplay turns them into dots.
 
 from __future__ import annotations
 
+import re
 import sys
-from asyncio import CancelledError
 from itertools import chain
 from types import ModuleType
 from typing import Final, NamedTuple
@@ -21,14 +21,11 @@ from PIL import Image
 from .palette import palette_inks
 
 _LIBRARY: Final = "epaper_dithering"
-_OLDEST_VERSION: Final = (7, 1)
-_FIRST_UNKNOWN_VERSION: Final = (8, 0)
+# From 7.1 on, below 8. What is no plain release does not count.
+_FITTING_VERSION: Final = re.compile(r"7\.[1-9][0-9]*\.[0-9]+")
+_NEEDED_NAMES: Final = ("DitherOptions", "Palette", "dither_image")
 # Each pixel gets the nearest color, without dots.
 _WITHOUT_DOTS: Final = "none"
-
-
-class NativeColorsError(RuntimeError):
-    """The library could not do its work."""
 
 
 class NativeColors(NamedTuple):
@@ -45,6 +42,11 @@ class NativeColors(NamedTuple):
         return self.method != _WITHOUT_DOTS
 
 
+def is_fitting_version(version: str) -> bool:
+    """Return whether Studio can use this version of the library."""
+    return _FITTING_VERSION.fullmatch(version) is not None
+
+
 def color_library() -> ModuleType | None:
     """
     Return the library for colors that OpenDisplay has loaded, or None if none fits.
@@ -54,13 +56,10 @@ def color_library() -> ModuleType | None:
     """
     library = sys.modules.get(_LIBRARY)
     # There is no version yet while another thread loads it.
-    version = str(getattr(library, "__version__", "")).split(".")
-    try:
-        major_and_minor = tuple(map(int, version[:2]))
-    except ValueError:
+    if not is_fitting_version(str(getattr(library, "__version__", ""))):
         return None
-    fits = _OLDEST_VERSION <= major_and_minor < _FIRST_UNKNOWN_VERSION
-    return library if fits else None
+    has_all = all(callable(getattr(library, name, None)) for name in _NEEDED_NAMES)
+    return library if has_all else None
 
 
 def in_native_colors(
@@ -74,36 +73,16 @@ def in_native_colors(
 
     Each pixel gets the nearest one. Where the mask `photos` is not black the picture is
     made of dots instead, but what has exactly a color of the display stays solid there
-    too. This takes a while for a large picture, so call it from a thread. Whatever goes
-    wrong in the library raises `NativeColorsError`.
+    too. This takes a while for a large picture, so call it from a thread.
     """
-    try:
-        return _converted(library, picture, colors, photos)
-    except KeyboardInterrupt, SystemExit, CancelledError:
-        raise
-    # A Rust panic is not even an `Exception`.
-    except BaseException as err:
-        reason = f"{type(err).__name__}: {err}"
-        raise NativeColorsError(reason) from err
-
-
-def _converted(
-    library: ModuleType,
-    picture: Image.Image,
-    colors: NativeColors,
-    photos: Image.Image | None,
-) -> Image.Image:
     solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
-    box = None if photos is None else photos.getbbox()
-    if photos is None or box is None or not colors.makes_dots:
+    if photos is None or photos.getbbox() is None or not colors.makes_dots:
         return solid
     # A photo with a soft edge must not be mixed with the solid colors.
-    is_photo = photos.crop(box).point(lambda opacity: 255 if opacity else 0)
-    # Dots never go beyond pixels in colors of the display, so the box is enough.
-    dotted = solid.crop(box)
-    dotted.paste(picture.crop(box), mask=is_photo)
-    solid.paste(_in_inks(library, dotted, colors.palette, colors.method), box)
-    return solid
+    is_photo = photos.point(lambda opacity: 255 if opacity else 0)
+    solid.paste(picture, mask=is_photo)
+    # Of the whole display, or the dots of a photo would move with another photo.
+    return _in_inks(library, solid, colors.palette, colors.method)
 
 
 def _in_inks(

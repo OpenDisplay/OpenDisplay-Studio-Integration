@@ -26,7 +26,7 @@ type FailureKey = tuple[str | None, ...]
 type ErrorInfo = tuple[type[BaseException], BaseException, TracebackType | None]
 
 
-def _type_name(error: BaseException) -> str:
+def type_name(error: BaseException) -> str:
     """Return the name of the type of an error, also of a class that hides it."""
     name: str = type.__dict__["__name__"].__get__(type(error))
     return name
@@ -54,17 +54,17 @@ def message_of(error: BaseException) -> str:
 
 def error_text(error: BaseException) -> str:
     """Return the type and message of an error, even of one that cannot be read."""
-    kind = _type_name(error)
+    kind = type_name(error)
     message = message_of(error)
     return f"{kind}: {message}" if message else kind
 
 
-def _kind_of(error: BaseException) -> FailureKind:
+def kind_of(error: BaseException) -> FailureKind:
     """Return the type of an error and where it was raised, but not its message."""
     file, line = "", 0
     for frame, number in walk_tb(_traceback_of(error)):
         file, line = frame.f_code.co_filename, number
-    return _type_name(error), file, line
+    return type_name(error), file, line
 
 
 def _loggable(error: BaseException) -> ErrorInfo | None:
@@ -139,7 +139,7 @@ class FailureLog:
         if key not in self._known and len(self._known) >= MAX_ITEMS:
             self._known.clear()
         known = self._known.setdefault(key, set())
-        kind = _kind_of(error)
+        kind = kind_of(error)
         # An Inklet can make up a new type of error each time.
         if kind in known or len(known) >= MAX_KINDS:
             return False
@@ -186,7 +186,7 @@ class ItemFailures:
             if item["kind"] == "widget"
             else WarningCode.ELEMENT_FAILED
         )
-        told = message if self.tells_messages else _type_name(error)
+        told = message if self.tells_messages else type_name(error)
         self.warnings.append(item_warning(item, code, message=told))
 
     def report_hanging(self, item: dict[str, Any], error: HangingRunError) -> None:

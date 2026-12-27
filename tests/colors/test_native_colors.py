@@ -73,11 +73,13 @@ def test_a_picture_has_only_pure_inks_and_a_pure_ink_stays_itself(palette: str) 
 
 @pytest.mark.parametrize("palette", ["bwr", "spectra6"])
 def test_a_photo_is_made_of_dots_and_everything_else_is_solid(palette: str) -> None:
-    # A soft red edge, and a gray that no ink comes near.
+    # A soft red edge, and a gray that no ink comes near with pure white in it.
     image = picture(solid=(230, 40, 40), photo=(150, 150, 150))
+    pure = (25, 15, 35, 25)
+    image.paste(WHITE, pure)
     result = drawn(image, palette, "burkes", photo_mask())
-    dots = result.crop(PHOTO)
-    assert {BLACK, WHITE} <= colors_in(dots)
+    assert colors_in(result.crop(pure)) == {WHITE}
+    assert {BLACK, WHITE} <= colors_in(result.crop((20, 10, 40, 15)))
     result.paste(RED, PHOTO)
     assert colors_in(result) == {RED}
 
@@ -89,6 +91,21 @@ def test_a_see_through_photo_is_not_mixed_with_the_solid_picture() -> None:
         for opacity in (255, 1)
     ]
     assert results[0] == results[1]
+
+
+@pytest.mark.parametrize("method", ["burkes", "ordered"])
+def test_the_dots_of_a_photo_stay_when_another_one_appears(method: str) -> None:
+    # Farther left and further up, by a number of pixels that no pattern repeats after.
+    other = (3, 1, 10, 6)
+    alone = picture(solid=WHITE, photo=(150, 150, 150))
+    both, mask = alone.copy(), photo_mask()
+    both.paste((90, 90, 90), other)
+    mask.paste(255, other)
+    results = [
+        drawn(alone, "bw", method, photo_mask()),
+        drawn(both, "bw", method, mask),
+    ]
+    assert results[0].crop(PHOTO).tobytes() == results[1].crop(PHOTO).tobytes()
 
 
 def test_the_dashboard_chooses_how_the_dots_are_placed() -> None:

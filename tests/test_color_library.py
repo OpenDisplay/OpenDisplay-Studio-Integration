@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from io import BytesIO
 from logging import WARNING
 from threading import Event
 from types import ModuleType
@@ -13,10 +14,10 @@ from unittest.mock import MagicMock, Mock
 import pytest
 from PIL import Image
 
+from custom_components.opendisplay_studio import rendering
 from custom_components.opendisplay_studio.native_colors import (
     NativeColors,
     color_library,
-    in_native_colors,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
 
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 
 NAME = "epaper_dithering"
 BW = NativeColors("bw", "burkes")
+PRIVATE = "https://user:secret@camera.local"
 
 
 class RustPanicError(BaseException):
@@ -47,13 +49,21 @@ def fails(error: BaseException) -> Callable[..., Any]:
     return Mock(side_effect=error)
 
 
+def photo() -> dict[str, Any]:
+    content = BytesIO()
+    Image.new("RGB", (5, 5), "gray").save(content, format="PNG")
+    place = {"x": 2, "y": 2, "xsize": 5, "ysize": 5}
+    return {"type": "dlimg", "url": content.getvalue(), **place}
+
+
 async def render(
-    renderer: OdlRenderService, colors: NativeColors | None
+    renderer: OdlRenderService, colors: NativeColors | None, *more: dict[str, Any]
 ) -> OdlRenderResult:
     return await renderer.async_render(
         width=20,
         height=10,
-        elements=[],
+        # The renderer accepts that a hidden element has no type.
+        elements=[{"visible": False}, *more],
         background="white",
         accent_color="red",
         colors=colors,
@@ -65,23 +75,25 @@ async def render(
     [
         # The one of Home Assistant's own OpenDisplay, and the edges of what fits.
         ("6.1.1", False),
+        ("8", False),
         ("7.0.1", False),
         ("7.1.0", True),
         ("7.12.3", True),
         ("8.0.0", False),
         # Another thread is still importing it, or it is no release.
         (None, False),
-        ("unknown", False),
+        ("7.1.bad", False),
     ],
 )
 def test_only_a_fitting_version_is_used(
     monkeypatch: pytest.MonkeyPatch, version: str | None, *, fits: bool
 ) -> None:
-    loaded = ModuleType(NAME)
-    if version is not None:
-        loaded.__version__ = version  # type: ignore[attr-defined]
+    loaded = library(Mock())
+    loaded.__version__ = version  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, NAME, loaded)
     assert color_library() is (loaded if fits else None)
+    del loaded.dither_image
+    assert color_library() is None
 
 
 def test_studio_never_loads_the_library_itself(
@@ -96,38 +108,51 @@ def test_studio_never_loads_the_library_itself(
 
 
 @pytest.mark.parametrize(
-    ("loaded", "lines"),
+    ("loaded", "elements", "lines"),
     [
-        (library(fails(ValueError("no palette"))), 1),
-        (library(fails(RustPanicError("overflow"))), 1),
+        (library(fails(ValueError(PRIVATE))), [], 1),
+        (library(fails(RustPanicError(PRIVATE))), [], 1),
+        # Drawing the photo alone fails before the library is asked.
+        (library(Mock()), [photo()], 1),
         # Nothing went wrong here, so the log has no line.
-        (library(fails(ValueError()), version="6.1.1"), 0),
+        (library(fails(ValueError()), version="6.1.1"), [], 0),
     ],
 )
 async def test_without_a_working_library_the_picture_is_that_of_today(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     loaded: ModuleType,
+    elements: list[dict[str, Any]],
     lines: int,
 ) -> None:
+    generate = rendering.generate_image
+
+    async def draw(**arguments: Any) -> Any:
+        if arguments["background"] == rendering.SEE_THROUGH:
+            raise RustPanicError(PRIVATE)
+        return await generate(**arguments)
+
+    monkeypatch.setattr(rendering, "generate_image", draw)
     monkeypatch.setitem(sys.modules, NAME, loaded)
     renderer = OdlRenderService(cast("Any", None))
-    today = await render(renderer, None)
+    today = await render(renderer, None, *elements)
     for _ in range(2):
-        result = await render(renderer, BW)
+        result = await render(renderer, BW, *elements)
         assert result.png == today.png
         assert not result.has_native_colors
+        assert result.timings["colors"] == 0
     # A picture is drawn with every change in the editor, and one line says it all.
     warnings = [log for log in caplog.records if log.levelno >= WARNING]
     assert len(warnings) == lines
+    assert PRIVATE not in "".join(log.getMessage() for log in warnings)
 
 
-@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
-def test_a_stop_of_home_assistant_is_no_failure_of_the_library(
-    stop: type[BaseException],
+async def test_a_cancelled_drawing_is_no_failure_of_the_library(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with pytest.raises(stop):
-        in_native_colors(library(fails(stop())), Image.new("RGB", (2, 2)), BW)
+    monkeypatch.setitem(sys.modules, NAME, library(fails(asyncio.CancelledError())))
+    with pytest.raises(asyncio.CancelledError):
+        await render(OdlRenderService(cast("Any", None)), BW)
 
 
 async def test_colors_are_made_in_the_thread_and_the_place_of_the_drawing(
@@ -146,7 +171,8 @@ async def test_colors_are_made_in_the_thread_and_the_place_of_the_drawing(
     renderer = OdlRenderService(cast("Any", None), concurrency=1)
     drawing = asyncio.create_task(render(renderer, BW))
     # The loop only gets here if it is free while the library works.
-    await has_begun.wait()
+    async with asyncio.timeout(10):
+        await has_begun.wait()
     # With one place, nothing else is drawn meanwhile.
     is_place_taken = renderer._semaphore.locked()
     may_end.set()
