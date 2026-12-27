@@ -24,8 +24,10 @@ from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
 from .item_failures import FailureKind, kind_of
 from .late_notice import with_late_notice
 from .measure import font_version
-from .native_colors import NativeColors, color_library, in_native_colors
+from .missing_colors import replace_missing
+from .native_colors import Dots, NativeColors, color_library, in_native_colors
 from .odl import Box
+from .palette import Rgb
 from .primitives import DEFAULT_PRIMITIVES
 
 # Left, top, right and bottom (exclusive) of what an element draws.
@@ -136,6 +138,12 @@ class _Cut(NamedTuple):
     window: Box | None = None
     background: tuple[int, ...] = OPAQUE_WHITE
 
+    @classmethod
+    def within(cls, picture: dict[str, Any], margin: int, window: Box | None) -> _Cut:
+        """Return the cut for a picture, by what the renderer needs to know of it."""
+        resolver = ColorResolver(picture["accent_color"])
+        return cls(margin, window, resolver.resolve(picture["background"]))
+
     def of(self, image: Image.Image) -> Image.Image:
         """Return what the display gets."""
         if self.margin:
@@ -158,6 +166,7 @@ def _paint(  # noqa: PLR0913
     colors: NativeColors,
     cut: _Cut,
     *,
+    dots: dict[Rgb, Dots],
     show_margin: bool,
 ) -> Image.Image:
     """
@@ -166,11 +175,10 @@ def _paint(  # noqa: PLR0913
     Only that part is converted, because dots depend on what is beside them, and the
     editor has to show those of the display. Without `show_margin` the rest is cut off.
     """
-    mask = None
     if photos is not None:
         # Around the window there is no photo.
-        mask = cut._replace(background=(0, 0, 0, 0)).of(photos).getchannel("A")
-    shown = in_native_colors(library, cut.of(image), colors, mask)
+        photos = cut._replace(background=(0, 0, 0, 0)).of(photos)
+    shown = in_native_colors(library, cut.of(image), colors, photos, dots)
     if not show_margin:
         return shown
     cut.put_back(image, shown)
@@ -355,38 +363,28 @@ class OdlRenderService:
                 "data_provider": history,
                 "font_dirs": self._font_dirs,
             }
-            try:
-                image = await generate_image(elements=elements, **picture)
-            except (TypeError, ValueError, OSError) as err:
-                raise await self._async_render_error(err, elements, **picture) from err
-            rendered_at = monotonic()
-            if image.size != (width, height):
-                message = (
-                    f"ODL renderer returned {image.width}x{image.height}; "
-                    f"expected {width}x{height}"
-                )
-                raise OdlRenderError(message)
-            cut = _Cut(margin, window, ColorResolver(accent_color).resolve(background))
             painted = None
             if colors is not None:
                 painted = await self._async_painted(
-                    image, elements, picture, colors, cut, show_margin=show_margin
+                    elements, picture, colors, margin, window, show_margin=show_margin
                 )
-            if painted is not None:
-                image = painted
-                if not show_margin:
-                    cut = _Cut()
+            if painted is None:
+                image = await self._async_drawn(elements, picture)
+                colors_ms = 0.0
+                cut = _Cut.within(picture, margin, window)
+            else:
+                image, colors_ms = painted
+                cut = _Cut(margin, window) if show_margin else _Cut()
             encoded_from = monotonic()
             png = await asyncio.to_thread(
                 _encode_png, image, rotation, cut, show_margin=show_margin
             )
             completed_at = monotonic()
-            colors_ms = 0.0 if painted is None else (encoded_from - rendered_at) * 1000
             return OdlRenderResult(
                 png=png,
                 timings={
                     "queue": round((started_at - requested_at) * 1000, 2),
-                    "render": round((rendered_at - started_at) * 1000, 2),
+                    "render": round((encoded_from - started_at) * 1000 - colors_ms, 2),
                     "colors": round(colors_ms, 2),
                     "encode": round((completed_at - encoded_from) * 1000, 2),
                     "total": round((completed_at - requested_at) * 1000, 2),
@@ -398,21 +396,51 @@ class OdlRenderService:
 
         return await self._async_in_slot(render)
 
+    async def _async_drawn(
+        self, elements: list[dict[str, Any]], picture: dict[str, Any]
+    ) -> Image.Image:
+        """Return what the renderer draws, and say what is wrong if it cannot."""
+        try:
+            image: Image.Image = await generate_image(elements=elements, **picture)
+        except (TypeError, ValueError, OSError) as err:
+            raise await self._async_render_error(err, elements, **picture) from err
+        if image.size != (picture["width"], picture["height"]):
+            message = (
+                f"ODL renderer returned {image.width}x{image.height}; "
+                f"expected {picture['width']}x{picture['height']}"
+            )
+            raise OdlRenderError(message)
+        return image
+
     async def _async_painted(  # noqa: PLR0913
         self,
-        image: Image.Image,
         elements: list[dict[str, Any]],
         picture: dict[str, Any],
         colors: NativeColors,
-        cut: _Cut,
+        margin: int,
+        window: Box | None,
         *,
         show_margin: bool,
-    ) -> Image.Image | None:
-        """Return the picture in the colors of the display, or None if that fails."""
+    ) -> tuple[Image.Image, float] | None:
+        """
+        Return the picture in the colors of the display, and how long the colors took.
+
+        Return None if that fails. The picture must then be drawn as it was designed.
+        """
         try:
             library = color_library()
             if library is None:
                 return None
+            elements, background, dots = await asyncio.to_thread(
+                replace_missing,
+                elements,
+                picture["background"],
+                picture["accent_color"],
+                colors.palette,
+            )
+            picture = {**picture, "background": background}
+            image = await self._async_drawn(elements, picture)
+            drawn_at = monotonic()
             photo_elements = [
                 element
                 for element in elements
@@ -424,10 +452,21 @@ class OdlRenderService:
                 # Pictures are loaded already, and must not be loaded again.
                 alone = {**picture, "background": SEE_THROUGH, "session": NO_WEB}
                 photos = await generate_image(elements=photo_elements, **alone)
-            return await asyncio.to_thread(
-                _paint, library, image, photos, colors, cut, show_margin=show_margin
+            painted = await asyncio.to_thread(
+                _paint,
+                library,
+                image,
+                photos,
+                colors,
+                _Cut.within(picture, margin, window),
+                dots=dots,
+                show_margin=show_margin,
             )
+            return painted, (monotonic() - drawn_at) * 1000
         except asyncio.CancelledError, GeneratorExit, KeyboardInterrupt, SystemExit:
+            raise
+        # What cannot be drawn has nothing to do with its colors.
+        except OdlRenderError:
             raise
         # Colors never cost the picture. A Rust panic is not even an `Exception`.
         except BaseException as err:  # noqa: BLE001

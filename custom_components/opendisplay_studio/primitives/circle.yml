@@ -30,6 +30,7 @@ fields:
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
     nullable: true
     section: appearance
   - key: outline

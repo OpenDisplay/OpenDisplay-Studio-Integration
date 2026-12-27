@@ -14,6 +14,11 @@ import json
 from pathlib import Path
 from typing import Any, Final
 
+type Rgb = tuple[int, int, int]
+
+# How far the channels of a gray are apart at most.
+_GRAY: Final = 15
+
 _PALETTES: Final[dict[str, dict[str, Any]]] = json.loads(
     (Path(__file__).parent / "palettes.json").read_text(encoding="utf-8")
 )
@@ -45,19 +50,29 @@ def accent_color_for_palette(palette: str) -> str:
     return str(_PALETTES[palette]["accent"])
 
 
-def _channels(hex_color: str) -> tuple[int, int, int]:
+def _channels(hex_color: str) -> Rgb:
     red, green, blue = bytes.fromhex(hex_color.removeprefix("#"))
     return red, green, blue
 
 
-def palette_inks(palette: str) -> dict[str, tuple[int, int, int]]:
+def palette_inks(palette: str) -> dict[str, Rgb]:
     """Return the red, green and blue of each color of a palette, by its id."""
     return {
         color["id"]: _channels(color["hex"]) for color in _PALETTES[palette]["colors"]
     }
 
 
+def is_gray(color: Rgb) -> bool:
+    """Return whether this is a gray, black or white."""
+    return max(color) - min(color) <= _GRAY
+
+
 def lightness(color: str) -> float:
     """Return how light a supported color looks, from 0 for black to 1 for white."""
-    red, green, blue = (channel / 255 for channel in _channels(HEX_BY_COLOR[color]))
+    return lightness_of(_channels(HEX_BY_COLOR[color]))
+
+
+def lightness_of(color: Rgb) -> float:
+    """Return the same for red, green and blue."""
+    red, green, blue = (channel / 255 for channel in color)
     return 0.299 * red + 0.587 * green + 0.114 * blue

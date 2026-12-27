@@ -720,6 +720,10 @@ export interface PrimitiveField {
   studio?: boolean;
   /** Not shown for a display that has only black, white and grays. */
   needsColors?: boolean;
+  /** What a color is for if it is no ink. Only the backend needs it. */
+  colorUse?: "fill" | "paper";
+  /** What it is for while a switch of the element is on. */
+  colorUseWith?: Record<string, "ink" | "paper">;
   /** A name for what the field means, where another type has that under another key. */
   sharedAs?: string;
   /** The kinds of entity a field is for. */
