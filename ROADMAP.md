@@ -2957,13 +2957,13 @@ works without it.
     default. While it is on, signed-in administrators can ask an assistant which displays and
     dashboards there are. The overview of Studio's settings says whether it is on, with a link to
     the page of the integration.
-  - *Done so far (22.1c):* an assistant can read a dashboard. Studio hides what it recognizes as
-    private and what it does not understand, such as entities that the user did not share with
-    assistants. It cannot recognize everything: what a plain sentence says is sent. It can also
-    ask which Inklets and primitives there are and what each can be set to, and find the entities
-    that are shared with assistants, without their values. It is told how a dashboard is written,
-    with the limits of the validators. It cannot propose anything yet: the backend can read the YAML
-    of a proposal as the editor does, but no tool uses that.
+  - *Done so far (22.1c):* an assistant can read a dashboard as it is saved, with its texts, its
+    templates and the ids of the entities in it, shared with assistants or not. Studio leaves out
+    live values and pictures, and hides addresses, passwords and tokens that it recognizes. It can
+    also ask which Inklets and primitives there are and what each can be set to, and find the
+    entities that are shared with assistants, without their values. It is told how a dashboard is
+    written, with the limits of the validators. It cannot propose anything yet: the backend can read
+    the YAML of a proposal as the editor does, but no tool uses that.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

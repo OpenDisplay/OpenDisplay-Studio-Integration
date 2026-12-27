@@ -13,7 +13,7 @@ import voluptuous as vol
 
 from .assistant_access import Refusal
 from .assistant_format import dashboard_format
-from .assistant_hiding import SharedThings, is_plain, only_harmless
+from .assistant_hiding import without_secrets
 from .assistant_tools import (
     ANSWERS_ARE_DATA,
     ReadingTool,
@@ -69,9 +69,7 @@ class ListElements(ReadingTool):
     async def async_read(
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> dict[str, Any]:
-        return await hass.async_add_executor_job(
-            _listed, hass.data[DOMAIN].widgets, SharedThings(hass, "")
-        )
+        return await hass.async_add_executor_job(_listed, hass.data[DOMAIN].widgets)
 
 
 class DescribeElements(ReadingTool):
@@ -103,14 +101,13 @@ class DescribeElements(ReadingTool):
         return await hass.async_add_executor_job(
             _described,
             hass.data[DOMAIN].widgets,
-            SharedThings(hass, ""),
             set(inputs["types"]),
         )
 
 
-def _listed(registry: WidgetRegistry, nothing_shared: SharedThings) -> Definition:
+def _listed(registry: WidgetRegistry) -> Definition:
     """Return a line about each element. It takes too long for the event loop."""
-    inklets = _inklets(registry, nothing_shared, _usable_types(registry))
+    inklets = _inklets(registry, _usable_types(registry))
     names = ("type", "name", "description")
     answer = {
         "inklets": [
@@ -126,15 +123,13 @@ def _listed(registry: WidgetRegistry, nothing_shared: SharedThings) -> Definitio
     return within_limit(answer)
 
 
-def _described(
-    registry: WidgetRegistry, nothing_shared: SharedThings, types: set[str]
-) -> Definition:
+def _described(registry: WidgetRegistry, types: set[str]) -> Definition:
     """Return all about some elements. An Inklet and a primitive can share a type."""
     inklet_types = types & _usable_types(registry)
     if not types <= inklet_types | DEFAULT_PRIMITIVES.types | {FORMAT}:
         raise RefusedError(TYPE_UNKNOWN)
     answer: Definition = {
-        "inklets": _inklets(registry, nothing_shared, inklet_types),
+        "inklets": _inklets(registry, inklet_types),
         "primitives": [
             _primitive(DEFAULT_PRIMITIVES.definition(primitive_type))
             for primitive_type in sorted(types & DEFAULT_PRIMITIVES.types)
@@ -150,13 +145,11 @@ def _usable_types(registry: WidgetRegistry) -> set[str]:
     return {
         widget_type
         for widget_type in registry.widget_types
-        if len(widget_type) <= MAX_ID_LENGTH and is_plain(widget_type)
+        if len(widget_type) <= MAX_ID_LENGTH
     }
 
 
-def _inklets(
-    registry: WidgetRegistry, nothing_shared: SharedThings, types: Iterable[str]
-) -> list[Definition]:
+def _inklets(registry: WidgetRegistry, types: Iterable[str]) -> list[Definition]:
     """Return what an assistant may know of Inklets."""
     inklets = []
     for widget_type in sorted(types):
@@ -168,9 +161,8 @@ def _inklets(
             "sources": definition["sources"],
             "options": list(option_fields(definition).values()),
         }
-        # Studio knows its own texts. One of somebody else can say anything.
         is_ours = definition["builtin"]
-        inklets.append(inklet if is_ours else only_harmless(inklet, nothing_shared))
+        inklets.append(inklet if is_ours else without_secrets(inklet))
     return inklets
 
 
