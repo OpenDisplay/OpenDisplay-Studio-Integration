@@ -1,9 +1,15 @@
 import {
   arrivalFrom,
+  broughtInto,
+  broughtTo,
+  copiesFor,
+  degreesIn,
+  pasteRefusal,
+  pictureOf,
   insertAt,
   isInLayout,
-  itemOnDisplay,
   needPlaces,
+  storedPlaces,
   type Places,
 } from "./automatic-children";
 import { entryFor } from "./canvas-frames";
@@ -16,12 +22,14 @@ import { definitionFor } from "./item-fields";
 import { defaultItemName, itemType } from "./item-names";
 import {
   countedRotation,
+  inkMiddle,
   ownSeenBox,
   seenBoxOf,
   type PicturedTurns,
 } from "./seen-places";
+import { sizeLimit } from "./primitives";
+import { centerOf } from "./rotation";
 import {
-  displayOrigin,
   absoluteBox,
   allItems,
   isAutomatic,
@@ -31,7 +39,7 @@ import {
   topmost,
   type Offset,
 } from "./tree";
-import { isTurned } from "./turned-space";
+import { isTurned, NO_TURN, storedStep } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -59,9 +67,28 @@ export interface ClipboardData {
    * Only the picture that they were copied from knows how large a text is.
    */
   seen?: Record<string, ItemBounds>;
+  /**
+   * How far the middle of what a primitive draws is from that of its box, which only the picture
+   * knows. It counts in something turned.
+   */
+  ink?: Record<string, Offset>;
   /** The copies are called as the items, as a template or a file is known by its name. */
   keepsNames?: boolean;
 }
+
+/** No place can be stored farther away than this, on the largest display. */
+const FARTHEST = sizeLimit(4096);
+
+const isDistance = (value: unknown): boolean =>
+  typeof value === "number" && Math.abs(value) <= FARTHEST;
+
+/** Whether every offset that comes from another window is one. */
+export const areOffsets = (value: unknown): value is Record<string, Offset> =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.values(value).every(
+    (one: Partial<Offset> | null) => isDistance(one?.x) && isDistance(one?.y)
+  );
 
 /** Whether an element shows something that this version of Studio does not know, so cannot save. */
 export const hasUnknownBindings = (
@@ -91,23 +118,35 @@ const seenBoxes = (
     })
   );
 
-/** Copies the selection, with everything inside each element. */
+const inkOffsets = (
+  items: StudioItem[],
+  picture: PicturedTurns
+): Record<string, Offset> =>
+  Object.fromEntries(
+    items.flatMap((item) => {
+      if (item.kind !== "primitive") return [];
+      const ink = inkMiddle(item, picture);
+      const middle = centerOf(itemBounds(item));
+      return [[item.id, { x: ink.x - middle.x, y: ink.y - middle.y }]];
+    })
+  );
+
+/** Copies the selection as it is seen on the display, with everything inside each element. */
 export const copyItems = (
   dashboard: Dashboard,
   ids: string[],
   picture?: PicturedTurns
 ): ClipboardData => {
   const copied = topmost(dashboard, ids);
-  const items = copied.flatMap((id) => {
-    const found = locate(dashboard.items, id);
-    if (!found) return [];
-    const copy = structuredClone(found.item);
-    if (!isInLayout(dashboard.items, id)) {
-      translateItem(copy, found.offset.x, found.offset.y);
-    }
-    return [copy];
-  });
-  const data = { items, seen: seenBoxes(items, picture) };
+  const places = storedPlaces(picture);
+  const items = copied.flatMap(
+    (id) => broughtTo(dashboard.items, id, undefined, places) ?? []
+  );
+  const data = {
+    items,
+    seen: seenBoxes(items, picture),
+    ...(picture ? { ink: inkOffsets(items, picture) } : {}),
+  };
   return needPlaces(dashboard.items, copied)
     ? { ...data, source: structuredClone(dashboard) }
     : data;
@@ -115,15 +154,17 @@ export const copyItems = (
 
 /** The clipboard with its elements where they were on the display they were taken from. */
 export const withPlaces = (
-  { items, source, seen, keepsNames }: ClipboardData,
+  { source, ...data }: ClipboardData,
   places: Places
-): ClipboardData => ({
-  keepsNames,
-  seen,
-  items: source
-    ? items.flatMap(({ id }) => itemOnDisplay(source.items, id, places) ?? [])
-    : items,
-});
+): ClipboardData => {
+  if (!source) return data;
+  const items = data.items.flatMap(
+    ({ id }) => broughtTo(source.items, id, undefined, places) ?? []
+  );
+  const picture = pictureOf(places);
+  const seen = seenBoxes(items, picture);
+  return { ...data, items, seen, ink: inkOffsets(items, picture) };
+};
 
 /** Gives an element, and everything in it, new ids and the next default names. */
 const renew = (item: StudioItem, pool: StudioItem[]): void => {
@@ -159,7 +200,7 @@ export interface PasteTarget {
 /**
  * Where to paste, given the selection: into the selected container, else next to the
  * selected element in its container, else at the top level. A group is not pasted into;
- * that needs it entered. With something turned, or in it, it is beside the outermost of that.
+ * that needs it entered.
  */
 export const pasteTarget = (
   dashboard: Dashboard,
@@ -168,15 +209,38 @@ export const pasteTarget = (
   const mainId = selection.at(-1);
   const found = mainId ? locate(dashboard.items, mainId) : undefined;
   if (!found) return {};
-  const turned = outermost(dashboard.items, found.item.id, isTurned);
-  if (turned) {
-    const parentId = locate(dashboard.items, turned.id)?.parent?.id;
-    return { parentId, afterId: turned.id };
-  }
   if (found.item.kind === "container" && !found.item.grouped) {
     return { parentId: found.item.id };
   }
   return { parentId: found.parent?.id, afterId: found.item.id };
+};
+
+/**
+ * The same for something from the library. It does not go into anything turned by a click, but
+ * beside the outermost of that.
+ */
+export const targetOfNew = (
+  dashboard: Dashboard,
+  selection: string[]
+): PasteTarget => {
+  const turned = outermost(dashboard.items, selection.at(-1) ?? "", isTurned);
+  if (!turned) return pasteTarget(dashboard, selection);
+  const parentId = locate(dashboard.items, turned.id)?.parent?.id;
+  return { parentId, afterId: turned.id };
+};
+
+/** The same for a template, which can go into something turned where that takes it. */
+export const targetOfTemplate = (
+  dashboard: Dashboard,
+  selection: string[],
+  template: StudioItem,
+  definitions: PrimitiveDefinition[]
+): PasteTarget => {
+  const target = pasteTarget(dashboard, selection);
+  const { parentId } = target;
+  return pasteRefusal(dashboard, [template], parentId, definitions)
+    ? targetOfNew(dashboard, selection)
+    : target;
 };
 
 const listOf = (
@@ -271,11 +335,17 @@ export const pasteItems = (
           y: Math.round(placement.anchor.y - box.y),
         }
       : placement.delta;
-  const origin = displayOrigin(dashboard.items, target.parentId, bounds);
+  const { parentId: containerId } = target;
   const pool = allItems(dashboard.items);
   const copies = data.items.map((source) => {
-    const copy = structuredClone(source);
-    translateItem(copy, delta.x - origin.x, delta.y - origin.y);
+    const moved = structuredClone(source);
+    translateItem(moved, delta.x, delta.y);
+    const middle = centerOf(itemBounds(moved));
+    const ink = entryFor(data.ink, source.id) ?? { x: 0, y: 0 };
+    const copy = broughtInto(dashboard.items, moved, {
+      ...{ containerId, bounds },
+      middle: { x: middle.x + ink.x, y: middle.y + ink.y },
+    });
     // Each on its own, as in the tree: one that a layout has pushed far out moves alone.
     keepInReach(copy, dashboard.display, definitions);
     settle(copy, pool, dashboard, data.keepsNames);
@@ -299,7 +369,9 @@ export const pasteIntoLayout = (
 ): string[] => {
   if (!target.parentId) return [];
   const pool = allItems(dashboard.items);
-  const arrivals = items.map((original) => {
+  const { parentId } = target;
+  const fitted = copiesFor(dashboard, items, parentId, definitions);
+  const arrivals = fitted.map((original) => {
     const item = structuredClone(original);
     settle(item, pool, dashboard, keepsNames);
     return arrivalFrom(source?.items ?? [], original.id, item);
@@ -317,7 +389,8 @@ export const pasteIntoLayout = (
 
 /**
  * Duplicates the selection: each copy goes directly after its original, in the same
- * container, and is moved by `COPY_OFFSET` where the elements have places of their own.
+ * container, and is moved by `COPY_OFFSET` on the display where the elements have places of
+ * their own.
  * Returns the ids of the copies.
  */
 export const duplicateItems = (
@@ -331,7 +404,10 @@ export const duplicateItems = (
     if (!found) return [];
     const copy = structuredClone(found.item);
     if (!isInLayout(dashboard.items, id)) {
-      translateItem(copy, COPY_OFFSET, COPY_OFFSET);
+      const offset = { x: COPY_OFFSET, y: COPY_OFFSET };
+      const degrees = degreesIn(dashboard.items, found.parent);
+      const { x, y } = storedStep({ ...NO_TURN, degrees }, offset);
+      translateItem(copy, x, y);
       keepInReach(copy, dashboard.display, definitions);
     }
     renew(copy, pool);

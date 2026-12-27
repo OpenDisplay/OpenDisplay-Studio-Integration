@@ -39,6 +39,7 @@ import {
   removeFromTree,
   replaceItem,
   slotBeside,
+  topmost,
   type Offset,
 } from "./tree";
 import {
@@ -72,6 +73,7 @@ type Bounds = Record<string, ItemBounds>;
 /** Why a container does not take an element, or elements cannot be grouped or ungrouped. */
 export type Refusal =
   | { reason: "rotated" }
+  | { reason: "unturnable"; name: string }
   | { reason: "second-grid" }
   | { reason: "locked"; container: string }
   | { reason: "depth"; name: string }
@@ -113,7 +115,7 @@ const placementRefusal = (
   return element && { reason: "placement", element, layout };
 };
 
-/** What does not work, or not yet, with something turned or in it (19.7c). */
+/** Nobody has decided yet which way up something new is in there (19.7c). */
 const ROTATED: Refusal = { reason: "rotated" };
 
 const isInTurned = (items: StudioItem[], id: string): boolean =>
@@ -126,15 +128,15 @@ const hasSecondGrid = (items: StudioItem[]): boolean =>
 /**
  * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
  * does not arrange its elements refuses only what no container can have. With `isMove` they
- * are in the dashboard already, and are turned as they have to be there. `isBesideItself` is for
- * the copies of what is in that container, which are right there whatever is turned.
+ * are in the dashboard already. With `isFitted` they are not, but have the angle that they need
+ * there, as a copy of what is in that container. Something new has none.
  */
 export const insertionRefusal = (
   dashboard: Dashboard,
   arriving: StudioItem[],
   containerId: string | undefined,
   definitions: PrimitiveDefinition[],
-  { isMove = false, isBesideItself = false } = {}
+  { isMove = false, isFitted = false } = {}
 ): Refusal | undefined => {
   const { items } = dashboard;
   if (!isMove && hasSecondGrid([...items, ...arriving])) {
@@ -142,7 +144,7 @@ export const insertionRefusal = (
   }
   const container = containerOf(items, containerId);
   if (!container) return undefined;
-  const isNew = !isMove && !isBesideItself;
+  const isNew = !isMove && !isFitted;
   if (isNew && isInTurned(items, container.id)) return ROTATED;
   const isArranged = isAutomatic(container);
   if (isArranged && container.locked) {
@@ -187,20 +189,43 @@ export const groupRefusal = (
 };
 
 /**
- * Why a group cannot be dissolved: outside of it, an element would be too far away or lose the
- * turn of the group. One that was a container before stays one, and keeps its turn.
+ * Dissolves a group as `ungroupItem` does, and what was in a turned one is seen as before.
+ * `picture` knows about the middles of what primitives draw.
+ */
+export const dissolveGroup = (
+  dashboard: Dashboard,
+  id: string,
+  picture: PicturedTurns = { itemBounds: {} }
+): string[] => {
+  const group = containerOf(dashboard.items, id);
+  if (!group || !isTurned(group)) return ungroupItem(dashboard, id);
+  const own = turnAbout(framePoint(itemBounds(group)), ownRotation(group));
+  return ungroupItem(dashboard, id, (child) =>
+    rehung(child, own, NO_TURN, inkMiddle(child, picture))
+  );
+};
+
+/**
+ * Why a group cannot be dissolved: outside of it, an element would be too far away, or cannot take
+ * over the turn of the group. One that was a container before stays one, and keeps its turn.
  */
 export const ungroupRefusal = (
   dashboard: Dashboard,
   id: string,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): Refusal | undefined => {
   const group = containerOf(dashboard.items, id);
-  if (group && isTurned(group) && group.savedBackground === undefined) {
-    return ROTATED;
+  if (group && group.savedBackground === undefined) {
+    const refusal = turnRefusal(
+      group.children,
+      ownRotation(group),
+      definitions
+    );
+    if (refusal) return refusal;
   }
   const ungrouped = structuredClone(dashboard);
-  const freed = ungroupItem(ungrouped, id).flatMap(
+  const freed = dissolveGroup(ungrouped, id, picture).flatMap(
     (child) => locate(ungrouped.items, child)?.item ?? []
   );
   const tooFar = freed.find(
@@ -238,24 +263,17 @@ export const placementText = (
   return sentences.join(" ");
 };
 
-/** Why something is off for what is selected, and what works; empty if nothing is off. */
-export const rotationNotice = (
-  policy: DesignPolicy,
-  ids: string[],
-  isLocked = false
-): string => {
-  if (!policy.isHeldByRotation(ids)) return "";
-  const { partlyRotated, numbersWork } = strings.layoutRules;
-  const hasNumbers =
-    ids.length === 1 && policy.allows("place", ids) && !isLocked;
-  return hasNumbers ? `${partlyRotated} ${numbersWork}` : partlyRotated;
-};
+/** Why something is off for what is selected; empty if nothing is off. */
+export const rotationNotice = (policy: DesignPolicy, ids: string[]): string =>
+  policy.isHeldByRotation(ids) ? strings.layoutRules.rotatedApart : "";
 
 export const refusalText = (refusal: Refusal, isNew = false): string => {
   const text = strings.layoutRules;
   switch (refusal.reason) {
     case "rotated":
-      return text.rotated;
+      return text.newInRotated;
+    case "unturnable":
+      return text.unturnable(refusal.name);
     case "second-grid":
       return text.secondGrid;
     case "locked":
@@ -339,6 +357,7 @@ export interface Places {
   bounds: Bounds;
   /** The middles of what primitives draw, if the picture has them. */
   pivots?: ComposePreviewResponse["itemPivots"];
+  rotations?: ComposePreviewResponse["itemRotations"];
   /** The containers of the elements asked about, which store the places now. */
   freed: FreedContainer[];
 }
@@ -385,11 +404,11 @@ export const askForPlaces = async (
     Promise.all([...new Set(parents)].map(free)),
   ]);
   if (!drawn) return undefined;
-  return { bounds: drawn.itemBounds, pivots: drawn.itemPivots, freed };
+  return { ...storedPlaces(drawn), freed };
 };
 
-/** A copy of an element that stores where it is on the display. */
-export const itemOnDisplay = (
+/** A copy of an element that stores where it is on the upright display. */
+const itemOnDisplay = (
   items: StudioItem[],
   id: string,
   { bounds, freed }: Places
@@ -410,11 +429,22 @@ export const itemOnDisplay = (
 export const storedPlaces = (picture?: PicturedTurns): Places => ({
   bounds: picture?.itemBounds ?? {},
   pivots: picture?.itemPivots,
+  rotations: picture?.itemRotations,
   freed: [],
 });
 
+/** What the picture that places come from says about turns. */
+export const pictureOf = (places: Places): PicturedTurns => ({
+  itemBounds: places.bounds,
+  itemPivots: places.pivots,
+  itemRotations: places.rotations,
+});
+
 /** How far everything in a container is turned, with the container itself. */
-const degreesIn = (items: StudioItem[], container?: StudioItem): number =>
+export const degreesIn = (
+  items: StudioItem[],
+  container?: StudioItem
+): number =>
   container
     ? [container, ...ancestors(items, container.id)].reduce(
         (sum, item) => sum + ownRotation(item),
@@ -438,32 +468,51 @@ const turnFor = (
   return turnAbout(framePoint(itemBounds(item)), degrees);
 };
 
-/**
- * An element as it is in another container, or at the top level, where it is seen as before but
- * for a move `by` some pixels. The dashboard does not change.
- */
-const broughtTo = (
+/** Where an element of the display goes, and what is known about it there. */
+interface Goal {
+  containerId?: string;
+  bounds?: Bounds;
+  /** The turns around the element until now. */
+  from?: Turn;
+  /** The middle of what it draws. */
+  middle?: Offset;
+}
+
+/** An element with its places on the upright display, as it has to be in a container. */
+export const broughtInto = (
   items: StudioItem[],
-  itemId: string,
-  containerId: string | undefined,
-  places: Places = storedPlaces(),
+  item: StudioItem,
+  { containerId, bounds = {}, from, middle }: Goal,
   by: Offset = { x: 0, y: 0 }
-): StudioItem | undefined => {
-  const { bounds, pivots } = places;
-  const item = itemOnDisplay(items, itemId, places);
-  if (!item) return undefined;
-  const picture = { itemBounds: bounds, itemPivots: pivots };
-  const parentId = locate(items, itemId)?.parent?.id;
-  const from = turnFor(item, items, parentId, picture);
-  const to = turnFor(item, items, containerId, picture);
+): StudioItem => {
+  const to = turnFor(item, items, containerId, { itemBounds: bounds });
   const arriving =
-    from || to
-      ? rehung(item, from ?? NO_TURN, to ?? NO_TURN, inkMiddle(item, picture))
-      : item;
+    from || to ? rehung(item, from ?? NO_TURN, to ?? NO_TURN, middle) : item;
   const origin = displayOrigin(items, containerId, bounds);
   const { x, y } = storedStep(to, by);
   translateItem(arriving, x - origin.x, y - origin.y);
   return arriving;
+};
+
+/**
+ * An element as it is in another container, or at the top level, where it is seen as before but
+ * for a move `by` some pixels. The dashboard does not change.
+ */
+export const broughtTo = (
+  items: StudioItem[],
+  itemId: string,
+  containerId: string | undefined,
+  places: Places = storedPlaces(),
+  by?: Offset
+): StudioItem | undefined => {
+  const { bounds } = places;
+  const item = itemOnDisplay(items, itemId, places);
+  if (!item) return undefined;
+  const picture = pictureOf(places);
+  const parentId = locate(items, itemId)?.parent?.id;
+  const from = turnFor(item, items, parentId, picture);
+  const middle = inkMiddle(item, picture);
+  return broughtInto(items, item, { containerId, bounds, from, middle }, by);
 };
 
 /** For a move of an element that has its new place already. */
@@ -549,10 +598,66 @@ export const moveRefusal = (
   const change = newParent(dashboard.items, move);
   if (!item || !change) return undefined;
   const arriving = turnedFor(dashboard.items, item, change, definitions);
-  if (!arriving) return ROTATED;
+  if (!arriving) return { reason: "unturnable", name: item.name };
   return insertionRefusal(dashboard, [arriving], change.to?.id, definitions, {
     isMove: true,
   });
+};
+
+/** Why elements cannot keep their look where everything is turned by another `angle`. */
+const turnRefusal = (
+  items: StudioItem[],
+  angle: number,
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const item = items.find((one) => !canRehang(one, angle, definitions));
+  return item && { reason: "unturnable", name: item.name };
+};
+
+/** Why elements cannot be copied: a copy has the angle that is seen on the display. */
+export const copyRefusal = (
+  dashboard: Dashboard,
+  ids: string[],
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const { items } = dashboard;
+  const refusals = topmost(dashboard, ids).flatMap((id) => {
+    const { item, parent } = locate(items, id) ?? {};
+    if (!item) return [];
+    return turnRefusal([item], degreesIn(items, parent), definitions) ?? [];
+  });
+  return refusals.at(0);
+};
+
+/** Copies at the angle that they are seen at, as they have to be in a container. */
+export const copiesFor = (
+  { items }: Dashboard,
+  copies: StudioItem[],
+  containerId: string | undefined,
+  definitions: PrimitiveDefinition[]
+): StudioItem[] => {
+  const to = containerOf(items, containerId);
+  return copies.flatMap(
+    (item) => turnedFor(items, item, { to }, definitions) ?? []
+  );
+};
+
+/** Why copies, or a template, cannot go into a container. */
+export const pasteRefusal = (
+  dashboard: Dashboard,
+  copies: StudioItem[],
+  containerId: string | undefined,
+  definitions: PrimitiveDefinition[]
+): Refusal | undefined => {
+  const { items } = dashboard;
+  const angle = degreesIn(items, containerOf(items, containerId));
+  const fitted = copiesFor(dashboard, copies, containerId, definitions);
+  return (
+    turnRefusal(copies, angle, definitions) ??
+    insertionRefusal(dashboard, fitted, containerId, definitions, {
+      isFitted: true,
+    })
+  );
 };
 
 /**

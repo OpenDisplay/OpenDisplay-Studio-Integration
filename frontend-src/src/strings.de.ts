@@ -1773,9 +1773,14 @@ export const german: StringsOverride = {
     },
     notSingle: (label: string): string =>
       `Der Wert von ${label} ist kein einzelner Ausdruck.`,
-    rotated: "Das geht noch nicht mit etwas Gedrehtem oder darin.",
-    partlyRotated: "Manches geht noch nicht in etwas Gedrehtem.",
-    numbersWork: "Position und Größe lassen sich in den Eigenschaften ändern.",
+    newInRotated:
+      "Neue Elemente lassen sich noch nicht in etwas Gedrehtes einfügen. " +
+      "Füge sie daneben ein und verschiebe sie dann hinein.",
+    unturnable: (name) =>
+      `„${name}“ lässt sich beim Hinein- oder Herausnehmen nicht mitdrehen. Das geht nie bei ` +
+      "„Debug grid“ und bei Elementen, deren Position oder Drehung ein Ausdruck bestimmt.",
+    rotatedApart:
+      "Diese Elemente sind nicht alle im selben gedrehten Container. Verschiebe sie einzeln.",
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
       "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",

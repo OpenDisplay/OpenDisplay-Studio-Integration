@@ -446,25 +446,29 @@ test("a turned container does not take a new element yet, and says so", async ({
   await pointAt(page, 200, 150);
   await page.mouse.up();
 
-  const refusal = page
-    .getByRole("alert")
-    .filter({ hasText: "This does not work yet with something rotated or in" });
+  const refusal = page.getByRole("alert").filter({
+    hasText: "New elements cannot be added to something rotated yet.",
+  });
   await expect(refusal).toBeVisible();
   await expect(page.locator(".layer-row")).toHaveCount(4);
 
-  const reason = "Some things do not work yet in something rotated.";
   await row(page, "title").click();
+  await expect(page.locator("ods-inspector .locked-notice")).toHaveCount(0);
+  await expect(page.locator(".turned-lock")).toHaveCount(0);
+  await expect(rotateHandle(page)).toBeVisible();
+  await page.keyboard.press("Control+d");
+  await expect(page.locator(".layer-row")).toHaveCount(5);
+
+  const reason = "These elements are not all in the same rotated container.";
+  await row(page, "title").click();
+  await row(page, "free").click({ modifiers: ["Shift"] });
   await expect(outline(page, "title").locator(".turned-lock")).toHaveAttribute(
     "title",
     new RegExp(reason)
   );
   await expect(page.locator("ods-inspector .locked-notice")).toContainText(
-    `${reason} Position and size can be changed in the properties.`
+    reason
   );
-  await expect(rotateHandle(page)).toBeVisible();
-
-  await page.keyboard.press("Control+d");
-  await expect(page.locator(".layer-row")).toHaveCount(5);
 
   // Nothing is off for a turned Inklet itself.
   await row(page, "clock").click();

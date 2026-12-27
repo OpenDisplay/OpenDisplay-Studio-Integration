@@ -700,6 +700,25 @@ test.describe("groups", () => {
     const after = await item(page, "left").boundingBox();
     expect(after).toEqual(before);
     await expect(page.locator(".selection.selected")).toHaveCount(2);
+
+    // Those of a turned group are turned themselves then.
+    await page.keyboard.press("Control+z");
+    await row(page, "cluster").click();
+    const turnRight = { name: "Turn 90° to the right" };
+    await page.getByRole("button", turnRight).click();
+    const placeOfLeft = async () => {
+      const box = await item(page, "left").boundingBox();
+      if (!box) throw new Error("It is not on the canvas");
+      const { x, y, width, height } = box;
+      return [x, y, width, height].map(Math.round);
+    };
+    await expect
+      .poll(async () => (await placeOfLeft())[3])
+      .toBeGreaterThan(before?.height ?? 0);
+    const turned = await placeOfLeft();
+    await page.keyboard.press("Control+Shift+g");
+    await expect(row(page, "left")).toHaveAttribute("data-depth", "0");
+    await expect.poll(placeOfLeft).toEqual(turned);
   });
 
   test("are selected as a whole when one of their children is clicked", async ({
