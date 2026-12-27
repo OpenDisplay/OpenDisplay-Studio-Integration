@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import Callable
 from copy import deepcopy
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Final, NoReturn
 
@@ -21,6 +22,8 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.fonts import FONT_PATTERN
 from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.validation import (
+    LONG_ADDRESS,
+    MAX_EMBEDDED_LENGTH,
     MAX_TEXT_LENGTH,
     DashboardValidationError,
     boolean,
@@ -188,6 +191,8 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
         _malformed(f"{where}: unknown geometry {raw.get('geometry')!r}")
     if not isinstance(raw.get("automaticPlacement"), bool):
         _malformed(f"{where}: automaticPlacement must be true or false")
+    if not isinstance(raw.get("dithering", False), bool):
+        _malformed(f"{where}: dithering must be true or false")
     fields = raw.get("fields")
     if not isinstance(fields, list) or not fields:
         _malformed(f"{where} requires fields")
@@ -300,6 +305,15 @@ class PrimitiveRegistry:
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
+
+    @cached_property
+    def dithered_types(self) -> frozenset[str]:
+        """Return the types that are made of dots, such as photos."""
+        return frozenset(
+            primitive_type
+            for primitive_type, definition in self._definitions.items()
+            if definition.get("dithering", False)
+        )
 
     def allows_automatic_placement(self, primitive_type: str) -> bool:
         """Return whether an automatic container can place a type directly."""
@@ -543,6 +557,18 @@ def _check_color(
     return color(value, name, allow_none=bool(field.get("nullable")))
 
 
+def _check_image(
+    field: dict[str, Any],
+    value: object,
+    name: str,
+    _display: tuple[int, int],
+    _relative: bool,  # noqa: FBT001
+) -> str:
+    if isinstance(value, str) and LONG_ADDRESS.match(value):
+        return string(value, name, MAX_EMBEDDED_LENGTH)
+    return _normalize_text(field, value, name)
+
+
 _CHECKS: dict[str, Check] = {
     "number": _check_number,
     "slider": _check_slider,
@@ -553,6 +579,7 @@ _CHECKS: dict[str, Check] = {
     "flags": lambda field, value, name, _d, _r: _flags(value, field["options"], name),
     "font": lambda _f, value, name, _d, _r: _font(value, name),
     "icon": lambda _f, value, name, _d, _r: _icon(value, name),
+    "image": _check_image,
     "points": lambda _f, value, name, display, relative: _points(
         value, name, display, relative=relative
     ),

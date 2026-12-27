@@ -405,6 +405,24 @@ class TestNaming:
     def test_what_is_not_on_the_web_is_not_named(self, url: str) -> None:
         assert addresses(advanced(image(url))) == []
 
+    def test_a_picture_inside_a_template_is_not_shown_but_the_rest_is(self) -> None:
+        def described(data: str) -> dict[str, Any]:
+            template = (
+                "{{ 'data:image/png;base64," + data + "' if is_state('a.b', 'on') "
+                "else 'https://example.org/a.png' }}"
+            )
+            item = image("/local/a.png", expressions={"url": template})
+            [found] = addresses(advanced(item))
+            return found
+
+        first, second = described("QUJD REVG"), described("R0hJ")
+
+        assert first["address"] == (
+            "{{ 'data:image/png…' if is_state('a.b', 'on') "
+            "else 'https://example.org/a.png' }}"
+        )
+        assert first["id"] != second["id"]
+
     def test_an_address_that_is_only_drawn_as_text_is_not_named(self) -> None:
         assert addresses(advanced(text(value=PHOTO))) == []
 

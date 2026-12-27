@@ -981,17 +981,6 @@ side by up to its own width. Leave that much room around the box.
 Accepted: a text that fits is drawn exactly as without a box, and so is its outline.
 Since: 19.8
 
-## A text does not shrink to its box in an automatic layout
-
-In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
-without a box. When the layout is taken away it shrinks again, and Studio says that it looks
-different. Put the text into a plain container in the layout, and it shrinks there. With an angle of
-its own its frame can be drawn some pixels beside it in the layout: the text turns about its letters
-there, and the editor goes by the middle of the frame.
-
-Accepted for now: step 19.8b decides it.
-Since: 19.8
-
 ## Colored words in a box stand a little higher or lower
 
 One line with color markup that shrinks to its box is not at the same height in it as the same line
@@ -1050,3 +1039,98 @@ that save is kept, and can be restored after the update.
 
 Accepted: no setting is protected from this. No step changes it yet.
 Since: before 21.1a
+## A picture inside a dashboard looks soft in a larger frame
+
+Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot
+make it sharp again when the frame grows later. Put it in again from its source at the new size.
+
+Accepted: the small size is what lets it travel with the dashboard.
+Since: 17.9
+
+## "Crop" shows more of a picture that was put into the dashboard
+
+"Crop" does not scale, so the part it shows depends on the size of the picture, and Studio has shrunk
+that. "Cover", "Contain" and "Stretch" show the same part as before. Use "Cover".
+
+Accepted: step 17.9b switches the button off for "Crop" and says why.
+Since: 17.9
+
+## The panel opens slowly with many pictures inside dashboards
+
+The panel loads all dashboards whole when it opens, with the pictures inside them. Many dashboards
+with some hundred kilobytes each take long on a slow connection. Pictures in the media folder do not
+have this effect.
+
+Accepted: few dashboards have such pictures. No step changes it yet.
+Since: 17.9
+
+## Pictures in the options of Inklets do not count for the limit of a dashboard
+
+Only the pictures of Image elements count for the 400,000 characters of a dashboard. One in an option
+of an Inklet has the limit of that option, 4,096 characters for a text.
+
+Accepted: such a picture is small.
+Since: 17.9
+
+## A dashboard with extremely much text cannot be saved or previewed
+
+Home Assistant cuts the connection when the panel sends it more than 4 MB at once. A dashboard comes
+near that only with hundreds of the longest texts, above all with emoji, and a picture inside it adds
+up to 400 KB. The panel then loses its connection, and what was not saved stays unsaved. Fewer or
+shorter texts help, or a smaller picture.
+
+Accepted: it was nearly possible without pictures before. No step changes it yet.
+Since: before 17.9
+## An assistant gets the names of all displays and dashboards
+
+While AI assistants may use Studio, the names go to them as they are, also those of displays and
+dashboards that show something you did not share with assistants. Only web addresses that begin like
+`https://` and Bluetooth addresses are taken out. Give them names that tell nothing private, or leave
+the switch off.
+
+Accepted: a name is what the user and the assistant call a dashboard by. No step changes it yet.
+Since: 22.1b
+
+## An assistant does not learn of a broken dashboard
+
+A dashboard that Studio cannot use is not in the list that an assistant gets. The list of dashboards
+in Studio shows it and says what is wrong.
+
+Accepted: an assistant could do nothing with it. No step changes it yet.
+Since: 22.1b
+
+## An assistant can stop working when you turn off AI assistants in Studio
+
+If "OpenDisplay Studio" is still selected in the settings of an assistant, Home Assistant refuses all
+of its tools, and it answers with an error. The same happens while Studio is disabled or after it was
+removed. Deselect it there first, or do it afterwards and save.
+
+Accepted: off has to mean that no assistant can know of Studio, and the page with the switch says it.
+No step changes it yet.
+Since: 22.1b
+## A new Text lands a little beside the pointer
+
+A new Text that is dropped from the Library lands some pixels beside the pointer (2 to 4 in a test),
+in upright containers too. Its size is only estimated until the first picture after the drop.
+
+Accepted: the backend measures a text, so its real size is known only after the drop.
+Since: before 19.7c
+
+## Texts beside each other can get different letter sizes
+
+Each Text with a box looks for the largest size that fits its own box or its own place in a row, a
+column, a grid or a masonry. So a short text beside a long one can have larger letters. By the top or
+the bottom of their places, their lines can also stand some pixels higher or lower than each other.
+Give all of them a `size` that also fits the longest one.
+
+Accepted: each text is as large as it can be. No step changes it yet.
+Since: 19.8
+
+## Two drawings that never end stop all pictures
+
+At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a
+drawing, that place stays taken until Home Assistant restarts, and two such drawings stop all
+previews and sends. Only Inklets are stopped after a while.
+
+Accepted: it has not been seen yet. No step changes it yet.
+Since: before 17.2

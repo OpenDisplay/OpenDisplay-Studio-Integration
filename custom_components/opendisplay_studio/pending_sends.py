@@ -17,6 +17,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, loaded_display
 from .listeners import Listeners
+from .private_errors import traceback_without_addresses, without_addresses
 from .rendering import OdlRenderError
 from .send_checks import check_display, ready_dashboard
 from .send_rules import Paused, Wait
@@ -26,8 +27,6 @@ from .sending import (
     decision_for,
     is_overridden,
     log_refused,
-    traceback_without_addresses,
-    without_addresses,
 )
 from .turns import Turns
 

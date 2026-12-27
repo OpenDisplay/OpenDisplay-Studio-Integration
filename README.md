@@ -1624,6 +1624,9 @@ It has these jobs:
   Each prints the coverage of its own part only.
   Versions from the oldest supported one, 2026.10.0 in `hacs.json`, up to the tested one are
   not tested.
+- **Test the colors of displays** runs `tests/colors` with the libraries of OpenDisplay from HACS,
+  see `requirements_colors.txt`. The other jobs have the older ones of Home Assistant's own
+  OpenDisplay integration, and leave these tests out.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
   with a version of the library that has no wheel for the computer, then adds the wheel.
   Home Assistant has to keep running, the log has to give the reason, stored dashboards must

@@ -754,6 +754,8 @@ export interface PrimitiveDefinition {
     | "canvas";
   /** Whether an automatic container can place this type without an absolute wrapper. */
   automaticPlacement: boolean;
+  /** Whether it is made of dots in the colors of the display, as a photo is. */
+  dithering?: boolean;
   /** How far a new box or line reaches from where it is dropped. */
   extent?: { x: number; y: number };
   fields: PrimitiveField[];

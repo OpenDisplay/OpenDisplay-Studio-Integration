@@ -17,10 +17,11 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
+from .private_errors import traceback_without_addresses
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
@@ -176,14 +177,9 @@ def _entry_device(
     return devices[0] if devices else None
 
 
-def _entry_name(entry: ConfigEntry, device: Any) -> str:
-    """
-    Return the name of an entry's device, or the title of the entry if it has none.
-
-    The registry of Home Assistant 2026.10 has a second type of device with the same
-    names. Older versions do not know that type, so it is not named here.
-    """
-    return str((device and (device.name_by_user or device.name)) or entry.title)
+def _entry_name(entry: ConfigEntry, device: dr.AnyDeviceEntry | None) -> str:
+    """Return the name of an entry's device, or the title of the entry without one."""
+    return (device and (device.name_by_user or device.name)) or entry.title
 
 
 def _loaded_data(entry: ConfigEntry) -> Any:
@@ -327,23 +323,22 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     return sorted(known, key=lambda display: str(display["name"]).casefold())
 
 
-def _entry_ids(device: Any) -> Iterable[str]:
+def entry_ids(device: dr.AnyDeviceEntry) -> set[str]:
     """
     Return the entries that a device belongs to.
 
-    Since Home Assistant 2026.8 that is one, and from 2026.10 on asking for more is
-    deprecated. Only the ID of a device that was split then still stands for several.
+    That is one, and asking for more is deprecated. Only the ID of a device that Home
+    Assistant has split still stands for several.
     """
-    if getattr(device, "is_composite_device", True):
-        entry_ids: set[str] = device.config_entries
-        return entry_ids
-    return (str(device.config_entry_id),)
+    if device.is_composite_device:
+        return device.config_entries
+    return {device.config_entry_id}
 
 
 def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:
     """Go through the entries of a device that belong to OpenDisplay."""
     device = dr.async_get(hass).async_get(device_id)
-    for entry_id in _entry_ids(device) if device else ():
+    for entry_id in entry_ids(device) if device else ():
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
             yield entry
@@ -548,9 +543,11 @@ async def async_upload(
         # does, and a picture that it queued before can land on this one later. Only its
         # image entity tells.
         is_certain = has_arrived and bool(states or not can_answer)
-    except Exception:  # noqa: BLE001
+    except Exception as err:  # noqa: BLE001
         # The upload itself has ended. Its picture is just not remembered.
-        LOGGER.exception("Could not note how an upload ended")
+        LOGGER.error(
+            "Could not note how an upload ended:\n%s", traceback_without_addresses(err)
+        )
     finally:
         # Other sends may wait for this.
         sent_pictures.finish(upload, states, has_arrived=is_certain)

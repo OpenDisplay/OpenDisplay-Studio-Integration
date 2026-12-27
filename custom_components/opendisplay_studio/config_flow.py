@@ -4,15 +4,30 @@ from __future__ import annotations
 
 from typing import Any, override
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+import voluptuous as vol
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
+from homeassistant.helpers.selector import BooleanSelector
 
-from .const import DOMAIN, NAME
+from .const import CONF_ASSISTANTS, DOMAIN, NAME
 
 
 class OpenDisplayStudioConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single local OpenDisplay Studio config entry."""
 
     VERSION = 2
+
+    @staticmethod
+    @callback
+    @override
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the page behind "Configure"."""
+        return OpenDisplayStudioOptionsFlow()
 
     @override
     async def async_step_user(
@@ -27,3 +42,20 @@ class OpenDisplayStudioConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=NAME, data={})
+
+
+class OpenDisplayStudioOptionsFlow(OptionsFlow):
+    """Let the user decide whether AI assistants may use Studio."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the switch, and store it."""
+        options = self.config_entry.options
+        if user_input is not None:
+            return self.async_create_entry(data={**options, **user_input})
+        is_on = options.get(CONF_ASSISTANTS, False)
+        switch = vol.Required(CONF_ASSISTANTS, default=is_on)
+        return self.async_show_form(
+            step_id="init", data_schema=vol.Schema({switch: BooleanSelector()})
+        )

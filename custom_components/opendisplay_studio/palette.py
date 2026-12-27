@@ -45,9 +45,19 @@ def accent_color_for_palette(palette: str) -> str:
     return str(_PALETTES[palette]["accent"])
 
 
+def _channels(hex_color: str) -> tuple[int, int, int]:
+    red, green, blue = bytes.fromhex(hex_color.removeprefix("#"))
+    return red, green, blue
+
+
+def palette_inks(palette: str) -> dict[str, tuple[int, int, int]]:
+    """Return the red, green and blue of each color of a palette, by its id."""
+    return {
+        color["id"]: _channels(color["hex"]) for color in _PALETTES[palette]["colors"]
+    }
+
+
 def lightness(color: str) -> float:
     """Return how light a supported color looks, from 0 for black to 1 for white."""
-    red, green, blue = (
-        int(HEX_BY_COLOR[color][start : start + 2], 16) / 255 for start in (1, 3, 5)
-    )
+    red, green, blue = (channel / 255 for channel in _channels(HEX_BY_COLOR[color]))
     return 0.299 * red + 0.587 * green + 0.114 * blue

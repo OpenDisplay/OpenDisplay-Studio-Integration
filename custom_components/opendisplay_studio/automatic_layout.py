@@ -21,7 +21,6 @@ from odl_layout import (  # type: ignore[import-untyped]
     resolve_layout,
 )
 
-from .exact_text import without_box
 from .frame_primitives import (
     TEXT_TYPES,
     empty_frame_warnings,
@@ -201,7 +200,7 @@ class _Arranger:
     def _measured(self, item: _Item, constraints: Constraints) -> MeasuredSize:
         """Return the size an item wants when no layout rule sets it."""
         if item["kind"] == "primitive":
-            element = without_box(DEFAULT_PRIMITIVES.element(item["primitive"]))
+            element = DEFAULT_PRIMITIVES.element(item["primitive"])
             return measure_primitive(element, constraints, self._texts)
         size = item if item["kind"] == "container" else self._default_size(item)
         width, height = size["width"], size["height"]
@@ -274,7 +273,7 @@ class _Arranger:
         try:
             self._check_size(item, frame)
             if is_primitive:
-                element = without_box(DEFAULT_PRIMITIVES.element(item["primitive"]))
+                element = DEFAULT_PRIMITIVES.element(item["primitive"])
                 self.result.primitives[item["id"]] = fit_primitive(
                     item, element, frame, self._texts
                 )

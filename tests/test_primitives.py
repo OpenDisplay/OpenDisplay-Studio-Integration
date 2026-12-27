@@ -293,6 +293,7 @@ class TestLoader:
             ({"category": ""}, "category"),
             ({"type": "Other"}, "does not match"),
             ({"automaticPlacement": "sometimes"}, "automaticPlacement"),
+            ({"dithering": "sometimes"}, "dithering"),
         ],
     )
     def test_rejects_a_malformed_header(

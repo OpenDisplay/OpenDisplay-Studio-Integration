@@ -84,6 +84,15 @@ def image_element(url: str) -> dict[str, Any]:
     }
 
 
+def logged_by_studio(caplog: pytest.LogCaptureFixture) -> str:
+    """Return the log without what the tests of Home Assistant write into it."""
+    return "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("custom_components.")
+    )
+
+
 async def load(
     hass: HomeAssistant, url: str
 ) -> tuple[list[dict[str, Any]], list[RenderWarning]]:
@@ -188,6 +197,24 @@ async def test_an_unknown_media_source_is_reported_not_drawn(
 
     assert loaded == []
     assert "no such item" in str(warnings[0].details["message"])
+
+
+async def test_a_text_to_speak_is_never_handed_to_its_service(
+    hass: HomeAssistant,
+) -> None:
+    """The service gets the text as soon as Home Assistant resolves the address."""
+    with patch(
+        "homeassistant.components.media_source.async_resolve_media",
+        AsyncMock(return_value=PlayMedia("/api/tts_proxy/a.mp3", "audio/mpeg")),
+    ) as resolve:
+        loaded, warnings = await load(hass, "media-source://tts/cloud?message=away")
+
+    assert resolve.await_count == 0
+    assert loaded == []
+    assert warnings[0].details == {
+        "url": "media-source://tts/cloud",
+        "message": "text to speech gives no picture",
+    }
 
 
 async def test_a_camera_entity_is_drawn_from_its_current_picture(
@@ -491,12 +518,24 @@ async def test_a_null_byte_in_a_path_leaves_only_its_picture_out(
     ]
 
 
-async def test_a_picture_inside_its_address_is_drawn(hass: HomeAssistant) -> None:
-    address = f"data:image/png;base64,{b64encode(png()).decode()}"
+@pytest.mark.parametrize(
+    ("kind", "reaches_the_renderer"),
+    [
+        ("data:image/png;base64,", True),
+        # The renderer cannot read these.
+        ("DATA:image/PNG;base64,", False),
+        ("data:image/PNG;BASE64,", False),
+    ],
+)
+async def test_a_picture_inside_its_address_is_drawn(
+    hass: HomeAssistant, kind: str, *, reaches_the_renderer: bool
+) -> None:
+    address = kind + b64encode(png()).decode()
 
     loaded, warnings = await load(hass, address)
 
     assert warnings == []
+    assert (loaded[0]["url"] == address) is reaches_the_renderer
     assert ink_box(await render(loaded)) == (20, 30, 70, 70)
 
 

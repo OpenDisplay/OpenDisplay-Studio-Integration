@@ -17,6 +17,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.selector import EntitySelector
 
+from .devices import entry_ids
+
 if TYPE_CHECKING:
     from collections.abc import Collection
 
@@ -166,7 +168,7 @@ class HomeEntities:
         config_entries = self._hass.config_entries
         integrations = {
             config_entry.domain
-            for entry_id in device.config_entries
+            for entry_id in entry_ids(device)
             if (config_entry := config_entries.async_get_entry(entry_id))
         }
         return all(

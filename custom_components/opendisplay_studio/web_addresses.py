@@ -19,6 +19,7 @@ from typing import Any, Final
 from .dashboard_files import DashboardFileError
 from .images import is_web_address
 from .items import every_item
+from .validation import without_picture_data
 from .web_servers import (
     ADDRESS_IN_TEXT,
     authorities_in_text,
@@ -208,7 +209,7 @@ def _described(address: str, uses: _Uses) -> dict[str, Any]:
         unknown = unknown or contacted.unknown
     return {
         "id": address_id(address),
-        "address": address,
+        "address": without_picture_data(address),
         "servers": list(servers),
         "serverUnknown": unknown,
         "template": any(template for _, template in uses.names),

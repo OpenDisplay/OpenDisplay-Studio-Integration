@@ -14,9 +14,10 @@ from .const import LOGGER
 from .devices import list_display_devices, png_digest
 from .kept_pictures import KeptPicture
 from .orientation_card import async_draw_orientation_card
+from .private_errors import without_addresses
 from .rendering import OdlRenderError
 from .send_history import Cause
-from .sending import SendRequest, async_send_picture, without_addresses
+from .sending import SendRequest, async_send_picture
 
 
 @websocket_api.websocket_command(

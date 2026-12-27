@@ -14,7 +14,7 @@ from .items import every_item, primitive_expressions
 from .outside_access import UncheckedField
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .render_warnings import RenderWarning, WarningCode, item_warning
-from .validation import DashboardValidationError
+from .validation import DashboardValidationError, without_picture_data
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -50,6 +50,10 @@ class Resolution:
 
 class _Failed(Exception):  # noqa: N818
     """One expression did not produce a usable value."""
+
+    def __init__(self, message: str) -> None:
+        """Keep the reason without the data of a picture in it."""
+        super().__init__(without_picture_data(message))
 
 
 def _expression_warning(item: dict[str, Any], key: str, message: str) -> RenderWarning:
