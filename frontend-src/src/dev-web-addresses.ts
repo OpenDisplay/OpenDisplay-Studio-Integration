@@ -11,6 +11,14 @@ const IMAGE_ADDRESS = /^https?:\/\//;
 const FIXED_SERVER = /^https?:\/\/([a-z0-9.-]+(?::\d+)?)[/?#]/;
 const ADDRESSES_IN_TEXT = /https?:\/\/([^\s/?#"'<>,]+)/gi;
 const ADDRESS_IN_TEXT = /https?:\/\//i;
+const OUTSIDE_MEDIA =
+  /media-source:\/\/(?!(?:media_source|image_upload|ai_task)\/|(?:tts|opendisplay_studio)(?!\w))/i;
+
+const isOutsideMedia = (address: string): boolean =>
+  address.search(OUTSIDE_MEDIA) === 0;
+
+const mayUseWeb = (address: string): boolean =>
+  IMAGE_ADDRESS.test(address) || isOutsideMedia(address);
 
 /** The most servers one text of a widget names. */
 const MAX_SERVERS = 10;
@@ -37,9 +45,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const hasTemplate = (text: string): boolean => /\{\{|\{%/.test(text);
 
 const useOfImage = (address: string, template: boolean): Use => {
-  const server = template
-    ? FIXED_SERVER.exec(address)?.[1]
-    : URL.parse(address)?.host;
+  const server =
+    template || isOutsideMedia(address)
+      ? FIXED_SERVER.exec(address)?.[1]
+      : URL.parse(address)?.host;
   return {
     address,
     use: template ? "imageTemplate" : "image",
@@ -53,9 +62,12 @@ const serversIn = (text: string): string[] => [
   ...new Set([...text.matchAll(ADDRESSES_IN_TEXT)].map(([, server]) => server)),
 ];
 
+const mediaCount = (text: string): number =>
+  text.split(OUTSIDE_MEDIA).length - 1;
+
 /** How many addresses a text counts for. */
 export const addressCount = (text: string): number =>
-  Math.max(1, serversIn(text).length);
+  Math.max(1, serversIn(text).length + mediaCount(text));
 
 const useOfText = ({ text: address, place }: PlacedText): Use => {
   const template = hasTemplate(address);
@@ -66,7 +78,10 @@ const useOfText = ({ text: address, place }: PlacedText): Use => {
     template,
     servers: servers.slice(0, MAX_SERVERS),
     serverUnknown:
-      template || servers.length === 0 || servers.length > MAX_SERVERS,
+      template ||
+      OUTSIDE_MEDIA.test(address) ||
+      servers.length === 0 ||
+      servers.length > MAX_SERVERS,
   };
 };
 
@@ -90,7 +105,9 @@ const usesOf = (item: StudioItem): Use[] => {
   if (item.kind === "widget") {
     const { type, options, sources } = item.widget;
     return textsOf({ options, sources }, type)
-      .filter(({ text }) => ADDRESS_IN_TEXT.test(text))
+      .filter(
+        ({ text }) => ADDRESS_IN_TEXT.test(text) || OUTSIDE_MEDIA.test(text)
+      )
       .map(useOfText);
   }
   if (item.kind !== "primitive" || item.primitive.type !== "dlimg") return [];
@@ -98,7 +115,7 @@ const usesOf = (item: StudioItem): Use[] => {
   const template = item.expressions?.url;
   return [
     ...(template === undefined ? [] : [useOfImage(template, true)]),
-    ...(IMAGE_ADDRESS.test(url) ? [useOfImage(url, false)] : []),
+    ...(mayUseWeb(url) ? [useOfImage(url, false)] : []),
   ];
 };
 

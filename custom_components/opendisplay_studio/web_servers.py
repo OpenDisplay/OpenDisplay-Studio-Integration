@@ -16,6 +16,8 @@ from typing import Final
 
 from yarl import URL
 
+from .images import OUTSIDE_MEDIA
+
 # An Inklet may do anything with the text of an option, so an address counts wherever it
 # is in the text and however it is spelled.
 ADDRESS_IN_TEXT: Final = re.compile(r"https?://", re.IGNORECASE)
@@ -65,6 +67,8 @@ def _server(address: str) -> str | None:
 
 def image_server(address: str, *, template: bool) -> Servers:
     """Return the server of an Image, which loads its address as it is."""
+    if OUTSIDE_MEDIA.match(address):
+        return UNKNOWN  # Only the integration behind it knows.
     if template:
         fixed = FIXED_SERVER.match(address)
         if fixed is None:
@@ -103,7 +107,7 @@ def servers_in_text(text: str) -> Servers:
     another one.
     """
     read: dict[str, str | None] = {}
-    unknown = has_template(text)
+    unknown = has_template(text) or OUTSIDE_MEDIA.search(text) is not None
     for authority in authorities_in_text(text):
         if len(authority) > MAX_AUTHORITY_LENGTH:
             unknown = True

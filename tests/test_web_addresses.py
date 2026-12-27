@@ -375,10 +375,15 @@ class TestServers:
 
 class TestNaming:
     @pytest.mark.parametrize("in_one_text", [False, True])
+    @pytest.mark.parametrize("start", ["https://a", "media-source://album/photo("])
     def test_a_file_with_too_many_addresses_is_refused(
-        self, *, in_one_text: bool
+        self, start: str, *, in_one_text: bool
     ) -> None:
-        many = [f"https://a{index}.example/" for index in range(MAX_WEB_ADDRESSES)]
+        # Half of them are web addresses, so both kinds count together.
+        many = [
+            f"{start if index % 2 else 'https://b'}{index}.example/"
+            for index in range(MAX_WEB_ADDRESSES)
+        ]
 
         def file(urls: list[str]) -> dict[str, Any]:
             options = {"all": " ".join(urls) if in_one_text else urls}
@@ -386,7 +391,7 @@ class TestNaming:
 
         found = addresses(file([*many, many[0]]))
         with pytest.raises(DashboardFileError) as raised:
-            new(file([*many, "https://more.example/"]))
+            new(file([*many, f"{start}more.example/"]))
 
         assert len(found) == (1 if in_one_text else MAX_WEB_ADDRESSES)
         assert raised.value.code == "too_many_addresses"
@@ -566,6 +571,7 @@ class TestLoading:
         image(PHOTO, "a"),
         image("/local/a.png", "b", expressions={"url": TEMPLATE}),
         image("camera.door", "c"),
+        image("media-source://radio_browser/abc", "d"),
         text(value="now"),
     )
 
@@ -581,6 +587,7 @@ class TestLoading:
             patch.object(Template, "async_render_to_info") as render_to_info,
             patch.object(Template, "render") as render_in_thread,
             patch("homeassistant.components.camera.async_get_image") as camera,
+            patch("homeassistant.components.media_source.async_resolve_media") as media,
         ):
             read = await call("read_dashboard_file", file=self.FILE, choices=choices)
             prepared = await call(
@@ -593,7 +600,7 @@ class TestLoading:
 
         assert read["success"]
         assert prepared["success"]
-        for spy in (render, render_to_info, render_in_thread, camera):
+        for spy in (render, render_to_info, render_in_thread, camera, media):
             spy.assert_not_called()
         assert aioclient_mock.mock_calls == []
 
