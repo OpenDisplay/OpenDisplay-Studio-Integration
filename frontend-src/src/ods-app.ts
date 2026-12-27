@@ -1640,8 +1640,11 @@ export class OdsApp extends LitElement {
       failure = reason;
     }
     const message = saveFailure(failure, strings.app.saveFailed);
+    const code = codeFrom(failure);
     if (overwriting) {
       this.conflictError = message;
+    } else if (code === "invalid_dashboard" || code === "layout_does_not_fit") {
+      this.error = message;
     } else {
       this.saveError = message;
     }

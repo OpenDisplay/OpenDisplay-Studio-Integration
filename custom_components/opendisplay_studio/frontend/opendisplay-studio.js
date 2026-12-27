@@ -46310,8 +46310,8 @@ var Fq = (e, t) => T(e.items, t).map((e) => e.id), Iq = "opendisplay_studio.clip
 		} catch (e) {
 			i = e;
 		}
-		let a = fP(i, A.app.saveFailed);
-		r ? this.conflictError = a : this.saveError = a;
+		let a = fP(i, A.app.saveFailed), o = j(i);
+		r ? this.conflictError = a : o === "invalid_dashboard" || o === "layout_does_not_fit" ? this.error = a : this.saveError = a;
 	}
 	get lists() {
 		let { dashboards: e, brokenDashboards: t } = this;

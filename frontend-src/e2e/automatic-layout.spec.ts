@@ -1503,6 +1503,7 @@ test.describe("a container that starts or stops arranging its elements", () => {
 
     await onCommand(page, PREVIEW, "refuse");
     await commit(page.locator('.properties input[data-field="x"]'), "45");
+    await expect(page.getByText("dashboard limit reached")).toBeVisible();
     await layout(page).selectOption("Row");
     await expect(
       page.getByText("The layout could not be changed")
