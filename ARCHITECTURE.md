@@ -10,7 +10,8 @@ may overlap and carry persistent visibility and position-lock flags.
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
 [schedule](#automatic-refreshing), [the rules and messages that run now](#rules), the
 [settings](#margins), a [pause](#pause) and its end, the time of the last update, the [last
-sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). It
+sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). While
+Home Assistant is off it also has the [touch areas](#touch-areas) of the picture on each display. It
 also stores the [group templates](#group-templates) of the Library. The text of a message is never
 stored. For rules it keeps until when their triggers were checked, and for a [list of
 dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
@@ -352,8 +353,18 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 - A send of the same picture uploads nothing, but its areas count from then on, unless it was asked
   for before the last one. They can have other names, so a touch that began before does not count.
 
-They are in memory only, so after a restart a display has none until its next picture. That changes
-with ROADMAP 21.2b.
+A restart of Home Assistant changes no display, so the areas count after it too. `stored_areas.py`
+is their form in the file of the last sends, `opendisplay_studio.deliveries`: the panel, the size, the
+rotation and the window of the dashboard, the size of a finger, and the id, name and box of each area.
+
+- Only the last write of a proper stop has them, and only those that count at that moment. So there
+  are none after a crash, and none if an upload ran or a picture waited.
+- `DeliveryTimes` reads them once and saves the file without them before anything can send. If that
+  save cannot be confirmed, they do not count either.
+- The image entity of OpenDisplay knows of no picture after a restart. As soon as it tells of one,
+  also of one that waits, something else sent, and the areas no longer count.
+- Damaged ones are left out, and the log says for how many displays. An older version of Studio
+  ignores them and writes the file without them.
 
 ### Group templates
 

@@ -13,11 +13,13 @@ from typing import TYPE_CHECKING, Any, cast
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, LOGGER
 from .devices import image_states, panel_setup, pixels_per_mm
 from .odl import Box
+from .stored_areas import areas_as_dict, restored_areas
 from .touch_areas import fingertip
 from .touch_point import SentAreas
+from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -46,6 +48,8 @@ class _Picture:
     image_states: tuple[str, ...] = ()
     # When it, or what can be touched on it, last became another one.
     changed_at: datetime = field(default_factory=dt_util.utcnow)
+    # Whether Studio sent it before Home Assistant was restarted.
+    is_restored: bool = False
 
 
 def sent_areas(
@@ -71,7 +75,7 @@ class ShownAreas:
     """
     Follows what each display shows, and keeps the touch areas of that.
 
-    They are in memory only: after a restart a display has none until its next picture.
+    A restart of Home Assistant changes no display, so `DeliveryTimes` stores them.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -94,6 +98,11 @@ class ShownAreas:
             or panel_setup(self._hass, device_id) != picture.panel
         ):
             return None
+        if picture.is_restored:
+            # The image entity knows of no picture after a restart. If it tells of one,
+            # that is from something else, also while it waits.
+            is_other = image_states(self._hass, device_id, even_if_pending=True)
+            return None if is_other else picture.areas
         # An entity that could tell must still say the same.
         states = picture.image_states
         is_same = not states or states == image_states(self._hass, device_id)
@@ -158,6 +167,31 @@ class ShownAreas:
         """Forget what is on displays to which something else sends, None for any."""
         for device_id in list(self._pictures) if device_ids is None else device_ids:
             self.forget(device_id)
+
+    def stored(self, device_id: str) -> dict[str, Any] | None:
+        """Return what is written for a display, None without areas that count now."""
+        areas = self.of(device_id)
+        panel = panel_setup(self._hass, device_id)
+        return areas_as_dict(areas, panel) if areas and panel and areas.areas else None
+
+    def restore(self, stored: dict[str, Any]) -> None:
+        """Take in what was written for each display, and leave out what is damaged."""
+        damaged = 0
+        for device_id, value in stored.items():
+            try:
+                areas, panel = restored_areas(value)
+            except DashboardValidationError:
+                damaged += 1
+                continue
+            self._pictures[device_id] = _Picture(
+                areas, panel, has_arrived=True, is_restored=True
+            )
+        if damaged:
+            LOGGER.warning(
+                "The touch areas on %d displays could not be read. Taps on them do "
+                "nothing until their next picture",
+                damaged,
+            )
 
     def forget(self, device_id: str) -> None:
         """Rely no longer on what a display shows."""

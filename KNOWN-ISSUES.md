@@ -1210,7 +1210,7 @@ Since: before 17.9
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
 takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
-that is gone.
+that is gone. The same is true for a picture that the app sends while Home Assistant is off.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1219,7 +1219,8 @@ Since: 21.2a
 
 Something else sends to several displays, one after the other. If Studio sends to one of them
 meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio.
+tells of it. If that is disabled, a tap still counts for the picture of Studio. So it does after a
+restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1236,8 +1237,8 @@ Since: 19.7
 ## Studio does not notice the start screen of a display
 
 After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
-tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
-again.
+tells Studio, so a tap would count for the touch areas of the picture before. That is so too if Home
+Assistant was off meanwhile. Send the dashboard again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
