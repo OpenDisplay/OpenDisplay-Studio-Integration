@@ -53,6 +53,7 @@ from .websocket_images import async_register_image_commands
 from .websocket_orientation import async_register_orientation_commands
 from .websocket_packages import async_register_package_commands
 from .websocket_rules import async_register_rule_commands
+from .websocket_schedule_copies import async_register_schedule_copy_commands
 from .websocket_sends import async_register_send_commands
 from .websocket_starters import async_register_starter_commands
 from .websocket_templates import async_register_template_commands
@@ -777,6 +778,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_orientation_commands(hass)
     async_register_package_commands(hass)
     async_register_rule_commands(hass)
+    async_register_schedule_copy_commands(hass)
     async_register_send_commands(hass)
     async_register_template_commands(hass)
     async_register_thumbnail_commands(hass)

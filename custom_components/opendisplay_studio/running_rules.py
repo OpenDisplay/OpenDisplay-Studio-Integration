@@ -56,7 +56,7 @@ from .what_runs import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Sequence
 
     from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant
 
@@ -594,14 +594,35 @@ class RunningRules:
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
         """End what runs, because the user wants the normal dashboard."""
+        if self._end(owner, cause, self._rules_of(owner)):
+            self._listeners.tell(owner)
+
+    def _end(self, owner: str, cause: CauseKind, rules: Sequence[Rule]) -> bool:
+        """End what runs without telling anybody. Return whether there was anything."""
         had_unknown = self._forget_starts(owner)
-        if not self._running.get(owner):
-            if had_unknown:
-                self._plan_save()
-            return
-        self._look(owner, ended_for=cause)
+        waiting = self._changes.get(owner)
+        # A rule that moved the list is over, but its dashboard may still wait.
+        is_ending = bool(self._running.get(owner)) or (
+            cause == "chosen" and waiting is not None and waiting.is_of_rule
+        )
+        if is_ending and cause == "chosen":
+            self._begin_by_choice(owner, rules)
+        elif is_ending:
+            self._look(owner, ended_for=cause)
+        if is_ending or had_unknown:
+            self._plan_save()
+        return is_ending
+
+    @callback
+    def start_over(self, owner: str, rules: Sequence[Rule]) -> None:
+        """
+        End what runs and let the list begin, because the whole schedule is another one.
+
+        `rules` are those of before, by which it ran. The news of the schedule follow.
+        """
+        self.places.forget(owner)
+        self._end(owner, "chosen", rules)
         self._plan_save()
-        self._listeners.tell(owner)
 
     def _forget_starts(self, owner: str) -> bool:
         """
@@ -830,7 +851,7 @@ class RunningRules:
         With `ends_all` everything ends as if its time were over.
         """
         now = dt_util.utcnow()
-        self.places.look(owner)
+        is_other_turn = self.places.look(owner)
         self._forget_changed(owner, now)
         before = self._running.get(owner, ())
         ends_all = ends_all or bool(ended_for or moved)
@@ -867,6 +888,8 @@ class RunningRules:
             # What an automation asked for before that is older. But a rule that cannot
             # show its dashboard takes the place of nothing.
             self._studio.pending_sends.note_served(owner, target.running.asked)
+        if is_other_turn:
+            self.places.tell(owner)
 
     def _next_change(
         self,
@@ -892,6 +915,32 @@ class RunningRules:
         if shown.is_normal and target.is_normal and not is_wanted:
             return self._change_to_normal(device_id, target, change)
         return self._change_back(device_id, shown, target, ended, ended_for)
+
+    def _begin_by_choice(self, owner: str, rules: Sequence[Rule]) -> None:
+        """
+        Let the dashboard that the user chose follow what ran by these rules.
+
+        It is refreshed like any other that is chosen, whatever a rule asked for, unless
+        the display may still show what is over.
+        """
+        ended = {one.rule_id for one in self._running.pop(owner, ())}
+        change = self._changes.get(owner)
+        shown, target = self._targets.get(owner), self.target(owner)
+        if target is None:
+            return
+        was_asked = change is not None and change.is_of_rule
+        if was_asked:
+            self._studio.auto_refresh.begin_again(owner)
+        is_return = change is not None and change.is_return
+        if is_return or self._left_by_rules(owner, target, ended, rules):
+            asked, cause = self._number(), Cause("chosen")
+            change = Change(asked, "paced", cause, since=asked, is_return=True)
+            change = new_change(change, target.dashboard_id, self._latest(owner))
+        elif was_asked or shown is None or shown.dashboard_id != target.dashboard_id:
+            change = None
+        self._set_change(owner, change)
+        self._targets[owner] = target
+        self._look(owner)
 
     def _change_to_normal(
         self, device_id: str, target: Target, change: Change | None
@@ -972,7 +1021,8 @@ class RunningRules:
             self.places.note_shown(device_id, target.dashboard_id)
             return None
         self._let_turn_wait(device_id)
-        return Change(self._number(), "paced", _cause_of(place), is_turn=True)
+        change = Change(self._number(), "paced", _cause_of(place), is_turn=True)
+        return replace(change, is_of_rule=place.moved_by is not None)
 
     def next_dashboard_at(self, device_id: str) -> datetime | None:
         """Return when a display gets the next dashboard of its list, if known."""
@@ -1005,15 +1055,10 @@ class RunningRules:
         is_over = bool(self._what_is_over(device_id, target, ended)) or (
             shown.rule is not None and shown.dashboard_id in now.dashboards
         )
-        if ended_for == "chosen" and not is_over:
-            # It is refreshed like any other that the user chose.
-            return None
         change = self._change_to(target)
         cause = self._why(device_id, target)
         if ended_for:
             change = replace(change, since=change.number)
-        if ended_for == "chosen":
-            cause = Cause("chosen")
         is_return = is_over or ended_for is not None
         change = replace(change, cause=cause, is_return=is_return)
         if self._is_there(device_id, target):
@@ -1103,7 +1148,7 @@ class RunningRules:
         cause = Cause("rule", rule.name if rule else None)
         pace: Pace = "at_once" if rule and rule.is_hurried else "paced"
         since = running.asked if running else 0
-        return Change(self._number(), pace, cause, since)
+        return Change(self._number(), pace, cause, since, is_of_rule=rule is not None)
 
     def _change_after_restart(
         self, device_id: str, target: Target, ended: list[Running]
@@ -1117,13 +1162,8 @@ class RunningRules:
         now = self._showing(device_id)
         if now.is_newer_than(target.running):
             return None
-        shown_by_ended = self._dashboards_of(device_id, ended)
-        over = [
-            dashboard_id
-            for dashboard_id in now.dashboards - {target.dashboard_id}
-            if dashboard_id in shown_by_ended
-            or self._was_of_rule(device_id, dashboard_id, target)
-        ]
+        ids = {one.rule_id for one in ended}
+        over = self._left_by_rules(device_id, target, ids, self._rules_of(device_id))
         latest = self._latest(device_id)
         change = replace(self._change_to(target), is_return=bool(over))
         if target.rule is not None:
@@ -1139,7 +1179,21 @@ class RunningRules:
         change = replace(change, cause=Cause("rule_ended", name), is_return=True)
         return new_change(change, target.dashboard_id, latest)
 
-    def _was_of_rule(self, device_id: str, dashboard_id: str, target: Target) -> bool:
+    def _left_by_rules(
+        self, owner: str, target: Target, ended: set[str], rules: Sequence[Rule]
+    ) -> list[str]:
+        """Return what a display may still show only because of one of these rules."""
+        normal_id = self._studio.schedules.normal_dashboard_id(owner)
+        by_ended = {one.dashboard_id or normal_id for one in rules if one.id in ended}
+        return [
+            one
+            for one in self._showing(owner).dashboards - {target.dashboard_id}
+            if one in by_ended or self._was_of_rule(owner, one, target, rules)
+        ]
+
+    def _was_of_rule(
+        self, device_id: str, dashboard_id: str, target: Target, known: Sequence[Rule]
+    ) -> bool:
         """
         Return whether a display showed a dashboard only because of a rule.
 
@@ -1154,13 +1208,15 @@ class RunningRules:
             (
                 send.cause.kind
                 for send in self._studio.send_log.sends(device_id)
-                if send.dashboard_id == dashboard_id and send.cause.kind in kinds
+                if send.dashboard_id == dashboard_id
+                and send.cause.kind in kinds
+                and send.was_shown
             ),
             None,
         )
         rules = [
             rule
-            for rule in self._rules_of(device_id)
+            for rule in known
             if rule.move is None and (rule.dashboard_id or normal_id) == dashboard_id
         ]
         if target.rule is not None and not any(rule.has_end for rule in rules):
@@ -1314,6 +1370,7 @@ def _change_by(
         has_fired=has_fired,
         rule_id=None if is_press else rule.id,
         context=context,
+        is_of_rule=True,
     )
 
 

@@ -27,14 +27,13 @@ from .devices import (
 from .display_buttons import describe_buttons, is_about_event
 from .margins import MOST_HIDDEN
 from .rule_checks import RuleChecks
-from .rules import RuleRefusedError
 from .schedule_changes import async_change_schedule
 from .schedule_store import TurnTooShortError, default_minimum
 from .schedules import LONGEST_INTERVAL, LONGEST_MINUTES, MINIMUM_MINUTES
 from .send_checks import check_choice, known_name, ready_dashboard, refusal
 from .send_rules import MINIMUM_INTERVALS
 from .stored_file import SaveUnconfirmedError
-from .validation import DashboardValidationError
+from .validation import DashboardValidationError, RefusedError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -190,7 +189,7 @@ def answered_errors(
         yield
     except ServiceValidationError as err:
         connection.send_error(msg["id"], str(err.translation_key), str(err))
-    except RuleRefusedError as err:
+    except RefusedError as err:
         connection.send_error(msg["id"], err.code, str(err))
     except TurnTooShortError as err:
         connection.send_error(msg["id"], "turn_too_short", str(err))

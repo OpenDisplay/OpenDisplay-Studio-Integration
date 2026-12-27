@@ -175,6 +175,15 @@ def check_longest(display: str, schedule: Schedule, minimum: timedelta) -> None:
         fail(f"{display}: longestMinutes must be at least minimumMinutes ({minutes})")
 
 
+def short_turns(schedule: Schedule, minimum: timedelta) -> list[ListEntry]:
+    """Return what would have to go before the display may be updated again."""
+    return [
+        entry
+        for entry in schedule.entries
+        if entry.minutes is not None and timedelta(minutes=entry.minutes) < minimum
+    ]
+
+
 def with_changes(entry: object, changes: dict[str, Any]) -> dict[str, Any]:
     """
     Return a stored entry with what the user changed. Other keys are kept.

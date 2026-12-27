@@ -22,6 +22,7 @@ from .schedules import (
     Schedule,
     check_longest,
     parse_schedule,
+    short_turns,
     with_changes,
 )
 from .send_rules import MINIMUM_INTERVALS
@@ -53,6 +54,15 @@ class TurnTooShortError(DashboardValidationError):
 def default_minimum(hass: HomeAssistant, device_id: str) -> timedelta:
     """Return the shortest interval of a display that the user did not choose."""
     return MINIMUM_INTERVALS[power_source(hass, device_id)]
+
+
+def shortest_interval(
+    hass: HomeAssistant, device_id: str, chosen: int | None
+) -> timedelta:
+    """Return the shortest interval of a display, given what the user chose."""
+    if chosen is None:
+        return default_minimum(hass, device_id)
+    return timedelta(minutes=chosen)
 
 
 class ScheduleStore(DisplayEntries[Schedule]):
@@ -108,9 +118,8 @@ class ScheduleStore(DisplayEntries[Schedule]):
     def minimum_interval(self, device_id: str) -> timedelta:
         """Return how long automatic sends to a display wait after a delivery."""
         schedule = self.get(device_id)
-        if schedule is None or schedule.minimum_minutes is None:
-            return default_minimum(self._hass, device_id)
-        return timedelta(minutes=schedule.minimum_minutes)
+        chosen = schedule.minimum_minutes if schedule else None
+        return shortest_interval(self._hass, device_id, chosen)
 
     def longest_interval(self, device_id: str) -> timedelta:
         """Return after how long the picture of a display is checked in any case."""
@@ -150,16 +159,27 @@ class ScheduleStore(DisplayEntries[Schedule]):
 
         await self._async_store(device_id, name, change)
 
+    async def async_replace(
+        self, device_id: str, name: str, replacement: Callable[[object], dict[str, Any]]
+    ) -> None:
+        """
+        Store what `replacement` returns in place of the whole schedule of a display.
+
+        It gets the stored entry, None if that cannot be used, when nobody else can
+        change a schedule any more, and raises what is wrong. `name` is that of the
+        display, for the error.
+        """
+        studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+
+        def start_over(old: Schedule | None) -> None:
+            studio.running_rules.start_over(device_id, old.enabled_rules if old else ())
+
+        await self._async_store(device_id, name, replacement, before_news=start_over)
+
     def _check_turns(self, device_id: str, name: str, schedule: Schedule) -> None:
         """Refuse a list with a turn that is over before the display may be updated."""
-        minimum = (
-            default_minimum(self._hass, device_id)
-            if schedule.minimum_minutes is None
-            else timedelta(minutes=schedule.minimum_minutes)
-        )
-        for entry in schedule.entries:
-            if entry.minutes is None or timedelta(minutes=entry.minutes) >= minimum:
-                continue
+        minimum = shortest_interval(self._hass, device_id, schedule.minimum_minutes)
+        for entry in short_turns(schedule, minimum):
             dashboard = self._hass.data[DOMAIN].dashboards.get(entry.dashboard_id)
             shown = dashboard["name"] if dashboard else entry.dashboard_id
             minutes = minimum // timedelta(minutes=1)

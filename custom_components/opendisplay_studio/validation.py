@@ -30,6 +30,15 @@ class DashboardValidationError(ValueError):
     names_element: bool = False
 
 
+class RefusedError(DashboardValidationError):
+    """Something cannot be stored, for a reason that the panel knows by its code."""
+
+    def __init__(self, code: str, message: str) -> None:
+        """Keep the code beside the message."""
+        super().__init__(message)
+        self.code = code
+
+
 class LayoutDoesNotFitError(DashboardValidationError):
     """
     The layout of a basic dashboard has too little room on the display.
