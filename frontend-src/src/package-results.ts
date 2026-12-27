@@ -5,7 +5,7 @@ import {
   messageFrom,
 } from "./error-message";
 import type { GuideNews } from "./guide-session";
-import { folderOf, pathOf } from "./installed-packages";
+import { folderOf } from "./installed-packages";
 import type { NamedSentence } from "./named-sentence";
 import { strings } from "./strings";
 import type { InstalledCatalog, PackageReview, WidgetCatalog } from "./types";
@@ -95,7 +95,7 @@ const notReloaded = (
     const detail =
       folder === undefined
         ? tooBusy(seconds)
-        : hangs(folder, seconds, pathOf(folder));
+        : hangs(folder, seconds, values.get("path") ?? folder);
     return { ...result, details: [detail] };
   }
   const reason = values.get("reason");

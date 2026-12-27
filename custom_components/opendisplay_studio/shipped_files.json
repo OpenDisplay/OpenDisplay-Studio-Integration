@@ -206,6 +206,7 @@
   "websocket_thumbnails.py",
   "websocket_widgets.py",
   "what_runs.py",
+  "widget_conversions.py",
   "widget_fit.py",
   "widget_platforms.py",
   "widget_reload.py",

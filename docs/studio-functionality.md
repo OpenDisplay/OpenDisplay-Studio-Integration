@@ -1373,9 +1373,9 @@ See the [rules of the settings](../frontend-src/src/display-schedules.ts) and th
   result appears under Widgets, or at the top of whatever is open by then.
 - Each card says where the widget comes from: built in, yours, or the name of the integration that
   brings it. So does the entry of a package that did not load.
-- **Remove** is on the card of each package that the user added, also of one that did not load. If
-  something uses it, Studio names it and asks once more. Dashboards keep their settings and show a
-  placeholder.
+- **Remove** is on the card of each package that the user added, also of one that did not load. Only a
+  folder whose name cannot be shown has to be deleted by hand. If something uses a package, Studio
+  names it and asks once more. Dashboards keep their settings and show a placeholder.
 - A trusted package can also be copied to `/config/opendisplay_studio/widgets/<widget_id>/`. Packages
   execute Python inside HA. After copying, reload through the panel or `opendisplay_studio.reload_widgets`.
   Every open window of Studio then has the new widgets, as soon as its user has ended a drag, closed a

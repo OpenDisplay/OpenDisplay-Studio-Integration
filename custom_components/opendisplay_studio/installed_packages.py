@@ -111,7 +111,7 @@ def installed_folders(root: Path) -> frozenset[str]:
     return frozenset(
         place.name
         for place in root.iterdir()
-        if place.is_symlink() or (place / MANIFEST_FILE).is_file()
+        if place.is_symlink() or (place / MANIFEST_FILE).exists()
     )
 
 

@@ -248,7 +248,7 @@ test("a checkout is not replaced", async ({ page }) => {
   await choose(page, fileOf(washing({ version: "2.0.0" })));
 
   await expect(packageDialog(page)).toContainText(
-    "/config/opendisplay_studio/widgets/washing_machine"
+    "/srv/home/widgets/washing_machine"
   );
   await expect(packageDialog(page).locator("footer ha-button")).toHaveText([
     "Close",
@@ -356,6 +356,20 @@ test("a package that did not load can be removed", async ({ page }) => {
 
   await expect(broken).toHaveCount(0);
   expect(await lastCall(page, REMOVE)).toMatchObject({ folder: "broken" });
+});
+
+test("a folder that Studio cannot name has no bin", async ({ page }) => {
+  await openPackages(page);
+  await page.locator("ods-settings-widgets").evaluate((settings) => {
+    const failed = { message: "Delete it by hand", origin: "user" };
+    Object.assign(settings, {
+      errors: [{ ...failed, folder: "'bad\\n'", cannotRemove: true }],
+    });
+  });
+
+  const entry = page.locator(".failed li");
+  await expect(entry).toContainText("Delete it by hand");
+  await expect(entry.getByRole("button")).toHaveCount(0);
 });
 
 test("the packages of an integration have its name and no bin", async ({

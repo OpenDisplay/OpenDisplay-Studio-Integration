@@ -608,6 +608,8 @@ export interface WidgetLoadError extends WidgetOrigin {
   /** For all packages of an integration at once, its domain. */
   folder: string;
   message: string;
+  /** `folder` only stands for a name that Studio cannot remove it by. */
+  cannotRemove?: true;
 }
 
 /** What an upload is, compared with what is installed. */
@@ -624,6 +626,8 @@ export interface PackageReplaced {
   fingerprint: string;
   /** Its folder has a `.git`, so it is not replaced. */
   isCheckout: boolean;
+  /** Of its folder, for those who have to go there by hand. */
+  path: string;
   usedBy: Array<{ id: string; name: string }>;
 }
 

@@ -23,7 +23,3 @@ export const originText = (found: WidgetOrigin): string | TemplateResult => {
 /** The folder of a package, which its ID decides. */
 export const folderOf = (widgetId: string): string =>
   widgetId.replaceAll("-", "_");
-
-/** Where a package is, for those who have to go there by hand. */
-export const pathOf = (folder: string): string =>
-  `/config/opendisplay_studio/widgets/${folder}`;

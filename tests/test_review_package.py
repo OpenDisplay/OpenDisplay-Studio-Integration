@@ -152,6 +152,7 @@ async def test_an_installed_package_is_compared(
         "author": "John",
         "change": change,
         "isCheckout": False,
+        "path": str(installed),
         "usedBy": [],
     }
 

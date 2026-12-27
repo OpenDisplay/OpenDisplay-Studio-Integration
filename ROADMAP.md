@@ -2821,7 +2821,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
   The built-in tests sample nine grid sizes as in milestone 0 and keep all extra sizes.
   They check the full grid for states in `scripts/widget_devkit/known_defects.py` and states
   with identical inputs. Step 9.14 cleared the list of defects.
-- [ ] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
+- [x] **20.4 Inklets from other integrations.** An integration can offer a folder of packages
   through Home Assistant's integration platforms. They have the same format and loader, appear in
   the library by themselves, are updated with that integration, and go away with it; their items
   then show the placeholder of a missing package.
@@ -2829,7 +2829,7 @@ make Inklets, and every package uses the same contract (`VISION.md`, V3). Finish
     one that does not load is reported and skipped.
   - [x] **20.4b** Settings says where an Inklet comes from; an example integration and a guide for
     authors.
-  - [ ] **20.4c** Before a release: a mistake in one Inklet cannot stop the others. A migration that
+  - [x] **20.4c** Before a release: a mistake in one Inklet cannot stop the others. A migration that
     hangs, a text that cannot be sent and a file that is no regular file stay the problem of that
     package.
 - [ ] **20.5 More languages for Inklets.** People who speak them add them. The list is agreed when

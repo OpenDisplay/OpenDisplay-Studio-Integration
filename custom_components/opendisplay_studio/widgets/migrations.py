@@ -25,6 +25,8 @@ MIGRATIONS_NAME: Final = "MIGRATIONS"
 
 # The `options` and `sources` of one widget, as a dashboard stores them.
 type WidgetConfig = dict[str, Any]
+# A widget, the version that stored it, and what it stored.
+type ConversionKey = tuple[str, str, str]
 
 
 class MigrationsError(ValueError):
@@ -35,12 +37,20 @@ class MigrationFailedError(Exception):
     """A migration raised an error or returned something that is no config."""
 
 
+class MigrationHangsError(MigrationFailedError):
+    """A migration did not end in time."""
+
+
 @dataclass(frozen=True, slots=True)
 class Migration:
     """The function that converts older configs to the form of `version`."""
 
     version: str
     convert: Callable[[WidgetConfig], object]
+
+
+# What was converted already, or why it could not be.
+type Conversions = dict[ConversionKey, WidgetConfig | MigrationFailedError]
 
 
 def version_order(version: str) -> tuple[Any, ...]:

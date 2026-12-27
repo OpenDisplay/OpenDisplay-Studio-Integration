@@ -11,6 +11,7 @@ from __future__ import annotations
 import platform
 from collections import Counter
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING, Any, Final
@@ -36,6 +37,7 @@ from .safe_values import (
     whole_number,
 )
 from .send_history import REASONS
+from .widget_conversions import async_with_conversions
 from .widgets import LoadError, WidgetRegistry
 
 if TYPE_CHECKING:
@@ -100,6 +102,9 @@ async def async_get_config_entry_diagnostics(
     pictures = _contained(partial(_kept_pictures, studio.kept_pictures))
     templates = _contained(partial(_group_templates, studio.group_templates))
     registry = studio.widgets
+    # Whatever is wrong with it, the parts below tell of it.
+    with suppress(Exception):
+        registry = await async_with_conversions(hass, registry, broken)
 
     def report() -> dict[str, Any]:
         found = _contained(partial(_found_inklets, registry))

@@ -480,6 +480,10 @@ and items on a dashboard keep their settings and show the placeholder of a missi
 file into the folder, correct the path and reload. A link in a package that you copied by hand is
 followed, also to a file elsewhere.
 
+Studio leaves out a package with something that the panel cannot get or that nobody can read, and
+says which file it is. So write no half of an emoji such as `\ud83d` alone. Numbers need to be finite
+and have at most 64 bits. A folder or a pipe cannot have the name of a file that Studio reads.
+
 ### Ship Inklets with your integration
 
 If you write an integration for Home Assistant, it can bring its own Inklets. Whoever installs it has
@@ -613,8 +617,9 @@ you can rename a source the same way. Edit it and return it.
 - **Never use an old key for another meaning.** Studio could not tell the old value from a new one.
 - **Check whether a key is there**, as in the example. An option can be missing, or already have its
   new name.
-- **Only calculate, and quickly.** Do not read Home Assistant, files, the network or the clock. All
-  of Home Assistant waits while a migration runs.
+- **Only calculate, and quickly.** Do not read Home Assistant, files, the network or the clock. A
+  start or a reload waits for your migrations, at most 30 seconds. Then the dashboards that need
+  them are shown as broken.
 - **A new option needs no migration.** It takes its default.
 
 Studio converts a copy. The stored dashboard changes when the user saves it, and Studio then keeps

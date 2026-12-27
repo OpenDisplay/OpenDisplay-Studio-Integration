@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 import yaml  # type: ignore[import-untyped]
 from homeassistant.core import ServiceCall, SupportsResponse
+from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
@@ -54,6 +56,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
+GERMAN = "translations/de.json"
 FRAME = {"x": 20, "y": 20, "width": 360, "height": 240}
 
 
@@ -512,6 +515,88 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert "en.json" in registry.errors[0].message
+
+    @pytest.mark.parametrize(
+        ("file", "content", "reason"),
+        [
+            (GERMAN, r'{"runtime.now": "\ud800"}', "runtime.now: has a value that"),
+            (GERMAN, '{"runtime.now": NaN}', "runtime.now: has a value that"),
+            (GERMAN, "[]", "must contain an object"),
+            ("widget.yml", "default: 1" + "0" * 30, "options: has a value that"),
+            ("widget.yml", "default: .inf", "options: has a value that"),
+            ("widget.yml", r'default: "\ud800"', "options: has a value that"),
+        ],
+        ids=["half a pair", "no number", "a list", "huge", "infinite", "a default"],
+    )
+    def test_what_cannot_be_sent_harms_only_its_package(
+        self, tmp_path: Path, file: str, content: str, reason: str
+    ) -> None:
+        """One such value would keep the panel from getting any Inklet."""
+        for widget_id in ("good", "bad"):
+            manifest = HELLO_MANIFEST.format(widget_id=widget_id)
+            directory = package(tmp_path, widget_id, manifest, HELLO_RENDERER)
+        if file == "widget.yml":
+            option = "{ key: size, label: Size, selector: { text: {} }, " + content
+            content = (
+                f"{manifest}options:\n  - {{ section: x, fields: [{option} }}] }}\n"
+            )
+        (directory / file).write_text(content, "utf-8")
+
+        registry = WidgetRegistry.from_directories(tmp_path / "none", tmp_path)
+
+        assert registry.widget_types == {"good"}
+        [error] = [entry.as_dict() for entry in registry.errors]
+        assert error["folder"] == "bad"
+        assert f"{file}: {reason}" in error["message"]
+        assert json_bytes([registry.definitions("de"), error])
+
+    @pytest.mark.parametrize(
+        "name", ["widget.yml", "helper.py", GERMAN, "states.yml", "preview.png"]
+    )
+    def test_a_file_that_is_none_is_reported_and_never_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+    ) -> None:
+        """Reading a pipe waits for ever, and reading `/dev/zero` never ends."""
+        manifest = HELLO_MANIFEST.format(widget_id="hello")
+        path = package(tmp_path, "hello", manifest, HELLO_RENDERER) / name
+        path.write_text("", "utf-8")
+        is_file, open_file = Path.is_file, io.open
+
+        def refuse(file: Any, *fields: Any, **named: Any) -> Any:
+            assert file != path, f"{name} was read"
+            return open_file(file, *fields, **named)
+
+        monkeypatch.setattr(io, "open", refuse)
+        monkeypatch.setattr(Path, "is_file", lambda at: at != path and is_file(at))
+
+        [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        assert (error.folder, error.message) == (
+            "hello",
+            f"{name} is not a regular file",
+        )
+
+    def test_a_folder_that_the_panel_cannot_name_has_to_be_deleted_by_hand(
+        self, tmp_path: Path
+    ) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="other")
+        for folder in ("bad\n", r"'bad\n'", "half\udcff", "👩\u200d💻"):
+            package(tmp_path, folder, manifest, HELLO_RENDERER)
+
+        errors = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        told = [error.as_dict() for error in errors]
+        assert json_bytes(told)
+        by_hand = "Studio cannot remove this folder, delete it by hand"
+        assert sorted(
+            (entry["folder"], "cannotRemove" in entry, by_hand in entry["message"])
+            for entry in told
+        ) == [
+            (r"'bad\n'", False, False),
+            (r"'bad\n'", True, True),
+            (r"'half\udcff'", True, True),
+            ("👩\u200d💻", False, False),
+        ]
 
     def test_changed_code_is_really_loaded_again(self, tmp_path: Path) -> None:
         directory = package(

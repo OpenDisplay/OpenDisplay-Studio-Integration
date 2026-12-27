@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -22,6 +23,7 @@ from .sending import (
     without_addresses,
 )
 from .validation import DashboardValidationError
+from .widget_conversions import async_checked
 
 if TYPE_CHECKING:
     from .dashboards import Dashboard
@@ -103,8 +105,9 @@ async def websocket_send_to_displays(
     Each has a result of its own, in the order asked. One that fails does not stop the
     others. It is one send, so all pictures show the data of the same moment.
     """
+    check = partial(validate_dashboard, msg["dashboard"])
     try:
-        dashboard = validate_dashboard(msg["dashboard"], hass.data[DOMAIN].widgets)
+        dashboard, _ = await async_checked(hass, msg["dashboard"], check)
     except DashboardValidationError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return

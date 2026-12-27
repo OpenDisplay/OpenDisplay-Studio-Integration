@@ -39,6 +39,7 @@ const replaced = (changes: Partial<PackageReplaced> = {}): PackageReplaced => ({
   change: "newer",
   fingerprint: "what was there",
   isCheckout: false,
+  path: "/srv/home/washing_machine",
   usedBy: [],
   ...changes,
 });
@@ -529,8 +530,8 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
 
   it.each([
     [
-      { folder: "slow_one", seconds: 60 },
-      ["/config/opendisplay_studio/widgets/slow_one", "60"],
+      { folder: "slow_one", seconds: 60, path: "/srv/home/slow_one" },
+      ["/srv/home/slow_one", "60"],
     ],
     [{ seconds: 60 }, ["Home Assistant", "60"]],
     [{ folder: "washing_machine", reason: "no such module" }, ["no such"]],
@@ -604,9 +605,7 @@ describe.each(["en", "de"])("the texts in %s", (language) => {
     });
     expect(of(replaced({ isCheckout: true }))).toEqual({
       heading: text.checkoutTitle,
-      note: text.checkoutNote(
-        "/config/opendisplay_studio/widgets/washing_machine"
-      ),
+      note: text.checkoutNote("/srv/home/washing_machine"),
     });
   });
 
