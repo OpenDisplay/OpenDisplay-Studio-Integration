@@ -971,9 +971,10 @@ async def _async_passed_messages(
     passed = {}
     for item_id, message in messages.items():
         elements = await gate.async_pass(_marked(item_id, message))
-        # Hardly ever is one drawn, so a drawing that fails in it is no warning.
+        # Hardly ever is one drawn, so a picture that fails in it is no warning.
         elements = await async_without_drawings(hass, elements, language, [])
-        passed[item_id], _ = _without_marks(elements)
+        loaded = await async_load_images(hass, elements, [])
+        passed[item_id], _ = _without_marks(loaded)
     return passed
 
 

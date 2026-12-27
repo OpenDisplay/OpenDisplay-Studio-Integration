@@ -28,11 +28,12 @@ from custom_components.opendisplay_studio.widgets import (
     WidgetRegistry,
 )
 
-from .test_images import image_element, logged_by_studio, primitive_item
+from .test_images import WEB, image_element, logged_by_studio, primitive_item
 from .test_inklet_text_lines import EXAMPLE, SOURCE, registry_with, validated
 from .test_items import dashboard as dashboard_with
 from .test_items import text
 from .test_send_dashboard import Uploads, add_display, media_picture, send
+from .test_upright_photos import taken
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Iterator
@@ -251,26 +252,50 @@ def test_a_drawing_much_too_long_to_cover_its_frame_is_refused() -> None:
     assert _size_in_frame((3, 1), large) == (3464, 1154)
 
 
-async def test_a_message_behind_an_example_has_no_svg(
-    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
-) -> None:
-    """The message is drawn if the renderer refuses the example."""
-    element = image_element(svg()) | {"x": 0, "y": 0, "xsize": 80, "ysize": 40}
+async def shown_message(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, root: Path, url: str
+) -> RenderedDashboard:
+    """Show an Inklet with a picture instead of its example, which cannot be drawn."""
+    element = image_element(url) | {"x": 0, "y": 0, "xsize": 80, "ysize": 40}
     refused = {"type": "text", "value": "No", "x": 0, "y": 0, "anchor": "no"}
     code = f"{refused!r} if context.data['readings'] else {element!r}"
-    registry_with(tmp_path, code, SOURCE)
-    (tmp_path / "note" / "states.yml").write_text(EXAMPLE, encoding="utf-8")
-    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
-
+    registry_with(root, code, SOURCE)
+    (root / "note" / "states.yml").write_text(EXAMPLE, encoding="utf-8")
+    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, root)
     result = await async_render_dashboard(
         hass, validated(studio.widgets), for_device=False, examples=True
     )
-
     # The example is gone, and the message took its place.
     assert result.compiled.example_messages == {}
     assert result.compiled.warnings == []
+    return result
+
+
+async def test_a_message_behind_an_example_has_no_svg(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    result = await shown_message(hass, studio, tmp_path, svg())
+
     colors = picture(result.picture.png).getcolors(1000) or []
     assert {RED, BLUE, GREEN} <= {found for _, found in colors}
+
+
+async def test_the_pictures_of_a_message_are_loaded_like_all_others(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    studio: OpenDisplayStudioData,
+    tmp_path: Path,
+) -> None:
+    upright = Image.new("RGB", (80, 40), "blue")
+    upright.paste("red", (0, 0, 40, 40))
+    aioclient_mock.get(WEB, content=taken(upright, 6, "PNG"))
+
+    result = await shown_message(hass, studio, tmp_path, WEB)
+
+    assert aioclient_mock.call_count == 1
+    image = picture(result.picture.png)
+    assert color(image, 10, 20) == RED
+    assert color(image, 70, 20) == BLUE
 
 
 async def test_drawings_are_made_one_after_the_other(
