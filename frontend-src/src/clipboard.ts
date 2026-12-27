@@ -8,7 +8,7 @@ import {
 } from "./automatic-children";
 import { boundingBox } from "./container-ops";
 import { freeName } from "./dashboards";
-import { isEntityBinding } from "./entity-value";
+import { isKnownBinding } from "./entity-rules";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { definitionFor } from "./item-fields";
@@ -59,7 +59,7 @@ const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
       )
   );
 
-/** Whether an element shows something that this version of Studio cannot, so cannot save. */
+/** Whether an element shows something that this version of Studio does not know, so cannot save. */
 export const hasUnknownBindings = (
   items: StudioItem[],
   definitions: PrimitiveDefinition[]
@@ -70,9 +70,7 @@ export const hasUnknownBindings = (
         ? (definitionFor(item, definitions)?.fields ?? [])
         : [];
     return Object.entries(item.bindings ?? {}).some(
-      ([key, binding]) =>
-        !isEntityBinding(binding) ||
-        !fields.some((field) => field.key === key && field.entityValue)
+      ([key, binding]) => !isKnownBinding(key, binding, fields)
     );
   });
 

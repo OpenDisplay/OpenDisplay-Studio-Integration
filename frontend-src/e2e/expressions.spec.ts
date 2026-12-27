@@ -355,3 +355,57 @@ test.describe("the value of an entity", () => {
     ).toBeFocused();
   });
 });
+
+test("a color and a visibility with rules say so, and go back one by one", async ({
+  page,
+}) => {
+  const entity = "sensor.kitchen_temperature";
+  const bindings = {
+    color: {
+      kind: "rules",
+      entity,
+      rules: [{ is: "above", value: 25, color: "red" }],
+    },
+    visible: {
+      kind: "condition",
+      entity,
+      when: { is: "not_equal", value: "off" },
+    },
+  };
+  await page.keyboard.press("Control+c");
+  await page.evaluate((ruled) => {
+    const key = "opendisplay_studio.clipboard";
+    const data = JSON.parse(localStorage.getItem(key) ?? "");
+    data.items[0].bindings = ruled;
+    localStorage.setItem(key, JSON.stringify(data));
+  }, bindings);
+  await openGallery(page);
+  await openDashboard(page, "Hallway overview");
+  await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+  await page.keyboard.press("Control+v");
+
+  await expect(
+    page.getByText("Only shown in some states of Kitchen temperature")
+  ).toBeVisible();
+  await expect(
+    page.getByText("Depends on Kitchen temperature. If no rule fits")
+  ).toBeVisible();
+  const { items } = (await save(page)).dashboard;
+  expect(items).toContainEqual(expect.objectContaining({ bindings }));
+
+  await page.getByRole("button", { name: "Remove rules: Visible" }).click();
+  await expect(page.getByText("Always shown")).toBeVisible();
+  await toggle(page, "color").click();
+  await expect(editor(page, "color")).toHaveValue(
+    `{{ 'red' if states('${entity}') | float(25) > 25 else 'black' }}`
+  );
+  await expect(
+    page.getByRole("button", { name: "Remove rules: Color" })
+  ).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove rules: Visible" })
+  ).toBeVisible();
+});

@@ -55,6 +55,19 @@ describe("the question before an Inklet becomes elements", () => {
     );
   });
 
+  it("says that a condition for its visibility stays", () => {
+    const group = groupOf([textItem()]);
+    const visible = {
+      kind: "condition",
+      entity: "binary_sensor.door",
+      when: { is: "equal", value: "on" },
+    } as const;
+
+    const { body } = conversionQuestion({ ...group, bindings: { visible } });
+
+    expect(body).toContain("still depends on the same entity");
+  });
+
   it("speaks of one element", () => {
     const { body } = conversionQuestion(groupOf([textItem()]));
 

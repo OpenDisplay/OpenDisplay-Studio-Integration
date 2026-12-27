@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, Final
@@ -17,7 +18,7 @@ from typing import Any, Final
 from homeassistant.generated.languages import LANGUAGES
 
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
-from .bindings import BINDINGS
+from .bindings import BINDINGS, bindable_fields
 from .column_grid import COLUMN_GRID, GRID_LIMITS
 from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
@@ -228,12 +229,12 @@ class DashboardOutliner:
         kind = choice(item.get("kind"), KINDS)
         result: Outline = {"kind": kind}
         fields: frozenset[str] = frozenset()
-        bindable: frozenset[str] = frozenset()
+        bindable = bindable_fields(self.primitives)
         if kind == "primitive":
             primitive = _object(item.get("primitive"))
             primitive_type = choice(primitive.get("type"), self.primitives.types)
             fields = self.primitives.field_keys(primitive_type)
-            bindable = self.primitives.keys_with_entity_value(primitive_type)
+            bindable = bindable_fields(self.primitives, primitive_type)
             result["type"] = primitive_type
             result |= self._primitive(primitive_type, primitive)
             result |= _unknown_keys(primitive, fields | {"type"})
@@ -254,7 +255,7 @@ class DashboardOutliner:
             "unknownTemplates",
         )
         result |= _driven_fields(
-            item.get(BINDINGS), bindable, "bindings", "unknownBindings"
+            item.get(BINDINGS), bindable.keys(), "bindings", "unknownBindings"
         )
         if LAYOUT_RULES in item:
             result[LAYOUT_RULES] = _layout_rules(_object(item[LAYOUT_RULES]))
@@ -356,7 +357,7 @@ def _region_number(region: object, region_ids: list[Any]) -> int | str:
 
 
 def _driven_fields(
-    value: object, fields: frozenset[str], names_key: str, unknown_key: str
+    value: object, fields: AbstractSet[str], names_key: str, unknown_key: str
 ) -> Outline:
     """Name the fields that a map has something for, and count those it cannot have."""
     entries = _object(value)

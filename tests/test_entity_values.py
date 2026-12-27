@@ -67,7 +67,6 @@ CELSIUS = {"unit_of_measurement": "°C"}
 OLD = "The old text"
 WITH_UNIT = "{{ states('sensor.kitchen', rounded=False, with_unit=True) }}"
 WRONG_DECIMALS = "must be auto or a whole number from 0 to 3"
-NEW_KINDS = ("rules", "condition")
 
 
 def binding(**changes: Any) -> Item:
@@ -164,12 +163,8 @@ class TestWhatIsStored:
         ("changes", "message"),
         [
             (
-                {"kind": "rules"},
-                '.kind "rules" is not one this version of Studio knows',
-            ),
-            (
-                {"kind": "condition"},
-                '.kind "condition" is not one this version of Studio knows',
+                {"kind": "later"},
+                '.kind "later" is not one this version of Studio knows',
             ),
             ({"kind": None}, ".kind must be a string"),
             ({"entity": None}, ".entity must be a string"),
@@ -215,8 +210,7 @@ class TestWhatIsStored:
             ([], " must be an object"),
             (None, " must be an object"),
             ({"value": "x"}, ".value must be an object"),
-            ({"color": binding()}, ".color is not a field that can show an entity"),
-            ({"visible": binding()}, ".visible is not a field that can show an entity"),
+            ({"size": binding()}, ".size is not a field that can depend on an entity"),
         ],
     )
     def test_a_wrong_map_or_field_is_named(self, bindings: Any, message: str) -> None:
@@ -251,7 +245,7 @@ class TestWhatIsStored:
             checked([raw])
 
         assert str(raised.value) == (
-            "Other.bindings.value is not a field that can show an entity"
+            "Other.bindings.value is not a field that can depend on an entity"
         )
 
     def test_only_a_text_that_is_not_nested_can_be_marked(self, tmp_path: Path) -> None:
@@ -700,7 +694,7 @@ class TestItSurvives:
                 f".value.decimals {WRONG_DECIMALS}",
             ),
             ({"value": {**WHOLE, "colour": "red"}}, ".value.colour is not a field"),
-            ({"value": {**WHOLE, "kind": "rules"}}, '.value.kind "rules" is not one'),
+            ({"value": {**WHOLE, "kind": "later"}}, '.value.kind "later" is not one'),
             ([], " must be an object"),
         ],
     )
@@ -775,17 +769,16 @@ class TestItSurvives:
         del freed["layoutRules"]
         assert same(await draw.picture([box]), await draw.picture([freed]))
 
-    @pytest.mark.parametrize("kind", NEW_KINDS)
     async def test_a_dashboard_of_a_newer_studio_waits_as_it_is(
-        self, hass: HomeAssistant, call: Call, storage: dict[str, Any], kind: str
+        self, hass: HomeAssistant, call: Call, storage: dict[str, Any]
     ) -> None:
-        newer = stored("hall", [{**text(), "bindings": {"value": {"kind": kind}}}])
+        newer = stored("hall", [{**text(), "bindings": {"value": {"kind": "later"}}}])
         store_records(storage, newer, stored("kitchen", [text()]))
         await restart(hass)
 
         kitchens, [broken] = await library(call)
         assert kitchens == ["Kitchen"]
-        assert f'bindings.value.kind "{kind}" is not one' in broken["error"]
+        assert 'bindings.value.kind "later" is not one' in broken["error"]
         await call("create_dashboard", dashboard=dashboard([text()]))
         await hass.async_block_till_done()
         records = storage["opendisplay_studio.dashboards"]["data"]["dashboards"]
@@ -912,8 +905,12 @@ class TestImport:
     [
         ({"value": binding(before="Secret")}, {"bindings": ["value"]}),
         (
-            {"value": binding(), "secret": 1, "color": {}},
+            {"value": binding(), "secret": 1, "size": {}},
             {"bindings": ["value"], "unknownBindings": 2},
+        ),
+        (
+            {"visible": {"when": "Secret"}, "color": {}},
+            {"bindings": ["color", "visible"]},
         ),
         (["secret"], {}),
         (5, {}),

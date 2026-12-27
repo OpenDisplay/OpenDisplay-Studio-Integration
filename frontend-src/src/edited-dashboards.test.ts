@@ -34,6 +34,7 @@ import {
   updatePrimitiveFields,
 } from "./dashboard-ops";
 import { canFill, fillDisplay } from "./display-fill";
+import { VISIBLE_KEY } from "./expressions";
 import { workingArea } from "./geometry";
 import { definitionFor } from "./item-fields";
 import { nudgeItems } from "./nudge";
@@ -68,6 +69,16 @@ const KITCHEN: Binding = {
   unit: "auto",
   before: "Kitchen: ",
   after: "",
+};
+const HOT: Binding = {
+  kind: "rules",
+  entity: "sensor.kitchen",
+  rules: [{ is: "above", value: 25, color: "red" }],
+};
+const WHEN_OPEN: Binding = {
+  kind: "condition",
+  entity: "binary_sensor.door",
+  when: { is: "equal", value: "on" },
 };
 const DASHBOARDS = 30;
 const EDITS = 40;
@@ -275,7 +286,7 @@ class RandomEditor {
     if (texts.length === 0) return;
     const item = this.one(texts);
     const { dashboard } = this;
-    if (!item.bindings) {
+    if (!item.bindings?.value) {
       setItemBinding(dashboard, item.id, "value", KITCHEN);
       return;
     }
@@ -285,6 +296,26 @@ class RandomEditor {
       () => resetPrimitiveFields(dashboard, item.id, { value: "Text" }),
       () => setPrimitiveField(dashboard, item.id, "value", "New", definitions),
     ])();
+  };
+
+  /** A color or the visibility depends on an entity, until it is a template or neither. */
+  private readonly dependOnEntity = (): void => {
+    const [id] = this.selection();
+    const item = locate(this.dashboard.items, id)?.item;
+    if (!item) return;
+    const definition =
+      item.kind === "primitive" ? definitionFor(item, definitions) : undefined;
+    const fields = definition?.fields ?? [];
+    const colors = fields.filter(({ shape }) => shape === "color");
+    const key = this.one([VISIBLE_KEY, ...colors.map((field) => field.key)]);
+    if (item.bindings?.[key]) {
+      const change = this.one([null, undefined]);
+      if (change === null) setItemBinding(this.dashboard, id, key, null);
+      else setItemExpression(this.dashboard, id, key, change);
+      return;
+    }
+    const binding = key === VISIBLE_KEY ? WHEN_OPEN : HOT;
+    setItemBinding(this.dashboard, id, key, binding);
   };
 
   /** Sometimes exactly onto the next point. */
@@ -412,6 +443,7 @@ class RandomEditor {
     this.template,
     this.template,
     this.showEntity,
+    this.dependOnEntity,
     this.anchor,
     this.align,
     this.group,

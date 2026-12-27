@@ -59,7 +59,7 @@ export const mockConvertedWidget = (
     element("Icon 1", "icon", { x: 8, y: 8, size: 24 }),
     element("21.4 °C", "text", { value: "21.4 °C", x: 40, y: 8, size: 24 }),
   ];
-  const { id, name, locked, hidden, expressions, layoutRules } = item;
+  const { id, name, locked, hidden, expressions, bindings, layoutRules } = item;
   return {
     id,
     name,
@@ -74,6 +74,7 @@ export const mockConvertedWidget = (
     background: null,
     children: hasCurve(item) ? curve : card,
     ...(expressions && { expressions }),
+    ...(bindings && { bindings }),
     ...(layoutRules && { layoutRules }),
   };
 };

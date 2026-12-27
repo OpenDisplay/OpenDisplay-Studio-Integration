@@ -427,3 +427,16 @@ It says that this was changed elsewhere, that saving replaces it, and that leavi
 keeps it. To see the other choice, leave the page and open the rule again.
 Accepted: Triggers have no short text, and Studio does not show raw YAML.
 Since: 15.2d3
+
+## Ungrouping loses when the group is shown
+If a group is only shown in some states of an entity, or by an expression, ungrouping leaves its
+elements always shown. Undo brings the group back. Elements that should come and go together can stay
+in a group or a container.
+Accepted: Each element would need a copy of it, and has a visibility of its own.
+Since: 19.6a
+
+## Rules for a color or the visibility are only made in the YAML
+The properties say that a field depends on an entity and can remove that, but cannot make or change
+it. The YAML tab can.
+Planned: 19.6b.
+Since: 19.6a

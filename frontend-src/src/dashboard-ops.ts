@@ -1,4 +1,5 @@
 import { designPolicy, fieldEdit } from "./design-policy";
+import { conditionTemplate, rulesTemplate } from "./entity-rules";
 import { entityTemplate } from "./entity-value";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
 import { optionDefaults } from "./widget-fields";
@@ -455,8 +456,8 @@ const dropDriven = (
 };
 
 /**
- * Sets fields of a primitive, each within its limits. A new value for a field replaces the
- * entity it showed.
+ * Sets fields of a primitive, each within its limits. A new text replaces the entity that was
+ * shown instead of it. A new color is the one without a rule that fits, so the rules stay.
  */
 const setValues = (
   item: PrimitiveItem,
@@ -474,7 +475,10 @@ const setValues = (
   const changed = Object.keys(limited).filter(
     (key) => !sameValue(before[key], limited[key])
   );
-  dropDriven(item, "bindings", changed);
+  const replaced = changed.filter(
+    (key) => item.bindings?.[key]?.kind === "entity"
+  );
+  dropDriven(item, "bindings", replaced);
   // The values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...limited } as Primitive;
   keepCornersApart(item, Object.keys(values), display);
@@ -730,14 +734,21 @@ const literalOf = (item: StudioItem, key: string): unknown => {
 
 const startingExpression = (item: StudioItem, key: string): string => {
   const binding = item.bindings?.[key];
-  return binding
-    ? entityTemplate(binding)
-    : seedExpression(literalOf(item, key));
+  switch (binding?.kind) {
+    case "entity":
+      return entityTemplate(binding);
+    case "rules":
+      return rulesTemplate(binding, literalOf(item, key));
+    case "condition":
+      return conditionTemplate(binding);
+    default:
+      return seedExpression(literalOf(item, key));
+  }
 };
 
 /**
- * Let a field show the value of an entity, or with `null` take it back to its literal, which
- * stays in the item either way. The entity replaces an expression.
+ * Let a field depend on an entity, or with `null` take it back to its literal, which stays in
+ * the item either way. The entity replaces an expression.
  */
 export const setItemBinding = (
   dashboard: Dashboard,
@@ -758,8 +769,8 @@ export const setItemBinding = (
 /**
  * Give a field an expression, or with `null` take it back to its literal. The literal
  * stays in the item either way. With `undefined` the field starts from an expression
- * that yields its current value, or the state of the entity it shows. A field has an
- * expression or shows an entity, never both, so an expression replaces the entity.
+ * that yields its current value, or does the same as the entity it depends on. A field has
+ * an expression or a binding, never both, so an expression replaces the binding.
  */
 export const setItemExpression = (
   dashboard: Dashboard,

@@ -283,6 +283,114 @@
       }
     },
     {
+      "name": "a condition of a container and of a plot is asked for too",
+      "items": [
+        {
+          "id": "box",
+          "name": "box",
+          "kind": "container",
+          "x": 10,
+          "y": 10,
+          "width": 300,
+          "height": 200,
+          "bindings": {
+            "visible": {
+              "kind": "condition",
+              "entity": "sensor.hall",
+              "when": {
+                "is": "equal",
+                "value": "on"
+              }
+            }
+          },
+          "children": [
+            {
+              "id": "history",
+              "name": "history",
+              "kind": "primitive",
+              "primitive": {
+                "type": "plot",
+                "x_start": 0,
+                "y_start": 0,
+                "x_end": 200,
+                "y_end": 100,
+                "data": [
+                  {
+                    "entity": "sensor.kitchen_power"
+                  }
+                ]
+              },
+              "bindings": {
+                "visible": {
+                  "kind": "condition",
+                  "entity": "sensor.hall",
+                  "when": {
+                    "is": "equal",
+                    "value": "on"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "found": {
+        "entities": [
+          {
+            "id": "sensor.hall",
+            "exists": false,
+            "usedBy": [
+              {
+                "name": "box",
+                "leftOutWith": []
+              },
+              {
+                "name": "history",
+                "leftOutWith": []
+              }
+            ],
+            "fits": [],
+            "unknownFilter": false
+          },
+          {
+            "id": "sensor.kitchen_power",
+            "exists": true,
+            "usedBy": [
+              {
+                "name": "history",
+                "leftOutWith": []
+              }
+            ],
+            "fits": [
+              0
+            ],
+            "unknownFilter": false
+          }
+        ],
+        "slots": [],
+        "templates": [],
+        "offers": [
+          [
+            "sensor.kitchen_power",
+            "sensor.kitchen_temperature"
+          ]
+        ],
+        "unclearWidgets": [],
+        "tooMany": false
+      },
+      "choices": {
+        "entities": {
+          "sensor.kitchen_power": "sensor.kitchen_temperature"
+        }
+      },
+      "kept": {
+        "box": null,
+        "history": [
+          "sensor.kitchen_temperature"
+        ]
+      }
+    },
+    {
       "name": "skipping keeps every entity",
       "items": [
         {

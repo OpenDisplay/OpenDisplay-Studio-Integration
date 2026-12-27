@@ -256,6 +256,10 @@ class PrimitiveRegistry:
         """Return the keys of a type's sizes in pixels; none for an unknown type."""
         return self._keys(primitive_type, lambda field: field.get("unit") == "px")
 
+    def nullable_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's fields that can be none, as an empty fill."""
+        return self._keys(primitive_type, lambda field: field.get("nullable", False))
+
     def keys_with_entity_value(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's fields that can show the value of an entity."""
         return self._keys(primitive_type, lambda field: field.get("entityValue", False))

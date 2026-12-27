@@ -128,12 +128,23 @@ const picksWith = (
       }))
     : picks;
 
+/** An element with what `visit` makes of each entity that a field depends on. */
+const withBindings = (item: StudioItem, visit: Visit): StudioItem => {
+  if (!item.bindings) return item;
+  const replaced = Object.entries(item.bindings).map(([key, binding]) => [
+    key,
+    { ...binding, entity: visit(binding.entity, []) },
+  ]);
+  return { ...item, bindings: Object.fromEntries(replaced) };
+};
+
 /** An element with what `visit` makes of each entity in its fields. */
 const visited = (
-  item: StudioItem,
+  stored: StudioItem,
   visit: Visit,
   home: MockHome
 ): StudioItem => {
+  const item = withBindings(stored, visit);
   if (item.kind === "container") return item;
   if (item.kind === "widget") {
     const known = home.sources[item.widget.type] ?? [];
@@ -145,14 +156,7 @@ const visited = (
     );
     return { ...item, widget: { ...item.widget, sources } };
   }
-  const { primitive, bindings } = item;
-  if (bindings) {
-    const replaced = Object.entries(bindings).map(([key, binding]) => [
-      key,
-      { ...binding, entity: visit(binding.entity, []) },
-    ]);
-    return { ...item, bindings: Object.fromEntries(replaced) };
-  }
+  const { primitive } = item;
   if (primitive.type === "plot") {
     const series = primitive.data as Array<Record<string, unknown>>;
     const data = series.map((line) => ({

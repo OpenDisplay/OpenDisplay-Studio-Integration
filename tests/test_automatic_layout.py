@@ -397,6 +397,18 @@ class TestHiddenItems:
             ["expression_failed"],
         ),
         "error": ({"expressions": {"visible": "{{ 1 / 0 }}"}}, ["expression_failed"]),
+        "condition": (
+            {
+                "bindings": {
+                    "visible": {
+                        "kind": "condition",
+                        "entity": "binary_sensor.not_there",
+                        "when": {"is": "not_equal", "value": "on"},
+                    }
+                }
+            },
+            ["entity_missing"],
+        ),
     }
 
     @pytest.mark.parametrize("hiding", HIDING)

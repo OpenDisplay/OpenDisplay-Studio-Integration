@@ -159,7 +159,7 @@ ends with Home Assistant, or when the config entry of Studio is unloaded for mor
 
 ### Bindings
 
-A field can follow an entity without a template. What it shows is then stored in the `bindings` map
+A field can depend on an entity without a template. How is then stored in the `bindings` map
 of the element, beside the literal, as a template is stored in `expressions`. `bindings.py` checks
 the map, and `bound_values.py` replaces each binding by a plain value before the layout.
 
@@ -168,10 +168,20 @@ the map, and `bound_values.py` replaces each binding by a plain value before the
   view, which shows the value, always agree.
 - Nothing that was drawn from an entity is stored, also not its last known value.
 - The check of a proposal reads no entity ([What a picture may read](#what-a-picture-may-read)).
-- Which fields can have a binding is part of the definition of a primitive (`entityValue`).
+- The kind of a binding follows from the field, and `bindable_fields` in `bindings.py` is the one
+  place that says which:
 
-Only the text of a Text element has it today. [Studio functionality](docs/studio-functionality.md)
-says what is shown in each case.
+| Kind | Fields | Plain value |
+|---|---|---|
+| `entity` | those with `entityValue` in the definition of a primitive, today the text of a Text element | The state as a text |
+| `rules` | each color of a primitive (shape `color`), but not one nested in a list, such as the lines of a plot | The color of the first rule that fits, or else the literal |
+| `condition` | `visible` of every element, also of an Inklet or a container | `hidden`, unless the state fits. An element that is hidden by hand stays hidden |
+
+- What a condition hides is hidden before anything is placed. So a layout closes the gap, the Code
+  view leaves it out with all that is in it, and only the entity of the condition is followed.
+
+[Studio functionality](docs/studio-functionality.md) says what is shown in each case. Options of
+Inklets and the background of a container have no bindings.
 
 ### Margins
 
@@ -1084,7 +1094,7 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
 | Web addresses of pictures | gray box | gray box |
 | Other pictures | gray box | loaded |
 | Templates | only parsed, the stored value beside them is drawn | evaluated |
-| Entities of [bindings](#bindings) | not looked up, the stored value beside them is drawn | shown |
+| Entities of [bindings](#bindings) | not looked up, the stored value beside them is drawn, also of what a condition hides | used |
 | Data of Inklets | an example of `states.yml`, or else every source is missing; no provider is asked | real |
 | Plots | made-up values, the recorder is not asked | real |
 | Battery mark, frame of the display | left out | as in a preview |
