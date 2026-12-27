@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import LOGGER
+from .delivery import colors_of_display
 from .devices import list_display_devices, png_digest
 from .kept_pictures import KeptPicture
 from .orientation_card import async_draw_orientation_card
@@ -18,6 +19,7 @@ from .private_errors import without_addresses
 from .rendering import OdlRenderError
 from .send_history import Cause
 from .sending import SendRequest, async_send_picture
+from .upload_settings import settings_of_picture
 
 
 @websocket_api.websocket_command(
@@ -49,8 +51,10 @@ async def websocket_send_orientation_card(
 
     async def draw() -> KeptPicture:
         begun_at = dt_util.utcnow()
-        png = await async_draw_orientation_card(hass, *size)
-        return KeptPicture(png, png_digest(png), {}, size, rotation=0, at=begun_at)
+        colors = colors_of_display(hass, device_id, device["palette"])
+        card = await async_draw_orientation_card(hass, *size, colors)
+        digest, settings = png_digest(card.png), settings_of_picture(card)
+        return KeptPicture(card.png, digest, settings, size, rotation=0, at=begun_at)
 
     request = SendRequest(
         "person",

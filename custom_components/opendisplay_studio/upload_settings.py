@@ -20,10 +20,14 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
+    from .rendering import OdlRenderResult
+
 # The field of the action for each display setting of a dashboard.
 ACTION_FIELDS: Final = {"ditherMode": "dither_mode", "refreshMode": "refresh_mode"}
 # All that a dashboard can say, for an action that does not tell what it offers.
 EVERYTHING: Final = {"dither_mode": DITHER_MODES, "refresh_mode": REFRESH_MODES}
+# For a picture that has only colors of the display: OpenDisplay must change no pixel.
+WITHOUT_DITHERING: Final = {"dither_mode": "none"}
 
 
 def upload_settings(dashboard: dict[str, Any]) -> dict[str, str]:
@@ -80,7 +84,12 @@ async def async_settings_without_dithering(
     hass: HomeAssistant, accepted: dict[str, str]
 ) -> dict[str, str]:
     """Return accepted settings for a picture whose colors Studio has done already."""
-    return await async_only_offered(hass, {**accepted, "dither_mode": "none"})
+    return await async_only_offered(hass, {**accepted, **WITHOUT_DITHERING})
+
+
+def settings_of_picture(picture: OdlRenderResult) -> dict[str, str]:
+    """Return the data of the action for a picture that is no dashboard."""
+    return dict(WITHOUT_DITHERING) if picture.has_native_colors else {}
 
 
 async def async_only_offered(

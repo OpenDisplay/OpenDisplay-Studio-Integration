@@ -23,12 +23,18 @@ NAMES: Final = (
     "full/1200x1600",
 )
 WARM_DRAWINGS: Final = 30
-SHOWN_PARTS: Final = ("data", "compile", "draw", "encode", "other")
+SHOWN_PARTS: Final = ("data", "compile", "draw", "colors", "encode", "other")
 # One drawing at a time never waits, so the queue is only in the JSON.
 PARTS: Final = (*SHOWN_PARTS, "queue")
 # Long enough for a busy computer; one that hangs must not block the others for hours.
 LIMIT_SECONDS: Final = 300
-PACKAGES: Final = ("homeassistant", "odl-layout", "odl-renderer", "pillow")
+PACKAGES: Final = (
+    "homeassistant",
+    "odl-layout",
+    "odl-renderer",
+    "pillow",
+    "epaper-dithering",
+)
 
 
 def percentile_95(values: Sequence[float]) -> float:

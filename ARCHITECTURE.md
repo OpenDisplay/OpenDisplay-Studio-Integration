@@ -162,9 +162,10 @@ display after the other through `opendisplay.upload_image`. The editor calls it 
 copy, and the action `opendisplay_studio.send_dashboard` (`send_action.py`) with a saved Ready
 dashboard. Each upload has a task of its own, because OpenDisplay cancels the task of an older
 upload when a newer one arrives. `orientation_card.py` draws the card that tells which way up a
-display hangs, with the same renderer. It goes through the same upload, but with the size of the
-display and no settings. `upload_settings.py` alone turns the dithering and refresh mode of the
-dashboard into data of that action, and leaves out what the installed OpenDisplay does not offer.
+display hangs, with the same renderer. It goes through the same upload, but with the size and the
+[native colors](#native-colors-of-a-display) of the display and no settings of a dashboard.
+`upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of that
+action, and leaves out what the installed OpenDisplay does not offer.
 
 `message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
 white. `message_text` trims the text and removes control characters. `message_element` finds the
@@ -175,9 +176,9 @@ text is made for that room and not made smaller afterwards. `hanging_rotation.py
 the picture is, because a message has no dashboard. The normal dashboard of the display counts
 first, then the last one that a send showed there, then those that are linked to it, if they agree.
 `hangingRotation` in the panel does not know the second one. `async_draw_message` returns the
-picture for one display, with its [mark of a low battery](#mark-of-a-low-battery). Any error in it
-becomes the same `OdlRenderError` without a cause, because the first one can quote the text and
-errors are logged.
+picture for one display, in its [native colors](#native-colors-of-a-display) and with its [mark of a
+low battery](#mark-of-a-low-battery). Any error in it becomes the same `OdlRenderError` without a
+cause, because the first one can quote the text and errors are logged.
 
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
@@ -449,9 +450,10 @@ worked. Before drawing, `missing_colors.py` replaces the colors that the display
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
 `native_colors.py` makes dots of them afterwards. If any of it fails, the picture is drawn again as
 it was designed. Only if it worked `sending.py` asks for `dither_mode: none`. Otherwise the upload
-has the method of the dashboard. `panel_traits` is what a display is set up as. It is part of
-`picture_key`, and is compared before each upload with what it was when the picture was drawn. See
-the [color spec](docs/color-spec.md).
+has the method of the dashboard. A message and the card for hanging ask `colors_of_display` in
+`delivery.py`, and `settings_of_picture` for the same setting. `panel_traits` is what a display is
+set up as. It is part of `picture_key`, and is compared before each upload with what it was when the
+picture was drawn. See the [color spec](docs/color-spec.md).
 
 ### Pause
 

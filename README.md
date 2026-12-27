@@ -534,10 +534,16 @@ dashboard and turn the copy. Colors that a display lacks are made of dots.
 
 ### Dithering and refresh mode
 
-Colors that a display lacks are made of dots, which is called dithering. Two settings say how
-OpenDisplay does that, and how the display changes to the new picture. Choose them under
-**Sending** in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML tab
-under `display`:
+Colors that a display lacks can be made of dots, which is called dithering. With OpenDisplay from
+HACS (4.1 or newer), Studio does that itself. The editor then shows the picture as the display gets
+it: photos and light fills are made of dots, and text, icons and lines stay solid. A color that the
+display lacks becomes a close one or black there. Short messages have the colors of the display too.
+With the OpenDisplay that comes with Home Assistant, Studio sends full color, and OpenDisplay makes
+the whole picture of dots.
+
+Two settings say how the dots are made, and how the display changes to the new picture. Choose them
+under **Sending** in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML
+tab under `display`:
 
 ```yaml
 display:
@@ -556,8 +562,9 @@ HACS offers `dizzy` and `partial`. A value that is set but not offered stays in 
 such, and the default is used when Studio sends.
 
 The settings count when Studio sends the dashboard, from the editor or with the action below. They
-stay when you move the dashboard to another display. The picture in the editor does not show them. An automation that
-uploads the Media Source with `opendisplay.upload_image` chooses its own in that action.
+stay when you move the dashboard to another display. The picture in the editor shows the dithering
+only if Studio does it. An automation that uploads the Media Source with
+`opendisplay.upload_image` chooses its own in that action.
 
 ## Change the display and other settings
 

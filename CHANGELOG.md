@@ -458,6 +458,12 @@
 - See media sources that may contact the internet, such as internet radio, before you import a
   dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
   one. Your own media folders and uploaded images are not listed.
+- See a dashboard in the colors of its display. With OpenDisplay from HACS (4.1 or newer), the
+  editor, the Media Source and every send show photos as dots, as the display does. Text, icons and
+  lines stay solid: a color that the display lacks becomes a close one or black, so red text no longer
+  disappears on black and white. Fills in such a color become dots, or black if they are dark. Short
+  messages have the colors of the display too. With the OpenDisplay that comes with Home Assistant
+  nothing changes.
 
 ## 0.3.0
 

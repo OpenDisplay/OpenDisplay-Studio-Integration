@@ -1,12 +1,12 @@
 # Color and dithering
 
-Written 23 December 2026. Every picture of a dashboard has native colors, with dots only in its
-photos and in fills of colors that the display lacks: the preview, the Media Source and a send. Not
-built yet: the options below, the measured colors, shades made of dots, and native colors in
-messages. This spec belongs to the color targets in the [feature targets](../FEATURES.md): photos in
-the preview, dithering only parts, native colors, and shades made of dots. It ranks below the
-[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
-[roadmap](../ROADMAP.md).
+Written 23 December 2026. Every picture that Studio makes for a display has native colors, with dots
+only in its photos and in fills of colors that the display lacks: the preview, the Media Source, a
+send, a short message and the card for hanging a display. Not built yet: the options below, the
+measured colors and shades made of dots. This spec belongs to the color targets in the [feature
+targets](../FEATURES.md): photos in the preview, dithering only parts, native colors, and shades
+made of dots. It ranks below the [vision](../VISION.md) and the feature targets. The steps are in
+phase 17 of the [roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -124,6 +124,8 @@ is sent.
 
 - When Studio did the colors of a picture, it is sent with `dither_mode: none` and the refresh mode
   of the dashboard. Otherwise with the user's own dithering method, as today.
+- A short message and the card for hanging a display have the colors of the display they are drawn
+  for, and no settings of a dashboard. They have `dither_mode: none` only if Studio did the colors.
 - `tone_compression` is not sent. OpenDisplay from HACS refuses it for a display with a drive mode,
   and does not use it unasked. The integration that ships with Home Assistant has an older library,
   so Studio does no colors there.
@@ -172,6 +174,18 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 - The dots of all photos are made in one pass over the whole display, and those of fills in one more
   for each color. The last four of those are kept. Of the photos alone it would take up to 58 ms
   less on 1200×1600, but the dots of a photo would move when another photo appears.
+- Measured on 27 December 2026 on a desktop computer that other programs were using too: the
+  dashboards of `python -m scripts.performance`, drawn in the test environment. The median of five
+  drawings after a first one, in milliseconds:
+
+  | Dashboard | Colors | Everything, full color | Everything, native colors |
+  |---|---|---|---|
+  | `dashboards/kitchen`, 800×480 | 3 | 14 | 16 |
+  | `primitives/plot`, 800×480 | 6 | 14 | 19 |
+  | `primitives/dlimg`, 800×480, several photos | 26 | 23 | 58 |
+  | `full/800x480`, one photo | 40 | 119 | 150 |
+  | `full/1200x1600`, one photo | 113 | 177 | 304 |
+
 - Measure dithering alone and with drawing on available hardware (R 17.1). If it delays
   editing, dither the preview when editing pauses.
 

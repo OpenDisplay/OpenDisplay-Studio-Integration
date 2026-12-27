@@ -130,7 +130,7 @@ class TestTheCard:
     ) -> None:
         use_services(hass)
 
-        png = await async_draw_orientation_card(hass, *size)
+        png = (await async_draw_orientation_card(hass, *size)).png
 
         card = picture(png)
         assert card.size == size
@@ -172,7 +172,7 @@ class TestTheAnswer:
         use_services(hass)
         width, height = size
         device = {"width": width, "height": height, "palette": "bw", "id": "hall"}
-        card = picture(await async_draw_orientation_card(hass, width, height))
+        card = picture((await async_draw_orientation_card(hass, width, height)).png)
 
         dashboard = dashboard_for(device, ANSWERS[number])
         rendered = await async_render_dashboard(hass, dashboard, for_device=True)
