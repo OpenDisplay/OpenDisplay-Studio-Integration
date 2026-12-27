@@ -332,20 +332,23 @@ the dashboard is linked to.
 dashboard: the size, the rotation, the window of a `Fit` and the size of a finger. It goes with the
 picture, in `Drawing`, `Delivery` and `KeptPicture`. `touched` takes a point as the display tells it,
 in pixels of the panel before any turn. It undoes the rotation in the configuration of the display,
-then that of the dashboard, then the margins.
+then that of the dashboard, then the margins, with the rounding of `Fit`.
 
 `shown_areas.py` says which areas count on a display (R 21.2). `ShownAreas` follows `SentPictures`:
 
-- The areas are those of the newest picture that surely arrived. After a failure, an upload that
+- The areas are those of the newest picture, once that surely arrived. After a failure, an upload that
   nobody confirmed, a message or an orientation card there are none.
-- While a picture waits for a sleeping display, those of the old picture count.
-- During an upload there are none, and a touch that began before its end does not count.
-- There are none after something else sent to the display. That is heard from its call, or seen at
-  the image entity of OpenDisplay. That entity also changes when a picture is queued, so its state is
-  noted again then.
+- The old ones are given up when an upload begins. They do not come back if that picture is queued,
+  dropped or expires, because a part of it or all of it may be on the display already.
+- During an upload, and while any picture waits for the display, there are none. A touch that began
+  before the end of the upload does not count.
+- There are none after something else sent to the display, or after OpenDisplay delivered a picture
+  that Studio had given up. The first is heard from its call or seen at the image entity of
+  OpenDisplay. If that entity could tell when the picture arrived, it has to say the same now. After
+  a reload of OpenDisplay it knows of no picture, so there are no areas until the next one.
 - There are none once the size or the rotation in the configuration of the display is another one.
-- A send of the same picture uploads nothing, but its areas count from then on. They can have other
-  names.
+- A send of the same picture uploads nothing, but its areas count from then on, unless it was asked
+  for before the last one. They can have other names, so a touch that began before does not count.
 
 They are in memory only, so after a restart a display has none until its next picture. That changes
 with ROADMAP 21.2b.

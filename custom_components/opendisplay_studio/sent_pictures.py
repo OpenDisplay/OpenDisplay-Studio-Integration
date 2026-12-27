@@ -183,7 +183,11 @@ class SentPictures:
     def async_listen_to_others(
         self, listener: Callable[[list[str] | None], None]
     ) -> CALLBACK_TYPE:
-        """Call `listener` with the displays to which something else sends, or None."""
+        """
+        Call `listener` with the displays to which something else sends, or None.
+
+        One that Studio had given up counts too: it can still get there.
+        """
         return self._other_listeners.add(listener)
 
     @callback
@@ -530,6 +534,7 @@ class SentPictures:
         elif news.has_arrived:
             # The picture of another sender, or one that Studio had given up.
             display.accepted = None
+            self._other_listeners.tell([device_id])
 
     def replay_news(self, device_id: str) -> None:
         """Look again at the news that came before an answer."""

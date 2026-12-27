@@ -16,8 +16,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from opendisplay.device import _rotate_source_image
 from opendisplay.models.enums import Rotation
-from PIL import Image
+from PIL import Image, ImageChops
 
+from custom_components.opendisplay_studio import sending
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_for_displays
@@ -28,6 +29,7 @@ from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from . import test_delivery_status as delivering
 from .test_display_margins import hide
+from .test_items import container
 from .test_send_dashboard import LANDSCAPE, add_display, design, entry_of, send
 from .test_touch_areas import black, touchable
 
@@ -52,8 +54,8 @@ TURNS = [0, 90, 180, 270]
 BOX = (520, 60, 190, 70)
 INSIDE = (600, 100)
 A_MOMENT = timedelta(seconds=1)
-BLACK, WHITE = 0, 255
-FINGER = 45
+# 9 mm at 230 pixels per inch, for a display that does not say how fine it is.
+FINGER = 81
 
 
 def with_area(name: str, width: int = BOX[2], **display: Any) -> dict[str, Any]:
@@ -62,13 +64,11 @@ def with_area(name: str, width: int = BOX[2], **display: Any) -> dict[str, Any]:
     return {**design(**display), "items": [area]}
 
 
-def shades(picture: Image.Image, x: int, y: int, reach: int) -> tuple[float, float]:
-    """Return the darkest and the lightest shade up to some pixels around one."""
-    width, height = picture.size
-    left, top = max(0, x - reach), max(0, y - reach)
-    right, bottom = min(width, x + reach + 1), min(height, y + reach + 1)
-    darkest, lightest = picture.crop((left, top, right, bottom)).getextrema()
-    return darkest, lightest  # type: ignore[return-value]
+def run(places: list[int]) -> range:
+    """Return places without a gap from the first to the last one."""
+    found = range(places[0], places[-1] + 1)
+    assert places == list(found)
+    return found
 
 
 class TestFromTheGlassToTheDashboard:
@@ -108,21 +108,48 @@ class TestFromTheGlassToTheDashboard:
         setup = panel_setup(hass, device_id)
         assert setup is not None
 
-        checked = {BLACK: 0, WHITE: 0}
-        for x in range(0, size[0], 7):
-            for y in range(0, size[1], 7):
-                found = areas.touched((x, y), setup) is not None
-                # A smaller picture rounds the edges of the area.
-                _, lightest = shades(glass, x, y, reach=int(has_margins))
-                if lightest == BLACK:
-                    assert found, (x, y)
-                    checked[BLACK] += 1
-                # A finger reaches a little beside a small area.
-                if shades(glass, x, y, reach=FINGER)[0] == WHITE:
-                    assert not found, (x, y)
-                    checked[WHITE] += 1
+        left, top, right, bottom = ImageChops.invert(glass).getbbox()  # type: ignore[misc]
+        middle_x, middle_y = (left + right) // 2, (top + bottom) // 2
+        across = [
+            x for x in range(size[0]) if areas.touched((x, middle_y), setup) is not None
+        ]
+        down = [
+            y for y in range(size[1]) if areas.touched((middle_x, y), setup) is not None
+        ]
+        seen = [(range(left, right), run(across)), (range(top, bottom), run(down))]
+        (short, reach), (long, exact) = sorted(seen, key=lambda pair: len(pair[0]))
+        assert exact == long
+        # The short side is made as long as a finger, evenly.
+        assert abs(len(reach) - FINGER) <= 1
+        before, after = short.start - reach.start, reach.stop - short.stop
+        assert abs(before - after) <= 1
 
-        assert min(checked.values()) > 100
+    @pytest.mark.parametrize("hidden", [{"left": 40, "right": 40}, {"left": 37}])
+    async def test_between_two_areas_side_by_side_it_is_the_one_that_is_drawn(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData, hidden: dict[str, int]
+    ) -> None:
+        device_id = add_display(hass, "Hall")
+        await hide(studio, device_id, **hidden)
+        value = design()
+        value["items"] = [
+            touchable(container("white", [], x=2, y=0, width=99, height=200)),
+            touchable(black("black", 101, 0, 99, 200)),
+        ]
+        dashboard = validate_dashboard(value, DEFAULT_REGISTRY)
+        drawn = await async_render_for_displays(hass, dashboard, device_ids=[device_id])
+        glass = Image.open(BytesIO(drawn[device_id].picture.png)).convert("L")
+        areas = sent_areas(hass, device_id, dashboard, drawn[device_id])
+        setup = panel_setup(hass, device_id)
+        assert setup is not None
+        [left, _, right, _] = ImageChops.invert(glass).getbbox()  # type: ignore[misc]
+
+        found = {
+            x: area and area.item_id
+            for x in range(left - 50, right)
+            for area in [areas.touched((x, 100), setup)]
+        }
+
+        assert found == {x: "black" if x >= left else "white" for x in found}
 
     @pytest.mark.usefixtures("studio")
     async def test_beside_the_glass_or_a_picture_of_another_size_is_nothing(
@@ -204,6 +231,55 @@ async def is_another_one_for_the_image_entity(finger: Finger) -> None:
     finger.displays._tell_picture(finger.hall)
 
 
+async def was_there_before_a_reload(finger: Finger) -> None:
+    """The image entity knows of no picture after that, as in OpenDisplay 4.3."""
+    await finger.displays.load(finger.hall)
+    config = entry_of(finger.hass, finger.hall).runtime_data.device_config
+    assert config.displays[0].rotation_enum == 0
+
+
+async def is_another_one_since_the_image_entity_is_gone(finger: Finger) -> None:
+    await is_another_one_for_the_image_entity(finger)
+    entity_id = finger.displays.entity(finger.hall, "image")
+    finger.hass.states.async_set(entity_id, "unavailable")
+
+
+async def was_queued(finger: Finger) -> None:
+    finger.displays.asleep.add(finger.hall)
+    await finger.show("New", 100)
+
+
+async def was_queued_and_dropped(finger: Finger) -> None:
+    await was_queued(finger)
+    finger.displays.drop(finger.hall)
+    await finger.hass.async_block_till_done()
+
+
+async def is_an_older_one_that_was_given_up(finger: Finger) -> None:
+    """It got there after the newest one, and only the event tells of it."""
+    await was_queued(finger)
+    finger.displays.asleep.discard(finger.hall)
+    older = finger.displays.waiting[finger.hall]
+    finger.displays.drop(finger.hall)
+    await finger.show("Lamp")
+    assert finger.touch() == "Lamp"
+    finger.displays.fire(delivering.DELIVERED, finger.hall, older)
+    await finger.hass.async_block_till_done()
+
+
+async def may_be_replaced_by_one_that_waits(finger: Finger) -> None:
+    await was_queued(finger)
+    finger.displays.asleep.discard(finger.hall)
+    await finger.show("Lamp")
+    assert finger.displays.waiting
+
+
+async def was_replaced_by_one_that_waited(finger: Finger) -> None:
+    await may_be_replaced_by_one_that_waits(finger)
+    finger.displays.wake(finger.hall)
+    await finger.hass.async_block_till_done()
+
+
 async def is_turned_by_the_display_now(finger: Finger) -> None:
     config = entry_of(finger.hass, finger.hall).runtime_data.device_config
     config.displays[0].rotation_enum = 180
@@ -253,6 +329,13 @@ class TestWhichAreasCount:
             is_not_confirmed,
             is_from_somebody_else,
             is_another_one_for_the_image_entity,
+            is_another_one_since_the_image_entity_is_gone,
+            was_there_before_a_reload,
+            was_queued,
+            was_queued_and_dropped,
+            is_an_older_one_that_was_given_up,
+            may_be_replaced_by_one_that_waits,
+            was_replaced_by_one_that_waited,
             is_turned_by_the_display_now,
             has_no_display_any_more,
         ],
@@ -278,36 +361,17 @@ class TestWhichAreasCount:
         finger.displays.clock.tick(A_MOMENT)
         assert finger.touch() is None
 
-    @pytest.mark.parametrize("arrives", [True, False])
-    async def test_the_old_ones_until_a_waiting_picture_arrives(
-        self,
-        finger: Finger,
-        arrives: bool,  # noqa: FBT001
-    ) -> None:
-        await finger.show("Lamp")
-        finger.displays.asleep.add(finger.hall)
-        await finger.show("Door", 100)
-        assert finger.touch() == "Lamp"
-
-        if arrives:
-            finger.displays.wake(finger.hall)
-        else:
-            finger.displays.drop(finger.hall)
-        await finger.hass.async_block_till_done()
-
-        finger.displays.clock.tick(A_MOMENT)
-        assert finger.touch() == ("Door" if arrives else "Lamp")
-
-    async def test_a_picture_that_waits_makes_an_unknown_one_not_known(
+    async def test_those_of_a_picture_that_waited_and_arrived(
         self, finger: Finger
     ) -> None:
         await finger.show("Lamp")
-        await is_another_one_for_the_image_entity(finger)
-        finger.displays.asleep.add(finger.hall)
+        await was_queued(finger)
 
-        await finger.show("Door", 100)
+        finger.displays.wake(finger.hall)
+        await finger.hass.async_block_till_done()
 
-        assert finger.touch() is None
+        finger.displays.clock.tick(A_MOMENT)
+        assert finger.touch() == "New"
 
     async def test_none_for_a_display_that_was_removed_and_is_back(
         self, hass: HomeAssistant, finger: Finger
@@ -366,6 +430,34 @@ class TestWhichAreasCount:
     ) -> None:
         await finger.show("Lamp")
         await finger.show("Ceiling")
+
+        assert len(finger.displays.uploads) == 1
+        assert finger.touch() == "Ceiling"
+        # The finger came down on the lamp.
+        assert finger.touch(began_before=2 * A_MOMENT) is None
+
+    async def test_an_older_send_that_ends_late_brings_no_names_back(
+        self, hass: HomeAssistant, finger: Finger, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        await finger.show("Lamp")
+        older = await finger.save("Door")
+        settled = sending._async_settled
+        may_end, is_settled = asyncio.Event(), asyncio.Event()
+
+        async def late(*arguments: Any) -> Any:
+            outcome = await settled(*arguments)
+            if arguments[2].dashboard_id == older:
+                is_settled.set()
+                await may_end.wait()
+            return outcome
+
+        monkeypatch.setattr(sending, "_async_settled", late)
+        sender = hass.async_create_task(send(hass, older))
+        await is_settled.wait()
+        await finger.show("Ceiling")
+
+        may_end.set()
+        await sender
 
         assert len(finger.displays.uploads) == 1
         assert finger.touch() == "Ceiling"

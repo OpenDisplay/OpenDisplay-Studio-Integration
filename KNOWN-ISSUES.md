@@ -1178,3 +1178,12 @@ that is gone.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## A picture for a whole room that fails can leave touch areas that are gone
+
+If something else sends to a room or a label, only the image entity of OpenDisplay tells which
+displays got the picture. It says nothing if that upload breaks off halfway. The display can show a
+part of another picture then, and a tap still counts for the one before.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a

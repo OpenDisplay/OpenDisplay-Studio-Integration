@@ -72,5 +72,10 @@ def turned_back(point: Point, size: Size, degrees: int) -> tuple[Point, Size]:
 
 
 def _enlarged(position: int, small: int, large: int) -> int:
-    """Return which pixel of a side is in the middle of one of its smaller picture."""
-    return (2 * position + 1) * large // (2 * small)
+    """
+    Return the last pixel of a side that a `Fit` draws at one of its smaller picture.
+
+    That is the opposite of `Fit.across`, which rounds down. So of two things that
+    touch, it is the one that is drawn there.
+    """
+    return ((position + 1) * large - 1) // small
