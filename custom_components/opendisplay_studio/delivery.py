@@ -364,7 +364,9 @@ async def _async_draw(  # noqa: PLR0913
         is_check=not access.reads_home,
     )
     pivots = (
-        await async_find_pivots(compiled.turned, measure, margin) if with_margin else {}
+        await async_find_pivots(compiled.turned_primitives, measure, margin)
+        if with_margin
+        else {}
     )
     picture = await drawing.async_draw(
         partial(

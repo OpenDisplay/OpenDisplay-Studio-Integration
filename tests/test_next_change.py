@@ -501,8 +501,12 @@ class TestInkletsThatDoNotCount:
 
     @pytest.mark.parametrize(
         ("size", "expected"),
-        [((40, 300), IN_ONE_HOUR), ((300, 40), None)],
-        ids=["turned onto the display", "turned away from it"],
+        [((40, 300), IN_ONE_HOUR), ((300, 40), IN_ONE_HOUR), ((300, 32), None)],
+        ids=[
+            "turned onto the display",
+            "one pixel beside it, which the frame of a display can change",
+            "turned away from it",
+        ],
     )
     async def test_a_turned_one_counts_where_it_is_seen(
         self,

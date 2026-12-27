@@ -15,7 +15,6 @@ from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
     async_render_for_displays,
-    preview_margin,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -31,6 +30,7 @@ if TYPE_CHECKING:
 RENDERER = OdlRenderService(None, concurrency=1)  # type: ignore[arg-type]
 WIDTH = 360
 HEIGHT = 184
+SIZE = (WIDTH, HEIGHT)
 
 
 def text_item(**fields: Any) -> dict[str, Any]:
@@ -77,12 +77,14 @@ def rectangle_item(**fields: Any) -> dict[str, Any]:
     }
 
 
-def dashboard(items: list[dict[str, Any]], rotation: int = 0) -> dict[str, Any]:
+def dashboard(
+    items: list[dict[str, Any]], rotation: int = 0, size: tuple[int, int] = SIZE
+) -> dict[str, Any]:
     value = dashboard_with(items)
     value["display"] = {
         **value["display"],
-        "width": WIDTH,
-        "height": HEIGHT,
+        "width": size[0],
+        "height": size[1],
         "palette": "bwry",
         "rotation": rotation,
     }
@@ -100,9 +102,11 @@ async def shown_in_the_editor(
     rendered = await async_render_dashboard(
         hass, value, for_device=False, with_margin=True
     )
-    margin = preview_margin(value["display"])
+    display, margin = value["display"], rendered.margin
     with_margin = picture(rendered.picture.png)
-    return with_margin.crop((margin, margin, margin + WIDTH, margin + HEIGHT))
+    return with_margin.crop(
+        (margin, margin, margin + display["width"], margin + display["height"])
+    )
 
 
 async def received_by_the_display(
@@ -175,14 +179,24 @@ async def test_the_display_receives_what_the_editor_shows(
 
 
 @pytest.mark.usefixtures("studio")
-async def test_a_turned_group_that_hangs_out_is_the_same_everywhere(
+@pytest.mark.parametrize(
+    ("size", "frame", "children"),
+    [
+        (SIZE, (90, -40, 330, 201), [agenda_item(), text_item(x=5, y=20)]),
+        ((128, 296), (-64, 118, 256, 60), [rectangle_item(x_end=255, y_end=59)]),
+    ],
+    ids=["it hangs out", "it needs a larger margin"],
+)
+async def test_a_turned_group_is_the_same_everywhere(
     hass: HomeAssistant,
+    size: tuple[int, int],
+    frame: tuple[int, int, int, int],
+    children: list[dict[str, Any]],
 ) -> None:
     """Not among the cases above, which are also drawn by releases without turns."""
-    frame = {"x": 90, "y": -40, "width": 330, "height": 201}
-    children = [agenda_item(), text_item(x=5, y=20)]
-    group = {"id": "group", "kind": "container", **frame, "children": children}
-    upright = dashboard([group], 90)
+    place = dict(zip(("x", "y", "width", "height"), frame, strict=True))
+    group = {"id": "group", "kind": "container", **place, "children": children}
+    upright = dashboard([group], 90, size)
     turned = with_turns(upright, {"group": 90})
 
     editor = await shown_in_the_editor(hass, turned)
