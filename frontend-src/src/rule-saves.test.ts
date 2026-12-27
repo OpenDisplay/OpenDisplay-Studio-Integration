@@ -124,6 +124,33 @@ it("keeps two rules apart, and names the one that failed", async () => {
   expect(saves.of("attic").failures).toEqual([]);
 });
 
+it("keeps why triggers were refused while something else of the rule changes", async () => {
+  const saves = new RuleSaves(vi.fn());
+  const { hass, answers } = slowHass();
+  const told = rule("a");
+  saves.noteDisplays([hall([told])]);
+  const store = { type: "store", rule: told, basedOn: told } as const;
+  const refuse = async (index: number, code: string) => {
+    const sent = saves.send(hass, "hall", store);
+    answers[index].refuse({ code, message: "x".repeat(1000) });
+    await sent;
+  };
+  await refuse(0, "invalid_trigger");
+  const off = hall([{ ...told, enabled: false }]);
+  saves.noteDisplays([off]);
+  const { code, words } = saves.ofRule("hall", "a");
+  expect(code).toBe("invalid_trigger");
+  // It can repeat all that was typed.
+  expect(words).toBe(`${"x".repeat(300)}…`);
+
+  await refuse(1, "dashboard_draft");
+  saves.noteDisplays([off]);
+  expect(saves.ofRule("hall", "a")).toMatchObject({ code: "dashboard_draft" });
+  expect(saves.ofRule("hall", "a").words).toBeUndefined();
+  saves.noteDisplays([hall([told])]);
+  expect(saves.ofRule("hall", "a").failure).toBe("");
+});
+
 it("applies a turn to what is told now, not to what was told then", () => {
   const saves = new RuleSaves(vi.fn());
   void saves.send(slowHass().hass, "hall", turn(rule("a"), false));

@@ -3,9 +3,11 @@ import {
   isUsable,
   ruleFailure,
   ruleName,
+  shortWords,
   storableRule,
 } from "./display-rules";
 import { DisplaySaves, NO_SAVE, type DisplaySave } from "./display-saves";
+import { codeFrom, messageFrom } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type { HomeAssistant, RuleChange, ScheduledDisplay } from "./types";
@@ -34,6 +36,12 @@ const nameIn = (change: RuleChange): string => {
 const named = (name: string, failure: string): string =>
   name && failure ? strings.displays.rules.about(name, failure) : failure;
 
+/** What Home Assistant says about the triggers that it refused. */
+const wordsOf = (error: unknown): string | undefined => {
+  if (codeFrom(error) !== "invalid_trigger") return undefined;
+  return shortWords(messageFrom(error, ""));
+};
+
 /** What a display has of a rule, as text, without what is only told about it. */
 const toldOf = (display: ScheduledDisplay, subject: string): string => {
   if (subject === END) return JSON.stringify(display.running);
@@ -46,8 +54,8 @@ const isGone = (display: ScheduledDisplay, subject: string): boolean =>
   subject !== END && !display.rules.some(({ id }) => id === subject);
 
 /**
- * Whether the news only tell why a change was refused, so that it stays said: the rule was
- * deleted already, or somebody else changed it.
+ * Whether a refusal stays said although the rule is another one now: the news only tell why it
+ * was refused, or it is about triggers, and those are still on the page of the rule.
  */
 const isExplained = (
   display: ScheduledDisplay,
@@ -55,6 +63,7 @@ const isExplained = (
   code: string | undefined
 ): boolean =>
   code === "rule_changed" ||
+  code === "invalid_trigger" ||
   (code === "rule_unknown" && isGone(display, subject));
 
 /**
@@ -103,11 +112,10 @@ export class RuleSaves {
   public noteDisplays(displays: ScheduledDisplay[]): void {
     this.lastDisplays = displays;
     for (const [subject, saves] of this.saves) {
-      const others = displays.filter((display) => {
+      saves.noteDisplays(displays, (display) => {
         const { code } = saves.of(display.deviceId);
-        return !isExplained(display, subject, code);
+        return isExplained(display, subject, code);
       });
-      saves.noteDisplays(others);
     }
   }
 
@@ -139,6 +147,7 @@ export class RuleSaves {
         store: api.changeDisplayRules,
         isStored: isChangedAs,
         failureText: ruleFailure,
+        wordsOf,
         noAnswerHere: () => strings.displays.noAnswerHere,
         // An old error would contradict a rule that was changed elsewhere.
         told: (display) => toldOf(display, subject),

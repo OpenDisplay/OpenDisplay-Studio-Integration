@@ -13,6 +13,7 @@ import {
   isRunning,
   isSameRule,
   isUsable,
+  problemText,
   ruleSentence,
   storableRule,
 } from "./display-rules";
@@ -26,6 +27,7 @@ import {
   editedRule,
   hasEnd,
   hasEndAnyway,
+  hasUsual,
   isAboutDashboard,
   isComplete,
   isEdited,
@@ -35,13 +37,16 @@ import {
   replacesChange,
   ruleChoices,
   shownBy,
+  startFailure,
   typedEnd,
   withEdit,
   withEnd,
+  withSuggestedName,
   type RuleDraft,
   type RuleInput,
 } from "./rule-draft";
 import { endHelp, storedEnd } from "./rule-end";
+import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -54,12 +59,20 @@ import type {
 } from "./types";
 import "./ods-rule-end";
 import "./ods-settings-page";
+import "./ods-trigger-picker";
 import "./ods-value-field";
 
 /** Stands for the usual dashboard, which has no ID. A dashboard always has one. */
 const USUAL = "";
 
-/** The page where one rule of a display is edited. */
+const isSameStart = (one: DisplayRule, other: DisplayRule): boolean =>
+  sortedJson(one.triggers) === sortedJson(other.triggers);
+
+/** Whether something is wrong with what starts a stored rule. */
+const isAboutStart = (problem: string | undefined): boolean =>
+  problem === "invalid_trigger" || problem === "trigger_missing";
+
+/** The page where one rule of a display is made or edited. */
 @customElement("ods-rule-page")
 export class OdsRulePage extends LitElement {
   static styles = [
@@ -101,15 +114,22 @@ export class OdsRulePage extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The page is of one rule and never gets another one. */
   @property({ attribute: false }) public ruleId!: string;
+  /** What a new rule begins with. */
+  @property({ attribute: false }) public start?: DisplayRule;
   @property({ attribute: false }) public save: DisplaySave = NO_SAVE;
 
   @state() private draft: RuleDraft = {};
   /** What was given away to be stored last. */
   @state() private sent?: DisplayRule;
 
+  /** Something is typed in the picker that it cannot read, so it is not in `draft`. */
+  @state() private isStartUnread = false;
+
   /** The rule as it was told last. It stays here once it is deleted. */
   private told!: Extract<StoredRule, DisplayRule>;
   private isDeleted = false;
+  /** It was never told, so nobody knows it but this page. */
+  private isNew = true;
   /** An input method is not done with the name, so nothing may write into the field. */
   private isComposing = false;
   /** What was last told about unsaved input. */
@@ -124,8 +144,10 @@ export class OdsRulePage extends LitElement {
 
   protected willUpdate(): void {
     const told = this.display.rules.find(({ id }) => id === this.ruleId);
-    this.isDeleted = told === undefined;
+    this.isNew = this.isNew && told === undefined && this.start !== undefined;
+    this.isDeleted = told === undefined && !this.isNew;
     if (told && isUsable(told)) this.told = told;
+    if (this.isNew && this.start) this.told = this.start;
     if (this.isStored && !this.isDone) {
       this.draft = rebased(this.draft, this.told);
       this.sent = undefined;
@@ -133,7 +155,7 @@ export class OdsRulePage extends LitElement {
   }
 
   protected updated(): void {
-    const isUnsaved = isEdited(this.told, this.draft);
+    const isUnsaved = this.isStartUnread || isEdited(this.told, this.draft);
     if (isUnsaved !== this.wasUnsaved) {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "rule", isUnsaved });
@@ -141,16 +163,22 @@ export class OdsRulePage extends LitElement {
     if (this.isDone) emit(this, "rule-stored");
   }
 
+  /** Whether the display has a rule with this ID now. */
+  private get isKnown(): boolean {
+    return !this.isDeleted && !this.isNew;
+  }
+
   /** A save without an answer worked after all if the display has the rule as it was sent. */
   private get isStored(): boolean {
-    if (!this.sent || this.save.isSaving || this.isDeleted) return false;
+    if (!this.sent || this.save.isSaving || !this.isKnown) return false;
     return isSameRule(this.told, this.sent);
   }
 
   /** Whether the user wants nothing else than what was stored. */
   private get isDone(): boolean {
     const isAsStored = !isEdited(this.told, this.draft);
-    return this.isStored && isAsStored && !this.isComposing;
+    const isTyping = this.isComposing || this.isStartUnread;
+    return this.isStored && isAsStored && !isTyping;
   }
 
   /** Another change of the rule, such as with its switch, can still be on its way. */
@@ -158,13 +186,31 @@ export class OdsRulePage extends LitElement {
     return this.sent !== undefined && this.save.isSaving;
   }
 
+  /** What is stored if the user saves now, with what Studio itself suggests. */
+  private get filled(): RuleDraft {
+    const { told, draft, display, dashboards } = this;
+    if (!this.isNew) return draft;
+    return withSuggestedName(told, draft, display, dashboards);
+  }
+
   private get edited(): DisplayRule {
-    return editedRule(this.told, this.draft);
+    return editedRule(this.told, this.filled);
   }
 
   private get canSave(): boolean {
-    const { told, draft, isDeleted } = this;
-    return isDeleted ? isComplete(told, draft) : canStore(told, draft);
+    const { told, filled: draft, isKnown } = this;
+    if (this.isStartUnread) return false;
+    return isKnown ? canStore(told, draft) : isComplete(told, draft);
+  }
+
+  private onTriggers(event: OdsEvent<"triggers-change">): void {
+    this.change("triggers", event.detail.triggers);
+  }
+
+  /** While something is unread, what somebody else changes must not take its place. */
+  private onUnread(event: OdsEvent<"triggers-unread">): void {
+    this.isStartUnread = event.detail.isUnread;
+    this.change("triggers", this.edited.triggers);
   }
 
   private onDashboard(event: Event): void {
@@ -201,7 +247,12 @@ export class OdsRulePage extends LitElement {
     value: RuleInput[Key]
   ): void {
     const { draft, told, sent } = this;
-    this.draft = withEdit(draft, told, key, value, sent !== undefined);
+    const isKept =
+      sent !== undefined ||
+      (key === "triggers" && this.isStartUnread) ||
+      // A typed name stays, also if it is the suggested one or none.
+      (key === "name" && this.isNew);
+    this.draft = withEdit(draft, told, key, value, isKept);
   }
 
   /** Enter saves from any field where something is typed. */
@@ -216,9 +267,10 @@ export class OdsRulePage extends LitElement {
 
   private store(): void {
     if (!this.canSave || this.isSaving) return;
-    this.sent = this.edited;
-    // A deleted one keeps its ID, so that sending it twice never makes two.
-    const basedOn = this.isDeleted ? null : storableRule(this.told);
+    // The picker can still change its triggers in place.
+    this.sent = structuredClone(this.edited);
+    // Each has its ID already, so that sending it twice never makes two.
+    const basedOn = this.isKnown ? storableRule(this.told) : null;
     emit(this, "rule-change", {
       change: { type: "store", rule: this.sent, basedOn },
     });
@@ -231,9 +283,22 @@ export class OdsRulePage extends LitElement {
     return shownBy(sent) === shownBy(this.edited) ? save.failure : "";
   }
 
+  /** Why what starts the rule now was refused, or what is wrong with it. */
+  private startFailure(clock: Clock): string {
+    const { sent, save, edited, told, draft } = this;
+    if (this.isStartUnread) return strings.displays.rules.page.startUnread;
+    const isRefused = sent && save.code === "invalid_trigger";
+    if (isRefused && isSameStart(sent, edited)) {
+      return strings.displays.rules.page.startRefused(save.words ?? "");
+    }
+    if (draft.triggers) return startFailure(told, draft);
+    return isAboutStart(told.problem) ? problemText(told, clock) : "";
+  }
+
   private get otherFailure(): string {
     const { sent, save } = this;
     if (!sent || !save.failure || isAboutDashboard(save.code)) return "";
+    if (save.code === "invalid_trigger") return "";
     const { noAnswer, changedMeanwhile } = strings.displays.rules.page;
     if (save.code === undefined) return noAnswer;
     // Then the page says it at the top, with what to do.
@@ -271,6 +336,31 @@ export class OdsRulePage extends LitElement {
 
   private storedSentence(clock: Clock): string {
     return ruleSentence(this.told, this.display, this.dashboards, clock);
+  }
+
+  /** What starts the rule, in the picker of Home Assistant. */
+  private renderStart(clock: Clock): TemplateResult {
+    const { page } = strings.displays.rules;
+    const { told, draft, edited } = this;
+    const isReplaced = replacedKeys(told, draft).includes("triggers");
+    // Before the user did anything it is no mistake.
+    const isUntouched = !draft.triggers && told.triggers.length === 0;
+    return html`
+      <div class="field" role="group" aria-labelledby="starts">
+        <span id="starts" class="field-label">${page.starts}</span>
+        ${this.renderHelp(page.startsHelp)}
+        <ods-trigger-picker
+          .hass=${this.hass}
+          .triggers=${edited.triggers}
+          .disabled=${this.isSaving}
+          @triggers-change=${this.onTriggers}
+          @triggers-unread=${this.onUnread}
+        ></ods-trigger-picker>
+        ${this.renderHelp(isUntouched ? page.startMissing : "")}
+        ${this.renderHelp(isReplaced ? page.startReplaced : "")}
+        ${this.renderAlert("error", this.startFailure(clock))}
+      </div>
+    `;
   }
 
   private renderSelect(chosen: string | null): TemplateResult {
@@ -329,9 +419,10 @@ export class OdsRulePage extends LitElement {
     const end = typedEnd(told, draft);
     if (!end) return nothing;
     const runs = isRunning(display, told.id, clock) ? "this" : "other";
-    const help = endHelp(end, told, {
+    const help = endHelp(end, this.edited, {
       runs: display.running ? runs : undefined,
-      isEdited: draft.end !== undefined,
+      isEdited: draft.end !== undefined && !this.isNew,
+      isStartNew: draft.triggers !== undefined || !this.isKnown,
     });
     return html`
       <ods-rule-end
@@ -400,7 +491,7 @@ export class OdsRulePage extends LitElement {
 
   private renderName(): TemplateResult {
     const { page } = strings.displays.rules;
-    const name = this.draft.name?.value ?? this.told.name;
+    const name = this.filled.name?.value ?? this.told.name;
     const isMissing = name.trim() === "";
     return html`
       <div class="field">
@@ -434,6 +525,10 @@ export class OdsRulePage extends LitElement {
     const { told, draft } = this;
     const { changed, deleted, endLost } = strings.displays.rules.page;
     if (this.isDeleted) return this.renderAlert("warning", deleted);
+    if (this.isNew && !hasUsual(this.display)) {
+      const { no_normal_dashboard: noUsual } = strings.displays.rules.failures;
+      return this.renderAlert("warning", noUsual);
+    }
     if (isEndLost(told, draft)) return this.renderAlert("warning", endLost);
     const isRefused = this.save.code === "rule_changed";
     const isReplacing =
@@ -447,17 +542,16 @@ export class OdsRulePage extends LitElement {
     return html`
       <ods-settings-page
         .back=${page.back(this.display.name)}
-        .heading=${page.title}
+        .heading=${this.start ? page.titleNew : page.title}
         .saveLabel=${this.isDeleted ? page.saveAsNew : strings.common.save}
         .canSave=${this.canSave}
         .isSaving=${this.isSaving}
         @page-save=${this.store}
       >
-        ${this.renderNews()} ${this.renderShow(clock)} ${this.renderEnd(clock)}
+        ${this.renderNews()} ${this.renderStart(clock)}
+        ${this.renderShow(clock)} ${this.renderEnd(clock)}
         ${this.renderUrgent()} ${this.renderSentence(clock)}
-        ${this.renderName()}
-        <p class="field-help">${page.stays}</p>
-        ${this.renderAlert("error", this.otherFailure)}
+        ${this.renderName()} ${this.renderAlert("error", this.otherFailure)}
       </ods-settings-page>
     `;
   }

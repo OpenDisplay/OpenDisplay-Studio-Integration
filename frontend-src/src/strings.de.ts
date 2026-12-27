@@ -476,6 +476,9 @@ export const german: StringsOverride = {
       serverTimes: "Diese Zeiten sind die von Home Assistant.",
       inPause:
         "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
+      add: "Regel hinzufügen",
+      example:
+        "Eine Regel zeigt ein anderes Dashboard, wenn etwas passiert. Zum Beispiel: Morgen von 6:00 bis 9:00 zeigen, oder Wäsche 10 Minuten lang, wenn die Waschmaschine fertig ist.",
       edit: "Bearbeiten",
       remove: "Löschen",
       removeTitle: "Diese Regel löschen?",
@@ -528,6 +531,27 @@ export const german: StringsOverride = {
       },
       page: {
         title: "Regel bearbeiten",
+        titleNew: "Neue Regel",
+        starts: "Was sie startet",
+        startsHelp:
+          "Zum Beispiel eine Uhrzeit oder eine Tür, die sich öffnet. Home Assistant nennt das einen Auslöser. Wenn du mehrere wählst, startet jeder davon die Regel.",
+        loadingPicker: "Lädt, was eine Regel starten kann…",
+        pickerMissing:
+          "Die Liste, was eine Regel starten kann, wurde nicht von Home Assistant geladen. Warte ein wenig oder lade die Seite neu. Den Rest einer Regel, die es schon gibt, kannst du trotzdem ändern und speichern.",
+        startMissing: "Wähle mindestens eine Sache, die die Regel startet.",
+        startsOff:
+          "Alles, was diese Regel startet, ist ausgeschaltet. Schalte etwas davon wieder ein oder füge etwas anderes hinzu.",
+        tooManyStarts: (most: number): string =>
+          `Eine Regel kann höchstens ${most} Auslöser haben. Entferne einige davon.`,
+        startTooLong:
+          "Was diese Regel startet, ist zu lang zum Speichern (mehr als 16 KB). Kürze es.",
+        startRefused: (words: string): string =>
+          "Es wurde nichts gespeichert, weil Home Assistant das nicht akzeptiert. Prüfe, ob alles " +
+          `ausgefüllt ist. Die Meldung lautet: „${words}“`,
+        startReplaced:
+          "Was diese Regel startet, wurde anderswo geändert. Wenn du speicherst, ersetzt deine Eingabe diese Änderung. Wenn du ohne Speichern gehst, bleibt sie.",
+        startUnread:
+          "Home Assistant kann das YAML nicht lesen, das du hier geschrieben hast. Deshalb kann die Regel nicht gespeichert werden. Korrigiere es zuerst.",
         back: (display: string): string => `Zurück zu ${display}`,
         shows: "Was sie zeigt",
         usual: "Das übliche Dashboard",
@@ -549,7 +573,7 @@ export const german: StringsOverride = {
         runsNow:
           "Diese Regel läuft gerade. Wenn du speicherst, läuft sie mit dem neuen Ende weiter, gezählt ab ihrem Start. Ist das schon vorbei, endet die Regel sofort.",
         startsNow:
-          "Wenn ihre Startzeit vorbei ist und das neue Ende noch kommt, startet die Regel, sobald du speicherst, außer sie läuft schon.",
+          "Wenn ihre Startzeit vorbei ist und ihr Ende noch kommt, startet die Regel, sobald du speicherst, außer sie läuft schon.",
         mayRun:
           "Falls diese Regel hinter der gezeigten läuft, zählt auch ihr neues Ende ab ihrem Start.",
         atOnce: "Sofort zeigen",
@@ -561,7 +585,6 @@ export const german: StringsOverride = {
           "Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert die Batterie schneller.",
         maybeOnBattery:
           "Home Assistant weiß nicht, woher dieses Display seinen Strom bekommt. Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert eine Batterie schneller.",
-        stays: "Was diese Regel startet, bleibt, wie es ist.",
         changed:
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
         changedMeanwhile:

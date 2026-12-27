@@ -379,6 +379,10 @@
 - For authors of Inklets: `renderer` and `provider` in `widget.yml` have to be paths inside the folder
   of the package, without `..`. A package that ran a file outside its folder is no longer loaded, and
   Studio lists it with the reason.
+- Show another dashboard at a time or when something happens. In the settings under **Displays**, add
+  a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
+  dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
+  and deleted.
 
 ## 0.3.0
 
