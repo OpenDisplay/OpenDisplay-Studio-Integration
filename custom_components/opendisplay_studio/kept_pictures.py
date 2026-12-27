@@ -12,12 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
+from .devices import png_digest
 from .send_log import harmless
+from .upload_settings import settings_of_picture
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
 
+    from .rendering import OdlRenderResult
     from .send_history import LoggedSend
     from .send_log import SendLog
     from .touch_point import SentAreas
@@ -45,6 +48,14 @@ class KeptPicture:
     at: datetime
     # Where it can be touched, None if it is not of a dashboard.
     areas: SentAreas | None = None
+
+
+def kept_picture(
+    drawn: OdlRenderResult, size: tuple[int, int], rotation: int, at: datetime
+) -> KeptPicture:
+    """Return a picture that is of no dashboard, for a display of this size."""
+    digest, settings = png_digest(drawn.png), settings_of_picture(drawn)
+    return KeptPicture(drawn.png, digest, settings, size, rotation, at)
 
 
 class KeptPictures:

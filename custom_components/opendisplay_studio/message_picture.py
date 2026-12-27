@@ -12,19 +12,17 @@ from homeassistant.util import dt as dt_util
 from .battery_mark import battery_mark
 from .const import DOMAIN
 from .delivery import colors_of_display
-from .devices import listed_display, png_digest, sent_picture_size
 from .display_settings import fit_on, needs_battery_mark
 from .exact_text import TextFitter
 from .fit_elements import fitted
-from .hanging_rotation import hanging_rotation
-from .kept_pictures import KeptPicture
-from .margins import NO_MARGINS, Margins, visible_box
+from .hanging_rotation import upright_display
+from .kept_pictures import KeptPicture, kept_picture
+from .margins import Margins, hidden_by, visible_box
 from .measure import font_directories_in_use
 from .odl import Box
 from .palette import accent_color_for_palette
 from .rendering import OdlRenderError
-from .send_checks import known_name, refusal
-from .upload_settings import settings_of_picture
+from .send_checks import available_display
 from .validation import fail, string
 
 if TYPE_CHECKING:
@@ -188,9 +186,7 @@ async def async_draw_message(
 
     Nothing that comes out of here says anything of the text, because errors are logged.
     """
-    device = listed_display(hass, device_id)
-    if device is None:
-        raise refusal("display_unavailable", display=known_name(hass, device_id))
+    device = available_display(hass, device_id)
     try:
         return await _async_draw(hass, device, message)
     except Exception:  # noqa: BLE001, S110 - the error may quote the text
@@ -203,15 +199,12 @@ async def _async_draw(
     hass: HomeAssistant, device: dict[str, Any], message: str
 ) -> KeptPicture:
     begun_at = dt_util.utcnow()
-    device_id, size = device["id"], (device["width"], device["height"])
+    device_id = device["id"]
     renderer: OdlRenderService = hass.data[DOMAIN].renderer
-    rotation = hanging_rotation(hass, device_id)
-    sent = {"width": size[0], "height": size[1], "rotation": rotation}
-    # A quarter turn swaps the sides, whether it is there or back.
-    width, height = sent_picture_size({"display": sent})
-    upright = {"width": width, "height": height, "rotation": rotation}
+    upright = upright_display(hass, device)
+    width, height = upright["width"], upright["height"]
     fit = fit_on(hass, {"display": upright}, device_id)
-    box = message_box((width, height), NO_MARGINS if fit is None else fit.hidden)
+    box = message_box((width, height), hidden_by(fit))
     elements = [await renderer.async_run_job(message_element, message, box)]
     accent_color = accent_color_for_palette(device["palette"])
     if needs_battery_mark(hass, device_id):
@@ -225,9 +218,8 @@ async def _async_draw(
         elements=elements,
         background="white",
         accent_color=accent_color,
-        rotation=rotation,
+        rotation=upright["rotation"],
         colors=colors_of_display(hass, device_id, device["palette"]),
     )
-    digest = png_digest(result.png)
-    settings = settings_of_picture(result)
-    return KeptPicture(result.png, digest, settings, size, rotation, begun_at)
+    size = (device["width"], device["height"])
+    return kept_picture(result, size, upright["rotation"], begun_at)

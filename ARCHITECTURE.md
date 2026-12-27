@@ -164,6 +164,9 @@ dashboard. Each upload has a task of its own, because OpenDisplay cancels the ta
 upload when a newer one arrives. `orientation_card.py` draws the card that tells which way up a
 display hangs, with the same renderer. It goes through the same upload, but with the size and the
 [native colors](#native-colors-of-a-display) of the display and no settings of a dashboard.
+`calibration_pictures.py` draws the test pictures of a display (R 17.13) upright, to look at or to
+send. They are no dashboards. A picture that was sent stays only in memory, and its send is in the
+last sends like any other.
 `upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of that
 action, and leaves out what the installed OpenDisplay does not offer.
 
@@ -340,7 +343,7 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 `shown_areas.py` says which areas count on a display (R 21.2). `ShownAreas` follows `SentPictures`:
 
 - The areas are those of the newest picture, once that surely arrived. After a failure, an upload that
-  nobody confirmed, a message or an orientation card there are none.
+  nobody confirmed, a message, an orientation card or a test picture there are none.
 - The old ones are given up when an upload begins. They do not come back if that picture is queued,
   dropped or expires, because a part of it or all of it may be on the display already.
 - During an upload, and while any picture waits for the display, there are none. A touch that began

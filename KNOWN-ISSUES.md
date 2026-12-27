@@ -1621,6 +1621,31 @@ native colors. They cannot always know how the highlight looks on the display:
 
 Accepted: the colors offered for the display work with native colors, and another color helps.
 Since: the repair of the two Inklets, 2026-12-27
+## A test picture has no text in color and one kind of dots
+
+The test pictures of a display show text only in black and white. The shades are made of dots with
+Burkes, which is the default. A dashboard that chose another method for its dots looks different.
+
+Accepted: the pictures show what a display can do, and a dashboard has its own preview.
+Since: 17.13-1
+
+## The marks on the test picture for the edges end at 40 pixels and are not exact
+
+The marks are 2 pixels apart and go up to 40. On a small display they are 4 pixels apart and go up
+to 24, 16 or 8, or the numbers would cover each other. A tiny display has none. So the number that
+somebody reads can be up to three pixels too large, and a frame that hides more than the last mark
+cannot be measured.
+
+Accepted: a little more room does no harm, and the margins can still be entered by hand.
+Since: 17.13-2
+
+## The preview of a test picture can be of the colors that a display had before
+
+If OpenDisplay sets a display up with other colors just while its test picture is drawn to look at it,
+the picture can still have the old colors.
+
+Accepted: the next preview is right, and sending checks for this and draws the picture again.
+Since: 17.13-2
 
 ## Something without dithering can have dots, and the other way round
 

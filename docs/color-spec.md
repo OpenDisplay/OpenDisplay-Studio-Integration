@@ -152,8 +152,8 @@ is sent.
 
 - When Studio did the colors of a picture, it is sent with `dither_mode: none` and the refresh mode
   of the dashboard. Otherwise with the user's own dithering method, as today.
-- A short message and the card for hanging a display have the colors of the display they are drawn
-  for, and no settings of a dashboard. They have `dither_mode: none` only if Studio did the colors.
+- A short message, the card for hanging a display and a test picture have the colors of the display
+  they are drawn for, and no settings of a dashboard. They have `dither_mode: none` only if Studio did the colors.
 - `tone_compression` is not sent. OpenDisplay from HACS refuses it for a display with a drive mode,
   and does not use it unasked. The integration that ships with Home Assistant has an older library,
   so Studio does no colors there.

@@ -59,6 +59,23 @@ A physical display is optional for design and Media Source use.
     `render_failed` or `send_failed` when no card was sent. Nothing is stored.
   - `subscribe_delivery` tells of a card as of any other picture, with an empty `dashboardId` and
     `dashboardName`.
+- `calibration_picture` with a `device_id` and a `picture` answers a test picture for that display, as
+  `picture` (a data URL), and how far it is turned as `rotation`. It has the size and the colors of
+  the display and is upright on it, as a short message is. Nothing is sent. `fullColor` says why
+  Studio cannot make the colors on this display: `no_library`, `display_mode` or `unknown_colors`.
+  `null` means that it can. If making them fails, that is only in the log.
+  - `colors` has each color of the display as a full area with its name in the `language` that was
+    asked for. A gray has its number instead. `shades` goes from black to white, once smoothly and
+    once in steps of ten percent, made of dots like a photo. `text` has several sizes in two fonts, on white and on black.
+    `edges` has a grid and numbered marks at each edge. Mark 8 is 8 pixels from its edge, so the
+    smallest number whose line can be seen tells how much the frame hides. It fills the whole panel,
+    or with `beside_frame: true` exactly what the stored margins leave free. A tiny display
+    gets no marks.
+  - With `send: true` it is drawn again and sent, and the answer is empty. A pause and the
+    shortest interval do not hold it back. It stays until the next update, which always goes out.
+  - It answers `no_device`, `render_failed` or `send_failed` as the card above. No dashboard,
+    schedule or setting changes. The picture stays only in memory, and the send is in the last sends
+    like any other.
 - `list_devices` answers those displays as `devices`. As `unavailable` it answers the names of
   displays that are set up but not loaded, such as one that was asleep when HA started or whose
   setup failed. HA cannot send to these. Ignored and disabled entries are in neither list. The
