@@ -2782,12 +2782,26 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   - [ ] **19.7a** Quarter turns in the backend, in seven parts. Nobody can turn an Inklet or a
     container before the last one.
     - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
-    - [ ] **b** The arithmetic of a quarter turn.
+    - [x] **b** The arithmetic of a quarter turn.
     - [ ] **c** Draw what is in a turned Inklet or container.
     - [ ] **d** Elements with an angle of their own inside something turned.
     - [ ] **e** The Code view of turned things.
     - [ ] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
     - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
+  - [ ] **19.7b** Button, handle and snapping.
+    - [x] **b1** The arithmetic of turned places in the panel.
+    - [ ] **b2** Show turned things where they are.
+    - [ ] **b3** Rules that stay: placement, sizes, scaling, grouping and numbers.
+    - [ ] **b4** Move and align a turned thing as it is seen.
+    - [ ] **b5** Lock what is not ready, and say why.
+    - [ ] **b6** The button, and "Rotation" in the properties.
+    - [ ] **b7** The round handle, with quarter turns to snap to.
+  - [ ] **19.7c** Resizing and editing inside.
+    - [ ] **c1** Resize what is turned by its squares.
+    - [ ] **c2** Move, align and resize inside something turned.
+    - [ ] **c3** The calculation for another container.
+    - [ ] **c4** Take elements out of something turned, and put them into it.
+    - [ ] **c5** Copy, paste, ungroup, templates and files there.
 - [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
