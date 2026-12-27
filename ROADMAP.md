@@ -2947,7 +2947,7 @@ tap during a refresh does nothing.
 Optional and off by default. Studio has no AI, keys or cloud service of its own, and everything
 works without it.
 
-- [ ] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
+- [x] **22.1 Proposing dashboards.** Through Home Assistant's AI tools, list and read
   dashboards, list Inklets and displays, find the entities that are shared with
   assistants, and propose a new dashboard or changes to an existing one. Check proposals
   with the editor's validation and report warnings and element positions. Apply the
@@ -2955,24 +2955,25 @@ works without it.
   previews. Only the user can approve those requests.
   - A proposal stays separate from the working copy and saved dashboard. The tools cannot
     approve proposals, save, delete, send, change Ready status or modify schedules.
-  - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for
+  - *Done (22.1a):* the backend can draw a dashboard without loading its web addresses, for
     the review of a proposal, and without anything of the home, for the check that an assistant is
     told about. In the review, a camera or image entity of Home Assistant may still fetch its
-    picture from the web by itself. Only the tool that waits for 22.1d uses the check, so there is
-    nothing to see in Studio.
-  - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
+    picture from the web by itself.
+  - *Done (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
     dashboards there are. The overview of Studio's settings says whether it is on, with a link to
     the page of the integration.
-  - *Done so far (22.1c):* an assistant can read a dashboard as it is saved, with its texts, its
+  - *Done (22.1c):* an assistant can read a dashboard as it is saved, with its texts, its
     templates and the ids of the entities in it, shared with assistants or not. Studio leaves out
     live values and pictures, and hides addresses, passwords and tokens that it recognizes. It can
     also ask which Inklets and primitives there are and what each can be set to, and find the
     entities that are shared with assistants, without their values. It is told how a dashboard is
     written, with the limits of the validators.
-  - *Prepared so far (22.1d):* the backend can read the YAML of a proposal as the editor does, and
-    keep proposals in memory for the user, apart from the dashboards. A tool for a new dashboard is
-    ready, but it is not offered yet, so an assistant cannot propose anything.
+  - *Done (22.1d):* an assistant can propose a new dashboard, or changes to a saved one as small
+    operations. It writes YAML, which is read as in the editor. Entities that are new in it have to
+    be shared with assistants, and the assistant hears of errors, warnings and positions. Proposals
+    wait in memory for the user, apart from the dashboards, for 7 days or until
+    a restart, and are forgotten when the switch goes off.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying edits the working copy in one undo step and saves nothing. If the working copy or
   saved version changed since the proposal, preserve both and require a fresh review against

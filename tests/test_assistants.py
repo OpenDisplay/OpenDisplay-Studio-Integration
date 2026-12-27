@@ -84,7 +84,7 @@ class Assistant:
         assert result.error is ("error" in result.data)
         return dict(result.data)
 
-    async def ask(self, name: str, **inputs: Any) -> dict[str, Any]:
+    async def ask(self, name: str, /, **inputs: Any) -> dict[str, Any]:
         tools = {tool.name: tool for tool in (await self.chat()).tools}
         return await self.use(tools[name], **inputs)
 
@@ -224,7 +224,7 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
     await assistant.turn(on=True)
     await assistant.sign_in()
     tools = (await assistant.chat()).tools
-    assert len(tools) == 6
+    assert len(tools) == 8
     assistant.user_id = None
     if group is not None:
         await assistant.sign_in(group, **changes)
@@ -234,14 +234,14 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
 
     if is_allowed:
         assert {tool.name for tool in chat.tools} == {tool.name for tool in tools}
-        # Two need an input. The others have answered.
+        # Half of them need an input. The others have answered.
         refused = [answer.get("error") for answer in answers]
         assert refused.count(None) == 4
-        assert refused.count("invalid_input") == 2
+        assert refused.count("invalid_input") == 4
         return
     assert (chat.tools, chat.api_prompt) == ([], ONLY_ADMINISTRATORS)
     refusal = {"error": "not_allowed", "message": ONLY_ADMINISTRATORS}
-    assert answers == [refusal] * 6
+    assert answers == [refusal] * 8
 
 
 async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
@@ -254,7 +254,7 @@ async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
     await assistant.turn(on=False)
 
     codes = [(await assistant.use(tool))["error"] for tool in tools]
-    assert codes == ["turned_off"] * 6
+    assert codes == ["turned_off"] * 8
     with pytest.raises(HomeAssistantError):
         await assistant.chat()
 
@@ -370,7 +370,7 @@ async def test_a_wrong_input_is_an_answer_and_no_failure_of_the_chat(
     tools = (await assistant.chat()).tools
     assistant.user_id = None
     answers = [await assistant.use(tool, offset=-1) for tool in tools]
-    assert [answer["error"] for answer in answers] == ["not_allowed"] * 6
+    assert [answer["error"] for answer in answers] == ["not_allowed"] * 8
 
 
 async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) -> None:
