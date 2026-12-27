@@ -11,7 +11,7 @@ from .const import DOMAIN, LOGGER
 from .debug_grid import expand_debug_grids
 from .flatten import translate_elements
 from .palette import accent_color_for_palette
-from .pivots import async_find_pivots
+from .pivots import async_find_pivots, async_sharp
 from .rendering import OdlRenderResult
 
 if TYPE_CHECKING:
@@ -77,6 +77,16 @@ async def async_render_dashboard(
     )
     elements = translate_elements(explicit, margin, margin)
     accent_color = accent_color_for_palette(display["palette"])
+    elements = [
+        await async_sharp(
+            data.renderer,
+            element,
+            width=display["width"] + 2 * margin,
+            height=display["height"] + 2 * margin,
+            accent_color=accent_color,
+        )
+        for element in elements
+    ]
     pivots = (
         await async_find_pivots(
             data.renderer,

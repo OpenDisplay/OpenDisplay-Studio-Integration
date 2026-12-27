@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Final
 
-from .flatten import translate_elements
+from .flatten import translate_elements, without_turn
 
 if TYPE_CHECKING:
     from .rendering import OdlRenderService
@@ -50,3 +50,21 @@ async def async_find_pivots(  # noqa: PLR0913
             "y": (top + bottom) / 2 - margin,
         }
     return pivots
+
+
+async def async_sharp(
+    renderer: OdlRenderService, element: dict[str, Any], **picture: Any
+) -> dict[str, Any]:
+    """Return an element that turns about a whole pixel at a quarter turn."""
+    if (
+        float(element.get("rotation") or 0) % 180 != 90
+        or element.get("pivot") is not None
+        or element.get("mirror")
+        or element["type"] in UNMEASURED_TYPES
+    ):
+        return element
+    ink = await renderer.async_ink_box(element=without_turn(element), **picture)
+    if ink is None or sum(ink) % 2 == 0:
+        return element
+    left, top, right, bottom = ink
+    return {**element, "pivot": [(left + right) // 2, (top + bottom) // 2]}
