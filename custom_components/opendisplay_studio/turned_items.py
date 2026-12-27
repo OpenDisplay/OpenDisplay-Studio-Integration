@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Final
 from .flatten import translate_elements, without_turn
 from .measure import primitive_box, union
 from .odl import Box
-from .pivots import PLACE_KEYS, UNMEASURED_TYPES, own_degrees, turning_point
+from .pivots import PLACE_KEYS, async_ink, own_degrees, turning_point
 from .quarter_turn import (
     QUARTER,
     Turn,
@@ -33,6 +33,8 @@ INK_ROOM: Final = 2
 # Their parts have whole pixels, so one that is made smaller can stay larger than its
 # place.
 TYPES_WITH_PARTS: Final = frozenset({"qrcode", "rectangle_pattern"})
+# Their ink depends on recorded history or on the element before them.
+TYPES_WITHOUT_INK: Final = frozenset({"plot", "diagram"})
 
 
 def _with_ink(bounds: Box, element: dict[str, Any]) -> Box:
@@ -55,10 +57,12 @@ def _measured_box(element: dict[str, Any]) -> InkBox | None:
     defaults = RENDERER_DEFAULTS.get(element["type"], {})
     try:
         box = primitive_box(defaults | element, (0, 0))
+        edges = (box.x, box.y, box.right, box.bottom)
+        # Studio does not know the box of every type.
+        is_known = not box.is_empty and all(map(is_plain_number, edges))
     except ArithmeticError, LookupError, TypeError, ValueError:
         return None  # The renderer says what is wrong with it.
-    # Studio does not know the box of every type.
-    return None if box.is_empty else (box.x, box.y, box.right, box.bottom)
+    return edges if is_known else None
 
 
 def _with_parts(bounds: Box, element: dict[str, Any]) -> Box:
@@ -188,23 +192,29 @@ class TurnedItems:
             )
         return _turned_in_place(element, turn, own, point)
 
+    def moves_inside(self, elements: dict[str, dict[str, Any]]) -> dict[str, Point]:
+        """Return the moves from the display to where these are measured, if turned."""
+        moves = {}
+        for item_id, element in elements.items():
+            if item_id in self:
+                bounds = _with_ink(self._bounds[item_id], element)
+                x, y = way_inside(bounds, self._picture_size)
+                moves[item_id] = x + self._margin, y + self._margin
+        return moves
+
     async def _async_middle(
         self, element: dict[str, Any], bounds: Box
     ) -> tuple[float, float] | None:
         """Return what an element without a point turns about, if it can be known."""
         if PLACE_KEYS.isdisjoint(element):
             return None
-        if element["type"] in UNMEASURED_TYPES:
+        if element["type"] in TYPES_WITHOUT_INK:
             ink = _measured_box(element)
-            return ink and turning_point(element, ink)
-        # All of it has to be in the picture that is measured.
-        x, y = way_inside(bounds, self._picture_size)
-        [inside] = translate_elements([without_turn(element)], x, y)
-        ink = await self._measure(element=inside)
-        if ink is None:
-            return None
-        middle_x, middle_y = turning_point(element, ink)
-        return middle_x - x, middle_y - y
+        else:
+            # All of it has to be in the picture that is measured.
+            move = way_inside(bounds, self._picture_size)
+            ink = await async_ink(element, self._measure, move)
+        return ink and turning_point(element, ink)
 
     def _in_picture(self, point: Point) -> Point:
         x, y = point

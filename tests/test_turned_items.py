@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from base64 import b64encode
 from io import BytesIO
+from math import inf, nan
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -359,10 +361,19 @@ async def test_a_debug_grid_keeps_showing_the_places_of_the_display(
     assert same(await on_display(hass, with_turns(value, {"c": 90})), upright)
 
 
+def left_half_url() -> str:
+    """Return a picture whose right half is clear, so it turns about another point."""
+    picture = Image.new("RGBA", (40, 60))
+    picture.paste("black", (0, 0, 20, 60))
+    buffer = BytesIO()
+    picture.save(buffer, format="PNG")
+    return "data:image/png;base64," + b64encode(buffer.getvalue()).decode()
+
+
 def angled(x: int, y: int) -> list[Item]:
     """Return elements with a quarter turn of their own, 280 x 120 from this place."""
     text = {"value": "Hall", "y": y + 50, "rotation": 90}
-    image = {"url": black_picture_url(20, 10), "xsize": 40, "ysize": 60}
+    image = {"url": left_half_url(), "xsize": 40, "ysize": 60}
     return [
         # Alone the first is blurred at 90 degrees and the second is sharp.
         primitive("blurred", "text", x=x + 10, size=20, **text),
@@ -464,28 +475,118 @@ async def test_everything_else_is_at_most_a_pixel_beside_its_place(
         assert same(turned, expected)
 
 
+async def test_a_primitive_that_hangs_out_turns_about_the_same_point_everywhere(
+    hass: HomeAssistant,
+) -> None:
+    strip = {"x_start": -220, "y_start": 100, "x_end": -181, "y_end": 119}
+    seen = primitive("strip", "rectangle", **strip, fill="black", rotation=90)
+    value = checked([container("c", [seen], x=0, y=0, width=300, height=200)])
+
+    async def point(value: dict[str, Any]) -> dict[str, float]:
+        rendered = await async_render_dashboard(
+            hass, value, for_device=False, with_margin=True
+        )
+        return rendered.item_pivots["strip"]
+
+    # The picture of the editor cuts the strip off as long as nothing is turned.
+    assert preview_margin(value["display"]) < 220
+    assert (await point(value))["x"] > -200
+    assert await point(with_turns(value, {"c": 90})) == {"x": -200, "y": 110}
+
+
+def drawn_by_told(
+    studio: OpenDisplayStudioData,
+    folder: Path,
+    elements: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Return a dashboard with an Inklet in `c` that draws these elements."""
+    renderer = f"from math import inf, nan\nRENDERER = lambda _: {elements!r}\n"
+    install(studio, folder, renderer)
+    told = widget_item("told", frame={"x": 0, "y": 0, "width": 200, "height": 100})
+    group = container("c", [told], x=100, y=50, width=200, height=120)
+    return checked([group], studio.widgets)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"rotation": "90"},
+        {"rotation": 90, "x": 130.5},
+        {"x": 130.5},
+    ],
+    ids=["an angle as a text", "an angle and half a pixel", "half a pixel"],
+)
+async def test_an_element_with_unusual_numbers_is_at_its_place(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    tmp_path: Path,
+    changes: dict[str, Any],
+) -> None:
+    text = {"type": "text", "value": "Hall", "x": 130, "y": 80, "size": 20}
+    value = drawn_by_told(studio, tmp_path, [text | changes])
+    upright = await on_display(hass, value)
+    expected = ink_box(turned_by_pillow(upright, (200, 110), 90))
+
+    turned = ink_box(await on_display(hass, with_turns(value, {"c": 90})))
+
+    assert turned == pytest.approx(expected, abs=1)
+
+
+IMAGE = {
+    "type": "dlimg",
+    "url": black_picture_url(20, 10),
+    "x": 130,
+    "y": 80,
+    "xsize": 40,
+    "ysize": 20,
+    "rotation": 90,
+}
+
+
+async def test_an_image_whose_size_is_a_text_is_at_its_place(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    value = drawn_by_told(studio, tmp_path, [{**IMAGE, "xsize": "40"}])
+    expected = turned_by_pillow(await on_display(hass, value), (200, 110), 90)
+
+    assert same(await on_display(hass, with_turns(value, {"c": 90})), expected)
+
+
+@pytest.mark.parametrize("key", ["x", "xsize"])
+@pytest.mark.parametrize("wrong", [inf, nan, "wide", None], ids=str)
+async def test_an_image_without_a_usable_size_or_place_fails_alone(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    tmp_path: Path,
+    key: str,
+    wrong: object,
+) -> None:
+    value = drawn_by_told(studio, tmp_path, [{**IMAGE, key: wrong}])
+    upright = await async_render_dashboard(hass, value, for_device=True)
+
+    turned = await async_render_dashboard(
+        hass, with_turns(value, {"c": 90}), for_device=True
+    )
+
+    assert [warning.code for warning in turned.compiled.warnings] == ["widget_failed"]
+    assert turned.compiled.warnings == upright.compiled.warnings
+
+
 async def test_an_element_without_a_plain_place_or_with_an_angle_does_not_fail(
     hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
 ) -> None:
     plain = {"type": "text", "value": "Hall", "x": 130, "y": 80, "size": 20}
     below = {key: value for key, value in plain.items() if key != "y"}
     changes: list[dict[str, Any]] = [
-        {"rotation": "90"},
-        {"rotation": 90, "x": 130.5},
         {"rotation": 37, "pivot": ["50%", "50%"]},
         {"mirror": "h", "pivot": "tl"},
-        {"x": 130.5},
     ]
     elements = [
         below,
         {**below, "rotation": 90},
         *({**plain, **change} for change in changes),
     ]
-    install(studio, tmp_path, f"RENDERER = lambda context: {elements!r}\n")
-    frame = {"x": 0, "y": 0, "width": 200, "height": 100}
-    value = checked(
-        [container("c", [widget_item("told", frame=frame)])], studio.widgets
-    )
+    value = drawn_by_told(studio, tmp_path, elements)
 
     for turns in ({"c": 90}, {"c": 270, "w": 90}):
         rendered = await async_render_dashboard(

@@ -96,7 +96,7 @@ class ContainedDrawing:
         self._run_job = run_job
         self._measure = measure
         self._fit = fit
-        self._turned = TurnedItems(compiled, self._size, margin, fit, measure)
+        self.turned = TurnedItems(compiled, self._size, margin, fit, measure)
         self._replaced: set[str] = set()
         self._compiled_parts = [
             *zip(compiled.element_items, compiled.elements, strict=True),
@@ -138,8 +138,8 @@ class ContainedDrawing:
         return [
             (
                 item_id,
-                await self._turned.async_turned(item_id, element)
-                if can_turn and item_id in self._turned
+                await self.turned.async_turned(item_id, element)
+                if can_turn and item_id in self.turned
                 else await async_sharp(element, self._measure),
             )
             for (item_id, can_turn, _), element in zip(explicit, moved, strict=True)
