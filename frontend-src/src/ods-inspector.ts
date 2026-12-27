@@ -7,6 +7,7 @@ import {
   withGridNumber,
   type GridKey,
 } from "./column-grid";
+import { rotationNotice } from "./automatic-children";
 import { fieldEdit, type DesignPolicy } from "./design-policy";
 import {
   css,
@@ -1062,16 +1063,20 @@ export class OdsInspector extends LitElement {
   /** Why an element, or a selection, cannot be moved: an automatic layout decides. */
   private renderLayoutNotice(text: string, ids: string[]): TemplateResult {
     return html`
+      ${this.renderNotice(text)} ${this.renderUnplacedNotice(ids)}
+    `;
+  }
+
+  private renderNotice(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
       <div class="locked-notice">${text}</div>
-      ${this.renderUnplacedNotice(ids)}
     `;
   }
 
   private renderUnplacedNotice(ids: string[]): TemplateResult | typeof nothing {
-    if (!ids.some(this.policy.withoutFrame)) return nothing;
-    return html`
-      <div class="locked-notice">${strings.inspector.unplaced}</div>
-    `;
+    const isUnplaced = ids.some(this.policy.withoutFrame);
+    return this.renderNotice(isUnplaced ? strings.inspector.unplaced : "");
   }
 
   /** How a container arranges its elements, if it does. A group scales them instead. */
@@ -1176,6 +1181,7 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
+          ${this.renderNotice(rotationNotice(this.policy, item))}
           ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
         </div>
@@ -1762,6 +1768,11 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
+      ${
+        this.policy.isHeldByRotation(this.selectedItemIds)
+          ? this.renderNotice(strings.layoutRules.rotated)
+          : nothing
+      }
       ${
         this.selectedItemIds.every(this.policy.isAbsolute)
           ? nothing

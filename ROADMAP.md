@@ -2793,7 +2793,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **b2** Show turned things where they are.
     - [x] **b3** Rules that stay: placement, sizes, scaling, grouping and numbers.
     - [x] **b4** Move and align a turned thing as it is seen.
-    - [ ] **b5** Lock what is not ready, and say why.
+    - [x] **b5** Lock what is not ready, and say why.
     - [ ] **b6** The button, and "Rotation" in the properties.
     - [ ] **b7** The round handle, with quarter turns to snap to.
   - [ ] **19.7c** Resizing and editing inside.

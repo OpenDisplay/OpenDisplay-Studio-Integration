@@ -238,3 +238,43 @@ test("a turned Inklet in a turned container is selected where it is seen", async
   await expect(page.locator(".multi-selection")).toContainText("182 × 57");
   await expect(properties.getByLabel("Width")).toHaveValue("182");
 });
+
+test("a turned container does not take a new element yet, and says so", async ({
+  page,
+}) => {
+  const box = {
+    ...container("box", "Box", 60, undefined, [text("title", "Title")], {
+      x: 100,
+      width: 200,
+    }),
+    height: 100,
+    rotation: 90,
+  };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Turned", [box])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Turned");
+
+  await libraryItem(page, "Text").hover();
+  await page.mouse.down();
+  await pointAt(page, 200, 150);
+  await page.mouse.up();
+
+  const reason = "This does not work yet with something rotated or in it.";
+  await expect(page.getByRole("alert")).toContainText(reason);
+  await expect(page.locator(".layer-row")).toHaveCount(2);
+
+  await row(page, "title").click();
+  await expect(outline(page, "title").locator(".turned-lock")).toHaveAttribute(
+    "title",
+    new RegExp(reason)
+  );
+  await expect(page.locator("ods-inspector .locked-notice")).toContainText(
+    `${reason} Position and size can be changed in the properties.`
+  );
+  await expect(rotateHandle(page)).toHaveCount(0);
+});

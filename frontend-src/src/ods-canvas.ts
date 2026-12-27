@@ -1,3 +1,4 @@
+import { rotationNotice } from "./automatic-children";
 import { type DesignPolicy } from "./design-policy";
 import {
   css,
@@ -2156,37 +2157,41 @@ export class OdsCanvas extends LitElement {
           ? html`
               <ha-icon class="lock-badge" icon="mdi:lock"></ha-icon>
             `
-          : [this.renderExpressionLock(item), this.renderFullSize(item)]
+          : this.renderReasons(item)
       }
     `;
   }
 
-  /** Says why a container cannot be dragged: both of its sides follow the display. */
-  private renderFullSize(item: StudioItem): TemplateResult | typeof nothing {
-    if (!isFullSize(item)) return nothing;
-    const reason = strings.canvas.fillsDisplay;
-    return html`
-      <ha-icon
-        class="lock-badge full-size"
-        icon="mdi:fit-to-screen-outline"
-        role="img"
-        title=${reason}
-        aria-label=${reason}
-      ></ha-icon>
-    `;
+  /**
+   * Says why an item cannot be dragged or resized: something is turned, a position field is an
+   * expression, or both sides of a container follow the display.
+   */
+  private renderReasons(item: StudioItem): (TemplateResult | typeof nothing)[] {
+    const isSelected = this.selectedItemIds.includes(item.id);
+    const turned = isSelected ? rotationNotice(this.policy, item) : "";
+    if (turned) {
+      return [this.renderReason("turned-lock", "rotate-right", turned)];
+    }
+    const { position, scalingBlockedBy } = itemLocks(item, this.primitives);
+    const driven = this.lockReason(position, scalingBlockedBy);
+    const full = isFullSize(item) ? strings.canvas.fillsDisplay : "";
+    return [
+      this.renderReason("expression-lock", "function-variant", driven),
+      this.renderReason("full-size", "fit-to-screen-outline", full),
+    ];
   }
 
-  /** Says why an item cannot be dragged: a position field is an expression. */
-  private renderExpressionLock(
-    item: StudioItem
+  private renderReason(
+    name: string,
+    icon: string,
+    reason: string
   ): TemplateResult | typeof nothing {
-    const { position, scalingBlockedBy } = itemLocks(item, this.primitives);
-    const reason = this.lockReason(position, scalingBlockedBy);
     if (!reason) return nothing;
     return html`
       <ha-icon
-        class="lock-badge expression-lock"
-        icon="mdi:function-variant"
+        class=${`lock-badge ${name}`}
+        icon=${`mdi:${icon}`}
+        role="img"
         title=${reason}
         aria-label=${reason}
       ></ha-icon>
@@ -2252,7 +2257,7 @@ export class OdsCanvas extends LitElement {
     const { item, parent } = placed;
     if (!parent || !isAutomatic(parent)) return nothing;
     const box = this.boxOf(placed);
-    if (!this.showsHandles(item) || !box || isZeroSized(placed, box)) {
+    if (!this.showsHandle(item, "resize") || !box || isZeroSized(placed, box)) {
       return nothing;
     }
     const { zoom } = this.viewport;
@@ -2299,12 +2304,12 @@ export class OdsCanvas extends LitElement {
     box: ItemBounds
   ): TemplateResult | typeof nothing {
     const { item, parent } = placed;
-    if (!this.showsHandles(item) || (parent && isAutomatic(parent))) {
-      return nothing;
-    }
+    if (parent && isAutomatic(parent)) return nothing;
+    const hasSquares = this.showsHandle(item, "resize");
     return html`
-      ${this.renderHandles(item, box)} ${this.renderRotateHandle(item)}
-      ${this.renderPointHandles(placed, box)}
+      ${hasSquares ? this.renderHandles(item, box) : nothing}
+      ${this.showsHandle(item, "turn") ? this.renderRotateHandle(item) : nothing}
+      ${hasSquares ? this.renderPointHandles(placed, box) : nothing}
     `;
   }
 
@@ -2531,10 +2536,10 @@ export class OdsCanvas extends LitElement {
   }
 
   /** Several items have no shared handles; a group scales what is in it. */
-  private showsHandles(item: StudioItem): boolean {
+  private showsHandle(item: StudioItem, of: "resize" | "turn"): boolean {
     const [only, ...others] = this.selectedItemIds;
     if (only !== item.id || item.locked || others.length > 0) return false;
-    return this.policy.allows("resize", [item.id]);
+    return this.policy.allows(of, [item.id]);
   }
 
   private showsGroupHint(item: StudioItem, selected: boolean): boolean {

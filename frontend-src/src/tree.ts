@@ -1,3 +1,4 @@
+import { isTurned } from "./rotation";
 import type { ContainerItem, Dashboard, ItemBounds, StudioItem } from "./types";
 
 /**
@@ -97,6 +98,17 @@ export const ancestors = (items: StudioItem[], id: string): ContainerItem[] => {
     current = locate(items, current.id)?.parent;
   }
   return found;
+};
+
+/** The outermost element that `matches`, of `id` and the containers around it. */
+export const outermost = (
+  items: StudioItem[],
+  id: string,
+  matches: (item: StudioItem) => boolean
+): StudioItem | undefined => {
+  const { item } = locate(items, id) ?? {};
+  const inward = item ? [item, ...ancestors(items, id)].reverse() : [];
+  return inward.find(matches);
 };
 
 /** Whether `id` is `ancestorId` or lies anywhere below it. */
@@ -267,6 +279,8 @@ export interface Placed {
   depth: number;
   /** An automatic container above it, at any depth, decides where it is. */
   arranged: boolean;
+  /** A container above it, at any depth, is turned. */
+  isInTurned: boolean;
   /** It is hidden itself, or a container above it is. */
   concealed: boolean;
 }
@@ -279,12 +293,13 @@ export const withOffsets = (items: StudioItem[]): Placed[] =>
       offset: ORIGIN,
       depth: 0,
       arranged: false,
+      isInTurned: false,
       concealed: item.hidden,
     })
   );
 
 const withDescendants = (placed: Placed): Placed[] => {
-  const { item, offset, depth, arranged, concealed } = placed;
+  const { item, offset, depth, arranged, isInTurned, concealed } = placed;
   if (!isContainer(item)) return [placed];
   const inside = item.children.flatMap((child) =>
     withDescendants({
@@ -293,6 +308,7 @@ const withDescendants = (placed: Placed): Placed[] => {
       parent: item,
       depth: depth + 1,
       arranged: arranged || isAutomatic(item),
+      isInTurned: isInTurned || isTurned(item),
       concealed: concealed || child.hidden,
     })
   );

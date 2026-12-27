@@ -3270,10 +3270,19 @@ export class OdsApp extends LitElement {
   }
 
   private duplicate(itemIds: string[]): void {
-    const { items } = this.current ?? { items: [] };
+    if (!this.current) return;
+    const { items } = this.current;
     for (const id of itemIds) {
       const found = locate(items, id);
-      if (found && this.isRefused([found.item], found.parent?.id)) return;
+      if (!found) continue;
+      const refusal = insertionRefusal(
+        this.current,
+        [found.item],
+        found.parent?.id,
+        this.primitives,
+        { isBesideItself: true }
+      );
+      if (this.refuse(refusal)) return;
     }
     let created: string[] = [];
     this.mutate((next) => {

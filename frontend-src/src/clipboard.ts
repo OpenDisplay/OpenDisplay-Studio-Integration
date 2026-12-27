@@ -29,8 +29,10 @@ import {
   isAutomatic,
   isContainer,
   locate,
+  outermost,
   type Offset,
 } from "./tree";
+import { isTurned } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -167,7 +169,7 @@ export interface PasteTarget {
 /**
  * Where to paste, given the selection: into the selected container, else next to the
  * selected element in its container, else at the top level. A group is not pasted into;
- * that needs it entered.
+ * that needs it entered. With something turned, or in it, it is beside the outermost of that.
  */
 export const pasteTarget = (
   dashboard: Dashboard,
@@ -176,6 +178,11 @@ export const pasteTarget = (
   const mainId = selection.at(-1);
   const found = mainId ? locate(dashboard.items, mainId) : undefined;
   if (!found) return {};
+  const turned = outermost(dashboard.items, found.item.id, isTurned);
+  if (turned) {
+    const parentId = locate(dashboard.items, turned.id)?.parent?.id;
+    return { parentId, afterId: turned.id };
+  }
   if (found.item.kind === "container" && !found.item.grouped) {
     return { parentId: found.item.id };
   }

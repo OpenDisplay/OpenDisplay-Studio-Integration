@@ -7,14 +7,11 @@
  */
 
 import { entryFor, keptPerPicture } from "./canvas-frames";
-import {
-  ROTATION_KEY,
-  rotationOf,
-  wrapDegrees,
-  type Position,
-} from "./rotation";
+import { ownRotation, wrapDegrees, type Position } from "./rotation";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
+
+export { isTurned, ownRotation } from "./rotation";
 
 /**
  * Some quarter turns about (0, 0), and then a move by `x` and `y`. That can say every
@@ -30,12 +27,6 @@ export interface TurnedFrame {
   box: ItemBounds;
   pivot: Position;
   degrees: number;
-}
-
-/** The document types get this field when the backend stores it (19.7a). */
-interface Rotated {
-  kind: StudioItem["kind"];
-  rotation?: number;
 }
 
 const QUARTER = 90;
@@ -112,17 +103,6 @@ export const framePoint = (box: ItemBounds): Position => ({
   x: box.x + Math.floor(box.width / 2),
   y: box.y + Math.floor(box.height / 2),
 });
-
-/** The stored angle of an item, without those of the containers around it. */
-export const ownRotation = (item: StudioItem): number => {
-  if (item.kind === "primitive") return rotationOf(item);
-  const { rotation }: Rotated = item;
-  return rotation ?? 0;
-};
-
-/** Whether an element has an angle of its own, also one that a template sets. */
-export const isTurned = (item: StudioItem): boolean =>
-  ownRotation(item) !== 0 || item.expressions?.[ROTATION_KEY] !== undefined;
 
 const findTurns = (
   items: StudioItem[],
