@@ -1618,6 +1618,7 @@ top. Two things follow where something with dithering "off" meets something dith
 Accepted: both are rare, and the colors are those of the display. Knowing what lies on top would
 take another drawing for each layer.
 Since: 17.3-1
+
 ## A proposal can still wait after it was applied
 
 If the connection breaks right after Apply or after a Draft was made, the proposal stays in the
