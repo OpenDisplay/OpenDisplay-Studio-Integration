@@ -187,6 +187,8 @@ class TestTheClock:
         """At noon in Berlin it is eleven in UTC. The day ends an hour earlier too."""
         await wall.add("K", 10, triggers=at_time(13.5 * HOUR))
         listener.note()
+        # An open panel hears of the triggers too, which are armed again.
+        wall.studio.armed_rules.async_listen(lambda _device_id: listener.note())
 
         await wall.hass.config.async_update(time_zone="Europe/Berlin")
         await wall.home.settle()

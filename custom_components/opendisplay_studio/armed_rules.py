@@ -12,9 +12,10 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryState
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import Context, CoreState, HassJob, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -39,7 +40,9 @@ from .rule_triggers import (
     async_before_the_start,
     async_listen_to,
     async_validated,
+    follows_the_clock,
     press_in,
+    single_triggers,
     stop_trigger,
 )
 from .rules import Rule, RuleRefusedError, is_same_json
@@ -61,6 +64,14 @@ RETRY_DELAY: Final = timedelta(seconds=5)
 START_SECONDS: Final = 10
 
 
+class _Listening(NamedTuple):
+    """A trigger that works, what stops it, and which fixed times it has."""
+
+    trigger: dict[str, Any]
+    stops: list[CALLBACK_TYPE]
+    times: list[FixedTime]
+
+
 @dataclass(eq=False, slots=True)
 class _ArmedRule:
     """A rule whose triggers Studio listens to, or tries to."""
@@ -69,15 +80,19 @@ class _ArmedRule:
     refused: list[dict[str, Any]]
     # What it said about one of them.
     error: str | None = None
-    # What stops those that work, and which fixed times they have.
-    stops: list[CALLBACK_TYPE] = field(default_factory=list)
-    times: list[FixedTime] = field(default_factory=list)
+    # Those that work, and their fixed times by the minute.
+    listening: list[_Listening] = field(default_factory=list)
     by_minute: ClockTimes = field(default_factory=dict)
     # Which times that they fire move a list, if the rule does that.
     steps: Steps = field(default_factory=Steps)
     # Whether each trigger was tried once.
     is_ready: bool = False
     is_logged: bool = False
+
+    @property
+    def times(self) -> list[FixedTime]:
+        """The fixed times at which it starts."""
+        return [fixed for one in self.listening for fixed in one.times]
 
 
 class ArmedRules:
@@ -86,7 +101,8 @@ class ArmedRules:
 
     One that Home Assistant refuses harms no other one. It is tried again when an
     integration was loaded and when the rule is saved. A rule is armed anew only if its
-    triggers change, because a "for 5 minutes" begins again then.
+    triggers change, because a "for 5 minutes" begins again then. In another time zone
+    those for a time are, because Home Assistant plans them ahead.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -97,6 +113,9 @@ class ArmedRules:
         self._known: dict[str, dict[str, Rule]] = {}
         # Whether the triggers were armed since Studio was loaded.
         self._is_begun = False
+        self._zone = hass.config.time_zone
+        # How often it changed, for a trigger that is armed at that moment.
+        self._zone_changes = 0
         self._stops: list[CALLBACK_TYPE] = []
         self._cancel_retry: CALLBACK_TYPE | None = None
         self._listeners = Listeners[str]("Could not tell whether a trigger works")
@@ -122,8 +141,10 @@ class ArmedRules:
     @callback
     def start(self) -> None:
         """Listen to the triggers, or do so once Home Assistant starts."""
+        self._zone = self._hass.config.time_zone
         self._stops = [
             self._studio.schedules.async_listen(self._look_again),
+            self._hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._note_config),
             async_dispatcher_connect(
                 self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._note_entry
             ),
@@ -207,7 +228,7 @@ class ArmedRules:
                 # Morning, made at seven, is meant for today already.
                 since = dt_util.utcnow() - LOOK_BACK
             if key not in self._armed:
-                self._armed[key] = _ArmedRule(refused=rule.triggers)
+                self._armed[key] = _ArmedRule(refused=single_triggers(rule.triggers))
             if self._armed[key].refused:
                 tasks.append(self._try(key, rule.name, since, is_start=is_start))
             elif since is not None:
@@ -223,8 +244,31 @@ class ArmedRules:
         return {rule.id: rule for rule in schedule.enabled_rules}
 
     def _disarm(self, key: RuleKey) -> None:
-        for stop in self._armed.pop(key).stops:
-            stop_trigger(stop)
+        for one in self._armed.pop(key).listening:
+            _stop_all(one.stops)
+
+    @callback
+    def _note_config(self, _event: Event) -> None:
+        """
+        Arm the triggers for a time again in another time zone, as if they were new.
+
+        Home Assistant would start them once more at the time of the old one.
+        """
+        zone = self._hass.config.time_zone
+        if zone == self._zone:
+            return
+        self._zone = zone
+        self._zone_changes += 1
+        for key, armed in self._armed.items():
+            planned = [one for one in armed.listening if follows_the_clock(one.trigger)]
+            for one in planned:
+                _stop_all(one.stops)
+                armed.listening.remove(one)
+                armed.refused.append(one.trigger)
+            armed.by_minute = by_minute(armed.times)
+            # Else the first try still runs, and is followed by another one.
+            if planned and armed.is_ready:
+                self._try(key, self._known[key[0]][key[1]].name)
 
     def _note_watched(self, device_id: str) -> None:
         """Tell whether no start can be missed, because all triggers were tried."""
@@ -256,6 +300,7 @@ class ArmedRules:
         # Meanwhile nobody else tries the same ones.
         triggers, armed.refused = armed.refused, []
         known = (armed.error, len(armed.times))
+        zone_changes = self._zone_changes
         # All at once, so that one that hangs holds up no other.
         errors = await asyncio.gather(
             *(
@@ -271,7 +316,9 @@ class ArmedRules:
             for trigger, error in zip(triggers, errors, strict=True)
             if error is not None
         ]
-        armed.error = next((error for error in errors if error is not None), None)
+        # Another try at the same time may have left something refused.
+        other = armed.error if armed.refused else None
+        armed.error = next((error for error in errors if error is not None), other)
         armed.is_ready = True
         if since is not None:
             self._make_up(key, since)
@@ -280,6 +327,8 @@ class ArmedRules:
             self._log(key[0], name, armed)
         if (armed.error, len(armed.times)) != known:
             self._listeners.tell(key[0])
+        if armed.refused and zone_changes != self._zone_changes:
+            self._try(key, name)
 
     async def _async_arm(
         self,
@@ -292,6 +341,7 @@ class ArmedRules:
     ) -> str | None:
         """Listen to one trigger. Return why that is not possible, or None."""
         stops: list[CALLBACK_TYPE] = []
+        zone_changes = self._zone_changes
         try:
             # A trigger can hold a list of others.
             checked = await async_validated(self._hass, [trigger])
@@ -302,16 +352,17 @@ class ArmedRules:
                 )
                 stops.append(stop)
         except RuleRefusedError as err:
-            for stop in stops:
-                stop_trigger(stop)
+            _stop_all(stops)
             return str(err)
-        if self._armed.get(key) is armed:
-            armed.stops += stops
-            armed.times += fixed_times(checked)
-            armed.by_minute = by_minute(armed.times)
+        if self._armed.get(key) is not armed:
+            _stop_all(stops)
+        elif zone_changes != self._zone_changes and follows_the_clock(trigger):
+            # Nobody knows for which time zone it was planned.
+            _stop_all(stops)
+            armed.refused.append(trigger)
         else:
-            for stop in stops:
-                stop_trigger(stop)
+            armed.listening.append(_Listening(trigger, stops, fixed_times(checked)))
+            armed.by_minute = by_minute(armed.times)
         return None
 
     @callback
@@ -388,6 +439,11 @@ class ArmedRules:
         if self._cancel_retry is not None:
             self._cancel_retry()
             self._cancel_retry = None
+
+
+def _stop_all(stops: list[CALLBACK_TYPE]) -> None:
+    for stop in stops:
+        stop_trigger(stop)
 
 
 def _may_run_now(before: Rule | None, now: Rule) -> bool:

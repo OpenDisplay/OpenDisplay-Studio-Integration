@@ -16,6 +16,7 @@ import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { clockOf, momentText } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import {
   loadProblem,
   nextDashboard,
@@ -27,6 +28,7 @@ import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
+  Dashboard,
   HomeAssistant,
   LastSend,
   ScheduledDisplay,
@@ -145,6 +147,7 @@ export class OdsSentPicture extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The entry as it is now, or as it was last if it left the list. */
   @property({ attribute: false }) public send!: LastSend;
 
@@ -164,6 +167,11 @@ export class OdsSentPicture extends LitElement {
   protected readonly modal = new ModalDialog(this, () => this.close());
   /** What became of the picture that was sent from here. */
   private readonly delivery = new DeliveryWatch(() => this.requestUpdate());
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => [this.display]);
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -257,7 +265,13 @@ export class OdsSentPicture extends LitElement {
     const message = this.delivery.message(this.hass);
     if (!message) return undefined;
     const { isSentThere } = this.delivery;
-    const following = afterSendText(this.display, "", isSentThere);
+    const following = afterSendText(
+      this.display,
+      "",
+      isSentThere,
+      this.dashboards,
+      clockOf(this.hass)
+    );
     const text = following ? `${message.text}. ${following}` : message.text;
     return { ...message, text };
   }

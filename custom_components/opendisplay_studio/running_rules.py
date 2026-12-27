@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
 
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import HassJob, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
@@ -222,6 +223,8 @@ class RunningRules:
             studio.sent_pictures.async_listen_to_senders(self.note_hold),
             studio.pauses.async_listen(self.check_change),
             self.limit.async_listen(self._note_limit),
+            # In another time zone a rule can end earlier.
+            self._hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._note_time),
             self._hass.bus.async_listen(
                 dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
             ),
@@ -1234,8 +1237,8 @@ class RunningRules:
         )
 
     @callback
-    def _note_time(self, _now: datetime) -> None:
-        self._cancel_timer = None
+    def _note_time(self, _news: Any) -> None:
+        self._stop_timer()
         for owner in {**self._running, **self._studio.schedules.all()}:
             # Nobody tells of an upload that never ends.
             self.note_hold(owner)

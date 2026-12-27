@@ -2388,7 +2388,7 @@ the same display.
 
 ### Phase 15 continued — Rules, lists and display management
 
-- [ ] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
+- [x] **15.2 Rules for times and events.** A rule is: when this happens, show this dashboard on
   this display, for a duration or until a time if wanted. The trigger is picked with Home
   Assistant's trigger selector and runs through its trigger helpers, so every trigger works,
   a time included. There are no conditions, delays or other actions: those belong in a Home
@@ -2399,9 +2399,9 @@ the same display.
     One that is damaged is kept and does nothing, and the others work. The problem report says how
     many rules there are and what kinds of triggers they have. No rule starts anything yet.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
-    only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
-    hour is over. If it has no end, its last start is made up for then. Fixed times that Home
-    Assistant missed are made up for.
+    only lasts longer, a press draws anew, unless that was done less than 10 seconds ago. After 12
+    changes in an hour, not counting presses, a rule is ignored until the hour is over. If it has no
+    end, its last start is made up for then. Fixed times that Home Assistant missed are made up for.
   - [x] **15.2c** The details of a display list its rules, what is wrong with them and which one
     runs. A rule can be turned off or deleted, and a running one ended.
   - [x] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
@@ -2415,14 +2415,17 @@ the same display.
       older rule is refused by the backend, and the switch has a command of its own.
     - [x] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.
       An unanswered save never makes a second rule. The real picker is tried in Home Assistant.
-  - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
-    send and those of a pause name the running rule.
-- [ ] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
+  - [x] **15.2e** Shortcuts for a time and a button of the display. The overview, `Next update` and
+    the texts after a send name the running rule and its end, but do not promise what comes next.
+    Different than planned: in a pause they name no rule, because the display keeps its picture.
+- [x] **15.3 Overlaps and restarts.** The newest rule wins. When a timed one ends, the display
   goes back to its normal dashboard, or to an earlier rule that still runs. After a restart of
   Home Assistant the display shows what it should show at that moment. Count duration from the
   trigger. At expiry or retry, recompute what is due and discard any expired request in Studio.
   - [x] **15.3a** What runs, which dashboard follows from it, the end and the restart, with the
-    tests of 15.6 and 15.9 for that. A command ends what runs.
+    tests of 15.6 and 15.9 for that. A command ends what runs. Decided there: a picture that a
+    person or an automation sent after the start of a rule stays at its end and after a restart.
+    After a restart, changes that are in no hurry wait for two minutes.
 - [x] **15.6 Tests.** With simulated time: a burst of changes gives one send, the shortest time
   and quiet hours hold, a rule runs during quiet hours, a timed rule ends, two rules overlap, a
   restart in the middle of a timed rule, a failed send, and a trigger that fires all the time.

@@ -15,8 +15,6 @@ FIRST_PART: Final = (
     "tests/widgets",
     "tests/test_armed_rules.py",
     "tests/test_devkit_check.py",
-    "tests/test_limited_rules.py",
-    "tests/test_list_busy.py",
     "tests/test_list_steps.py",
     "tests/test_list_turns.py",
 )

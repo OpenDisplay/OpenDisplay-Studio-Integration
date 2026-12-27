@@ -1,6 +1,12 @@
-import { durationText, labelOf, scheduleFailure } from "./display-schedules";
+import {
+  durationText,
+  isOver,
+  nameOf,
+  scheduleFailure,
+} from "./display-schedules";
 import { codeFrom } from "./error-message";
 import { momentText, timeOfDayText, type Clock } from "./moment-text";
+import { hasTimeOfDay } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { shortText } from "./stored-limits";
 import { strings } from "./strings";
@@ -50,17 +56,6 @@ export const storableRule = ({
 export const isSameRule = (one: DisplayRule, other: DisplayRule): boolean =>
   sortedJson(storableRule(one)) === sortedJson(storableRule(other));
 
-/** The name of a dashboard, if the panel knows it. The list can be older than a rule. */
-export const nameOf = (
-  dashboardId: string,
-  { dashboard }: ScheduledDisplay,
-  dashboards: Dashboard[]
-): string | undefined => {
-  const known = dashboards.find(({ id }) => id === dashboardId);
-  if (known) return labelOf(known.name);
-  return dashboard?.id === dashboardId ? labelOf(dashboard.name) : undefined;
-};
-
 /** A dashboard or a step in a list. It is neither if only a newer Studio knows it. */
 export const targetOf = ({
   show,
@@ -95,9 +90,6 @@ export const ruleSentence = (
   if (duration) return text.showsFor(name, duration);
   return end ? text.showsUntil(name, end) : text.shows(name);
 };
-
-const isOver = (moment: string | undefined, { now }: Clock): boolean =>
-  Date.parse(moment ?? "") <= now.getTime();
 
 type PlainProblem = keyof typeof strings.displays.rules.problems;
 
@@ -136,23 +128,6 @@ export const isRunning = (
   clock: Clock
 ): boolean => running?.ruleId === ruleId && !isOver(running.endsAt, clock);
 
-/** What a display shows because of a rule, and until when. Empty if none runs. */
-export const runningText = (
-  display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  clock: Clock
-): string => {
-  const { running } = display;
-  if (!running) return "";
-  const text = strings.displays.rules;
-  const name =
-    nameOf(running.dashboardId, display, dashboards) ?? text.runningDashboard;
-  const end = isOver(running.endsAt, clock)
-    ? ""
-    : momentText(running.endsAt, clock);
-  return end ? text.runningUntil(name, end) : name;
-};
-
 const isUsualHidden = ({ running, dashboard }: ScheduledDisplay): boolean =>
   running !== null && running.dashboardId !== dashboard?.id;
 
@@ -179,8 +154,11 @@ export const hasOtherTimes = (
     ...rules.filter(isUsable).map(({ ignoredUntil }) => ignoredUntil),
   ].filter((moment) => !isOver(moment, clock));
   // That is a time of any day, so the difference of today counts.
-  const hasUntil = rules.some((rule) => isUsable(rule) && rule.until !== null);
-  return [...shown, ...(hasUntil ? [now] : [])].some(
+  const hasTime = rules.some(
+    (rule) =>
+      isUsable(rule) && (rule.until !== null || hasTimeOfDay(rule.triggers))
+  );
+  return [...shown, ...(hasTime ? [now] : [])].some(
     (moment) => momentText(moment, clock) !== momentText(moment, reader)
   );
 };

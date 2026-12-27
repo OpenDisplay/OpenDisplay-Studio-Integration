@@ -7,6 +7,7 @@ const KINDS = {
   time: { key: "at", label: "Time", type: "time" },
   state: { key: "entity_id", label: "Entity", type: "text" },
   event: { key: "event_type", label: "Event", type: "text" },
+  "event.received": { key: "target", label: "Target", type: "text" },
   webhook: { key: "webhook_id", label: "Webhook ID", type: "text" },
 } as const;
 
@@ -38,6 +39,8 @@ class DemoTriggerPicker extends HTMLElement {
   public hass?: HomeAssistant;
   private given?: Trigger[];
   private triggers: Trigger[] = [];
+  /** Those whose YAML is open. The same object stays open, a copy of it does not. */
+  private readonly opened = new WeakSet<Trigger>();
   private isDisabled = false;
   private readonly root = this.attachShadow({ mode: "open" });
 
@@ -86,8 +89,10 @@ class DemoTriggerPicker extends HTMLElement {
     const row = document.createElement("div");
     // Home Assistant does that in the object, too, and tells nobody.
     if (trigger.webhook_id === "") trigger.webhook_id = "made-up";
-    const input = this.input(label, String(trigger[key]), (value) =>
-      change({ ...trigger, [key]: value })
+    const value = trigger[key];
+    const text = typeof value === "object" ? JSON.stringify(value) : value;
+    const input = this.input(label, String(text), (typed) =>
+      change({ ...trigger, [key]: typed })
     );
     input.type = type;
     const { context } = trigger as { context?: { user_id: string } };
@@ -99,11 +104,13 @@ class DemoTriggerPicker extends HTMLElement {
       });
       row.append(user);
     }
+    const open = (): void => {
+      this.opened.add(trigger);
+      input.replaceWith(this.yaml(trigger, change));
+    };
+    row.append(input, this.button("Edit in YAML", open));
+    if (this.opened.has(trigger)) open();
     row.append(
-      input,
-      this.button("Edit in YAML", () =>
-        input.replaceWith(this.yaml(trigger, change))
-      ),
       this.button("Remove", () => {
         this.report(this.triggers.toSpliced(index, 1));
         this.draw();
@@ -140,7 +147,9 @@ class DemoTriggerPicker extends HTMLElement {
     field.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       const { value } = (event as CustomEvent<{ value?: Trigger }>).detail;
-      if (value) change(migrate(value));
+      if (!value) return;
+      this.opened.add(value);
+      change(migrate(value));
     });
     return field;
   }

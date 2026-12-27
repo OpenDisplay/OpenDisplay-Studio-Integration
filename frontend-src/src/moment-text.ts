@@ -76,11 +76,15 @@ export const momentText = (
   }).format(date);
 };
 
-/** A time of the day in Home Assistant, such as `09:00`. It belongs to no day. */
+/** A time of the day in Home Assistant, such as `09:00` or `09:00:30`. It belongs to no day. */
 export const timeOfDayText = (
   time: string,
   { language, locale }: Clock
-): string =>
-  formatFor(language, { timeZone: "UTC", ...clockOptions(locale) }).format(
-    new Date(`1970-01-01T${time}:00Z`)
-  );
+): string => {
+  const moment = new Date(`1970-01-01T${time.padEnd(8, ":00")}Z`);
+  return formatFor(language, {
+    timeZone: "UTC",
+    ...clockOptions(locale),
+    ...(moment.getUTCSeconds() > 0 && { second: "2-digit" }),
+  }).format(moment);
+};

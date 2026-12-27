@@ -468,6 +468,12 @@ export const german: StringsOverride = {
       runningUntil: (dashboard: string, time: string): string =>
         `${dashboard} bis ${time}`,
       runningDashboard: "Ein Dashboard",
+      runs: (dashboard: string, time: string): string => {
+        const rule = dashboard ? `Eine Regel für „${dashboard}“` : "Eine Regel";
+        return `${rule} läuft ${time ? `bis ${time}` : "gerade"}.`;
+      },
+      startedBy: (starts: string): string => `Startet durch: ${starts}`,
+      otherStart: "etwas in Home Assistant",
       runsNow: "Läuft gerade",
       showUsual: "Übliches Dashboard zeigen",
       chooseUsual: "Wähle ein übliches Dashboard, um diese Regel zu beenden.",
@@ -535,6 +541,11 @@ export const german: StringsOverride = {
         starts: "Was sie startet",
         startsHelp:
           "Zum Beispiel eine Uhrzeit oder eine Tür, die sich öffnet. Home Assistant nennt das einen Auslöser. Wenn du mehrere wählst, startet jeder davon die Regel.",
+        atTime: "Zu einer Uhrzeit",
+        onButton: "Eine Taste an diesem Display",
+        whichButton: "Welche Taste?",
+        startAdded: (name: string): string =>
+          `„${name}“ startet diese Regel. Unten kannst du das ändern.`,
         loadingPicker: "Lädt, was eine Regel starten kann…",
         pickerMissing:
           "Die Liste, was eine Regel starten kann, wurde nicht von Home Assistant geladen. Warte ein wenig oder lade die Seite neu. Den Rest einer Regel, die es schon gibt, kannst du trotzdem ändern und speichern.",
