@@ -22,7 +22,7 @@ from .margins import (
     parse_margins,
     turned,
 )
-from .send_checks import last_display_size
+from .send_checks import is_resized, last_display_size
 from .validation import ROTATIONS, DashboardValidationError, fail
 
 if TYPE_CHECKING:
@@ -260,7 +260,7 @@ def fit_on(
     if margins == NO_MARGINS:
         return None
     picture_size = sent_picture_size(dashboard)
-    if last_display_size(hass, device_id) not in {None, picture_size}:
+    if is_resized(hass, dashboard, device_id):
         return None
     if settings.margins_error(device_id, picture_size):
         return None

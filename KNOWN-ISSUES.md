@@ -1206,11 +1206,31 @@ reload, or if nothing was copied here yet.
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
 
+## Native colors (17.2a-3)
+
+- A picture stays in full color while OpenDisplay is not loaded, for example without any display, and
+  in the first moments after a start of Home Assistant. OpenDisplay then makes the dots, as before.
+- Studio remembers the colors of a display that is not loaded only until Home Assistant restarts.
+  Until it is loaded again, its pictures have the colors that the dashboard is designed for.
+- After the update to native colors each display gets one new picture, also if nothing looks different.
+- A color that the display does not have becomes its nearest one. Light grays become white and
+  disappear, a dark gray becomes red on a display with six colors, and red becomes white on one with
+  black and white. This happens to a dashboard that is made for another display.
+- A picture also stays in full color, in the editor too, if OpenDisplay would not send exactly the
+  pixels that Studio makes. That is so for a dashboard of another size than its display, for a
+  display with a "Display mode" other than the default in OpenDisplay from HACS, and for a color
+  scheme that Studio does not know. OpenDisplay then makes the colors with the settings of the
+  dashboard, as before.
+- Studio reads the display mode from what OpenDisplay 4.2 and 4.3 keep for a display. If a later
+  version keeps it elsewhere, Studio takes the display for one in its default mode.
+- An older picture that is sent again from the last sends keeps the colors and settings it had, also
+  if the display was set to another mode or other colors since.
+
 ## Studio does not notice a picture from the app on a phone
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
 takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
-that is gone.
+that is gone. The same is true for a picture that the app sends while Home Assistant is off.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1219,7 +1239,8 @@ Since: 21.2a
 
 Something else sends to several displays, one after the other. If Studio sends to one of them
 meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio.
+tells of it. If that is disabled, a tap still counts for the picture of Studio. So it does after a
+restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1256,11 +1277,26 @@ Since: 22.1c
 ## Studio does not notice the start screen of a display
 
 After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
-tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
-again.
+tells Studio, so a tap would count for the touch areas of the picture before. That is so too if Home
+Assistant was off meanwhile. Send the dashboard again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## Old touch areas can come back with an old file
+
+The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
+while it runs has none. A tap can count for the touch areas of an old picture in two cases:
+
+- somebody copies the file while Home Assistant is off, and puts it back after other pictures were
+  sent
+- the file cannot be written at the start, a new picture is sent, and Home Assistant crashes before
+  the file is written again
+
+The next send corrects it.
+
+Accepted: the file cannot tell that it is old. No step changes it yet.
+Since: 21.2b
 
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 
@@ -1276,3 +1312,39 @@ backend also reads `-0` as `0`.
 
 Accepted: these are rare, the validators check the result, and the user reviews it.
 Since: 22.1d
+
+## Some SVG drawings are not as sharp as they could be
+
+An Image that shows a whole drawing on a frame of more than 4 million pixels shows it smaller, in the
+middle: the renderer enlarges no picture for this. A drawing that is stretched has slightly soft
+edges, because it is drawn in its own proportions first.
+
+Accepted: larger pictures take too long on a small computer, and 2560 x 1440 is below the limit.
+Since: 17.10c
+
+## The Code view shows an SVG drawing in its own size if a template gives that of its frame
+
+Accepted: the size is not known then. The display itself has the right one.
+Since: 17.10c
+
+## Several costly SVG drawings hold up a picture
+
+Each may take 2 seconds, and they are drawn one after the other. After a failure it is not tried again for
+10 minutes.
+
+Accepted: a dashboard with many such drawings can only come from a file or from YAML.
+Since: 17.10c
+
+## The Code view keeps an SVG that a template holds
+
+Accepted: a template is shown and exported as it was written, and ODL knows no SVG. So the text of the
+Code view does not draw this Image elsewhere. The display itself shows it.
+Since: 17.10c
+
+## An SVG drawing that is much too long does not cover its frame
+
+If covering the frame takes more than 25 million pixels, such as 1000 to 1 in a square, a gray box
+with a warning is shown.
+
+Accepted: the renderer enlarges the whole drawing before it cuts it.
+Since: 17.10c

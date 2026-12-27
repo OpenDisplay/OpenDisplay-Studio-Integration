@@ -2619,10 +2619,10 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
 - [ ] **17.2 Studio dithers.** One module talks to `epaper-dithering`. Each dashboard has `Use only
   native colors`, on by default. Preview, Media Source and send have the same pixels. Unless
   OpenDisplay has loaded a library from 7.1 on, below 8, Studio sends full color, as today, and
-  says so. **No picture uses it yet.**
+  says so.
   - [x] **17.2a-1** The module that turns a picture into native colors, and finds a fitting library.
   - [x] **17.2a-2** The renderer can do it in the same job as drawing, with dots only in photos.
-  - [ ] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
+  - [x] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
   - [ ] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
   - [ ] **17.2b** The option in the dashboard settings, free colors, and what the panel says.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
@@ -2904,12 +2904,12 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
   - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
     something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
     does not show areas, and no tap does anything.
-- [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
+- [x] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
   - [x] **21.2a** From a point on the glass to the touch area there, at every rotation and with
     margins, and only if it is certain which picture the display shows. Nothing uses it yet.
-  - [ ] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
+  - [x] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.

@@ -80,6 +80,12 @@ def last_display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | 
     return sizes.get(device_id)
 
 
+def is_resized(hass: HomeAssistant, dashboard: Dashboard, device_id: str) -> bool:
+    """Return whether OpenDisplay has to resize the picture for a display."""
+    size = last_display_size(hass, device_id)
+    return size not in {None, sent_picture_size(dashboard)}
+
+
 def unfit_displays(
     hass: HomeAssistant, dashboard: Dashboard, device_ids: list[str]
 ) -> dict[str, HomeAssistantError]:

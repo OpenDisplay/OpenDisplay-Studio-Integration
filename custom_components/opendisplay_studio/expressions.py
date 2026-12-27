@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 from copy import deepcopy
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.template import Template, TemplateEnvironment
@@ -20,6 +22,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from homeassistant.core import HomeAssistant
+
+TEMPLATE_LOGGER = logging.getLogger("homeassistant.helpers.template")
 
 _NUMERIC_SHAPES = frozenset({"number", "coordinate"})
 _TEXT_SHAPES = frozenset({"string", "text", "font", "flags"})
@@ -89,8 +93,11 @@ class _Resolver:
         return [self._resolve_item(item, relative=relative) for item in items]
 
     def _render(self, template: str, *, parse_result: bool = True) -> object:
+        shown = without_picture_data(template)
+        # Home Assistant logs the whole template of a variable that does not exist.
+        log = None if shown == template else partial(_log_undefined, shown)
         info = Template(template, self._hass).async_render_to_info(
-            parse_result=parse_result
+            parse_result=parse_result, log_fn=log
         )
         resolution = self.resolution
         resolution.entities |= set(info.entities)
@@ -186,6 +193,10 @@ class _Resolver:
             self._warn(item, "geometry", str(err))
             return False
         return True
+
+
+def _log_undefined(template: str, level: int, message: str) -> None:
+    TEMPLATE_LOGGER.log(level, "Template: %s when rendering '%s'", message, template)
 
 
 def has_expressions(items: list[dict[str, Any]]) -> bool:

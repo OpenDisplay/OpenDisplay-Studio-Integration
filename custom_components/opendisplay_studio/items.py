@@ -164,16 +164,22 @@ def container_levels(raw: object) -> int:
     return 1 + max(map(container_levels, inside), default=0)
 
 
-def _touch(value: object, walk: _Walk) -> dict[str, str]:
-    """Return what makes an item a touch area. Several can have the same name."""
-    if not isinstance(value, dict):
-        fail(f"{TOUCH} must be an object")
+def touch_name(value: object) -> str:
+    """Return the name of a touch area, or raise what is wrong with it."""
     field_name = f"{TOUCH}.name"
-    name = string(value.get("name"), field_name, MAX_TOUCH_NAME_LENGTH)
+    name = string(value, field_name, MAX_TOUCH_NAME_LENGTH)
     if not is_printable(name):
         fail(f"{field_name} has characters that cannot be shown")
     if name.casefold() in RESERVED_TOUCH_NAMES:
         fail(f"{field_name} cannot be {name}, which has another meaning")
+    return name
+
+
+def _touch(value: object, walk: _Walk) -> dict[str, str]:
+    """Return what makes an item a touch area. Several can have the same name."""
+    if not isinstance(value, dict):
+        fail(f"{TOUCH} must be an object")
+    name = touch_name(value.get("name"))
     walk.touch_areas += 1
     if walk.touch_areas > MAX_TOUCH_AREAS:
         fail(f"{TOUCH}: a dashboard can have at most {MAX_TOUCH_AREAS} touch areas")

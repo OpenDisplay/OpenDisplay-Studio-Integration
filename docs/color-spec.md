@@ -1,11 +1,11 @@
 # Color and dithering
 
-Written 23 December 2026. **No picture uses it yet.** The module that talks to the library,
-`native_colors.py`, and the step in the renderer are built, but nothing asks for them. This spec
-belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
-dithering only parts, native colors, and shades made of dots. It ranks below the
-[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
-[roadmap](../ROADMAP.md).
+Written 23 December 2026. Every picture of a dashboard has native colors, with dots only in its
+photos: the preview, the Media Source and a send. Not built yet: the options below, the measured
+colors, shades made of dots, and native colors in messages. This spec belongs to the color targets
+in the [feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
+colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
+The steps are in phase 17 of the [roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -70,6 +70,21 @@ Turning first would give other dots than the preview shows.
 - The editor shows the picture that will be sent.
 - A switch shows the picture before color handling, for comparison. It changes only the view.
 - The margin around the display shows elements that hang out, without dithering.
+
+### When a picture stays in full color
+
+Studio does the colors only if OpenDisplay then sends exactly these pixels. Otherwise the editor,
+the Media Source and the send all have full color, and OpenDisplay makes the colors with the
+settings of the dashboard. That is so:
+
+- if the dashboard has another size than the display, because OpenDisplay resizes it,
+- if the "Display mode" of the display in OpenDisplay is not the default. Such a drive mode can have
+  its own colors,
+- if Studio does not know the color scheme of the display,
+- without a fitting library, or if it fails.
+
+If a display is set up anew after a picture was drawn for it, the picture is drawn again before it
+is sent.
 
 ### Sending
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 from io import BytesIO
 from typing import TYPE_CHECKING, Any, cast
 
-import epaper_dithering  # noqa: F401 - as if OpenDisplay had loaded it
 import pytest
 from PIL import Image, ImageChops
 

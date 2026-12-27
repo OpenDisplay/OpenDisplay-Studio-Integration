@@ -21,6 +21,7 @@ from .devices import (
     display_name,
     display_size,
     image_states,
+    panel_traits,
     picture_key,
     png_digest,
 )
@@ -44,7 +45,11 @@ from .send_rules import (
     is_stuck,
 )
 from .shown_areas import sent_areas
-from .upload_settings import async_accepted_settings, async_only_offered
+from .upload_settings import (
+    async_accepted_settings,
+    async_only_offered,
+    async_settings_without_dithering,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable, Iterator
@@ -501,6 +506,7 @@ async def _async_send_due(
             return None
         return ShownPicture(delivery.digest, delivery.display_data)
 
+    drawn_for = {device_id: panel_traits(hass, device_id) for device_id in sends}
     rendered = await async_render_for_displays(
         hass, dashboard, device_ids=sends, shown_on=shown_on
     )
@@ -518,14 +524,19 @@ async def _async_send_due(
             request.asked,
         )
 
-    def drawing_for(device_id: str) -> Drawing:
+    async def drawing_for(device_id: str) -> Drawing:
         its = rendered[device_id]
-        return drawing_of(its.picture.png)._replace(
+        drawing = drawing_of(its.picture.png)._replace(
             display_data=its.display_data,
             areas=sent_areas(hass, device_id, dashboard, its),
         )
+        if not its.picture.has_native_colors:
+            return drawing
+        # OpenDisplay must change no pixel of it.
+        accepted = await async_settings_without_dithering(hass, settings)
+        return drawing._replace(settings=accepted)
 
-    drawings = {device_id: drawing_for(device_id) for device_id in sends}
+    drawings = {device_id: await drawing_for(device_id) for device_id in sends}
     # Before the first upload, so that also those that are stopped or fail have it.
     for device_id, send in sends.items():
         _keep_picture(hass, send, drawings[device_id], dashboard)
@@ -537,13 +548,18 @@ async def _async_send_due(
                 if request.force
                 else await _async_settled(hass, device_id, drawing)
             )
-            if settled is None and rendered[device_id].compiled.is_settled:
+            while settled is None and (
+                rendered[device_id].compiled.is_settled
+                or drawn_for[device_id] != panel_traits(hass, device_id)
+            ):
                 # The display did not get that picture after all, or gets another one
-                # now. This one has its time, so it must not go out.
+                # now. This one has its time, so it must not go out. Nor must one for
+                # what the display was before it was set up anew.
+                drawn_for[device_id] = panel_traits(hass, device_id)
                 rendered |= await async_render_for_displays(
                     hass, dashboard, device_ids=[device_id]
                 )
-                drawing = drawing_for(device_id)
+                drawing = await drawing_for(device_id)
                 _keep_picture(hass, send, drawing, dashboard)
             if settled is None:
                 outcomes[device_id] = await _async_upload(
