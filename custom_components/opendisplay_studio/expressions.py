@@ -17,6 +17,8 @@ from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.core import HomeAssistant
 
 _NUMERIC_SHAPES = frozenset({"number", "coordinate"})
@@ -36,10 +38,10 @@ class Resolution:
     # The fields whose template or entity was left out.
     unchecked: tuple[UncheckedField, ...] = ()
 
-    def as_dependencies(self) -> dict[str, Any]:
-        """Tell the panel which changes make this out of date."""
+    def as_dependencies(self, others: Iterable[str] = ()) -> dict[str, Any]:
+        """Tell the panel which changes make this out of date, `others` as well."""
         return {
-            "entities": sorted(self.entities),
+            "entities": sorted(self.entities.union(others)),
             "domains": sorted(self.domains),
             "allStates": self.all_states,
             "usesTime": self.uses_time,

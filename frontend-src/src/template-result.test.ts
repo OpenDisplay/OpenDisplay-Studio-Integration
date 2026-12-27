@@ -21,21 +21,24 @@ const home = (states: Record<string, string>): HomeAssistant =>
   }) as unknown as HomeAssistant;
 
 describe("TemplateWatch", () => {
+  const change = (state: string) => watch.update(home({ "sensor.t": state }));
   /** What was asked, each with the way to answer it. */
   let asked: Array<{
     template: string;
-    reply: (found: TemplateAnswer) => Promise<void>;
+    /** Without an answer, the connection was lost. */
+    reply: (found?: TemplateAnswer) => Promise<void>;
   }>;
   let told: unknown[];
   let watch: TemplateWatch;
   const follow = (template: string) =>
     watch.follow(
       () =>
-        new Promise((resolve) =>
+        new Promise((resolve, reject) =>
           asked.push({
             template,
             reply: async (found) => {
-              resolve(found);
+              if (found) resolve(found);
+              else reject(new Error("Connection lost"));
               await vi.advanceTimersByTimeAsync(0);
             },
           })
@@ -47,7 +50,7 @@ describe("TemplateWatch", () => {
     asked = [];
     told = [];
     watch = new TemplateWatch((found) => told.push(found?.value));
-    watch.update(home({ "sensor.t": "1", "sensor.other": "1" }));
+    change("1");
   });
   afterEach(() => vi.useRealTimers());
 
@@ -59,43 +62,67 @@ describe("TemplateWatch", () => {
     expect(asked).toHaveLength(0);
     vi.advanceTimersByTime(100);
     follow("abc");
-    await asked[0].reply(answer("old"));
-    expect(told).toEqual([]);
-
     vi.advanceTimersByTime(300);
     expect(asked.map(({ template }) => template)).toEqual(["ab", "abc"]);
+
     await asked[1].reply(answer("new"));
-    expect(told).toEqual(["new"]);
+    await asked[0].reply(answer("old"));
+    expect(told.at(-1)).toBe("new");
+
+    follow("other");
+    expect(told.at(-1)).toBeUndefined();
   });
 
-  it("asks again when an entity that it read changes, also on the way", async () => {
+  it("asks one question at a time, however often its entity changes", async () => {
     follow("a");
     vi.advanceTimersByTime(300);
-    const now = home({ "sensor.t": "2", "sensor.other": "1" });
-    watch.update(now);
     await asked[0].reply(answer("1"));
+    for (const state of ["2", "3", "4", "5"]) {
+      change(state);
+      vi.advanceTimersByTime(400);
+    }
+    expect(asked).toHaveLength(2);
+    expect(told.at(-1)).toBe("1");
+
+    await asked[1].reply(answer("3"));
+    expect(told.at(-1)).toBe("3");
+    vi.advanceTimersByTime(500);
+    expect(asked).toHaveLength(3);
+
+    await asked[2].reply(answer("5", { entities: ["sensor.none"] }));
+    change("6");
+    vi.advanceTimersByTime(60_000);
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks again with the next news after a question that failed", async () => {
+    follow("a");
+    vi.advanceTimersByTime(300);
+    await asked[0].reply();
+    vi.advanceTimersByTime(60_000);
+    expect(asked).toHaveLength(1);
+
+    change("1");
     vi.advanceTimersByTime(500);
     expect(asked).toHaveLength(2);
-    await asked[1].reply(answer("2"));
-
-    const { states } = home({ "sensor.other": "2" });
-    watch.update({ ...now, states: { ...now.states, ...states } });
+    await asked[1].reply();
+    watch.follow(undefined);
+    change("2");
     vi.advanceTimersByTime(60_000);
     expect(asked).toHaveLength(2);
   });
 
-  it("asks every minute for a clock, and nothing more without a template", async () => {
+  it("asks every minute for a clock, until nothing is written", async () => {
     follow("a");
     vi.advanceTimersByTime(300);
     await asked[0].reply(answer("10:00", { usesTime: true }));
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(60_001);
     expect(asked).toHaveLength(2);
+    await asked[1].reply(answer("10:01", { usesTime: true }));
 
     watch.follow(undefined);
-    await asked[1].reply(answer("10:01", { usesTime: true }));
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(60_001);
     expect(asked).toHaveLength(2);
-    expect(told).toEqual(["10:00", undefined]);
   });
 });
 

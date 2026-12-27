@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  callCount,
   lastCall,
   openDashboard,
   openWithDashboards,
   storedDashboard,
 } from "./helpers";
+import type { PrimitiveItem } from "../src/types";
 import { text } from "./layout-helpers";
 
 /**
@@ -98,8 +100,22 @@ test("suggests entities, and its keys are no shortcuts", async ({ page }) => {
 });
 
 test("tells what a template gives while it is written", async ({ page }) => {
-  await openReading(page);
-  const result = page.locator("ods-expression-field").getByRole("status");
+  await page.clock.install();
+  const { primitive, ...reading } = text("reading", "Reading") as PrimitiveItem;
+  const item = {
+    ...reading,
+    primitive: { ...primitive, color: "black" },
+    expressions: { value: VALUE },
+  };
+  await openWithDashboards(
+    page,
+    [storedDashboard("result", "Result", { items: [item] })],
+    { address: "/?template-editor" }
+  );
+  await openDashboard(page, "Result");
+  await selectReading(page);
+  const result = page.locator("ods-expression-field [role=status] p:visible");
+  const asked = () => callCount(page, "opendisplay_studio/evaluate_template");
   const setState = (state: string) =>
     page.evaluate(
       (value) =>
@@ -107,7 +123,8 @@ test("tells what a template gives while it is written", async ({ page }) => {
       state
     );
   await expect(editor(page, "value")).toBeVisible();
-  await expect(result).toHaveCount(0);
+  await page.clock.runFor(1000);
+  expect(await asked()).toBe(0);
 
   await test.step("from the focus on, with the state of now", async () => {
     await typing(page, "value").focus();
@@ -120,16 +137,25 @@ test("tells what a template gives while it is written", async ({ page }) => {
     await page.keyboard.press("End");
     await page.keyboard.press("Backspace");
     await expect(result).toHaveText(/unexpected end of template/);
-    await page.keyboard.type("}");
+    // The undo of the editor is no input for the browser.
+    await page.keyboard.press("Control+z");
     await expect(result).toHaveText("Now: 22.5");
     await expect(undo(page)).toBeDisabled();
   });
 
-  await test.step("a press on what is below it still counts", async () => {
-    await toggle(page, "color").click();
-    // For a moment, the field that was left still has its own.
-    await expect(result).toHaveCount(1);
-    await expect(result).toHaveText("Now: 'black'");
+  await test.step("what is below it stays where it is when the field is left", async () => {
+    const below = toggle(page, "color");
+    await below.hover();
+    const before = await below.boundingBox();
+    const count = await asked();
+    await page.mouse.down();
+    await expect(result).toHaveCount(0);
+    await setState("23.5");
+    await page.clock.runFor(1000);
+    expect(await asked()).toBe(count);
+    expect(await below.boundingBox()).toEqual(before);
+    await page.mouse.up();
+    await expect(result).toHaveText("Now: black");
     await page.keyboard.press("Escape");
     await expect(result).toHaveCount(0);
   });

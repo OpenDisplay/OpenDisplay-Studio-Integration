@@ -240,7 +240,8 @@ export const evaluateTemplate = (
     primitive_type: item?.kind === "primitive" ? item.primitive.type : "",
     width: display.width,
     height: display.height,
-    relative: parent !== undefined,
+    // A container has the rules of what is inside one, also when it is in none itself.
+    relative: parent !== undefined || item?.kind === "container",
   });
 };
 

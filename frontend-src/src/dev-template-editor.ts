@@ -23,7 +23,7 @@ export const evaluatedTemplate = (
   }
   const state = states[entity]?.state ?? "unknown";
   if (name === "is_state") return { value: state === "off", dependencies };
-  const written = template.slice(2, -2).trim();
+  const written = template.slice(2, -2).trim().replaceAll("'", "");
   return { value: name ? state : written, dependencies };
 };
 

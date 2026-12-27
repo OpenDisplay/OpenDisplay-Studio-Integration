@@ -10,7 +10,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .basic_layout import LAYOUT_LIMITS
-from .compiler import CompiledDashboard
 from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH, SCHEMA_VERSION
 from .dashboard_files import DashboardFileError, export_file, export_group_file
 from .dashboard_import import prepare_group, prepare_import, prepare_new
@@ -391,22 +390,19 @@ def _describe_traits(traits: PictureTraits) -> dict[str, Any]:
     return {**told, "batteryMark": True} if traits.has_battery_mark else told
 
 
-def _followed_entities(
-    hass: HomeAssistant, dashboard: Dashboard, compiled: CompiledDashboard
-) -> list[str]:
+def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     """
-    Return the entities whose changes make the editor draw again.
+    Return the battery whose changes make the editor draw again, if there is one.
 
-    The battery of the display is one of them, unless its mark is turned off. Only the
-    editor follows it. A display gets the mark with its next picture.
+    It is that of the display, unless its mark is turned off. Only the editor follows
+    it. A display gets the mark with its next picture.
     """
     studio = hass.data[DOMAIN]
-    followed = set(compiled.dependencies.entities)
     device_id = dashboard["display"].get("deviceId")
     if device_id is not None and studio.display_settings.has_battery_mark(device_id):
         sensor = studio.display_batteries.sensor(device_id)
-        followed |= {sensor} if sensor else set()
-    return sorted(followed)
+        return {sensor} if sensor else set()
+    return set()
 
 
 @websocket_api.websocket_command(
@@ -442,10 +438,9 @@ async def websocket_compose_preview(
             "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
-            "dependencies": {
-                **compiled.dependencies.as_dependencies(),
-                "entities": _followed_entities(hass, dashboard, compiled),
-            },
+            "dependencies": compiled.dependencies.as_dependencies(
+                _followed_battery(hass, dashboard)
+            ),
             "timings": {
                 "queue": picture.timings["queue"],
                 "data": compiled.data_ms,

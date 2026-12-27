@@ -21,16 +21,15 @@ export interface TemplateAnswer {
 
 type Question = (hass: HomeAssistant) => Promise<TemplateAnswer>;
 
-/** Keeps the result of one template up to date. `tell` gets it, or nothing without an answer. */
+/** Keeps the result of one template up to date. `tell` gets nothing while there is none. */
 export class TemplateWatch {
   private readonly tell: (answer?: TemplateAnswer) => void;
   private hass?: HomeAssistant;
   private question?: Question;
   private answer?: TemplateAnswer;
-  /** Another one for each time it is asked, so that an answer to an older one is dropped. */
-  private request = 0;
-  private timer?: ReturnType<typeof setTimeout>;
-  private dueAt = 0;
+  /** From when a question waits until its answer is there, so there is never a second one. */
+  private pending?: ReturnType<typeof setTimeout>;
+  private clock?: ReturnType<typeof setTimeout>;
 
   constructor(tell: TemplateWatch["tell"]) {
     this.tell = tell;
@@ -38,18 +37,18 @@ export class TemplateWatch {
 
   /** The question about another text. Without one, there is nothing to ask any more. */
   public follow(question?: Question): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    this.request += 1;
+    clearTimeout(this.pending);
+    clearTimeout(this.clock);
+    this.pending = undefined;
     this.question = question;
-    if (question) this.askWithin(TYPING_PAUSE_MS);
-    else this.take(undefined);
+    this.take(undefined);
+    if (question) this.askIn(TYPING_PAUSE_MS);
   }
 
   public update(hass?: HomeAssistant): void {
     const previous = this.hass;
     this.hass = hass;
-    this.askAfterChange(previous);
+    this.askAfterNews(previous);
   }
 
   private take(answer?: TemplateAnswer): void {
@@ -57,37 +56,32 @@ export class TemplateWatch {
     this.tell(answer);
   }
 
-  private askAfterChange(previous?: HomeAssistant): void {
-    const read = this.answer?.dependencies;
-    if (
-      read &&
-      dependenciesChanged(read, previous?.states, this.hass?.states)
-    ) {
-      this.askWithin(STATE_REFRESH_DELAY_MS);
-    }
+  /** After a question that failed, all news count: the connection may be back. */
+  private askAfterNews(previous?: HomeAssistant): void {
+    const { hass, question, answer } = this;
+    if (!question || hass === previous) return;
+    const isOld =
+      !answer ||
+      dependenciesChanged(answer.dependencies, previous?.states, hass?.states);
+    if (isOld) this.askIn(STATE_REFRESH_DELAY_MS);
   }
 
-  /** A question that waits for less time already will see the new states, too. */
-  private askWithin(delay: number): void {
-    const dueAt = Date.now() + delay;
-    if (this.timer !== undefined && this.dueAt <= dueAt) return;
-    clearTimeout(this.timer);
-    this.dueAt = dueAt;
-    this.timer = setTimeout(() => void this.ask(), delay);
+  private askIn(delay: number): void {
+    this.pending ??= setTimeout(() => void this.ask(), delay);
   }
 
   private async ask(): Promise<void> {
-    this.timer = undefined;
+    clearTimeout(this.clock);
     const { hass, question } = this;
-    if (!hass || !question) return;
-    this.request += 1;
-    const { request } = this;
-    const answer = await question(hass).catch(() => undefined);
-    if (request !== this.request) return;
+    const answer = hass && (await question?.(hass).catch(() => undefined));
+    if (question !== this.question) return;
+    this.pending = undefined;
     this.take(answer);
-    if (answer?.dependencies.usesTime) this.askWithin(CLOCK_REFRESH_MS);
+    if (answer?.dependencies.usesTime) {
+      this.clock = setTimeout(() => this.askIn(0), CLOCK_REFRESH_MS);
+    }
     // Only now it is known what the template reads, so a change on the way was missed.
-    this.askAfterChange(hass);
+    this.askAfterNews(hass);
   }
 }
 

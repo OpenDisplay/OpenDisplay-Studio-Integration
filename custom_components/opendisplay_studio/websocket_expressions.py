@@ -9,6 +9,8 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .expressions import evaluate_template
+from .primitives import DEFAULT_PRIMITIVES
+from .websocket_basic import DISPLAY_SIDE
 
 
 @websocket_api.websocket_command(
@@ -17,9 +19,11 @@ from .expressions import evaluate_template
         vol.Required("template"): str,
         vol.Required("field"): str,
         # An Inklet and a container have none.
-        vol.Optional("primitive_type", default=""): str,
-        vol.Required("width"): int,
-        vol.Required("height"): int,
+        vol.Optional("primitive_type", default=""): vol.In(
+            {"", *DEFAULT_PRIMITIVES.types}
+        ),
+        vol.Required("width"): DISPLAY_SIDE,
+        vol.Required("height"): DISPLAY_SIDE,
         vol.Required("relative"): bool,
     }
 )

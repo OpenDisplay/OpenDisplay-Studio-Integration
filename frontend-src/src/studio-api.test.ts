@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as api from "./studio-api";
-import { dashboardWith, widgetItem } from "./test-support";
+import { containerItem, dashboardWith, widgetItem } from "./test-support";
 import type { HomeAssistant } from "./types";
 
 /** A Home Assistant stand-in that records every message and answers with `reply`. */
@@ -46,6 +46,21 @@ describe("studio API", () => {
         dashboard: draft,
         as_advanced: true,
       },
+    ]);
+  });
+
+  it("tells whether a template is in a container, as each container is", async () => {
+    const group = containerItem("group", [widgetItem("inside")]);
+    const dashboard = dashboardWith([group, widgetItem("outside")]);
+    const { hass, messages } = fakeHass();
+
+    for (const id of ["group", "inside", "outside"]) {
+      await api.evaluateTemplate(hass, dashboard, id, "visible", "{{ true }}");
+    }
+    expect(messages.map(({ relative }) => relative)).toEqual([
+      true,
+      true,
+      false,
     ]);
   });
 

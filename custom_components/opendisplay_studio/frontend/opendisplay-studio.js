@@ -14696,7 +14696,7 @@ var oy = {
 		primitive_type: o?.kind === "primitive" ? o.primitive.type : "",
 		width: t.width,
 		height: t.height,
-		relative: c !== void 0
+		relative: c !== void 0 || o?.kind === "container"
 	});
 }, _S = (e, t) => e.callWS({
 	type: "opendisplay_studio/get_dashboard",
@@ -37928,33 +37928,29 @@ J([L({ attribute: !1 })], PV.prototype, "hass", void 0), J([L()], PV.prototype, 
 //#region src/template-result.ts
 var FV = 300, IV = 200, LV = "—", RV = class {
 	constructor(e) {
-		this.request = 0, this.dueAt = 0, this.tell = e;
+		this.tell = e;
 	}
 	follow(e) {
-		clearTimeout(this.timer), this.timer = void 0, this.request += 1, this.question = e, e ? this.askWithin(FV) : this.take(void 0);
+		clearTimeout(this.pending), clearTimeout(this.clock), this.pending = void 0, this.question = e, this.take(void 0), e && this.askIn(FV);
 	}
 	update(e) {
 		let t = this.hass;
-		this.hass = e, this.askAfterChange(t);
+		this.hass = e, this.askAfterNews(t);
 	}
 	take(e) {
 		this.answer = e, this.tell(e);
 	}
-	askAfterChange(e) {
-		let t = this.answer?.dependencies;
-		t && ey(t, e?.states, this.hass?.states) && this.askWithin(500);
+	askAfterNews(e) {
+		let { hass: t, question: n, answer: r } = this;
+		!n || t === e || (!r || ey(r.dependencies, e?.states, t?.states)) && this.askIn(500);
 	}
-	askWithin(e) {
-		let t = Date.now() + e;
-		this.timer !== void 0 && this.dueAt <= t || (clearTimeout(this.timer), this.dueAt = t, this.timer = setTimeout(() => void this.ask(), e));
+	askIn(e) {
+		this.pending ??= setTimeout(() => void this.ask(), e);
 	}
 	async ask() {
-		this.timer = void 0;
-		let { hass: e, question: t } = this;
-		if (!e || !t) return;
-		this.request += 1;
-		let { request: n } = this, r = await t(e).catch(() => void 0);
-		n === this.request && (this.take(r), r?.dependencies.usesTime && this.askWithin(Zv), this.askAfterChange(e));
+		clearTimeout(this.clock);
+		let { hass: e, question: t } = this, n = e && await t?.(e).catch(() => void 0);
+		t === this.question && (this.pending = void 0, this.take(n), n?.dependencies.usesTime && (this.clock = setTimeout(() => this.askIn(0), Zv)), this.askAfterNews(e));
 	}
 }, zV = (e) => {
 	let t = [...e];
@@ -37971,8 +37967,8 @@ var FV = 300, IV = 200, LV = "—", RV = class {
 	"disabled"
 ], WV = ".cm-tooltip-autocomplete", GV = "[class*=\"cm-snippetField\"]", KV = class extends N {
 	constructor(...e) {
-		super(...e), this.label = "", this.fieldKey = "", this.itemId = "", this.disabled = !1, this.hasSuggestions = !1, this.isEditing = !1, this.result = new RV((e) => {
-			this.answer = e;
+		super(...e), this.label = "", this.fieldKey = "", this.itemId = "", this.disabled = !1, this.hasSuggestions = !1, this.isEditing = !1, this.showsResult = !1, this.result = new RV((e) => {
+			this.showsResult = e !== void 0, this.answer = e ?? this.answer;
 		}), this.takesFocus = !1, this.round = 0, this.needsNewControls = !1, this.keysBeforeEditor = {
 			capture: !0,
 			handleEvent: (e) => {
@@ -38045,6 +38041,9 @@ var FV = 300, IV = 200, LV = "—", RV = class {
       .field-help.error {
         color: var(--error-color, #db4437);
       }
+      .field-help.waiting {
+        visibility: hidden;
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -38079,7 +38078,7 @@ var FV = 300, IV = 200, LV = "—", RV = class {
 	willUpdate(e) {
 		e.has("hass") && this.result.update(this.hass);
 		let t = UV.some((t) => e.has(t)), n = e.has("expression") && this.expression !== this.saved;
-		e.has("expression") && (this.saved = void 0), !(!t && !n && !this.needsNewControls) && (this.needsNewControls = !1, this.round += 1, this.untouched = void 0, this.saved = void 0, this.hasSuggestions = !1, this.hideResult());
+		e.has("expression") && (this.saved = void 0), !(!t && !n && !this.needsNewControls) && (this.needsNewControls = !1, this.round += 1, this.untouched = void 0, this.saved = void 0, this.hasSuggestions = !1, this.hideResult(), this.answer = void 0);
 	}
 	updated() {
 		if (this.fitBox(), this.box && this.untouched === void 0 && (this.untouched = this.box.value, this.loadEditor()), this.takesFocus && this.box) {
@@ -38152,19 +38151,6 @@ var FV = 300, IV = 200, LV = "—", RV = class {
 	onTyped() {
 		this.isEditing && this.showResult();
 	}
-	onFocusOut() {
-		let e = () => {
-			this.controls?.matches(":focus-within") || this.hideResult();
-		};
-		if (!document.documentElement.matches(":active")) {
-			e();
-			return;
-		}
-		window.addEventListener("click", () => window.setTimeout(e), {
-			capture: !0,
-			once: !0
-		});
-	}
 	leave() {
 		this.toggleButton.focus();
 	}
@@ -38210,7 +38196,7 @@ var FV = 300, IV = 200, LV = "—", RV = class {
         class="expression"
         @keydown=${this.keysBeforeEditor}
         @focusin=${this.showResult}
-        @focusout=${this.onFocusOut}
+        @focusout=${this.hideResult}
         @input=${this.onTyped}
         @value-changed=${this.onTyped}
       >
@@ -38223,11 +38209,15 @@ var FV = 300, IV = 200, LV = "—", RV = class {
     `;
 	}
 	renderResult() {
-		let { answer: e } = this;
+		let { answer: e } = this, t = e?.error === void 0 ? "" : "error", n = this.showsResult ? "" : "waiting";
 		return j`
-      <p class="field-help ${e?.error === void 0 ? "" : "error"}" role="status">
-        ${e && VV(e, this.fieldKey)}
-      </p>
+      <div role="status">
+        ${e && j`
+            <p class="field-help ${t} ${n}">
+              ${VV(e, this.fieldKey)}
+            </p>
+          `}
+      </div>
     `;
 	}
 	render() {
@@ -38250,11 +38240,11 @@ var FV = 300, IV = 200, LV = "—", RV = class {
           {}
         </button>
       </div>
-      ${this.isEditing ? this.renderResult() : M}
+      ${e ? this.renderResult() : M}
     `;
 	}
 };
-J([L({ attribute: !1 })], KV.prototype, "hass", void 0), J([L({ attribute: !1 })], KV.prototype, "dashboard", void 0), J([L()], KV.prototype, "label", void 0), J([L()], KV.prototype, "fieldKey", void 0), J([L()], KV.prototype, "itemId", void 0), J([L({ reflect: !0 })], KV.prototype, "expression", void 0), J([L({ type: Boolean })], KV.prototype, "disabled", void 0), J([R()], KV.prototype, "hasSuggestions", void 0), J([R()], KV.prototype, "isEditing", void 0), J([R()], KV.prototype, "answer", void 0), J([z("textarea")], KV.prototype, "box", void 0), J([z(zm)], KV.prototype, "editor", void 0), J([z(".expression")], KV.prototype, "controls", void 0), J([z(".toggle")], KV.prototype, "toggleButton", void 0), KV = J([I("ods-expression-field")], KV);
+J([L({ attribute: !1 })], KV.prototype, "hass", void 0), J([L({ attribute: !1 })], KV.prototype, "dashboard", void 0), J([L()], KV.prototype, "label", void 0), J([L()], KV.prototype, "fieldKey", void 0), J([L()], KV.prototype, "itemId", void 0), J([L({ reflect: !0 })], KV.prototype, "expression", void 0), J([L({ type: Boolean })], KV.prototype, "disabled", void 0), J([R()], KV.prototype, "hasSuggestions", void 0), J([R()], KV.prototype, "answer", void 0), J([R()], KV.prototype, "showsResult", void 0), J([z("textarea")], KV.prototype, "box", void 0), J([z(zm)], KV.prototype, "editor", void 0), J([z(".toggle")], KV.prototype, "toggleButton", void 0), KV = J([I("ods-expression-field")], KV);
 //#endregion
 //#region src/ods-entity-field.ts
 var qV = ({ shape: e }) => e !== "enum", JV = class extends N {

@@ -111,6 +111,19 @@ async def test_a_place_in_a_container_is_the_one_that_was_written(call: Call) ->
     assert refused["error"]["message"].endswith(in_two_parts["result"]["error"])
 
 
+@pytest.mark.parametrize(
+    "wrong", [{"width": 63}, {"height": 4097}, {"primitive_type": "nonsense"}]
+)
+async def test_the_element_has_to_be_possible(
+    call: Call, wrong: dict[str, Any]
+) -> None:
+    asked = question("text", "visible", "{{ true }}")
+
+    refused = await call(EVALUATE, **{**asked, **wrong})
+
+    assert refused["error"]["code"] == "invalid_format"
+
+
 async def test_only_an_administrator_can_run_a_template(
     hass: HomeAssistant,
     studio: object,

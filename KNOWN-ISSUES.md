@@ -730,3 +730,12 @@ A color is "red" and an option is "center", also when Studio shows them in Germa
 English, as in the warnings of the picture.
 Accepted: these are the words that a template has to give. No step changes it yet.
 Since: 19.5
+
+## A template that only counts entities does not notice a new one
+The picture and the result below the field stay as they are when an entity is added or removed and
+the template only counts them, as in `states.sensor | count`. The next change that draws the
+picture, or a key in the field, brings the new number. For a template that also reads a state, a
+change of that state does the same.
+Accepted: Home Assistant names what is only counted separately, and Studio does not read that. No
+step changes it yet.
+Since: 19.5

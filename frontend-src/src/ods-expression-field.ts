@@ -102,6 +102,9 @@ export class OdsExpressionField extends LitElement {
       .field-help.error {
         color: var(--error-color, #db4437);
       }
+      .field-help.waiting {
+        visibility: hidden;
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -139,16 +142,18 @@ export class OdsExpressionField extends LitElement {
   /** Whether the editor of Home Assistant takes keys, which is some time after it is added. */
   @state() private hasSuggestions = false;
 
-  /** Whether the control has the focus. Only then is its result asked for and shown. */
-  @state() private isEditing = false;
+  /** Whether the control has the focus. Only then is its result asked for. */
+  private isEditing = false;
+  /** The last result. It keeps its place while it is not shown, so nothing below moves. */
   @state() private answer?: TemplateAnswer;
+  @state() private showsResult = false;
   private readonly result = new TemplateWatch((answer) => {
-    this.answer = answer;
+    this.showsResult = answer !== undefined;
+    this.answer = answer ?? this.answer;
   });
 
   @query("textarea") private box?: HTMLTextAreaElement;
   @query(CODE_EDITOR) private editor?: CodeEditor;
-  @query(".expression") private controls?: HTMLElement;
   @query(".toggle") private toggleButton!: HTMLButtonElement;
   private takesFocus = false;
   /** Goes up for new controls, whose own undo knows nothing from before. */
@@ -184,6 +189,7 @@ export class OdsExpressionField extends LitElement {
     this.saved = undefined;
     this.hasSuggestions = false;
     this.hideResult();
+    this.answer = undefined;
   }
 
   protected updated(): void {
@@ -322,19 +328,6 @@ export class OdsExpressionField extends LitElement {
     if (this.isEditing) this.showResult();
   }
 
-  /** What is pressed below the result must not move before the press is a click. */
-  private onFocusOut(): void {
-    const hide = (): void => {
-      if (!this.controls?.matches(":focus-within")) this.hideResult();
-    };
-    if (!document.documentElement.matches(":active")) {
-      hide();
-      return;
-    }
-    const options = { capture: true, once: true };
-    window.addEventListener("click", () => window.setTimeout(hide), options);
-  }
-
   /** The focus must not get lost, or the next key would be a shortcut. This saves, too. */
   private leave(): void {
     this.toggleButton.focus();
@@ -409,7 +402,7 @@ export class OdsExpressionField extends LitElement {
         class="expression"
         @keydown=${this.keysBeforeEditor}
         @focusin=${this.showResult}
-        @focusout=${this.onFocusOut}
+        @focusout=${this.hideResult}
         @input=${this.onTyped}
         @value-changed=${this.onTyped}
       >
@@ -428,10 +421,18 @@ export class OdsExpressionField extends LitElement {
   private renderResult(): TemplateResult {
     const { answer } = this;
     const look = answer?.error === undefined ? "" : "error";
+    const place = this.showsResult ? "" : "waiting";
     return html`
-      <p class="field-help ${look}" role="status">
-        ${answer && resultText(answer, this.fieldKey)}
-      </p>
+      <div role="status">
+        ${
+          answer &&
+          html`
+            <p class="field-help ${look} ${place}">
+              ${resultText(answer, this.fieldKey)}
+            </p>
+          `
+        }
+      </div>
     `;
   }
 
@@ -459,7 +460,7 @@ export class OdsExpressionField extends LitElement {
           {}
         </button>
       </div>
-      ${this.isEditing ? this.renderResult() : nothing}
+      ${active ? this.renderResult() : nothing}
     `;
   }
 }
