@@ -150,6 +150,9 @@ test.describe("locks", () => {
   }) => {
     await toggle(page, "x").click();
     await page.keyboard.press("Escape");
+    await expect(toggle(page, "x")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reading(page)).not.toHaveClass(/selected/);
     const badge = reading(page).locator(".expression-lock");
     const before = await badge.boundingBox();
 

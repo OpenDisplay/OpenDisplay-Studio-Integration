@@ -4426,7 +4426,8 @@ export class OdsApp extends LitElement {
 
   private applyLayoutChange({ change, select }: LayoutChange): void {
     const before = this.current?.layout;
-    this.mutate(change);
+    // The picture is asked for below, at once and only once.
+    this.mutate(change, false);
     const layout = this.current?.layout;
     if (!this.current || !layout || !before) return;
     if (select) {

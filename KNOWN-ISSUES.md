@@ -690,3 +690,23 @@ after 24 hours that the dashboard cannot be drawn and asks you to open it. It is
 dashboard may be fine. "Last sends" says that it was a message.
 Accepted: A message that cannot be drawn is very rare. No step removes it yet.
 Since: 15.12d
+
+## Entities are suggested only where a template takes one
+Suggestions come inside the quotes of a function, such as `states('…')`, and after `states.sensor.`.
+A name typed anywhere else in the template suggests nothing. Start with the function, which is
+suggested too.
+Accepted: Home Assistant's editor decides this. No step changes it yet.
+Since: 19.4
+
+## The field for a template shows a line number
+It is there for a single line, too, and takes some of the width.
+Accepted: Home Assistant's editor has no setting for it.
+Since: 19.4
+
+## Details of an entity cover the top of the list of suggestions
+While you write a template in a wide window, Home Assistant shows the state and the name of the
+marked entity beside its list. The properties have no room beside it, so the first two rows are
+covered. The arrow keys move the details along with the marked row, and typing more of the name
+makes the list shorter. A window of a phone does not show them.
+Accepted: Home Assistant's editor has no setting for it, and the list can be used with the keyboard.
+Since: 19.4

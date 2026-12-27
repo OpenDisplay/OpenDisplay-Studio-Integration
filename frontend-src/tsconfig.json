@@ -220,6 +220,7 @@
     "src/dev-dashboard-pictures.ts",
     "src/dev-refusal.ts",
     "src/dev-entity-picker.ts",
+    "src/dev-template-editor.ts",
     "src/dev-trigger-picker.ts",
     "src/visible-text.ts",
     "src/warning-text.ts",
