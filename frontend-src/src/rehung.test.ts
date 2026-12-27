@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import shared from "../../tests/fixtures/rehung_items.json";
 import { itemBounds } from "./item-box";
 import { canRehang, rehung } from "./rehung";
-import type { Position } from "./rotation";
 import { seenPlaces } from "./seen-places";
 import {
   containerItem,
@@ -26,47 +25,31 @@ const surroundings = (frames: Frame[]): Turn => {
   return turnsAround([item], {}).get("deep") ?? NO_TURN;
 };
 
-/** Where the middle of the ink is after the item was moved: that has no angle. */
-const middleAfter = (
-  before: StudioItem,
-  after: StudioItem,
-  middle: Position
-): Position => {
-  const [from, to] = [itemBounds(before), itemBounds(after)];
-  return { x: middle.x + to.x - from.x, y: middle.y + to.y - from.y };
-};
-
-const ways = Object.entries(shared.ways).map(([name, { from, to }]) => ({
-  name,
-  from: surroundings(from),
-  to: surroundings(to),
-}));
-const items = Object.entries(shared.items).map(([name, item]) => ({
-  name,
-  before: item.before as unknown as StudioItem,
-  after: item.after as Record<string, object>,
-  middle: "middle" in item ? item.middle : undefined,
-}));
+const cases = shared.map(({ case: name, from, to, ...stored }) => {
+  const before = stored.before as unknown as StudioItem;
+  return {
+    name,
+    from: surroundings(from),
+    to: surroundings(to),
+    before,
+    after: { ...before, ...stored.after } as StudioItem,
+    middle: stored.middle,
+    middleAfter: stored.middleAfter,
+  };
+});
 
 describe("what goes to another container", () => {
-  // `tests/test_rehung_items.py` compares the pixels before and after.
-  it.each(items)("is drawn at the same place: $name", (item) => {
-    for (const { name, from, to } of ways) {
-      const moved = rehung(item.before, from, to, item.middle);
+  // `tests/test_rehung_items.py` compares the pixels, and has the middles from the preview.
+  it.each(cases)("is drawn at the same place: $name", (one) => {
+    const moved = rehung(one.before, one.from, one.to, one.middle);
 
-      expect(moved, name).toEqual({ ...item.before, ...item.after[name] });
-    }
+    expect(moved).toEqual(one.after);
   });
 
-  it.each(items)("comes back as it was: $name", (item) => {
-    for (const { name, from, to } of ways) {
-      const there = rehung(item.before, from, to, item.middle);
-      // The middle goes along with the item.
-      const middle =
-        item.middle && middleAfter(item.before, there, item.middle);
+  it.each(cases)("comes back as it was: $name", (one) => {
+    const back = rehung(one.after, one.to, one.from, one.middleAfter);
 
-      expect(rehung(there, to, from, middle), name).toEqual(item.before);
-    }
+    expect(back).toEqual(one.before);
   });
 
   it("keeps an angle of its own that is no quarter turn", () => {

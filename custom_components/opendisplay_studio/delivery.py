@@ -372,9 +372,9 @@ async def _async_draw(  # noqa: PLR0913
     )
     pivots = {}
     if with_margin:
-        turned = compiled.turned_primitives
-        moves = drawing.turned.moves_inside(turned)
-        pivots = await async_find_middles(turned, measure, margin, moves)
+        measured = compiled.measured_primitives
+        moves = drawing.turned.moves_inside(measured)
+        pivots = await async_find_middles(measured, measure, margin, moves)
     picture = await drawing.async_draw(
         partial(
             data.renderer.async_render,

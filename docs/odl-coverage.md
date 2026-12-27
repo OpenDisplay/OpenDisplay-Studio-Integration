@@ -56,8 +56,8 @@ The renderer draws the element upright on a transparent layer the size of the ca
 turns that layer about its `pivot`. Without one that is the middle of what was drawn, so of the
 ink, not of the box the editor measures: a line of text has room above and below its letters,
 and an arc has empty room in the quarter it does not cover. The backend therefore draws
-each primitive that is turned or in something turned upright, finds its ink, and reports its middle
-as `itemPivots` in `compose_preview` for the editor's frame to turn about.
+each turned primitive upright, or every one if a container is turned, finds its ink, and reports its
+middle as `itemPivots` in `compose_preview` for the editor's frame to turn about.
 
 **Quarter turns are sharp.** At 90 or 270 degrees the renderer mixes colors if exactly one side
 of the ink is an odd number of pixels, because the middle then lies half a pixel off. For these

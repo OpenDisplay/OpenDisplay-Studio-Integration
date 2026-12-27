@@ -1048,8 +1048,8 @@ export interface ComposePreviewResponse {
   exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
   /**
-   * The middle of the ink of each primitive that is turned or in something turned, before any
-   * turn. One not listed turns about the middle of its box.
+   * The middle of the ink of each turned primitive before any turn, and of every primitive if
+   * the dashboard has a turned container. One not listed turns about the middle of its box.
    */
   itemPivots?: Record<string, { x: number; y: number }>;
   /** The angle of each shown primitive that gets it from a template, 0 too. */
