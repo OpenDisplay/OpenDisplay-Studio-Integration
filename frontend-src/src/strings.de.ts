@@ -367,6 +367,9 @@ export const german: StringsOverride = {
       useAgain: "Liste wieder verwenden",
       makeNew: "Mehrere im Wechsel zeigen",
       edit: "Liste bearbeiten",
+      allowUpdates: (interval: string): string =>
+        `Abstand von ${interval} erlauben`,
+      showFor: (time: string): string => `Für ${time} zeigen`,
       page: {
         help: "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Danach beginnt die Liste von vorn.",
         helpStays:
@@ -389,8 +392,9 @@ export const german: StringsOverride = {
         wrongAmount: (first: string, last: string): string =>
           `Gib eine ganze Zahl von ${first} bis ${last} ein.`,
         tooShort: (dashboard: string, time: string, shortest: string): string =>
-          `${dashboard}: Zu kurz (${time}). Der kürzeste Abstand dieses Displays: ${shortest}. ` +
-          "Wähle eine längere Zeit.",
+          `${dashboard}: Zu kurz (${time}). Der kürzeste Abstand dieses Displays: ${shortest}.`,
+        allows: (interval: string): string =>
+          `Wenn du speicherst, wird der kürzeste Abstand dieses Displays: ${interval}.`,
         missing:
           "Dieses Dashboard ist hier nicht bekannt. Wähle ein anderes oder lade die Seite neu.",
         begins:

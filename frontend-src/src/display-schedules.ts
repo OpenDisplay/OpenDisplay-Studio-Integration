@@ -76,6 +76,37 @@ export const isHardOnBattery = (display: ScheduledDisplay): boolean =>
   display.power !== "external" &&
   intervalsOf(display).shortest < display.limits.batteryMinutes;
 
+/** Why the shortest interval costs a battery more than it should, or nothing. */
+export const batteryWarning = (
+  display: ScheduledDisplay,
+  language: string
+): string => {
+  if (!isHardOnBattery(display)) return "";
+  const { power, limits } = display;
+  const { batteryWarning: known, maybeBatteryWarning } = strings.displays;
+  const textFor = power === "battery" ? known : maybeBatteryWarning;
+  return textFor(durationText(limits.batteryMinutes, language));
+};
+
+/** A display as it is with another shortest interval. */
+export const withShortest = (
+  display: ScheduledDisplay,
+  minimumMinutes: number | null
+): ScheduledDisplay => ({
+  ...display,
+  schedule: { ...scheduleOf(display), minimumMinutes },
+});
+
+/** The longest shortest interval on offer that is over before a turn of so many minutes. */
+export const intervalFor = (
+  { limits }: ScheduledDisplay,
+  minutes: number
+): number => {
+  const [first] = limits.minimumMinutes;
+  const fitting = SHORTEST_CHOICES.filter((choice) => choice <= minutes);
+  return Math.max(first, ...fitting);
+};
+
 /**
  * What to store for a change of the user, so that the settings fit together:
  * the first dashboard or list turns the updates on, but not one that replaces another, and

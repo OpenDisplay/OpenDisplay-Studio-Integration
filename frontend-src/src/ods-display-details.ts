@@ -2,12 +2,11 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  batteryWarning,
   canShow,
   choicesHelp,
   dashboardChoices,
-  durationText,
   hasUsual,
-  isHardOnBattery,
   longestChoices,
   nextUpdateText,
   scheduleOf,
@@ -23,6 +22,7 @@ import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf, momentText } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
+import { renderAlert } from "./page-parts";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
@@ -420,18 +420,6 @@ export class OdsDisplayDetails extends LitElement {
     `;
   }
 
-  private renderBatteryWarning(): TemplateResult | typeof nothing {
-    if (!isHardOnBattery(this.display)) return nothing;
-    const { power, limits } = this.display;
-    const { batteryWarning, maybeBatteryWarning } = strings.displays;
-    const textFor = power === "battery" ? batteryWarning : maybeBatteryWarning;
-    return html`
-      <ha-alert alert-type="warning">
-        ${textFor(durationText(limits.batteryMinutes, this.hass.language))}
-      </ha-alert>
-    `;
-  }
-
   private renderIntervals(): TemplateResult {
     const { display } = this;
     const { language } = this.hass;
@@ -449,7 +437,7 @@ export class OdsDisplayDetails extends LitElement {
           longestChoices(display, language)
         )}
       </div>
-      ${this.renderBatteryWarning()}
+      ${renderAlert("warning", batteryWarning(display, language))}
       <p class="field-help">${text.intervalHelp}</p>
     `;
   }

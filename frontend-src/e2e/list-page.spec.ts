@@ -178,6 +178,48 @@ test("each row says what is wrong with it, and nothing is lost unasked", async (
   expect(await callCount(page, SET)).toBe(0);
 });
 
+test("a turn that is too short is solved with one of two buttons, and stored in one command", async ({
+  page,
+}) => {
+  await openPage(page);
+  const rows = editor(page).getByRole("listitem");
+  const allow = "Allow updates every 5 minutes";
+  await amount(page, "My day").fill("5");
+  await amount(page, "Half done (draft)").fill("7");
+  await expect(rows.nth(1)).toContainText("empties the battery sooner");
+  await rows.nth(1).getByRole("button", { name: allow }).press("Enter");
+  await expect(amount(page, "Half done (draft)")).toBeFocused();
+  await expect(editor(page)).toContainText(
+    "the shortest interval of this display becomes 5 minutes"
+  );
+  await expect(editor(page).getByRole("alert")).toHaveText(
+    "A shortest interval below 15 minutes empties the battery sooner."
+  );
+  // Given up, nothing of it was sent.
+  await leave(page, true);
+  await expect(edit(page)).toBeFocused();
+  expect(await callCount(page, SET)).toBe(0);
+
+  await edit(page).click();
+  await amount(page, "My day").fill("5");
+  await amount(page, "Half done (draft)").fill("7");
+  await button(page, "Show it for 15 minutes").first().click();
+  await expect(amount(page, "My day")).toHaveValue("15");
+  await expect(amount(page, "My day")).toBeFocused();
+  await expect(save(page)).toHaveAttribute("disabled");
+  await button(page, allow).click();
+  await save(page).click();
+  await expect(edit(page)).toBeFocused();
+  expect(await callCount(page, SET)).toBe(1);
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    dashboardId: null,
+    list: [{ ...LIST[0], minutes: 15 }, { ...LIST[1], minutes: 7 }, LIST[2]],
+    minimumMinutes: 5,
+  });
+});
+
 test("saving says before what it does to the usual dashboard, rules and updates", async ({
   page,
 }) => {

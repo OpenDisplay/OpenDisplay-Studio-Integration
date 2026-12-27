@@ -3,9 +3,11 @@ import {
   canShow,
   describedDashboard,
   durationText,
+  intervalFor,
   intervalsOf,
   scheduleOf,
   usesList,
+  withShortest,
   type Choice,
 } from "./display-schedules";
 import { isWholeIn } from "./rule-end";
@@ -14,6 +16,7 @@ import type {
   Dashboard,
   ListEntry,
   MinuteRange,
+  ScheduleChange,
   ScheduledDisplay,
   SentListEntry,
   UsualDashboard,
@@ -44,6 +47,8 @@ export interface ListDraft {
   first: DraftRow[];
   /** The dashboard that was usual then. Without one the list was in use, or nothing. */
   usual: string | null;
+  /** The shortest interval that the user allowed for a turn that was too short. */
+  minimumMinutes?: number;
 }
 
 const HOUR = 60;
@@ -167,6 +172,29 @@ const minutesOf = ({ amount, unit }: DraftRow): number | null | undefined => {
   return Number(amount) * (unit === "hours" ? HOUR : 1);
 };
 
+const shortestTurn = ({ rows }: ListDraft): number =>
+  Math.min(...rows.flatMap((row) => minutesOf(row) ?? []));
+
+/**
+ * The display with the shortest interval that saving gives it. What the user allowed only counts
+ * while a turn needs it, and never makes the interval longer.
+ */
+export const asSaved = (
+  draft: ListDraft,
+  display: ScheduledDisplay
+): ScheduledDisplay => {
+  const { shortest } = intervalsOf(display);
+  const { minimumMinutes = shortest } = draft;
+  const isNeeded = minimumMinutes < shortest && shortestTurn(draft) < shortest;
+  return isNeeded ? withShortest(display, minimumMinutes) : display;
+};
+
+/** Whether saving lets the display be updated more often than now. */
+export const lowersInterval = (
+  draft: ListDraft,
+  display: ScheduledDisplay
+): boolean => asSaved(draft, display) !== display;
+
 const meaningOf = (rows: DraftRow[]): string =>
   JSON.stringify(
     rows.map((row) => {
@@ -189,8 +217,11 @@ const storedRows = ({ first }: ListDraft): DraftRow[] =>
 export const isNew = (draft: ListDraft): boolean =>
   storedRows(draft).length === 0;
 
-export const isEdited = ({ rows, first }: ListDraft): boolean =>
-  !isSame(rows, first);
+export const isEdited = (
+  draft: ListDraft,
+  display: ScheduledDisplay
+): boolean =>
+  !isSame(draft.rows, draft.first) || lowersInterval(draft, display);
 
 /** Whether saving takes the place of something that somebody else changed meanwhile. */
 export const replacesChange = (
@@ -203,9 +234,11 @@ export const replacesChange = (
   return !isSame(storedRows(draft), told) && !isSame(draft.rows, told);
 };
 
-/** Whether saving changes something: the list, or that it is in use at all. */
+/** Whether saving changes something: the list, its interval, or that it is in use at all. */
 export const hasNews = (draft: ListDraft, display: ScheduledDisplay): boolean =>
-  !usesList(display) || !isSame(draft.rows, toldRows(display));
+  !usesList(display) ||
+  !isSame(draft.rows, toldRows(display)) ||
+  lowersInterval(draft, display);
 
 /** What is told now takes the place of what the user did not change. */
 export const withNews = (
@@ -217,7 +250,7 @@ export const withNews = (
   const isOld =
     scheduleOf(display).dashboardId !== draft.usual ||
     !isSame(storedRows(draft), toldRows(display));
-  if (!isOld || isListLost || isEdited(draft)) return draft;
+  if (!isOld || isListLost || isEdited(draft, display)) return draft;
   return firstDraft(display, dashboards);
 };
 
@@ -264,6 +297,27 @@ export const sentList = (
 ): SentListEntry[] | undefined => {
   const list = rows.flatMap((row) => sentEntry(row, display) ?? []);
   return list.length === rows.length ? list : undefined;
+};
+
+/** What is sent to store the list, in one command. */
+export type ListChanges = Pick<ScheduleChange, "minimumMinutes"> & {
+  list: SentListEntry[];
+  dashboardId: null;
+};
+
+export const changesOf = (
+  draft: ListDraft,
+  display: ScheduledDisplay
+): ListChanges | undefined => {
+  const list = sentList(draft, display);
+  if (!list) return undefined;
+  const { minimumMinutes } = draft;
+  return {
+    list,
+    // Somebody may just have chosen a single dashboard, so it always says that the list is used.
+    dashboardId: null,
+    ...(lowersInterval(draft, display) && { minimumMinutes }),
+  };
 };
 
 export const isAnyNew = (list: SentListEntry[] = []): boolean =>
@@ -334,6 +388,27 @@ export const rowProblems = (
     : dashboardProblem(row.dashboardId, display, dashboards),
   time: timeProblem(row, display, dashboards, language),
 });
+
+/** What solves that a turn is too short. */
+export interface Answers {
+  /** A shortest interval that is short enough for all rows. */
+  interval: number;
+  /** The shortest time that this row can have, and what makes it that. */
+  minutes: number;
+  row: Pick<DraftRow, "amount" | "unit">;
+}
+
+export const answersTo = (
+  draft: ListDraft,
+  key: string,
+  display: ScheduledDisplay
+): Answers | undefined => {
+  const row = draft.rows.find((one) => one.key === key);
+  const { shortest: minutes } = intervalsOf(display);
+  if (!row || (minutesOf(row) ?? minutes) >= minutes) return undefined;
+  const interval = intervalFor(display, shortestTurn(draft));
+  return { interval, minutes, row: timeOf(minutes) };
+};
 
 /** Whether a row is an entry that the list can keep, but that is not shown. */
 export const isPassedOver = (

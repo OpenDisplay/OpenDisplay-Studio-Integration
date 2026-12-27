@@ -380,6 +380,10 @@ export const strings = {
       useAgain: "Use the list again",
       makeNew: "Show several in turn",
       edit: "Edit the list",
+      /** What solves that a turn is too short. */
+      allowUpdates: (interval: string): string =>
+        `Allow updates every ${interval}`,
+      showFor: (time: string): string => `Show it for ${time}`,
       /** Where a list is made and edited. */
       page: {
         help: "Each dashboard is shown for its time, from top to bottom. Then the list begins again.",
@@ -403,8 +407,9 @@ export const strings = {
           `Enter a whole number from ${first} to ${last}.`,
         tooShort: (dashboard: string, time: string, shortest: string): string =>
           `${dashboard}: ${time} is shorter than the shortest interval of this display, ` +
-          `${shortest}. ` +
-          "Choose a longer time.",
+          `${shortest}.`,
+        allows: (interval: string): string =>
+          `When you save, the shortest interval of this display becomes ${interval}.`,
         missing:
           "This dashboard is not known here. Choose another one, or reload the page.",
         begins:

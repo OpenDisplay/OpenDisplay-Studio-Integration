@@ -12,18 +12,25 @@ import { repeat } from "lit/directives/repeat.js";
 import { entryLabel } from "./display-lists";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import {
+  batteryWarning,
   canShow,
   choicesHelp,
+  durationText,
   hasUsual,
+  intervalsOf,
   runningText,
   scheduleOf,
   usesList,
+  withShortest,
 } from "./display-schedules";
 import { focusWhenDrawn, inputValue, isEnterInField } from "./dom";
 import { emit } from "./events";
 import { createId } from "./ids";
 import {
   added,
+  answersTo,
+  asSaved,
+  changesOf,
   hasNews,
   isAnyNew,
   isEdited,
@@ -32,17 +39,19 @@ import {
   isNew,
   isPassedOver,
   listProblem,
+  lowersInterval,
   moved,
   removed,
   replacesChange,
   rowChoices,
   rowProblems,
-  sentList,
   unitsOf,
   withNews,
   withRow,
   withStored,
+  type Answers,
   type DraftRow,
+  type ListChanges,
   type ListDraft,
   type RowProblems,
   type TurnUnit,
@@ -61,17 +70,12 @@ import {
   settingsStyles,
   stateStyles,
 } from "./studio-styles";
-import type {
-  Dashboard,
-  HomeAssistant,
-  ScheduledDisplay,
-  SentListEntry,
-} from "./types";
+import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 import "./ods-settings-page";
 
 /** The list that was given away to be stored last. */
 interface SentList {
-  changes: { list: SentListEntry[]; dashboardId: null };
+  changes: ListChanges;
   /** The entries that the display had then. */
   oldIds: string[];
   /** The rows that it was made of, in their order. */
@@ -106,7 +110,8 @@ export class OdsListPage extends LitElement {
         border: 1px solid var(--studio-border);
         border-radius: 10px;
       }
-      .time {
+      .time,
+      .answers {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
@@ -171,7 +176,7 @@ export class OdsListPage extends LitElement {
   }
 
   protected updated(): void {
-    const isUnsaved = isEdited(this.draft);
+    const isUnsaved = isEdited(this.draft, this.display);
     if (isUnsaved !== this.wasUnsaved) {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "list", isUnsaved });
@@ -214,8 +219,13 @@ export class OdsListPage extends LitElement {
     return this.sent !== undefined && this.save.isSaving;
   }
 
+  /** The display with the shortest interval that it gets with the list. */
+  private get asSaved(): ScheduledDisplay {
+    return asSaved(this.draft, this.display);
+  }
+
   private problemsOf(row: DraftRow): RowProblems {
-    const { display, dashboards, hass } = this;
+    const { asSaved: display, dashboards, hass } = this;
     return rowProblems(row, display, dashboards, hass.language);
   }
 
@@ -229,10 +239,8 @@ export class OdsListPage extends LitElement {
 
   private store(): void {
     if (!this.canSave || this.isSaving) return;
-    const list = sentList(this.draft, this.display);
-    if (!list) return;
-    // Somebody may just have chosen a single dashboard, so it always says that the list is used.
-    const changes = { list, dashboardId: null };
+    const changes = changesOf(this.draft, this.display);
+    if (!changes) return;
     this.sent = {
       changes,
       oldIds: entryIdsOf(this.display),
@@ -253,6 +261,17 @@ export class OdsListPage extends LitElement {
     change: Partial<Pick<DraftRow, "dashboardId" | "amount" | "unit">>
   ): void {
     this.draft = withRow(this.draft, row.key, change);
+  }
+
+  /** Saving makes the display do that, in the same moment as it gets the list. */
+  private allow(row: DraftRow, minimumMinutes: number): void {
+    this.draft = { ...this.draft, minimumMinutes };
+    this.nextFocus = () => this.controlIn(row.key, "input");
+  }
+
+  private showFor(row: DraftRow, time: Answers["row"]): void {
+    this.change(row, time);
+    this.nextFocus = () => this.controlIn(row.key, "input");
   }
 
   private controlIn(key: string | undefined, selector: string) {
@@ -302,9 +321,9 @@ export class OdsListPage extends LitElement {
     const { save, sent, draft, display } = this;
     if (!sent || !save.failure) return "";
     if (!save.code) return strings.displays.rules.page.noAnswer;
-    const list = sentList(draft, display);
-    if (JSON.stringify(list) !== JSON.stringify(sent.changes.list)) return "";
-    const isOfNew = isAboutDashboard(save.code) && isAnyNew(list);
+    const changes = changesOf(draft, display);
+    if (JSON.stringify(changes) !== JSON.stringify(sent.changes)) return "";
+    const isOfNew = isAboutDashboard(save.code) && isAnyNew(changes?.list);
     const { oneRefused } = strings.displays.list.page;
     return isOfNew ? oneRefused(save.failure) : save.failure;
   }
@@ -432,6 +451,35 @@ export class OdsListPage extends LitElement {
     `;
   }
 
+  /** What solves that a turn is too short. Nothing of it is stored before the list is saved. */
+  private renderAnswers(row: DraftRow): TemplateResult | typeof nothing {
+    const { draft, asSaved: display, hass } = this;
+    const answers = answersTo(draft, row.key, display);
+    if (!answers || this.isSaving) return nothing;
+    const { interval, minutes, row: time } = answers;
+    const { allowUpdates, showFor } = strings.displays.list;
+    const faster = withShortest(display, interval);
+    return html`
+      <div class="answers">
+        <button
+          type="button"
+          class="change"
+          @click=${() => this.allow(row, interval)}
+        >
+          ${allowUpdates(durationText(interval, hass.language))}
+        </button>
+        <button
+          type="button"
+          class="change"
+          @click=${() => this.showFor(row, time)}
+        >
+          ${showFor(durationText(minutes, hass.language))}
+        </button>
+      </div>
+      ${renderHelp(batteryWarning(faster, hass.language))}
+    `;
+  }
+
   private renderRow(row: DraftRow, place: number): TemplateResult {
     const { display, dashboards } = this;
     const { list } = strings.displays;
@@ -450,6 +498,7 @@ export class OdsListPage extends LitElement {
         </div>
         ${renderHelp(isUnseen ? list.passedOver : "")}
         ${renderAlert("error", time, `time-${row.key}`)}
+        ${this.renderAnswers(row)}
       </li>
     `;
   }
@@ -470,6 +519,18 @@ export class OdsListPage extends LitElement {
       </button>
       <p id="add-problem" class="field-help" ?hidden=${!problem}>${problem}</p>
       ${renderHelp(problem ? "" : listProblem(this.draft))}
+    `;
+  }
+
+  /** What saving changes about how often the display is updated. */
+  private renderInterval(): TemplateResult | typeof nothing {
+    const { draft, display, hass } = this;
+    if (!lowersInterval(draft, display)) return nothing;
+    const { shortest } = intervalsOf(this.asSaved);
+    const { allows } = strings.displays.list.page;
+    return html`
+      ${renderHelp(allows(durationText(shortest, hass.language)))}
+      ${renderAlert("warning", batteryWarning(this.asSaved, hass.language))}
     `;
   }
 
@@ -513,7 +574,7 @@ export class OdsListPage extends LitElement {
             (row, place) => this.renderRow(row, place)
           )}
         </ol>
-        ${this.renderAdd()} ${this.renderEffects()}
+        ${this.renderAdd()} ${this.renderInterval()} ${this.renderEffects()}
         ${renderAlert("error", this.saveFailure)}
         ${renderAlert("warning", isCurrent ? "" : list.page.notConnected)}
       </ods-settings-page>
