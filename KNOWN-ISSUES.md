@@ -1210,3 +1210,12 @@ in the editor nor in the YAML tab.
 Accepted by the maintainer: at other angles text and lines look rough on small displays, and layouts,
 squares and drops would all need more work.
 Since: 19.7
+
+## Studio does not notice the start screen of a display
+
+After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
+tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
+again.
+
+Accepted: nothing tells of it. No step changes it yet.
+Since: 21.2a
