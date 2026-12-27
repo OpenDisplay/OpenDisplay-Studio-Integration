@@ -43,15 +43,22 @@ export const isSameEnd = (one: RuleEnd, other: RuleEnd): boolean => {
   return one.kind === "stays" || one.time === other.time;
 };
 
+/** Whether a typed text is a whole number in a range. */
+export const isWholeIn = (
+  text: string,
+  [first, last]: MinuteRange
+): boolean => {
+  const count = Number(text);
+  return Number.isInteger(count) && count >= first && count <= last;
+};
+
 /** Why the end cannot be stored, or nothing. */
 export const endFailure = ({ kind, minutes, time }: RuleEnd): string => {
   const { minutesWrong, timeMissing } = strings.displays.rules.page;
   if (kind === "until") return time === "" ? timeMissing : "";
   if (kind === "stays") return "";
   const [first, last] = RULE_MINUTES;
-  const count = Number(minutes);
-  const isTaken = Number.isInteger(count) && count >= first && count <= last;
-  return isTaken ? "" : minutesWrong(first, last);
+  return isWholeIn(minutes, RULE_MINUTES) ? "" : minutesWrong(first, last);
 };
 
 /** The end as it is stored. There is none as long as something is wrong with it. */

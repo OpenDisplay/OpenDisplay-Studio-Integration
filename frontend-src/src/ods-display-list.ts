@@ -29,9 +29,16 @@ import {
 import type { Dashboard, HomeAssistant, ScheduledDisplay } from "./types";
 import "./ods-choice-button";
 
+/** Whether the list is in use, only kept beside a usual dashboard, or not there. */
+const stateOf = (display: ScheduledDisplay): "used" | "kept" | "none" => {
+  if (usesList(display)) return "used";
+  return scheduleOf(display).list?.length ? "kept" : "none";
+};
+
 /**
  * The dashboards that take turns on a display, and how one of them takes the place of all. Beside
- * a usual dashboard it only says that the list is kept, and brings it back.
+ * a usual dashboard it only says that the list is kept, and brings it back. Without a list it
+ * leads to where one is made.
  */
 @customElement("ods-display-list")
 export class OdsDisplayList extends LitElement {
@@ -73,6 +80,11 @@ export class OdsDisplayList extends LitElement {
         overflow-wrap: anywhere;
         font-weight: 700;
       }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
       .note {
         flex-basis: 100%;
       }
@@ -86,10 +98,12 @@ export class OdsDisplayList extends LitElement {
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
 
+  /** The first is the one that changes what is shown, if there is one. */
   @query("ods-choice-button, .change") private control?: HTMLElement;
-  /** The button that was pressed goes away, and the other one takes the focus. */
+  @query(".edit") private editButton?: HTMLElement;
+  /** The button that was pressed goes away, and the one in its place takes the focus. */
   private wasPressed = false;
-  private shouldFocus = false;
+  private toFocus?: "control" | "editButton";
 
   public constructor() {
     super();
@@ -99,16 +113,28 @@ export class OdsDisplayList extends LitElement {
   /** A refusal brings the list back, or takes it away again. */
   protected willUpdate(changed: PropertyValues<this>): void {
     const before = changed.get("display");
-    if (!before || usesList(before) === usesList(this.display)) return;
+    if (!before || stateOf(before) === stateOf(this.display)) return;
     const { activeElement } = this.shadowRoot ?? {};
-    this.shouldFocus = this.wasPressed || Boolean(activeElement);
+    const isAtControl = this.wasPressed || activeElement;
+    const isAtEdit = activeElement?.classList.contains("edit");
+    if (isAtControl) this.toFocus = isAtEdit ? "editButton" : "control";
     this.wasPressed = false;
   }
 
   protected updated(): void {
-    if (!this.shouldFocus) return;
-    this.shouldFocus = false;
-    this.control?.focus();
+    if (!this.toFocus) return;
+    this[this.toFocus]?.focus();
+    this.toFocus = undefined;
+  }
+
+  /** Where the page of the list was opened. */
+  public async focusEdit(): Promise<void> {
+    await this.updateComplete;
+    this.editButton?.focus();
+  }
+
+  private edit(): void {
+    emit(this, "list-edit");
   }
 
   private showOne(event: OdsEvent<"choice-pick">): void {
@@ -170,22 +196,38 @@ export class OdsDisplayList extends LitElement {
     `;
   }
 
-  private renderKept(): TemplateResult {
-    const { kept, useAgain } = strings.displays.list;
+  private renderEdit(icon: string, label: string): TemplateResult {
     return html`
-      <p class="field-help">
-        ${kept(scheduleOf(this.display).list?.length ?? 0)}
-      </p>
-      <button type="button" class="change" @click=${this.useAgain}>
-        <ha-icon icon="mdi:playlist-play"></ha-icon>
-        ${useAgain}
+      <button type="button" class="change edit" @click=${this.edit}>
+        <ha-icon icon=${icon}></ha-icon>
+        ${label}
       </button>
     `;
   }
 
+  private renderKept(): TemplateResult {
+    const { kept, useAgain, edit } = strings.displays.list;
+    return html`
+      <p class="field-help">
+        ${kept(scheduleOf(this.display).list?.length ?? 0)}
+      </p>
+      <div class="actions">
+        <button type="button" class="change" @click=${this.useAgain}>
+          <ha-icon icon="mdi:playlist-play"></ha-icon>
+          ${useAgain}
+        </button>
+        ${this.renderEdit("mdi:pencil-outline", edit)}
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult {
-    if (!usesList(this.display)) return this.renderKept();
     const { list } = strings.displays;
+    const state = stateOf(this.display);
+    if (state === "kept") return this.renderKept();
+    if (state === "none") {
+      return this.renderEdit("mdi:playlist-plus", list.makeNew);
+    }
     const rows = listRows(this.display, this.dashboards);
     const isAnyShown = shownInTurn(this.display, this.dashboards) > 0;
     const { automatic } = scheduleOf(this.display);
@@ -197,7 +239,10 @@ export class OdsDisplayList extends LitElement {
         ${rows.map((row) => this.renderRow(row))}
       </ol>
       <p class="field-help" ?hidden=${!help}>${help}</p>
-      ${this.renderShowOne()}
+      <div class="actions">
+        ${this.renderShowOne()}
+        ${this.renderEdit("mdi:pencil-outline", list.edit)}
+      </div>
     `;
   }
 }

@@ -2458,7 +2458,7 @@ the same display.
   - [x] **15.7c** The panel understands a list: the details and the overview say what takes turns
     and until when. One dashboard can take its place and the list can come back. The offer after a
     send and the guide never stop a list by accident.
-  - [ ] **15.7d** A list is made and edited on a page of the tab `Displays`. A turn that is too
+  - [x] **15.7d** A list is made and edited on a page of the tab `Displays`. A turn that is too
     short is named before saving.
   - [ ] **15.7e** A turn that is too short is solved with one of two buttons. On battery the panel
     says how many pictures a day the turns make. A rule for the next or the previous dashboard can

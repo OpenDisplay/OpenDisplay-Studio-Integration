@@ -459,6 +459,24 @@ export const settingsStyles = css`
   }
 `;
 
+/** What is on a page inside the settings of a display. */
+export const pageStyles = css`
+  :host {
+    display: block;
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .box {
+    height: 34px;
+  }
+  ha-alert {
+    display: block;
+  }
+`;
+
 /** What a display does for a while, with the buttons that change that. */
 export const stateStyles = css`
   .state {

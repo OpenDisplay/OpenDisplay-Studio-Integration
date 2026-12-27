@@ -355,8 +355,9 @@ export const german: StringsOverride = {
         `An der Reihe: ${dashboard}${time ? ` bis ${time}` : ""}`,
       goesOn: "Mit der nächsten Aktualisierung geht die Liste weiter.",
       stopped: `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter.`,
-      passedOver: "Dieses wird übersprungen.",
-      unknown: "Ein gelöschtes oder defektes Dashboard",
+      passedOver:
+        "Dieses wird übersprungen, solange es nicht gezeigt werden kann.",
+      unknown: "Ein unbekanntes Dashboard (gelöscht, defekt oder neu)",
       noneShown: "Keins davon kann gezeigt werden.",
       showOne: "Nur eins zeigen",
       showOneHelp:
@@ -364,6 +365,48 @@ export const german: StringsOverride = {
       kept: (count: number): string =>
         `Dieses Display hat auch eine ${listOf(count)}. Sie bleibt erhalten.`,
       useAgain: "Liste wieder verwenden",
+      makeNew: "Mehrere im Wechsel zeigen",
+      edit: "Liste bearbeiten",
+      page: {
+        help: "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Danach beginnt die Liste von vorn.",
+        helpStays:
+          "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Eins ohne Zeit bleibt, bis eine Regel weiterschaltet.",
+        dashboard: (place: number): string => `Dashboard ${place}`,
+        time: (dashboard: string): string => `Wie lange: ${dashboard}`,
+        unit: (dashboard: string): string => `Einheit: ${dashboard}`,
+        units: {
+          minutes: "Minuten",
+          hours: "Stunden",
+        },
+        up: (dashboard: string): string => `Nach oben: ${dashboard}`,
+        down: (dashboard: string): string => `Nach unten: ${dashboard}`,
+        remove: (dashboard: string): string => `Entfernen: ${dashboard}`,
+        add: "Dashboard hinzufügen",
+        tooFew: "Eine Liste braucht mindestens 2 Dashboards.",
+        full: "Eine Liste kann höchstens 20 Dashboards haben.",
+        tooMany:
+          "Eine Liste kann höchstens 20 Dashboards haben. Entferne einige davon.",
+        wrongAmount: (first: string, last: string): string =>
+          `Gib eine ganze Zahl von ${first} bis ${last} ein.`,
+        tooShort: (dashboard: string, time: string, shortest: string): string =>
+          `${dashboard}: Zu kurz (${time}). Der kürzeste Abstand dieses Displays: ${shortest}. ` +
+          "Wähle eine längere Zeit.",
+        missing:
+          "Dieses Dashboard ist hier nicht bekannt. Wähle ein anderes oder lade die Seite neu.",
+        begins:
+          "Wenn du speicherst, zeigt das Display diese Liste statt seines üblichen Dashboards.",
+        endsRules:
+          "Gerade läuft eine Regel. Wenn du speicherst, enden alle laufenden Regeln.",
+        needsUpdates:
+          `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter. ` +
+          "Der Schalter ist auf der Seite dieses Displays.",
+        changed:
+          "Das wurde inzwischen anderswo geändert. Wenn du speicherst, gilt deine Liste.",
+        oneRefused: (text: string): string =>
+          `Eins der Dashboards, die du hinzugefügt hast, geht nicht. ${text}`,
+        notConnected:
+          "Home Assistant antwortet gerade nicht. Deshalb lässt sich die Liste nicht speichern. Deine Eingaben bleiben hier.",
+      },
     },
     more: "Mehr",
     shortest: "Kürzester Abstand",

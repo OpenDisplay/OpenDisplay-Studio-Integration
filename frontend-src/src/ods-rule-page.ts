@@ -18,10 +18,11 @@ import {
   storableRule,
 } from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
-import { focusWhenDrawn, inputValue, nameFrom } from "./dom";
+import { focusWhenDrawn, inputValue, isEnterInField, nameFrom } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { choicesHelp, hasUsual } from "./display-schedules";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
+import { renderAlert, renderHelp } from "./page-parts";
 import {
   canStore,
   editedRule,
@@ -47,7 +48,12 @@ import {
 import { endHelp, storedEnd } from "./rule-end";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
-import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
+import {
+  baseStyles,
+  fieldStyles,
+  pageStyles,
+  settingsStyles,
+} from "./studio-styles";
 import type {
   Dashboard,
   DisplayRule,
@@ -78,15 +84,8 @@ export class OdsRulePage extends LitElement {
     baseStyles,
     fieldStyles,
     settingsStyles,
+    pageStyles,
     css`
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      p {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
       .field {
         display: grid;
         gap: 4px;
@@ -95,15 +94,9 @@ export class OdsRulePage extends LitElement {
       .field-label {
         margin: 0;
       }
-      .box {
-        height: 34px;
-      }
       .sentence {
         font-size: 12px;
         line-height: 1.45;
-      }
-      ha-alert {
-        display: block;
       }
     `,
   ];
@@ -159,7 +152,7 @@ export class OdsRulePage extends LitElement {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "rule", isUnsaved });
     }
-    if (this.isDone) emit(this, "rule-stored");
+    if (this.isDone) emit(this, "page-stored");
   }
 
   /** Whether the display has a rule with this ID now. */
@@ -256,9 +249,7 @@ export class OdsRulePage extends LitElement {
 
   /** Enter saves from any field where something is typed. */
   private onKey(event: KeyboardEvent): void {
-    const [target] = event.composedPath();
-    const isTyped = target instanceof HTMLInputElement;
-    if (!isTyped || event.key !== "Enter" || event.isComposing) return;
+    if (!isEnterInField(event)) return;
     // The page can be gone before the key is up, and "Edit" has the focus then.
     event.preventDefault();
     this.store();
@@ -305,24 +296,6 @@ export class OdsRulePage extends LitElement {
     return save.code === "rule_changed" ? changedMeanwhile : save.failure;
   }
 
-  private renderAlert(
-    type: "error" | "warning",
-    text: string,
-    id = ""
-  ): TemplateResult | typeof nothing {
-    if (!text) return nothing;
-    return html`
-      <ha-alert id=${id || nothing} alert-type=${type}>${text}</ha-alert>
-    `;
-  }
-
-  private renderHelp(text: string): TemplateResult | typeof nothing {
-    if (!text) return nothing;
-    return html`
-      <p class="field-help">${text}</p>
-    `;
-  }
-
   /** What is stored of a field that somebody else changed too. */
   private renderStored(
     key: keyof RuleInput,
@@ -330,7 +303,7 @@ export class OdsRulePage extends LitElement {
   ): TemplateResult | typeof nothing {
     const isReplaced = replacedKeys(this.told, this.draft).includes(key);
     const { storedNow } = strings.displays.rules.page;
-    return this.renderHelp(isReplaced ? storedNow(text) : "");
+    return renderHelp(isReplaced ? storedNow(text) : "");
   }
 
   private storedSentence(clock: Clock): string {
@@ -347,7 +320,7 @@ export class OdsRulePage extends LitElement {
     return html`
       <div class="field" role="group" aria-labelledby="starts">
         <span id="starts" class="field-label">${page.starts}</span>
-        ${this.renderHelp(page.startsHelp)}
+        ${renderHelp(page.startsHelp)}
         <ods-trigger-picker
           .hass=${this.hass}
           .triggers=${edited.triggers}
@@ -356,9 +329,9 @@ export class OdsRulePage extends LitElement {
           @triggers-change=${this.onTriggers}
           @triggers-unread=${this.onUnread}
         ></ods-trigger-picker>
-        ${this.renderHelp(isUntouched ? page.startMissing : "")}
-        ${this.renderHelp(isReplaced ? page.startReplaced : "")}
-        ${this.renderAlert("error", this.startFailure(clock))}
+        ${renderHelp(isUntouched ? page.startMissing : "")}
+        ${renderHelp(isReplaced ? page.startReplaced : "")}
+        ${renderAlert("error", this.startFailure(clock))}
       </div>
     `;
   }
@@ -393,7 +366,7 @@ export class OdsRulePage extends LitElement {
   private renderTimesHelp(clock: Clock): TemplateResult | typeof nothing {
     const shown = { ...this.display, running: null, rules: [this.edited] };
     const isOther = hasOtherTimes(shown, clock, clockOf(this.hass));
-    return this.renderHelp(isOther ? strings.displays.rules.serverTimes : "");
+    return renderHelp(isOther ? strings.displays.rules.serverTimes : "");
   }
 
   /** What the rule shows. A step in a list stays as it is, and the sentence says it. */
@@ -408,8 +381,8 @@ export class OdsRulePage extends LitElement {
         </label>
         ${this.renderSelect(chosen)}
         ${this.renderStored("show", this.storedSentence(clock))}
-        ${this.renderAlert("error", this.dashboardFailure, "show-refused")}
-        ${this.renderHelp(choicesHelp(display, dashboards))}
+        ${renderAlert("error", this.dashboardFailure, "show-refused")}
+        ${renderHelp(choicesHelp(display, dashboards))}
       </div>
     `;
   }
@@ -476,8 +449,8 @@ export class OdsRulePage extends LitElement {
           .disabled=${this.isSaving}
           @primitive-field-change=${this.onUrgent}
         ></ods-value-field>
-        ${this.renderHelp(isSuperfluous ? hasEndNow : atOnceHelp)}
-        ${this.renderAlert("warning", edited.urgent ? this.batteryWarning : "")}
+        ${renderHelp(isSuperfluous ? hasEndNow : atOnceHelp)}
+        ${renderAlert("warning", edited.urgent ? this.batteryWarning : "")}
       </div>
     `;
   }
@@ -511,7 +484,7 @@ export class OdsRulePage extends LitElement {
           />
         </div>
         ${this.renderStored("name", this.told.name)}
-        ${this.renderAlert(
+        ${renderAlert(
           "error",
           isMissing ? page.nameMissing : "",
           "name-missing"
@@ -524,16 +497,16 @@ export class OdsRulePage extends LitElement {
   private renderNews(): TemplateResult | typeof nothing {
     const { told, draft } = this;
     const { changed, deleted, endLost } = strings.displays.rules.page;
-    if (this.isDeleted) return this.renderAlert("warning", deleted);
+    if (this.isDeleted) return renderAlert("warning", deleted);
     if (this.isNew && !hasUsual(this.display)) {
       const { no_normal_dashboard: noUsual } = strings.displays.rules.failures;
-      return this.renderAlert("warning", noUsual);
+      return renderAlert("warning", noUsual);
     }
-    if (isEndLost(told, draft)) return this.renderAlert("warning", endLost);
+    if (isEndLost(told, draft)) return renderAlert("warning", endLost);
     const isRefused = this.save.code === "rule_changed";
     const isReplacing =
       !isRefused && (replacesChange(told, draft) || hasEndAnyway(told, draft));
-    return this.renderAlert("warning", isReplacing ? changed : "");
+    return renderAlert("warning", isReplacing ? changed : "");
   }
 
   protected render(): TemplateResult {
@@ -551,7 +524,7 @@ export class OdsRulePage extends LitElement {
         ${this.renderNews()} ${this.renderStart(clock)}
         ${this.renderShow(clock)} ${this.renderEnd(clock)}
         ${this.renderUrgent()} ${this.renderSentence(clock)}
-        ${this.renderName()} ${this.renderAlert("error", this.otherFailure)}
+        ${this.renderName()} ${renderAlert("error", this.otherFailure)}
       </ods-settings-page>
     `;
   }

@@ -1,4 +1,5 @@
 import { refusal } from "./dev-refusal";
+import { createId } from "./ids";
 import { roomProblem } from "./display-margins";
 import { isSameRule, isUsable } from "./display-rules";
 import {
@@ -14,6 +15,7 @@ import type {
   DisplaySchedule,
   DisplaysNews,
   HomeAssistant,
+  ListEntry,
   ListTurn,
   Margins,
   Pause,
@@ -107,7 +109,10 @@ export class MockDisplays {
     ) as Partial<DisplaySchedule>;
     if (changes.dashboardId) this.check(changes.dashboardId);
     const before = display.schedule ?? NO_SCHEDULE;
-    const isFirst = !hasUsual(display) && changes.dashboardId;
+    const isFirst = !hasUsual(display) && (changes.dashboardId || changes.list);
+    if (changes.list) {
+      changes.list = this.changedList(changes.list, before.list ?? []);
+    }
     const schedule: DisplaySchedule = {
       ...before,
       ...(isFirst && { automatic: true }),
@@ -122,12 +127,34 @@ export class MockDisplays {
     if (longestMinutes !== null && longestMinutes < shortest) {
       throw refusal("invalid_schedule", "longestMinutes is too short");
     }
+    const isTurnChanged =
+      changes.list !== undefined ||
+      (usesList(changed) &&
+        ("minimumMinutes" in changes || "dashboardId" in changes));
+    const isTooShort = schedule.list?.some(
+      ({ minutes }) => minutes !== null && minutes < shortest
+    );
+    if (isTurnChanged && isTooShort) {
+      throw refusal("turn_too_short", "A turn is too short");
+    }
     // Who chooses a usual dashboard, also the same one, or begins a list, ends what runs.
     const isChosen =
       changes.dashboardId || (usesList(changed) && !usesList(display));
     const ended = isChosen ? { running: null } : {};
     this.change(deviceId, { schedule, error: undefined, ...ended });
     return { schedule };
+  }
+
+  /** Gives new entries their IDs, and refuses what they cannot show. */
+  private changedList(list: ListEntry[], known: ListEntry[]): ListEntry[] {
+    if (list.length < 2 || list.length > 20) {
+      throw refusal("invalid_schedule", "list must have 2 to 20 dashboards");
+    }
+    return list.map((entry) => {
+      const old = known.find(({ id }) => id === entry.id);
+      if (old?.dashboardId !== entry.dashboardId) this.check(entry.dashboardId);
+      return { ...entry, id: old?.id ?? createId() };
+    });
   }
 
   /** Ends or begins a pause, at the time that the page has. */

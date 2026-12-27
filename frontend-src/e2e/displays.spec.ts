@@ -126,6 +126,8 @@ test.describe("the switch", () => {
     await openDisplays(page);
     await changeDisplay(page, "hallway", { schedule: KEPT });
     await dashboardField(page).focus();
+    // Past the button that makes a list.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(automatic(page)).toBeFocused();
     await page.keyboard.press("Space");

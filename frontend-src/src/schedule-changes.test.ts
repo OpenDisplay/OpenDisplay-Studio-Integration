@@ -179,6 +179,8 @@ describe("the changes of a schedule", () => {
           ...DISPLAY,
           schedule: {
             ...NO_SCHEDULE,
+            // The first list turns the updates on.
+            automatic: true,
             list: [
               { id: "x", dashboardId: "weather", minutes: first },
               { id: second, dashboardId: "day", minutes: null },
@@ -193,6 +195,30 @@ describe("the changes of a schedule", () => {
     tell(30, "z");
     expect(changes.failureOf("hall")).not.toBe("");
     tell(30);
+    expect(changes.failureOf("hall")).toBe("");
+  });
+
+  it("do not take an entry for a new one that was there when the list was sent", async () => {
+    const told = (id: string): ScheduledDisplay => {
+      const second = { id, dashboardId: "day", minutes: 30 };
+      const list = [{ id: "x", dashboardId: "weather", minutes: 30 }, second];
+      return {
+        ...DISPLAY,
+        schedule: { ...NO_SCHEDULE, automatic: true, list },
+      };
+    };
+    // The second was removed and added again, so that its turn begins anew.
+    const list = [
+      { id: "x", dashboardId: "weather", minutes: 30 },
+      { dashboardId: "day", minutes: 30 },
+    ];
+    const sending = changes.send(hass, told("y"), { dashboardId: null, list });
+    commands[0].fail({ code: 3, message: "Connection lost" });
+    await sending;
+
+    changes.noteDisplays([told("y")]);
+    expect(changes.failureOf("hall")).not.toBe("");
+    changes.noteDisplays([told("z")]);
     expect(changes.failureOf("hall")).toBe("");
   });
 });

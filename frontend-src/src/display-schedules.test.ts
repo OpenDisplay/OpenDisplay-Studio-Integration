@@ -212,6 +212,10 @@ describe("a change", () => {
     });
     const isOff = displayWith({ dashboardId: "day", automatic: false });
     expect(changesToStore(isOff, change)).toEqual(change);
+    const list = [{ dashboardId: "weather", minutes: 30 }];
+    const inTurn = { dashboardId: null, list };
+    expect(changesToStore(displayWith(null), inTurn).automatic).toBe(true);
+    expect(changesToStore(isOff, inTurn)).toEqual(inTurn);
   });
 
   it("leaves them off when a dashboard takes the place of a list", () => {

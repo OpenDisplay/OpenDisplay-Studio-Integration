@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  canShow,
   choicesHelp,
   dashboardChoices,
   durationText,
@@ -63,7 +64,7 @@ export class OdsDisplayDetails extends LitElement {
         border-radius: 13px;
         background: var(--studio-surface);
       }
-      /* While one of its rules is edited. */
+      /* While one of its rules or its list is edited. */
       :host([hidden]) {
         display: none;
       }
@@ -157,6 +158,8 @@ export class OdsDisplayDetails extends LitElement {
   );
 
   @query("h2") private heading?: HTMLElement;
+  @query("ods-display-list")
+  private list?: HTMLElementTagNameMap["ods-display-list"];
   @query("ods-display-rules")
   private rules!: HTMLElementTagNameMap["ods-display-rules"];
 
@@ -174,6 +177,12 @@ export class OdsDisplayDetails extends LitElement {
   public async focusRule(ruleId: string, isNew: boolean): Promise<void> {
     await this.updateComplete;
     if (!(await this.rules.focusEdit(ruleId, isNew))) this.focus();
+  }
+
+  /** Puts the focus back where the page of the list was opened. */
+  public async focusList(): Promise<void> {
+    await this.updateComplete;
+    await this.list?.focusEdit();
   }
 
   private onDashboard(event: Event): void {
@@ -329,7 +338,9 @@ export class OdsDisplayDetails extends LitElement {
   }
 
   private renderList(): TemplateResult | typeof nothing {
-    if (!scheduleOf(this.display).list?.length) return nothing;
+    const { display, dashboards } = this;
+    const isAnyThere = dashboards.some((one) => canShow(display, one));
+    if (!isAnyThere && !scheduleOf(display).list?.length) return nothing;
     return html`
       <ods-display-list
         .hass=${this.hass}
