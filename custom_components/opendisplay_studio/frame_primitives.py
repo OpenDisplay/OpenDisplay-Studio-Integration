@@ -26,11 +26,12 @@ from odl_renderer.elements.shapes import (  # type: ignore[import-untyped]
 )
 from PIL import Image, ImageDraw
 
+from .exact_text import fit_to_box, has_box, without_box
 from .flatten import translate_elements
 from .fonts import DEFAULT_FONT
 from .measure import primitive_box
 from .odl import Box, one_line_time_format
-from .prepared_primitives import PreparedPrimitive
+from .prepared_primitives import PreparedPrimitive, prepared_text
 from .render_warnings import RenderWarning, WarningCode, item_warning
 
 TEXT_TYPES: Final = frozenset({"text", "multiline"})
@@ -65,7 +66,7 @@ def measure_primitive(
     A size that is already known is returned as it is. `drawn` then still says how much
     room the element needs, so that a frame that is too small is reported.
     """
-    if element["type"] in TEXT_TYPES:
+    if element["type"] in TEXT_TYPES and not has_box(element):
         return texts.measure(element, constraints)
     width: float
     height: float
@@ -76,7 +77,10 @@ def measure_primitive(
         # library gives only for text. The same square is what is aligned in the frame.
         drawn = (width, height)
     else:
-        width, height = _shrunk(_wanted_size(element), constraints)
+        if has_box(element):
+            width, height = _wanted_box(element, constraints, texts)
+        else:
+            width, height = _shrunk(_wanted_size(element), constraints)
         # It is drawn in the size of its frame, so it can shrink and never hangs out.
         drawn = (0, 0)
         if constraints.available_width is ContentSize.MIN_CONTENT:
@@ -98,10 +102,14 @@ def fit_primitive(
 
     The frame is always its box in the editor. Without width or height nothing is
     drawn, with a warning for each. An element that hangs out of its frame has no
-    warning here: the engine reports that, from the size that was measured.
+    warning here: the engine reports that, from the size that was measured. Only a text
+    with a box has one, because the engine does not know how small it can get.
     """
     if frame.is_empty:
         return PreparedPrimitive(None, frame, empty_frame_warnings(item, frame))
+    if has_box(element):
+        fitted_text = fit_to_box(boxed_in(element, frame), texts)
+        return prepared_text(item, fitted_text, _FIELDS_OF_A_BOX)
     fitted = _FITS[element["type"]](element, frame, texts)
     changed = {key for key, value in element.items() if fitted.get(key) != value}
     frame_fields = _FRAME_FIELDS.get(element["type"], frozenset()) | changed
@@ -152,11 +160,38 @@ def _fit_text(element: _Element, frame: Box, texts: TextMeasurer) -> _Element:
     """Wrap a text at the width of its frame and let its anchor place it there."""
     across, down = element.get("anchor") or "lt"
     # Placed by its top, because the middle of a `multiline` is that of its first line.
-    fit = texts.fit({**element, "anchor": f"{across}a"}, frame.width)
+    fit = texts.fit({**without_box(element), "anchor": f"{across}a"}, frame.width)
     width, height = fit.metrics.width, fit.metrics.height
     left, top = _start(frame, width, height, across, down)
     x = left + {"l": 0, "m": width // 2, "r": width}[across]
     return {**fit.element, "x": x, "y": top}
+
+
+def boxed_in(element: _Element, frame: Box) -> _Element:
+    """Return a text that shrinks to its box with `frame` as that box."""
+    across, down = element.get("anchor") or "lt"
+    return {
+        **element,
+        "x": frame.x + {"l": 0, "m": frame.width // 2, "r": frame.width}[across],
+        "y": frame.y + {"t": 0, "m": frame.height // 2, "b": frame.height}[down],
+        "max_width": frame.width,
+        "fit_height": frame.height,
+    }
+
+
+def _wanted_box(
+    element: _Element, constraints: Constraints, texts: TextMeasurer
+) -> tuple[float, float]:
+    """Return the box of a text, each side no longer than the space there is."""
+    width = element.get("max_width") or texts.measure(element, Constraints()).width
+    return (
+        _limited(width, constraints.available_width),
+        _limited(element["fit_height"], constraints.available_height),
+    )
+
+
+def _limited(wanted: float, available: float | ContentSize) -> float:
+    return wanted if isinstance(available, ContentSize) else min(wanted, available)
 
 
 # -- types that keep their size ---------------------------------------------
@@ -428,6 +463,10 @@ _FRAME_FIELDS: Final[dict[str, frozenset[str]]] = {
     "dlimg": frozenset({"xsize", "ysize"}),
     "plot": frozenset({"xlegend", "ylegend", "xaxis", "yaxis", "debug"}),
 }
+# The same for a text with a box, which is the frame there.
+_FIELDS_OF_A_BOX: Final = frozenset(
+    {"x", "y", "anchor", "max_width", "fit_height", "min_size", "size"}
+)
 _TYPES_OF_FIXED_SIZE: Final = frozenset(
     {"icon", "icon_sequence", "qrcode", "line", "polygon"}
 )

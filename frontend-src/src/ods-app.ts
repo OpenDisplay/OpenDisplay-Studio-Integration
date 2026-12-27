@@ -24,6 +24,7 @@ import {
   rulesLostIn,
   settleDrop,
   storedPlaces,
+  turnedWith,
   type Places,
   type Refusal,
   type TreeMove,
@@ -43,7 +44,6 @@ import {
   pasteItems,
   pasteNeedsPlaces,
   pasteTarget,
-  targetOfNew,
   targetOfTemplate,
   withPlaces,
   COPY_OFFSET,
@@ -63,6 +63,7 @@ import {
   canUngroup,
   createContainerItem,
   groupItems,
+  centerInTurned,
   insertOnDisplay,
   setContainerBackground,
 } from "./container-ops";
@@ -3302,8 +3303,7 @@ export class OdsApp extends LitElement {
         this.current,
         [found.item],
         found.parent?.id,
-        this.primitives,
-        { isFitted: true }
+        this.primitives
       );
       if (this.refuse(refusal)) return;
     }
@@ -3977,14 +3977,15 @@ export class OdsApp extends LitElement {
     const image = this.newItem(PHOTO_ENTRY, x, y, current);
     if (!image) return;
     if (!target.parentId && this.snapEnabled) pullToColumns(image, current);
-    const spot = new PhotoSpot(current, image, target, this.framesOf(current));
+    const frames = this.framesOf(current);
+    centerInTurned(current, image, target.parentId, { x, y }, frames);
+    const spot = new PhotoSpot(current, image, target, frames);
     this.sendPhoto(files, (picture, now, isFree) => {
       const bounds = this.framesOf(now);
       const delta = spot.movedIn(now, bounds);
       if (!delta) return false;
       const image = spot.imageWith(picture);
-      if (this.isRefused(image, target.parentId)) return false;
-      const data = { items: [image] };
+      const data = { items: [turnedWith(now.items, image, target.parentId)] };
       // The user can be busy with something else by now, which stays selected.
       const isSelected = isFree && selection === this.selection;
       const [added] = this.insert(data, target, { delta }, bounds, isSelected);
@@ -4139,6 +4140,7 @@ export class OdsApp extends LitElement {
     if (!added) return;
     if (!parentId && this.snapEnabled) pullToColumns(added, dashboard);
     const bounds = this.framesOf(dashboard);
+    centerInTurned(dashboard, added, parentId, { x, y }, bounds);
     this.mutate((next) =>
       insertOnDisplay(next, added, parentId, this.primitives, bounds)
     );
@@ -4161,7 +4163,7 @@ export class OdsApp extends LitElement {
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
-    const target = targetOfNew(this.current, this.selection);
+    const target = pasteTarget(this.current, this.selection);
     const parent = findItem(this.current.items, target.parentId ?? "");
     // A debug grid covers the display, so it does not belong in a container.
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;

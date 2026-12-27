@@ -415,7 +415,7 @@ test("a Text that is dragged out of something turned stays as it is seen", async
   await expect(button(page, "Undo")).toBeDisabled();
 });
 
-test("a turned container does not take a new element yet, and says so", async ({
+test("a new element is turned with the container it is let go in", async ({
   page,
 }) => {
   const box = {
@@ -441,23 +441,30 @@ test("a turned container does not take a new element yet, and says so", async ({
   await openGallery(page);
   await openDashboard(page, "Turned");
 
-  await libraryItem(page, "Text").hover();
+  // Its size is known at once; a Text is measured only after it is let go.
+  await libraryItem(page, "Rectangle").hover();
   await page.mouse.down();
   await pointAt(page, 200, 150);
   await page.mouse.up();
 
-  const refusal = page.getByRole("alert").filter({
-    hasText: "New elements cannot be added to something rotated yet.",
-  });
-  await expect(refusal).toBeVisible();
-  await expect(page.locator(".layer-row")).toHaveCount(4);
+  await expect(page.locator(".layer-row")).toHaveCount(5);
+  await expect(page.locator(".layer-row.active")).toHaveAttribute(
+    "data-depth",
+    "1"
+  );
+  await expect(rotationField(page)).toHaveValue("");
+  const added = page.locator(".selection.selected");
+  const [x, y, width, height] = await placeOf(added);
+  expect(height).toBeGreaterThan(width);
+  expect(Math.abs(x + width / 2 - 200)).toBeLessThanOrEqual(1);
+  expect(Math.abs(y + height / 2 - 150)).toBeLessThanOrEqual(1);
 
   await row(page, "title").click();
   await expect(page.locator("ods-inspector .locked-notice")).toHaveCount(0);
   await expect(page.locator(".turned-lock")).toHaveCount(0);
   await expect(rotateHandle(page)).toBeVisible();
   await page.keyboard.press("Control+d");
-  await expect(page.locator(".layer-row")).toHaveCount(5);
+  await expect(page.locator(".layer-row")).toHaveCount(6);
 
   const reason = "These elements are not all in the same rotated container.";
   await row(page, "title").click();
