@@ -63,6 +63,7 @@ from custom_components.opendisplay_studio.websocket import async_register_comman
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .migration_gate import GATE_MODULE, Gate
+from .test_send_dashboard import Uploads
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
@@ -185,6 +186,12 @@ async def action(
     await async_load_integrations(hass, {DOMAIN, "opendisplay"})
     await async_register_send_action(hass)
     async_register_message_action(hass)
+
+
+@pytest.fixture
+def uploads(hass: HomeAssistant, action: None) -> Uploads:
+    """What OpenDisplay was given for each display."""
+    return Uploads(hass)
 
 
 @pytest.fixture

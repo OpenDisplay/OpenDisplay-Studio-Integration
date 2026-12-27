@@ -1060,7 +1060,8 @@ Coordinates and sizes are integers in pixels.
 
 Methods of `Look`: `visible(color)` returns a picked color, or the ink when none is picked or it equals
 the background. `highlight(color, display)` does the same for a color that calls attention, with
-`accent` as the accent color of the display. `frame()` returns the container fields for the frame and background, or `{}` when
+`accent` as the accent color of the display. `text_on(fill, preferred, display)` returns `preferred`, or
+another color if that is hard to read on `fill`. `frame()` returns the container fields for the frame and background, or `{}` when
 it is off. `text(value, **fields)`, `icon(name, **fields)`, `divider(**fields)` and
 `vertical_divider(height, **fields)` return nodes in the ink color. `message(box, message)` returns
 a framed column with one centered line, for a missing source. These return nodes for `compose`, not

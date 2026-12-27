@@ -23,10 +23,10 @@ FULL = (800, 480)
 
 
 def _elements(
-    state_id: str, size: tuple[int, int] = FULL, **options: Any
+    state_id: str, size: tuple[int, int] = FULL, palette: str = "bw", **options: Any
 ) -> list[dict[str, Any]]:
     state = with_options(load_states(widget_folder(WIDGET))[state_id], options)
-    context = context_for(DEFAULT_REGISTRY, WIDGET, state, size, "bw")
+    context = context_for(DEFAULT_REGISTRY, WIDGET, state, size, palette)
     return DEFAULT_REGISTRY.renderer(WIDGET)(context)
 
 
@@ -99,6 +99,17 @@ def test_a_highlight_in_the_ink_color_keeps_its_text_readable() -> None:
     )
 
     assert lesson["color"] == "white"
+
+
+@pytest.mark.parametrize(("palette", "color"), [("bw", "white"), ("bwr", "black")])
+def test_the_lesson_in_progress_can_be_read_by_default(
+    palette: str, color: str
+) -> None:
+    # Without red the display shows the default highlight in black.
+    elements = _elements("school-week", palette=palette)
+
+    lesson = elements[elements.index(_fills(elements, "accent")[0]) + 1]
+    assert (lesson["value"], lesson["color"]) == ("Matematyka", color)
 
 
 def test_entries_that_do_not_fit_a_slot_are_counted_in_the_footer() -> None:

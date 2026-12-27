@@ -45,7 +45,6 @@ from .test_send_dashboard import (
     add_display,
     design,
     send,
-    uploads,
 )
 from .test_unchanged_pictures import UNCHANGED
 from .test_widgets import (
@@ -69,8 +68,6 @@ if TYPE_CHECKING:
 
     type Install = Callable[..., None]
 
-# A fixture of the action, which this file uses too.
-__all__ = ["uploads"]
 
 START = datetime.fromisoformat("2026-05-04T10:00:00+00:00")
 IN_ONE_HOUR = START + timedelta(hours=1)

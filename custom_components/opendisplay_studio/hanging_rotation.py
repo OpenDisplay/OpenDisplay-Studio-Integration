@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from .const import DOMAIN
+from .devices import sent_picture_size
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -36,6 +37,15 @@ def hanging_rotation(hass: HomeAssistant, device_id: str) -> int:
         if dashboard["display"]["deviceId"] == device_id
     }
     return rotations.pop() if len(rotations) == 1 else 0
+
+
+def upright_display(hass: HomeAssistant, device: dict[str, Any]) -> dict[str, int]:
+    """Return the display of a dashboard that fills this one and is upright on it."""
+    rotation = hanging_rotation(hass, device["id"])
+    sent = {"width": device["width"], "height": device["height"], "rotation": rotation}
+    # A quarter turn swaps the sides, whether it is there or back.
+    width, height = sent_picture_size({"display": sent})
+    return {"width": width, "height": height, "rotation": rotation}
 
 
 def _shown_dashboards(studio: OpenDisplayStudioData, device_id: str) -> Iterator[str]:

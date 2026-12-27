@@ -1605,6 +1605,49 @@ list compares only the order before and after, and both say the same.
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
 
+## Text on a color of an Inklet can be hard to read in rare cases
+
+The School timetable and the Waste collection choose a text color that can be read on a highlight in
+native colors. They cannot always know how the highlight looks on the display:
+
+- "Use only native colors" is off. Then a few combinations, such as white on a red bin on a black,
+  white and yellow display, can be hard to read.
+- "How dots are placed" is set to "None". A gray highlight then becomes black or white, and
+  a gray text can become the same.
+- The highlight is a color of your own that is almost a color of the display, such as `#11ff00` on a
+  display with green. It gets darker there than Studio expects, and the text can get the same color.
+- On a display with four grays, a very dark gray of your own, such as `#222222`, gets lighter than
+  Studio expects, and a dark gray or red text disappears on it.
+
+Accepted: the colors offered for the display work with native colors, and another color helps.
+Since: the repair of the two Inklets, 2026-12-27
+
+## A test picture has no text in color and one kind of dots
+
+The test pictures of a display show text only in black and white. The shades are made of dots with
+Burkes, which is the default. A dashboard that chose another method for its dots looks different.
+
+Accepted: the pictures show what a display can do, and a dashboard has its own preview.
+Since: 17.13-1
+
+## The marks on the test picture for the edges end at 40 pixels and are not exact
+
+The marks are 2 pixels apart and go up to 40. On a small display they are 4 pixels apart and go up
+to 24, 16 or 8, or the numbers would cover each other. A tiny display has none. So the number that
+somebody reads can be up to three pixels too large, and a frame that hides more than the last mark
+cannot be measured.
+
+Accepted: a little more room does no harm, and the margins can still be entered by hand.
+Since: 17.13-2
+
+## The preview of a test picture can be of the colors that a display had before
+
+If OpenDisplay sets a display up with other colors just while its test picture is drawn to look at it,
+the picture can still have the old colors.
+
+Accepted: the next preview is right, and sending checks for this and draws the picture again.
+Since: 17.13-2
+
 ## Something without dithering can have dots, and the other way round
 
 Studio compares the finished picture with one of all that is off, and does not know what lies on

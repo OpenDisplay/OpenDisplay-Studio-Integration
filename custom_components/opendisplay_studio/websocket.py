@@ -47,6 +47,7 @@ from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreada
 from .websocket_assistants import async_register_assistant_commands
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
+from .websocket_calibration import async_register_calibration_commands
 from .websocket_delivery import (
     async_register_delivery_commands,
     async_send_for_person,
@@ -808,6 +809,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_assistant_commands(hass)
     async_register_automatic_commands(hass)
     async_register_basic_commands(hass)
+    async_register_calibration_commands(hass)
     async_register_delivery_commands(hass)
     async_register_display_commands(hass)
     async_register_expression_commands(hass)
