@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from aiohttp import ClientConnectionError, InvalidURL
+from aiohttp import ClientConnectionError, FormData, InvalidURL
 from homeassistant.components.media_source import PlayMedia, Unresolvable
+from homeassistant.setup import async_setup_component
 from PIL import Image
 
 from custom_components.opendisplay_studio import images
@@ -38,6 +39,10 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant_custom_component.test_util.aiohttp import (
         AiohttpClientMocker,
+    )
+    from pytest_homeassistant_custom_component.typing import (
+        ClientSessionGenerator,
+        WebSocketGenerator,
     )
 
 
@@ -96,6 +101,44 @@ async def test_a_media_file_is_drawn_where_the_image_is_placed(
 
     loaded, warnings = await load(hass, "/media/local/logo.png")
 
+    assert warnings == []
+    assert ink_box(await render(loaded)) == (20, 30, 70, 70)
+
+
+async def test_a_photo_uploaded_as_the_panel_does_is_drawn(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """`photo-upload.ts` relies on each of these answers of Home Assistant."""
+    hass.config.media_dirs = {"pictures": str(tmp_path)}
+    hass.config.allowlist_external_dirs = {str(tmp_path)}
+    assert await async_setup_component(hass, "media_source", {})
+    socket = await hass_ws_client(hass)
+    await socket.send_json_auto_id(
+        {
+            "type": "media_source/browse_media",
+            "media_content_id": "media-source://media_source",
+        }
+    )
+    folder = (await socket.receive_json())["result"]["media_content_id"]
+    assert folder == "media-source://media_source/pictures/."
+
+    # A browser does not encode the letters of a file name either.
+    form = FormData(quote_fields=False)
+    form.add_field("media_content_id", f"{folder[:-2]}/opendisplay_studio")
+    form.add_field(
+        "file", png(), filename="Müller-0123abcd.png", content_type="image/png"
+    )
+    client = await hass_client()
+    answer = await client.post("/api/media_source/local_source/upload", data=form)
+
+    assert answer.status == HTTPStatus.OK
+    uploaded = (await answer.json())["media_content_id"]
+    path = uploaded.replace("media-source://media_source/", "/media/")
+    assert path == "/media/pictures/opendisplay_studio/Müller-0123abcd.png"
+    loaded, warnings = await load(hass, path)
     assert warnings == []
     assert ink_box(await render(loaded)) == (20, 30, 70, 70)
 

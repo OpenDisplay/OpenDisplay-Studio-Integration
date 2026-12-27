@@ -357,6 +357,14 @@ Studio asks only for its own ways out: back, Escape and the tabs. Save the rule 
 Accepted: The sidebar cannot be held back, as for the YAML of a dashboard.
 Since: 15.2d1
 
+## The turns of a list can come later than Studio foresees for today
+The time of a dashboard counts from the arrival of its picture, and Studio reckons with none that
+takes time (15.8b). With slow uploads that adds up over the day. The times are corrected at each
+arrival. While a display fails or sleeps, its turns are told as if nothing arrived. A rule that goes
+to the next dashboard counts from the one of that moment, so after late turns it can lead to another
+one than was told in the morning. Where the shortest interval, failed uploads and rules overlap,
+what is told is only approximate.
+Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).
 ## Turning a very long text into a template can prevent saving
 With about 2,000 characters or more, the template that `{}` starts can be too long, and Save is refused.
 Undo it, or shorten the template to at most 2,048 characters.
@@ -382,6 +390,31 @@ the next save says that the rule was changed meanwhile. That was your own save. 
 Accepted: Nothing is lost, and Studio cannot tell who stored it.
 Since: 15.2d2
 
+## The bar of an uploaded photo shows no percentage
+While a photo is uploaded, the bar only moves. Home Assistant's own way to send a file tells no
+progress. The upload can be cancelled at any time.
+Since: 17.6b
+
+## An uploaded photo stays when it is not used
+After an undo, when the element was deleted meanwhile, or when the upload was cancelled at the very
+last moment, the photo stays in the media of Home Assistant, in the folder `opendisplay_studio`.
+Studio never deletes one. It can be deleted in the media browser of Home Assistant.
+Since: 17.6b
+
+## An uploaded photo keeps the place where it was taken
+Studio sends the file as it is, with all that the camera noted in it, as Home Assistant's own upload
+does. Only people who can log in to Home Assistant can open the file.
+Since: 17.6b
+
+## HEIC and AVIF photos cannot be uploaded
+Studio says so before it sends anything. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first.
+Since: 17.6b
+
+## Going to the YAML or ODL tab stops an upload
+A photo that is still on its way is not used then, and Studio says that the upload was stopped.
+Upload it again in the Design tab.
+Since: 17.6b
 ## The title of a time in the picker of a rule can be another time
 Beside a time that starts a rule, Home Assistant writes a title such as "When the time is equal to
 1:00 AM". If the browser is in another time zone than Home Assistant, that title is converted and

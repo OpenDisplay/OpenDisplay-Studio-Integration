@@ -64,13 +64,17 @@ class Panel:
         displays: list[dict[str, Any]] = event["displays"]
         return displays
 
+    async def news(self) -> list[list[dict[str, Any]]]:
+        """Return the displays of each message that came since."""
+        await self.client.send_json_auto_id({"type": "ping"})
+        news = []
+        while (message := await self.client.receive_json())["type"] == "event":
+            news.append(message["event"]["displays"])
+        return news
+
     async def newest(self) -> list[dict[str, Any]]:
         """Return the last of the messages that came since."""
-        await self.client.send_json_auto_id({"type": "ping"})
-        newest: list[dict[str, Any]] = []
-        while (message := await self.client.receive_json())["type"] == "event":
-            newest = message["event"]["displays"]
-        return newest
+        return next(reversed(await self.news()), [])
 
 
 @pytest.fixture

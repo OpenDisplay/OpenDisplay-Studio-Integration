@@ -157,11 +157,15 @@ class DeliveryTimes:
         A time that lies ahead becomes the present once and for all: the clock went
         back, and the display must not wait until it has caught up.
         """
-        moment = self._times.get(device_id)
-        now = dt_util.utcnow()
-        if moment is not None and moment > now:
-            moment = self._times[device_id] = now
+        moment = self.last_known(device_id)
+        if moment is not None:
+            self._times[device_id] = moment
         return moment
+
+    def last_known(self, device_id: str) -> datetime | None:
+        """Return the same, but change nothing. So a forecast can ask at any time."""
+        moment = self._times.get(device_id)
+        return moment and min(moment, dt_util.utcnow())
 
     @callback
     def note(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001

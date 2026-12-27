@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.what_runs import (
     Running,
     ends_at,
     next_time,
+    nobody_wants,
     restored_running,
     still_running,
     what_should_show,
@@ -197,3 +198,16 @@ def test_a_rule_can_ask_for_the_normal_dashboard() -> None:
     assert target is not None
     assert (target.dashboard_id, target.is_normal, target.rule) == ("N", True, day)
     assert what_should_show(running, {"D": day}.get, None, lambda _: True) is None
+
+
+def test_what_is_on_a_display_and_nobody_wants_it() -> None:
+    """The normal one is wanted, unless a rule that just ended showed it."""
+    shown = {"ended", "running", "normal", "target"}
+
+    def unwanted(*ended: str) -> set[str]:
+        return nobody_wants(
+            shown, "target", "normal", running={"running"}, ended=set(ended)
+        )
+
+    assert unwanted() == {"ended"}
+    assert unwanted("ended", "normal") == {"ended", "normal"}

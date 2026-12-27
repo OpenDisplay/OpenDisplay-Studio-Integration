@@ -9,7 +9,7 @@ from homeassistant.core import HassJob, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .coming_changes import Coming, Plan, coming_changes, next_midnight
+from .coming_changes import Coming, Display, Plan, coming_changes, next_midnight
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
 from .send_checks import dashboard_problem
 
@@ -81,14 +81,15 @@ class ComingToday:
     def _worked_out(self, device_id: str) -> Coming | None:
         studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
         schedule = studio.schedules.get(device_id)
-        if schedule is not None and schedule.uses_list:
-            # The turns are not known yet.
-            return None
         rules = schedule.enabled_rules if schedule else ()
         limits = {
             rule.id: studio.running_rules.limit.ends_at((device_id, rule.id))
             for rule in rules
         }
+        moves = {
+            rule.id: studio.running_rules.moved_at(device_id, rule.id) for rule in rules
+        }
+        turns = studio.running_rules.places.turns(device_id)
         plan = Plan(
             rules,
             {
@@ -96,16 +97,23 @@ class ComingToday:
                 for rule in rules
             },
             studio.running_rules.still_running(device_id),
-            studio.schedules.normal_dashboard_id(device_id),
+            None if turns else studio.schedules.normal_dashboard_id(device_id),
             {rule_id: until for rule_id, until in limits.items() if until is not None},
+            turns,
+            {rule_id: at for rule_id, at in moves.items() if at is not None},
         )
-        return coming_changes(
-            plan,
-            studio.pauses.current(device_id),
+        latest = studio.sent_pictures.latest(device_id)
+        display = Display(
             lambda one: dashboard_problem(self._hass, one, device_id) is None,
-            dt_util.utcnow(),
-            dt_util.get_default_time_zone(),
+            studio.pauses.current(device_id),
+            studio.running_rules.shown_dashboard(device_id),
+            studio.delivery_times.last_known(device_id),
+            _is_on_its_way(studio, device_id),
+            studio.schedules.minimum_interval(device_id),
+            has_arrived=latest is None or latest.counts_from is not None,
         )
+        now, zone = dt_util.utcnow(), dt_util.get_default_time_zone()
+        return coming_changes(plan, display, now, zone)
 
     def _stop_timer(self) -> None:
         if self._cancel_timer is not None:
@@ -130,3 +138,16 @@ class ComingToday:
         if any(self._coming(one) != told for one, told in self._told.items()):
             self._told.clear()
             self._tell()
+
+
+def _is_on_its_way(studio: OpenDisplayStudioData, device_id: str) -> bool:
+    """Return whether a display that waits for a dashboard gets it now."""
+    rules = studio.running_rules
+    if rules.places.is_held(device_id):
+        return True
+    latest = studio.sent_pictures.latest(device_id)
+    # A display that sleeps gets it at some time, and so does one that failed.
+    is_asleep = latest is not None and latest.status == "queued"
+    if is_asleep or studio.auto_refresh.waiting_for(device_id) is not None:
+        return False
+    return rules.places.is_waiting(device_id) or rules.change(device_id) is not None

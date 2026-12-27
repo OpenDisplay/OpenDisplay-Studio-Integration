@@ -25,7 +25,14 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, LOGGER
 from .devices import display_name
 from .listeners import Listeners
-from .rule_clock import LOOK_BACK, FixedTime, fixed_times, last_time
+from .rule_clock import (
+    LOOK_BACK,
+    ClockTimes,
+    FixedTime,
+    by_minute,
+    fixed_times,
+    last_time,
+)
 from .rule_triggers import (
     CAN_ARM_BEFORE_THE_START,
     Steps,
@@ -65,6 +72,7 @@ class _ArmedRule:
     # What stops those that work, and which fixed times they have.
     stops: list[CALLBACK_TYPE] = field(default_factory=list)
     times: list[FixedTime] = field(default_factory=list)
+    by_minute: ClockTimes = field(default_factory=dict)
     # Which times that they fire move a list, if the rule does that.
     steps: Steps = field(default_factory=Steps)
     # Whether each trigger was tried once.
@@ -106,10 +114,10 @@ class ArmedRules:
         armed = self._armed.get((device_id, rule_id))
         return armed.error if armed else None
 
-    def fixed_times(self, device_id: str, rule_id: str) -> tuple[FixedTime, ...]:
+    def fixed_times(self, device_id: str, rule_id: str) -> ClockTimes:
         """Return the times of the day at which Home Assistant will start a rule."""
         armed = self._armed.get((device_id, rule_id))
-        return tuple(armed.times) if armed else ()
+        return armed.by_minute if armed else {}
 
     @callback
     def start(self) -> None:
@@ -300,6 +308,7 @@ class ArmedRules:
         if self._armed.get(key) is armed:
             armed.stops += stops
             armed.times += fixed_times(checked)
+            armed.by_minute = by_minute(armed.times)
         else:
             for stop in stops:
                 stop_trigger(stop)

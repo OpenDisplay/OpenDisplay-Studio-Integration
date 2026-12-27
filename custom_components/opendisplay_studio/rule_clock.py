@@ -10,7 +10,7 @@ not come on that day, and one that it shows twice in autumn comes twice.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final, NamedTuple
 
@@ -25,6 +25,54 @@ class FixedTime(NamedTuple):
     clock: time
     # As `date.weekday` counts them.
     weekdays: frozenset[int]
+
+
+# The fixed times of a rule, by the hour and the minute that a clock shows then.
+type ClockTimes = Mapping[tuple[int, int], Sequence[FixedTime]]
+
+
+def by_minute(times: Iterable[FixedTime]) -> ClockTimes:
+    """Return fixed times by the minute, so that nobody has to look at all of them."""
+    found: dict[tuple[int, int], list[FixedTime]] = {}
+    for fixed in times:
+        minute = (fixed.clock.hour, fixed.clock.minute)
+        found.setdefault(minute, []).append(fixed)
+    return found
+
+
+def moments_in(
+    times: Sequence[ClockTimes], after: datetime, until: datetime, zone: tzinfo
+) -> Iterator[tuple[datetime, list[int]]]:
+    """
+    Return each moment after one and before another at which fixed times come.
+
+    With it come the places in `times` of those that have it. `after` is in UTC.
+
+    It gives the same as `times_between`, but one minute after the other, so that nobody
+    pays for what is not looked at. No clock changes within half an hour of UTC.
+    """
+    wanted = set().union(*times)
+    begin = after.replace(minute=after.minute // 30 * 30, second=0, microsecond=0)
+    while wanted and begin < until:
+        local = begin.astimezone(zone)
+        for passed in range(30):
+            clock = local.replace(tzinfo=None) + timedelta(minutes=passed)
+            minute = (clock.hour, clock.minute)
+            if minute not in wanted:
+                continue
+            found: dict[int, list[int]] = {}
+            for place, one in enumerate(times):
+                for second in {
+                    fixed.clock.second
+                    for fixed in one.get(minute, ())
+                    if clock.weekday() in fixed.weekdays
+                }:
+                    found.setdefault(second, []).append(place)
+            for second in sorted(found):
+                moment = begin + timedelta(minutes=passed, seconds=second)
+                if after < moment < until:
+                    yield moment, found[second]
+        begin += timedelta(minutes=30)
 
 
 def fixed_times(checked: Iterable[dict[str, Any]]) -> list[FixedTime]:

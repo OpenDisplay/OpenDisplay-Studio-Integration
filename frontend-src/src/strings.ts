@@ -2263,6 +2263,56 @@ export const strings = {
     empty: "No image",
   },
 
+  photo: {
+    upload: "Upload a photo",
+    uploading: "The photo is uploaded",
+    uploadingFile: (name: string): string => `Uploading “${name}”…`,
+    saved: (place: string): string =>
+      `Photo saved. In Home Assistant you find it under Media → ${place}.`,
+    savedOnly: (name: string, place: string): string =>
+      `“${name}” is not used, because the dashboard was changed meanwhile. It is saved ` +
+      `under Media → ${place}, so you can still choose it with “Choose from media”.`,
+    onlyFirst: "Of several files, only the first one is uploaded.",
+    stopped: "The upload was stopped. The dashboard stays as it is.",
+    busy: (name: string): string =>
+      `“${name}” is still on its way. Wait until it is there, or cancel it.`,
+    locked: (name: string): string =>
+      `“${name}” is locked. Unlock it to give it another picture.`,
+    template: (name: string): string =>
+      `A template chooses the picture of “${name}”. Remove the template in the ` +
+      "properties to give it a photo.",
+    notInBasic:
+      "A Basic dashboard shows Inklets only. For a photo, use an Advanced dashboard: “Copy as Advanced” in the list of dashboards makes one of this.",
+    problems: {
+      tooLarge: (name: string): string =>
+        `“${name}” is too large. A photo can have at most 16 MB. Make it smaller and try again.`,
+      heic: (name: string): string =>
+        `Studio cannot read the kind of photo that “${name}” is (HEIC). Save it as JPEG ` +
+        "and try again.",
+      notAPhoto: (name: string): string =>
+        `“${name}” is not a photo that Studio can show. Use a JPEG, PNG, WebP, GIF or BMP file.`,
+      damaged: (name: string): string =>
+        `“${name}” cannot be opened. It may be damaged or incomplete. Try another file.`,
+      unreadable: (name: string): string =>
+        `“${name}” cannot be read. A folder cannot be uploaded, only a photo.`,
+    },
+    noMediaFolder:
+      "Home Assistant does not find a media folder, so the photo cannot be saved. Check that every folder under “media_dirs” in the file configuration.yaml exists. Without that entry, it is the folder /media on Home Assistant OS.",
+    notAllowed:
+      "Home Assistant did not take the photo. Sign in again, or ask an administrator: only administrators can upload.",
+    noRoom: (limit: string): string =>
+      `The dashboard already has ${limit} elements, the most it can have. ` +
+      "Delete one, or drop the photo on an Image element.",
+    tooLargeForServer:
+      "The photo is too large for the way to Home Assistant, such as a proxy. Make it smaller, or upload it at home.",
+    notStored:
+      "Home Assistant could not save the photo. Its disk can be full, or its media folder can be write-protected. The log of Home Assistant says more.",
+    refused: (status: string): string =>
+      `Home Assistant did not take the photo (error ${status}). Its log says more.`,
+    offline: (name: string): string =>
+      `“${name}” could not be uploaded. Check the connection to Home Assistant and try again.`,
+  },
+
   colors: {
     clear: "Clear color",
     none: "None",
