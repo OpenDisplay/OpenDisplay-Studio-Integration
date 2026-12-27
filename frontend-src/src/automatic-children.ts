@@ -22,7 +22,8 @@ import {
 } from "./layout-controls";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
 import { sizeLimit } from "./primitives";
-import type { PicturedTurns } from "./seen-places";
+import { canRehang, rehung } from "./rehung";
+import { inkMiddle, turnInside, type PicturedTurns } from "./seen-places";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -40,7 +41,7 @@ import {
   slotBeside,
   type Offset,
 } from "./tree";
-import { isTurned } from "./turned-space";
+import { isTurned, NO_TURN, ownRotation, storedStep } from "./turned-space";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -104,7 +105,7 @@ const placementRefusal = (
   return element && { reason: "placement", element, layout };
 };
 
-/** What does not work yet with something turned, or in it (19.7c). */
+/** What does not work, or not yet, with something turned or in it (19.7c). */
 const ROTATED: Refusal = { reason: "rotated" };
 
 const isInTurned = (items: StudioItem[], id: string): boolean =>
@@ -117,7 +118,7 @@ const hasSecondGrid = (items: StudioItem[]): boolean =>
 /**
  * Why `arriving` cannot go into a container, or `undefined` when all of them can. One that
  * does not arrange its elements refuses only what no container can have. With `isMove` they
- * are in the dashboard already, and do not come on top of what it has. `isBesideItself` is for
+ * are in the dashboard already, and are turned as they have to be there. `isBesideItself` is for
  * the copies of what is in that container, which are right there whatever is turned.
  */
 export const insertionRefusal = (
@@ -133,7 +134,8 @@ export const insertionRefusal = (
   }
   const container = containerOf(items, containerId);
   if (!container) return undefined;
-  if (!isBesideItself && isInTurned(items, container.id)) return ROTATED;
+  const isNew = !isMove && !isBesideItself;
+  if (isNew && isInTurned(items, container.id)) return ROTATED;
   const isArranged = isAutomatic(container);
   if (isArranged && container.locked) {
     return { reason: "locked", container: container.name };
@@ -327,6 +329,8 @@ export const newArrival = (
 /** Where the backend has the elements of one dashboard that a layout places. */
 export interface Places {
   bounds: Bounds;
+  /** The middles of what primitives draw, if the picture has them. */
+  pivots?: ComposePreviewResponse["itemPivots"];
   /** The containers of the elements asked about, which store the places now. */
   freed: FreedContainer[];
 }
@@ -372,7 +376,8 @@ export const askForPlaces = async (
     picture(),
     Promise.all([...new Set(parents)].map(free)),
   ]);
-  return drawn && { bounds: drawn.itemBounds, freed };
+  if (!drawn) return undefined;
+  return { bounds: drawn.itemBounds, pivots: drawn.itemPivots, freed };
 };
 
 /** A copy of an element that stores where it is on the display. */
@@ -393,25 +398,38 @@ export const itemOnDisplay = (
   return item;
 };
 
-/** What is stored says where everything is. */
-const STORED: Places = { bounds: {}, freed: [] };
+/** The same where what is stored says where everything is. Then the last picture is enough. */
+export const storedPlaces = (picture?: PicturedTurns): Places => ({
+  bounds: picture?.itemBounds ?? {},
+  pivots: picture?.itemPivots,
+  freed: [],
+});
 
 /**
- * An element as it is in another container, or at the top level, where it stays in its place on
- * the display but for a move `by` some pixels. The dashboard does not change.
+ * An element as it is in another container, or at the top level, where it is seen as before but
+ * for a move `by` some pixels. The dashboard does not change.
  */
 const broughtTo = (
   items: StudioItem[],
   itemId: string,
   containerId: string | undefined,
-  places: Places = STORED,
+  places: Places = storedPlaces(),
   by: Offset = { x: 0, y: 0 }
 ): StudioItem | undefined => {
+  const { bounds, pivots } = places;
   const item = itemOnDisplay(items, itemId, places);
   if (!item) return undefined;
-  const origin = displayOrigin(items, containerId, places.bounds);
-  translateItem(item, by.x - origin.x, by.y - origin.y);
-  return item;
+  const picture = { itemBounds: bounds, itemPivots: pivots };
+  const from = turnInside(items, locate(items, itemId)?.parent?.id, picture);
+  const to = turnInside(items, containerId, picture);
+  const arriving =
+    from || to
+      ? rehung(item, from ?? NO_TURN, to ?? NO_TURN, inkMiddle(item, picture))
+      : item;
+  const origin = displayOrigin(items, containerId, bounds);
+  const { x, y } = storedStep(to, by);
+  translateItem(arriving, x - origin.x, y - origin.y);
+  return arriving;
 };
 
 /** For a move of an element that has its new place already. */
@@ -425,14 +443,15 @@ export const settleDrop = (
   dashboard: Dashboard,
   id: string,
   parentId: string | undefined,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): void => {
   const { items } = dashboard;
   const parent = locate(items, id)?.parent;
   const item =
     parent?.id === parentId
       ? locate(items, id)?.item
-      : broughtTo(items, id, parentId);
+      : broughtTo(items, id, parentId, storedPlaces(picture));
   if (!item) return;
   keepInReach(item, dashboard.display, definitions);
   replaceItem(dashboard, item);
@@ -472,6 +491,29 @@ const newParent = (
   return { from: found.parent, to };
 };
 
+/** How far everything in a container is turned, with the container itself. */
+const degreesIn = (items: StudioItem[], container?: StudioItem): number =>
+  container
+    ? [container, ...ancestors(items, container.id)].reduce(
+        (sum, item) => sum + ownRotation(item),
+        0
+      )
+    : 0;
+
+/** An element at the angle that keeps its look in `to`, or nothing if it cannot have that. */
+const turnedFor = (
+  items: StudioItem[],
+  item: StudioItem,
+  { from, to }: { from?: ContainerItem; to?: ContainerItem },
+  definitions: PrimitiveDefinition[]
+): StudioItem | undefined => {
+  const before = { ...NO_TURN, degrees: degreesIn(items, from) };
+  const after = { ...NO_TURN, degrees: degreesIn(items, to) };
+  const angle = before.degrees - after.degrees;
+  if (!canRehang(item, angle, definitions)) return undefined;
+  return angle === 0 ? item : rehung(item, before, after);
+};
+
 /** Why an element cannot be moved there. */
 export const moveRefusal = (
   dashboard: Dashboard,
@@ -481,10 +523,9 @@ export const moveRefusal = (
   const item = locate(dashboard.items, move.itemId)?.item;
   const change = newParent(dashboard.items, move);
   if (!item || !change) return undefined;
-  const { from, to } = change;
-  if (from && isInTurned(dashboard.items, from.id)) return ROTATED;
-  if (!to) return undefined;
-  return insertionRefusal(dashboard, [item], to.id, definitions, {
+  const arriving = turnedFor(dashboard.items, item, change, definitions);
+  if (!arriving) return ROTATED;
+  return insertionRefusal(dashboard, [arriving], change.to?.id, definitions, {
     isMove: true,
   });
 };
@@ -538,16 +579,17 @@ const indexFor = (
 const moveIntoLayout = (
   dashboard: Dashboard,
   move: TreeMove,
-  containerId: string,
+  to: ContainerItem,
   definitions: PrimitiveDefinition[]
 ): void => {
   const { items } = dashboard;
-  const item = locate(items, move.itemId)?.item;
-  if (!item || moveRefusal(dashboard, move, definitions)) return;
-  const arrival = arrivalFrom(items, item.id, item);
-  removeFromTree(dashboard, item.id);
+  const { item, parent: from } = locate(items, move.itemId) ?? {};
+  const arriving = item && turnedFor(items, item, { from, to }, definitions);
+  if (!arriving) return;
+  const arrival = arrivalFrom(items, arriving.id, arriving);
+  removeFromTree(dashboard, arriving.id);
   const index = indexFor(items, move);
-  insertAt(dashboard, [arrival], containerId, index, definitions);
+  insertAt(dashboard, [arrival], to.id, index, definitions);
 };
 
 /**
@@ -566,7 +608,7 @@ export const moveInTree = (
   if (moveRefusal(dashboard, move, definitions)) return;
   const change = newParent(items, move);
   if (change?.to && isAutomatic(change.to)) {
-    moveIntoLayout(dashboard, move, change.to.id, definitions);
+    moveIntoLayout(dashboard, move, change.to, definitions);
     return;
   }
   if (!change && !by) {

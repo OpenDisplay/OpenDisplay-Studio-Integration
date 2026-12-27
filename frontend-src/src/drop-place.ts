@@ -11,7 +11,12 @@ import {
   seenMarker,
   type InsertionSlot,
 } from "./insertion-slot";
-import { seenPlaces, turnAround, type PicturedTurns } from "./seen-places";
+import {
+  seenPlaces,
+  turnAround,
+  turnInside,
+  type PicturedTurns,
+} from "./seen-places";
 import {
   ancestors,
   containerAt,
@@ -21,7 +26,7 @@ import {
   type MeasuredBounds,
   type Offset,
 } from "./tree";
-import { storedStep, turnBack, turnPoint } from "./turned-space";
+import { seenStep, turnBack, turnPoint } from "./turned-space";
 import type {
   ContainerItem,
   Dashboard,
@@ -110,8 +115,7 @@ const placeInLayout = (
   const parent = locate(dashboard.items, item.id)?.parent;
   const isFromLayout = parent ? isAutomatic(parent) : false;
   const size = expectedSize(item, isFromLayout, frames[item.id]);
-  // Only what is in a turned container already can be let go in it.
-  const around = turnAround(dashboard.items, item.id, preview);
+  const around = turnInside(dashboard.items, container.id, preview);
   const upright = around ? turnPoint(turnBack(around), point) : point;
   const slot = insertionSlot(container, { item, size }, frames, upright);
   if (!slot) return { kind: "nothing", containerId: container.id };
@@ -149,9 +153,7 @@ export const dropPlaceAt = (
         { itemId: item.id, targetId: container?.id ?? "", edge: "inside" },
         definitions
       )
-    : insertionRefusal(dashboard, [item], container?.id, definitions, {
-        isMove: true,
-      });
+    : insertionRefusal(dashboard, [item], container?.id, definitions);
   if (refusal) return { kind: "refused", refusal };
   if (container && isAutomatic(container)) {
     return placeInLayout(scene, item, container, point);
@@ -174,17 +176,14 @@ export const moveToSlot = (
 /**
  * The move that takes an element to an absolute container, or to the top level, some pixels
  * from where it was. It lies on top of the others there. One that leaves a container for one
- * around it lies directly on top of the container that it leaves. `onDisplay` is that move as it
- * is seen.
+ * around it lies directly on top of the container that it leaves.
  */
 export const moveOutOfLayout = (
   items: StudioItem[],
   itemId: string,
   containerId: string | undefined,
-  onDisplay: Offset,
-  picture?: PicturedTurns
+  by: Offset
 ): TreeMove => {
-  const by = storedStep(turnAround(items, itemId, picture), onDisplay);
   const around = ancestors(items, itemId);
   const left = around.find(
     ({ id }) => locate(items, id)?.parent?.id === containerId
@@ -198,12 +197,14 @@ export const moveOutOfLayout = (
 export const movedBy = (
   before: StudioItem[],
   after: StudioItem[],
-  id: string
+  id: string,
+  picture?: PicturedTurns
 ): Offset => {
   const from = locate(before, id)?.item;
   const to = locate(after, id)?.item;
   if (!from || !to) return { x: 0, y: 0 };
   const start = itemBounds(from);
   const end = itemBounds(to);
-  return { x: end.x - start.x, y: end.y - start.y };
+  const stored = { x: end.x - start.x, y: end.y - start.y };
+  return seenStep(turnAround(before, id, picture), stored);
 };

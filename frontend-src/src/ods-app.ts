@@ -20,6 +20,7 @@ import {
   rulesLostBy,
   rulesLostIn,
   settleDrop,
+  storedPlaces,
   type Places,
   type Refusal,
   type TreeMove,
@@ -4936,13 +4937,25 @@ export class OdsApp extends LitElement {
       const { itemId, place } = drop;
       if (!this.isPlainDrop(place)) {
         // A layout decides on the whole move, so it starts from where the drag began.
-        const by = movedBy(before.items, this.current.items, itemId);
+        const by = movedBy(
+          before.items,
+          this.current.items,
+          itemId,
+          this.preview
+        );
         this.restoreGesture(before);
         this.dropElement(itemId, place, by);
         return;
       }
       this.mutate(
-        (next) => settleDrop(next, itemId, place.containerId, this.primitives),
+        (next) =>
+          settleDrop(
+            next,
+            itemId,
+            place.containerId,
+            this.primitives,
+            this.preview
+          ),
         false,
         false
       );
@@ -4997,7 +5010,7 @@ export class OdsApp extends LitElement {
     this.moveElement(
       place.kind === "layout"
         ? moveToSlot(itemId, place.containerId, place.slot)
-        : moveOutOfLayout(items, itemId, containerId, by, this.preview)
+        : moveOutOfLayout(items, itemId, containerId, by)
     );
   }
 
@@ -5056,7 +5069,8 @@ export class OdsApp extends LitElement {
       void this.moveToPlace(hass, current, move);
       return;
     }
-    this.mutate((next) => moveInTree(next, move, this.primitives));
+    const places = storedPlaces(this.preview);
+    this.mutate((next) => moveInTree(next, move, this.primitives, places));
     this.announcePlace(move.itemId);
   }
 

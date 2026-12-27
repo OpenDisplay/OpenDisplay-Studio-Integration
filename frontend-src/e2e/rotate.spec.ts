@@ -370,6 +370,51 @@ test("a Text in an entered group that is turned follows the pointer", async ({
   await expect(page.locator("[data-point-handle]")).toHaveCount(0);
 });
 
+test("a Text that is dragged out of something turned stays as it is seen", async ({
+  page,
+}) => {
+  // Without its letters in a picture, a Text with an odd side is shown half a pixel beside.
+  const box = {
+    ...container("box", "Box", 60, undefined, [text("title", "Titles")], {
+      x: 100,
+      width: 200,
+    }),
+    height: 100,
+    rotation: 90,
+  };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Turned", [box], { snapSize: 1 })]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Turned");
+  const title = outline(page, "title");
+  await row(page, "title").click();
+  const start = await placeOf(title);
+  const [x, y, width, height] = start;
+  expect(height).toBeGreaterThan(width);
+
+  // Ctrl keeps the lines of the others from pulling it.
+  await pointAt(page, x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.keyboard.down("Control");
+  await pointAt(page, x + width / 2 + 60, y + height / 2 + 100);
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+
+  await expect(row(page, "title")).toHaveAttribute("data-depth", "0");
+  await expect
+    .poll(() => placeOf(title))
+    .toEqual([x + 60, y + 100, width, height]);
+  await expect(rotationField(page)).toHaveValue("90");
+  await button(page, "Undo").click();
+  await expect(row(page, "title")).toHaveAttribute("data-depth", "1");
+  await expect.poll(() => placeOf(title)).toEqual(start);
+  await expect(button(page, "Undo")).toBeDisabled();
+});
+
 test("a turned container does not take a new element yet, and says so", async ({
   page,
 }) => {

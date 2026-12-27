@@ -2936,7 +2936,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | Dark hard-coded theme | HA theme tokens | Panel lives inside HA and follows the user's theme |
 | Widgets cannot be rotated | Inklets and containers turn by 90, 180 and 270 degrees with everything in them (19.7) | A display often hangs upright, and a turned column or sign is common there |
 | Children clipped to parent | Not clipped; warning badge | ODL has no clipping |
-| Tree re-parent resets position to 0,0 | Preserve the resolved frame in an absolute parent. Insert in document order in an automatic parent (L5.2). | Automatic layout determines final coordinates. |
+| Tree re-parent resets position to 0,0 | Preserve the resolved frame in an absolute parent. Insert in document order in an automatic parent (L5.2). The angle on the display stays the same too, so an element gets another angle of its own when it goes into or out of something turned (19.7c). | Automatic layout determines final coordinates. |
 | The last sibling is on top of the tree | In an automatic container the first element is on top of the tree. Up and Left move an element earlier, Down and Right later (L5.2a). Everywhere else the last sibling stays on top. | There the order is the place, and the tree reads like the picture |
 | Reparent to Root inserts at index 0 | Inserted after former parent | Keeps z-order predictable |
 | Import and export YAML (`Ctrl+I`, `Ctrl+E`) | Header buttons for dashboard JSON (phase 11) and YAML (19.10). `Ctrl+E` opens read-only ODL | The YAML tab applies dashboard edits explicitly (19.11). Flat ODL loses layout instructions. |

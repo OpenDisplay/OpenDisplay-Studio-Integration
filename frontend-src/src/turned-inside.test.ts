@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { alignInParent } from "./align";
 import { applyMoves, planAlign, planDistribute } from "./align-selection";
-import { dropPlaceAt, moveOutOfLayout } from "./drop-place";
-import { workingArea } from "./geometry";
+import {
+  moveInTree,
+  moveRefusal,
+  settleDrop,
+  type TreeMove,
+} from "./automatic-children";
+import { dropPlaceAt, movedBy, moveOutOfLayout } from "./drop-place";
+import { itemBounds, workingArea } from "./geometry";
 import { resizedInLayout } from "./layout-resize";
 import { nudgeItems, stepInOrder } from "./nudge";
 import type { ResizeHandle } from "./resize";
@@ -19,6 +25,7 @@ import {
   containerItem,
   dashboardWith,
   primitiveDefinitions as definitions,
+  textItem,
   widgetItem,
 } from "./test-support";
 import { findItem, locate, replaceItem, withOffsets } from "./tree";
@@ -270,7 +277,8 @@ describe("something in a turned layout", () => {
     dashboard: Dashboard,
     frames: Record<string, ItemBounds>,
     x: number,
-    y: number
+    y: number,
+    id = "a"
   ) => {
     const preview = {
       composedFrom: dashboard,
@@ -284,7 +292,7 @@ describe("something in a turned layout", () => {
       measure: (item: StudioItem, arranged = false) =>
         arranged ? frames[item.id] : undefined,
     };
-    const item = findItem(dashboard.items, "a");
+    const item = findItem(dashboard.items, id);
     if (!item) throw new Error("There is no such element");
     return dropPlaceAt(scene, item, { x, y });
   };
@@ -306,19 +314,41 @@ describe("something in a turned layout", () => {
     });
     // The panel is seen from 60 to 140. The first 8 pixels count as beside it.
     expect(dropped(quarter, PLACES, 200, 64).kind).toBe("nothing");
-    expect(dropped(quarter, PLACES, 200, 100).kind).toBe("refused");
+    expect(dropped(quarter, PLACES, 200, 100)).toEqual({
+      kind: "absolute",
+      containerId: "panel",
+    });
+    // An element from outside goes by the turns of the row, and not by its own surroundings.
+    const more = structuredClone(quarter);
+    more.items.push(inklet("free", [500, 0, 60, 40], 90));
+    expect(dropped(more, PLACES, 200, 170, "free")).toMatchObject({
+      kind: "layout",
+      containerId: "row",
+      slot: { marker: { x: 140, y: 140, length: 120, isVertical: false } },
+    });
   });
 
-  it("is moved in an absolute container there by what the pointer moved", () => {
-    const { by } = moveOutOfLayout(
-      quarter.items,
-      "deep",
-      "panel",
-      { x: 7, y: 30 },
-      { itemBounds: PLACES }
-    );
+  it("is let go in and out of an absolute container by what the pointer moved", () => {
+    const placeOf = (dashboard: Dashboard): ItemBounds => {
+      const { item, parent } = locate(dashboard.items, "deep") ?? {};
+      if (!item) throw new Error("It is gone");
+      const box = itemBounds(item);
+      const { x, y } = parent ? PLACES.panel : { x: 0, y: 0 };
+      const upright = { ...box, x: box.x + x, y: box.y + y };
+      const places = seenPlaces(dashboard.items, { itemBounds: PLACES });
+      return places.boxOf(item, upright);
+    };
+    const { x, y, width, height } = placeOf(quarter);
+    for (const goal of ["panel", undefined]) {
+      const dashboard = structuredClone(quarter);
+      const by = { x: 7, y: 30 };
+      const move = moveOutOfLayout(quarter.items, "deep", goal, by);
+      moveInTree(dashboard, move, definitions, { bounds: PLACES, freed: [] });
 
-    expect(by).toEqual({ x: 30, y: -7 });
+      expect(locate(dashboard.items, "deep")?.parent?.id).toBe(goal);
+      const moved = { x: x + 7, y: y + 30, width, height };
+      expect(placeOf(dashboard)).toEqual(moved);
+    }
   });
 
   it("is resized by the handle at the side that is seen", () => {
@@ -345,5 +375,125 @@ describe("something in a turned layout", () => {
     // Upright, the arrow up goes to the one before.
     expect(stepOf(quarter, "right")).toBe("up");
     expect(stepOf(both, "right")).toBe("down");
+  });
+});
+
+describe("what goes into or out of something turned", () => {
+  const board = (): Dashboard => {
+    const dashboard = inBoth([inklet("deep", [10, 30, 60, 40])]);
+    const box = findItem(dashboard.items, "box");
+    if (box?.kind !== "container") throw new Error("There is no box");
+    box.children.push(
+      inklet("inside", [120, 110, 20, 30]),
+      containerItem("back", [], { ...boxOf([5, 5, 50, 30]), rotation: 270 })
+    );
+    dashboard.items.push(
+      containerItem("upright", [], { ...boxOf([400, 10, 100, 100]) }),
+      containerItem("row", [], {
+        ...boxOf([400, 200, 200, 50]),
+        layoutRules: { display: "flex" },
+      }),
+      inklet("free", [500, 300, 61, 40])
+    );
+    return dashboard;
+  };
+  // The turns are kept for the same items, and these change in place.
+  const seenNow = (dashboard: Dashboard, id: string): Box =>
+    seen(structuredClone(dashboard), id);
+  const into = (itemId: string, targetId: string): TreeMove => ({
+    itemId,
+    targetId,
+    edge: "inside",
+  });
+  const rotationOf = (dashboard: Dashboard, id: string) => {
+    const item = findItem(dashboard.items, id);
+    return item?.kind === "primitive" ? undefined : item?.rotation;
+  };
+
+  it.each([
+    ["free", "box", 270],
+    ["free", "inner", undefined],
+    ["deep", "", undefined],
+    ["deep", "box", 270],
+    ["inside", "upright", 90],
+    ["inside", "inner", 90],
+    ["back", "", undefined],
+    ["upright", "box", 270],
+  ])("is seen where it was: %s to '%s'", (id, goal, rotation) => {
+    const dashboard = board();
+    const start = seenNow(dashboard, id);
+    moveInTree(dashboard, into(id, goal), definitions);
+
+    expect(locate(dashboard.items, id)?.parent?.id ?? "").toBe(goal);
+    expect(seenNow(dashboard, id)).toEqual(start);
+    expect(rotationOf(dashboard, id)).toBe(rotation);
+  });
+
+  it("is let go where it was dragged to", () => {
+    const before = board();
+    const dragged = structuredClone(before);
+    const inside = findItem(dragged.items, "inside");
+    if (inside?.kind !== "widget") throw new Error("There is no such Inklet");
+    inside.frame.x += 40;
+    expect(movedBy(before.items, dragged.items, "inside")).toEqual({
+      x: 0,
+      y: 40,
+    });
+    const start = seenNow(dragged, "inside");
+    settleDrop(dragged, "inside", undefined, definitions);
+
+    expect(seenNow(dragged, "inside")).toEqual(start);
+    // It lies directly on the container that it leaves.
+    expect(dragged.items.map(({ id }) => id).slice(0, 2)).toEqual([
+      "box",
+      "inside",
+    ]);
+  });
+
+  it("goes into a row only if it is upright there", () => {
+    const dashboard = board();
+    const move = into("inside", "row");
+    expect(moveRefusal(dashboard, move, definitions)).toMatchObject({
+      reason: "placement",
+      element: { name: "inside" },
+    });
+    moveInTree(dashboard, move, definitions);
+    expect(dashboard).toEqual(board());
+
+    moveInTree(dashboard, into("back", "row"), definitions);
+    expect(locate(dashboard.items, "back")?.parent?.id).toBe("row");
+    expect(rotationOf(dashboard, "back")).toBeUndefined();
+  });
+
+  it("stays where it is if a template says where", () => {
+    const text = { ...textItem("text"), expressions: { x: "{{ 5 }}" } };
+    const dashboard = inBoth([text]);
+    const before = structuredClone(dashboard);
+    const out = into("text", "box");
+    expect(moveRefusal(dashboard, out, definitions)?.reason).toBe("rotated");
+    moveInTree(dashboard, out, definitions);
+    expect(dashboard).toEqual(before);
+
+    // The two turns make none, so nothing has to be turned.
+    expect(moveRefusal(dashboard, into("text", ""), definitions)).toBe(
+      undefined
+    );
+  });
+
+  it("turns a Text about the middle of its letters in the picture", () => {
+    const placeWith = (pivots?: Record<string, { x: number; y: number }>) => {
+      const dashboard = inQuarter([textItem("text")]);
+      const bounds = { text: boxOf([110, 60, 40, 20]) };
+      const places = { bounds, freed: [], pivots };
+      moveInTree(dashboard, into("text", ""), definitions, places);
+      const item = findItem(dashboard.items, "text");
+      return item && itemBounds(item, bounds.text);
+    };
+    const known = placeWith({ text: { x: 130, y: 73 } });
+    const unknown = placeWith();
+
+    // Three pixels lower are three to the left after the turn.
+    expect(known?.x).toBe((unknown?.x ?? 0) - 3);
+    expect(known?.y).toBe((unknown?.y ?? 0) - 3);
   });
 });

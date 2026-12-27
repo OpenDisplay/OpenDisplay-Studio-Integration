@@ -948,3 +948,14 @@ polygon in something turned have no handles; its numbers are in the properties.
 
 Accepted: they have no common directions to be stored in, and it is rare. No step changes it yet.
 Since: 19.7c
+
+## Moving an element right after a container was turned can shift it by some pixels
+
+The middle of what an element draws comes from the picture. Until the first picture with something
+turned is there, a Text that goes into or out of a turned container turns about the middle of its
+box and can end up some pixels beside its place. Waiting for the picture first, or moving the Text
+afterwards, helps. An Image or a Plot with empty edges, and an element at any other angle than a
+quarter turn, can be a little off at any time.
+
+Accepted: the shift is small and is seen at once. No step changes it yet.
+Since: 19.7c

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   insertionRefusal,
-  moveInTree,
   moveRefusal,
   refusalText,
   rotationNotice,
@@ -144,21 +143,10 @@ describe("a turned container", () => {
   const reasonFor = (move: TreeMove): string | undefined =>
     moveRefusal(board(), move, definitions)?.reason;
 
-  it("lets nothing in or out", () => {
-    const moves: [string, string][] = [
-      ["free", "box"],
-      ["free", "inner"],
-      ["deep", ""],
-      ["deep", "upright"],
-      ["inside", "inner"],
-    ];
-    for (const [itemId, targetId] of moves) {
-      const move = { itemId, targetId, edge: "inside" } as const;
-      expect(reasonFor(move), `${itemId} to ${targetId}`).toBe("rotated");
-      const dashboard = board();
-      moveInTree(dashboard, move, definitions);
-      expect(dashboard).toEqual(board());
-    }
+  it("lets nothing new in", () => {
+    expect(
+      reasonFor({ itemId: "free", targetId: "box", edge: "inside" })
+    ).toBeUndefined();
     for (const goal of ["box", "inner"]) {
       const refusal = insertionRefusal(
         board(),
