@@ -22036,6 +22036,9 @@ var eF = 3, tF = 1, nF = .36, rF = .18, iF = 8, aF = (e, t) => ({
 		let n = C(this.dashboard.items, t)?.parent, r = e?.kind === "refused" ? void 0 : e, i = !t || r?.kind === "layout" || r?.kind === "absolute" && r.containerId !== n?.id;
 		this.dropContainerId = i && r?.containerId || "";
 	}
+	followNew(e) {
+		this.refreshDrag = e && (() => this.showDropPlace(e())), this.showDropPlace(e?.());
+	}
 	displayPointAt(e, t) {
 		let n = this.canvas;
 		if (!n) return;
@@ -46348,7 +46351,7 @@ var zG = (e, t) => E(e.items, t).map((e) => e.id), BG = "opendisplay_studio.clip
 	}
 	onCatalogDrag(e) {
 		let { detail: t } = e;
-		this.draggingCatalog = t.active, this.canvas?.showDropPlace(t.active ? this.newPlaceAt(t.value, t.clientX, t.clientY) : void 0);
+		this.draggingCatalog = t.active, this.canvas?.followNew(t.active ? () => this.newPlaceAt(t.value, t.clientX, t.clientY) : void 0);
 	}
 	newPlaceAt(e, t, n) {
 		let { current: r } = this, i = this.canvas?.displayPointAt(t, n);

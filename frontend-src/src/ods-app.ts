@@ -4934,9 +4934,9 @@ export class OdsApp extends LitElement {
   private onCatalogDrag(event: OdsEvent<"catalog-drag">): void {
     const { detail } = event;
     this.draggingCatalog = detail.active;
-    this.canvas?.showDropPlace(
+    this.canvas?.followNew(
       detail.active
-        ? this.newPlaceAt(detail.value, detail.clientX, detail.clientY)
+        ? () => this.newPlaceAt(detail.value, detail.clientX, detail.clientY)
         : undefined
     );
   }

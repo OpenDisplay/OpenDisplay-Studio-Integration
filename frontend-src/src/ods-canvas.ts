@@ -1143,6 +1143,12 @@ export class OdsCanvas extends LitElement {
     this.dropContainerId = (isGoingIn && goal?.containerId) || "";
   }
 
+  /** Shows where a new element would go, again with each picture, until it gets no `placeOf`. */
+  public followNew(placeOf?: () => DropPlace | undefined): void {
+    this.refreshDrag = placeOf && (() => this.showDropPlace(placeOf()));
+    this.showDropPlace(placeOf?.());
+  }
+
   /** The display pixel under a screen point, or undefined outside the canvas. */
   public displayPointAt(
     clientX: number,

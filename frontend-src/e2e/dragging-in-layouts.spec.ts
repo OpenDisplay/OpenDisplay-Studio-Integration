@@ -739,6 +739,17 @@ test("a new element goes to the end while the picture is late, and that is said"
   const names = await namesOf(page, "row");
   expect(names.slice(0, 3)).toEqual(["Date", "Clock", "Label"]);
   await expect(status(page)).toHaveText(`${names[3]}: 4 of 4`);
+
+  // The picture arrives under a pointer that does not move.
+  await tile.hover();
+  await page.mouse.down();
+  await pointAt(page, 105, 70);
+  await expect(outline(page, "row")).toHaveClass(/drop-target/);
+  await expect(marker(page)).toHaveCount(0);
+  await finishCommands(page, PREVIEW);
+  await expect(marker(page)).toHaveCount(1);
+  await page.mouse.up();
+  await expect(marker(page)).toHaveCount(0);
 });
 
 test("the marker is as easy to see however small the display is shown", async ({
