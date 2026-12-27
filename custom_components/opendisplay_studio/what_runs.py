@@ -20,6 +20,8 @@ from .rules import Rule
 
 type FindRule = Callable[[str], Rule | None]
 
+# A rule whose dashboard is shown and that fires again so soon only lasts longer.
+AGAIN_TIME: Final = timedelta(hours=1)
 RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt", "shownSince"})
 
 

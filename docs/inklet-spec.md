@@ -80,7 +80,7 @@ Within a root, folders load in alphabetical order. Only direct subfolders are re
 `id <id> is already installed; copy a package under a new id to customise it`. A user package
 therefore cannot replace a built-in. The order is always the same, whatever was there first: built-in,
 the user's, then the integrations by the alphabet of their domains. An Inklet of an integration that
-loses is reported as `From <integration>: id <id> is already used by <who has it>`, and takes over at
+loses is reported as `id <id> is already used by <who has it>`, and takes over at
 the next reload once the other one is gone. A package can use the providers of those before it.
 
 **Trust.** A package is Python code that runs inside Home Assistant without a sandbox. The backend can
@@ -1415,6 +1415,8 @@ def async_get_widget_folder(hass):
 - Each folder in it is a package like any other, with the same loader and the same checks. A
   `provider.py` can import its own integration, with the full name:
   `from custom_components.<domain> import …`.
+- [`examples/custom_components/hello_inklet/`][hello-inklet] is a complete integration with an Inklet.
+  [Writing a widget](widget-sdk.md#ship-inklets-with-your-integration) explains it step by step.
 - An author best begins each `id` with the domain, such as `acme-solar-today`, so that it is unique.
 
 **When they come.** Home Assistant loads the integration first, so they come after the other Inklets.
@@ -1440,8 +1442,8 @@ of the integration gets ready, three times at most, because it can need what onl
 Three mistakes last until Home Assistant is restarted, and the message says so: the file cannot be
 imported, it has no such function, or an `async` function did not return in time.
 
-**What goes wrong** is one entry in `widgetErrors` and one warning in the log, each with the name of
-the integration. The warning comes once, and not again at each reload. Nobody else is affected.
+**What goes wrong** is one entry in `widgetErrors`, with the name of the integration in `originName`,
+and one warning in the log that names it too. `message` does not repeat the name. The warning comes once, and not again at each reload. Nobody else is affected.
 
 | What | `folder` of the entry |
 |---|---|
@@ -1610,6 +1612,9 @@ The details are in `translation_placeholders` of the error. The message is Engli
 - After an installation the panel names the dashboards that became broken with it and the packages
   that stopped loading. It takes them from the answer.
 - Remove is on each package of the user, also on one that did not load, and never on a built-in.
+- Each card, also that of a package that did not load, says where it comes from: "Built in", "Yours" or
+  "From" and the name of the integration. An origin that the panel does not know is shown as "From" and
+  its key, without Remove. An `origin` of `user` with an `originName` is an integration with that domain.
 
 ### What the panel receives and shows
 
@@ -2065,6 +2070,7 @@ _To be written._
 [golden-tests]: ../tests/widgets
 [ha-manifest]: ../custom_components/opendisplay_studio/manifest.json
 [hello]: ../examples/widgets/hello_world
+[hello-inklet]: ../examples/custom_components/hello_inklet
 [package-work]: ../frontend-src/src/package-work.ts
 [hello-renderer]: ../examples/widgets/hello_world/renderer.py
 [inspector]: ../frontend-src/src/ods-inspector.ts

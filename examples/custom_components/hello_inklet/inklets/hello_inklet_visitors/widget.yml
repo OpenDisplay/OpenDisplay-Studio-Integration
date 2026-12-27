@@ -1,0 +1,45 @@
+api: 1
+# It begins with the domain of the integration, so that no other Inklet has the same.
+id: hello-inklet-visitors
+name: Visitors
+version: 1.0.0
+description: How many people are here, from the integration Hello Inklet.
+icon: mdi:account-group
+category: Examples
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 200, height: 120 }
+  minSize: { width: 160, height: 80 }
+
+provider: provider.py
+
+sources:
+  - key: visitors
+    label: Number of visitors
+    # Only the entities of this integration.
+    selector:
+      entity: { filter: { integration: hello_inklet, domain: number } }
+    required: true
+    max: 1
+    data: hello-inklet-visitors:visitors
+
+options:
+  - section: appearance
+    fields:
+      - key: showFrame
+        label: Show frame
+        default: true
+        selector: { boolean: {} }
+      - key: cornerRadius
+        label: Corner radius
+        default: 6
+        selector: { number: { min: 0, max: 24, mode: box } }
+      - key: color
+        label: Color
+        default: black
+        selector: { opendisplay_color: {} }
+      - key: background
+        label: Background
+        default: white
+        selector: { opendisplay_color: {} }

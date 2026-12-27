@@ -1190,6 +1190,11 @@ To take a package away, press the bin on its card. If dashboards still use it, S
 first. They keep their settings and show a placeholder. How to make a package is in the
 [guide for authors](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#give-it-to-others-as-a-zip-file).
 
+Another integration can bring widgets too. They are in the Library as soon as it is set up, and go
+when you disable or remove it. The card of each widget says where it comes from: built in, yours, or
+the name of the integration. If you write an integration, the guide says
+[how to add widgets to it](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md#ship-inklets-with-your-integration).
+
 ## Installation
 
 1. Click **Open this integration in HACS**, download OpenDisplay Studio, and
@@ -1346,9 +1351,10 @@ too. If pip reports a conflict between the two, update both checkouts. See the
 ### Checks of `studio_v2`
 
 Pushes and pull requests skip automatic checks when they change only top-level Markdown,
-Markdown or checksums directly under `docs/`, or files in `docs/design/` and `docs/ha-frontend/`.
-Generated widget docs and changes that also touch code still run the checks. Manual runs
-and release validation always run.
+Markdown or checksums directly under `docs/`, files in `docs/design/`, `docs/ha-frontend/`,
+`docs/images/`, `.claude/` and `licenses/`, or the top-level `LICENSE`.
+Generated widget docs, Markdown in `frontend-src/` and changes that also touch code still run
+the checks. Manual runs and release validation always run.
 
 `.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
 library revisions selected in the workflow.

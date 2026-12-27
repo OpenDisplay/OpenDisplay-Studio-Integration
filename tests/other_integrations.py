@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -97,10 +98,18 @@ class OtherIntegrations:
         folder = self.root / domain / "inklets"
         for package, content in inklets.items():
             write_package(folder / package, content)
+        self._look_again()
+        return folder
+
+    def copy(self, integration: Path) -> None:
+        """Copy an integration to where a user does."""
+        shutil.copytree(integration, self.root / integration.name)
+        self._look_again()
+
+    def _look_again(self) -> None:
         importlib.invalidate_caches()
         # Home Assistant looks into the folder only once.
         self.hass.data.pop(DATA_CUSTOM_COMPONENTS, None)
-        return folder
 
     async def set_up(self, domain: str, **data: Any) -> MockConfigEntry:
         """Add an entry, as a user does, and wait for all that follows."""

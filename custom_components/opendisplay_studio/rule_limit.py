@@ -50,18 +50,26 @@ class RuleLimit:
         self._logged_at: dict[Source, datetime] = {}
         self._timers: dict[Source, CALLBACK_TYPE] = {}
         self._listeners = Listeners[str]("Could not tell that a rule is ignored")
+        self._reached = Listeners[str]("Could not tell that a limit is reached")
 
     def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
         """Call `listener` with the display when `ignored_until` changes there."""
         return self._listeners.add(listener)
+
+    def async_listen_to_reached(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
+        """Call `listener` with the display once a rule may start no more there."""
+        return self._reached.add(listener)
 
     @callback
     def note_change(self, source: Source) -> None:
         """Note that a rule brings another dashboard to its display."""
         changes = self._changes.setdefault(source, deque(maxlen=MOST_CHANGES))
         changes.append(dt_util.utcnow())
+        if self.is_reached(source):
+            # Whoever begins to draw is not done yet with what it does.
+            self._hass.loop.call_soon(self._reached.tell, source[0])
 
-    def _ends_at(self, source: Source) -> datetime | None:
+    def ends_at(self, source: Source) -> datetime | None:
         """Return until when a rule may change nothing, or None if it may."""
         now = dt_util.utcnow()
         changes = self._changes.get(source, ())
@@ -73,12 +81,12 @@ class RuleLimit:
 
     def is_reached(self, source: Source) -> bool:
         """Return whether a rule brought too many changes within an hour."""
-        return self._ends_at(source) is not None
+        return self.ends_at(source) is not None
 
     @callback
     def ignores(self, source: Source, name: str) -> bool:
         """Return whether a rule that fires now is ignored. `name` is for the log."""
-        until = self._ends_at(source)
+        until = self.ends_at(source)
         if until is None:
             return False
         self._log(source, name, until)

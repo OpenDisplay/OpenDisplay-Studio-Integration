@@ -482,6 +482,31 @@ or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` 
 normal one. The panel does not promise after a send that this one returns while a rule shows another
 (`returningDashboard`).
 
+**What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the
+changes after now and before the next midnight of Home Assistant, by time. Each has `at`, the
+`dashboardId`, and as `cause` `rule` (with the `ruleName`), `rule_ended` or `pause_ended`.
+`coming_changes.py` is pure and goes from moment to moment: the fixed times that `ArmedRules` has
+armed, the ends of rules and the end of a pause. At each it asks the functions of `what_runs.py`
+what is shown then, so there is no second copy of the rules.
+
+- A moment gives one line, and only if the dashboard changes. What starts and ends below something
+  else counts, but is not told. A dashboard that cannot be shown is never promised.
+- In a pause everything goes on unseen. Its end always is a line, unless there is too much to look
+  at before it. The `dashboardId` is null if the normal dashboard cannot be shown. Without an end, or
+  with one after today, there are no items.
+- They are the times at which a display should change. Uploads, sleep and the shortest interval can
+  make a picture later. A picture that somebody sent is no change that comes.
+- A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
+  longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
+  reached, and starts that are made up for.
+- At most 30 items are told, and about 500 moments or 1000 starts looked at. With more, `isCut` is
+  true.
+- A display with a list has no `coming` yet, nor has one for which the calculation failed.
+
+`coming_today.py` (`ComingToday`) works it out for an open panel, at each news and for as long as
+that is open. It looks again at midnight, in another time zone, and every 15 minutes because the
+clock can jump. Those looks tell something only if `coming` is another one.
+
 In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
 deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
 the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
@@ -686,7 +711,8 @@ The panel gets all of this with two commands, both for administrators only:
   With a list it is the dashboard of now, and `turn` has the `entryId` and, if it ends, `endsAt`.
   `pending` has a `reason`, the `dashboardId`, and `sendAt` if a time is known. The request of an
   automation goes before a refresh. `pause` is null, or has the time `until` which the display is
-  paused, null if the pause has no end. The message has the `error` `schedules_unreadable` if the
+  paused, null if the pause has no end. `coming` is what
+  [comes later today](#rules). The message has the `error` `schedules_unreadable` if the
   file with the schedules could not be read. No display has a schedule then, and none can be
   changed.
 - `opendisplay_studio/set_display_schedule` takes `device_id` and any of `dashboardId`, `list`,

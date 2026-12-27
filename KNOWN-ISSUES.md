@@ -316,6 +316,25 @@ not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
 
+## Two rules at the same time of the day may start in another order than Studio foresees
+Home Assistant waits a random part of a second before each. Studio says that the one that is later in the
+list of rules wins. It can be the other one, and then a display shows that.
+Accepted: Give the rules times that differ by a minute.
+Since: 15.8a
+
+## After a change of the time zone or the clock, a rule can start at another time than Studio foresees
+Home Assistant plans the next start of a fixed time when Studio begins to listen, and does not look at
+the time zone again. What comes later today is told in the new one at once. Until Home Assistant is
+restarted or the triggers of the rule are changed, the next start can differ from it. The same is so
+if the clock of the computer is put back: a rule that started today already is foreseen again, but
+Home Assistant starts it tomorrow.
+Planned: before 15.8c
+Since: 15.8a
+## The check for authors does not know the integration of an Inklet
+`widget_devkit` cannot load a `provider.py` that imports its own integration at the top of the file.
+Import it inside the function, as the guide for authors says.
+Accepted: The check runs without Home Assistant, where that integration is not installed.
+Since: 20.4b
 ## A battery level that goes up and down updates a display with a Status strip
 OpenDisplay takes the level from the voltage, which drops a little during an update and comes back. It
 is also missing after a restart, until the display was heard. Each change shown in the strip is sent at

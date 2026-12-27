@@ -16,6 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .coming_today import ComingToday
 from .const import DOMAIN
 from .devices import (
     configured_rotation,
@@ -222,9 +223,14 @@ def websocket_subscribe_displays(
     def tell(*_change: Any) -> None:
         nonlocal told
         displays = [
-            {**display, "rules": rules.describe(display["deviceId"])}
+            {
+                **display,
+                "rules": rules.describe(display["deviceId"]),
+                **coming.describe(display["deviceId"]),
+            }
             for display in _describe_displays(hass)
         ]
+        coming.forget_others({display["deviceId"] for display in displays})
         if displays == told:
             return
         told = displays
@@ -244,9 +250,10 @@ def websocket_subscribe_displays(
         if seen_battery(device_id) != told_batteries.get(device_id):
             tell()
 
-    rules = RuleChecks(hass, tell)
+    rules, coming = RuleChecks(hass, tell), ComingToday(hass, tell)
     stops = [
         rules.stop,
+        coming.stop,
         studio.schedules.async_listen(rules.look_again),
         async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, rules.look_again),
         hass.bus.async_listen(EVENT_HOMEASSISTANT_STARTED, rules.look_again),
@@ -266,6 +273,7 @@ def websocket_subscribe_displays(
         studio.running_rules.async_listen(tell),
         studio.running_rules.places.async_listen(tell),
         studio.running_rules.limit.async_listen(tell),
+        studio.running_rules.limit.async_listen_to_reached(tell),
         studio.armed_rules.async_listen(tell),
         studio.pending_sends.async_listen(tell),
         # Studio itself listens since its start, so the new time is known by now.
@@ -283,6 +291,7 @@ def websocket_subscribe_displays(
     connection.send_result(msg["id"])
     tell()
     rules.look_again()
+    coming.start()
 
 
 @websocket_api.websocket_command(

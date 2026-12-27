@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     type Check = Callable[..., tuple[int, str]]
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "widgets"
+OF_AN_INTEGRATION = EXAMPLES.parent / "custom_components/hello_inklet/inklets"
 BUILT_IN = load_packages(BUILTIN_WIDGET_DIRECTORY)
 TITLE = "section-title"
 LABELS = {"name": "Hello", "description": "Says hello."}
@@ -115,8 +116,11 @@ def test_an_inklet_without_a_problem_passes(check: Check) -> None:
     assert "No problems found" in output
 
 
-def test_the_example_package_passes(capsys: pytest.CaptureFixture[str]) -> None:
-    code, output = checked(EXAMPLES, capsys)
+@pytest.mark.parametrize("root", [EXAMPLES, OF_AN_INTEGRATION])
+def test_the_example_packages_pass(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, output = checked(root, capsys)
 
     assert (code, "No problems found" in output) == (0, True)
 

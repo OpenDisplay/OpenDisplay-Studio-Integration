@@ -34,6 +34,8 @@ LOGGERS: Final = (
     "homeassistant.setup",
     "homeassistant.util.package",
 )
+# The integration in `examples/custom_components`.
+EXAMPLE: Final = "hello_inklet"
 DASHBOARD: Final = {
     "schemaVersion": 1,
     "name": "Kitchen",
@@ -52,7 +54,18 @@ DASHBOARD: Final = {
             "id": "greeting",
             "kind": "primitive",
             "primitive": {"type": "text", "value": "Hello", "x": 10, "y": 20},
-        }
+        },
+        {
+            "id": "visitors",
+            "kind": "widget",
+            "widget": {
+                "type": "hello-inklet-visitors",
+                "version": "1.0.0",
+                "sources": {"visitors": [{"id": "number.hello_inklet_visitors"}]},
+                "options": {},
+            },
+            "frame": {"x": 90, "y": 4, "width": 200, "height": 120},
+        },
     ],
 }
 
@@ -103,16 +116,18 @@ def _native_engine() -> str:
     return "loaded"
 
 
-async def _picture_size(hass: HomeAssistant) -> int:
-    """Draw the first dashboard and return the size of its PNG, or 0 without one."""
+async def _picture(hass: HomeAssistant) -> tuple[int, list[str]]:
+    """Draw the first dashboard and return the size of its PNG and all its texts."""
     studio = hass.data.get(DOMAIN)
     if studio is None or not (dashboards := studio.dashboards.list()):
-        return 0
+        return 0, []
     delivery = importlib.import_module(f"custom_components.{DOMAIN}.delivery")
     rendered = await delivery.async_render_dashboard(
         hass, dashboards[0], for_device=True
     )
-    return len(rendered.picture.png)
+    elements = rendered.compiled.elements
+    texts = [element["value"] for element in elements if element["type"] == "text"]
+    return len(rendered.picture.png), texts
 
 
 def _notifications(hass: HomeAssistant) -> list[str]:
@@ -126,13 +141,15 @@ async def _state(hass: HomeAssistant, step: str, messages: Messages) -> dict[str
     # Loading the library before Studio does would change what a reload finds.
     works = DOMAIN in hass.data
     native = await hass.async_add_executor_job(_native_engine) if works else None
+    size, texts = await _picture(hass)
     return {
         "step": step,
         "home assistant": hass.state.value,
         "recovery mode": hass.config.recovery_mode,
         "studio": [entry.state.value for entry in entries],
         "reason": [entry.reason for entry in entries],
-        "picture size": await _picture_size(hass),
+        "picture size": size,
+        "texts": texts,
         "native engine": native,
         "odl-taffy": await hass.async_add_executor_job(_installed, "odl-taffy"),
         "notifications": _notifications(hass),
@@ -140,12 +157,17 @@ async def _state(hass: HomeAssistant, step: str, messages: Messages) -> dict[str
     }
 
 
-async def add_entry(hass: HomeAssistant) -> None:
-    """Add Studio as a user does."""
+async def add_entry(hass: HomeAssistant, domain: str = DOMAIN) -> None:
+    """Add Studio, or another integration, as a user does."""
     result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
+        domain, context={"source": SOURCE_USER}
     )
     await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+
+async def _add_example(hass: HomeAssistant) -> None:
+    """Add the integration that brings an Inklet."""
+    await add_entry(hass, EXAMPLE)
 
 
 async def _add_studio(hass: HomeAssistant) -> None:
@@ -170,6 +192,7 @@ def _steps(wheel: Path, index: Path) -> dict[str, Step]:
         await hass.async_add_executor_job(shutil.copy, wheel, index)
 
     return {
+        "add-example": _add_example,
         "add-studio": _add_studio,
         "add-wheel": add_wheel,
         "check-configuration": _check_configuration,
