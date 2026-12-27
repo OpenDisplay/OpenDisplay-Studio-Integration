@@ -17,10 +17,11 @@ import {
   ownRotation,
   turnedFrame,
   turnsAround,
+  turnsInside,
   type Turn,
   type TurnedFrame,
 } from "./turned-space";
-import { ancestors, isDebugGrid } from "./tree";
+import { isDebugGrid, locate, outermost } from "./tree";
 import type { ComposePreviewResponse, ItemBounds, StudioItem } from "./types";
 
 /** What the last picture says about turns. */
@@ -65,16 +66,29 @@ export const countedRotation = (
 };
 
 /**
- * The turns of all containers around an element as one, or nothing if none is turned. It is worked
- * out for these places alone and not kept: whoever asks is about to change them.
+ * The turns that count for the places in a container as one, with its own, or nothing if none is
+ * turned. They are worked out for these places alone and not kept: whoever asks is about to
+ * change them.
  */
+export const turnInside = (
+  items: StudioItem[],
+  containerId: string | undefined,
+  { itemBounds: pictured }: PicturedTurns = NOT_PICTURED
+): Turn | undefined => {
+  if (!containerId || !outermost(items, containerId, isTurned)) {
+    return undefined;
+  }
+  const frames = canvasFrames(items, { ...pictured });
+  return turnsInside(items, frames).get(containerId);
+};
+
+/** The same for what is around an element. */
 export const turnAround = (
   items: StudioItem[],
   id: string,
-  { itemBounds: pictured }: PicturedTurns = NOT_PICTURED
+  picture?: PicturedTurns
 ): Turn | undefined => {
-  if (!ancestors(items, id).some(isTurned)) return undefined;
-  return turnsAround(items, canvasFrames(items, { ...pictured })).get(id);
+  return turnInside(items, locate(items, id)?.parent?.id, picture);
 };
 
 const pivotIn = (
@@ -89,6 +103,15 @@ const pivotIn = (
   const reported = pivot && drawn ? { pivot, box: drawn } : undefined;
   return pivotOf(box, reported, degrees);
 };
+
+/** The middle of what an element draws, in its own coordinates. */
+export const inkMiddle = (item: StudioItem, picture: PicturedTurns): Position =>
+  pivotIn(
+    picture,
+    item,
+    itemBounds(item, entryFor(picture.itemBounds, item.id)),
+    0
+  );
 
 /** The whole pixels that a box touches. */
 const wholeBox = ({ x, y, width, height }: ItemBounds): ItemBounds => {

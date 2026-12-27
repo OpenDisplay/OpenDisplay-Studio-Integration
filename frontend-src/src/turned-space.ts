@@ -122,17 +122,19 @@ export const framePoint = (box: ItemBounds): Position => ({
   y: box.y + Math.floor(box.height / 2),
 });
 
-const findTurns = (
+/**
+ * For each container, the turns that count for the places in it as one, with its own. `frames` are
+ * those of `canvasFrames`: only the picture says where an automatic layout has put a container.
+ * A turned one without a frame there is left out, with all in it.
+ */
+export const turnsInside = (
   items: StudioItem[],
   frames: Record<string, ItemBounds>
 ): Map<string, Turn> => {
-  const turns = new Map<string, Turn>();
   const inside = new Map<string, Turn>();
   for (const { item, offset, parent, arranged } of withOffsets(items)) {
     const around = parent ? inside.get(parent.id) : NO_TURN;
-    if (!around) continue;
-    turns.set(item.id, around);
-    if (!isContainer(item)) continue;
+    if (!around || !isContainer(item)) continue;
     const degrees = ownRotation(item);
     const frame = arranged
       ? entryFor(frames, item.id)
@@ -143,14 +145,23 @@ const findTurns = (
       inside.set(item.id, after(around, own));
     }
   }
+  return inside;
+};
+
+const findTurns = (
+  items: StudioItem[],
+  frames: Record<string, ItemBounds>
+): Map<string, Turn> => {
+  const inside = turnsInside(items, frames);
+  const turns = new Map<string, Turn>();
+  for (const { item, parent } of withOffsets(items)) {
+    const around = parent ? inside.get(parent.id) : NO_TURN;
+    if (around) turns.set(item.id, around);
+  }
   return turns;
 };
 
-/**
- * For each item, the turns of all containers around it as one. `frames` are those of
- * `canvasFrames`: only the picture says where an automatic layout has put a container.
- * What is in a turned one without a frame there is left out.
- */
+/** For each item, the turns of all containers around it as one. */
 export const turnsAround = keptPerPicture(findTurns);
 
 /**

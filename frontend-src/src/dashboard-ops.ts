@@ -14,6 +14,7 @@ import {
   locate,
   moveItem,
   moveRelative,
+  type Translate,
   removeFromTree,
 } from "./tree";
 import { sameValue } from "./section-defaults";
@@ -393,19 +394,20 @@ export const removeItem = (dashboard: Dashboard, itemId: string): void => {
 
 /**
  * Move a layer next to another, in the same container or in the target's: `before` means
- * above it in the layer list. The layer keeps its place on the display.
+ * above it in the layer list. `translate` keeps its place on the display.
  */
 export const moveLayer = (
   dashboard: Dashboard,
   itemId: string,
   targetId: string,
-  edge: "before" | "after" | "inside"
+  edge: "before" | "after" | "inside",
+  translate: Translate = translateItem
 ): void => {
   if (edge === "inside") {
-    moveItem(dashboard, itemId, targetId || undefined, translateItem);
+    moveItem(dashboard, itemId, targetId || undefined, translate);
     return;
   }
-  moveRelative(dashboard, itemId, targetId, edge, translateItem);
+  moveRelative(dashboard, itemId, targetId, edge, translate);
 };
 
 /** Gives an item a new name; an empty one is ignored. */
