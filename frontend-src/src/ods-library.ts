@@ -9,6 +9,7 @@ import { emit } from "./events";
 import { findTemplates, templateName } from "./group-templates";
 import { belongsToUser, originText } from "./installed-packages";
 import { strings } from "./strings";
+import { DRAWING_TYPE } from "./svg-drawing";
 import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
@@ -54,6 +55,15 @@ const containerEntry = (): CatalogEntry => ({
   name: strings.library.container,
   description: strings.library.containerHint,
   icon: "mdi:select-all",
+});
+
+/** Asks for a drawing first, and then adds an Image with it. It stands beside the Image. */
+const drawingEntry = (): PrimitiveEntry => ({
+  id: DRAWING_TYPE,
+  name: strings.svgDrawing.title,
+  description: strings.svgDrawing.description,
+  icon: "mdi:svg",
+  category: "media",
 });
 
 /** The element catalog: search, click to add, drag onto the canvas. Collapses to a rail. */
@@ -881,9 +891,12 @@ export class OdsLibrary extends LitElement {
     }
     const widgets = filterCatalog(this.widgets, this.searchText);
     const containers = filterCatalog([containerEntry()], this.searchText);
-    const primitives = filterCatalog(this.primitives, this.searchText).map(
-      (definition): PrimitiveEntry => ({ ...definition, id: definition.type })
-    );
+    const definitions = this.primitives.map((definition): PrimitiveEntry => ({
+      ...definition,
+      id: definition.type,
+    }));
+    const entries = [...definitions, drawingEntry()];
+    const primitives = filterCatalog(entries, this.searchText);
     return html`
       ${this.renderGhost()}
       <aside class="panel toolbox">

@@ -1284,6 +1284,27 @@ Assistant was off meanwhile. Send the dashboard again.
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
 
+## Colors that a display lacks (17.2a-3b)
+
+- A dark fill that becomes black hides black text, icons and lines on it.
+- Yellow or light gray ink becomes black where the display lacks it, and cannot be seen on black.
+- Yellow ink on white stays yellow on a display that has yellow, and is hard to read.
+- A rectangle that is used as a line and is thicker than 2 pixels counts as a fill, so it can become
+  dots. A bar of a chart that is at most 2 pixels high or wide counts as a line, so it is solid.
+- A pixel of a soft edge that has exactly the color of a dotted fill gets the dots of that fill.
+- A color written in a text, such as `[yellow]`, is replaced by its shortest name. The renderer
+  breaks and cuts a text with these names in it, so a line can hold a little more than before.
+  Only an orange of three digits, such as `[#f80]`, gets a longer one, on a display with orange.
+- A color inside `pattern` and a color with transparency get the nearest color of the display.
+- Each different light fill color takes one more pass over the picture, up to 0.16 seconds on
+  1200×1600. Only the last four are kept, so more of them in one dashboard cost that each time.
+- With the method `none` a photo gets the nearest color, so bright red in it still becomes white on
+  a display without any color.
+
+Accepted: the rule goes by what a color is used for, and not by what is around it. Step 17.12 will
+warn of colors that cannot be told apart.
+Since: 17.2a-3b
+
 ## Old touch areas can come back with an old file
 
 The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
@@ -1390,3 +1411,40 @@ Since: 21.1b
 While an element is dragged, its dotted frame stays where the last picture had it.
 Accepted: Only the backend knows where a tap counts, so the frame comes with the next picture.
 Since: 21.1b
+## An SVG drawing has no text and no pictures in it
+
+The dialog names what it leaves out.
+
+Accepted: a drawing loads no fonts and no files. Text can be turned into paths in the drawing program.
+Since: 17.10e
+
+## Some ways to write an SVG drawing are not understood
+
+- Sizes in `em` and the text of old Inkscape files are lost.
+- A color that a style names itself, such as `--icon: red`, is dropped. `var()` takes its replacement, or
+  black without one.
+- A style rule such as `a rect` does nothing, because a link is a group afterwards.
+- If `viewBox` has other proportions than `width` and `height`, the drawing gets those of `viewBox`, also
+  with `preserveAspectRatio="none"`.
+
+Accepted: the dialog shows the result before the drawing is added.
+Since: 17.10e
+
+## An SVG drawing comes only from the dialog
+
+No media file, web address or entity gives an SVG. A drawing cannot be exchanged in its element, only
+added again. What is left out of a drawing in an imported file is not told.
+
+Accepted: a drawing is checked where it is pasted, and the import draws it cleaned.
+Since: 17.10e
+
+## An SVG drawing can pass the check and be too slow later
+
+Accepted: the check draws it with at most 640 pixels. A larger frame that takes too long shows a gray box
+with a warning.
+Since: 17.10e
+
+## An SVG drawing is scaled once more on a display with margins
+
+Accepted: this is the same for photos. Its edges are slightly softer there.
+Since: 17.10e

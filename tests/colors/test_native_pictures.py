@@ -53,6 +53,8 @@ if TYPE_CHECKING:
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
+    from .test_native_colors import Color
+
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 CHART = (60, 60, 159, 159)
@@ -76,7 +78,7 @@ def photo(x: int, y: int) -> dict[str, Any]:
 
 
 def chart() -> dict[str, Any]:
-    """Return an orange area, which these displays cannot show, and so is solid."""
+    """Return an orange area, which these displays can only show as dots."""
     left, top, right, bottom = CHART
     ends = {"x_start": left, "y_start": top, "x_end": right, "y_end": bottom}
     primitive = {"type": "rectangle", **ends, "fill": "#ff8000", "width": 0}
@@ -135,9 +137,14 @@ async def test_every_way_to_a_picture_gives_the_same_native_colors(
     assert same_picture(shown_picture(studio, result), seen)
 
 
-@pytest.mark.parametrize("palette", ["bwr", "spectra6"])
-async def test_a_photo_has_dots_and_a_chart_beside_it_is_solid(
-    hass: HomeAssistant, studio: OpenDisplayStudioData, palette: str
+@pytest.mark.parametrize(
+    ("palette", "chart_colors"), [("bwr", {BLACK, WHITE}), ("spectra6", {RED, YELLOW})]
+)
+async def test_a_photo_has_dots_and_a_chart_beside_it_has_its_own(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    palette: str,
+    chart_colors: set[Color],
 ) -> None:
     # Without a display it is the palette that the dashboard is designed for.
     dashboard = await studio.dashboards.async_create(colorful(palette=palette))
@@ -145,8 +152,7 @@ async def test_a_photo_has_dots_and_a_chart_beside_it_is_solid(
     picture = await received_by_the_display(hass, dashboard)
 
     assert colors_in(picture) <= INKS[palette]
-    [solid] = colors_in(picture.crop(CHART))
-    assert solid not in {BLACK, WHITE}
+    assert colors_in(picture.crop(CHART)) == chart_colors
     assert {BLACK, WHITE} <= colors_in(picture.crop(PHOTO))
 
 

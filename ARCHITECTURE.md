@@ -446,10 +446,13 @@ color: without a fitting `epaper-dithering` in memory, for a color scheme that S
 for a drive mode, or if the picture has another size than the display. `native_palette` in
 `devices.py` keeps the last palette of each display in memory for the time that it is not loaded,
 and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
-worked. Only then `sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of
-the dashboard. `panel_traits` is what a display is set up as. It is part of `picture_key`, and is
-compared before each upload with what it was when the picture was drawn. See the [color
-spec](docs/color-spec.md).
+worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
+the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
+`native_colors.py` makes dots of them afterwards. If any of it fails, the picture is drawn again as
+it was designed. Only if it worked `sending.py` asks for `dither_mode: none`. Otherwise the upload
+has the method of the dashboard. `panel_traits` is what a display is set up as. It is part of
+`picture_key`, and is compared before each upload with what it was when the picture was drawn. See
+the [color spec](docs/color-spec.md).
 
 ### Pause
 
@@ -1630,6 +1633,13 @@ the size that the frame needs, with 4 million pixels at most, so its edges stay 
 cleaned again each time, because a file or a template can bring one that was never cleaned. One that
 is refused or fails becomes a gray box with a warning, which never quotes it, and the rest is drawn.
 The Code view has the PNG too, because ODL knows no SVG.
+
+`check_drawing {text, left}` (`websocket_images.py`, administrators only) is for a drawing that is
+pasted. It cleans it, draws it once with at most 640 px and stores nothing. The answer has the
+address for the Image, a PNG to show, the size and what was left out. The code of a refusal is
+`drawing_` with the reason, `image_too_large`, or `image_failed` for an unexpected failure, and
+`svg-drawing.ts` has the sentences. The panel never shows the SVG itself, and sends none that is too
+long.
 
 About the process:
 

@@ -80,7 +80,7 @@ B13–B20 and the geometry and caching portions of later entries.
 | B39 | Text-relative icon sizing | 2–4 |
 | B40 | Automatic QR module sizing | 2–4 |
 | B41 | QR readability diagnostics | 1–3 |
-| B42 | SVG intrinsic sizing, subject to R 17.10 | 2–5 |
+| B42 | SVG intrinsic sizing. Done with R 17.10: a new Image has the proportions of its drawing | 2–5 |
 
 ## P5 — Diagnostics and optimisation
 
@@ -295,7 +295,7 @@ allocated frame after layout. Keep the source dimensions separate from the frame
   pixel module size that fits both axes and emit the renderer's `boxsize`. Keep manual
   sizing available. Never stretch or resample a code. Warn if no permitted size fits or
   the result fails readability checks.
-- **SVG.** Subject to R 17.10, use intrinsic dimensions and the view box ratio when
+- **SVG.** Done with R 17.10. Use intrinsic dimensions and the view box ratio when
   available. Support explicit sizes, proportional scaling, Contain, Cover and maximum
   dimensions. Rasterise at the final output size within the existing SVG limits.
 - **Inklets.** Provide the same optional measurement contract in the SDK for built-in
@@ -695,7 +695,7 @@ overrides pause without ending it. The [SVG limits](FEATURES.md#svg-limits) appl
 | Cropping a photo | R17.7 | Shared | Preserve the chosen crop as the frame changes. |
 | Adjusting a photo | R17.8 | Shared | Apply image adjustments before palette conversion. |
 | Uploading a photo | R17.6 | Other | HA stores uploads and Studio references the result. |
-| SVG drawings | R17.10 | Open | Prove bounded offline SVG drawing. |
+| SVG drawings | R17.10 | Other | Done: a pasted drawing becomes an Image, drawn offline in a short helper process with limits. |
 | Bar charts | R18.8 | Shared | Fit ODL bars to time buckets and measured axes. |
 | Expressions | None yet | Shared | Resolve templates in Inklet options before measuring. Keep templates. |
 | Writing a template | R19.4 | Other | The editor suggests entity names and IDs. |

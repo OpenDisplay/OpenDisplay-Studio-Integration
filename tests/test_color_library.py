@@ -8,7 +8,7 @@ from io import BytesIO
 from logging import WARNING
 from threading import Event
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -48,6 +48,17 @@ def library(dither: Callable[..., Any], version: str = "7.1.0") -> ModuleType:
     made.Palette = made.DitherOptions = MagicMock()  # type: ignore[attr-defined]
     made.dither_image = dither  # type: ignore[attr-defined]
     return made
+
+
+# Black and white show another color for it.
+RED_AREA: Final = {
+    "type": "rectangle",
+    "x_start": 2,
+    "y_start": 2,
+    "x_end": 8,
+    "y_end": 8,
+    "fill": "red",
+}
 
 
 def fails(error: BaseException) -> Callable[..., Any]:
@@ -115,7 +126,7 @@ def test_studio_never_loads_the_library_itself(
 @pytest.mark.parametrize(
     ("loaded", "elements", "lines"),
     [
-        (library(fails(ValueError(PRIVATE))), [], 1),
+        (library(fails(ValueError(PRIVATE))), [RED_AREA], 1),
         (library(fails(RustPanicError(PRIVATE))), [], 1),
         # Drawing the photo alone fails before the library is asked.
         (library(Mock()), [photo()], 1),
