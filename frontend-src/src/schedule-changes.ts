@@ -3,7 +3,8 @@ import {
   scheduleFailure,
   scheduleOf,
 } from "./display-schedules";
-import { isUnanswered } from "./error-message";
+import type { DisplaySave } from "./display-saves";
+import { codeFrom, isUnanswered } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type {
@@ -18,6 +19,8 @@ import type {
 interface Change {
   deviceId: string;
   changes: ScheduleChange;
+  /** The entries that the display had when it was sent. */
+  oldIds: string[];
   /** Whether the last news since then say that it is stored. */
   isStored?: boolean;
 }
@@ -26,27 +29,40 @@ interface Failure extends Change {
   text: string;
   /** No answer came, so the change may be stored. */
   isUnsure: boolean;
+  /** What the backend calls that. */
+  code?: string;
 }
 
-/** Only entries that were sent with an ID have to have it: the backend gives it to the others. */
-const isSameList = (stored: ListEntry[], sent: SentListEntry[]): boolean =>
+/** The IDs of the entries that a display has. */
+export const entryIdsOf = (display: ScheduledDisplay): string[] =>
+  (scheduleOf(display).list ?? []).map(({ id }) => id);
+
+/** An entry that was sent without an ID got a new one, so none that was there before is it. */
+const isSameList = (
+  stored: ListEntry[],
+  sent: SentListEntry[],
+  oldIds: string[]
+): boolean =>
   stored.length === sent.length &&
   sent.every(({ id, dashboardId, minutes }, place) => {
     const entry = stored[place];
     const isSame =
       entry.dashboardId === dashboardId && entry.minutes === minutes;
-    return isSame && (id === undefined || entry.id === id);
+    const isIts =
+      id === undefined ? !oldIds.includes(entry.id) : entry.id === id;
+    return isSame && isIts;
   });
 
-/** Whether a display has everything that was to be changed. */
-const hasAll = (
+/** Whether a display has everything that was to be changed. `oldIds` are from before that. */
+export const hasAll = (
   display: ScheduledDisplay,
-  { list, ...others }: ScheduleChange
+  { list, ...others }: ScheduleChange,
+  oldIds: string[]
 ): boolean => {
   const schedule = scheduleOf(display);
   const isSame =
     JSON.stringify({ ...schedule, ...others }) === JSON.stringify(schedule);
-  return isSame && (!list || isSameList(schedule.list ?? [], list));
+  return isSame && (!list || isSameList(schedule.list ?? [], list, oldIds));
 };
 
 /**
@@ -82,6 +98,16 @@ export class ScheduleChanges {
     return failure.isUnsure ? strings.displays.noAnswerHere : failure.text;
   }
 
+  /** What became of the last list for a display. The page of the list says it in its words. */
+  public listSaveOf(deviceId: string): DisplaySave {
+    const isSaving = this.sent.some(
+      (one) => one.deviceId === deviceId && one.changes.list !== undefined
+    );
+    const failure = this.failures.get(deviceId);
+    if (!failure?.changes.list) return { isSaving, failure: "" };
+    return { isSaving, failure: failure.text, code: failure.code };
+  }
+
   /** For a failure that was told elsewhere. */
   public forgetFailure(deviceId: string): void {
     if (this.failures.delete(deviceId)) this.onChange();
@@ -92,10 +118,13 @@ export class ScheduleChanges {
     for (const display of displays) {
       for (const change of this.sent) {
         if (change.deviceId !== display.deviceId) continue;
-        change.isStored = hasAll(display, change.changes);
+        change.isStored = hasAll(display, change.changes, change.oldIds);
       }
       const failure = this.failures.get(display.deviceId);
-      if (failure?.isUnsure && hasAll(display, failure.changes)) {
+      if (
+        failure?.isUnsure &&
+        hasAll(display, failure.changes, failure.oldIds)
+      ) {
         this.failures.delete(display.deviceId);
       }
     }
@@ -109,7 +138,8 @@ export class ScheduleChanges {
   ): Promise<string> {
     const { deviceId } = display;
     const changes = changesToStore(this.applyTo(display), change);
-    const sent: Change = { deviceId, changes };
+    const oldIds = entryIdsOf(display);
+    const sent: Change = { deviceId, changes, oldIds };
     this.sent = [...this.sent, sent];
     this.failures.delete(deviceId);
     this.onChange();
@@ -120,7 +150,8 @@ export class ScheduleChanges {
       const isUnsure = isUnanswered(error);
       if (!isUnsure || !sent.isStored) {
         text = scheduleFailure(error);
-        this.failures.set(deviceId, { ...sent, text, isUnsure });
+        const code = codeFrom(error);
+        this.failures.set(deviceId, { ...sent, text, isUnsure, code });
       }
     }
     this.sent = this.sent.filter((one) => one !== sent);

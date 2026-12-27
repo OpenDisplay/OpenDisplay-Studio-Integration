@@ -9,7 +9,7 @@ import {
 } from "./displays-helpers";
 import { callCount, changeDisplay, lastCall, onCommand } from "./helpers";
 
-/** A display that shows several dashboards in turn. The lists cannot be made in the panel yet. */
+/** A display that shows several dashboards in turn. */
 
 const SET = "opendisplay_studio/set_display_schedule";
 const LIST = [
@@ -17,7 +17,12 @@ const LIST = [
   { id: "b", dashboardId: "draft", minutes: 10 },
   { id: "c", dashboardId: "weather", minutes: null },
 ];
-const IN_TURN = { ...KEPT, dashboardId: null, list: LIST };
+const IN_TURN = {
+  ...KEPT,
+  dashboardId: null,
+  minimumMinutes: 10,
+  list: LIST,
+};
 const TURN = { entryId: "a", endsAt: "2026-12-24T18:40:00+00:00" };
 
 const list = (page: Page) => details(page).locator("ods-display-list");
@@ -39,7 +44,7 @@ test("the details say what takes turns, what is shown now and what is passed ove
   const rows = list(page).getByRole("listitem");
   await expect(rows).toHaveText([
     /My day\s+30 minutes\s+Its turn now, until 18:40/,
-    /Half done \(draft\)\s+10 minutes\s+This one is passed over\./,
+    /Half done \(draft\)\s+10 minutes\s+This one is passed over while/,
     /Weather\s+Until a rule moves on/,
   ]);
   await expect(list(page).locator("[aria-current=true]")).toHaveCount(1);

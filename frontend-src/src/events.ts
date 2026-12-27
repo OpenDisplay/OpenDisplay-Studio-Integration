@@ -101,7 +101,7 @@ export interface OdsEventMap {
   "display-open": { deviceId: string };
   /** Whether a part of the settings has input that is lost if the user leaves now. */
   "unsaved-input": {
-    part: "margins" | "quietHours" | "rule";
+    part: "margins" | "quietHours" | "rule" | "list";
     isUnsaved: boolean;
   };
   /** Something was changed for one display; what is left out stays as it is. */
@@ -111,6 +111,8 @@ export interface OdsEventMap {
   "sent-picture-close": undefined;
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
+  /** Opens the page where the list of a display is made or edited. */
+  "list-edit": undefined;
   "rule-change": { change: RuleChange };
   /** How long a rule lasts, as it is typed. */
   "rule-end-change": { end: RuleEnd };
@@ -125,8 +127,8 @@ export interface OdsEventMap {
   /** Opens the page of a rule, or of one that is new. */
   "rule-add": undefined;
   "rule-edit": { ruleId: string };
-  /** The display has the rule now as its page sent it, although no answer said so. */
-  "rule-stored": undefined;
+  /** The display has now what such a page sent, although no answer said so. */
+  "page-stored": undefined;
   /** The way back of a page inside the settings, and its button. */
   "page-leave": undefined;
   "page-save": undefined;

@@ -131,7 +131,7 @@ describe("the dashboards in turn", () => {
       ["The weather", true],
       ["The half (draft)", false],
       ["The badge (other size)", false],
-      ["A deleted or broken dashboard", false],
+      ["An unknown dashboard (deleted, broken or new)", false],
     ]);
     // Nobody knows whether it fits a display that is out of reach.
     expect(rows(null)[2]).toEqual(["The badge", true]);

@@ -393,6 +393,10 @@
   a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
   dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
   and deleted.
+- Show several dashboards in turn. In the settings under **Displays**, press "Show several in turn",
+  choose the dashboards and how long each is shown, such as the weather for 30 minutes and the
+  calendar for 20. The display then goes through the list by itself. "Show only one" lets one
+  dashboard take its place, and the list is kept for later.
 - Follow another time zone at once. When you change it in the settings of Home Assistant, rules that
   start at a time or by a time pattern use the new one, and so does the end of a rule that runs.
 - A time and a button of the display have shortcuts in a rule. The list of displays and the messages

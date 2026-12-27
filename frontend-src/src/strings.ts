@@ -1,3 +1,4 @@
+import type { TurnUnit } from "./list-draft";
 import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
@@ -368,15 +369,59 @@ export const strings = {
         `Turn: ${dashboard}${time ? ` until ${time}` : ""}`,
       goesOn: "The list goes on with the next update.",
       stopped: `The list does not go on by itself while “${keepUpToDate}” is off.`,
-      passedOver: "This one is passed over.",
+      passedOver: "This one is passed over while it cannot be shown.",
       /** The page knows no more about it. */
-      unknown: "A deleted or broken dashboard",
+      unknown: "An unknown dashboard (deleted, broken or new)",
       noneShown: "None of these can be shown.",
       showOne: "Show only one",
       showOneHelp: "The list is kept, and you can use it again.",
       kept: (count: number): string =>
         `This display also has a list of ${dashboardCount(count)}. It is kept.`,
       useAgain: "Use the list again",
+      makeNew: "Show several in turn",
+      edit: "Edit the list",
+      /** Where a list is made and edited. */
+      page: {
+        help: "Each dashboard is shown for its time, from top to bottom. Then the list begins again.",
+        helpStays:
+          "Each dashboard is shown for its time, from top to bottom. One without a time stays until a rule moves on.",
+        dashboard: (place: number): string => `Dashboard ${place}`,
+        time: (dashboard: string): string => `How long: ${dashboard}`,
+        unit: (dashboard: string): string => `Unit: ${dashboard}`,
+        units: {
+          minutes: "minutes",
+          hours: "hours",
+        } satisfies Record<Exclude<TurnUnit, "stays">, string>,
+        up: (dashboard: string): string => `Move up: ${dashboard}`,
+        down: (dashboard: string): string => `Move down: ${dashboard}`,
+        remove: (dashboard: string): string => `Remove: ${dashboard}`,
+        add: "Add a dashboard",
+        tooFew: "A list needs at least 2 dashboards.",
+        full: "A list can have at most 20 dashboards.",
+        tooMany: "A list can have at most 20 dashboards. Remove some of them.",
+        wrongAmount: (first: string, last: string): string =>
+          `Enter a whole number from ${first} to ${last}.`,
+        tooShort: (dashboard: string, time: string, shortest: string): string =>
+          `${dashboard}: ${time} is shorter than the shortest interval of this display, ` +
+          `${shortest}. ` +
+          "Choose a longer time.",
+        missing:
+          "This dashboard is not known here. Choose another one, or reload the page.",
+        begins:
+          "When you save, the display shows this list instead of its usual dashboard.",
+        endsRules: "A rule runs now. When you save, all rules that run end.",
+        /** Said while the switch is off. */
+        needsUpdates:
+          `The list does not go on by itself while “${keepUpToDate}” is off. ` +
+          "The switch is on the page of this display.",
+        changed:
+          "This was changed elsewhere meanwhile. If you save, your list takes its place.",
+        /** The backend refused one of several that are new. `text` says why. */
+        oneRefused: (text: string): string =>
+          `One of the dashboards that you added cannot be used. ${text}`,
+        notConnected:
+          "Home Assistant does not answer now, so the list cannot be saved. What you entered stays here.",
+      },
     },
     more: "More",
     shortest: "Shortest interval",
