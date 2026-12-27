@@ -1,4 +1,4 @@
-"""Bounded in-process ODL rendering shared by every output surface."""
+"""Bounded ODL rendering shared by every output surface."""
 
 from __future__ import annotations
 
@@ -208,7 +208,7 @@ class _Place:
 
 
 class OdlRenderService:
-    """Keep local rendering bounded without introducing another process."""
+    """Keep local rendering bounded, and with it the process for an SVG drawing."""
 
     def __init__(
         self,
@@ -269,6 +269,16 @@ class OdlRenderService:
         return await self._async_in_slot(
             lambda: asyncio.to_thread(job, *args, **kwargs)
         )
+
+    async def async_run_process[Result](
+        self, run: Callable[[], Coroutine[Any, Any, Result]]
+    ) -> Result:
+        """
+        Wait in one of the render places for a process that `run` starts and ends.
+
+        If the caller is cancelled, `run` goes on, so it must have a limit of its own.
+        """
+        return await self._async_in_slot(run)
 
     async def async_run_limited[Result, *Arguments](
         self,

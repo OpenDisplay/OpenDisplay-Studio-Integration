@@ -184,6 +184,8 @@
   "stored_look.py",
   "strangers_text.py",
   "svg_cleaning.py",
+  "svg_drawings.py",
+  "svg_helper.py",
   "svg_styles.py",
   "switch.py",
   "template_entities.py",
