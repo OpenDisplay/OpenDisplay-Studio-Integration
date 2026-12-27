@@ -742,7 +742,7 @@ Under **More** you find:
 |---|---|---|
 | Shortest interval | 15 minutes, or 1 minute with a cable | Studio waits at least this long between two updates. Less than 15 minutes empties a battery sooner |
 | Longest interval | 1 hour | Studio checks the dashboard after this time, even if nothing seems to have changed. Choose from 5 minutes to 7 days |
-| Quiet hours | Off | Studio does not update the display by itself then. What you or an automation send still goes out |
+| Quiet hours | Off | Studio does not refresh the content then. Rules and turns go on. What you or an automation send still goes out |
 | Hidden by the frame | 0 at each edge | How many pixels the frame around the display covers. See [below](#keep-dashboards-clear-of-the-frame) |
 
 You can still send any other dashboard to the display. The usual one comes back at the next update:

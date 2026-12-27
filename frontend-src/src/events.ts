@@ -25,7 +25,8 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
-  DisplaySchedule,
+  ScheduleChange,
+  ScheduledDisplay,
   GridLayout,
   Margins,
   PauseChange,
@@ -103,7 +104,7 @@ export interface OdsEventMap {
     isUnsaved: boolean;
   };
   /** Something was changed for one display; what is left out stays as it is. */
-  "schedule-change": { changes: Partial<DisplaySchedule> };
+  "schedule-change": { changes: ScheduleChange };
   "quiet-hours-change": { hours: QuietHours | null };
   "margins-save": { margins: Margins };
   "sent-picture-close": undefined;
@@ -159,6 +160,8 @@ export interface OdsEventMap {
   "guide-close": undefined;
   /** The display is kept up to date after all, although no answer said so. */
   "guide-kept": undefined;
+  /** The display of the guide as it is now. Without one, nobody knows. */
+  "guide-display": { display?: ScheduledDisplay };
   "guide-action": { action: GuideAction };
   // header
   "show-dashboards": undefined;

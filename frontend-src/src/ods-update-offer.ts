@@ -9,10 +9,13 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import { afterSendText } from "./display-pause";
 import {
+  changesToKeep,
+  isInList,
   isKeptWith,
-  replacedDashboard,
+  replacedText,
   returningDashboard,
   scheduleFailure,
+  usesList,
 } from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
@@ -111,10 +114,11 @@ export class OdsUpdateOffer extends LitElement {
   /** Why the display is not kept up to date, if that failed. */
   private async keepOne(
     hass: HomeAssistant,
-    { deviceId, name }: ScheduledDisplay
+    display: ScheduledDisplay
   ): Promise<{ name: string; reason: string } | undefined> {
+    const { deviceId, name } = display;
     try {
-      const changes = { dashboardId: this.sent.id, automatic: true };
+      const changes = changesToKeep(display, this.sent.id);
       await api.setDisplaySchedule(hass, deviceId, changes);
       return undefined;
     } catch (error) {
@@ -128,6 +132,8 @@ export class OdsUpdateOffer extends LitElement {
       (display) => !isKeptWith(display, sent.id)
     );
     if (!hass || displays.length === 0 || this.isSaving) return;
+    // A list can have begun while there was no connection, and this would stop it.
+    if (!this.watch.isCurrent) return;
     this.isSaving = true;
     this.isAccepted = true;
     this.failures = [];
@@ -185,16 +191,19 @@ export class OdsUpdateOffer extends LitElement {
   }
 
   private renderButton(displays: ScheduledDisplay[]): TemplateResult {
-    const { keep, keepSeveral } = strings.displays.offer;
+    const { keep, keepInTurn, keepSeveral } = strings.displays.offer;
+    const [first] = displays;
+    const textFor = isInList(first, this.sent.id) ? keepInTurn : keep;
     return html`
       <div class="actions">
         <ha-button
           appearance="filled"
           aria-busy=${this.isSaving ? "true" : "false"}
+          aria-disabled=${this.watch.isCurrent ? "false" : "true"}
           @click=${this.keep}
         >
           <span class="label">
-            ${displays.length > 1 ? keepSeveral : keep(displays[0].name)}
+            ${displays.length > 1 ? keepSeveral : textFor(first.name)}
           </span>
         </ha-button>
       </div>
@@ -206,14 +215,17 @@ export class OdsUpdateOffer extends LitElement {
     // Of several, the line of each display tells it.
     const isTold = this.deviceIds.length > 1;
     const following = this.followingText(display);
-    const replaced = replacedDashboard(display, this.sent.id);
-    // The usual one is named already if it is the one that returns.
-    const isNamed = Boolean(following) && !display.pause && !display.running;
-    const doesReplace = this.canKeep && replaced && !isNamed;
-    const { replaces } = strings.displays.offer;
+    const { offer } = strings.displays;
+    const replaced = this.canKeep
+      ? replacedText(display, this.sent.id, offer)
+      : "";
+    const isReturning = following && !display.pause && !display.running;
+    // Both name the usual dashboard, or the list, which only the second says is kept.
+    const isTwice = isReturning && Boolean(replaced);
+    const isList = usesList(display);
     return [
-      ...(following && !isTold ? [following] : []),
-      ...(doesReplace ? [replaces(display.name, replaced)] : []),
+      ...(following && !isTold && !(isTwice && isList) ? [following] : []),
+      ...(replaced && !(isTwice && !isList) ? [replaced] : []),
     ];
   }
 

@@ -1228,6 +1228,14 @@ export interface ListEntry {
   minutes: number | null;
 }
 
+/** One that is stored. An entry that has no ID yet gets one. */
+export type SentListEntry = Omit<ListEntry, "id"> & { id?: string };
+
+/** What the user changes about a schedule. What is left out stays as it is. */
+export type ScheduleChange = Partial<Omit<DisplaySchedule, "list">> & {
+  list?: SentListEntry[];
+};
+
 /** Whose turn it is in the list of a display. */
 export interface ListTurn {
   entryId: string;

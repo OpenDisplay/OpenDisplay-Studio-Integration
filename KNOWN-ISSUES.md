@@ -480,3 +480,10 @@ cannot stop earlier. A very large one takes that much memory until it is drawn. 
 a smaller picture in the settings of the camera.
 Accepted: Home Assistant already holds that picture in its memory. No step adds a limit.
 Since: 17.7a
+## A broken dashboard of a list has no name in the details of the display
+While it is not its turn, the list names it "A deleted or broken dashboard", because the tab
+"Displays" gets only the dashboards that can be used. The same stands there for one that was made in
+another browser since the page was opened. A way around: reload the page, and look at the list of
+dashboards, which names broken ones.
+Accepted: Lists cannot be made in the panel yet. No step removes it yet.
+Since: 15.7c

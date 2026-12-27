@@ -11,7 +11,7 @@ import {
   MaybeStoredError,
   messageFrom,
 } from "./error-message";
-import { scheduleFailure } from "./display-schedules";
+import { changesToKeep, scheduleFailure } from "./display-schedules";
 import {
   beginGuide,
   hasStarter,
@@ -36,6 +36,7 @@ import type {
   Display,
   DisplayDevice,
   HomeAssistant,
+  ScheduledDisplay,
   Starter,
 } from "./types";
 
@@ -153,6 +154,7 @@ const rememberClosed = (): void => {
 export class GuideSession {
   private guide?: Guide;
   private isOpen = false;
+  private display?: ScheduledDisplay;
   private hadDevices = false;
   private lastId = 0;
   /** Counts the questions and the changes that make an answer to an older one void. */
@@ -241,6 +243,11 @@ export class GuideSession {
         void this.draw();
         break;
     }
+  }
+
+  /** What the user sees of the display. Nothing if nobody knows how it is now. */
+  public noteDisplay(display?: ScheduledDisplay): void {
+    this.display = display;
   }
 
   /** No answer came to that, but the backend tells that it is stored. */
@@ -436,7 +443,10 @@ export class GuideSession {
     return devices.find(({ id }) => id === display.deviceId)?.name ?? "";
   }
 
-  /** Makes it the usual dashboard of its display. Says why that did not work. */
+  /**
+   * Makes it the usual dashboard of its display. Says why that did not work. One that was
+   * stored by an earlier try may take turns there by now, and then the list has to stay.
+   */
   private async keepUpToDate(id: number, stored: Dashboard): Promise<string> {
     const hass = this.owner.hass();
     const { deviceId } = stored.display;
@@ -444,7 +454,7 @@ export class GuideSession {
     if (this.isShown(id)) this.change({ work: "storing" });
     let keepError = "";
     try {
-      const changes = { dashboardId: stored.id, automatic: true };
+      const changes = changesToKeep(this.display, stored.id);
       await api.setDisplaySchedule(hass, deviceId, changes);
     } catch (reason) {
       keepError = scheduleFailure(reason);

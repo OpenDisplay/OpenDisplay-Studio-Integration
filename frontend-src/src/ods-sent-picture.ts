@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { DeliveryMessage } from "./delivery-status";
 import { DeliveryWatch } from "./delivery-watch";
 import { afterSendText } from "./display-pause";
+import { shownInTurn } from "./display-schedules";
 import { emit } from "./events";
 import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
@@ -360,7 +361,10 @@ export class OdsSentPicture extends LitElement {
     }
     const time = momentText(shown.at, clockOf(this.hass));
     const next = this.outcome ? undefined : nextDashboard(display);
-    const texts = [exact(display.name, time), ...(next ? [returns(next)] : [])];
+    const isInTurn = shownInTurn(display, this.dashboards) > 1;
+    const { goesOn } = strings.displays.list;
+    const following = isInTurn ? goesOn : returns(next ?? "");
+    const texts = [exact(display.name, time), ...(next ? [following] : [])];
     return html`
       <p class="note">${texts.join(" ")}</p>
     `;

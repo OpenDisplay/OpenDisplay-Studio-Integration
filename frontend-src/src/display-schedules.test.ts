@@ -7,13 +7,13 @@ import {
   isHardOnBattery,
   longestChoices,
   nextUpdateText,
-  replacedDashboard,
+  replacedText,
   returningDashboard,
   scheduleFailure,
   shortestChoices,
-  shownText,
   usualLabel,
 } from "./display-schedules";
+import { shownText } from "./display-lists";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -464,16 +464,6 @@ describe("while a rule runs", () => {
     expect(shown({ running, pause })).toBe("");
     expect(shown({ pause })).toBe("");
   });
-
-  it("a list shows the dashboard whose turn it is, unless a rule runs", () => {
-    const list = [{ dashboardId: "weather", minutes: null }];
-    const display = (values: Partial<ScheduledDisplay> = {}) =>
-      displayWith({ dashboardId: null, list }, values);
-    expect(shownText(display(), ALL, CLOCK)).toBe("The weather");
-    expect(shownText(display({ running }), ALL, CLOCK)).toBe(
-      "The laundry until 10:10"
-    );
-  });
 });
 
 describe("the dashboard that comes back", () => {
@@ -514,19 +504,25 @@ describe("the dashboard that comes back", () => {
 });
 
 describe("the dashboard that another one takes the place of", () => {
+  const replaced = (display: ScheduledDisplay, newId: string): string =>
+    replacedText(display, newId, {
+      replaces: (_display, name) => name,
+      replacesList: () => "a list",
+    });
+
   it("is named, also when its switch is off or it is a draft", () => {
     const isOff = displayWith({ automatic: false });
 
-    expect(replacedDashboard(isOff, "day")).toBe("The weather");
+    expect(replaced(isOff, "day")).toBe("The weather");
     const isDraft = displayWith({}, { dashboard: usual("draft") });
-    expect(replacedDashboard(isDraft, "day")).toBe("The weather");
+    expect(replaced(isDraft, "day")).toBe("The weather");
   });
 
   it("is none if it is the same, was deleted, or there is none", () => {
-    expect(replacedDashboard(displayWith(), "weather")).toBeUndefined();
+    expect(replaced(displayWith(), "weather")).toBe("");
     const isGone = displayWith({}, { dashboard: usual("deleted", null) });
-    expect(replacedDashboard(isGone, "day")).toBeUndefined();
-    expect(replacedDashboard(displayWith(null), "day")).toBeUndefined();
+    expect(replaced(isGone, "day")).toBe("");
+    expect(replaced(displayWith(null), "day")).toBe("");
   });
 });
 
