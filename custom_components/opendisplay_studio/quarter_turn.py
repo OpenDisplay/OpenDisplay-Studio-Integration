@@ -11,6 +11,7 @@ a quarter turn about a whole place brings each pixel onto exactly one other.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import chain, product
 from math import floor, isfinite
 from typing import TYPE_CHECKING, Any, Final, TypeGuard
 
@@ -132,8 +133,7 @@ def turned_element(
 def _corner(element: dict[str, Any]) -> Point | None:
     """Return the whole pixel at which an element begins, if it says that plainly."""
     places = [(element.get(x_key), element.get(y_key)) for x_key, y_key in CORNER_KEYS]
-    places += element.get("points", [])[:1]
-    for x, y in places:
+    for x, y in chain(places, element.get("points", ())):
         if _is_plain_number(x) and _is_plain_number(y):
             return floor(x), floor(y)
     return None
@@ -159,25 +159,34 @@ def _move_before(turn: Turn, corner: Point, bounds: Box, picture_size: Size) -> 
     move_x += _way_inside(moved.x, moved.right, width)
     move_y += _way_inside(moved.y, moved.bottom, height)
 
-    # One pixel more where the pivot would lie between two, to the side with room.
-    moved = bounds.moved(move_x, move_y)
-    is_x_odd, is_y_odd = _odd_axes(
-        turn, (move_x, move_y), has_room_across=moved.width < width
+    # The pivot has to be whole, so it may take one pixel more, where the least is lost.
+    picture = Box(0, 0, width, height)
+    moves = [(move_x + x, move_y + y) for x, y in product((0, 1, -1), repeat=2)]
+    return max(
+        (move for move in moves if _has_whole_pivot(turn, move)),
+        key=lambda move: _visible_pixels(turn, move, bounds, picture),
     )
-    if is_x_odd:
-        move_x += 1 if moved.right < width else -1
-    if is_y_odd:
-        move_y += 1 if moved.bottom < height else -1
-    return move_x, move_y
 
 
-def _odd_axes(turn: Turn, move: Point, *, has_room_across: bool) -> tuple[bool, bool]:
-    """Return whether to move by one more pixel across and down for a whole pivot."""
+def _has_whole_pivot(turn: Turn, move: Point) -> bool:
     x, y = _rest(turn, move)
     if turn.degrees == HALF:
-        return x % 2 == 1, y % 2 == 1
-    is_odd = (x + y) % 2 == 1
-    return is_odd and has_room_across, is_odd and not has_room_across
+        return x % 2 == 0 and y % 2 == 0
+    return (x + y) % 2 == 0
+
+
+def _visible_pixels(turn: Turn, move: Point, bounds: Box, picture: Box) -> int:
+    """Return how much is in the picture, both upright after the move and turned."""
+    move_x, move_y = move
+    upright = _overlap(bounds, picture.moved(-move_x, -move_y))
+    turned = _overlap(turn.box(upright), picture)
+    return turned.width * turned.height
+
+
+def _overlap(one: Box, other: Box) -> Box:
+    x, y = max(one.x, other.x), max(one.y, other.y)
+    right, bottom = min(one.right, other.right), min(one.bottom, other.bottom)
+    return Box(x, y, max(0, right - x), max(0, bottom - y))
 
 
 def _way_inside(start: int, end: int, size: int) -> int:

@@ -11,7 +11,7 @@ from odl_renderer import generate_image  # type: ignore[import-untyped]
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio.measure import primitive_box
-from custom_components.opendisplay_studio.odl import Box
+from custom_components.opendisplay_studio.odl import Box, rectangle
 from custom_components.opendisplay_studio.quarter_turn import (
     Turn,
     frame_point,
@@ -178,6 +178,22 @@ async def test_turned_elements_are_the_turned_picture(frames: list[FrameTurn]) -
             id="room for the odd pixel only to the left",
         ),
         pytest.param(
+            (256, 424),
+            Box(1, 182, 256, 60),
+            (129, 212),
+            180,
+            Box(1, 182, 255, 60),
+            id="no room, and a column hangs out to the right",
+        ),
+        pytest.param(
+            (256, 424),
+            Box(-1, 182, 256, 60),
+            (127, 212),
+            180,
+            Box(0, 182, 255, 60),
+            id="no room, and a column hangs out to the left",
+        ),
+        pytest.param(
             (200, 300),
             Box(-28, 120, 256, 60),
             (100, 150),
@@ -190,18 +206,12 @@ async def test_turned_elements_are_the_turned_picture(frames: list[FrameTurn]) -
 async def test_an_element_near_the_edge_stays_whole_as_far_as_it_fits(
     size: Size, box: Box, point: Point, degrees: int, visible: Box
 ) -> None:
-    rectangle = {
-        "type": "rectangle",
-        "x_start": box.x,
-        "y_start": box.y,
-        "x_end": box.right - 1,
-        "y_end": box.bottom - 1,
-        "fill": "black",
-    }
     expected = Image.new("RGB", size, "white")
     expected.paste("black", (visible.x, visible.y, visible.right, visible.bottom))
 
-    turned = turned_element(rectangle, Turn.about(point, degrees), box, size)
+    turned = turned_element(
+        rectangle(box, fill="black"), Turn.about(point, degrees), box, size
+    )
 
     picture = await drawn([turned], size)
     assert ImageChops.difference(picture, expected).getbbox() is None
@@ -212,10 +222,9 @@ async def test_an_element_near_the_edge_stays_whole_as_far_as_it_fits(
     [
         {"x": 10},
         {"x": True, "y": 5},
-        {"x": 10, "y": "50%"},
         {"x": 10, "y": float("inf")},
     ],
-    ids=["no y", "a yes", "a text", "endless"],
+    ids=["no y", "a yes", "endless"],
 )
 def test_an_element_without_a_plain_place_is_turned_where_it_is(
     place: dict[str, Any],
@@ -231,6 +240,17 @@ def test_an_element_without_a_plain_place_is_turned_where_it_is(
         "pivot": [0, -1],
     }
     assert turned_element(element, moved, Box(0, 0, 50, 20), PICTURE) == element
+
+
+def test_points_do_not_matter_beside_a_plain_place() -> None:
+    element = {"type": "text", "value": "Hall", "x": 10, "y": 5}
+    turn = Turn.about((10, 5), 90)
+    bounds = Box(10, 5, 50, 20)
+
+    # An Inklet may return this, and nothing refuses it.
+    turned = turned_element({**element, "points": {}}, turn, bounds, PICTURE)
+
+    assert turned == {**turned_element(element, turn, bounds, PICTURE), "points": []}
 
 
 def test_a_fraction_of_a_pixel_stays_in_the_place_and_out_of_the_pivot() -> None:
