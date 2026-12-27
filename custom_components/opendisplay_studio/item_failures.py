@@ -12,6 +12,7 @@ from .const import LOGGER
 from .hanging_runs import HangingRunError
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .strangers_text import shown_text
+from .validation import without_picture_data
 
 MAX_MESSAGE_LENGTH: Final = 300
 # Of a longer one nothing after this is looked at.
@@ -54,7 +55,7 @@ def message_of(error: BaseException) -> str:
     message = text_of(error) or ""
     # Half of a surrogate pair could not be sent to the panel.
     text = message[:MAX_MESSAGE_READ].encode("utf-8", "replace").decode()
-    return shown_text(text, MAX_MESSAGE_LENGTH)
+    return shown_text(without_picture_data(text), MAX_MESSAGE_LENGTH)
 
 
 def error_text(error: BaseException) -> str:

@@ -21,6 +21,7 @@ from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
 from .validation import (
+    MAX_EMBEDDED_LENGTH,
     DashboardValidationError,
     boolean,
     box,
@@ -29,6 +30,7 @@ from .validation import (
     expression,
     fail,
     integer,
+    is_data_address,
     reach,
     rotation,
     single_expression_body,
@@ -74,6 +76,8 @@ class _Walk:
     ids: set[str] = field(default_factory=set)
     used_names: set[str] = field(default_factory=set)
     has_debug_grid: bool = False
+    # The characters of the pictures inside the dashboard so far.
+    embedded_length: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -395,6 +399,24 @@ def _validate_widget(
     return item
 
 
+def _count_embedded(primitive: dict[str, Any], key: str, walk: _Walk) -> None:
+    """Count the picture inside a field, or refuse one that is too much."""
+    value = primitive.get(key)
+    if not isinstance(value, str) or not is_data_address(value):
+        return
+    length = len(value.strip())
+    left = MAX_EMBEDDED_LENGTH - walk.embedded_length
+    if length > left:
+        error = DashboardValidationError(
+            f"primitive.{key}: the pictures inside a dashboard can have at most "
+            f"{MAX_EMBEDDED_LENGTH} characters together; this one has {length}, and "
+            f"{left} are left"
+        )
+        error.field = key
+        raise error
+    walk.embedded_length += length
+
+
 def _validate_primitive(
     value: dict[str, Any], walk: _Walk, place: _Place
 ) -> dict[str, Any]:
@@ -410,6 +432,8 @@ def _validate_primitive(
         if walk.has_debug_grid:
             fail("primitive.type: a dashboard can have only one debug_grid")
         walk.has_debug_grid = True
+    for key in walk.primitives.keys_of_shape(primitive_type, "image"):
+        _count_embedded(primitive, key, walk)
     expressions = primitive_expressions(
         value, walk.primitives, primitive_type, relative=place.relative
     )

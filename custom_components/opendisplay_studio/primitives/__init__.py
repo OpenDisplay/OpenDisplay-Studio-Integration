@@ -21,6 +21,8 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.fonts import FONT_PATTERN
 from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.validation import (
+    LONG_ADDRESS,
+    MAX_EMBEDDED_LENGTH,
     MAX_TEXT_LENGTH,
     DashboardValidationError,
     boolean,
@@ -543,6 +545,18 @@ def _check_color(
     return color(value, name, allow_none=bool(field.get("nullable")))
 
 
+def _check_image(
+    field: dict[str, Any],
+    value: object,
+    name: str,
+    _display: tuple[int, int],
+    _relative: bool,  # noqa: FBT001
+) -> str:
+    if isinstance(value, str) and LONG_ADDRESS.match(value):
+        return string(value, name, MAX_EMBEDDED_LENGTH)
+    return _normalize_text(field, value, name)
+
+
 _CHECKS: dict[str, Check] = {
     "number": _check_number,
     "slider": _check_slider,
@@ -553,6 +567,7 @@ _CHECKS: dict[str, Check] = {
     "flags": lambda field, value, name, _d, _r: _flags(value, field["options"], name),
     "font": lambda _f, value, name, _d, _r: _font(value, name),
     "icon": lambda _f, value, name, _d, _r: _icon(value, name),
+    "image": _check_image,
     "points": lambda _f, value, name, display, relative: _points(
         value, name, display, relative=relative
     ),

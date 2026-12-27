@@ -661,8 +661,9 @@ async def _async_code(  # noqa: PLR0913, PLR0917
             element if _is_changing(element) else await sharp(element)
             for element in elements
         ]
-    text_of_elements: str = yaml.safe_dump(
-        elements, sort_keys=False, allow_unicode=True
+    # In a thread, because the text of a picture inside the dashboard can be long.
+    text_of_elements: str = await asyncio.to_thread(
+        yaml.safe_dump, elements, sort_keys=False, allow_unicode=True
     )
     return text_of_elements
 
