@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.helpers.json import json_bytes
 
-from .assistant_hiding import shown_id, without_secrets
+from .assistant_hiding import shown_id, with_hidden_texts, without_secrets
 from .assistant_tools import MAX_ANSWER
 from .const import DOMAIN
 from .delivery import DashboardCheckError, async_render_dashboard
@@ -72,7 +72,13 @@ async def async_told_of_check(
     except DashboardCheckError as err:
         failed = {"code": "check_failed", "elements": [], "message": str(err)}
         return {"warnings": [*warnings, failed]}
-    return _told(drawn.compiled, warnings, affected)
+    told = _told(drawn.compiled)
+    if affected is not None:
+        unmeasured = await hass.async_add_executor_job(
+            with_hidden_texts, deepcopy(dashboard), hass.data[DOMAIN].widgets
+        )
+        _of_affected(told, affected, unmeasured)
+    return {**told, "warnings": [*warnings, *told["warnings"]]}
 
 
 def shortened(
@@ -89,27 +95,38 @@ def shortened(
     return {**answer, "warnings": own_warnings}
 
 
-def _told(
-    compiled: CompiledDashboard, warnings: Warnings, affected: set[str] | None
-) -> dict[str, Any]:
-    found = [_told_warning(one) for one in compiled.warnings]
-    positions = compiled.item_bounds
-    not_checked = _left_out(compiled.unchecked)
-    if affected is not None:
-        # In a new dashboard the assistant wrote all ids. Here it may not know one.
-        seen = {one for one in affected if shown_id(one) == one}
-        found = [
-            {**one, "elements": [shown_id(item_id) for item_id in one["elements"]]}
-            for one in found
-            if affected.issuperset(one["elements"])
-        ]
-        positions = {key: positions[key] for key in positions if key in seen}
-        not_checked = {key: not_checked[key] for key in not_checked if key in seen}
+def _told(compiled: CompiledDashboard) -> dict[str, Any]:
     return {
-        "warnings": [*warnings, *found],
-        "positions": positions,
-        "not_checked": not_checked,
+        "warnings": [*map(_told_warning, compiled.warnings)],
+        "positions": compiled.item_bounds,
+        "not_checked": _left_out(compiled.unchecked),
     }
+
+
+def _of_affected(
+    told: dict[str, Any], affected: set[str], unmeasured: set[str]
+) -> None:
+    """
+    Leave only what is about these elements, without an id that is hidden.
+
+    A size could tell a hidden text, so there is none of an element in `unmeasured`.
+    """
+    seen = {item_id for item_id in affected if shown_id(item_id) == item_id}
+    told["positions"] = _only(told["positions"], seen - unmeasured)
+    told["not_checked"] = _only(told["not_checked"], seen)
+    told["warnings"] = [
+        {
+            key: value
+            for key, value in {**one, "elements": [*map(shown_id, elements)]}.items()
+            if unmeasured.isdisjoint(elements) or not isinstance(value, int | float)
+        }
+        for one in told["warnings"]
+        if affected.issuperset(elements := one["elements"])
+    ]
+
+
+def _only(values: dict[str, Any], keys: set[str]) -> dict[str, Any]:
+    return {key: value for key, value in values.items() if key in keys}
 
 
 def _told_warning(warning: RenderWarning) -> dict[str, Any]:

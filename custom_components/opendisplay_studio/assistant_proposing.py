@@ -148,6 +148,9 @@ class ProposingTool(StudioTool):
                 refusal = FORGOTTEN
             if refusal is not None:
                 raise RefusedError(refusal)
+            if change is not None:
+                # Nothing is awaited from here on, so it cannot change any more.
+                _dashboard_of(hass, change.base["id"], change.base["updatedAt"])
             draft = Draft(llm_context.platform, inputs["note"], content, change)
             proposal = proposals.keep(draft, inputs.get("proposal_id"))
         except (DashboardFileError, DashboardValidationError, YamlReadError) as err:
@@ -244,8 +247,9 @@ class ProposeChanges(ProposingTool):
         "layout. Beside set and add, into names a container, or null for the display, "
         "and after the element below it, or null for the back. Without after it goes "
         "to the front. x and y count from the container. In a basic dashboard, into is "
-        "a region and there is no after. An error names the operation by its number "
-        "from 1, and then there is no proposal. To correct one that waits, give its "
+        "a region and there is no after. An error in an operation has its number, "
+        "from 1. An error in the result has the id of the element or the field of the "
+        "dashboard. Then there is no proposal. To correct one that waits, give its "
         "proposal_id with all operations. warnings, positions and not_checked are only "
         "about elements that were added, set or moved, and what is in them."
     )
@@ -267,13 +271,20 @@ class ProposeChanges(ProposingTool):
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> Checked:
         operations = await _async_written(hass, inputs, "changes")
-        base = saved_dashboard(hass, inputs["dashboard_id"])
-        if inputs["version"] != base["updatedAt"]:
-            raise RefusedError(OUTDATED)
-        changes = changed_design(export_file(base)["dashboard"], operations)
+        base = _dashboard_of(hass, inputs["dashboard_id"], inputs["version"])
+        types = hass.data[DOMAIN].widgets.widget_types
+        changes = changed_design(export_file(base)["dashboard"], operations, types)
         check = partial(_checked_changes, hass, changes, base)
         checked = await async_checked_file(hass, changes.design, check)
         return checked._replace(change=Change(base, operations, changes.affected))
+
+
+def _dashboard_of(hass: HomeAssistant, dashboard_id: str, version: str) -> Dashboard:
+    """Return a saved dashboard, or refuse if this is not its version any more."""
+    dashboard = saved_dashboard(hass, dashboard_id)
+    if dashboard["updatedAt"] != version:
+        raise RefusedError(OUTDATED)
+    return dashboard
 
 
 async def _async_written(hass: HomeAssistant, inputs: Element, key: str) -> Any:
@@ -312,7 +323,7 @@ def _agreed(written: Element, stated: Element) -> Element:
 def _checked_changes(
     hass: HomeAssistant, changes: Changes, base: Dashboard, installation: Installation
 ) -> Checked:
-    """Check a changed dashboard. An error names operations and ids, but no names."""
+    """Check a changed dashboard. An error calls each element by its id."""
     try:
         return _checked(hass, changes.design, base, installation)
     except DashboardValidationError:
@@ -383,12 +394,16 @@ def _used(
             places.uses_other_things(item)
             or places.has_entities_from_template(item)
             or _is_missing(item, installation)
+            or ("widget" in item and any(places.settings_for_sources(item["widget"])))
         ):
             settings = str((item.get("widget"), item.get("expressions")))
             uses.notable.append(("entities_unclear", settings, item["id"]))
         for address in web_addresses([{**item, "children": []}]):
             code = "address_from_template" if address["template"] else "web_address"
-            uses.notable.append((code, address["id"], item["id"]))
+            # The same text can be shown in one place and loaded in another.
+            uses.notable.extend(
+                (code, f"{address['id']} {use}", item["id"]) for use in address["uses"]
+            )
     places.visit(items, note_entity, note_template)
     return _Uses(list(dict.fromkeys(uses.entity_ids)), uses.notable)
 

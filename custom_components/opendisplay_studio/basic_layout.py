@@ -311,6 +311,8 @@ def in_regions(items: object, layout: Layout, display: dict[str, int]) -> object
     placed: list[object] = []
     for item in items:
         region_id = item.get("region") if isinstance(item, dict) else None
+        if isinstance(region_id, str) and region_id.strip() not in frames:
+            fail(f"the layout has no region {region_id}")
         if not isinstance(region_id, str) or region_id not in frames:
             placed.append(item)
             continue
@@ -352,7 +354,9 @@ def apply_layout(
         if not isinstance(region_id, str) or region_id not in frames:
             fail(f"{label}.region: the widget needs a region of the layout")
         if region_id in taken:
-            fail(f"{label}.region has a widget already: a region holds one widget")
+            fail(
+                f"{label}.region: {region_id} has a widget already, and holds only one"
+            )
         taken.add(region_id)
         # `in_regions` misses an id that only the validation of the items cleaned up.
         _check_frame(frames[region_id], layout, display)

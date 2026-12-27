@@ -17,10 +17,9 @@ from homeassistant.components.homeassistant.exposed_entities import (
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .data_providers.resolver import OPTION_REFERENCE_PREFIX, PICK_REFERENCE_PREFIX
 from .entity_places import EntityPlaces
-from .home_entities import ENTITY_SELECTOR
 from .items import every_item
+from .layout_rules import layout_mode
 from .primitives import DEFAULT_PRIMITIVES
 from .private_errors import ADDRESS_SIGN, BLUETOOTH_ADDRESS
 from .validation import is_data_address
@@ -108,6 +107,29 @@ def hide_private(
     return _shown(design, "", hidden), hidden
 
 
+def with_hidden_texts(design: Element, registry: WidgetRegistry) -> set[str]:
+    """
+    Return the ids of the elements whose size or place could tell a hidden text.
+
+    Those are the elements that have one and, if a container around them is automatic,
+    all in it and itself. Changes the design, so give it a copy.
+    """
+    leave_out_pictures(design)
+    found: set[str] = set()
+    for place in hide_private(design, registry)[1]:
+        # Below it, a setting of an Inklet can be called `items` too.
+        way = re.match(r"items\[\d+\](?:\.children\[\d+\])*", place)
+        siblings, around = design["items"], []
+        for index in re.findall(r"\d+", way[0] if way else ""):
+            around.append(siblings[int(index)])
+            siblings = around[-1].get("children", [])
+        found.update(one["id"] for one in around[-1:])
+        for container in around[:-1]:
+            if layout_mode(container) is not None:
+                found.update(one["id"] for one in every_item([container]))
+    return found
+
+
 def without_secrets(value: Element) -> Element:
     """Return data that somebody else made without what looks like a secret."""
     shown: Element = _shown(value, "", [])
@@ -139,8 +161,8 @@ def _hide_settings(
         # Nobody knows what its settings mean.
         widget.update(sources=HIDDEN, options=HIDDEN)
         return
-    data = registry.package(widget["type"]).manifest["data"]
-    parameters = {str(value) for params in data.values() for value in params.values()}
+    for values, key in places.settings_for_sources(widget):
+        values[key] = HIDDEN
     for fields, values in places.settings(widget):
         for field in fields:
             key, [(kind, config)] = field["key"], field["selector"].items()
@@ -149,9 +171,5 @@ def _hide_settings(
                 (config or {}).get("type") == "password"
                 or without_secret(f"{key}:x") == HIDDEN
             )
-            is_parameter = kind == "text" and not parameters.isdisjoint(
-                {OPTION_REFERENCE_PREFIX + key, PICK_REFERENCE_PREFIX + key}
-            )
-            is_unclear = is_parameter or ("data" in field and kind != ENTITY_SELECTOR)
-            if values.get(key) and (is_secret or is_unclear):
+            if values.get(key) and is_secret:
                 values[key] = HIDDEN

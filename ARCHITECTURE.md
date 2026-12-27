@@ -1533,11 +1533,12 @@ switch (`assistant_access`).
 - Each entity in a proposal has to be shared, also in a template or a binding. One that does not
   exist gets the same refusal. What Studio cannot see through is a warning: a template that puts an
   id together, any template for a field that holds entities (the series of a plot, the address of an
-  Image), and an Inklet for a device or an area. A text in a template counts as an entity by the
-  domains of Home Assistant and of shared entities only, so no answer tells which others the home
-  has. A web address is a warning too, because the user has to allow it, and so is one from a
-  template, which could send values to that server. Nothing is evaluated or fetched. A warning
-  names elements by their ids and does not repeat the address.
+  Image), an Inklet for a device or an area, and a text that an Inklet gives to a data source. A
+  text in a template counts as an entity by the domains of Home Assistant and of shared entities
+  only, so no answer tells which others the home has. A web address is a warning too, because the
+  user has to allow it, and so is one from a template, which could send values to that server.
+  Nothing is evaluated or fetched. A warning names elements by their ids and does not repeat the
+  address.
 - Before a proposal is kept, `assistant_check.py` draws it with `Access.NOTHING`
   ([What a picture may read](#what-a-picture-may-read)) and throws the picture away. The answer has
   the warnings, `positions` and `not_checked`, with the ids of the elements but not their names.
@@ -1549,16 +1550,22 @@ switch (`assistant_access`).
   can get wrong, such as an unknown id, and names the operation by its number. The result is not
   validated there, because an operation in between may leave something invalid, as when two Inklets
   of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`, which then count
-  from its new container.
+  from its new container. `set` and `clear` refuse what other fields depend on: the type and the
+  version of an Inklet, and `grouped`. Settings of an Inklet that is not installed cannot be cleared,
+  and the refusal does not tell whether they exist.
 - `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard and is
   not offered to any assistant yet either. It needs the `version` that is saved now, and otherwise
   says to read the dashboard again. The result is checked as a new dashboard is. Only entities that
   the saved dashboard does not name have to be shared, and only what is new in it is a warning.
-  It is compared by dashboard, so an element can be moved or copied.
-- If the result is wrong, it is validated once more with "Operation 3 (clock)" or the id in place of
-  each name, so the error tells what the assistant can look up. The check draws the whole result but
-  tells only of elements that were added, set or moved, with all in them, or of all after a
-  change of the grid. An id that `read_dashboard` hides is "an element that you cannot see".
+  It is compared by dashboard, so an element can be moved or copied. A web address is compared with
+  what it is used for, because a text that is only shown can be an address that an Image loads.
+- If the result is wrong, it is validated once more with the id in place of each name, so the error
+  tells what the assistant can look up. The check draws the whole result but tells only of elements
+  that were added, set or moved, with all in them, or of all after a change of the grid. An id that
+  `read_dashboard` hides is "an element that you cannot see".
+- The size of a hidden text could tell what it is. So an element with one has no position, and its
+  warnings have no numbers. In a container with an automatic layout, this goes for all in it.
+- Directly before the proposal is kept, the version of the saved dashboard is compared again.
 - The proposal keeps the saved dashboard and the operations (`Change`), so that they can be applied
   again to newer work.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was

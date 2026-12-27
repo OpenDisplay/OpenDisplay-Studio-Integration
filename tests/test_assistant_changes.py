@@ -16,10 +16,12 @@ from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
-from .test_basic_layout import basic, in_region
+from .test_basic_layout import basic, in_region, two_by_two
 from .test_items import container, dashboard, text
 
 type Element = dict[str, Any]
+
+TYPES = DEFAULT_REGISTRY.widget_types
 
 
 def design(value: Element) -> Element:
@@ -50,7 +52,7 @@ def tree(items: list[Element]) -> list[Any]:
 def changed(base: Element, *operations: object) -> Changes:
     """Apply operations, and see that the result is a valid dashboard."""
     before = deepcopy((base, operations))
-    changes = changed_design(base, list(operations))
+    changes = changed_design(base, list(operations), TYPES)
     assert (base, operations) == before
     validate_dashboard({"schemaVersion": 1, **changes.design}, DEFAULT_REGISTRY)
     return changes
@@ -59,7 +61,7 @@ def changed(base: Element, *operations: object) -> Changes:
 def refusal(base: Element, *operations: object) -> str:
     before = deepcopy(base)
     with pytest.raises(DashboardValidationError) as refused:
-        changed_design(base, list(operations))
+        changed_design(base, list(operations), TYPES)
     assert base == before
     return str(refused.value)
 
@@ -118,13 +120,13 @@ def test_a_child_can_move_to_the_display_and_its_empty_container_can_go(
 def test_an_operation_can_use_what_an_earlier_one_added(base: Element) -> None:
     changes = changed(
         base,
-        {"add": container("new", [text("e")])},
+        {"add": container(" new ", [text(" e ")])},
         {"set": "a", "into": "new"},
         {"set": "e", "primitive": {"value": "Later"}},
     )
 
     assert tree(changes.design["items"])[-2:] == ["new", ["e", "a"]]
-    assert changes.numbers == {"new": 1, "a": 2, "e": 3}
+    assert changes.affected == {"new", "a", "e"}
 
 
 def test_the_affected_elements_include_all_that_is_in_a_changed_container(
@@ -151,6 +153,8 @@ def test_the_dashboard_itself_can_change(base: Element) -> None:
         ({"set": "x"}, "there is no element with the id x"),
         ({"set": ["a"]}, "there is no element"),
         ({"set": "a", "kind": "widget"}, "kind of an element cannot be set"),
+        ({"set": "box", "grouped": True}, "the type and the version of an Inklet and"),
+        ({"set": "box", "clear": ["grouped"]}, "the type and the version of an Inkl"),
         ({"set": "box", "clear": ["children"]}, "children cannot be cleared"),
         (
             {"set": "a", "clear": ["primitive.x.y"]},
@@ -176,12 +180,18 @@ def test_a_wrong_operation_is_named_by_its_number(
     assert refused.startswith(f"Operation 2: {message}")
 
 
+def test_an_element_without_a_kind_is_no_container(base: Element) -> None:
+    refused = refusal(base, {"add": {"id": "x"}}, {"set": "a", "into": "x"})
+
+    assert refused == "Operation 2: x is not a container"
+
+
 @pytest.mark.parametrize("operations", [None, {}, [], [{"remove": "a"}] * 101])
 def test_changes_are_a_list_of_limited_length(
     base: Element, operations: object
 ) -> None:
     with pytest.raises(DashboardValidationError, match="a list of 1 to 100"):
-        changed_design(base, operations)
+        changed_design(base, operations, TYPES)
 
 
 def test_a_basic_dashboard_has_regions_instead_of_an_order() -> None:
@@ -200,3 +210,12 @@ def test_a_basic_dashboard_has_regions_instead_of_an_order() -> None:
     assert changes.design["layout"] == {**base["layout"], "gap": 0}
     assert "no order" in refusal(base, {"set": "w-a", "after": None})
     assert "decides the frame" in refusal(base, {"set": "w-a", "frame": {"x": 1}})
+
+
+def test_clearing_a_part_of_the_grid_touches_all_inklets() -> None:
+    layout = two_by_two(columnSizes=[1, 3])
+    base = design(basic([in_region("a")], layout))
+
+    changes = changed(base, {"dashboard": {}, "clear": ["layout.columnSizes"]})
+
+    assert changes.affected == {"w-a"}

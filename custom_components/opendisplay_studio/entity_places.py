@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 from typing import Any, Final
 
 from .bindings import BINDINGS
+from .data_providers.resolver import OPTION_REFERENCE_PREFIX, PICK_REFERENCE_PREFIX
 from .home_entities import ENTITY_SELECTOR, entity_config
 from .items import every_item
 from .primitives import ENTITY_ID_PATTERN, ENTITY_SHAPES, PrimitiveRegistry
@@ -118,6 +119,26 @@ class EntityPlaces:
             field["key"] in templates and _can_hold_entity(field)
             for field in definition["fields"]
         )
+
+    def settings_for_sources(self, widget: Element) -> Iterator[tuple[Element, str]]:
+        """
+        Yield the settings that only a data source understands, unless they are empty.
+
+        Each is the values it is in and its key. What an entity is, everybody knows.
+        """
+        if widget["type"] not in self._registry.widget_types:
+            return
+        data = self._registry.package(widget["type"]).manifest["data"]
+        parameters = {str(one) for params in data.values() for one in params.values()}
+        for fields, values in self.settings(widget):
+            for field in fields:
+                key, [kind] = field["key"], field["selector"]
+                is_parameter = kind == "text" and not parameters.isdisjoint(
+                    {OPTION_REFERENCE_PREFIX + key, PICK_REFERENCE_PREFIX + key}
+                )
+                is_data = "data" in field and kind != ENTITY_SELECTOR
+                if values.get(key) and (is_parameter or is_data):
+                    yield values, key
 
     def settings(
         self, widget: dict[str, Any]

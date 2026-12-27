@@ -6,18 +6,27 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from custom_components.opendisplay_studio import assistant_proposing
 from custom_components.opendisplay_studio.assistant_proposing import ProposeChanges
 from custom_components.opendisplay_studio.assistant_yaml import write_yaml
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.widget_reload import (
+    async_reload_widgets,
+    installed_widgets_path,
+)
 
 from . import test_assistant_hiding, test_assistants
-from .test_assistant_hiding import ALARM, SHARED, store
+from .test_assistant_hiding import ACME, ALARM, SHARED, store
 from .test_assistant_hiding import text as any_text
-from .test_assistant_proposing import image, waiting, widget
+from .test_assistant_proposing import image, propose, waiting, widget
 from .test_basic_layout import basic, in_region
 from .test_items import container
+from .test_widgets import widget_item
+from .uploaded_packages import package_files, write_package
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .test_assistants import Assistant
 
     type Item = dict[str, Any]
@@ -74,8 +83,9 @@ async def test_changes_wait_with_their_base_and_the_dashboard_stays(
     assert (proposal.revision, draft.dashboard_id) == (2, dashboard_id)
     assert draft.change is not None
     assert (draft.change.base, draft.change.operations) == (before, [move])
-    assert [one["id"] for one in draft.content["items"]] == ["b", "a"]
-    assert draft.content == {**before, "items": draft.content["items"]}
+    first, second = before["items"]
+    changed = {**first, "primitive": {**first["primitive"], "x": 40}}
+    assert draft.content == {**before, "items": [second, changed]}
     assert saved(reader, dashboard_id) == before
     assert list(answer["positions"]) == ["a"]
 
@@ -127,8 +137,8 @@ async def test_what_the_dashboard_has_already_needs_no_sharing_and_no_warning(
     ("operation", "message"),
     [
         ({"set": "x"}, "Operation 1: there is no element with the id x"),
-        ({"set": "a", "size": 1}, "Operation 1 (a).size is not a setting"),
-        ({"set": "a", "primitive": {"x": "?"}}, "Operation 1 (a)."),
+        ({"set": "a", "size": 1}, "a.size is not a setting"),
+        ({"set": "a", "primitive": {"x": "?"}}, "a."),
         ({"set": "a", "name": ""}, "a.name"),
         ({"set": "a", "name": "(hidden)"}, "(hidden) stands for something"),
         ({"set": "a", "expressions": state_of("sensor.x")}, NOT_SHARED),
@@ -193,16 +203,148 @@ async def test_a_basic_dashboard_keeps_its_rules_and_a_new_grid_touches_all(
 ) -> None:
     items = [in_region("a"), in_region("b")]
     dashboard_id = await store(reader, **basic(items))
+    card = {key: value for key, value in in_region("c").items() if key != "frame"}
     swap = [{"set": "w-a", "into": "b"}, {"set": "w-b", "into": "a"}]
 
     swapped = await change(reader, dashboard_id, *swap)
     grid = await change(reader, dashboard_id, {"dashboard": {"layout": {"gap": 0}}})
     refused = [
         await change(reader, dashboard_id, operation)
-        for operation in ({"add": text("t")}, {"set": "w-a", "into": "b"})
+        for operation in (
+            {"add": text("t")},
+            {"set": "w-a", "into": "b"},
+            {"add": card, "into": "x"},
+        )
     ]
 
     assert set(swapped["positions"]) == set(grid["positions"]) == {"w-a", "w-b"}
-    assert refused[0]["message"].startswith("Operation 1 (t).kind must be widget")
-    assert "region" in refused[1]["message"]
+    assert refused[0]["message"].startswith("t.kind must be widget")
+    assert refused[1]["message"] == (
+        "w-b.region: b has a widget already, and holds only one"
+    )
+    assert refused[2]["message"] == "the layout has no region x"
     assert len(waiting(reader)) == 2
+
+
+@pytest.mark.parametrize("key", ["type", "version"])
+async def test_the_type_and_the_version_of_an_inklet_stay(
+    reader: Assistant, key: str
+) -> None:
+    card = widget("sensor-card", {"entities": [{"id": SHARED}]})
+    dashboard_id = await store(reader, card)
+
+    for operation in (
+        {"set": "card", "widget": {key: "1.0.1"}},
+        {"set": "card", "clear": [f"widget.{key}"]},
+    ):
+        refused = await change(reader, dashboard_id, operation)
+
+        assert "Remove it and add a new one" in refused["message"]
+
+
+async def test_nobody_learns_which_settings_a_missing_inklet_has(
+    reader: Assistant,
+) -> None:
+    gone = widget_item("gone", options={"alarmPin": "4711"})
+    dashboard_id = await store(reader, gone)
+
+    there, absent = [
+        await change(reader, dashboard_id, {"set": "w", "clear": [f"widget.{name}"]})
+        for name in ("options.alarmPin", "sources.nothing")
+    ]
+
+    assert there == absent
+    assert there["message"].startswith("Operation 1: the settings of an Inklet that")
+
+
+@pytest.mark.parametrize(
+    ("url", "code"),
+    [
+        ("https://nas.example/a.png", "web_address"),
+        (
+            "https://nas.example/?{{ states('sensor.kitchen') }}",
+            "address_from_template",
+        ),
+    ],
+)
+async def test_an_address_in_a_text_does_not_allow_an_image_to_load_it(
+    reader: Assistant, url: str, code: str
+) -> None:
+    title = widget_item("section-title", options={"text": url})
+    dashboard_id = await store(reader, title)
+    is_template = code == "address_from_template"
+    new = image("/local/a.png", expressions={"url": url}) if is_template else image(url)
+
+    answer = await change(reader, dashboard_id, {"add": new})
+
+    told = {one["code"]: one["elements"] for one in answer["warnings"]}
+    assert told[code] == ["image"]
+
+
+@pytest.mark.parametrize("is_new", [True, False])
+async def test_a_text_for_a_data_source_is_a_warning(
+    reader: Assistant, tmp_path: Path, *, is_new: bool
+) -> None:
+    reader.hass.config.config_dir = str(tmp_path)
+    folder = installed_widgets_path(reader.hass) / "acme_solar"
+    write_package(folder, package_files(manifest=ACME))
+    await async_reload_widgets(reader.hass)
+    items = [
+        widget_item("acme-solar", options={"account": ALARM}, item_id="option"),
+        widget_item("acme-solar", sources={"device": [{"id": ALARM}]}, item_id="pick"),
+        widget_item("acme-solar", options={"note": ALARM}, item_id="shown"),
+    ]
+
+    if is_new:
+        answer = await propose(reader, write_yaml({"items": items}))
+    else:
+        dashboard_id = await store(reader)
+        added = [{"add": item} for item in items]
+        answer = await change(reader, dashboard_id, *added)
+
+    told = {one["code"]: one["elements"] for one in answer["warnings"]}
+    assert told["entities_unclear"] == ["option", "pick"]
+
+
+@pytest.mark.parametrize("what", ["save", "delete"])
+async def test_a_dashboard_that_changes_during_the_check_is_refused(
+    reader: Assistant, monkeypatch: pytest.MonkeyPatch, what: str
+) -> None:
+    dashboard_id = await store(reader, text("a"))
+    dashboards = reader.hass.data[DOMAIN].dashboards
+    check = assistant_proposing.async_told_of_check
+
+    async def checked_meanwhile(*inputs: Any) -> Item:
+        told: Item = await check(*inputs)
+        if what == "save":
+            new = {**saved(reader, dashboard_id), "name": "New"}
+            await dashboards.async_update(dashboard_id, new)
+        else:
+            await dashboards.async_delete(dashboard_id)
+        return told
+
+    monkeypatch.setattr(assistant_proposing, "async_told_of_check", checked_meanwhile)
+    answer = await change(reader, dashboard_id, {"set": "a", "locked": True})
+
+    code = "dashboard_changed" if what == "save" else "dashboard_unknown"
+    assert answer["error"] == code
+    assert waiting(reader) == []
+
+
+async def test_no_size_tells_how_long_a_hidden_text_is(reader: Assistant) -> None:
+    # In a row, the place of an element tells how wide the one before it is.
+    rules = {"layoutRules": {"display": "flex"}}
+    row = container("row", [text("a"), text("b", name=ADDRESS)], **rules)
+    hidden = widget_item("section-title", options={"text": ADDRESS}, item_id="hidden")
+    hidden["frame"] = {"x": 0, "y": 0, "width": 20, "height": 20}
+    dashboard_id = await store(reader, row, hidden, text("plain"))
+
+    names = ("row", "hidden", "plain")
+    answer = await change(
+        reader, dashboard_id, *({"set": name, "locked": True} for name in names)
+    )
+
+    assert set(answer["positions"]) == {"plain"}
+    about = [one for one in answer["warnings"] if one["elements"] == ["hidden"]]
+    assert about
+    assert not [value for one in about for value in one.values() if type(value) is int]
