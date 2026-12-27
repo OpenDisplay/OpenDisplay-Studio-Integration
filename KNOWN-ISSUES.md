@@ -596,3 +596,11 @@ What runs is stored a moment after the rule. If the power fails in between, the 
 start, but begins only at its next time. A way around: send its dashboard by hand.
 Accepted: It is one start, and only within a moment of saving. No step removes it yet.
 Since: 15.15a
+
+## A dashboard chosen while a button press waits can go out although updates are off
+"Keep up to date" is off, and a press of a button waits whose rule names the usual dashboard. If
+somebody now chooses another usual dashboard, that one can go out once, at once. After that nothing
+goes out by itself again.
+A way around: wait until the picture of the press is on the display, then choose.
+Accepted: It is one picture, and of the dashboard that was just chosen. No step removes it yet.
+Since: 15.15a

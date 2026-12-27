@@ -52,7 +52,10 @@ class ButtonPairs(NamedTuple):
             if not found or not all(map(valid_entity_id, ids)):
                 return text
             replaced.update(found)
-            return ",".join(found.get(one, one) for one in ids)
+            # The others keep their case, and all of them their spaces.
+            return re.sub(
+                r"[^,\s]+", lambda one: found.get(one[0].lower(), one[0]), text
+            )
 
         def copy(value: Any) -> Any:
             if isinstance(value, dict):

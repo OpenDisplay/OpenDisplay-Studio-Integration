@@ -421,7 +421,7 @@ async def test_the_buttons_are_those_of_the_other_display(
         # Home Assistant takes all of these.
         "Nested": [
             {"triggers": [state("Event.Hall_Button_0_1")]},
-            {"trigger": "state", "entity_id": "sensor.a, EVENT.hall_touch_0"},
+            {"trigger": "state", "entity_id": "Sensor.A, EVENT.hall_touch_0"},
         ],
         "Only there": [state(second.entity_id)],
         "Template": [named],
@@ -468,7 +468,7 @@ async def test_the_buttons_are_those_of_the_other_display(
     ]
     nested = [
         {"triggers": [state("event.kitchen_button_0_1")]},
-        {"trigger": "state", "entity_id": "sensor.a,event.kitchen_touch_0"},
+        {"trigger": "state", "entity_id": "Sensor.A, event.kitchen_touch_0"},
     ]
     assert stored == {**triggers, "Pressed": pressed, "Nested": nested}
 
