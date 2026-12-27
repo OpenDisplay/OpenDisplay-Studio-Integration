@@ -600,20 +600,20 @@ Since: 15.15a
 ## The forecast can be wrong after a restart with a rule over a short message
 A restart loses the text of a message. If a rule covers the message then, the forecast may still
 say that the message comes back, but the usual dashboard does. It is right again after the next
-picture. Nothing can start a message before step 15.12d.
+picture.
 Accepted: the display itself shows the right picture.
 Since: 15.12b1
 
 ## Setting the clock back can allow more than 12 short messages an hour
 The messages of the last hour are counted by the clock of Home Assistant. If it is set back, the
-count begins again. The count for rules does the same. Nothing can start a message before 15.12d.
+count begins again. The count for rules does the same.
 Accepted: clocks are rarely set back, and the limit works again from then on.
 Since: 15.12b1
 
 ## A short message that a person sent again can stay longer after a restart
 If a person sends the picture of a running message again and Home Assistant then restarts, the
 message is over, but its picture stays until the next refresh. With "Keep up to date" off that can
-be long. Way around: send the dashboard yourself. Nothing can start a message before 15.12d.
+be long. Way around: send the dashboard yourself.
 Accepted: Studio does not replace at once what a person has sent.
 Since: 15.12b1
 
@@ -629,15 +629,56 @@ Since: 15.12b1
 A display that sleeps can get a message after the picture that already replaced it. And if the power
 fails right after a message came back from under a rule, before the last sends were stored, Studio
 does not know that it is there again. In both cases the message can stay until the next refresh,
-which can be long with "Keep up to date" off. A way around: send the dashboard yourself. Nothing can
-start a message before 15.12d.
+which can be long with "Keep up to date" off. A way around: send the dashboard yourself.
 Accepted: Both need a rare order of events within a short time. No step removes it yet.
 Since: 15.12b1
 
 ## The editor calls a message that is sent again the card with the numbers
 If a person sends the picture of a short message again and the display sleeps, the editor says that
 the card with the numbers waits for this display, and later how that ended. The picture itself is
-right, and "Last sends" calls it "A message". A way around: look there. Nothing can start a message
-before 15.12d.
+right, and "Last sends" calls it "A message". A way around: look there.
 Accepted: Only a name is wrong, and only while such a picture waits. No step removes it yet.
 Since: 15.12c
+
+## A short message can be lost when Home Assistant restarts
+Studio does not store the text. If a message had not reached the display before a restart, for
+example because the display slept, it is not shown later. If that is not certain, the usual dashboard
+comes back at once, perhaps without need. A way around: let the automation show the message again.
+Accepted: The text is private, and a picture too many is better than a message that stays.
+Since: 15.12d
+
+## A power failure within a second of a picture can confuse a short message
+If the power fails just after a message arrived that followed another one within a minute, it can
+stay on a display with "Keep up to date" off until something else is sent. If it fails just after you
+sent a picture during a message, the usual dashboard replaces your picture when the time of the
+message is over. A way around: send the picture you want again.
+Accepted: It needs a power failure in just that second. No step removes it yet.
+Since: 15.12d
+
+## A short message for a sleeping display can appear in a pause and stay until its end
+A message waits for a display that sleeps. If you pause the display then, it can still show the
+message when it wakes up, even after the time of the message. It stays until the pause is over. A way
+around: send a dashboard yourself, which goes out also in a pause.
+Accepted: OpenDisplay has the picture already, and Studio sends nothing by itself in a pause.
+Since: 15.12d
+
+## 12 short messages an hour can cause more than 12 pictures
+Studio counts new messages and not pictures. The usual dashboard comes back after each one, and an
+earlier message that is not over comes back too. So a busy automation costs more battery than 12
+pictures an hour. A way around: put several news into one message.
+Accepted: Each message has to end, or it would stay on the display. No step changes it.
+Since: 15.12d
+
+## A short message stays after its end if the usual dashboard is gone by then
+If the usual dashboard is deleted or becomes a Draft while a message is shown, nothing can follow.
+The message stays until a dashboard can be shown again. A way around: choose another usual dashboard,
+or set it to Ready again. The same happens after a rule.
+Accepted: Studio does not choose a dashboard for the user.
+Since: 15.12d
+
+## Repairs calls a short message that cannot be drawn a dashboard
+If a message that is shown for more than a day cannot be drawn, the text under Settings, Repairs says
+after 24 hours that the dashboard cannot be drawn and asks you to open it. It is the message, and the
+dashboard may be fine. "Last sends" says that it was a message.
+Accepted: A message that cannot be drawn is very rare. No step removes it yet.
+Since: 15.12d

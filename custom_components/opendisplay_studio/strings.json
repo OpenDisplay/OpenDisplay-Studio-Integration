@@ -102,6 +102,18 @@
     },
     "schedule_not_saved": {
       "message": "The settings of the display \"{display}\" could not be saved: {reason}"
+    },
+    "messages_failed": {
+      "message": "The message could not be shown on these displays:\n{reasons}"
+    },
+    "no_usual_dashboard": {
+      "message": "Choose a usual dashboard for the display \"{display}\" first, so that Studio can show it again after the message."
+    },
+    "too_many_messages": {
+      "message": "The display \"{display}\" already got 12 messages within an hour. To spare the battery it takes the next one at {time}."
+    },
+    "studio_turned_off": {
+      "message": "OpenDisplay Studio is turned off, so it cannot show a message. Enable it again under Devices & services."
     }
   },
   "issues": {
@@ -154,6 +166,24 @@
         "force": {
           "name": "Send even if unchanged",
           "description": "Send the picture even to a display that already shows it. Use this if something that Home Assistant does not see changed the display."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Show message",
+      "description": "Shows a short text on displays for a while, as large as it fits. Then their usual dashboard comes back. It is shown at once, also during quiet hours, but not while the display is paused. A display that is asleep shows it when it wakes up, if the time is not over by then.",
+      "fields": {
+        "device_id": {
+          "name": "Displays",
+          "description": "The displays that show the message. Each one needs a usual dashboard."
+        },
+        "message": {
+          "name": "Message",
+          "description": "The text, up to 500 characters. It can have several lines."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the message is shown, from 1 minute to 7 days. Without it, 10 minutes."
         }
       }
     }

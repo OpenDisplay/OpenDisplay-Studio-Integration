@@ -16,3 +16,23 @@ send_dashboard:
       default: false
       selector:
         boolean:
+
+show_message:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: opendisplay
+          multiple: true
+    message:
+      required: true
+      selector:
+        text:
+          multiline: true
+    duration:
+      default:
+        minutes: 10
+      selector:
+        duration:
+          enable_day: true

@@ -49,6 +49,7 @@ from .schedule_store import ScheduleStore
 from .send_action import async_register_send_action
 from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
+from .show_message import async_register_message_action
 from .thumbnails import Thumbnails
 from .update_problems import UpdateProblems
 from .websocket import async_register_commands
@@ -166,6 +167,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     hass.data[DOMAIN].bluetooth_contacts.start()
     await async_pace_sends(hass)
     await async_register_send_action(hass)
+    async_register_message_action(hass)
     await async_register_panel(hass)
     # The last step: if the setup fails, nothing may listen any more.
     hass.data[DOMAIN].widget_platforms.start(hass)

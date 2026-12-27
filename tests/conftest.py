@@ -52,6 +52,9 @@ from custom_components.opendisplay_studio.send_action import (
     async_register_send_action,
 )
 from custom_components.opendisplay_studio.send_rules import Send
+from custom_components.opendisplay_studio.show_message import (
+    async_register_message_action,
+)
 from custom_components.opendisplay_studio.update_problems import UpdateProblems
 from custom_components.opendisplay_studio.websocket import async_register_commands
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -151,12 +154,13 @@ async def action(
     studio: OpenDisplayStudioData,
     enable_custom_integrations: None,
 ) -> None:
-    """The action, registered as at the start of Home Assistant."""
+    """The actions, registered as at the start of Home Assistant."""
     # The messages of errors come from the translations of the loaded integrations.
     for domain in (DOMAIN, "opendisplay"):
         hass.config.components.add(domain)
     await async_load_integrations(hass, {DOMAIN, "opendisplay"})
     await async_register_send_action(hass)
+    async_register_message_action(hass)
 
 
 @pytest.fixture

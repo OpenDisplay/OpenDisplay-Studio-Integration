@@ -137,17 +137,17 @@ display and no settings. `upload_settings.py` alone turns the dithering and refr
 dashboard into data of that action, and leaves out what the installed OpenDisplay does not offer.
 
 `message_picture.py` draws the picture of a short message (R 15.12) with the same renderer, black on
-white. No action starts one yet. `message_text` trims the text and removes control characters.
-`message_element` finds the largest size at which all words are whole. If the text does not even fit
-at 12 px, a word that is too long goes on in the next line, and what has no room is cut off with
-"...". The room for it is what the [margins](#margins) leave free, without a twentieth of the
-shorter side at each edge. The text is made for that room and not made smaller afterwards.
-`hanging_rotation.py` says which way up the picture is, because a message has no dashboard. The
-normal dashboard of the display counts first, then the last one that a send showed there, then those
-that are linked to it, if they agree. `hangingRotation` in the panel does not know the second one.
-`async_draw_message` returns the picture for one display, with its
-[mark of a low battery](#mark-of-a-low-battery). Any error in it becomes the same
-`OdlRenderError` without a cause, because the first one can quote the text and errors are logged.
+white. `message_text` trims the text and removes control characters. `message_element` finds the
+largest size at which all words are whole. If the text does not even fit at 12 px, a word that is
+too long goes on in the next line, and what has no room is cut off with "...". The room for it is
+what the [margins](#margins) leave free, without a twentieth of the shorter side at each edge. The
+text is made for that room and not made smaller afterwards. `hanging_rotation.py` says which way up
+the picture is, because a message has no dashboard. The normal dashboard of the display counts
+first, then the last one that a send showed there, then those that are linked to it, if they agree.
+`hangingRotation` in the panel does not know the second one. `async_draw_message` returns the
+picture for one display, with its [mark of a low battery](#mark-of-a-low-battery). Any error in it
+becomes the same `OdlRenderError` without a cause, because the first one can quote the text and
+errors are logged.
 
 `sent_pictures.py` remembers, in memory only, a digest of the last picture each display
 accepted, so that the action can skip a repeat. `async_upload` in `devices.py` keeps it up to
@@ -461,14 +461,21 @@ be shown (it is there, Ready, valid and has the right size), else that of an old
 normal dashboard. A start puts a rule on top and counts anew. One without an end removes the earlier
 ones without an end. `until` is the next time that the clock says so after the start.
 
-**A short message** runs beside the rules, like one with an end that is in a hurry. Nothing starts
-one yet (ROADMAP 15.12d). `MessageRefresher` [sends it](#automatic-refreshing). `Message` in
-`what_runs.py` has an ID of its own that begins with `message-` (`is_message_id`). It stands
-wherever that of a dashboard stands: in the target, the last sends and the forecast. So its start,
-its end, the return and the order are those of rules. It can always be shown. It is stored as
+**A short message** runs beside the rules, like one with an end that is in a hurry. The action
+`opendisplay_studio.show_message` starts it. `MessageRefresher` [sends it](#automatic-refreshing).
+`Message` in `what_runs.py` has an ID of its own that begins with `message-` (`is_message_id`). It
+stands wherever that of a dashboard stands: in the target, the last sends and the forecast. So its
+start, its end, the return and the order are those of rules. It can always be shown. It is stored as
 `{kind: "message", id, startedAt, endsAt}`, with at most 7 days between the two times.
 `RunningRules.show_message` counts at most 12 new ones an hour on a display, in a `RuleLimit` of
 their own.
+
+`show_message.py` has the action. For each display it checks what could keep the message there for
+good or bring it too late: no usual dashboard or one that cannot be shown (`ready_dashboard`,
+`check_display`), a pause and the limit. It draws and sends nothing itself and answers at once, as
+the start of a rule does. All displays begin in one step without an `await`. A message that a pause
+keeps away is only an entry in the last sends, with `message-` as its ID. The errors for several
+displays and the texts of the answer are shared with `send_action.py`.
 
 After a restart the text is lost, and nobody can draw the message again. All it can do is stay on
 the display until its end, or until Studio sends anything else there. Then it is over for good:
