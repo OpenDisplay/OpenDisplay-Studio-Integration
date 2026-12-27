@@ -102,13 +102,19 @@ test.describe("the canvas menu", () => {
   });
 
   test("stays inside the panel when opened near its edge", async ({ page }) => {
-    const box = await item(page, "cluster").boundingBox();
+    await page.setViewportSize({ width: 1500, height: 600 });
+    await row(page, "reading").scrollIntoViewIfNeeded();
+    const box = await row(page, "reading").boundingBox();
     if (!box) throw new Error("not visible");
+    const pointer = { x: box.x + box.width - 5, y: box.y + box.height / 2 };
 
-    await item(page, "reading").click({ button: "right" });
+    await page.mouse.click(pointer.x, pointer.y, { button: "right" });
     const shown = await menu(page).boundingBox();
 
     const viewport = page.viewportSize();
+    // There is no room for it to the right of the pointer or below it.
+    expect(pointer.x + (shown?.width ?? 0)).toBeGreaterThan(1500);
+    expect(pointer.y + (shown?.height ?? 0)).toBeGreaterThan(600);
     expect((shown?.x ?? 0) + (shown?.width ?? 0)).toBeLessThanOrEqual(
       viewport?.width ?? 0
     );

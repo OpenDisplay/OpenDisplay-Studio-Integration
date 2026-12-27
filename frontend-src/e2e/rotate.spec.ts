@@ -1,14 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   libraryItem,
+  onCommand,
   openDashboard,
   openGallery,
   openKitchen,
 } from "./helpers";
 import {
+  PREVIEW,
   board,
   button,
   container,
+  expectNothingChanged,
   inklet,
   items,
   outline,
@@ -169,6 +172,41 @@ test("typing an angle turns the frame about its middle", async ({ page }) => {
   const after = await frameCenter(page);
   expect(after.x).toBeCloseTo(before.x, 0);
   expect(after.y).toBeCloseTo(before.y, 0);
+});
+
+test("a new element is turned before there is a picture of it", async ({
+  page,
+}) => {
+  await onCommand(page, PREVIEW, "wait");
+  await libraryItem(page, "Rectangle").click();
+
+  await dragRotateHandle(page, { degrees: 87 });
+
+  expect(await turnOf(page)).toBe(90);
+});
+
+test("a turn that comes back to its start changes nothing", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Old", [text("old", "Old")])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Old");
+  await row(page, "old").click();
+  const center = await frameCenter(page);
+  await rotateHandle(page).hover();
+  await page.mouse.down();
+  await page.mouse.move(center.x + 120, center.y, { steps: 8 });
+  expect(await turnOf(page)).not.toBe(0);
+
+  await page.mouse.move(center.x, center.y - 120, { steps: 8 });
+  await page.mouse.up();
+
+  await expectNothingChanged(page);
 });
 
 test("a container is turned by a quarter, also inside another one", async ({

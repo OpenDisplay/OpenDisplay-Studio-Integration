@@ -111,9 +111,8 @@ const snapped = (degrees: number, snap: TurnSnap): number => {
   if (snap === "steps") return nearest(degrees, SNAP_DEGREES);
   const quarter = nearest(degrees, QUARTER);
   if (snap === "quarters") return quarter;
-  const whole = Math.round(degrees);
-  const stops = snap === "stops" && Math.abs(whole - quarter) <= STOP_DEGREES;
-  return stops ? quarter : whole;
+  const stops = snap === "stops" && Math.abs(degrees - quarter) <= STOP_DEGREES;
+  return stops ? quarter : Math.round(degrees);
 };
 
 /**
@@ -127,8 +126,10 @@ export const turnByPointer = (
   pointer: Position,
   snap: TurnSnap
 ): number => {
-  const raw = startRotation + angleTo(pivot, pointer) - angleTo(pivot, grabbed);
-  return wrapDegrees(snapped(raw, snap));
+  const added = angleTo(pivot, pointer) - angleTo(pivot, grabbed);
+  // Back at the start, no snapping may change what was there.
+  if (wrapDegrees(Math.round(added)) === 0) return startRotation;
+  return wrapDegrees(snapped(startRotation + added, snap));
 };
 
 /** A turn as it is stored: no turn at all is `null`, so the renderer is not told one. */

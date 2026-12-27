@@ -23,10 +23,11 @@ var e = "rotation", t = [
 }, d = (e, t) => Math.atan2(t.y - e.y, t.x - e.x) * 180 / Math.PI, f = (e, t) => Math.round(e / t) * t, p = (e, t) => {
 	if (t === "steps") return f(e, 15);
 	let n = f(e, 90);
-	if (t === "quarters") return n;
-	let r = Math.round(e);
-	return t === "stops" && Math.abs(r - n) <= 5 ? n : r;
-}, m = (e, t, n, r, i) => u(p(e + d(t, r) - d(t, n), i)), h = (e) => e === 0 ? null : e, g = (e, r) => {
+	return t === "quarters" || t === "stops" && Math.abs(e - n) <= 5 ? n : Math.round(e);
+}, m = (e, t, n, r, i) => {
+	let a = d(t, r) - d(t, n);
+	return u(Math.round(a)) === 0 ? e : u(p(e + a, i));
+}, h = (e) => e === 0 ? null : e, g = (e, r) => {
 	let i = structuredClone(e);
 	return i.kind === "primitive" ? n(i.primitive) ? (i.primitive.rotation = h(r), i) : e : (i.rotation = t.find((e) => e === l(r)), i);
 }, _ = (e) => g(e, u(i(e) + 90)), v = {
@@ -21945,13 +21946,8 @@ var kN = 3, AN = 1, jN = .36, MN = .18, NN = 8, PN = (e, t) => ({
 			d(), a();
 		};
 	}
-	onRotateHandlePointerDown(e, t) {
-		if (this.startsViewDrag(e) || this.startsMoveOfTouched(e)) return;
-		e.stopPropagation(), e.preventDefault(), U(this, "item-select", { itemId: t.id });
-		let n = this.measure(t);
-		if (t.locked || !n) return;
-		let { pivot: r } = this.seen.frameOf(t, n);
-		this.beginRotate(e, t, this.screenPositionOf(r));
+	onRotateHandlePointerDown(e, t, n) {
+		this.startsViewDrag(e) || this.startsMoveOfTouched(e) || (e.stopPropagation(), e.preventDefault(), U(this, "item-select", { itemId: t.id }), this.beginRotate(e, t, this.screenPositionOf(n)));
 	}
 	screenPositionOf(e) {
 		let t = this.canvas?.getBoundingClientRect();
@@ -21974,8 +21970,8 @@ var kN = 3, AN = 1, jN = .36, MN = .18, NN = 8, PN = (e, t) => ({
 				let r = {
 					x: e.clientX,
 					y: e.clientY
-				}, i = m(s, n, o, r, this.turnSnap(t, e));
-				U(this, "items-transform", { items: [g(t, i)] });
+				}, i = m(s, n, o, r, this.turnSnap(t, e)), a = i === s ? t : g(t, i);
+				U(this, "items-transform", { items: [a] });
 			},
 			onEnd: (e, t) => {
 				a(), t && U(this, "item-transform-end", { before: r });
@@ -22228,17 +22224,17 @@ var kN = 3, AN = 1, jN = .36, MN = .18, NN = 8, PN = (e, t) => ({
       ></button>
     `;
 	}
-	renderControls(e, t) {
-		let { item: n, parent: r } = e;
-		if (r && b(r)) return I;
-		let i = this.showsHandle(n, "resize"), a = this.showsHandle(n, "turn") && nT(n, r);
+	renderControls(e, t, n) {
+		let { item: r, parent: i } = e;
+		if (i && b(i)) return I;
+		let a = this.showsHandle(r, "resize"), o = this.showsHandle(r, "turn") && nT(r, i);
 		return F`
-      ${i ? this.renderHandles(n, t) : I}
-      ${a ? this.renderRotateHandle(n) : I}
-      ${i ? this.renderPointHandles(e, t) : I}
+      ${a ? this.renderHandles(r, t) : I}
+      ${o ? this.renderRotateHandle(r, n) : I}
+      ${a ? this.renderPointHandles(e, t) : I}
     `;
 	}
-	renderRotateHandle(e) {
+	renderRotateHandle(e, t) {
 		return F`
       <button
         data-rotate-handle
@@ -22246,7 +22242,7 @@ var kN = 3, AN = 1, jN = .36, MN = .18, NN = 8, PN = (e, t) => ({
         tabindex="-1"
         aria-label=${A.canvas.rotateHandle(e.name)}
         title=${A.canvas.rotateHandle(e.name)}
-        @pointerdown=${(t) => this.onRotateHandlePointerDown(t, e)}
+        @pointerdown=${(n) => this.onRotateHandlePointerDown(n, e, t)}
       ></button>
     `;
 	}
@@ -22406,7 +22402,7 @@ var kN = 3, AN = 1, jN = .36, MN = .18, NN = 8, PN = (e, t) => ({
         ${this.renderBadges(t)}
         ${r && o ? this.renderSelectionSize(n, a) : I}
         ${this.showsGroupHint(t, r) ? this.renderGroupHint() : I}
-        ${this.renderControls(e, n)}
+        ${this.renderControls(e, n, i.pivot)}
       </div>
     `;
 	}

@@ -135,6 +135,14 @@ describe("withRotation", () => {
 
 describe("turnByPointer", () => {
   const pivot = { x: 100, y: 100 };
+  /** Where the pointer is after going round to an angle, clockwise from straight up. */
+  const pointerAt = (degrees: number) => {
+    const radians = (degrees * Math.PI) / 180;
+    return {
+      x: 100 + 100 * Math.sin(radians),
+      y: 100 - 100 * Math.cos(radians),
+    };
+  };
 
   it("turns clockwise as the pointer goes round clockwise", () => {
     const grabbed = { x: 100, y: 0 };
@@ -177,33 +185,31 @@ describe("turnByPointer", () => {
 
   it("snaps to steps of 15 degrees with Shift", () => {
     const grabbed = { x: 100, y: 0 };
-    const about20 = {
-      x: 100 + 100 * Math.sin((20 * Math.PI) / 180),
-      y: 100 - 100 * Math.cos((20 * Math.PI) / 180),
-    };
+    const about20 = pointerAt(20);
 
     expect(turnByPointer(0, pivot, grabbed, about20, "steps")).toBe(15);
     expect(turnByPointer(0, pivot, grabbed, about20, "free")).toBe(20);
   });
 
-  /** Where the pointer is after going round to an angle, clockwise from straight up. */
-  const pointerAt = (degrees: number) => {
-    const radians = (degrees * Math.PI) / 180;
-    return {
-      x: 100 + 100 * Math.sin(radians),
-      y: 100 - 100 * Math.cos(radians),
-    };
-  };
   const turnedTo = (degrees: number, snap: TurnSnap): number =>
     turnByPointer(0, pivot, pointerAt(0), pointerAt(degrees), snap);
 
   it("stops at a quarter turn from 5 degrees away, unless that is off", () => {
-    const angles = [84, 86, 94, 96, -88, 178];
+    const angles = [84, 84.6, 85.4, 94.6, 95.4, -88, 178];
 
     expect(angles.map((angle) => turnedTo(angle, "stops"))).toEqual([
-      84, 90, 90, 96, -90, 180,
+      84, 85, 90, 90, 95, -90, 180,
     ]);
     expect(turnedTo(86, "free")).toBe(86);
+  });
+
+  it("leaves the turn as it was when the pointer comes back", () => {
+    const grabbed = pointerAt(30);
+    const backAt = (start: number, snap: TurnSnap) =>
+      turnByPointer(start, pivot, grabbed, pointerAt(30.4), snap);
+
+    expect(backAt(87, "stops")).toBe(87);
+    expect(backAt(37, "steps")).toBe(37);
   });
 
   it("goes to the nearest quarter turn for an Inklet or a container", () => {
@@ -215,12 +221,11 @@ describe("turnByPointer", () => {
   });
 
   it("keeps the turn within a half turn either way", () => {
-    const grabbed = { x: 100, y: 0 };
-    const nearlyRound = { x: 90, y: 0 };
+    const turnFrom = (start: number, degrees: number) =>
+      turnByPointer(start, pivot, pointerAt(0), pointerAt(degrees), "free");
 
-    expect(
-      Math.abs(turnByPointer(170, pivot, grabbed, nearlyRound, "free"))
-    ).toBeLessThanOrEqual(180);
+    expect(turnFrom(170, 20)).toBe(-170);
+    expect(turnFrom(-170, -20)).toBe(170);
   });
 });
 

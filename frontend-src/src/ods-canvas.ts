@@ -1838,15 +1838,13 @@ export class OdsCanvas extends LitElement {
 
   private onRotateHandlePointerDown(
     event: PointerEvent,
-    item: StudioItem
+    item: StudioItem,
+    pivot: Position
   ): void {
     if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });
-    const box = this.measure(item);
-    if (item.locked || !box) return;
-    const { pivot } = this.seen.frameOf(item, box);
     this.beginRotate(event, item, this.screenPositionOf(pivot));
   }
 
@@ -1887,7 +1885,10 @@ export class OdsCanvas extends LitElement {
           pointer,
           this.turnSnap(item, move)
         );
-        emit(this, "items-transform", { items: [withRotation(item, degrees)] });
+        // Itself again at the start: an old record without an angle must not get one.
+        const turned =
+          degrees === startRotation ? item : withRotation(item, degrees);
+        emit(this, "items-transform", { items: [turned] });
       },
       onEnd: (_end, activated) => {
         stopWatching();
@@ -2310,7 +2311,8 @@ export class OdsCanvas extends LitElement {
   /** Everything around a selected element that changes its size, its turn or its points. */
   private renderControls(
     placed: Placed,
-    box: ItemBounds
+    box: ItemBounds,
+    pivot: Position
   ): TemplateResult | typeof nothing {
     const { item, parent } = placed;
     if (parent && isAutomatic(parent)) return nothing;
@@ -2318,12 +2320,15 @@ export class OdsCanvas extends LitElement {
     const isTurnable = this.showsHandle(item, "turn") && canTurn(item, parent);
     return html`
       ${hasSquares ? this.renderHandles(item, box) : nothing}
-      ${isTurnable ? this.renderRotateHandle(item) : nothing}
+      ${isTurnable ? this.renderRotateHandle(item, pivot) : nothing}
       ${hasSquares ? this.renderPointHandles(placed, box) : nothing}
     `;
   }
 
-  private renderRotateHandle(item: StudioItem): TemplateResult {
+  private renderRotateHandle(
+    item: StudioItem,
+    pivot: Position
+  ): TemplateResult {
     return html`
       <button
         data-rotate-handle
@@ -2332,7 +2337,7 @@ export class OdsCanvas extends LitElement {
         aria-label=${strings.canvas.rotateHandle(item.name)}
         title=${strings.canvas.rotateHandle(item.name)}
         @pointerdown=${(event: PointerEvent) =>
-          this.onRotateHandlePointerDown(event, item)}
+          this.onRotateHandlePointerDown(event, item, pivot)}
       ></button>
     `;
   }
@@ -2621,7 +2626,7 @@ export class OdsCanvas extends LitElement {
         ${this.renderBadges(item)}
         ${selected && single ? this.renderSelectionSize(box, degrees) : nothing}
         ${this.showsGroupHint(item, selected) ? this.renderGroupHint() : nothing}
-        ${this.renderControls(placed, box)}
+        ${this.renderControls(placed, box, frame.pivot)}
       </div>
     `;
   }
