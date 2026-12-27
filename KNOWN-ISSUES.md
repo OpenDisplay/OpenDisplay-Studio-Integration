@@ -1126,6 +1126,24 @@ Give all of them a `size` that also fits the longest one.
 Accepted: each text is as large as it can be. No step changes it yet.
 Since: 19.8
 
+## A text can move by some pixels when "Shrink to fit" is switched
+
+A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
+can move by some pixels when "Shrink to fit" is turned on or off. With it the box decides about the
+place, and without it the letters do. One that no container arranges can be moved back by hand. Undo
+restores either one.
+
+Accepted: the letters keep their size, and the shift is seen at once. No step changes it yet.
+Since: 19.8
+
+## A text does not go back to its old look when "Shrink to fit" is turned off
+
+Turned off later, the text has its largest size again and wraps at the width that its box had. A long
+value can then need more room than before. Empty "Wrap width" to have it in one line. Undo right
+after turning it on brings the old text back.
+
+Accepted: the size that was drawn last fits only one value. No step changes it yet.
+Since: 19.8
 ## Two drawings that never end stop all pictures
 
 At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a

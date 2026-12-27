@@ -2816,13 +2816,13 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **c4** Take elements out of something turned, and put them into it. What was there before
       keeps its look. A new element is turned with the container (decided by the maintainer).
     - [x] **c5** Copy, paste, ungroup, templates and files there.
-- [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
+- [x] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
   - [x] **a** Fit, draw and export it. `fit_height` in the YAML tab gives a Text a box, as wide as
     its `max_width`. `size` is then the largest size and `min_size` the smallest.
   - [x] **b** In automatic layouts: the box is the size it asks for, and it shrinks to its frame.
   - [x] **c** Show and resize the box in the editor.
-  - [ ] **d** The switch and its fields in the properties.
+  - [x] **d** The switch and its fields in the properties.
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
   dashboards. Waits for [styles and presets](LAYOUT_BACKLOG.md#step-4-styles-and-responsive-variants).
 

@@ -1,8 +1,9 @@
-import { canvasFrames } from "./canvas-frames";
+import { canvasFrames, entryFor } from "./canvas-frames";
+import { isPictureOf } from "./dashboards";
 import { drivesGeometry } from "./locks";
 import { remeasured } from "./primitive-shape";
 import type { PicturedTurns } from "./seen-places";
-import { findItem, type MeasuredBox } from "./tree";
+import { findItem, outermost, type MeasuredBox } from "./tree";
 import type {
   Dashboard,
   ItemBounds,
@@ -59,4 +60,24 @@ export const measuredBox = (
   return measured && drivesGeometry(item, primitives)
     ? { ...measured, absolute: true }
     : measured;
+};
+
+/**
+ * Where an element is drawn now. There is nothing while the picture is late, and for one that is
+ * hidden or that a failed template leaves out: its box can be another than when it is drawn.
+ */
+export const drawnBox = (
+  dashboard: Dashboard,
+  preview: PreviewState | undefined,
+  id: string
+): ItemBounds | undefined => {
+  if (!preview || !isPictureOf(preview.composedFrom, dashboard)) {
+    return undefined;
+  }
+  const isLeftOut = preview.warnings.some(
+    (warning) => warning.code === "expression_failed" && warning.itemId === id
+  );
+  return isLeftOut || outermost(dashboard.items, id, ({ hidden }) => hidden)
+    ? undefined
+    : entryFor(preview.itemBounds, id);
 };

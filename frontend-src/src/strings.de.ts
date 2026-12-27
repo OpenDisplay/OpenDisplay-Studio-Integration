@@ -1699,6 +1699,9 @@ export const german: StringsOverride = {
     fullWidth: "Ganze Breite",
     fullHeight: "Ganze Höhe",
     rotation: "Drehung",
+    shrink: "Verkleinern, bis es passt",
+    shrinkHelp: "Der Text wird kleiner, bis er in sein Feld passt.",
+    notDrawn: "Möglich, sobald der Text im Bild ist.",
     beforeTurning: "Position und Größe gelten vor dem Drehen.",
     fullSideHelp:
       "Passt sich an, wenn du das Display drehst oder ein anderes wählst. Der äußere Rand bleibt frei.",
@@ -2080,6 +2083,10 @@ export const german: StringsOverride = {
     pictureWidth: "Bildbreite",
     pictureHeight: "Bildhöhe",
     innerPadding: "Innerer Rand",
+    boxWidth: "Feldbreite",
+    boxHeight: "Feldhöhe",
+    largestSize: "Größte Schrift",
+    smallestSize: "Kleinste Schrift",
   },
 
   customDisplay: { manufacturer: "Eigenes", name: "Eigenes Display" },

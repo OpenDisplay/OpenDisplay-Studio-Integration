@@ -139,7 +139,7 @@ every element the same frame as before. If there are none, the Inklet is not con
 
 Keep step numbers stable. After the engine, integrate the dashboard compiler and Inklet
 frames so YAML Apply can show a real backend preview. Deliver files and the YAML tab
-before the new visual controls in L5. R 19.8 still depends on L1.
+before the new visual controls in L5. R 19.8 is built on L1.
 
 Follow the five checkpoints in [milestone 0](ROADMAP.md#milestone-0--lean-taffy).
 The estimates cover work across all four repositories, including dashboard preservation
@@ -183,8 +183,8 @@ Test each change as it lands.
       is drawn with. `odl-layout` fits and caches the measurements. It is used for text with
       several lines at a top or bottom anchor, which could not be drawn before. All other
       text keeps its legacy pixels and box. Fit warnings name the item.
-      Automatic layouts use it in L3.3b and Inklets in L3.4. R 19.8 adds the standalone
-      Text control later.
+      Automatic layouts use it in L3.3b and Inklets in L3.4. A Text element
+      with "Shrink to fit" shrinks to its box with it (R 19.8).
 
 ### Step 2: warnings
 
