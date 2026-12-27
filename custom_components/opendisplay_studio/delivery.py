@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from .battery_mark import battery_mark
 from .compiler import CompiledDashboard, async_compile_dashboard
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, NATIVE_COLORS
 from .contained_drawing import ContainedDrawing
 from .data_providers.shared_readings import SharedReadings
 from .devices import native_palette, png_digest
@@ -132,9 +132,11 @@ def _native_colors(
     display = dashboard["display"]
     method = display.get("ditherMode", DEFAULT_METHOD)
     colors = colors_of_display(hass, device_id, display["palette"], method)
-    if colors is None or device_id is None:
-        return colors
-    return None if is_resized(hass, dashboard, device_id) else colors
+    if colors is None:
+        return None
+    if device_id is not None and is_resized(hass, dashboard, device_id):
+        return None
+    return colors._replace(dithers_all=not display.get(NATIVE_COLORS, True))
 
 
 def colors_of_display(

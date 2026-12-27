@@ -20,7 +20,7 @@ from homeassistant.generated.languages import LANGUAGES
 from .basic_layout import CUTS, MAX_LINES, MAX_SPLITS, SIZES
 from .bindings import BINDINGS, bindable_fields
 from .column_grid import COLUMN_GRID, GRID_LIMITS
-from .const import OPTIONAL_DISPLAY_CHOICES
+from .const import NATIVE_COLORS, OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .display_fill import FULL_SIDES
 from .fonts import BUNDLED_FONTS
@@ -51,6 +51,7 @@ DISPLAY_KEYS: Final = frozenset(
     {
         *("profileId", "width", "height", "palette", "background", "padding"),
         *("snapSize", "rotation", "deviceId", "mediaAsDesigned", COLUMN_GRID),
+        NATIVE_COLORS,
         *OPTIONAL_DISPLAY_CHOICES,
     }
 )
@@ -199,7 +200,7 @@ class DashboardOutliner:
             **_present(
                 display, ("palette",), lambda value: choice(value, PALETTE_COLORS)
             ),
-            **_switches(display, ("mediaAsDesigned",)),
+            **_switches(display, ("mediaAsDesigned", NATIVE_COLORS)),
             **_present(display, (COLUMN_GRID,), _column_grid),
             **{
                 key: choice(display[key], choices)

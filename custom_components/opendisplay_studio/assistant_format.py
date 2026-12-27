@@ -68,7 +68,8 @@ RULES: Final[dict[str, str]] = {
     "language": "Such as en, de or pt-BR.",
     "timeFormat": f"{' or '.join(dashboards.TIME_FORMATS)} as a text, or left out.",
     "display": "width, height and palette as list_displays tells them. Also "
-    "background, a color, and padding, which has to leave some room.",
+    "background, a color, and padding, which has to leave some room. With nativeColors "
+    "false everything is made of dots, also text, except in colors of the display.",
     "items": "The elements. Later ones are on top. Each has kind and an id that no "
     "other has, also not in a container, and can have name and hidden. Only one can be "
     "a debug_grid.",

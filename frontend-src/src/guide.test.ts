@@ -35,6 +35,7 @@ const deviceWith = (values: Partial<DisplayDevice> = {}): DisplayDevice => ({
   height: 480,
   palette: "bwr",
   colors: ["black", "white", "red"],
+  fullColorReason: null,
   ...values,
 });
 const HALL = deviceWith();

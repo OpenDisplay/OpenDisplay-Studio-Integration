@@ -431,20 +431,23 @@ class OdlRenderService:
             library = color_library()
             if library is None:
                 return None
-            elements, background, dots = await asyncio.to_thread(
-                replace_missing,
-                elements,
-                picture["background"],
-                picture["accent_color"],
-                colors.palette,
-            )
-            picture = {**picture, "background": background}
+            dots: dict[Rgb, Dots] = {}
+            if not colors.dithers_all:
+                elements, background, dots = await asyncio.to_thread(
+                    replace_missing,
+                    elements,
+                    picture["background"],
+                    picture["accent_color"],
+                    colors.palette,
+                )
+                picture = {**picture, "background": background}
             image = await self._async_drawn(elements, picture)
             drawn_at = monotonic()
             photo_elements = [
                 element
                 for element in elements
                 if colors.makes_dots
+                and not colors.dithers_all
                 and element.get("type") in DEFAULT_PRIMITIVES.dithered_types
             ]
             photos = None

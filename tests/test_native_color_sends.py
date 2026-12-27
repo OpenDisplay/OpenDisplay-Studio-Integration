@@ -184,12 +184,19 @@ async def test_without_native_colors_opendisplay_makes_the_dots(
         sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
     else:
         color_library_of_opendisplay.side_effect = ValueError
-    chosen, plain = await save(studio, **CHOSEN), await save(studio, "Plain")
+    # Not a color of these displays.
+    background = {"background": "#ff8000"}
+    chosen = await save(studio, nativeColors=False, **background, **CHOSEN)
+    plain = await save(studio, "Plain", **background)
 
     await send(hass, chosen["id"], hall)
     await send(hass, plain["id"], door)
 
     assert modes(uploads) == {hall: "atkinson", door: None}
+    # The option changes nothing then.
+    assert uploads.pictures[hall] == uploads.pictures[door]
+    picture = as_picture(uploads.pictures[hall])
+    assert picture.getpixel((100, 100)) == (255, 128, 0)
 
 
 async def test_a_display_that_is_not_loaded_keeps_its_last_colors(
@@ -245,6 +252,28 @@ async def test_opendisplay_makes_the_colors_of_a_drive_mode(
     await send(hass, dashboard["id"], hall, door)
 
     assert modes(uploads) == {hall: "atkinson", door: "none"}
+
+
+async def test_the_panel_learns_why_a_display_gets_full_color(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call
+) -> None:
+    for name in ("Hall", "Door", "Attic"):
+        add_display(hass, name)
+    runtime_of(hass, "Hall").drive_mode = "colour16"
+    set_scheme(hass, "Door", 250)
+
+    listed = (await call("list_devices"))["result"]
+    sys.modules[NAME].__version__ = "6.1.1"  # type: ignore[attr-defined]
+    without = (await call("list_devices"))["result"]
+
+    assert {one["name"]: one["fullColorReason"] for one in listed["devices"]} == {
+        "Attic": None,
+        "Door": "unknown_colors",
+        "Hall": "display_mode",
+    }
+    assert listed["hasColorLibrary"] is True
+    assert without["hasColorLibrary"] is False
+    assert without["devices"] == listed["devices"]
 
 
 @pytest.mark.usefixtures("action", "unpaced")

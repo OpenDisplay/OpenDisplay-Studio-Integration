@@ -39,14 +39,14 @@ const SAME_IN_EVERY_LANGUAGE = new Set<string>([
   "fields.y",
   "settings.overview.times",
   "settings.fonts.sample",
-  "sending.ditherModes.burkes",
-  "sending.ditherModes.floyd_steinberg",
-  "sending.ditherModes.atkinson",
-  "sending.ditherModes.stucki",
-  "sending.ditherModes.sierra",
-  "sending.ditherModes.sierra_lite",
-  "sending.ditherModes.jarvis_judice_ninke",
-  "sending.ditherModes.dizzy",
+  "colorSettings.ditherModes.burkes",
+  "colorSettings.ditherModes.floyd_steinberg",
+  "colorSettings.ditherModes.atkinson",
+  "colorSettings.ditherModes.stucki",
+  "colorSettings.ditherModes.sierra",
+  "colorSettings.ditherModes.sierra_lite",
+  "colorSettings.ditherModes.jarvis_judice_ninke",
+  "colorSettings.ditherModes.dizzy",
 ]);
 
 // Polish may lack a text, which is shown in English then.

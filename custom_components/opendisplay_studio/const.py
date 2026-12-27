@@ -51,6 +51,10 @@ OPTIONAL_DISPLAY_CHOICES: Final = {
     "refreshMode": REFRESH_MODES,
 }
 
+# The display setting that shows only colors of the display. Off, everything that the
+# display lacks becomes dots. A dashboard without it counts as on.
+NATIVE_COLORS: Final = "nativeColors"
+
 # The option of the config entry that lets AI assistants use Studio.
 CONF_ASSISTANTS: Final = "assistants"
 

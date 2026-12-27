@@ -472,6 +472,7 @@ async def test_the_outline_shows_the_structure_that_was_stored(
             for settings in (
                 {"ditherMode": "dizzy", "refreshMode": "partial"},
                 {"refreshMode": "fast"},
+                {"nativeColors": False},
             )
         ),
         (
@@ -496,9 +497,8 @@ async def test_the_outline_shows_how_the_picture_is_sent(
     # One with a wrong value is broken.
     [outline] = [*report["dashboards"]["list"], *report["brokenDashboards"]["list"]]
     display = outline["display"]
-    assert {
-        key: value for key, value in display.items() if key.endswith("Mode")
-    } == shown
+    names = ("ditherMode", "refreshMode", "nativeColors")
+    assert {key: display[key] for key in names if key in display} == shown
     assert "unknownKeys" not in display
     assert_private(report)
 

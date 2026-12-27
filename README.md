@@ -536,7 +536,7 @@ display wakes up, or could not be sent.
 The dashboard is turned the same way for every display. If one hangs another way round, duplicate the
 dashboard and turn the copy.
 
-### Dithering and refresh mode
+### Colors, dots and refresh mode
 
 Colors that a display lacks can be made of dots, which is called dithering. With OpenDisplay from
 HACS (4.1 or newer), Studio does that itself. The editor then shows the picture as the display gets
@@ -546,16 +546,20 @@ Studio does the colors only if the dashboard has the size of its display, the di
 default "Display mode", and Studio knows its colors. Otherwise, and with the OpenDisplay that comes
 with Home Assistant, Studio sends full color, and OpenDisplay makes the whole picture of dots.
 
-Two settings say how the dots are made, and how the display changes to the new picture. Choose them
-under **Sending** in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML
-tab under `display`:
+Three settings are in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML
+tab under `display`. **Use only native colors** and **How dots are placed** are under **Colors**, and
+**Refresh mode** is under **Sending**:
 
 ```yaml
 display:
+  nativeColors: false
   ditherMode: atkinson
   refreshMode: fast
 ```
 
+- `nativeColors`: `false` makes everything of dots that the display lacks, also text and lines, which
+  can be harder to read. Without the line, the dashboard uses only native colors as described above.
+  This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
@@ -566,10 +570,10 @@ list what your OpenDisplay offers, or every value if Studio cannot find that out
 HACS offers `dizzy` and `partial`. A value that is set but not offered stays in the list, marked as
 such, and the default is used when Studio sends.
 
-The settings count when Studio sends the dashboard, from the editor or with the action below. They
-stay when you move the dashboard to another display. The picture in the editor shows the dithering
-only if Studio does it. An automation that uploads the Media Source with
-`opendisplay.upload_image` chooses its own in that action.
+`ditherMode` and `refreshMode` count when Studio sends the dashboard, from the editor or with the
+action below. All three stay when you move the dashboard to another display. The picture in the editor
+and the Media Source show the dots only if Studio makes them. An automation that uploads the Media
+Source with `opendisplay.upload_image` chooses its own dithering and refresh mode in that action.
 
 ## Change the display and other settings
 
