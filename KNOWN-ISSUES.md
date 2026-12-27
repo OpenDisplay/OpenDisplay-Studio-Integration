@@ -1489,3 +1489,19 @@ anything.
 Accepted: only someone who disables that entity by hand gets there.
 
 Since: 21.3b
+
+## An Inklet that is slow in a proposal can hold a render place for a while
+
+Studio stops the check of a proposal after 40 seconds, but it cannot stop an Inklet that is just
+drawing. Its render place is free again when it ends, after 30 seconds at most. A next check can
+begin before that, and pictures for displays wait then.
+
+Accepted: only an Inklet that hangs takes that long, and it is not drawn again before it ends.
+Since: 22.1d
+
+## A proposal with about a hundred elements that do not fit is refused as too large
+
+The answer would have more than 32 KB then, because it has each warning and each position.
+
+Accepted: an answer is never cut, and an assistant can propose fewer elements or give them more room.
+Since: 22.1d

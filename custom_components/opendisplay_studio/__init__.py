@@ -98,6 +98,8 @@ class OpenDisplayStudioData:
     widget_platforms: WidgetPlatforms = field(default_factory=WidgetPlatforms)
     # What AI assistants propose, only in memory.
     proposals: Proposals = field(default_factory=Proposals)
+    # Held while one of them is drawn, so that only one ever is.
+    proposal_check: asyncio.Lock = field(default_factory=asyncio.Lock)
     # Held while an uploaded package is unpacked in memory, so that only one ever is.
     package_reviews: asyncio.Lock = field(default_factory=asyncio.Lock)
 

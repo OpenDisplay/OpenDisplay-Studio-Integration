@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock
 
 import probatio
 import pytest
 
-from custom_components.opendisplay_studio import assistant_proposing
+from custom_components.opendisplay_studio import (
+    assistant_check,
+    assistant_proposing,
+    delivery,
+)
 from custom_components.opendisplay_studio.assistant_format import EXAMPLE
 from custom_components.opendisplay_studio.assistant_proposing import ProposeDashboard
 from custom_components.opendisplay_studio.assistant_yaml import write_yaml
@@ -19,6 +25,8 @@ from .test_assistant_hiding import ALARM, SHARED, share, text
 from .test_devices import ColorScheme, add_device
 
 if TYPE_CHECKING:
+    from types import ModuleType
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio.assistant_proposals import Proposal
@@ -68,7 +76,11 @@ async def test_a_proposal_only_waits_and_a_correction_takes_its_place(
 
     [second] = waiting(reader)
     assert answer.pop("status").startswith("Waits for the user in Studio. Nothing was")
-    assert answer == {"proposal_id": first.proposal_id, "warnings": []}
+    # The size of the container is written, and that of the text only the check knows.
+    assert answer["positions"]["box"] == {"x": 20, "y": 200, "width": 360, "height": 80}
+    assert answer["positions"]["humidity"]["width"] > 0
+    assert answer["not_checked"] == {"humidity": ["value"]}
+    assert (answer["proposal_id"], answer["warnings"]) == (first.proposal_id, [])
     assert corrected["proposal_id"] == second.proposal_id == first.proposal_id
     assert (first.draft.client, first.draft.note) == ("test", "With the humidity")
     content = first.draft.content
@@ -217,31 +229,109 @@ async def test_what_the_user_should_look_at_is_a_warning(
 
 
 @pytest.mark.parametrize(
+    ("module", "step"),
+    [
+        (assistant_proposing, "async_checked_file"),
+        (assistant_check, "async_render_dashboard"),
+    ],
+    ids=["validation", "drawing"],
+)
+@pytest.mark.parametrize(
     ("is_on_again", "code"),
     [(False, "turned_off"), (True, "proposals_forgotten")],
     ids=["off", "off and on"],
 )
-async def test_turning_off_forgets_all_also_what_is_being_checked(
-    reader: Assistant, monkeypatch: pytest.MonkeyPatch, code: str, *, is_on_again: bool
+async def test_turning_off_forgets_all_also_what_is_being_checked(  # noqa: PLR0913
+    reader: Assistant,
+    monkeypatch: pytest.MonkeyPatch,
+    module: ModuleType,
+    step: str,
+    code: str,
+    *,
+    is_on_again: bool,
 ) -> None:
     await propose(reader, "items: []")
     assert len(waiting(reader)) == 1
-    check = assistant_proposing.async_checked_file
+    work = getattr(module, step)
 
-    async def check_while_turned_off(*arguments: Any) -> Any:
+    async def work_while_turned_off(*arguments: Any, **options: Any) -> Any:
         await reader.turn(on=False)
         assert waiting(reader) == []
         await reader.turn(on=is_on_again)
-        return await check(*arguments)
+        return await work(*arguments, **options)
 
-    monkeypatch.setattr(
-        assistant_proposing, "async_checked_file", check_while_turned_off
-    )
+    monkeypatch.setattr(module, step, work_while_turned_off)
 
     answer = await propose(reader, "items: []")
 
     assert answer["error"] == code
     assert waiting(reader) == []
+
+
+async def test_only_one_proposal_is_drawn_at_a_time_and_waiting_has_a_limit(
+    reader: Assistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drawn: list[str] = []
+
+    async def never_end(_hass: HomeAssistant, content: Item, **_options: Any) -> None:
+        drawn.append(content["name"])
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(assistant_check, "async_render_dashboard", never_end)
+    monkeypatch.setattr(assistant_check, "CHECK_SECONDS", 0.05)
+    lock = reader.hass.data[DOMAIN].proposal_check
+
+    async with asyncio.timeout(5):
+        async with lock:
+            waited = await propose(reader, "items: []", name="Waits")
+        stopped = await propose(reader, "items: []", name="Too slow")
+
+    assert drawn == ["Too slow"]
+    assert not lock.locked()
+    for answer in (waited, stopped):
+        assert [one["code"] for one in answer["warnings"]] == ["check_unfinished"]
+        assert not answer.keys() & {"positions", "not_checked"}
+    assert len(waiting(reader)) == 2
+
+
+async def test_what_cannot_be_drawn_is_kept_with_a_warning(
+    reader: Assistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    compiling = AsyncMock(side_effect=ValueError("21.4711"))
+    monkeypatch.setattr(delivery, "async_compile_dashboard", compiling)
+
+    answer = await propose(reader, "items: []")
+
+    [warning] = answer["warnings"]
+    assert warning["message"] == "The dashboard cannot be drawn (ValueError)"
+    assert len(waiting(reader)) == 1
+
+
+async def test_the_check_tells_what_does_not_fit_but_no_value_of_the_home(
+    hass: HomeAssistant, reader: Assistant
+) -> None:
+    template = {"x": f"{{{{ states('{SHARED}') }}}}"}
+    small = {**widget("sensor-card", {"entities": [{"id": SHARED}]}), "name": "s3cret"}
+    small["frame"] = {"x": 0, "y": 50, "width": 20, "height": 20}
+    moved = text(expressions=template)
+    # A warning quotes the font, and this one looks like a token.
+    moved["primitive"]["font"] = "s3cret" * 6 + ".ttf"
+    yaml = write_yaml({"items": [moved, small, image()]})
+
+    answers = []
+    for state in ("21.4711", "a much longer state 4711"):
+        hass.states.async_set(SHARED, state, {"friendly_name": "s3cret"})
+        answers.append(await propose(reader, yaml))
+
+    first, second = answers
+    assert first.pop("proposal_id") != second.pop("proposal_id")
+    assert first == second
+    assert first["positions"]["t"]["x"] == 10
+    assert first["not_checked"] == {"t": ["x"], "image": ["picture"]}
+    sizes = [one for one in first["warnings"] if "excess" in one]
+    assert sizes
+    assert all(one["elements"] == ["card"] for one in sizes)
+    assert not [one for one in ("4711", "s3cret") if one in str(first)]
 
 
 async def test_an_answer_does_not_tell_which_domains_the_home_has(

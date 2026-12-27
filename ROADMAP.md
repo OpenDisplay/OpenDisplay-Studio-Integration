@@ -2951,8 +2951,8 @@ works without it.
   - *Done so far (22.1a):* the backend can draw a dashboard without loading its web addresses, for
     the review of a proposal, and without anything of the home, for the check that an assistant is
     told about. In the review, a camera or image entity of Home Assistant may still fetch its
-    picture from the web by itself. Nothing uses either of them yet, so there is nothing to see in
-    Studio.
+    picture from the web by itself. Only the tool that waits for 22.1d uses the check, so there is
+    nothing to see in Studio.
   - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
     dashboards there are. The overview of Studio's settings says whether it is on, with a link to

@@ -16,9 +16,16 @@ import voluptuous as vol
 from homeassistant.helpers import llm
 
 from .assistant_access import Refusal, async_refusal
+from .assistant_check import async_told_of_check
 from .assistant_hiding import HIDDEN, is_shared, without_secret
 from .assistant_proposals import KEPT_FOR, Draft, Proposals
-from .assistant_tools import PICTURE_KEYS, RefusedError, StudioTool, within_limit
+from .assistant_tools import (
+    PICTURE_KEYS,
+    TOO_LARGE,
+    RefusedError,
+    StudioTool,
+    within_limit,
+)
 from .assistant_yaml import YamlReadError, read_yaml
 from .const import DOMAIN, SCHEMA_VERSION
 from .dashboard_files import FILE_FORMAT, FILE_VERSION, DashboardFileError
@@ -94,9 +101,10 @@ class ProposingTool(StudioTool):
         proposals: Proposals = hass.data[DOMAIN].proposals
         try:
             checked = await self.async_checked(hass, inputs)
+            told = await async_told_of_check(hass, checked.content, checked.warnings)
             # The id counts for the limit before there is one.
-            answer = {"proposal_id": NO_ID, "status": STATUS}
-            answer = within_limit({**answer, "warnings": checked.warnings})
+            answer = {"proposal_id": NO_ID, "status": STATUS, **told}
+            answer = within_limit(answer, TOO_LARGE)
             refusal = await async_refusal(hass, llm_context.context)
             if refusal is None and hass.data[DOMAIN].proposals is not proposals:
                 refusal = FORGOTTEN
@@ -124,7 +132,10 @@ class ProposeDashboard(ProposingTool):
         "Propose a new dashboard to the user, who reviews it in Studio. This saves and "
         "sends nothing. Give display_id, or width, height and palette. An error says "
         "what is wrong, and then there is no proposal. To correct one that waits, give "
-        "its proposal_id with the whole dashboard."
+        "its proposal_id with the whole dashboard. positions tells where each "
+        "element is, in pixels. Studio uses no value of the home for it, but the "
+        "stored values and examples. not_checked lists fields with a template or a "
+        "binding, and pictures."
     )
     parameters = vol.Schema(
         {

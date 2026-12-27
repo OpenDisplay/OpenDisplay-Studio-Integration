@@ -1415,10 +1415,11 @@ for the interval, or a picture that the display shows already.
 
 `async_render_dashboard` and `async_compile_dashboard` take an `access`
 ([`outside_access.py`](custom_components/opendisplay_studio/outside_access.py)). Every picture today
-has `FULL`. The two others are for proposals of assistants (roadmap 22.1), and no command uses them
-yet. They go through the same code and the same render places. A check has to start with
-`async_render_dashboard` in `delivery.py`: only that has the limits on time and render places, and
-tells an error that ends the check by its type. `async_compile_dashboard` alone has neither.
+has `FULL`. The two others are for proposals of assistants (roadmap 22.1). `assistant_check.py`
+uses the check, and nothing uses the review yet. They go through the same code and the same render
+places. A check has to start with `async_render_dashboard` in `delivery.py`: only that has the
+limits on time and render places, and tells an error that ends the check by its type.
+`async_compile_dashboard` alone has neither.
 
 | | `NOTHING`, the check | `WITHOUT_WEB`, the review |
 |---|---|---|
@@ -1535,6 +1536,12 @@ switch (`assistant_access`).
   has. A web address is a warning too, because the user has to allow it, and so is one from a
   template, which could send values to that server. Nothing is evaluated or fetched. A warning
   names elements by their ids and does not repeat the address.
+- Before a proposal is kept, `assistant_check.py` draws it with `Access.NOTHING`
+  ([What a picture may read](#what-a-picture-may-read)) and throws the picture away. The answer has
+  the warnings, `positions` (the bounds of each element by its id) and `not_checked` (the fields
+  with a template or a binding, and `picture`). It has no name of an element. All assistants together
+  have one check at a time, so a render place stays free for the displays. With waiting it takes at
+  most 40 seconds. If it does not finish or fails, the proposal is kept with a warning.
 - `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
   that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
