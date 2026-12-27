@@ -56,7 +56,9 @@ import {
   ditheringField,
   ditheringHelp,
   ditheringOf,
+  offersFillShades,
 } from "./dithering";
+import { shades, type Shade } from "./shades";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
 import { sharedSettings, type SharedField } from "./shared-fields";
@@ -115,7 +117,7 @@ import "./ods-child-rules";
 import "./ods-layout-rules";
 import "./ods-property-field";
 import "./ods-rules-field";
-import "./ods-value-field";
+import { renderDashboardBackground } from "./ods-value-field";
 import type { OdsLayoutRules } from "./ods-layout-rules";
 import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
@@ -128,13 +130,6 @@ export type InspectorPart = "all" | "elements" | "properties";
 const MEDIA_FOLDER = "media_folder";
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 560;
-/** The dashboard's background, edited like any other color of a primitive. */
-const backgroundField = (): PrimitiveField => ({
-  key: "background",
-  label: strings.fields.background,
-  shape: "color",
-  section: "appearance",
-});
 
 /** An Inklet and a container turn by quarters. */
 const rotationField = (): PrimitiveField => ({
@@ -768,33 +763,9 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private onDashboardBackgroundChange(
-    event: OdsEvent<"primitive-field-change">
-  ): void {
-    event.stopPropagation();
-    const color = event.detail.value;
-    if (typeof color === "string") {
-      emit(this, "display-background-change", { color });
-    }
-  }
-
   /** Without only native colors, everything can have a color that the display lacks. */
   private get offersAnyColor(): boolean {
     return !usesNativeColors(this.dashboard.display, this.hasColorLibrary);
-  }
-
-  private renderDashboardBackground(): TemplateResult {
-    return html`
-      <ods-value-field
-        .hass=${this.hass}
-        .field=${backgroundField()}
-        .value=${this.dashboard.display.background}
-        .palette=${this.dashboard.display.palette}
-        .anyColor=${this.offersAnyColor}
-        .display=${this.dashboard.display}
-        @primitive-field-change=${this.onDashboardBackgroundChange}
-      ></ods-value-field>
-    `;
   }
 
   private onSnapToChange(event: OdsEvent<"primitive-field-change">): void {
@@ -892,7 +863,9 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.appearance}</summary>
         <div class="section-body">
-          ${this.renderDashboardBackground()}
+          ${renderDashboardBackground(this.dashboard.display, this, (color) => {
+            emit(this, "display-background-change", { color });
+          })}
           ${this.isBasic ? nothing : this.renderWorkingArea()}
         </div>
       </details>
@@ -964,7 +937,8 @@ export class OdsInspector extends LitElement {
   private renderRules(
     item: StudioItem,
     field: PrimitiveField,
-    normalColor?: unknown
+    normalColor?: unknown,
+    shades: Shade[] = []
   ): TemplateResult | typeof nothing {
     if (item.expressions?.[field.key] !== undefined) return nothing;
     const binding = item.bindings?.[field.key];
@@ -977,6 +951,7 @@ export class OdsInspector extends LitElement {
         .itemId=${item.id}
         .field=${field}
         .normalColor=${normalColor}
+        .shades=${shades}
         .palette=${this.dashboard.display.palette}
         .anyColor=${this.offersAnyColor}
         .binding=${binding?.kind === "entity" ? undefined : binding}
@@ -1469,7 +1444,8 @@ export class OdsInspector extends LitElement {
     field: WidgetFieldDefinition,
     value: unknown,
     change: (key: string, value: unknown) => void,
-    pick?: WidgetPick
+    pick?: WidgetPick,
+    optionOwner?: WidgetItem
   ): TemplateResult {
     const spec = widgetFieldAsPrimitive(field);
     if (!spec) return this.renderFormField(field, value, change, pick);
@@ -1479,6 +1455,7 @@ export class OdsInspector extends LitElement {
         <ods-value-field
           .hass=${this.hass}
           .field=${spec}
+          .shades=${this.fillShades(optionOwner, spec)}
           .value=${value}
           .palette=${this.dashboard.display.palette}
           .anyColor=${this.offersAnyColor}
@@ -1699,7 +1676,7 @@ export class OdsInspector extends LitElement {
    * the others must stay the same elements, with their focus and what is typed in them.
    */
   private renderOptionSection(
-    { widget: { options } }: WidgetItem,
+    item: WidgetItem,
     section: WidgetOptionSection,
     {
       shown,
@@ -1707,6 +1684,7 @@ export class OdsInspector extends LitElement {
       pick,
     }: { shown: Set<string>; open: boolean; pick?: WidgetPick }
   ): TemplateResult | typeof nothing {
+    const { options } = item.widget;
     const isShown = ({ key }: WidgetFieldDefinition): boolean => shown.has(key);
     if (!section.fields.some(isShown)) return nothing;
     const changed = changedFields(
@@ -1726,7 +1704,8 @@ export class OdsInspector extends LitElement {
                     field,
                     options[field.key],
                     (key, value) => this.setWidgetOption(key, value),
-                    pick
+                    pick,
+                    item
                   )
                 : nothing
             )}
@@ -1801,11 +1780,21 @@ export class OdsInspector extends LitElement {
       : this.renderExpressible(item, field.key, field.label, control);
   }
 
+  private fillShades(
+    item: StudioItem | undefined,
+    field: PrimitiveField
+  ): Shade[] {
+    return item && offersFillShades(item, field, this)
+      ? shades(this.dashboard.display.palette)
+      : [];
+  }
+
   private renderValueField(
     item: PrimitiveItem,
     field: PrimitiveField
   ): TemplateResult {
     const values: Record<string, unknown> = { ...item.primitive };
+    const choices = this.fillShades(item, field);
     const control = html`
       <ods-value-field
         .hass=${this.hass}
@@ -1813,6 +1802,7 @@ export class OdsInspector extends LitElement {
         .value=${values[field.key]}
         .palette=${this.dashboard.display.palette}
         .anyColor=${this.offersAnyColor}
+        .shades=${choices}
         .display=${this.dashboard.display}
         .disabled=${item.locked}
       ></ods-value-field>
@@ -1822,7 +1812,7 @@ export class OdsInspector extends LitElement {
         ${this.renderDrivable(item, field, control)}
         ${
           field.shape === "color"
-            ? this.renderRules(item, field, values[field.key])
+            ? this.renderRules(item, field, values[field.key], choices)
             : nothing
         }
         ${field.shape === "image" ? this.renderKeepPicture(item) : nothing}
@@ -2024,6 +2014,7 @@ export class OdsInspector extends LitElement {
           .value=${values[field.key]}
           .palette=${this.dashboard.display.palette}
           .anyColor=${this.offersAnyColor}
+          .shades=${this.fillShades(item, field)}
           .display=${this.dashboard.display}
           .disabled=${item.locked}
           @primitive-field-change=${(
@@ -2180,6 +2171,7 @@ export class OdsInspector extends LitElement {
           .field=${field}
           .value=${value}
           .mixed=${isMixed}
+          .shades=${shared.offersShades ? shades(this.dashboard.display.palette) : []}
           .palette=${this.dashboard.display.palette}
           .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}

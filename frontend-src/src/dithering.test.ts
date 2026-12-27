@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ditheringHelp, ditheringOf, setDithering } from "./dithering";
+import {
+  ditheringHelp,
+  ditheringOf,
+  offersShades,
+  setDithering,
+} from "./dithering";
 import {
   containerItem,
   dashboardWith,
@@ -81,7 +86,30 @@ describe("the dithering of an element", () => {
     }
   );
 
-  it("promises no dots where Studio makes none", () => {
+  it("offers shades only where Studio draws fixed dots", () => {
+    const fill = primitiveItem("rectangle", "fill");
+    const box = containerItem("box", [fill]);
+    const scene = {
+      dashboard: dashboardWith([box], { ditherMode: "none" }),
+      primitives,
+    };
+    expect(offersShades(fill, scene)).toBe(true);
+    expect(offersShades(fill, { ...scene, hasColorLibrary: false })).toBe(
+      false
+    );
+    const linked = dashboardWith([box], { deviceId: "wall", palette: "bwr" });
+    const device = { ...otherSize, width: 400, height: 300 };
+    expect(
+      offersShades(fill, { ...scene, dashboard: linked, devices: [device] })
+    ).toBe(false);
+    box.dithering = "on";
+    expect(offersShades(fill, scene)).toBe(false);
+    fill.dithering = "off";
+    scene.dashboard.display.nativeColors = false;
+    expect(offersShades(fill, scene)).toBe(false);
+  });
+
+  it("explains when Studio leaves the colors to OpenDisplay or keeps only shade dots", () => {
     const text = textItem("text");
     const helpFor = (display: Partial<Display>, hasColorLibrary = true) =>
       ditheringHelp(text, {
@@ -91,7 +119,7 @@ describe("the dithering of an element", () => {
         hasColorLibrary,
       });
 
-    expect(helpFor({ ditherMode: "none" })).toContain("makes no dots");
+    expect(helpFor({ ditherMode: "none" })).toContain("dithering is off");
     expect(helpFor({ deviceId: "wall" })).toContain("OpenDisplay resizes");
     expect(helpFor({}, false)).toContain("OpenDisplay from HACS");
   });

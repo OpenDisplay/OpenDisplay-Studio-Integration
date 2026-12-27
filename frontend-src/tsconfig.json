@@ -212,6 +212,7 @@
     "src/ods-yaml-rules.ts",
     "src/size-rules.ts",
     "src/palettes.ts",
+    "src/shades.ts",
     "src/ods-popover.ts",
     "src/ods-anchor-picker.ts",
     "src/ods-color-picker.ts",

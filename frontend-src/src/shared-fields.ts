@@ -1,3 +1,4 @@
+import { offersFillShades } from "./dithering";
 import { primitiveFields } from "./item-fields";
 import { resolveLimit } from "./primitives";
 import { sameValue } from "./section-defaults";
@@ -36,6 +37,7 @@ export interface SharedField {
   drivenCount: number;
   /** The elements that a new value is for. */
   targets: FieldTarget[];
+  offersShades: boolean;
 }
 
 export interface SharedSettings {
@@ -150,10 +152,7 @@ const commonField = (
   };
 };
 
-const sharedField = (
-  own: OwnField[],
-  display: Dashboard["display"]
-): SharedField => {
+const sharedField = (own: OwnField[], scene: SharingScene): SharedField => {
   const unlocked = own.filter(({ item }) => !item.locked);
   const free = unlocked.filter(({ isDriven }) => !isDriven);
   const values = (free.length > 0 ? free : own).map(({ value }) => value);
@@ -161,8 +160,11 @@ const sharedField = (
     field: commonField(
       own[0].name,
       own.map(({ field }) => field),
-      display
+      scene.dashboard.display
     ),
+    offersShades:
+      free.length > 0 &&
+      free.every(({ item, field }) => offersFillShades(item, field, scene)),
     value: areAlike(values) ? values[0] : undefined,
     isMixed:
       own.some(({ isDriven }) => isDriven) ||
@@ -187,7 +189,7 @@ export const sharedSettings = (
   scene: SharingScene,
   ids: string[]
 ): SharedSettings => {
-  const { items, display } = scene.dashboard;
+  const { items } = scene.dashboard;
   const chosen = ids.flatMap((id) => findItem(items, id) ?? []);
   const lockedCount = chosen.filter(({ locked }) => locked).length;
   if (chosen.length < 2) return { fields: [], lockedCount };
@@ -200,7 +202,7 @@ export const sharedSettings = (
       ),
     ])
     .filter((own) => own.length === chosen.length && haveOneMeaning(own))
-    .map((own) => sharedField(own, display))
+    .map((own) => sharedField(own, scene))
     .filter(hasRoom);
   return { fields, lockedCount };
 };

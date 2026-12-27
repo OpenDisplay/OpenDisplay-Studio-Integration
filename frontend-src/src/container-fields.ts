@@ -25,6 +25,7 @@ export const backgroundFields = (): PrimitiveField[] => {
     },
     {
       key: "fill",
+      colorUse: "fill",
       label: labels.backgroundFill,
       shape: "color",
       section: "appearance",

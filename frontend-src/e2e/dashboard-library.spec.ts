@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboardMenu } from "./helpers";
+import {
+  chooseDashboardBackground,
+  lastCall,
+  openDashboardMenu,
+} from "./helpers";
 
 const openGallery = async (page: Page) => {
   await page.clock.setFixedTime(new Date("2026-09-28T12:00:00Z"));
@@ -579,9 +583,7 @@ test.describe("the display settings of a dashboard", () => {
     const dialog = await openSettings(page, "Kitchen display");
 
     await dialog.getByRole("button", { name: "Turn 90° to the right" }).click();
-    await dialog
-      .getByRole("combobox", { name: "Background" })
-      .selectOption("black");
+    await chooseDashboardBackground(dialog, "Black");
     await applySettings(page);
     await saveAndGoBack(page);
 

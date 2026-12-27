@@ -157,6 +157,14 @@ test("a number and a switch are mixed until all Inklets have the same", async ({
   await row(page, "third").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator(".selection.selected")).toHaveCount(2);
   const shared = settingsSection(page, /Shared settings/);
+  const background = shared.locator('[data-value-field="background"]');
+  await background.click();
+  await page
+    .locator("ods-color-picker")
+    .getByRole("button", { name: "Pink" })
+    .click();
+  await expect(background).toHaveText("Pink");
+  await button(page, "Undo").click();
   const radius = shared.getByRole("spinbutton", {
     name: "Corner radius: mixed",
   });

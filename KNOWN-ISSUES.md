@@ -1572,12 +1572,10 @@ Since: 22.2a
 
 ## Some lists offer no custom color
 
-The lines of a plot and other lists in an element, and "Background" in Dashboard settings, are edited
-in a form of Home Assistant that offers only the colors of the display, and for the background the
-stored one. The YAML tab accepts any color there.
+The lines of a plot and other lists in an element use a form of Home Assistant that offers
+only the colors of the display. The YAML tab accepts any color there.
 
-Accepted: every other color field has "Custom color…", also the background in the properties of the
-dashboard, and few lines of a plot need one.
+Accepted: every other color field has "Custom color…", and few lines of a plot need one.
 Since: 17.2b-3
 
 ## An Inklet of others may not know a custom color
@@ -1818,3 +1816,20 @@ even dots. One beside it, such as `#828282` next to `#808080`, has the dots of t
 
 Accepted: other colors stay as they were. The color picker is to offer the exact ones (17.5-2).
 Since: 17.5-1
+
+## A very thin rectangle shows a solid color for a shade
+
+The fill picker offers shades even when the rectangle is only one or two pixels wide or high.
+Studio draws it as a line. Make both dimensions at least three pixels to see the dots.
+
+Accepted: the picker does not check the drawn size of a rectangle.
+Since: 17.5-2
+
+## Some Inklet colors have no shades in the picker
+
+Only a color option with the key `background` gets **Made of dots**. An Inklet that uses
+another key for its background offers only the usual colors there. Inklet authors can use
+the shared `background` option that `sdk.Look` reads as paper.
+
+Accepted: the picker cannot tell how an Inklet draws its other colors.
+Since: 17.5-3

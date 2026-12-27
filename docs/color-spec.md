@@ -6,7 +6,8 @@ Media Source, a send, a short message and the card for hanging a display. The op
 native colors** is in the section **Colors** of Dashboard settings, and `display.nativeColors` in
 the YAML tab. With it off, the color picker has **Custom color…**. The properties in Advanced have
 **Dithering** for a part. A fill in the color of a [shade](#shades-made-of-dots) has its even dots.
-Not built yet: the other options below, the measured colors, and shades in the color picker. This
+The picker offers shades for fills, including backgrounds and rules that set a fill.
+The other options and measured colors are still to come. This
 spec belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
 dithering only parts, native colors, and shades made of dots. It ranks below the
 [vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
@@ -125,9 +126,16 @@ first replaces such a color by what it is used for:
   the display, rounded up or down. The dots of a shade repeat every 2 x 2 pixels. If more than two
   colors would do, the first in `palettes.json` count, so dark yellow is of black and yellow. Every
   other color has the dots of the method, also a gray that stands for a color such as light blue.
-- Shades are for fills only. Thin lines and text would break up into dots.
+- **Made of dots** appears when Studio makes the colors, **Use only native colors** is on,
+  the palette has shades and the part has dithering off, including by inheritance.
+  The dashboard background follows only the display settings, in both the properties and
+  Dashboard settings.
+- A shape’s fill and rules that set it share the same choices, including the effect of
+  `colorUseWith`. Container backgrounds and the Inklet color option `background` also count
+  as fills. The gauge and thermometer ranges draw arc outlines, which are ink.
+- Each choice shows its pattern. The field shows the shade name and stores its color code.
 - The pattern is fixed to the display and not to the element, so areas next to each other match.
-- Shades count as native colors, because every dot is one. Dithering does not change them.
+- Every dot is a native color. The dashboard’s dithering method does not change the pattern.
 - A shade the display cannot make becomes the nearest shade or color it has.
 
 ### Preview

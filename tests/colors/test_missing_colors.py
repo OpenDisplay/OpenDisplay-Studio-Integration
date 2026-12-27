@@ -74,6 +74,7 @@ async def test_without_dots_a_fill_is_black_or_white(
     assert colors_in(picture.crop(AREA)) == {solid}
 
 
+ORANGE = (255, 128, 0)
 SHADES = [
     ("bw", "#bfbfbf", {WHITE: 3, BLACK: 1}),
     ("bw", "#808080", {WHITE: 2, BLACK: 2}),
@@ -86,6 +87,11 @@ SHADES = [
     ("spectra6", "#808080", {WHITE: 2, BLACK: 2}),
     ("spectra6", "#808000", {YELLOW: 2, BLACK: 2}),
     ("spectra6", "#80ff80", {GREEN: 2, WHITE: 2}),
+    ("bwy", "#ffff80", {YELLOW: 2, WHITE: 2}),
+    ("spectra6", "#008000", {GREEN: 2, BLACK: 2}),
+    ("spectra6", "#8080ff", {BLUE: 2, WHITE: 2}),
+    ("seven_color", "#ffc080", {ORANGE: 2, WHITE: 2}),
+    ("seven_color", "#804000", {ORANGE: 2, BLACK: 2}),
     ("seven_color", "#000080", {BLUE: 2, BLACK: 2}),
 ]
 

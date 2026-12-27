@@ -1,11 +1,9 @@
 import {
   DISPLAY_PROFILES,
   isPaletteId,
-  PALETTE_COLORS,
   PALETTE_LABELS,
   profileById,
 } from "./display-profiles";
-import { colorLabel } from "./palettes";
 import {
   colorFormData,
   withColorSettings,
@@ -487,23 +485,6 @@ export const paletteFields = (palettes: PaletteId[]): StudioFormSchema[] => [
   },
 ];
 
-const backgroundFields = (colors: string[]): StudioFormSchema[] => [
-  {
-    name: "background",
-    label: strings.fields.background,
-    required: true,
-    selector: {
-      select: {
-        mode: "dropdown",
-        options: colors.map((color) => ({
-          value: color,
-          label: colorLabel(color),
-        })),
-      },
-    },
-  },
-];
-
 export const MEDIA_AS_DESIGNED = "mediaAsDesigned";
 
 const mediaFields = (): StudioFormSchema[] => [
@@ -597,10 +578,6 @@ export const generalFields = (
 
 /** The settings about a display that do not say which one it is. */
 export const drawingFields = (display: Display): StudioFormSchema[] => [
-  // One that the display lacks is stored all the same, and has to be shown.
-  ...backgroundFields([
-    ...new Set([...PALETTE_COLORS[display.palette], display.background]),
-  ]),
   ...mediaFields(),
   ...advancedFields(!leavesWorkingArea(display, display.padding)),
 ];

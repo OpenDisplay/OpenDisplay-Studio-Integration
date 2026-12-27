@@ -1,10 +1,11 @@
 import { fullColorText } from "./color-settings";
-import { colorSituation } from "./display-choice";
+import { colorSituation, linkedDevice } from "./display-choice";
 import { definitionFor } from "./item-fields";
 import { strings } from "./strings";
 import { ancestors, findItem } from "./tree";
 import type {
   Dashboard,
+  Display,
   DisplayDevice,
   DitheringChoice,
   PrimitiveDefinition,
@@ -60,13 +61,49 @@ const isDithered = (item: StudioItem, scene: Scene): boolean => {
   return closest ? closest === "on" : display.nativeColors === false;
 };
 
+type ColorContext = Pick<Scene, "devices" | "hasColorLibrary">;
+
+const fullColorReason = (
+  display: Display,
+  { devices, hasColorLibrary }: ColorContext
+) => fullColorText(colorSituation(display, devices, hasColorLibrary));
+
+export const displayOffersShades = (
+  display: Display,
+  context: ColorContext
+): boolean => {
+  const device = linkedDevice(display, context.devices);
+  return (
+    display.nativeColors !== false &&
+    (!device || device.palette === display.palette) &&
+    !fullColorReason(display, context)
+  );
+};
+
+export const offersShades = (item: StudioItem, scene: Scene): boolean =>
+  displayOffersShades(scene.dashboard.display, scene) &&
+  !isDithered(item, scene);
+
+export const offersFillShades = (
+  item: StudioItem,
+  field: PrimitiveField,
+  scene: Scene
+): boolean => {
+  if (field.colorUse !== "fill") return false;
+  if (item.kind === "primitive" && field.colorUseWith) {
+    const values: Record<string, unknown> = { ...item.primitive };
+    for (const key of Object.keys(field.colorUseWith)) {
+      if (values[key] || key in (item.expressions ?? {})) return false;
+    }
+  }
+  return offersShades(item, scene);
+};
+
 /** What the choice does, and for "same as" what that is now. */
 export const ditheringHelp = (item: StudioItem, scene: Scene): string => {
   const { colorSettings, dithering } = strings;
-  const { devices, hasColorLibrary } = scene;
   const { display } = scene.dashboard;
-  const situation = colorSituation(display, devices, hasColorLibrary);
-  const fullColor = fullColorText(situation);
+  const fullColor = fullColorReason(display, scene);
   if (fullColor) return fullColor;
   if (display.ditherMode === "none") return colorSettings.ditherModeHelp;
   const isInherited = ditheringOf(item, scene) === "inherit";

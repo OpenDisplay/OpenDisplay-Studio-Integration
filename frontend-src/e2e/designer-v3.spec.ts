@@ -1056,14 +1056,7 @@ test("sets the dashboard background from the colors of the display", async ({
 
   await background.click();
   const picker = page.locator("ods-color-picker");
-  // The Kitchen display shows black, white and red, so nothing else can be chosen.
-  await expect(picker.getByRole("button")).toHaveText([
-    "Black",
-    "White",
-    "Red",
-  ]);
-  await picker.getByRole("button", { name: "Red", exact: true }).click();
-
+  await picker.getByRole("button", { name: "Pink" }).click();
   await expect(picker).toHaveCount(0);
-  await expect(background).toContainText("Red");
+  await expect(background).toContainText("Pink");
 });

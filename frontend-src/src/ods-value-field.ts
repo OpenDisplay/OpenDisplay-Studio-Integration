@@ -15,9 +15,18 @@ import {
   sourceColorHex,
 } from "./palettes";
 import { resolveLimit } from "./primitives";
+import { usesNativeColors } from "./color-settings";
+import { displayOffersShades } from "./dithering";
+import { shades, type Shade } from "./shades";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
-import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
+import type {
+  Display,
+  DisplayDevice,
+  HomeAssistant,
+  PaletteId,
+  PrimitiveField,
+} from "./types";
 import "./ods-property-field";
 import "./ods-slider-field";
 import { ANCHOR_POSITIONS, isAnchorPosition } from "./ods-anchor-picker";
@@ -29,6 +38,41 @@ import "./ods-font-field";
 import "./ods-ranges-field";
 import "./ods-image-field";
 import { REOPEN_GUARD_MS } from "./ods-popover";
+
+/** Dashboard settings use the draft display, the inspector uses the open dashboard. */
+export const renderDashboardBackground = (
+  display: Display,
+  context: {
+    hass?: HomeAssistant;
+    devices?: DisplayDevice[];
+    hasColorLibrary?: boolean;
+  },
+  change: (color: string) => void
+): TemplateResult => {
+  const field: PrimitiveField = {
+    key: "background",
+    label: strings.fields.background,
+    shape: "color",
+    section: "appearance",
+  };
+  const onChange = (event: OdsEvent<"primitive-field-change">) => {
+    event.stopPropagation();
+    const { value } = event.detail;
+    if (typeof value === "string") change(value);
+  };
+  return html`
+    <ods-value-field
+      .hass=${context.hass}
+      .field=${field}
+      .value=${display.background}
+      .palette=${display.palette}
+      .anyColor=${!usesNativeColors(display, context.hasColorLibrary)}
+      .shades=${displayOffersShades(display, context) ? shades(display.palette) : []}
+      .display=${display}
+      @primitive-field-change=${onChange}
+    ></ods-value-field>
+  `;
+};
 
 const SEGMENTED_MAXIMUM = 4;
 
@@ -169,6 +213,7 @@ export class OdsValueField extends LitElement {
   @property({ attribute: false }) public display = { width: 800, height: 480 };
   /** Whether a color of any code can be picked, and not only those of the display. */
   @property({ type: Boolean }) public anyColor = false;
+  @property({ attribute: false }) public shades: Shade[] = [];
   @property({ type: Boolean }) public disabled = false;
   /**
    * The value stands for several elements that do not all have it, which the control says. A switch
@@ -515,7 +560,8 @@ export class OdsValueField extends LitElement {
       : this.renderSelect(options);
   }
 
-  private colorName(): string {
+  private colorName(shade?: Shade): string {
+    if (shade) return colorLabel(shade.id);
     const value = String(this.value ?? "");
     const found = PALETTE_SWATCHES[this.palette].find(
       (color) => color.value === value
@@ -526,7 +572,11 @@ export class OdsValueField extends LitElement {
   private renderColor(): TemplateResult {
     const value = String(this.plainValue ?? "");
     const empty = this.mixed ? strings.inspector.mixed : this.emptyName;
-    const hex = colorHex(value, this.palette) ?? sourceColorHex(value);
+    const shade = this.shades.find((choice) => choice.value === value);
+    const background =
+      shade?.background ??
+      colorHex(value, this.palette) ??
+      sourceColorHex(value);
     const clearable = this.field.nullable && value !== "" && !this.disabled;
     return html`
       <div
@@ -535,15 +585,19 @@ export class OdsValueField extends LitElement {
         tabindex="0"
         aria-label=${this.spokenLabel}
         aria-haspopup="dialog"
+        aria-describedby="color-name"
+        aria-expanded=${String(this.picker?.kind === "color")}
         data-value-field=${this.field.key}
         @click=${this.openColorPicker}
         @keydown=${this.onTriggerKey}
       >
         <span
-          class="swatch ${this.mixed ? "mixed" : ""} ${hex || this.mixed ? "" : "none"}"
-          style=${hex ? `background:${hex}` : ""}
+          class="swatch ${this.mixed ? "mixed" : ""} ${background || this.mixed ? "" : "none"}"
+          style=${background ? `background:${background}` : ""}
         ></span>
-        <span class="value">${value ? this.colorName() : empty}</span>
+        <span class="value" id="color-name">
+          ${value ? this.colorName(shade) : empty}
+        </span>
         ${
           clearable
             ? html`
@@ -783,6 +837,7 @@ export class OdsValueField extends LitElement {
           isColor
             ? html`
                 <ods-color-picker
+                  .shades=${this.shades}
                   .hass=${this.hass}
                   .palette=${this.palette}
                   .anyColor=${this.anyColor}
