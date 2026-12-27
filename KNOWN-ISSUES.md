@@ -1237,9 +1237,10 @@ Since: 21.2a
 
 ## A picture of another sender that arrives late can go unnoticed
 
-Something else sends to several displays, one after the other. If Studio sends to one of them
-meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio. So it does after a
+Something else sends to a display, and Studio sends meanwhile. The other picture can arrive after that
+of Studio. The image entity of OpenDisplay tells of it. If that is disabled, taps do nothing on a
+picture that Studio sent within five minutes after such a call, until the next picture. If the call
+takes even longer, a tap counts for the picture of Studio although it is gone. So it does after a
 restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
@@ -1297,6 +1298,34 @@ The next send corrects it.
 
 Accepted: the file cannot tell that it is old. No step changes it yet.
 Since: 21.2b
+
+## A swipe or a tap can get lost, or be taken for something else
+
+A display tells of a finger by Bluetooth advertisements, and some are not heard. Without the begin, a
+tap or a swipe is lost. So is the first one after a time in which the display was not heard at all. If
+only the begin of a swipe comes late, it can look like a tap. If neither the end of one touch nor the
+begin of the next is heard, both look like one swipe. So do two fingers, because OpenDisplay tells
+only of one.
+
+Accepted: nothing tells what was not heard. Touch is not meant for things such as door locks.
+Since: 21.3a
+
+## The entity "Touch" is silent if that of OpenDisplay is disabled
+
+Studio hears of a finger only through the first touch entity of OpenDisplay. If the user disables
+that, "Touch" stays and never tells of anything. Enable it again.
+
+Accepted: there is no other way to hear of a finger. No step changes it yet.
+Since: 21.3a
+
+## After a restart, a tap can name another dashboard with the same picture
+
+Two dashboards with the same picture have different touch areas. If the first one waits for a sleeping
+display and the second one is sent too, the areas of the second one count. After a restart of Home
+Assistant the event "Touch" still has the right area, but the name and the ID of the first dashboard.
+
+Accepted: the file has the areas without their dashboard. The next send corrects it.
+Since: 21.3a
 
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 

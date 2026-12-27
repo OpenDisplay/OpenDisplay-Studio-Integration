@@ -1145,6 +1145,9 @@ not loaded. Ignored and disabled displays have none, and those of a removed disp
   is stored in `opendisplay_studio.pauses` and survives a restart. If that file cannot be read, no
   display counts as paused, and the tab **Displays** says so.
 - The `sensor` **Last update** has the time from which the minimum interval counts.
+- The `event` **Touch** is only on displays whose touch OpenDisplay from HACS reports. It tells of each
+  swipe, and of each tap on a touch area by the name of that area. How it knows them is in
+  [ARCHITECTURE.md](../ARCHITECTURE.md#touch-areas).
 - HA decides who may use them, so any user who may control entities can. A person is a call with a
   user that nothing else caused. The sends of a person go at once. Those of an automation wait as
   calls of the action do. A program with its own token and a script that a person started count as a

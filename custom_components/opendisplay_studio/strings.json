@@ -31,6 +31,21 @@
         "name": "Send now"
       }
     },
+    "event": {
+      "touch": {
+        "name": "Touch",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "swipe_left": "Swipe left",
+              "swipe_right": "Swipe right",
+              "swipe_up": "Swipe up",
+              "swipe_down": "Swipe down"
+            }
+          }
+        }
+      }
+    },
     "select": {
       "dashboard": {
         "name": "Dashboard"

@@ -8,6 +8,8 @@ on the glass, a display has no areas until the next picture that surely arrived.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import inf
+from time import monotonic
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.core import callback
@@ -16,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN, LOGGER
 from .devices import image_states, list_display_ids, panel_setup, pixels_per_mm
 from .odl import Box
+from .sent_pictures import OTHER_SENDER_SECONDS
 from .stored_areas import areas_as_dict, restored_areas
 from .touch_areas import fingertip
 from .touch_point import SentAreas
@@ -45,6 +48,8 @@ class _Picture:
     areas: SentAreas | None
     # As it was when the picture was sent.
     panel: PanelSetup | None
+    # The ID and the name of the dashboard with these areas. None after a restart.
+    dashboard: tuple[str, str] | None = None
     # Whether it surely is there.
     has_arrived: bool = False
     # What the image entities said then. Empty if they could not tell.
@@ -85,8 +90,9 @@ class ShownAreas:
         """Know no areas."""
         self._hass = hass
         self._pictures: dict[str, _Picture] = {}
-        # Where something else has sent, so that no older areas are restored there.
-        self._replaced: set[str] = set()
+        # Where something else has sent, so that no older areas are restored there, and
+        # when it called for that. Nothing tells how long such a call goes on.
+        self._called_by_others_at: dict[str, float] = {}
 
     @property
     def _sent_pictures(self) -> SentPictures:
@@ -107,6 +113,15 @@ class ShownAreas:
         states = picture.image_states
         is_same = not states or states == image_states(self._hass, device_id)
         return picture.areas if is_same else None
+
+    def dashboard(self, device_id: str) -> tuple[str, str] | None:
+        """Return the ID and the name of the dashboard whose areas count, if any."""
+        if self.of(device_id) is None:
+            return None
+        if known := self._pictures[device_id].dashboard:
+            return known
+        send = self._hass.data[DOMAIN].send_log.last_shown(device_id)
+        return (send.dashboard_id, send.dashboard_name) if send else None
 
     def touched(
         self, device_id: str, point: Point, began_at: datetime
@@ -138,7 +153,8 @@ class ShownAreas:
             # First of all, so that an error does not leave it there.
             self.forget(device_id)
             panel = panel_setup(self._hass, device_id)
-            self._pictures[device_id] = _Picture(delivery.areas, panel)
+            dashboard = (delivery.dashboard_id, delivery.dashboard_name)
+            self._pictures[device_id] = _Picture(delivery.areas, panel, dashboard)
             return
         picture = self._pictures.get(device_id)
         if picture is None:
@@ -148,7 +164,13 @@ class ShownAreas:
         picture.image_states = image_states(self._hass, device_id, even_if_pending=True)
         # An older one that ends late may have replaced the newest.
         is_newest = self._sent_pictures.latest(device_id) is delivery
-        picture.has_arrived = is_newest and delivery.status == "delivered"
+        # So may one of another sender who began before, if no image entity can tell.
+        called_at = self._called_by_others_at.get(device_id, -inf)
+        may_be_followed = (
+            not picture.image_states and monotonic() - called_at < OTHER_SENDER_SECONDS
+        )
+        is_there = is_newest and delivery.status == "delivered"
+        picture.has_arrived = is_there and not may_be_followed
 
     @callback
     def note_same_picture(self, device_id: str, drawing: Drawing) -> None:
@@ -158,7 +180,10 @@ class ShownAreas:
         if picture is None or latest is None or latest.digest != drawing.digest:
             return
         is_outdated = self._sent_pictures.newer_than(drawing.request, device_id)
-        if picture.areas != drawing.areas and not is_outdated:
+        if is_outdated:
+            return
+        picture.dashboard = (drawing.dashboard_id, drawing.dashboard_name)
+        if picture.areas != drawing.areas:
             picture.areas = drawing.areas
             picture.changed_at = dt_util.utcnow()
 
@@ -167,7 +192,7 @@ class ShownAreas:
         """Forget what is on displays to which something else sends, None for any."""
         if device_ids is None:
             device_ids = [*self._pictures, *list_display_ids(self._hass)]
-        self._replaced.update(device_ids)
+        self._called_by_others_at.update(dict.fromkeys(device_ids, monotonic()))
         for device_id in device_ids:
             self.forget(device_id)
 
@@ -181,7 +206,7 @@ class ShownAreas:
         """
         for device_id in list_display_ids(self._hass):
             if image_states(self._hass, device_id, even_if_pending=True):
-                self._replaced.add(device_id)
+                self._called_by_others_at.setdefault(device_id, -inf)
                 picture = self._pictures.get(device_id)
                 if picture is not None and picture.is_restored:
                     self.forget(device_id)
@@ -196,7 +221,7 @@ class ShownAreas:
         """Take in what was written for each display, and leave out what is damaged."""
         damaged = 0
         for device_id, value in stored.items():
-            if device_id in self._replaced:
+            if device_id in self._called_by_others_at:
                 continue
             try:
                 areas, panel = restored_areas(value)

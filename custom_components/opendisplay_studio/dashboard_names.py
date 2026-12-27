@@ -20,6 +20,8 @@ class DashboardSummary(NamedTuple):
     # None for a broken one.
     own_display: str | None = None
     picture_size: tuple[int, int] | None = None
+    # The names of its touch areas.
+    touch_names: frozenset[str] = frozenset()
 
 
 def _by_age(dashboard: DashboardSummary) -> tuple[bool, str, str]:
