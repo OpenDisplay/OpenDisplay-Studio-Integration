@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -10,7 +10,13 @@ from typing import Any, Final
 
 import voluptuous as vol
 
-from .bindings import BINDINGS, validate_bindings
+from .bindings import (
+    BINDINGS,
+    VISIBLE,
+    BindableField,
+    bindable_fields,
+    validate_bindings,
+)
 from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
@@ -45,7 +51,7 @@ CONTAINER_KIND: Final = "container"
 # The grid covers the whole display, so a second one would only draw over the first.
 DEBUG_GRID: Final = "debug_grid"
 # Every kind of item can be shown or hidden by a template.
-ITEM_EXPRESSIONS: Final = frozenset({"visible"})
+ITEM_EXPRESSIONS: Final = frozenset({VISIBLE})
 
 
 @dataclass
@@ -189,7 +195,7 @@ def _add_driven_fields(
     item: dict[str, Any],
     value: dict[str, Any],
     expressions: dict[str, str],
-    bindable: frozenset[str] = frozenset(),
+    bindable: Mapping[str, BindableField],
 ) -> None:
     """Store the templates and the bindings of an item, each map only if it has any."""
     bindings = validate_bindings(value, bindable, expressions)
@@ -332,6 +338,7 @@ def _validate_widget(
         item,
         value,
         _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=place.relative)),
+        bindable_fields(walk.primitives),
     )
     item["_type"] = body["type"]
     return item
@@ -371,7 +378,7 @@ def _validate_primitive(
             expressed=frozenset(expressions),
         ),
     }
-    bindable = walk.primitives.keys_with_entity_value(primitive_type)
+    bindable = bindable_fields(walk.primitives, primitive_type)
     _add_driven_fields(item, value, expressions, bindable)
     if place.parent_mode is not None:
         _check_direct_placement(item, walk.primitives)
@@ -491,6 +498,7 @@ def _validate_container(
         item,
         value,
         _expressions(value, ITEM_EXPRESSIONS, single=_single(relative=True)),
+        bindable_fields(walk.primitives),
     )
     item["_type"] = CONTAINER_KIND
     return item

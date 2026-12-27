@@ -12,6 +12,7 @@ import {
   setDisplayNumber,
   setItemBinding,
   setItemExpression,
+  startingExpression,
   setItemNumber,
   toggleItemState,
   resetPrimitiveFields,
@@ -438,6 +439,77 @@ describe("a text that shows an entity", () => {
     resetPrimitiveFields(dashboard, "t", { size: 20 });
 
     expect(dashboard.items[0].bindings).toEqual(bindings);
+  });
+});
+
+describe("a color and the visibility that depend on an entity", () => {
+  const color: Binding = {
+    kind: "rules",
+    entity: "sensor.kitchen",
+    rules: [{ is: "above", value: 25, color: "red" }],
+  };
+  const visible: Binding = {
+    kind: "condition",
+    entity: "binary_sensor.door",
+    when: { is: "equal", value: "on" },
+  };
+  const ruled = (): Dashboard =>
+    dashboardWith([{ ...textItem("t"), bindings: { color, visible } }]);
+
+  it("keep their rules when the normal color or the switch changes", () => {
+    const dashboard = ruled();
+
+    setPrimitiveField(dashboard, "t", "color", "white", primitiveDefinitions);
+    toggleItemState(dashboard, "t", "hidden");
+
+    expect(dashboard.items[0]).toMatchObject({
+      bindings: { color, visible },
+      hidden: true,
+      primitive: { color: "white" },
+    });
+  });
+
+  it("lose them one by one, by hand or with a reset", () => {
+    const dashboard = ruled();
+
+    resetPrimitiveFields(dashboard, "t", { color: "black" });
+    expect(dashboard.items[0].bindings).toEqual({ visible });
+
+    setItemBinding(dashboard, "t", "visible", null);
+    expect(dashboard.items[0]).not.toHaveProperty("bindings");
+  });
+
+  it("are what a template that replaces them starts from", () => {
+    const dashboard = ruled();
+
+    setItemExpression(dashboard, "t", "color", undefined);
+    setItemExpression(dashboard, "t", "visible", undefined);
+
+    const { bindings, expressions } = dashboard.items[0];
+    expect(bindings).toBeUndefined();
+    expect(expressions?.color).toMatch(/^\{\{ 'red' if .* else 'black' \}\}$/);
+    expect(expressions?.visible).toBe(
+      "{{ states('binary_sensor.door') == 'on' }}"
+    );
+  });
+
+  it("stay when a template with them would be too long to store", () => {
+    const dashboard = ruled();
+    const long = String.fromCharCode(92).repeat(255);
+    const rules = Array.from({ length: 4 }, () => ({
+      is: "equal" as const,
+      value: long,
+      color: "red",
+    }));
+    const binding = { kind: "rules", entity: "sensor.kitchen", rules } as const;
+    setItemBinding(dashboard, "t", "color", binding);
+
+    setItemExpression(dashboard, "t", "color", undefined);
+
+    const [item] = dashboard.items;
+    expect(startingExpression(item, "color")).toBeUndefined();
+    expect(item.bindings?.color).toEqual(binding);
+    expect(item).not.toHaveProperty("expressions");
   });
 });
 

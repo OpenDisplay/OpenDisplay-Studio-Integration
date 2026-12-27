@@ -61,6 +61,7 @@ export const conversionQuestion = (
     hasImage ? text.valuesWithImage : text.values,
     ...(isLongCurve ? [text.curve] : []),
     ...(group.expressions?.[VISIBLE_KEY] ? [text.keepsTemplate] : []),
+    ...(group.bindings?.[VISIBLE_KEY] ? [text.keepsCondition] : []),
     text.canUndo,
   ];
   return { heading: text.title(group.name), body: sentences.join(" ") };

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers.template import Template, TemplateEnvironment
 from jinja2 import TemplateSyntaxError, nodes
 
-from .bindings import BINDINGS
+from .bindings import BINDINGS, VISIBLE
 from .items import every_item
 from .outside_access import UncheckedField
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
@@ -19,7 +19,6 @@ from .validation import DashboardValidationError
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-VISIBLE = "visible"
 _NUMERIC_SHAPES = frozenset({"number", "coordinate"})
 _TEXT_SHAPES = frozenset({"string", "text", "font", "flags"})
 

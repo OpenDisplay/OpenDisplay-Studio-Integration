@@ -25,6 +25,8 @@ export const roomLeft = ({ items }: Dashboard): number =>
 export const MAX_DEPTH = 8;
 /** The most characters in the name of a dashboard or an element. */
 export const MAX_NAME_LENGTH = 100;
+/** The most characters in a template. */
+const MAX_EXPRESSION_LENGTH = 2048;
 /** The most inner padding of an Inklet, in pixels. */
 export const MAX_WIDGET_PADDING = 128;
 
@@ -59,6 +61,9 @@ export const typedText = (
 
 export const isNameTooLong = (name: string): boolean =>
   Array.from(name.trim()).length > MAX_NAME_LENGTH;
+
+export const isTemplateTooLong = (template: string): boolean =>
+  Array.from(template).length > MAX_EXPRESSION_LENGTH;
 
 /** The coordinates that an element stores along one side, not those of what is in it. */
 const storedCoordinates = (

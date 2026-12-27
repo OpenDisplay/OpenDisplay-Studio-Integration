@@ -1392,6 +1392,8 @@ export const strings = {
       "Only an image that is loaded from an address can still change.",
     keepsTemplate:
       "Its expression for “Visible” stays, so it can still appear and disappear.",
+    keepsCondition:
+      "It still depends on the same entity whether it is visible.",
     canUndo: "You can undo this.",
     convert: "Convert",
     preparing: "Preparing the elements…",
@@ -1638,6 +1640,7 @@ export const strings = {
   },
 
   expression: {
+    tooLong: "This is too long for an expression, so nothing has changed.",
     toggleLabel: (field: string): string => `Expression for ${field}`,
     toggleTooltip: "Expression (or type {)",
     placeholder: "{{ states('sensor.example') }}",
@@ -2157,6 +2160,16 @@ export const strings = {
     settings: "Line settings",
     add: "Add series",
     remove: (number: number): string => `Remove series ${number}`,
+  },
+
+  /** A color or the visibility that depends on an entity. */
+  entityRules: {
+    color: (entity: string): string =>
+      `Depends on ${entity}. If no rule fits, it is this color.`,
+    visible: (entity: string): string =>
+      `Only shown in some states of ${entity}`,
+    remove: "Remove rules",
+    removeFrom: (field: string): string => `Remove rules: ${field}`,
   },
 
   entityValue: {

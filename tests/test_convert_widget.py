@@ -147,8 +147,26 @@ async def assert_same(
     return group
 
 
-async def test_the_group_takes_the_place_of_the_inklet(call: Call) -> None:
-    item = inklet(locked=True, expressions={"visible": "{{ 1 == 1 }}"})
+VISIBLE_ON_MONDAYS: Item = {
+    "kind": "condition",
+    "entity": "sensor.day",
+    "when": {"is": "equal", "value": "monday"},
+}
+
+
+@pytest.mark.parametrize(
+    "visible",
+    [
+        {"expressions": {"visible": "{{ 1 == 1 }}"}},
+        {"bindings": {"visible": VISIBLE_ON_MONDAYS}},
+    ],
+    ids=["template", "condition"],
+)
+async def test_the_group_takes_the_place_of_the_inklet(
+    hass: HomeAssistant, call: Call, visible: Item
+) -> None:
+    hass.states.async_set("sensor.day", "monday")
+    item = inklet(locked=True, **visible)
 
     group = await converted(call, [item])
 
@@ -161,7 +179,7 @@ async def test_the_group_takes_the_place_of_the_inklet(call: Call) -> None:
         "background": None,
         "locked": True,
         "hidden": False,
-        "expressions": {"visible": "{{ 1 == 1 }}"},
+        **visible,
         **FRAME,
     }
     frame, text = children

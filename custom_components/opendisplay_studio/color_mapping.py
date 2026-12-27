@@ -24,6 +24,7 @@ from odl_renderer.colors import (  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.bindings import (
     BINDINGS,
     MAX_PART_LENGTH,
+    RULES_KIND,
     Binding,
 )
 from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
@@ -156,6 +157,15 @@ def _recolor_around_value(binding: Binding, recolor: Recolor) -> None:
             return
 
 
+def _walk_color_rules(item: dict[str, Any], recolor: Recolor) -> None:
+    """Recolor what a color of a primitive becomes in some states of an entity."""
+    for binding in item.get(BINDINGS, {}).values():
+        if binding["kind"] == RULES_KIND:
+            for rule in binding["rules"]:
+                if _is_color(rule["color"]):
+                    rule["color"] = recolor(rule["color"])
+
+
 def _walk_text(item: dict[str, Any], recolor: Recolor) -> None:
     """Recolor the markup of a text element, unless a template gives its text."""
     values = item["primitive"]
@@ -192,6 +202,7 @@ def _walk_items(
         if item["kind"] == "primitive":
             definition = primitives.definition(item["primitive"]["type"])
             _walk_primitive_fields(definition["fields"], item["primitive"], recolor)
+            _walk_color_rules(item, recolor)
             _walk_text(item, recolor)
         elif item["kind"] == "widget":
             _walk_widget(item["widget"], registry, recolor)

@@ -116,6 +116,7 @@ import {
   setItemNumber,
   setWidgetOptions,
   setWidgetPicks,
+  startingExpression,
   toggleItemState,
   resetPrimitiveFields,
   setPrimitiveField,
@@ -3554,7 +3555,7 @@ export class OdsApp extends LitElement {
     );
   }
 
-  /** Compose again, a moment later, when a state the expressions read has changed. */
+  /** Compose again, a moment later, when a state that the picture shows has changed since. */
   private refreshOnStateChange(previous: HomeAssistant | undefined): void {
     const dependencies = this.preview?.dependencies;
     if (
@@ -3585,13 +3586,16 @@ export class OdsApp extends LitElement {
     this.error = "";
     this.hasPreviewFailed = false;
     const request = ++this.previewRequest;
+    const { hass } = this;
     const composedFrom = structuredClone(this.current);
     try {
-      const result = await api.composePreview(this.hass, composedFrom);
+      const result = await api.composePreview(hass, composedFrom);
       if (request === this.previewRequest) {
         this.keepClosedWarnings(composedFrom.id, result.warnings);
         this.preview = { ...result, composedFrom };
         this.scheduleClockRefresh();
+        // Only now it is known what this picture reads, so a change on the way was missed.
+        this.refreshOnStateChange(hass);
       }
     } catch (error) {
       this.error = messageFrom(error, strings.app.previewFailed);
@@ -5237,6 +5241,12 @@ export class OdsApp extends LitElement {
   private onExpressionChange(event: OdsEvent<"expression-change">): void {
     if (!this.canEditFields([event.detail.key])) return;
     const { key, template } = event.detail;
+    const item = this.selectedItem;
+    this.refusal = "";
+    if (template === undefined && item && !startingExpression(item, key)) {
+      this.refusal = strings.expression.tooLong;
+      return;
+    }
     this.mutate((next) =>
       setItemExpression(next, this.selectedItemId, key, template)
     );

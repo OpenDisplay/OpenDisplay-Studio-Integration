@@ -528,12 +528,22 @@ def bound(item_id: str = "t", **fields: Any) -> Item:
     return {**text(item_id, value="Stored", **fields), "bindings": {"value": binding}}
 
 
+def ruled(item_id: str) -> Item:
+    """Return a text whose color and visibility tell whether the alarm is off."""
+    off = {"is": "equal", "value": "disarmed"}
+    bindings = {
+        "color": {"kind": "rules", "entity": ALARM, "rules": [{**off, "color": "red"}]},
+        "visible": {"kind": "condition", "entity": ALARM, "when": off},
+    }
+    return {**text(item_id), "bindings": bindings}
+
+
 class TestBindings:
     async def test_the_answer_is_the_same_for_every_state(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
     ) -> None:
         # The neighbour in the row would move with the length of the value.
-        items = automatic("row", FLEX, [bound(), text("next")])
+        items = automatic("row", FLEX, [ruled("rule"), bound(), text("next")])
         answers = []
 
         for state in ("disarmed", "a much longer state", "unavailable", "", None):

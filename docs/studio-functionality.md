@@ -536,6 +536,49 @@ bindings:
 - What a template of a text gives is drawn as it is written, also if Home Assistant takes it for a
   list, as with `[21.5]` or `21,5`. Only `None` is no text.
 
+A color of a primitive and the visibility of any element can depend on an entity in the same map.
+The properties cannot make this yet. They say which entity it is, also for an Inklet in Basic, and
+**Remove rules** takes the field back to its normal color or to always shown. Until then it is written in the YAML tab:
+
+```yaml
+bindings:
+  color: # any color of the element, by its key, such as fill or outline
+    kind: rules
+    entity: sensor.kitchen
+    rules: # 1 to 4, and the first that fits gives the color
+      - is: above
+        value: 25
+        color: red
+      - is: above
+        value: 20
+        color: yellow
+  visible:
+    kind: condition
+    entity: binary_sensor.door
+    when:
+      is: equal
+      value: "on"
+```
+
+- `above` and `below` compare the state as a number with a limit, and the limit itself does not
+  fit: 25 is not above 25. They never fit a state that is no number, such as a word, `nan` or `inf`.
+  A limit is at most 10¹⁵, with or without a minus.
+- `equal` and `not_equal` compare the state exactly as Home Assistant stores it, such as `on` and not
+  "Open". The word has at most 255 characters and can be empty.
+- If no rule fits, the color is the normal one, which is stored beside the rules and can be changed
+  without losing them. A fill that can be empty can also be made empty by a rule (`color: null`).
+- Nothing fits an entity that is missing, `unavailable` or `unknown`, also not `not_equal`: a color
+  is the normal one, and the element is hidden. Each element also warns once of a missing entity.
+- An element that is hidden by hand stays hidden. With a container everything in it is hidden, and a
+  layout closes the gap.
+- The ODL tab shows the color of this moment, and leaves out what is hidden now.
+- Another palette also changes the colors of rules, and an import asks for their entities.
+- The `{}` toggle starts a template that does the same. If it would have more than the 2048
+  characters that can be stored, the rules stay and the editor says so. A reset removes the rules
+  of a color.
+- The colors of the lines, axes and legend of a plot, Color markup in a text, options of Inklets and
+  the background of a container have no rules.
+
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
 have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. A photo stands upright,
@@ -622,7 +665,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.send_dashboard` | Saved Ready dashboard with live data, sent to its linked display or to the displays chosen in the action |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command
@@ -661,7 +704,7 @@ call it.
 - The dashboard is drawn once for each different frame, always with the same data. Displays whose
   frames hide the same pixels, or nothing, get the same picture. With a Status strip each display
   has its own picture, with its own battery and signal. The time and the data of all other Inklets
-  are the same. Templates, texts that show an entity, images and the history of plots are read
+  are the same. Templates, what depends on an entity, images and the history of plots are read
   again for each display. A new time or signal in the strip alone counts as the same picture, unless
   the call has `force`. The picture goes to one display after the other, as **Send to device**
   would send it.

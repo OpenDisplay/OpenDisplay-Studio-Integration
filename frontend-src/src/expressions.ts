@@ -9,6 +9,11 @@ export const VISIBLE_KEY = "visible";
 export const isExpressionValue = (value: unknown): value is string =>
   typeof value === "string" && (value.includes("{{") || value.includes("{%"));
 
+const DELIMITERS = ["{{", "}}", "{%", "%}"];
+
+const hasDelimiter = (text: string): boolean =>
+  DELIMITERS.some((delimiter) => text.includes(delimiter));
+
 /**
  * Whether a template is one `{{ … }}` expression and nothing else. The same rule is
  * `single_expression_body` in the backend's `validation.py`.
@@ -16,18 +21,24 @@ export const isExpressionValue = (value: unknown): value is string =>
 export const isSingleExpression = (template: string): boolean => {
   const text = template.trim();
   if (!text.startsWith("{{") || !text.endsWith("}}")) return false;
-  const body = text.slice(2, -2);
-  return !["{{", "}}", "{%", "%}"].some((token) => body.includes(token));
+  return !hasDelimiter(text.slice(2, -2));
 };
 
 const BACKSLASH = String.fromCharCode(92);
 
-/** A Jinja string literal: backslashes and single quotes are escaped. */
+/**
+ * A Jinja string literal: backslashes and single quotes are escaped. So are the braces of a
+ * text that looks like a template, because a single expression has none inside.
+ */
 export const quoted = (text: string): string => {
   const escaped = text
     .replaceAll(BACKSLASH, BACKSLASH + BACKSLASH)
     .replaceAll("'", `${BACKSLASH}'`);
-  return `'${escaped}'`;
+  if (!hasDelimiter(text)) return `'${escaped}'`;
+  const plain = escaped
+    .replaceAll("{", `${BACKSLASH}x7b`)
+    .replaceAll("}", `${BACKSLASH}x7d`);
+  return `'${plain}'`;
 };
 
 /**

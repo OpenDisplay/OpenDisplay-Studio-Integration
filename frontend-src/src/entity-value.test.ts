@@ -106,7 +106,7 @@ describe("the template that starts from an entity", () => {
     [
       "a brace, which must not start a template of its own",
       { unit: "none", before: "{{ it's " },
-      "{{ '{{ it\\'s ' }}{{ states('sensor.kitchen') }}",
+      String.raw`{{ '\x7b\x7b it\'s ' }}{{ states('sensor.kitchen') }}`,
     ],
   ])("has %s", (_name, settings, template) => {
     expect(entityTemplate({ ...kitchen, ...settings })).toBe(template);

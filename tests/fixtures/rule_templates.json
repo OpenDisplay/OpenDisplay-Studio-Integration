@@ -1,0 +1,131 @@
+{
+  "colors": [
+    {
+      "name": "a limit",
+      "rules": [
+        {
+          "is": "above",
+          "value": 25,
+          "color": "red"
+        }
+      ],
+      "template": "{{ 'red' if is_number(states('sensor.kitchen')) and states('sensor.kitchen') | float > 25 else 'black' }}"
+    },
+    {
+      "name": "limits, and no color",
+      "rules": [
+        {
+          "is": "above",
+          "value": 25,
+          "color": null
+        },
+        {
+          "is": "above",
+          "value": 24.5,
+          "color": "yellow"
+        },
+        {
+          "is": "below",
+          "value": -2.5,
+          "color": "red"
+        }
+      ],
+      "template": "{{ none if is_number(states('sensor.kitchen')) and states('sensor.kitchen') | float > 25 else 'yellow' if is_number(states('sensor.kitchen')) and states('sensor.kitchen') | float > 24.5 else 'red' if is_number(states('sensor.kitchen')) and states('sensor.kitchen') | float < -2.5 else 'black' }}"
+    },
+    {
+      "name": "words",
+      "rules": [
+        {
+          "is": "equal",
+          "value": "on",
+          "color": "red"
+        },
+        {
+          "is": "equal",
+          "value": "",
+          "color": null
+        },
+        {
+          "is": "not_equal",
+          "value": "off",
+          "color": "yellow"
+        }
+      ],
+      "template": "{{ 'red' if states('sensor.kitchen') == 'on' else none if states('sensor.kitchen') == '' else 'yellow' if states('sensor.kitchen') not in ['off', 'unknown', 'unavailable'] else 'black' }}"
+    },
+    {
+      "name": "words that no entity with a state has",
+      "rules": [
+        {
+          "is": "equal",
+          "value": "unknown",
+          "color": "red"
+        },
+        {
+          "is": "equal",
+          "value": "unavailable",
+          "color": "yellow"
+        }
+      ],
+      "template": "{{ 'red' if states('sensor.kitchen') not in ['unknown', 'unavailable'] and states('sensor.kitchen') == 'unknown' else 'yellow' if states('sensor.kitchen') not in ['unknown', 'unavailable'] and states('sensor.kitchen') == 'unavailable' else 'black' }}"
+    },
+    {
+      "name": "words that look like a template",
+      "rules": [
+        {
+          "is": "equal",
+          "value": "{{door}}",
+          "color": "red"
+        },
+        {
+          "is": "equal",
+          "value": "it's {% \\",
+          "color": "yellow"
+        }
+      ],
+      "template": "{{ 'red' if states('sensor.kitchen') == '\\x7b\\x7bdoor\\x7d\\x7d' else 'yellow' if states('sensor.kitchen') == 'it\\'s \\x7b% \\\\' else 'black' }}"
+    }
+  ],
+  "conditions": [
+    {
+      "name": "a limit",
+      "when": {
+        "is": "below",
+        "value": -2.5
+      },
+      "template": "{{ is_number(states('sensor.kitchen')) and states('sensor.kitchen') | float < -2.5 }}"
+    },
+    {
+      "name": "a word",
+      "when": {
+        "is": "equal",
+        "value": "on"
+      },
+      "template": "{{ states('sensor.kitchen') == 'on' }}"
+    },
+    {
+      "name": "another word",
+      "when": {
+        "is": "not_equal",
+        "value": "off"
+      },
+      "template": "{{ states('sensor.kitchen') not in ['off', 'unknown', 'unavailable'] }}"
+    },
+    {
+      "name": "the word of a missing entity",
+      "when": {
+        "is": "equal",
+        "value": "unavailable"
+      },
+      "template": "{{ states('sensor.kitchen') not in ['unknown', 'unavailable'] and states('sensor.kitchen') == 'unavailable' }}"
+    },
+    {
+      "name": "a word that looks like a template",
+      "when": {
+        "is": "equal",
+        "value": "{{door}}"
+      },
+      "template": "{{ states('sensor.kitchen') == '\\x7b\\x7bdoor\\x7d\\x7d' }}"
+    }
+  ]
+}

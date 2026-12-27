@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 from datetime import time
 from typing import NoReturn
@@ -115,7 +114,8 @@ def decimal(value: object, name: str, minimum: int, maximum: int) -> float:
     """Return `value` when it is a finite number (not a bool) inside the range."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         fail(f"{name} must be a number")
-    if not math.isfinite(value) or not minimum <= value <= maximum:
+    # Neither NaN nor an infinity is between two numbers.
+    if not minimum <= value <= maximum:
         fail(f"{name} must be between {minimum} and {maximum}")
     return value
 

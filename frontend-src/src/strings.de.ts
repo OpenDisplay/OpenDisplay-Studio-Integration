@@ -1351,6 +1351,8 @@ export const german: StringsOverride = {
     keepsTemplate:
       "Der Ausdruck für „Sichtbarkeit“ bleibt. " +
       "Die Gruppe kann also weiterhin erscheinen und verschwinden.",
+    keepsCondition:
+      "Ob sie sichtbar ist, hängt weiterhin von derselben Entität ab.",
     canUndo: "Du kannst das rückgängig machen.",
     convert: "Umwandeln",
     preparing: "Elemente werden vorbereitet…",
@@ -1602,6 +1604,7 @@ export const german: StringsOverride = {
   },
 
   expression: {
+    tooLong: "Das ist zu lang für einen Ausdruck, darum ändert sich nichts.",
     scalingLocked: (names: string): string =>
       `Die Gruppe kann nicht skaliert werden: Position oder Größe von ${names} ` +
       `wird von einem Ausdruck bestimmt`,
@@ -2142,6 +2145,15 @@ export const german: StringsOverride = {
     settings: "Linieneinstellungen",
     add: "Reihe hinzufügen",
     remove: (number: number): string => `Reihe ${number} entfernen`,
+  },
+
+  entityRules: {
+    color: (entity: string): string =>
+      `Hängt von ${entity} ab. Passt keine Regel, gilt diese Farbe.`,
+    visible: (entity: string): string =>
+      `Nur bei manchen Zuständen von ${entity} sichtbar`,
+    remove: "Regeln entfernen",
+    removeFrom: (field: string): string => `Regeln entfernen: ${field}`,
   },
 
   entityValue: {

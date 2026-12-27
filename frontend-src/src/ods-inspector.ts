@@ -807,6 +807,42 @@ export class OdsInspector extends LitElement {
       >
         ${control}
       </ods-expression-field>
+      ${this.renderRulesNote(item, key, label)}
+    `;
+  }
+
+  /** The name of the entity that decides a color or the visibility without a template. */
+  private rulesEntityName(item: StudioItem, key: string): string | undefined {
+    const binding = item.bindings?.[key];
+    if (!binding || binding.kind === "entity") return undefined;
+    const { entity } = binding;
+    const name = this.hass?.states?.[entity]?.attributes?.friendly_name;
+    return typeof name === "string" && name ? name : entity;
+  }
+
+  /** Says that a color depends on an entity, and takes a field back to its literal. */
+  private renderRulesNote(
+    item: StudioItem,
+    key: string,
+    label: string
+  ): TemplateResult | typeof nothing {
+    const name = this.rulesEntityName(item, key);
+    if (name === undefined) return nothing;
+    const text = strings.entityRules;
+    const note = html`
+      <p class="field-help">${text.color(name)}</p>
+    `;
+    return html`
+      ${key === VISIBLE_KEY ? nothing : note}
+      <button
+        type="button"
+        class="text-button"
+        aria-label=${text.removeFrom(label)}
+        .disabled=${item.locked}
+        @click=${() => emit(this, "binding-change", { key, binding: null })}
+      >
+        ${text.remove}
+      </button>
     `;
   }
 
@@ -816,6 +852,7 @@ export class OdsInspector extends LitElement {
     { key, label }: PrimitiveField,
     control: TemplateResult
   ): TemplateResult {
+    const binding = item.bindings?.[key];
     return html`
       <ods-entity-field
         .hass=${this.hass}
@@ -823,7 +860,7 @@ export class OdsInspector extends LitElement {
         .fieldKey=${key}
         .label=${label}
         .expression=${item.expressions?.[key]}
-        .binding=${item.bindings?.[key]}
+        .binding=${binding?.kind === "entity" ? binding : undefined}
         .disabled=${item.locked}
       >
         ${control}
@@ -832,14 +869,35 @@ export class OdsInspector extends LitElement {
   }
 
   private renderVisibility(item: StudioItem): TemplateResult {
+    const name = this.rulesEntityName(item, VISIBLE_KEY);
+    const state =
+      name === undefined
+        ? strings.expression.alwaysVisible
+        : strings.entityRules.visible(name);
     return this.renderExpressible(
       item,
       VISIBLE_KEY,
       strings.expression.visibleLabel,
       html`
-        <span class="field-help">${strings.expression.alwaysVisible}</span>
+        <span class="field-help">${state}</span>
       `
     );
+  }
+
+  /** Basic has no field for the visibility, but says why an Inklet comes and goes. */
+  private renderConditionNote(
+    item: StudioItem
+  ): TemplateResult | typeof nothing {
+    const name = this.rulesEntityName(item, VISIBLE_KEY);
+    if (name === undefined) return nothing;
+    return html`
+      <section class="inspector-section">
+        <div class="section-body">
+          <p class="field-help">${strings.entityRules.visible(name)}</p>
+          ${this.renderRulesNote(item, VISIBLE_KEY, strings.expression.visibleLabel)}
+        </div>
+      </section>
+    `;
   }
 
   private renderCornerToggle(
@@ -1540,7 +1598,11 @@ export class OdsInspector extends LitElement {
   private renderItemSections(item: StudioItem): TemplateResult {
     if (item.kind === "widget") {
       return html`
-        ${this.isBasic ? nothing : this.renderLayoutSection(item)}
+        ${
+          this.isBasic
+            ? this.renderConditionNote(item)
+            : this.renderLayoutSection(item)
+        }
         ${this.renderWidgetSettings(item)}
       `;
     }

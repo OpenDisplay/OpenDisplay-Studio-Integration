@@ -18,7 +18,7 @@ import { emit, type OdsEvent } from "./events";
 import { openEntityPicker, type EntityPicker } from "./home-assistant-elements";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
-import type { Binding, HomeAssistant, PrimitiveField } from "./types";
+import type { EntityBinding, HomeAssistant, PrimitiveField } from "./types";
 import "./ods-expression-field";
 import "./ods-value-field";
 
@@ -64,7 +64,7 @@ export class OdsEntityField extends LitElement {
   @property() public fieldKey = "";
   @property() public label = "";
   @property() public expression?: string;
-  @property({ attribute: false }) public binding?: Binding;
+  @property({ attribute: false }) public binding?: EntityBinding;
   @property({ type: Boolean }) public disabled = false;
 
   /** The picker is shown and no entity is picked yet, so nothing is stored either. */
@@ -91,7 +91,7 @@ export class OdsEntityField extends LitElement {
     return this.isChoosing || this.binding !== undefined;
   }
 
-  private change(binding: Binding | null): void {
+  private change(binding: EntityBinding | null): void {
     emit(this, "binding-change", { key: this.fieldKey, binding });
   }
 

@@ -773,7 +773,17 @@ describe("elements of another version of Studio", () => {
     before: "",
     after: "",
   };
-  const rules = { ...value, kind: "rules" } as unknown as Binding;
+  const later = { ...value, kind: "later" } as unknown as Binding;
+  const color: Binding = {
+    kind: "rules",
+    entity: "sensor.kitchen",
+    rules: [{ is: "above", value: 25, color: "red" }],
+  };
+  const visible: Binding = {
+    kind: "condition",
+    entity: "binary_sensor.door",
+    when: { is: "equal", value: "on" },
+  };
   const isUnknown = (item: StudioItem): boolean =>
     hasUnknownBindings([containerItem("c", [item])], primitiveDefinitions);
 
@@ -782,8 +792,15 @@ describe("elements of another version of Studio", () => {
 
     expect(isUnknown(text)).toBe(false);
     expect(isUnknown({ ...text, bindings: { value } })).toBe(false);
-    expect(isUnknown({ ...text, bindings: { value: rules } })).toBe(true);
+    expect(isUnknown({ ...text, bindings: { value: later } })).toBe(true);
     expect(isUnknown({ ...text, bindings: { color: value } })).toBe(true);
+    expect(isUnknown({ ...text, bindings: { value, color, visible } })).toBe(
+      false
+    );
+    expect(isUnknown({ ...widgetItem("w"), bindings: { visible } })).toBe(
+      false
+    );
+    expect(isUnknown({ ...widgetItem("w"), bindings: { color } })).toBe(true);
     expect(isUnknown({ ...rectangleItem("r"), bindings: { value } })).toBe(
       true
     );

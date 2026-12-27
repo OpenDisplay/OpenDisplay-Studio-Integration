@@ -44,8 +44,29 @@ export interface EntityBinding {
   before: string;
   after: string;
 }
-/** What a field shows without a template; the backend turns it into a plain value. */
-export type Binding = EntityBinding;
+/** Compares a state with a limit as a number, or with a word as it is. */
+export type Comparison =
+  | { is: "above" | "below"; value: number }
+  | { is: "equal" | "not_equal"; value: string };
+/** The color in some states, which can be none where the field can be. */
+export type ColorRule = Comparison & { color: string | null };
+/** The color of the first rule that fits, or else that of the field itself. */
+export interface RulesBinding {
+  kind: "rules";
+  entity: string;
+  rules: ColorRule[];
+}
+/** Shows an element only while the state of an entity fits. */
+export interface ConditionBinding {
+  kind: "condition";
+  entity: string;
+  when: Comparison;
+}
+/**
+ * What a field gets from an entity without a template; the backend turns it into a plain
+ * value. A text has the first kind, a color the second, and the visibility the third.
+ */
+export type Binding = EntityBinding | RulesBinding | ConditionBinding;
 /** Beside an item's literal fields too; a field has a template or a binding, never both. */
 export type ItemBindings = Record<string, Binding>;
 
