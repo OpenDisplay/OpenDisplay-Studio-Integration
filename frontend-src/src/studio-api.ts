@@ -1,8 +1,8 @@
+import type { CopyReview } from "./schedule-copy";
 import type {
   BootstrapResponse,
   ComposePreviewResponse,
   ContainerItem,
-  CopyReview,
   Dashboard,
   DashboardImport,
   DashboardPicture,

@@ -739,13 +739,12 @@ export const german: StringsOverride = {
       refused: (target: string): string =>
         `Auf ${target} lässt sich noch nichts kopieren:`,
       notes: {
-        target_damaged: (): string =>
+        target_damaged:
           "Die jetzigen Einstellungen des Displays sind unbrauchbar.",
-        turns_left_out: (): string =>
-          "Beschädigte Einträge der Liste fallen weg.",
-        rule_left_out: (): string =>
+        turns_left_out: "Beschädigte Einträge der Liste fallen weg.",
+        rule_left_out:
           "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
-        longest_raised: (): string =>
+        longest_raised:
           "Der längste Abstand wird länger, weil er nicht unter dem kürzesten liegen kann.",
         button_replaced: (source: string, target: string): string =>
           `Dieselbe Taste von ${target} startet sie, nicht die von ${source}.`,
@@ -762,7 +761,6 @@ export const german: StringsOverride = {
       done: (source: string, target: string): string =>
         `${target} hat jetzt den Zeitplan von ${source}. Beide lassen sich einzeln ändern.`,
     },
-
     sentPicture: {
       show: "Bild ansehen",
       of: (time: string, display: string): string =>

@@ -58,6 +58,7 @@
     "src/display-schedules.ts",
     "src/display-lists.ts",
     "src/schedule-copy.ts",
+    "src/ods-schedule-copy.ts",
     "src/display-watch.ts",
     "src/display-margins.ts",
     "src/framed-picture.ts",

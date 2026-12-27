@@ -896,6 +896,16 @@ have a time: a press moves on before that is over.
   list again** brings it back. So does saving it after **Edit the list**.
 - Saving a new list, or one that was only kept, ends all rules that run. Editing a list in use does not.
 
+### Copy a schedule to another display
+
+Two displays of the same size can show the same at the same times. In Studio's settings, under
+**Displays**, choose the one that is set up already and press **Copy to another display**. Choose the
+other display, and Studio shows what will change there: its usual dashboard or list, how often it is
+updated, its quiet hours and its rules. **Replace the schedule of …** copies all of that. Afterwards
+you can change each display on its own.
+
+If a dashboard does not fit the other display, Studio names it and copies nothing.
+
 ### Keep dashboards clear of the frame
 
 Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,

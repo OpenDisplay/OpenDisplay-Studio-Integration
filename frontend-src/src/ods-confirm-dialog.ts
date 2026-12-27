@@ -8,6 +8,7 @@ import { baseStyles, chromeStyles } from "./studio-styles";
 /**
  * A modal asking the user to confirm an action; clicking outside it cancels. With a
  * `discardLabel` there is a third way out, and that one loses something, not confirming.
+ * More to look at goes into its slot. Without a `confirmLabel` nothing can be confirmed.
  */
 @customElement("ods-confirm-dialog")
 export class OdsConfirmDialog extends LitElement {
@@ -20,7 +21,7 @@ export class OdsConfirmDialog extends LitElement {
       .dialog {
         display: flex;
         flex-direction: column;
-        width: min(430px, 100%);
+        width: min(var(--confirm-width, 430px), 100%);
         overflow: hidden;
       }
       .dialog > header {
@@ -42,6 +43,9 @@ export class OdsConfirmDialog extends LitElement {
       .content > ha-alert {
         display: block;
         margin: 0 20px 18px;
+      }
+      ha-button[hidden] {
+        display: none !important;
       }
       .names {
         display: grid;
@@ -76,7 +80,14 @@ export class OdsConfirmDialog extends LitElement {
     emit(this, "confirm-cancel");
   }
 
-  private accept(): void {
+  /** Starts at the top again, for when what had the focus went away. */
+  public focus(): void {
+    this.modal.focus();
+  }
+
+  /** The second click of two was meant for what was there before. */
+  private accept(event: MouseEvent): void {
+    if (event.detail > 1) return;
     emit(this, "confirm-accept");
   }
 
@@ -141,8 +152,9 @@ export class OdsConfirmDialog extends LitElement {
             </button>
           </header>
           <div id="confirm-content" class="content">
-            <p>${this.body}</p>
+            <p ?hidden=${!this.body}>${this.body}</p>
             ${this.renderNames()} ${this.renderError()}
+            <slot></slot>
           </div>
           <footer>
             <ha-button
@@ -154,6 +166,7 @@ export class OdsConfirmDialog extends LitElement {
             </ha-button>
             ${this.renderDiscard()}
             <ha-button
+              ?hidden=${!this.confirmLabel}
               variant=${this.discardLabel ? "brand" : "danger"}
               appearance="filled"
               .disabled=${this.busy}

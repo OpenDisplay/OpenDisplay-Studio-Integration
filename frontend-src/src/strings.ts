@@ -770,13 +770,10 @@ export const strings = {
       refused: (target: string): string =>
         `Nothing can be copied to ${target} yet:`,
       notes: {
-        target_damaged: (): string =>
-          "The settings that the display has now cannot be used.",
-        turns_left_out: (): string =>
-          "Damaged entries of the list are left out.",
-        rule_left_out: (): string =>
-          "Studio cannot use this rule, so it is left out.",
-        longest_raised: (): string =>
+        target_damaged: "The settings that the display has now cannot be used.",
+        turns_left_out: "Damaged entries of the list are left out.",
+        rule_left_out: "Studio cannot use this rule, so it is left out.",
+        longest_raised:
           "The longest interval gets longer, because it cannot be below the shortest one.",
         button_replaced: (source: string, target: string): string =>
           `The same button of ${target} starts it, not that of ${source}.`,
@@ -793,7 +790,6 @@ export const strings = {
       done: (source: string, target: string): string =>
         `${target} has the schedule of ${source} now. You can change each on its own.`,
     },
-
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",

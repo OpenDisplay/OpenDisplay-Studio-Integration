@@ -1207,6 +1207,7 @@ dashboards. The list and the details follow every change, whoever makes it.
 |---|---|
 | **Condition** | The last picture that is known to have arrived, with its time and dashboard. It is the picture that was sent, never one that is drawn again. If it is gone, its place says why. If OpenDisplay took a newer one without saying whether it arrived, a line below says when. Only if none is known to have arrived is the picture the one that OpenDisplay took last, marked as not confirmed. If something else sent to the display since, it says so, as far as Home Assistant knows. Below, apart from it: what waits, and the last send that failed. It stays until the display gets a picture, OpenDisplay takes one, or the display already has the right one |
 | **Battery**, **Bluetooth**, **Signal** and more (Condition) | The battery in percent, or that it is low, from 15 % down until 20 % again. There is none with a cable. Whether Bluetooth reaches the display, its signal in dBm, when it was last heard, its firmware, its colors and what it has, such as buttons. What nobody knows is **Unknown** |
+| **Copy to another display** | Gives another display the same schedule, after a look at what changes. See below. Only for a display with a usual dashboard or a list, and only if there is another display |
 | **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, it says until when, with the day if that is not today, and has **Resume** and **Change** instead. **Change** gives the pause another length, counted from now, and nothing is sent in between. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |
@@ -1217,6 +1218,21 @@ dashboards. The list and the details follow every change, whoever makes it.
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
 | **Show when the battery is low** (More) | On at first. Whether the pictures for the display have the mark of a low battery. Only for a display with a battery that Home Assistant knows |
 | **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+
+**Copy to another display** replaces the usual dashboard or list, the intervals, the quiet hours and
+the rules of the display that you choose. One of another or an unknown size cannot be chosen, and
+the dialog says why. Then it shows only what changes, as it is now and after copying. Nothing is
+stored before **Replace the schedule of …**.
+
+- A dashboard that was deleted, is a Draft, is broken or does not fit is named with its place, also
+  in a rule that is off. Nothing can be copied then.
+- The other display keeps its own shortest interval. If the list has a shorter time, **Allow updates
+  every … minutes** changes the interval with the copy, with the warning about the battery.
+- A rule that a button starts uses the same button of the other display. Whatever else of the first
+  display starts a rule stays as it is, and the dialog asks to check it.
+- If something changes meanwhile, nothing is copied and the dialog shows the new state. If no answer
+  comes, it shows what would still change.
+- The pause, the last sends and the settings for the frame and the battery mark are not copied.
 
 The four fields of **Hidden by the frame** are around a drawing of the display as it hangs. It is
 turned like the usual dashboard, or like the dashboards made for the display if they agree. The

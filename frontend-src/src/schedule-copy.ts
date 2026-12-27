@@ -1,10 +1,5 @@
 import { entryLabel } from "./display-lists";
-import {
-  isUsable,
-  ruleName,
-  ruleSentence,
-  storableRule,
-} from "./display-rules";
+import { isUsable, ruleName, ruleSentence } from "./display-rules";
 import {
   chosenLabel,
   durationText,
@@ -20,24 +15,52 @@ import { timeOfDayText, type Clock } from "./moment-text";
 import { startsText } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
-import type {
-  CopyProblem,
-  CopyReview,
-  Dashboard,
-  ScheduledDisplay,
-  StoredRule,
-  UsualDashboard,
-} from "./types";
+import type { Dashboard, ScheduledDisplay, StoredRule } from "./types";
 
 /** What a copy of a schedule changes, in words. The backend decides what is in the way. */
 
-export interface CopyPair {
-  source: ScheduledDisplay;
-  target: ScheduledDisplay;
+/** What is wrong with a dashboard for each problem that the backend tells. */
+const STATES = {
+  dashboard_unknown: "deleted",
+  dashboard_draft: "draft",
+  dashboard_broken: "broken",
+  display_size: "other_size",
+  turn_too_short: "ready",
+} as const;
+
+/** Why a schedule cannot be copied, and where in it. */
+export interface CopyProblem {
+  code: keyof typeof STATES;
+  place: "dashboard" | "list" | "rule";
+  entryId?: string;
+  ruleName?: string;
+  dashboardId: string;
+  dashboardName: string | null;
+  pictureSize?: string;
+  minutes?: number;
+  minimumMinutes?: number;
+}
+
+export type CopiedSchedule = Pick<ScheduledDisplay, "schedule" | "rules">;
+
+/** What a copy would change. The IDs in `after` are those of the source. */
+export interface CopyReview {
+  before: CopiedSchedule | null;
+  after: CopiedSchedule;
+  problems: CopyProblem[];
+  notes: Array<{
+    code: keyof typeof strings.displays.copy.notes;
+    ruleName?: string | null;
+  }>;
+  /** Stands for all this. The copy is refused once anything of it is another. */
+  token: string;
 }
 
 /** Why a display cannot be chosen. The review knows about each dashboard. */
-export const whyNotTo = ({ source, target }: CopyPair): string => {
+export const whyNotTo = (
+  source: ScheduledDisplay,
+  target: ScheduledDisplay
+): string => {
   if (target.width === null) return strings.displays.sizeUnknown;
   const isSameSize =
     source.width === null ||
@@ -45,76 +68,60 @@ export const whyNotTo = ({ source, target }: CopyPair): string => {
   return isSameSize ? "" : strings.displays.copy.otherSize;
 };
 
+/** Each display has its own. A new one is no change. */
+const withoutIds = (entries: object[]): object[] =>
+  entries.map((entry) => ({ ...entry, id: "" }));
+
 /** A setting: its name, what tells it apart from another one, and how it reads. */
 type Setting = [label: string, value: unknown, lines: string[]];
-
-const ruleLine = (
-  rule: StoredRule,
-  display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  clock: Clock
-): string => {
-  if (!isUsable(rule)) return ruleName(rule);
-  const { copy, rules } = strings.displays;
-  const parts = [
-    ruleName(rule),
-    ruleSentence(rule, display, dashboards, clock),
-    startsText(rule.triggers, display, clock),
-    rule.urgent ? rules.page.atOnce : "",
-    rule.enabled ? "" : copy.off,
-  ];
-  return parts.filter(Boolean).join(" · ");
-};
 
 const settingsOf = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): Setting[] => {
-  const { copy, list: listTexts, rules: ruleTexts, ...text } = strings.displays;
-  const { rules, defaults } = display;
+  const { copy, list: listText, rules: ruleText, ...text } = strings.displays;
+  const { defaults, rules } = display;
   const schedule = scheduleOf(display);
-  const { dashboardId, list = [], automatic, quietHours } = schedule;
-  const { minimumMinutes: shortest, longestMinutes: longest } = schedule;
+  const { list = [], minimumMinutes: shortest } = schedule;
+  const { automatic, longestMinutes: longest, quietHours } = schedule;
   const timeOf = (minutes: number): string =>
     durationText(minutes, clock.language);
   const interval = (minutes: number | null, byDefault: number): string =>
     minutes === null ? text.byDefault(timeOf(byDefault)) : timeOf(minutes);
-  const turns = list.map(({ dashboardId: id, minutes }) => {
-    const time = minutes === null ? listTexts.stays : timeOf(minutes);
-    return `${entryLabel(id, display, dashboards)}: ${time}`;
+  const turns = list.map(({ dashboardId, minutes }) => {
+    const time = minutes === null ? listText.stays : timeOf(minutes);
+    return `${entryLabel(dashboardId, display, dashboards)}: ${time}`;
   });
-  const kept = turns.length > 0 ? [listTexts.kept(turns.length)] : [];
-  const usual = [
-    usualLabel(display, dashboards),
-    ...(usesList(display) ? turns : kept),
-  ];
+  const kept = turns.length > 0 ? [listText.kept(turns.length)] : [];
+  const usual = usualLabel(display, dashboards);
   const quiet = quietHours
     ? [quietHours.from, quietHours.to].map((time) => timeOfDayText(time, clock))
     : [copy.none];
-  const ruleLines = rules.map((rule) =>
-    ruleLine(rule, display, dashboards, clock)
-  );
-  const usualValue = [dashboardId, list.map((one) => ({ ...one, id: "" }))];
-  const ruleValues = rules.map((rule) =>
-    isUsable(rule) ? { ...storableRule(rule), id: "" } : rule
-  );
-  const byDefault = intervalsOf(display).longest;
+  const ruleLine = (rule: StoredRule): string => {
+    if (!isUsable(rule)) return ruleName(rule);
+    const parts = [
+      ruleName(rule),
+      ruleSentence(rule, display, dashboards, clock),
+      startsText(rule.triggers, display, clock),
+      rule.urgent ? ruleText.page.atOnce : "",
+      rule.enabled ? "" : copy.off,
+    ];
+    return parts.filter(Boolean).join(" · ");
+  };
+  const defaultLongest = intervalsOf(display).longest;
+  const usualLines = [usual, ...(usesList(display) ? turns : kept)];
+  const ruleLines = rules.length > 0 ? rules.map(ruleLine) : [copy.none];
   return [
-    [text.dashboard, usualValue, usual],
+    [text.dashboard, [schedule.dashboardId, withoutIds(list)], usualLines],
     [text.automatic, automatic, [automatic ? copy.on : copy.off]],
     [text.shortest, shortest, [interval(shortest, defaults.minimumMinutes)]],
-    [text.longest, longest, [interval(longest, byDefault)]],
+    [text.longest, longest, [interval(longest, defaultLongest)]],
     [text.quietHours, quietHours, [quiet.join(" – ")]],
-    [
-      ruleTexts.title,
-      ruleValues,
-      ruleLines.length > 0 ? ruleLines : [copy.none],
-    ],
+    [ruleText.title, withoutIds(rules), ruleLines],
   ];
 };
 
-/** A setting that a copy changes, as it is now and as it will be. */
 export interface CopyRow {
   label: string;
   before: string[];
@@ -139,20 +146,13 @@ export const changedRows = (
   });
 };
 
-const STATES: Record<CopyProblem["code"], UsualDashboard["state"]> = {
-  dashboard_unknown: "deleted",
-  dashboard_draft: "draft",
-  dashboard_broken: "broken",
-  display_size: "other_size",
-  turn_too_short: "ready",
-};
-
 /** What is in the way of a copy, each with its place. */
 export const problemTexts = (
   { problems, after }: CopyReview,
   language: string
 ): string[] => {
   const { dashboard, rules, list, copy } = strings.displays;
+  const timeOf = (minutes = 0): string => durationText(minutes, language);
   return problems.map((problem) => {
     const { dashboardId: id, dashboardName: name, pictureSize } = problem;
     const label = chosenLabel({ id, name, state: STATES[problem.code] });
@@ -161,24 +161,26 @@ export const problemTexts = (
     if (problem.ruleName !== undefined) {
       return rules.about(problem.ruleName, what);
     }
-    const entries = after.schedule.list ?? [];
+    const entries = after.schedule?.list ?? [];
     const place = entries.findIndex((entry) => entry.id === problem.entryId);
     const turn = copy.inList(what, place + 1);
-    const [time, shortest] = [problem.minutes, problem.minimumMinutes].map(
-      (minutes) => (minutes ? durationText(minutes, language) : "")
-    );
-    return time ? list.page.tooShort(turn, time, shortest) : turn;
+    if (problem.code !== "turn_too_short") return turn;
+    const { minutes, minimumMinutes } = problem;
+    return list.page.tooShort(turn, timeOf(minutes), timeOf(minimumMinutes));
   });
 };
 
 /** What is not simply copied. Two buttons of a rule say the same. */
 export const noteTexts = (
   { notes }: CopyReview,
-  { source, target }: CopyPair
+  source: ScheduledDisplay,
+  target: ScheduledDisplay
 ): string[] => {
   const { copy, rules } = strings.displays;
   const texts = notes.map(({ code, ruleName: name }) => {
-    const text = copy.notes[code](source.name, target.name);
+    const note = copy.notes[code];
+    const text =
+      typeof note === "string" ? note : note(source.name, target.name);
     return name === undefined ? text : rules.about(name ?? rules.unnamed, text);
   });
   return [...new Set(texts)];
@@ -189,16 +191,20 @@ export const intervalToAllow = (
   { problems }: CopyReview,
   target: ScheduledDisplay
 ): number | undefined => {
-  const minutes = problems.map((problem) => problem.minutes ?? 0);
-  if (minutes.length === 0 || minutes.includes(0)) return undefined;
-  return intervalFor(target, Math.min(...minutes));
+  // Another problem has no minutes.
+  const least = Math.min(...problems.map(({ minutes = 0 }) => minutes));
+  if (problems.length === 0 || least === 0) return undefined;
+  return intervalFor(target, least);
 };
 
-/** Why there is no review. */
-export const reviewFailure = (error: unknown): string => {
+export const reviewFailure = (
+  error: unknown,
+  { name }: ScheduledDisplay
+): string => {
+  const { about, rules } = strings.displays;
   if (isUnanswered(error)) return strings.photoPart.noAnswer;
   return codeFrom(error) === "no_schedule"
-    ? strings.displays.rules.failures.no_normal_dashboard
+    ? about(name, rules.failures.no_normal_dashboard)
     : scheduleFailure(error);
 };
 

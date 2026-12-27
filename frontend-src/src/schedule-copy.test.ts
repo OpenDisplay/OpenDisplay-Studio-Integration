@@ -2,16 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "./moment-text";
 import {
   changedRows,
+  copyFailure,
   intervalToAllow,
   noteTexts,
   problemTexts,
+  reviewFailure,
   whyNotTo,
+  type CopiedSchedule,
+  type CopyProblem,
+  type CopyReview,
 } from "./schedule-copy";
 import { dashboardWith } from "./test-support";
 import type {
-  CopiedSchedule,
-  CopyProblem,
-  CopyReview,
   Dashboard,
   DisplayRule,
   DisplaySchedule,
@@ -255,7 +257,7 @@ describe("what is in the way of a copy", () => {
 
   it("greys out a display of another size, or of none that is known", () => {
     const why = (values: Partial<ScheduledDisplay>) =>
-      whyNotTo({ source: HALL, target: { ...KITCHEN, ...values } });
+      whyNotTo(HALL, { ...KITCHEN, ...values });
 
     expect(why({})).toBe("");
     expect(why({ width: 480, height: 800 })).toContain("another size");
@@ -274,11 +276,28 @@ it("says once for each rule what is not simply copied", () => {
     { code: "rule_left_out", ruleName: null } as const,
   ];
 
-  expect(
-    noteTexts(review({ notes }), { source: HALL, target: KITCHEN })
-  ).toEqual([
+  expect(noteTexts(review({ notes }), HALL, KITCHEN)).toEqual([
     "The longest interval gets longer, because it cannot be below the shortest one.",
     "Rule “Next”: The same button of Kitchen starts it, not that of Hall.",
     "Rule “Unnamed rule”: Studio cannot use this rule, so it is left out.",
   ]);
+});
+
+it("says why there is no review, and what became of a copy", () => {
+  const lost = { code: 3, message: "Connection lost" };
+  expect(reviewFailure(lost, HALL)).toBe("Home Assistant does not answer");
+  expect(reviewFailure({ code: "no_schedule" }, HALL)).toContain(
+    "Hall: This display has no usual dashboard yet"
+  );
+  expect(reviewFailure({ code: "display_unavailable" }, HALL)).toContain(
+    "cannot reach the display now"
+  );
+
+  // Only then can it be stored.
+  for (const error of [lost, { code: "save_unconfirmed" }]) {
+    expect(copyFailure(error)).toContain("does not know whether");
+  }
+  for (const code of ["schedule_changed", "copy_refused"]) {
+    expect(copyFailure({ code })).toContain("nothing was copied");
+  }
 });
