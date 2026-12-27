@@ -43,7 +43,7 @@ WHITE: Final = _NAMES[255, 255, 255]
 _LIGHT_INK: Final = 0.9
 _LIGHT_AREA: Final = 0.5
 # Contrast as in WCAG. Red on black has 1.7 and can be read, yellow on white has 1.2.
-_READABLE: Final = 1.5
+READABLE: Final = 1.5
 _READABLE_ON_DOTS: Final = 2
 # In degrees of the color wheel. Dots of two colors further apart look gray.
 _CLOSE: Final = 30
@@ -53,8 +53,10 @@ _LINE: Final = 2
 # The renderer reads this of an icon before `fill`, and Inklets write it.
 _COLOR: Final = {"key": "color", "shape": "color"}
 # By type. A photo is made of dots anyway, and can be too large for a copy.
-_FIELDS: Final = {
-    definition["type"]: [*definition["fields"], _COLOR]
+COLOR_FIELDS: Final = {
+    definition["type"]: [
+        *{field["key"]: field for field in (_COLOR, *definition["fields"])}.values()
+    ]
     for definition in DEFAULT_PRIMITIVES.definitions
     if not definition.get("dithering")
 }
@@ -107,8 +109,8 @@ def is_readable(ink: str, fill: str, accent_color: str, palette: str) -> bool:
     contrast = min(contrast_of(light_on_paper(text), light) for light in lights)
     # Without a library for the colors, both stay as they were picked.
     plain = contrast_of(light_on_paper(plain_text), light_on_paper(plain_area))
-    needed = _READABLE_ON_DOTS if dots else _READABLE
-    return opacity == 255 and contrast >= needed and plain >= _READABLE
+    needed = _READABLE_ON_DOTS if dots else READABLE
+    return opacity == 255 and contrast >= needed and plain >= READABLE
 
 
 def _hue(color: Rgb) -> float:
@@ -154,7 +156,7 @@ class _Replacing:
     def element(self, element: dict[str, Any]) -> dict[str, Any]:
         """Return the element, or a copy with other colors."""
         element_type = str(element.get("type"))
-        if element_type not in _FIELDS:
+        if element_type not in COLOR_FIELDS:
             return element
         # The renderer has colors of its own for a field that is left out.
         whole = {**RENDERER_DEFAULTS.get(element_type, {}), **element}
@@ -164,7 +166,7 @@ class _Replacing:
         def replaced(name: str, field: dict[str, Any]) -> str:
             return self.color(name, _use(field, whole), marks)
 
-        walk_color_fields(_FIELDS[element_type], changed, replaced)
+        walk_color_fields(COLOR_FIELDS[element_type], changed, replaced)
         change_markup(changed, partial(renamed_markup, rename=self.color))
         return element if changed == whole else changed
 

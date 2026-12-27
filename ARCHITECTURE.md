@@ -465,6 +465,11 @@ and is compared before each upload with what it was when the picture was drawn, 
 `async_send_picture` too. If it differs, the picture is drawn again. See the [color
 spec](docs/color-spec.md).
 
+If a render `checks_contrast`, `low_contrast.py` finds the texts and icons that are hard to tell from
+what is behind them. They are drawn once more, each in a color that is its number, and compared with
+the finished picture. `ContainedDrawing` makes one warning for each item of that. Nothing asks for
+it yet.
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:

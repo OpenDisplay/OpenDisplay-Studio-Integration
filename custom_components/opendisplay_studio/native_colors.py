@@ -104,12 +104,13 @@ def in_native_colors(  # noqa: PLR0913
     dithered = _dithered_part(picture, photos, solid)
     native = _in_two_ways(library, picture, colors, dithered, solid)
     for color, imitated in (dots or {}).items():
-        where = _where(picture, color)
+        where = pixels_of(picture, color)
         if dithered is not None and photos is not None:
-            own = ImageChops.darker(dithered, _where(photos, color))
+            own = ImageChops.darker(dithered, pixels_of(photos, color))
             where = ImageChops.subtract(where, own)
         if plain_photos is not None:
-            own = ImageChops.darker(_covered(plain_photos), _where(plain_photos, color))
+            covered = _covered(plain_photos)
+            own = ImageChops.darker(covered, pixels_of(plain_photos, color))
             where = ImageChops.subtract(where, own)
         if where.getbbox() is None:
             continue
@@ -131,7 +132,7 @@ def _sheet(
     return _in_inks(library, Image.new("RGB", size, dots.color), dots.palette, method)
 
 
-def _where(picture: Image.Image, color: Rgb) -> Image.Image:
+def pixels_of(picture: Image.Image, color: Rgb) -> Image.Image:
     """Return a mask of the pixels that have exactly this color."""
     return _where_same(picture, Image.new("RGB", picture.size, color))
 
