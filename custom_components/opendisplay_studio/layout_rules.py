@@ -22,7 +22,7 @@ _SCHEMA: Final[dict[str, Any]] = json.loads(
 LAYOUT_SCHEMA_VERSION: Final[str] = _SCHEMA["layoutSchemaVersion"]
 LAYOUT_MODES: Final[tuple[str, ...]] = tuple(_SCHEMA["modes"])
 LAYOUT_PROPERTIES: Final[dict[str, dict[str, Any]]] = _SCHEMA["properties"]
-_VALUES: Final[dict[str, dict[str, Any]]] = _SCHEMA["values"]
+LAYOUT_VALUES: Final[dict[str, dict[str, Any]]] = _SCHEMA["values"]
 
 # The key of an item that holds its rules.
 LAYOUT_RULES: Final = "layoutRules"
@@ -112,7 +112,7 @@ def _kinds(key: str, mode: str | None) -> list[dict[str, Any]]:
     if "enum" in definition:
         return [{"type": "string", "enum": definition["enum"]}]
     names = definition.get("valuesByMode", {}).get(mode, definition["values"])
-    return [_VALUES[name] for name in names]
+    return [LAYOUT_VALUES[name] for name in names]
 
 
 def _check_value(name: str, value: Any, kinds: list[dict[str, Any]]) -> None:
@@ -128,7 +128,7 @@ def _check_entries(name: str, value: list[Any], kinds: list[dict[str, Any]]) -> 
     for kind in kinds:
         if kind["type"] == "array" and _has_valid_length(value, kind):
             for index, entry in enumerate(value):
-                _check_value(f"{name}[{index}]", entry, [_VALUES[kind["items"]]])
+                _check_value(f"{name}[{index}]", entry, [LAYOUT_VALUES[kind["items"]]])
 
 
 def _matches(value: Any, kind: dict[str, Any]) -> bool:
@@ -138,7 +138,7 @@ def _matches(value: Any, kind: dict[str, Any]) -> bool:
     if kind_type == "boolean":
         return True
     if kind_type == "array":
-        entry_kind = _VALUES[kind["items"]]
+        entry_kind = LAYOUT_VALUES[kind["items"]]
         return _has_valid_length(value, kind) and all(
             _matches(entry, entry_kind) for entry in value
         )
