@@ -5598,7 +5598,7 @@ export class OdsApp extends LitElement {
     if (!this.canEditFields(Object.keys(event.detail.values))) return;
     const { values } = event.detail;
     this.mutate((next) =>
-      resetPrimitiveFields(next, this.selectedItemId, values)
+      resetPrimitiveFields(next, this.selectedItemId, values, this.primitives)
     );
   }
 

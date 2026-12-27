@@ -28,7 +28,7 @@ the backend validates from the same data.
 | `icon` | point | x, y, size | value, fill, anchor, stroke_width, stroke_fill |
 | `icon_sequence` | point | x, y, size | icons, direction, spacing, fill, anchor, stroke_width, stroke_fill |
 | `qrcode` | point | x, y, boxsize | data, border, color, bgcolor |
-| `dlimg` | image | x, y, xsize, ysize | url, resize_method, rotate; only in Studio: focus_x, focus_y |
+| `dlimg` | image | x, y, xsize, ysize | url, resize_method, rotate; only in Studio: focus_x, focus_y, brightness, contrast, color_strength |
 | `progress_bar` | box | x_start, y_start, x_end, y_end | progress, direction, background, fill, outline, width, show_percentage, font_name |
 | `plot` | box | x_start, y_start, x_end, y_end | data (1-4 series), duration, low, high, round_values, font, debug, ylegend, yaxis, xlegend, xaxis |
 | `debug_grid` | canvas | none | spacing, line_color, dashed, dash_length, space_length, show_labels, label_step, label_color, label_font_size, font |
@@ -159,6 +159,8 @@ arrives, and to move an element smoothly during a drag.
   off goes on the left and at the top; the renderer always keeps the middle. With one of them the
   backend turns the picture, cuts it to the frame and hands that over. The ODL tab leaves them out,
   so another program that draws this ODL shows the middle.
+  `brightness`, `contrast` and `color_strength` are not ODL either. With one of them the backend scales
+  the picture to its frame, changes its look and hands that over. The ODL tab leaves them out.
 - **`plot`.** The renderer asks a `DataProvider` for history while it draws.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without

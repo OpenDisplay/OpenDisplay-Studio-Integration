@@ -528,3 +528,16 @@ is new in the list, saving is refused, and the page says why. If it was in the l
 passes it over. A way around: reload the page.
 Accepted: The panel is only told of changes to displays, not to dashboards. No step removes it yet.
 Since: 15.7d
+
+## An adjusted photo is a little softer on a display that hides its edge
+A photo with a changed brightness, contrast or color strength is made in the stored size of its element.
+A display whose frame hides some pixels makes the element smaller, so the photo is scaled a second time.
+A way around: set the three sliders to 0.
+Accepted: The look is right, and pictures are loaded once for all displays. No step removes it yet.
+Since: 17.8
+
+## The first adjustment can move a photo by less than a pixel
+With "cover", Studio cuts an adjusted photo itself, and the renderer one without adjustments. They round
+differently, so fine lines can look a little different after a slider leaves 0.
+Accepted: Without adjustments every photo has to stay exactly as it was. No step removes it yet.
+Since: 17.8

@@ -187,6 +187,9 @@ describe("primitiveFields", () => {
       "url",
       "resize_method",
       "rotate",
+      "brightness",
+      "contrast",
+      "color_strength",
     ]);
   });
 

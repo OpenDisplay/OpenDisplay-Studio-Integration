@@ -27,6 +27,7 @@ import {
   isFullSize,
   type FullSide,
 } from "./display-fill";
+import { hasColors } from "./palettes";
 import { strings } from "./strings";
 import {
   hasCornerFields,
@@ -1474,6 +1475,23 @@ export class OdsInspector extends LitElement {
     return field.shape === "number" ? "" : "wide";
   }
 
+  /** The control of a field, with the ways it has to get its value from somewhere else. */
+  private renderDrivable(
+    item: PrimitiveItem,
+    field: PrimitiveField,
+    control: TemplateResult
+  ): TemplateResult {
+    // A drag belongs to its element, also if another one is selected before it ends.
+    if (field.shape === "slider") {
+      return html`
+        ${keyed(`${item.id} ${field.key}`, control)}
+      `;
+    }
+    return field.entityValue
+      ? this.renderEntityField(item, field, control)
+      : this.renderExpressible(item, field.key, field.label, control);
+  }
+
   private renderValueField(
     item: PrimitiveItem,
     field: PrimitiveField
@@ -1491,11 +1509,7 @@ export class OdsInspector extends LitElement {
     `;
     return html`
       <div class=${`value-field ${this.fieldSpan(field)}`}>
-        ${
-          field.entityValue
-            ? this.renderEntityField(item, field, control)
-            : this.renderExpressible(item, field.key, field.label, control)
-        }
+        ${this.renderDrivable(item, field, control)}
         ${
           field.shape === "color"
             ? this.renderRules(item, field, values[field.key])
@@ -1510,8 +1524,9 @@ export class OdsInspector extends LitElement {
     section: PrimitiveField["section"],
     isShown: (field: PrimitiveField) => boolean = (field) => !field.advanced
   ): TemplateResult {
+    const isColorful = hasColors(this.dashboard.display.palette);
     const fields = primitiveFields(item, this.primitives, section).filter(
-      isShown
+      (field) => isShown(field) && (isColorful || !field.needsColors)
     );
     return html`
       <div class="value-fields">

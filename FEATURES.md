@@ -61,7 +61,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Value of an entity in a text | "Show an entity" in the properties of a Text element: pick the entity, its decimals, its unit and the text before and after it (R 19.3) | Keep |
 | Pictures inside a dashboard | Pictures come from Home Assistant or a web address. A picture written into the address field itself must fit in 2,048 characters | A bitmap can be embedded in an Image element. It is stored with the dashboard, travels in its file and appears as text in the ODL tab. Studio shrinks it to the size it is shown at, and there is a cap on the total (R 17.9) |
 | Cropping a photo | For a photo that fills its frame (`cover` or `crop`), a dialog shows the whole photo, and the user drags to choose which part stays. Without a choice it is the middle (R 17.7) | Keep |
-| Adjusting a photo | Not possible | Brightness, contrast and color strength, set for each picture (R 17.8) |
+| Adjusting a photo | Sliders for brightness, contrast and color strength of each Image element, from -100 to 100 with 0 in the middle. Color strength is not shown for a display without colors (R 17.8) | Keep |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
 | Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |
 | SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |

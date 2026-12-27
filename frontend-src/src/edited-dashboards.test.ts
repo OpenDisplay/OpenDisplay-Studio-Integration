@@ -293,7 +293,13 @@ class RandomEditor {
     this.one([
       () => setItemBinding(dashboard, item.id, "value", null),
       () => setItemExpression(dashboard, item.id, "value", undefined),
-      () => resetPrimitiveFields(dashboard, item.id, { value: "Text" }),
+      () =>
+        resetPrimitiveFields(
+          dashboard,
+          item.id,
+          { value: "Text" },
+          definitions
+        ),
       () => setPrimitiveField(dashboard, item.id, "value", "New", definitions),
     ])();
   };

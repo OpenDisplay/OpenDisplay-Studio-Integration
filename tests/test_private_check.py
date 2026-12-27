@@ -327,7 +327,7 @@ class TestTemplates:
     ) -> None:
         caplog.set_level(logging.DEBUG)
         plain = FIELD_ITEMS.get(primitive_type, {**picture(WEB), "id": "p"})
-        keys = DEFAULT_PRIMITIVES.field_keys(primitive_type) - {"type"}
+        keys = DEFAULT_PRIMITIVES.template_keys(primitive_type)
         templates = dict.fromkeys([*keys, "visible"], f"{{{{ {READ_CODE} }}}}")
 
         checked = await draw(hass, studio, {**plain, "expressions": templates})
