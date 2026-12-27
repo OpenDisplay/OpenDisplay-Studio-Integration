@@ -141,6 +141,17 @@ export interface ResizeItemOptions {
   minSize?: { width: number; height: number };
 }
 
+/** As far as the size limits let any edge go, so that they alone decide. */
+const unlimitedArea = (
+  { width, height }: Dashboard["display"],
+  bounds: ItemBounds
+): ItemBounds => ({
+  x: bounds.x - sizeLimit(width),
+  y: bounds.y - sizeLimit(height),
+  width: bounds.width + 2 * sizeLimit(width),
+  height: bounds.height + 2 * sizeLimit(height),
+});
+
 /** Where the grid begins. For a turned element that is where it is upright. */
 const gridOrigin = (dashboard: Dashboard, turn?: Turn): Position => {
   const area = workingArea(dashboard);
@@ -206,6 +217,8 @@ export const resizeItem = (
   const geometryHandle: ResizeHandle = intrinsicAspect
     ? (INTRINSIC_HANDLE[handle] ?? handle)
     : handle;
+  // The place of a turned element changes once more, and `transformItem` checks where it ends.
+  const areaFor = options.turn ? unlimitedArea : reachableArea;
   const requested = resizeBounds({
     bounds: before,
     handle: geometryHandle,
@@ -213,7 +226,7 @@ export const resizeItem = (
     deltaY: dy,
     minimumWidth,
     minimumHeight,
-    area: reachableArea(dashboard.display, before),
+    area: areaFor(dashboard.display, before),
     snapOrigin: gridOrigin(dashboard, options.turn),
     maximumSize: {
       width: sizeLimit(dashboard.display.width),

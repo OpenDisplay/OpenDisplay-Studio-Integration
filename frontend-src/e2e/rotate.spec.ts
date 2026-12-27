@@ -20,6 +20,7 @@ import {
   row,
   text,
 } from "./layout-helpers";
+import type { StudioItem } from "../src/types";
 
 /**
  * A primitive is turned by dragging the round handle above its frame, or by typing the
@@ -411,6 +412,73 @@ test("a turned Inklet is resized by the square that is seen", async ({
   const properties = page.locator("ods-inspector");
   await expect(properties.getByLabel("Height")).toHaveValue("100");
   await expect(properties.getByLabel("Width")).toHaveValue("80");
+});
+
+test("a resize goes by the picture it began with", async ({ page }) => {
+  const box: StudioItem = {
+    id: "box",
+    name: "Box",
+    kind: "primitive",
+    locked: false,
+    hidden: false,
+    primitive: {
+      type: "rectangle",
+      x_start: 100,
+      y_start: 100,
+      x_end: 179,
+      y_end: 139,
+      rotation: 90,
+    },
+    expressions: { rotation: "{{ 90 }}" },
+  };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Driven", [box])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Driven");
+  await row(page, "box").click();
+  const frame = outline(page, "box");
+  await expect.poll(() => placeOf(frame)).toEqual([120, 80, 40, 80]);
+
+  // The template gives another angle now, and the next picture waits for `show-picture`.
+  await page.evaluate(() => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<object> };
+    };
+    const { hass } = panel;
+    const callWS = async (message: { type: string }): Promise<object> => {
+      const reply = await hass.callWS(message);
+      if (!message.type.endsWith("compose_preview")) return reply;
+      document.body.dataset.picture = "waiting";
+      await new Promise((resolve) => {
+        window.addEventListener("show-picture", resolve, { once: true });
+      });
+      return { ...reply, itemRotations: { box: 37 } };
+    };
+    panel.hass = { ...hass, callWS };
+  });
+  const square = frame.locator('[data-resize-handle="n"]');
+  await square.hover();
+  await page.mouse.down();
+  await pointAt(page, 200, 120);
+  await page.mouse.up();
+  await expect(page.locator('body[data-picture="waiting"]')).toBeAttached();
+
+  await square.hover();
+  await page.mouse.down();
+  await pointAt(page, 210, 120);
+  await page.evaluate(() => window.dispatchEvent(new Event("show-picture")));
+  await expect(frame).toHaveAttribute("style", /rotate\(37deg\)/);
+  await pointAt(page, 220, 120);
+  await page.mouse.up();
+
+  // 100 wide as it was seen, from 120 to 220, about (170, 120).
+  expect((await items(page))[0]).toMatchObject({
+    primitive: { x_start: 130, y_start: 70, x_end: 209, y_end: 169 },
+  });
 });
 
 test("the properties turn an Inklet, and turn it back", async ({ page }) => {

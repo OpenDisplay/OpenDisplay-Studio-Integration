@@ -7,7 +7,7 @@
 import { itemBounds } from "./item-box";
 import { drivesGeometry } from "./locks";
 import { remeasured } from "./primitive-shape";
-import { turningPoint, type Position } from "./rotation";
+import type { Position } from "./rotation";
 import { ownFrame, type PicturedTurns } from "./seen-places";
 import type { Axis, Guide, SnapTargets } from "./snapping";
 import { absoluteBox, type Offset } from "./tree";
@@ -52,20 +52,23 @@ export const resizedBox = (
   return absoluteBox(itemBounds(item, size), offset);
 };
 
-/** The turn of an element with this upright box on the display, in whole pixels. */
+/** The turn of an element with this upright box on the display, as its frame is drawn. */
 export const ownTurn = (
   item: StudioItem,
   box: ItemBounds,
   picture?: PicturedTurns
 ): Turn => {
   const { pivot, degrees } = ownFrame(item, box, picture);
-  return turnAbout(turningPoint(pivot, degrees), degrees);
+  return turnAbout(pivot, degrees);
 };
 
-/** The move after which the box is seen where the turn of the `start` would show it. */
+/**
+ * The move after which the box is seen where the turn of the `start` would show it. It is in
+ * whole pixels, so an Image that turns about half a pixel can be that far off.
+ */
 export const moveBack = (start: Turn, now: Turn): Offset => ({
-  x: start.x - now.x,
-  y: start.y - now.y,
+  x: Math.round(start.x - now.x),
+  y: Math.round(start.y - now.y),
 });
 
 /** Lines across an axis are lines across the other one after a turn by 90 or 270 degrees. */

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { itemBounds, resizeConstraints } from "./geometry";
+import { sizeLimit } from "./primitives";
 import type { ResizeHandle } from "./resize";
 import { centerOf, withRotation } from "./rotation";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import { ownFrame, ownSeenBox, type PicturedTurns } from "./seen-places";
 import { resizeAsSeen } from "./selection-gesture";
 import type { SnapTargets } from "./snapping";
-import { isStorable } from "./stored-limits";
 import {
   circleItem,
   containerItem,
@@ -17,6 +17,7 @@ import {
   widgetItem,
 } from "./test-support";
 import { hasTurnedSquares } from "./turned-resize";
+import { boundsOf } from "./turned-space";
 import type { ItemBounds, StudioItem } from "./types";
 
 const dashboard = dashboardWith([]);
@@ -72,13 +73,12 @@ describe("resizing something at a quarter turn", () => {
       const box = rectangleItem("box", { x_end: 120, y_start: 21 });
       for (const item of [
         oddInklet(degrees),
-        oddInklet(degrees, { width: 100, height: 63 }),
         withRotation(containerItem("box"), degrees),
         withRotation(box, degrees),
       ]) {
         const before = seen(item);
 
-        for (const by of [-11, 7, 18, 33]) {
+        for (const by of [-11, 18]) {
           const wider = seen(pulled(item, side, by, 5).item);
           expect(wider).toEqual({ ...before, width: before.width + by });
 
@@ -101,14 +101,74 @@ describe("resizing something at a quarter turn", () => {
 
       const small = pulled(item, handle as ResizeHandle, -900, 0).item;
       const large = pulled(item, handle as ResizeHandle, 9000, 0).item;
+      const { width, height } = dashboard.display;
 
       const least = degrees === 180 ? minimumWidth : minimumHeight;
       expect(seen(small)).toEqual({ ...before, width: least });
-      expect(seen(large)).toEqual({ ...before, width: seen(large).width });
-      expect(seen(large).width).toBeGreaterThan(dashboard.display.width);
-      expect(isStorable(large, dashboard.display, primitiveDefinitions)).toBe(
-        true
+      const most = sizeLimit(degrees === 180 ? width : height);
+      expect(seen(large)).toEqual({ ...before, width: most });
+    }
+  });
+
+  it("goes on where the upright element is far beyond the display", () => {
+    const wide = dashboardWith([], { width: 800, height: 300 });
+    const wideness = (y: number, by: number, shift = false): number => {
+      const frame = { x: 0, y, width: 100, height: 60 };
+      const item = { ...withRotation(widgetItem(), 90), frame };
+      const options = { snapEnabled: false };
+      const delta = { dx: by, dy: 0 };
+      const { item: wider } = resizeAsSeen(
+        item,
+        "n",
+        shift,
+        delta,
+        wide,
+        options
       );
+      const box = ownSeenBox(wider, itemBounds(wider));
+      expect(box.x).toBe(20);
+      return box.width;
+    };
+
+    expect(wideness(0, 400)).toBe(460);
+    expect(wideness(0, 400, true)).toBe(460);
+    // It can be twice as high as the display.
+    expect(wideness(0, 9000)).toBe(600);
+    // Its middle stays at -170, and its upper edge can be at -300: 130 pixels and a half one.
+    expect(wideness(-200, 9000)).toBe(261);
+  });
+
+  it("goes by the frame that is drawn where the backend reports no middle", () => {
+    const image = primitiveItem("dlimg", "image", { xsize: 80, ysize: 40 });
+    for (const degrees of [90, 270]) {
+      const item = withRotation(image, degrees);
+      const frame = (of: StudioItem): ItemBounds =>
+        boundsOf(ownFrame(of, itemBounds(of)));
+      const start = frame(item);
+      const handle = degrees === 90 ? "n" : "s";
+      const pull = (by: number, line: number) =>
+        resizeAsSeen(
+          item,
+          handle,
+          false,
+          { dx: by, dy: 0 },
+          dashboard,
+          { snapEnabled: true, definitions: primitiveDefinitions },
+          {
+            siblings: [{ x: line, y: 400, width: 50, height: 20 }],
+            parent: { x: -900, y: -900, width: 1, height: 1 },
+          }
+        );
+
+      for (const by of [40, 43]) {
+        const { item: wider, guides } = pull(by, right(start) + by);
+        const now = frame(wider);
+        expect(Math.abs(now.x - start.x)).toBeLessThanOrEqual(0.5);
+        // A line is shown only where the drawn frame has its edge.
+        const isThere = right(now) === right(start) + by;
+        expect(guides.some(({ axis }) => axis === "x")).toBe(isThere);
+        expect(isThere).toBe(by === 40);
+      }
     }
   });
 

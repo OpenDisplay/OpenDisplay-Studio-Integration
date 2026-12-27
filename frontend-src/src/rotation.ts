@@ -76,8 +76,9 @@ const halfPixel = (value: number): number => Math.round(value * 2) / 2;
  * The point an item turns about. The renderer turns an element about the middle of what
  * it drew, which is not always the middle of its box (a line of text has room above
  * and below its letters); the backend reports where that is. The report is a little
- * old once the item has moved, so only its distance from the box's middle is kept, which
- * grows with the box.
+ * old once the item has moved, so only its distance from the box's middle is kept. It grows
+ * with the box, which is only close for an arc or an icon: the next picture can move them by a
+ * few pixels. Without a report it is the exact middle, as the renderer turns an Image or a Plot.
  * `degrees` is the angle of the item itself.
  */
 export const pivotOf = (

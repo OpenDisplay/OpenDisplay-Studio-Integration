@@ -1798,13 +1798,15 @@ export class OdsCanvas extends LitElement {
     const original = structuredClone(item);
     const found = locate(this.dashboard.items, item.id);
     const measured = this.measure(item);
+    // Like the rest of the beginning, so that another angle in a later picture changes nothing.
+    const picture = this.preview;
     this.resizing = { original, measured };
     const targets = snapTargetsFor(
       this.dashboard,
       [item.id],
       item.id,
       this.measure,
-      this.preview
+      picture
     );
     const minSize = packageMinSize(item, this.widgets);
     const stopTracking = trackPointerGesture({
@@ -1824,7 +1826,7 @@ export class OdsCanvas extends LitElement {
             snapEnabled: snapping,
             minSize,
             measured,
-            picture: this.preview,
+            picture,
             definitions: this.primitives,
             offset: found?.offset,
           },
