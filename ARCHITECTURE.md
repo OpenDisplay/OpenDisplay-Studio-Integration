@@ -1328,11 +1328,11 @@ nor anything of `helpers.llm` is loaded.
   of Home Assistant itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`. They
-  only read, and an answer goes to the provider of the assistant. So a list has only ids, names, sizes, palettes, the mode,
-  the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
-  for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
-  without that, such as `nas.local/a.png`, stays in the name.
+- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`.
+  They only read, and an answer goes to the provider of the assistant. So a list has only ids,
+  names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display. A name
+  goes as the user typed it, except for what `hide_addresses` finds: Bluetooth addresses, and web
+  addresses with `://`. An address without that, such as `nas.local/a.png`, stays in the name.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer. A
   longer one is refused and never cut. For a broken dashboard the reason is not told, because it can
   quote a value.
