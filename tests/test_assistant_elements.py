@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-import pytest
 from homeassistant.helpers.json import json_bytes
 
 from custom_components.opendisplay_studio.widget_reload import (
@@ -38,7 +37,7 @@ layout:
   minSize: {width: 100, height: 50}
 sources:
   - key: meter
-    label: person.Anna
+    label: Panel of person.anna
     selector: {entity: {include_entities: [alarm_control_panel.home, sensor.kitchen]}}
     perSource:
       - {key: size, label: Size, selector: {number: {min: 1, max: 9}}}
@@ -47,8 +46,8 @@ options:
     fields:
       - key: mode
         label: Mode
-        selector: {select: {options: [day, nas.local]}}
-      - {key: text, label: Text, selector: {text: {}}, default: "nas:8123"}
+        selector: {select: {options: [day, "http://nas"]}}
+      - {key: text, label: Text, selector: {text: {}}, default: "token=s3cret"}
 """
 
 
@@ -106,7 +105,7 @@ async def test_a_description_has_the_choices_limits_and_defaults(
     assert [field.get("axis") for field in plot["fields"][:2]] == ["x", "y"]
 
 
-async def test_an_inklet_added_at_run_time_is_there_with_only_its_plain_texts(
+async def test_an_inklet_added_at_run_time_is_there_without_the_secrets_of_its_maker(
     reader: Assistant, tmp_path: Path
 ) -> None:
     await install(reader, tmp_path)
@@ -122,28 +121,25 @@ async def test_an_inklet_added_at_run_time_is_there_with_only_its_plain_texts(
     [inklet] = described["inklets"]
     assert seen.items() <= inklet.items()
     [meter] = inklet["sources"]
-    assert (meter["key"], meter["label"]) == ("meter", HIDDEN)
+    assert (meter["key"], meter["label"]) == ("meter", "Panel of person.anna")
     assert meter["perSource"][0]["selector"] == {"number": {"min": 1, "max": 9}}
     [mode, text] = inklet["options"]
     choices = [one["value"] for one in mode["selector"]["select"]["options"]]
     assert (choices, text["default"]) == (["day", HIDDEN], HIDDEN)
     everything = json.dumps([listed, described])
-    # Not even that of a shared one, because the maker may only guess that it exists.
-    private = ("nas", "s3cret", "Anna", "alarm_control_panel", "sensor.kitchen")
-    assert [one for one in private if one in everything] == []
+    assert [one for one in ("nas", "s3cret") if one in everything] == []
 
 
-@pytest.mark.parametrize("name", ["acme-1234567", "x" * 65])
-async def test_an_inklet_whose_type_is_of_no_use_is_in_no_answer(
-    reader: Assistant, tmp_path: Path, name: str
+async def test_an_inklet_whose_type_no_dashboard_can_store_is_in_no_answer(
+    reader: Assistant, tmp_path: Path
 ) -> None:
-    """The first looks like a number of a phone. No dashboard can store the second."""
+    name = "x" * 65
     await install(reader, tmp_path, ACME.replace("acme-solar", name))
 
     inklets = (await types_of(reader))["inklets"]
     answer = await reader.ask("describe_elements", types=[name])
 
-    assert not {name, HIDDEN} & set(inklets)
+    assert name not in inklets
     assert "clock" in inklets
     assert answer["error"] == "type_unknown"
 

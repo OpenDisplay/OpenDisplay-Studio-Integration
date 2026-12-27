@@ -1465,9 +1465,9 @@ switch (`assistant_access`).
   sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
   and the definitions of the primitives at each call and have no list of their own, so a new package
-  or field is in the next answer. A broken package is in neither, nor is one whose type is not plain
-  or longer than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever
-  of Studio they are. An answer that is larger is refused.
+  or field is in the next answer. A broken package is in neither, nor is one whose type is longer
+  than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever of Studio
+  they are. An answer that is larger is refused.
 - With the type `format`, `describe_elements` tells what all dashboards have in common
   (`assistant_format.py`): the frame, containers, the grid of a Basic dashboard, palettes, layout
   rules, limits and one example. Each number and each choice is a constant or a definition that the
@@ -1480,46 +1480,35 @@ switch (`assistant_access`).
   editor reads: a tab after a value, infinite numbers, a name for a reference (`&`) that nothing
   uses, and, unless written as an escape, control characters, the byte order mark and any end of a
   line but LF and CRLF. A refusal has a code, a sentence and usually a line, but nothing of the text.
-- An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
-  through the same rule as a dashboard, with no entity taken as shared, because its maker can write
-  anything there. The texts of Studio are given as they are.
+- An Inklet of somebody else is marked with `builtin: false`. The texts of its definition go through
+  the same rule as those of a dashboard. The texts of Studio are given as they are.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
   A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
   still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken
   dashboard the reason is not told, because it can quote a value.
-- `assistant_hiding.py` puts `(hidden)` in place of what it recognizes as private and of what it
-  does not understand. It cannot recognize everything, such as the meaning of a sentence. The answer
-  lists these places. A key that is not plain is left out, and only the place around it is listed.
-- An entity is shown if it exists here and is shared under "Voice assistants".
-- Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
-  signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
-  digits, unless it is a number, a time, a day or an abbreviation. With a letter directly before it,
-  a number counts as a part of an id, such as `esp32.123`. It has to pass with its line breaks and
-  without them and the blanks around them. The color marks of the renderer, such as `[red]`, are
-  taken out before that. The names in both lists follow the same rule, and the lists are sorted by
-  what is shown. Known icons, units (`_UNITS`), the fonts of Studio and the random id of an element
-  are shown too.
-- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
-  numbers that are plain on their own and together, and functions in `_READING` that begin with the
-  written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
-  stored beside it.
-- Of an Inklet of Studio, only selectors in `SAME_IN_EVERY_HOME` (`entity_places.py`) and entities
-  are shown. Of any other Inklet, only `VALUE_SELECTORS` and entities, because its texts can be ids
-  of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
-  if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
-  One with a hidden entity loses the texts, attributes and states that may tell of it.
-- Hiding reads the state of no entity. `is_shared` only reads the choice that Home Assistant has
-  stored. It does not use `async_should_expose`, which stores the default of Home Assistant for an
-  entity without a choice. Such an entity counts as not shared, and the page "Expose" does not list
-  it either. There are few: Assist (`conversation`) stores a choice for each entity when Home
-  Assistant starts and when a new one appears.
+- The user shares the saved design: its texts, names, templates as they are written, bindings, and
+  the ids of the entities in it, also of those not shared under "Voice assistants". No template is
+  evaluated, and no value of an entity is in any answer.
+- `assistant_hiding.py` puts `(hidden)` in place of a text or a template in which it recognizes a
+  secret (`_SECRET`), as a whole, and the answer lists these places. A secret is the content of a
+  picture, a web address or another one with a host and a path or port, an IP or Bluetooth address,
+  a password, a user name or a token beside its name, a login before a host, or something in the
+  usual form of a token. A name without scheme, port and path (`nas.local`), an e-mail address, a
+  phone number and a secret in an ordinary sentence are shown. Names in the lists follow the same
+  rule, and the lists are sorted by what is shown.
+- Of an Inklet, a text setting is hidden too if its selector is for a password or its key says that
+  it is a secret, such as `apiKey`. So is what a data source gets (the id of a source, or a field
+  with `data`, or a text that a parameter of it refers to) unless it is an entity, because only that
+  source knows what it means. Of an Inklet that is not installed, no source and no option is shown.
+- `find_entities` gives only entities that are shared. `is_shared` only reads the choice that Home
+  Assistant has stored. It does not use `async_should_expose`, which stores the default of Home
+  Assistant for an entity without a choice. Such an entity counts as not shared, and the page
+  "Expose" does not list it either. There are few: Assist (`conversation`) stores a choice for each
+  entity when Home Assistant starts and when a new one appears.
 - `find_entities` (`assistant_entities.py`) asks first what is shared and then searches only the
   texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
   was found, the order is that of the shown names, and each answer has the same sentence on how to
-  share more. Of a state it reads the name, the unit and the device class. A unit is shown if it
-  is one of `_UNITS` or plain. Those are the units of all device classes, and the prices for energy
-  or a volume in the currencies of Home Assistant. An unknown source is refused by its definition
-  alone, and so is one that filters by something that is not plain.
+  share more. Of a state it reads the name, the unit and the device class.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
