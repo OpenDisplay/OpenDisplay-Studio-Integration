@@ -1533,6 +1533,8 @@ export const german: StringsOverride = {
     sharedSettings: "Gemeinsame Einstellungen",
     mixed: "Verschieden",
     mixedField: (field: string): string => `${field}: verschieden`,
+    setTo: (field: string, value: string): string =>
+      `${field} auf „${value}“ setzen`,
     lockedElements: (count: number): string =>
       count === 1
         ? "1 Element ist gesperrt und bleibt, wie es ist."

@@ -192,15 +192,17 @@ export const optionsFromForm = (
   values: Record<string, unknown>,
   definition: WidgetDefinition
 ): WidgetOptions => {
-  const known = new Set(
+  const known = new Map(
     definition.options.flatMap((section) =>
-      section.fields.map((field) => field.key)
+      section.fields.map((field) => [field.key, field])
     )
   );
   return Object.fromEntries(
     Object.entries(values).filter(
-      (entry): entry is [string, WidgetValue] =>
-        known.has(entry[0]) && isWidgetValue(entry[1])
+      (entry): entry is [string, WidgetValue | null] =>
+        entry[1] === null
+          ? known.get(entry[0])?.optional === true
+          : known.has(entry[0]) && isWidgetValue(entry[1])
     )
   );
 };

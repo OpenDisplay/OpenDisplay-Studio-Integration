@@ -1,4 +1,4 @@
-import type { ItemBounds } from "./types";
+import type { ItemBounds, PrimitiveField } from "./types";
 
 /**
  * Pillow text anchors. The first letter says where along the width the anchor point sits
@@ -18,6 +18,13 @@ const VERTICAL: Record<string, number> = {
   b: 1,
   d: 1,
 };
+
+/**
+ * Whether a field says which point of an element lies at its position. An option of an Inklet
+ * may have the same key, with other choices.
+ */
+export const isAnchorField = ({ key, section }: PrimitiveField): boolean =>
+  key === "anchor" && section === "layout";
 
 export interface AnchorFraction {
   x: number;

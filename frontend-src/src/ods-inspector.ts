@@ -18,6 +18,7 @@ import {
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
 import { focusPanelOf, isInside } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import {
@@ -1823,10 +1824,15 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** By name, so that the others keep the focus when an option comes or goes. */
   private renderSharedFields(fields: SharedField[]): TemplateResult {
     return html`
       <div class="value-fields">
-        ${fields.map((field) => this.renderSharedField(field))}
+        ${repeat(
+          fields,
+          ({ field }) => field.key,
+          (field) => this.renderSharedField(field)
+        )}
       </div>
     `;
   }

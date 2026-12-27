@@ -133,7 +133,8 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
     if "sharedAs" in field:
         if nested or field["section"] != "appearance":
             _malformed(f"{where}: only a field of the appearance may have sharedAs")
-        _require_text(field, "sharedAs", where)
+        if not _require_text(field, "sharedAs", where).strip():
+            _malformed(f"{where}: sharedAs must not be blank")
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:

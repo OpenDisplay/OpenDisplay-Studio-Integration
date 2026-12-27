@@ -34,7 +34,7 @@ options:
         default: true
         selector: { boolean: {} }
       - key: showBattery
-        label: Show the battery
+        label: Show the home battery
         default: true
         selector: { boolean: {} }
       - key: showHome

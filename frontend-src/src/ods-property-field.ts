@@ -171,6 +171,7 @@ export class OdsPropertyField extends LitElement {
   }
 
   protected render(): TemplateResult {
+    const { label, mixed } = this;
     return html`
       <label
         class="box ${this.disabled ? "disabled" : ""} ${this.fixed ? "fixed" : ""}"
@@ -179,7 +180,7 @@ export class OdsPropertyField extends LitElement {
         <input
           class="mono"
           data-field=${this.fieldKey}
-          aria-label=${this.label}
+          aria-label=${mixed ? strings.inspector.mixedField(label) : label}
           type="number"
           placeholder=${this.placeholder}
           .value=${this.shownValue}

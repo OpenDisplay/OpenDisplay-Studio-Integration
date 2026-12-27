@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { isAnchorField } from "./anchor";
 import { groupByCategory } from "./catalog";
 import {
+  primitiveDefinitions,
   widgetDefinition,
   widgetItem,
   widgetDefinitions,
@@ -307,6 +309,14 @@ describe("optionsFromForm", () => {
   });
 });
 
+describe("an emptied option", () => {
+  it("is automatic if it is optional, and stays as it is if it is required", () => {
+    expect(optionsFromForm({ textSize: null, days: null }, agenda)).toEqual({
+      textSize: null,
+    });
+  });
+});
+
 describe("groupByCategory", () => {
   it("groups in the order categories first appear", () => {
     const groups = groupByCategory([
@@ -391,6 +401,23 @@ describe("widgetFieldAsPrimitive", () => {
     expect(
       widgetFieldAsPrimitive(field({ select: { multiple: true, options: [] } }))
     ).toBeUndefined();
+  });
+});
+
+describe("an option named anchor", () => {
+  it("has the nine places of an anchor only for a primitive", () => {
+    const select = { select: { options: ["start", "end"] } };
+    const option = widgetFieldAsPrimitive({
+      key: "anchor",
+      label: "Anchor",
+      selector: select,
+    });
+    const anchors = primitiveDefinitions.flatMap(({ fields }) =>
+      fields.filter(({ key }) => key === "anchor")
+    );
+
+    expect(option && isAnchorField(option)).toBe(false);
+    expect(anchors.map(isAnchorField)).toEqual([true, true, true, true]);
   });
 });
 

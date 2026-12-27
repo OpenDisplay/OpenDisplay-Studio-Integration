@@ -360,6 +360,7 @@ class TestLoader:
             ("    section: appearance\n    sharedAs: glow\n", "under one name"),
             # A position is never set for several elements.
             ("    section: layout\n    sharedAs: color\n", "of the appearance"),
+            ('    section: appearance\n    sharedAs: " "\n', "blank"),
         ],
     )
     def test_rejects_a_field_that_cannot_be_shared(

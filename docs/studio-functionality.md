@@ -403,10 +403,13 @@ moves it. The points of a small line or polygon do not.
   direction, elements driven by an expression or placed by a layout, and full sides keep their size.
 - Change the settings that all selected elements have, under **Shared settings** below their box.
   Fields count as the same by their meaning, so the color of a text, an icon and an Inklet is one
-  setting. Limits are the narrowest of all. Options of different Inklets need the same name, kind
-  and label. Different values show "Mixed". A change is one undo step. Locked elements and fields
+  setting. Limits are the narrowest of all. Options of different Inklets need the same name, kind,
+  label and choices. Different values show "Mixed". An emptied number goes back to the default of
+  each element, and the button beside a mixed one that may be left out sets it to "Auto" or "None". A change is one undo step. Locked elements and fields
   with a template or a rule stay as they are, and a line gives their number. Not offered are
-  position, size, turn, texts, entities, sources, pictures, lists, rules and the sliders of a photo.
+  the position, size and turn of the element itself, so also the size of a text or an icon, and texts,
+  entities, sources, pictures, lists, rules and the sliders of a photo. Settings such as **Rotate** of
+  two photos or **Text size** of two Inklets are offered.
   A selection with a container or a group has none, and neither has Basic.
 - Rename, hide, lock, reorder, cut, copy, paste at a position, duplicate and delete. The last
   sibling draws on top. `Alt` with an up or down arrow moves a row. Context menus, toolbars and keyboard commands share the command

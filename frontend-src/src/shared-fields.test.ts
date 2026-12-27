@@ -55,8 +55,10 @@ const fieldOf = (dashboard: Dashboard, key: string): SharedField => {
 /** What an element stores under a key. */
 const stored = (dashboard: Dashboard, id: string, key: string): unknown => {
   const item = findItem(dashboard.items, id);
-  const values = item?.kind === "primitive" ? { ...item.primitive } : {};
-  return Object.entries(values).find(([name]) => name === key)?.[1];
+  if (item?.kind === "widget") return item.widget.options[key];
+  const values: Record<string, unknown> =
+    item?.kind === "primitive" ? { ...item.primitive } : {};
+  return values[key];
 };
 
 describe("which settings are shared", () => {
@@ -74,6 +76,17 @@ describe("which settings are shared", () => {
     expect(keysOf(inklet("clock"), textItem(), icon)).toEqual(["color"]);
     expect(keysOf(primitiveItem("progress_bar", "bar"), textItem())).toEqual([
       "font",
+    ]);
+    expect(keysOf(inklet("clock"), primitiveItem("qrcode", "code"))).toEqual([
+      "color",
+      "background",
+    ]);
+    // The spacing of its icons is not that of the lines of a text.
+    const icons = primitiveItem("icon_sequence", "icons");
+    expect(keysOf(textItem(), icons)).toEqual([
+      "color",
+      "stroke_width",
+      "stroke_fill",
     ]);
     // The inside of a box is no color of a line, and its outline is no line.
     expect(keysOf(box, line)).toEqual([]);
@@ -96,6 +109,10 @@ describe("which settings are shared", () => {
     // "Show time" of one is "Show the time of the last update" of the other.
     expect(shared).not.toContain("showTime");
     expect(keysOf(inklet("battery"), inklet("gauge"))).not.toContain("style");
+    // The battery of the home, and that of the display.
+    expect(
+      keysOf(inklet("energy-overview"), inklet("status-strip"))
+    ).not.toContain("showBattery");
   });
 
   it("leaves out an option that one of the Inklets does not show now", () => {
@@ -153,7 +170,9 @@ describe("a setting that is changed for all", () => {
       drivenCount: 2,
     });
 
+    const driven = structuredClone(dashboard.items.slice(3));
     setSharedField(dashboard, before.targets, "red", primitiveDefinitions);
+    expect(dashboard.items.slice(3)).toEqual(driven);
 
     const colors = ["free", "locked", "template", "rules"].map((id) =>
       stored(dashboard, id, "color")
@@ -165,19 +184,42 @@ describe("a setting that is changed for all", () => {
       isMixed: true,
       value: "red",
     });
+    // Also without a locked one, and if a driven one has the same color below its rule.
+    const [free, , , , rules] = dashboard.items;
+    setSharedField(
+      dashboard,
+      [{ itemId: "free", key: "color", ownDefault: "black" }],
+      "black",
+      primitiveDefinitions
+    );
+    expect(fieldOf(dashboardWith([free, rules]), "color")).toMatchObject({
+      isMixed: true,
+      value: "black",
+    });
   });
 
-  it("goes to an optional option of Inklets, also back to automatic", () => {
-    const small = inklet("agenda", { textSize: 20 });
-    const dashboard = dashboardWith([small, { ...small, id: "second" }]);
-    const { targets, isMixed } = fieldOf(dashboard, "textSize");
-    expect(isMixed).toBe(false);
+  it.each([
+    // Two Inklets whose defaults differ, and two shapes.
+    [inklet("gauge", { max: 70 }), inklet("thermometer", { max: 70 }), "max"],
+    [
+      primitiveItem("line", "line", { dash_length: 9 }),
+      primitiveItem("debug_grid", "grid", { dash_length: 9 }),
+      "dash_length",
+    ],
+  ])("goes back to the default of each element", (first, second, key) => {
+    const defaults = { gauge: 100, thermometer: 40, line: 5, grid: 2 };
+    for (const items of [
+      [first, second],
+      [second, first],
+    ]) {
+      const dashboard = structuredClone(dashboardWith(items));
+      const { field, targets } = fieldOf(dashboard, key);
+      // What the control says when it is emptied.
+      setSharedField(dashboard, targets, field.default, primitiveDefinitions);
 
-    setSharedField(dashboard, targets, null, primitiveDefinitions);
-
-    expect(fieldOf(dashboard, "textSize")).toMatchObject({
-      isMixed: false,
-      value: null,
-    });
+      for (const { id } of items) {
+        expect(defaults).toMatchObject({ [id]: stored(dashboard, id, key) });
+      }
+    }
   });
 });

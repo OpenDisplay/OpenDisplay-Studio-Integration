@@ -1608,6 +1608,7 @@ export const strings = {
     sharedSettings: "Shared settings",
     mixed: "Mixed",
     mixedField: (field: string): string => `${field}: mixed`,
+    setTo: (field: string, value: string): string => `Set ${field} to ${value}`,
     lockedElements: (count: number): string =>
       count === 1
         ? "1 element is locked and stays as it is."

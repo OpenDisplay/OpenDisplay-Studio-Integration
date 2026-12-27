@@ -346,7 +346,7 @@ or add them, so each manifest declares them.
 | `textSize` | `number`, 10 to 128, `optional` | none | `size_limit`. Only Agenda, Battery overview, Calendar, Sensor list, Status list, Table and To-do list have it |
 
 With several Inklets selected, the editor offers the options they all have as one setting. Between
-different Inklets these need the same key, kind of selector and label, so keep the usual labels.
+different Inklets these need the same key, kind of selector, label and choices, so keep the usual labels.
 
 All built-ins have the first five. The key `font` has special meaning in the backend: the compiler,
 [`font_usage.py`][font-usage] and `compose` look for exactly that key.

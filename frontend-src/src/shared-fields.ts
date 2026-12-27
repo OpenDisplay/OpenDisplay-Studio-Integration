@@ -21,6 +21,8 @@ import { shownOptions, widgetFieldAsPrimitive } from "./widget-fields";
 export interface FieldTarget {
   itemId: string;
   key: string;
+  /** What the element has when the setting is cleared. */
+  ownDefault: unknown;
 }
 
 export interface SharedField {
@@ -113,7 +115,7 @@ const areAlike = (values: unknown[]): boolean =>
 
 /**
  * Whether fields of one name can have one control. The packages of Inklets share no list of names,
- * so there the label has to be the same as well: "Show time" is not always the same time.
+ * so there the labels have to be the same as well: "Show time" is not always the same time.
  */
 const haveOneMeaning = (own: OwnField[]): boolean =>
   areAlike(
@@ -121,7 +123,7 @@ const haveOneMeaning = (own: OwnField[]): boolean =>
   ) &&
   areAlike(
     own.flatMap(({ item, field }) =>
-      item.kind === "widget" ? [field.label] : []
+      item.kind === "widget" ? [[field.label, field.optionLabels]] : []
     )
   );
 
@@ -137,6 +139,8 @@ const commonField = (
   return {
     ...fields[0],
     key: name,
+    // Each element has its own, in `FieldTarget`.
+    default: undefined,
     min: Math.max(...lowest),
     max: Math.min(...highest),
     decimal: fields.every(({ decimal }) => decimal),
@@ -167,6 +171,7 @@ const sharedField = (
     targets: free.map(({ item, field }) => ({
       itemId: item.id,
       key: field.key,
+      ownDefault: field.optional ? null : field.default,
     })),
   };
 };
@@ -175,8 +180,8 @@ const hasRoom = ({ field: { min, max } }: SharedField): boolean =>
   Number(min) <= Number(max);
 
 /**
- * The settings that all elements with these ids have, in the order of the first one. A position, a
- * size, a text and a source belong to one element, so they are not among them.
+ * The settings that all elements with these ids have, in the order of the first one. An element has
+ * its place, size and turn, its text and its sources for itself, so they are not among them.
  */
 export const sharedSettings = (
   scene: SharingScene,

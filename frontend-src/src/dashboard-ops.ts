@@ -537,18 +537,25 @@ export const setPrimitiveField = (
   setValues(item, { [key]: value }, dashboard.display, definitions);
 };
 
-/** Gives several elements one value for a setting that they share, each under its own key. */
+/**
+ * Gives several elements one value for a setting that they share, each under its own key. Without
+ * a value each goes back to its own default.
+ */
 export const setSharedField = (
   dashboard: Dashboard,
   targets: FieldTarget[],
   value: unknown,
   definitions: PrimitiveDefinition[]
 ): void => {
-  for (const { itemId, key } of targets) {
-    // Each of them changes only elements of its own kind.
-    setPrimitiveField(dashboard, itemId, key, value, definitions);
-    if (value === null || isWidgetValue(value)) {
-      setWidgetOptions(dashboard, itemId, { [key]: value });
+  for (const { itemId, key, ownDefault } of targets) {
+    const item = findItem(dashboard.items, itemId);
+    const next = value === undefined ? ownDefault : value;
+    if (!item || item.locked || next === undefined) continue;
+    if (item.kind === "primitive") {
+      setValues(item, { [key]: next }, dashboard.display, definitions);
+    }
+    if (item.kind === "widget" && (next === null || isWidgetValue(next))) {
+      item.widget.options = { ...item.widget.options, [key]: next };
     }
   }
 };

@@ -101,8 +101,8 @@ export class OdsFontField extends LitElement {
   @property({ attribute: false }) public field!: PrimitiveField;
   /** The file name of the chosen font. */
   @property({ attribute: false }) public value: unknown;
-  /** Said instead of "Choose" while there is no font. */
-  @property() public placeholder = "";
+  /** Several elements have different fonts, so none of them is shown. */
+  @property({ type: Boolean }) public mixed = false;
   @property({ type: Boolean }) public disabled = false;
 
   @state() private fonts: FontInfo[] = [];
@@ -120,7 +120,7 @@ export class OdsFontField extends LitElement {
   }
 
   private get chosen(): string {
-    return String(this.value ?? "");
+    return this.mixed ? "" : String(this.value ?? "");
   }
 
   private async loadList(): Promise<void> {
@@ -163,10 +163,11 @@ export class OdsFontField extends LitElement {
         <span class="name">${fontLabel(font)}</span>
       `;
     }
+    const { mixed } = strings.inspector;
     const missing = this.loaded && this.chosen !== "";
     const text = missing
       ? strings.fontField.missing(this.chosen)
-      : this.chosen || this.placeholder || strings.fontField.choose;
+      : this.chosen || (this.mixed ? mixed : strings.fontField.choose);
     return html`
       <span class="name ${missing ? "missing" : ""}">${text}</span>
     `;
@@ -222,12 +223,14 @@ export class OdsFontField extends LitElement {
   }
 
   protected render(): TemplateResult {
+    const { label } = this.field;
+    const name = this.mixed ? strings.inspector.mixedField(label) : label;
     return html`
-      <span class="field-label">${this.field.label}</span>
+      <span class="field-label">${label}</span>
       <button
         type="button"
         class="box trigger ${this.disabled ? "disabled" : ""}"
-        aria-label=${this.field.label}
+        aria-label=${name}
         aria-haspopup="listbox"
         .disabled=${this.disabled}
         @click=${this.open}

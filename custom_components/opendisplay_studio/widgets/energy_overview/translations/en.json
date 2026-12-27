@@ -5,7 +5,7 @@
   "options.showToday": "Show the energy of today",
   "options.showSolar": "Show solar",
   "options.showGrid": "Show the grid",
-  "options.showBattery": "Show the battery",
+  "options.showBattery": "Show the home battery",
   "options.showHome": "Show the home",
   "runtime.now": "Now",
   "runtime.today": "Today",
