@@ -52,6 +52,7 @@ from .history import (
 )
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
+from .items import every_item
 from .next_change import ask_next_change, first_change
 from .odl import ITEM_MARK, Box, DisplayContext, WidgetContext
 from .outside_access import Access, Unchecked
@@ -128,6 +129,8 @@ class CompiledDashboard:
     history: RecordedHistory | None = None
     # Turned primitives by item id, to find what they turn about.
     turned_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The angle of each shown primitive that gets it from a template, 0 too.
+    template_rotations: dict[str, int] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
     unchecked: Unchecked = field(default_factory=Unchecked)
@@ -303,17 +306,37 @@ def _display_context(
     )
 
 
-def _turned_primitives(
+def _shown_primitives(
     placed_items: list[Placed], primitives: dict[str, PreparedPrimitive]
 ) -> dict[str, dict[str, Any]]:
-    """Return the shown primitives that are turned."""
+    """Return the primitives that are drawn, by item id."""
     shown = {placed.item["id"] for placed in placed_items if not placed.hidden}
     return {
         item_id: primitive.element
         for item_id, primitive in primitives.items()
-        if item_id in shown
-        and primitive.element is not None
-        and primitive.element.get("rotation")
+        if item_id in shown and primitive.element is not None
+    }
+
+
+def _turned_primitives(
+    placed_items: list[Placed], primitives: dict[str, PreparedPrimitive]
+) -> dict[str, dict[str, Any]]:
+    """Return the shown primitives that are turned."""
+    return {
+        item_id: element
+        for item_id, element in _shown_primitives(placed_items, primitives).items()
+        if element.get("rotation")
+    }
+
+
+def _template_rotations(
+    items: list[dict[str, Any]], drawn: dict[str, dict[str, Any]]
+) -> dict[str, int]:
+    """Return the angle that each template gave. The `items` still have theirs."""
+    return {
+        item["id"]: drawn[item["id"]].get("rotation") or 0
+        for item in every_item(items)
+        if "rotation" in item.get("expressions", {}) and item["id"] in drawn
     }
 
 
@@ -1050,6 +1073,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
         turned_primitives=_turned_primitives(placed_items, primitives),
+        template_rotations=_template_rotations(
+            dashboard["items"], _shown_primitives(placed_items, primitives)
+        ),
         next_changes=_next_changes(
             [
                 jobs[item_id]

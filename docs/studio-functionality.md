@@ -359,7 +359,9 @@ Inklet that is in one, run `python -m scripts.starter_pictures`.
 
 Add primitives, widgets and containers from the library. The canvas and searchable structure
 tree share selection. Properties follow the selection. The browser overlays handles, guides,
-outlines and drop targets on the backend image using measured item bounds. The squares
+outlines and drop targets on the backend image using measured item bounds. These are upright, and
+the browser turns them. `itemRotations` in the answer of the preview gives the drawn angle of each
+primitive whose angle comes from a template, 0 too. The squares
 that resize leave the middle of an element free, however small it is, so that dragging it there
 moves it. The points of a small line or polygon do not.
 

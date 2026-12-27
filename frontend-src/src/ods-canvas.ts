@@ -71,6 +71,7 @@ import {
   selectionBox,
 } from "./selection-gesture";
 import {
+  absoluteBox,
   countItems,
   findItem,
   isAutomatic,
@@ -82,6 +83,7 @@ import {
   type Offset,
   type Placed,
 } from "./tree";
+import type { TurnedFrame } from "./turned-space";
 import {
   gesturesEnded,
   isFinger,
@@ -107,13 +109,13 @@ import type { ResizeHandle } from "./resize";
 import {
   isTurnable,
   originPercent,
-  pivotOf,
   ROTATION_KEY,
   rotationOf,
   turnByPointer,
   withRotation,
   type Position,
 } from "./rotation";
+import { drawnRotation, seenPlaces, type SeenPlaces } from "./seen-places";
 import { baseStyles, blackOrWhiteOn } from "./studio-styles";
 import { sizeContext } from "./size-rules";
 import { strings } from "./strings";
@@ -520,6 +522,10 @@ export class OdsCanvas extends LitElement {
       .selection.container:hover {
         border-color: color-mix(in srgb, var(--overlay) 50%, transparent);
       }
+      /* A turned container has no handles that show that it is selected. */
+      .selection.container.selected.turned {
+        border-color: var(--overlay);
+      }
       .selection.holds-selection {
         --border: var(--line);
         border: var(--border) solid
@@ -877,10 +883,19 @@ export class OdsCanvas extends LitElement {
         white-space: nowrap;
         pointer-events: none;
       }
-      /* The frame of a turned item is turned too; its label stays upright. */
+      /* The frame of a turned item is turned too; its label and marks stay upright. */
       .selection.turned .selection-size {
         transform: translateX(-50%) scale(var(--ui, 1))
           rotate(calc(-1 * var(--turn)));
+      }
+      .selection.turned .hidden-label,
+      .selection.turned .group-hint {
+        transform: scale(var(--ui, 1)) rotate(calc(-1 * var(--turn)));
+      }
+      /* About its own middle, so that it stays in its corner. */
+      .selection.turned .lock-badge {
+        transform: scale(var(--ui, 1)) translate(-50%, 50%)
+          rotate(calc(-1 * var(--turn))) translate(50%, -50%);
       }
       /* For a finger the handles reach further, but only away from the element. */
       @media (pointer: coarse) {
@@ -1505,7 +1520,8 @@ export class OdsCanvas extends LitElement {
       this.dashboard,
       moving,
       target.id,
-      this.measure
+      this.measure,
+      this.preview
     );
     let last = event;
     const stopTracking = trackPointerGesture({
@@ -1764,7 +1780,8 @@ export class OdsCanvas extends LitElement {
       this.dashboard,
       [item.id],
       item.id,
-      this.measure
+      this.measure,
+      this.preview
     );
     const minSize = packageMinSize(item, this.widgets);
     const stopTracking = trackPointerGesture({
@@ -1816,8 +1833,8 @@ export class OdsCanvas extends LitElement {
     emit(this, "item-select", { itemId: item.id });
     const box = this.measure(item);
     if (item.locked || !box) return;
-    const pivot = this.screenPositionOf(this.pivotFor(item, box));
-    this.beginRotate(event, item, pivot);
+    const { pivot } = this.seen.frameOf(item, box);
+    this.beginRotate(event, item, this.screenPositionOf(pivot));
   }
 
   /** The screen position of a display pixel. */
@@ -1922,7 +1939,8 @@ export class OdsCanvas extends LitElement {
           this.dashboard,
           box,
           this.enteredGroupId || undefined,
-          this.measure
+          this.measure,
+          this.preview
         );
         emit(this, "selection-change", {
           itemIds: [...new Set([...base, ...touched])],
@@ -2194,7 +2212,7 @@ export class OdsCanvas extends LitElement {
 
   private renderHandles(item: StudioItem, box: ItemBounds): TemplateResult[] {
     // The handles are those of an upright box; a turned item is moved and turned.
-    if (rotationOf(item) !== 0) return [];
+    if (drawnRotation(item, this.preview) !== 0) return [];
     if (item.kind === "primitive" && !isResizable(item.primitive)) return [];
     // A line is shaped by its two ends, which have handles of their own.
     if (item.kind === "primitive" && item.primitive.type === "line") return [];
@@ -2227,11 +2245,12 @@ export class OdsCanvas extends LitElement {
     }
     const { zoom } = this.viewport;
     const frame = placedFrame(box.width * zoom, box.height * zoom);
+    const seen = this.seen.frameOf(item, box);
     return html`
       <div
         class="layout-handles"
         data-handles=${item.id}
-        style=${styleMap(percentBox(box, this.dashboard.display))}
+        style=${styleMap(this.frameStyle(seen))}
         @contextmenu=${(event: MouseEvent) =>
           this.onItemContextMenu(event, item)}
       >
@@ -2303,22 +2322,22 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
-  /** Where an item turns about, in display pixels. */
-  private pivotFor(item: StudioItem, box: ItemBounds): Position {
-    const pivot = this.preview?.itemPivots?.[item.id];
-    const composed = this.preview?.itemBounds[item.id];
-    return pivotOf(
-      box,
-      pivot && composed ? { pivot, box: composed } : undefined
-    );
+  /** Where everything is after its turns and those around it. */
+  private get seen(): SeenPlaces {
+    return seenPlaces(this.dashboard.items, this.preview);
   }
 
-  /** The inline style that turns an item's frame about its pivot; none while upright. */
-  private turnStyle(item: StudioItem, box: ItemBounds): Record<string, string> {
-    const degrees = rotationOf(item);
-    if (degrees === 0) return {};
-    const origin = originPercent(box, this.pivotFor(item, box));
+  /** The inline style that puts a frame in its place and turns it about its pivot. */
+  private frameStyle({
+    box,
+    pivot,
+    degrees,
+  }: TurnedFrame): Record<string, string> {
+    const place = percentBox(box, this.dashboard.display);
+    if (degrees === 0) return place;
+    const origin = originPercent(box, pivot);
     return {
+      ...place,
       transform: `rotate(${degrees}deg)`,
       "transform-origin": `${origin.x}% ${origin.y}%`,
       "--turn": `${degrees}deg`,
@@ -2350,7 +2369,8 @@ export class OdsCanvas extends LitElement {
     const { item, offset } = placed;
     // The stored points do not say where the backend drew them.
     if (placed.arranged) return [];
-    if (item.kind !== "primitive" || rotationOf(item) !== 0) return [];
+    if (item.kind !== "primitive") return [];
+    if (drawnRotation(item, this.preview) !== 0) return [];
     const points = editablePoints(item.primitive);
     if (!points || itemLocks(item, this.primitives).position.length > 0) {
       return [];
@@ -2527,7 +2547,10 @@ export class OdsCanvas extends LitElement {
     return first === id && others.length > 0;
   }
 
-  private itemClasses(placed: Placed): Record<string, boolean> {
+  private itemClasses(
+    placed: Placed,
+    { degrees }: TurnedFrame
+  ): Record<string, boolean> {
     const { item } = placed;
     const selected = this.selectedItemIds.includes(item.id);
     const holdsSelection =
@@ -2546,7 +2569,7 @@ export class OdsCanvas extends LitElement {
       "drop-target": item.id === this.dropContainerId,
       locked: item.locked || !this.policy.allows("drag", [item.id]),
       hidden: item.hidden,
-      turned: rotationOf(item) !== 0,
+      turned: degrees !== 0,
     };
   }
 
@@ -2566,15 +2589,14 @@ export class OdsCanvas extends LitElement {
     if (isZeroSized(placed, box)) {
       return selected ? this.renderZeroSized(item, box) : nothing;
     }
+    const frame = this.seen.frameOf(item, box);
+    const degrees = drawnRotation(item, this.preview);
     const single = this.selectedItemIds.length === 1;
     return html`
       <div
         data-item-id=${item.id}
-        class=${classMap(this.itemClasses(placed))}
-        style=${styleMap({
-          ...percentBox(box, this.dashboard.display),
-          ...this.turnStyle(item, box),
-        })}
+        class=${classMap(this.itemClasses(placed, frame))}
+        style=${styleMap(this.frameStyle(frame))}
         @pointerdown=${(event: PointerEvent) =>
           this.onItemPointerDown(event, item)}
         @dblclick=${(event: MouseEvent) => this.onItemDoubleClick(event, item)}
@@ -2582,7 +2604,7 @@ export class OdsCanvas extends LitElement {
           this.onItemContextMenu(event, item)}
       >
         ${this.renderBadges(item)}
-        ${selected && single ? this.renderSelectionSize(box, rotationOf(item)) : nothing}
+        ${selected && single ? this.renderSelectionSize(box, degrees) : nothing}
         ${this.showsGroupHint(item, selected) ? this.renderGroupHint() : nothing}
         ${this.renderControls(placed, box)}
       </div>
@@ -2602,7 +2624,7 @@ export class OdsCanvas extends LitElement {
       <div
         data-item-id=${item.id}
         class=${classes}
-        style=${styleMap(percentBox(box, this.dashboard.display))}
+        style=${styleMap(this.frameStyle(this.seen.frameOf(item, box)))}
       >
         ${single ? this.renderSelectionSize(box) : nothing}
       </div>
@@ -2615,7 +2637,8 @@ export class OdsCanvas extends LitElement {
     const box = selectionBox(
       this.dashboard,
       this.selectedItemIds,
-      this.measure
+      this.measure,
+      this.preview
     );
     if (!box) return nothing;
     return html`
@@ -2683,18 +2706,18 @@ export class OdsCanvas extends LitElement {
     );
     const box = placed && placedBox(placed, this.measure);
     if (!ghost || !box) return nothing;
+    const { pivot, ...frame } = this.seen.frameOf(placed.item, box);
     const { x, y } = ghost.by;
+    const moved = {
+      ...frame,
+      box: absoluteBox(frame.box, ghost.by),
+      pivot: { x: pivot.x + x, y: pivot.y + y },
+    };
     return html`
       <div
         class="drag-ghost"
         aria-hidden="true"
-        style=${styleMap({
-          ...percentBox(
-            { ...box, x: box.x + x, y: box.y + y },
-            this.dashboard.display
-          ),
-          ...this.turnStyle(placed.item, box),
-        })}
+        style=${styleMap(this.frameStyle(moved))}
       ></div>
     `;
   }
@@ -3000,6 +3023,8 @@ export class OdsCanvas extends LitElement {
     }
     const preview = this.preview;
     const margin = preview.margin ?? 0;
+    const { items } = preview.composedFrom;
+    const { boxOf } = seenPlaces(items, preview);
     // A reused img can show the old pixels while the next URL loads. Replace the
     // image with its own labels, positioned by the same preview even during edits.
     return html`
@@ -3015,8 +3040,9 @@ export class OdsCanvas extends LitElement {
         `
       )}
       ${preview.exampleItems.map((id) => {
-        const box = preview.itemBounds[id];
-        if (!box) return nothing;
+        const [item, upright] = [findItem(items, id), preview.itemBounds[id]];
+        if (!item || !upright) return nothing;
+        const box = boxOf(item, upright);
         const position = { left: `${box.x}px`, top: `${box.y + box.height}px` };
         return html`
           <ods-example-badge style=${styleMap(position)}></ods-example-badge>

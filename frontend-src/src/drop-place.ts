@@ -6,6 +6,7 @@ import {
 import { canvasFrames } from "./canvas-frames";
 import { itemBounds } from "./geometry";
 import { insertionSlot, type InsertionSlot } from "./insertion-slot";
+import { seenPlaces } from "./seen-places";
 import {
   ancestors,
   containerAt,
@@ -126,7 +127,8 @@ export const dropPlaceAt = (
     [item.id],
     scene.enteredGroupId,
     scene.measure,
-    scene.edge
+    scene.edge,
+    seenPlaces(items, scene.preview).boxOf
   );
   const parent = locate(items, item.id)?.parent;
   const refusal =

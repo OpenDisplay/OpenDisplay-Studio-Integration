@@ -1751,7 +1751,8 @@ export class OdsInspector extends LitElement {
     const box = selectionBox(
       this.dashboard,
       this.selectedItemIds,
-      (item) => this.preview?.itemBounds[item.id]
+      (item) => this.preview?.itemBounds[item.id],
+      this.preview
     );
     return html`
       ${this.renderHeader(

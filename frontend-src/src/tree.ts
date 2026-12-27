@@ -383,7 +383,8 @@ const withoutEdges = (
  * the point. Not the items being dragged or anything inside them, not a hidden container,
  * and not a group unless it is entered. A locked one takes nothing, but what a locked
  * automatic container has in it can change its order. `edge` is how much at the sides of a
- * container counts as beside it in the automatic one around it.
+ * container counts as beside it in the automatic one around it. `seen` gives where a turned
+ * container is seen.
  */
 export const containerAt = (
   items: StudioItem[],
@@ -392,7 +393,8 @@ export const containerAt = (
   dragged: string[],
   enteredGroupId: string | undefined,
   measure: MeasuredBounds,
-  edge = 0
+  edge = 0,
+  seen = (_item: StudioItem, box: ItemBounds): ItemBounds => box
 ): ContainerItem | undefined => {
   const entered = new Set(
     enteredGroupId
@@ -409,7 +411,8 @@ export const containerAt = (
     if (placed.item.locked && !isOwnLayout) return false;
     if (placed.item.grouped && !entered.has(placed.item.id)) return false;
     if (dragged.some((id) => isWithin(items, placed.item.id, id))) return false;
-    return contains(withoutEdges(box, placed.parent, edge), x, y);
+    const inner = withoutEdges(box, placed.parent, edge);
+    return contains(seen(placed.item, inner), x, y);
   });
   const found = candidates[candidates.length - 1]?.item;
   return found && isContainer(found) ? found : undefined;

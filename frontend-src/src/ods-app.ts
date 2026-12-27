@@ -46,6 +46,7 @@ import {
 } from "./clipboard";
 import { columnLines } from "./column-grid";
 import { nudgeItems, snappedStep } from "./nudge";
+import { seenPlaces } from "./seen-places";
 import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
@@ -2909,8 +2910,9 @@ export class OdsApp extends LitElement {
     if (!current) return undefined;
     const frames = this.framesOf(current);
     const entered = this.enteredGroupId || undefined;
-    return containerAt(current.items, x, y, [], entered, ({ id }) => frames[id])
-      ?.id;
+    const { boxOf } = seenPlaces(current.items, this.preview);
+    const measure = ({ id }: StudioItem): ItemBounds | undefined => frames[id];
+    return containerAt(current.items, x, y, [], entered, measure, 0, boxOf)?.id;
   }
 
   private commandContext(

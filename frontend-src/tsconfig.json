@@ -272,6 +272,7 @@
     "src/nudge.ts",
     "src/nudge.test.ts",
     "src/selection-gesture.ts",
+    "src/seen-places.ts",
     "src/sending-settings.ts",
     "src/test-support.ts",
     "src/catalog.ts",
