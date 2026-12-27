@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { lastCall, openDashboard } from "./helpers";
+import {
+  lastCall,
+  openDashboard,
+  openWithDashboards,
+  storedDashboard,
+} from "./helpers";
+import { text } from "./layout-helpers";
 
 /**
  * The template editor of Home Assistant in the properties, with a stand-in for it. Without
@@ -136,18 +142,15 @@ test("its own undo knows only what was typed in this field since it was drawn", 
 test("a template with the line ends of Windows is not saved by looking at it", async ({
   page,
 }) => {
-  await page.goto("/?template-editor");
-  await page.evaluate(() => {
-    const { dashboards, saveElsewhere } = window.__ODS_E2E__;
-    const hall = dashboards().find(({ name }) => name === "Hallway overview");
-    if (!hall) throw new Error("It is not stored");
-    const expressions = { value: "{% if true %}\r\n21\r\n{% endif %}" };
-    const items = hall.items.map((item) =>
-      item.name === "Reading" ? { ...item, expressions } : item
-    );
-    saveElsewhere(hall.id, { items });
-  });
-  await openDashboard(page, "Hallway overview");
+  const reading = text("reading", "Reading");
+  const expressions = { value: "{% if true %}\r\n21\r\n{% endif %}" };
+  const items = [{ ...reading, expressions }];
+  await openWithDashboards(
+    page,
+    [storedDashboard("windows", "Windows", { items })],
+    { address: "/?template-editor" }
+  );
+  await openDashboard(page, "Windows");
   await selectReading(page);
   await expect(typing(page, "value")).toHaveText(/endif/);
 
