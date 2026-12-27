@@ -2129,10 +2129,10 @@ export const german: StringsOverride = {
       `Ein Text oder Symbol in ${name} ist auf diesem Display schwer zu lesen. ` +
       "Die Farbe ist der dahinter zu ähnlich.",
     invisible: (name: string): string =>
-      `${name}: auf diesem Display nicht zu sehen. Die Farbe ist dieselbe wie dahinter.`,
+      `${name}: auf diesem Display kaum zu sehen. Die Farbe ist fast dieselbe wie dahinter.`,
     invisibleInside: (name: string): string =>
-      `Ein Text oder Symbol in ${name} ist auf diesem Display nicht zu sehen. ` +
-      "Die Farbe ist dieselbe wie dahinter.",
+      `Ein Text oder Symbol in ${name} ist auf diesem Display kaum zu sehen. ` +
+      "Die Farbe ist fast dieselbe wie dahinter.",
     select: "Auswählen",
     selectNamed: (name: string): string => `${name} auswählen`,
     withDroppedParts: (text: string): string =>

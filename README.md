@@ -613,11 +613,11 @@ you were.
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-trial.webp" alt="The dialog Try on another display with a dashboard on a smaller display" width="640">
 </p>
 
-If a text or icon is hard to read, or cannot be seen, because its color on the display is too close
-to what is behind it, Studio says so in the editor and in **Try another display**. Press **Select**
-beside the warning to go to the element or Inklet and choose another color. Studio never changes the
-color itself. Without OpenDisplay from HACS it goes by the full-color picture that you see, so it
-can miss colors that only become the same on the display.
+If a text or icon is hard to read, or can hardly be seen, because its color on the display is too
+close to what is behind it, Studio says so in the editor and in **Try another display**. Press
+**Select** beside the warning to go to the element or Inklet and choose another color. Studio never
+changes the color itself. Without OpenDisplay from HACS it goes by the full-color picture that you
+see, so it can miss colors that only become the same on the display.
 
 Dashboard settings also let you change the language of its widgets or choose a 12- or
 24-hour clock. New dashboards start with the clock in your Home Assistant profile. Older

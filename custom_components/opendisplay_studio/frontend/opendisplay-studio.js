@@ -6807,8 +6807,8 @@ var Ec = 60, Dc = 3600, Oc = (e, t) => {
 		},
 		lowContrast: (e) => `${e}: hard to read on this display. Its color is too close to the one behind it.`,
 		lowContrastInside: (e) => `A text or icon in ${e} is hard to read on this display. Its color is too close to the one behind it.`,
-		invisible: (e) => `${e}: cannot be seen on this display. It has the same color as what is behind it.`,
-		invisibleInside: (e) => `A text or icon in ${e} cannot be seen on this display. It has the same color as what is behind it.`,
+		invisible: (e) => `${e}: can hardly be seen on this display. It has almost the same color as what is behind it.`,
+		invisibleInside: (e) => `A text or icon in ${e} can hardly be seen on this display. It has almost the same color as what is behind it.`,
 		select: "Select",
 		selectNamed: (e) => `Select ${e}`,
 		withDroppedParts: (e) => `${e}. Some parts are not drawn.`,
@@ -11483,8 +11483,8 @@ var Ec = 60, Dc = 3600, Oc = (e, t) => {
 		},
 		lowContrast: (e) => `${e}: auf diesem Display schwer zu lesen. Die Farbe ist der dahinter zu ähnlich.`,
 		lowContrastInside: (e) => `Ein Text oder Symbol in ${e} ist auf diesem Display schwer zu lesen. Die Farbe ist der dahinter zu ähnlich.`,
-		invisible: (e) => `${e}: auf diesem Display nicht zu sehen. Die Farbe ist dieselbe wie dahinter.`,
-		invisibleInside: (e) => `Ein Text oder Symbol in ${e} ist auf diesem Display nicht zu sehen. Die Farbe ist dieselbe wie dahinter.`,
+		invisible: (e) => `${e}: auf diesem Display kaum zu sehen. Die Farbe ist fast dieselbe wie dahinter.`,
+		invisibleInside: (e) => `Ein Text oder Symbol in ${e} ist auf diesem Display kaum zu sehen. Die Farbe ist fast dieselbe wie dahinter.`,
 		select: "Auswählen",
 		selectNamed: (e) => `${e} auswählen`,
 		withDroppedParts: (e) => `${e}. Einige Teile werden nicht gezeichnet.`,
@@ -25255,7 +25255,7 @@ var GI = class extends L {
 	renderNotes() {
 		let { tried: e } = this;
 		if (!e) return I;
-		let { notes: t, sourcePrompts: n, contrastWarnings: r } = e;
+		let { notes: t, sourcePrompts: n } = e, r = this.isDrawing ? [] : e.contrastWarnings;
 		return t.length + n.length + r.length === 0 ? I : F`
       <div class="notes" aria-busy=${this.isDrawing}>
         ${t.map((e) => F`
@@ -25264,7 +25264,7 @@ var GI = class extends L {
         ${r.map((e) => F`
             <ha-alert alert-type="warning">
               ${HM(e)}
-              ${WM(e, (e) => U(this, "item-select", { itemId: e }))}
+              ${WM(e, (e) => U(this, "warned-select", { itemId: e }))}
             </ha-alert>
           `)}
         ${this.renderPrompts(n)}
@@ -41931,7 +41931,7 @@ var OK = 340, kK = 560, AK = () => ({
 	constructor(...e) {
 		super(...e), this.widgets = [], this.primitives = [], this.isKeepingPicture = !1, this.displayName = "", this.devices = [], this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.renameRequestId = "", this.collapsed = !1, this.width = 350, this.shows = "all", this.showCorners = !1, this.startAtTop = new CK(this, () => this.propertiesPanel, () => {
 			this.propertiesPanel && (this.propertiesPanel.scrollTop = 0);
-		}), this.selectWarned = (e) => U(this, "item-select", { itemId: e });
+		}), this.selectWarned = (e) => U(this, "warned-select", { itemId: e });
 	}
 	static {
 		this.styles = [
@@ -42207,6 +42207,9 @@ var OK = 340, kK = 560, AK = () => ({
 	isInTree(e) {
 		return this.structure ? jC(this.structure, e) : !1;
 	}
+	get showsProperties() {
+		return !!this.propertiesPanel?.getClientRects().length;
+	}
 	focusPart(e) {
 		TC((e === "elements" ? this.structure : this.propertiesPanel) ?? this);
 	}
@@ -42299,6 +42302,10 @@ var OK = 340, kK = 560, AK = () => ({
 		let e = this.preview?.warnings ?? [];
 		return this.renderWarnings(e.filter((e) => this.isSelected(e)));
 	}
+	renderOtherWarnings() {
+		let e = this.preview?.warnings ?? [];
+		return this.renderWarnings(e.filter((e) => !this.isSelected(e)));
+	}
 	renderBatteryNote({ batteryMark: e }) {
 		return e ? F`
       <p class="field-help battery-note">
@@ -42318,8 +42325,7 @@ var OK = 340, kK = 560, AK = () => ({
 			[n.total, t.pipeline]
 		];
 		return F`
-      ${this.renderWarnings(e.warnings.filter((e) => !this.isSelected(e)))}
-      ${this.renderBatteryNote(e)}
+      ${this.renderOtherWarnings()} ${this.renderBatteryNote(e)}
       <details class="inspector-section telemetry">
         <summary>${A.inspector.diagnostics}</summary>
         <div class="section-body metrics">
@@ -43211,6 +43217,7 @@ var OK = 340, kK = 560, AK = () => ({
               </details>
             ` : I}
       ${this.isBasic ? I : this.renderSharedSettings()}
+      ${this.renderOtherWarnings()}
     `;
 	}
 	onSharedFieldChange(e, { targets: t }) {
@@ -45669,6 +45676,9 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
 			this.current?.display.deviceId === e && this.composePreview();
 		}, this.onBeforeUnload = (e) => {
 			e.preventDefault();
+		}, this.selectWarned = (e) => {
+			let t = this.current && S(this.current.items, e);
+			t && (t.kind === "widget" && t.region ? this.selectRegion(t.region) : this.selectItem(e), this.focusSelected());
 		};
 	}
 	static {
@@ -46717,7 +46727,7 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
 		this.triedDashboard = void 0;
 	}
 	selectTried(e) {
-		this.closeDisplayTrial(), this.onItemSelect(e);
+		this.closeDisplayTrial(), this.onWarnedSelect(e);
 	}
 	async pictureOf(e, t) {
 		let { preview: n } = this, r = n !== this.previewBeforeReload;
@@ -46790,7 +46800,7 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
         .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
-        @item-select=${this.selectTried}
+        @warned-select=${this.selectTried}
       ></ods-display-trial>
     `;
 	}
@@ -48136,6 +48146,12 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
 		let r = this.selection.filter((e) => e !== t), i = r.length !== this.selection.length;
 		this.setSelection(i ? r : [...this.selection, t]);
 	}
+	onWarnedSelect(e) {
+		this.selectWarned(e.detail.itemId);
+	}
+	async focusSelected() {
+		await this.updateComplete, this.inspector?.showsProperties ? this.inspector.focusPart("properties") : await this.focusPage();
+	}
 	onSelectionChange(e) {
 		this.setSelection(e.detail.itemIds);
 	}
@@ -49005,6 +49021,7 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
         @inspector-collapse=${this.onInspectorCollapse}
         @inspector-resize=${this.onInspectorResize}
         @layers-reorder=${this.onLayersReorder}
+        @warned-select=${this.onWarnedSelect}
         @item-number-change=${this.onItemNumberChange}
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
@@ -49306,7 +49323,7 @@ var bq = (e, t) => w(e.items, t).map((e) => e.id), xq = "opendisplay_studio.clip
             ${e.length === 1 ? HM(t) : A.warnings.several(e.length)}
           </div>
           <div>
-            ${e.length === 1 ? WM(t, (e) => this.selectItem(e), this.selection) : I}
+            ${e.length === 1 ? WM(t, this.selectWarned, this.selection) : I}
           </div>
         </ha-alert>
       </div>

@@ -150,8 +150,9 @@ The editor and "Try another display" warn about a text or icon that is hard to s
   pixels around them. Both are averages in squares of 8 pixels, so dots count as the shade they look
   like.
 - **Hard to read:** the contrast is below 1.5 for more than a third of its pixels, such as yellow on
-  white (1.2). Red on black (1.7) is dark but readable, so it gives no warning.
-- **Cannot be seen:** the contrast is below 1.02 for more than 90% of them.
+  white (1.2). Red on black (1.7) is dark but readable, so it gives no warning as long as the
+  display has red.
+- **Can hardly be seen:** the contrast is below 1.02 for more than 90% of them.
 - What is covered or outside the display does not count. `KNOWN-ISSUES.md` lists what is not
   checked.
 - If the picture stays in full color, the check looks at that. It cannot find colors that only

@@ -2176,10 +2176,11 @@ export const strings = {
       `A text or icon in ${name} is hard to read on this display. ` +
       "Its color is too close to the one behind it.",
     invisible: (name: string): string =>
-      `${name}: cannot be seen on this display. It has the same color as what is behind it.`,
+      `${name}: can hardly be seen on this display. ` +
+      "It has almost the same color as what is behind it.",
     invisibleInside: (name: string): string =>
-      `A text or icon in ${name} cannot be seen on this display. ` +
-      "It has the same color as what is behind it.",
+      `A text or icon in ${name} can hardly be seen on this display. ` +
+      "It has almost the same color as what is behind it.",
     select: "Select",
     selectNamed: (name: string): string => `Select ${name}`,
     withDroppedParts: (text: string): string =>

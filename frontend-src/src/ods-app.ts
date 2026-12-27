@@ -2708,9 +2708,9 @@ export class OdsApp extends LitElement {
   }
 
   /** What is hard to see on the tried display is changed in the editor. */
-  private selectTried(event: OdsEvent<"item-select">): void {
+  private selectTried(event: OdsEvent<"warned-select">): void {
     this.closeDisplayTrial();
-    this.onItemSelect(event);
+    this.onWarnedSelect(event);
   }
 
   /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
@@ -2799,7 +2799,7 @@ export class OdsApp extends LitElement {
         .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
-        @item-select=${this.selectTried}
+        @warned-select=${this.selectTried}
       ></ods-display-trial>
     `;
   }
@@ -5178,6 +5178,26 @@ export class OdsApp extends LitElement {
     this.setSelection(toggledOff ? without : [...this.selection, itemId]);
   }
 
+  private onWarnedSelect(event: OdsEvent<"warned-select">): void {
+    this.selectWarned(event.detail.itemId);
+  }
+
+  /** A warning stays until the next picture, so its element can be gone. */
+  private readonly selectWarned = (itemId: string): void => {
+    const item = this.current && findItem(this.current.items, itemId);
+    if (!item) return;
+    if (item.kind === "widget" && item.region) this.selectRegion(item.region);
+    else this.selectItem(itemId);
+    void this.focusSelected();
+  };
+
+  /** The button that selected it is gone by now, or belongs to another warning. */
+  private async focusSelected(): Promise<void> {
+    await this.updateComplete;
+    if (this.inspector?.showsProperties) this.inspector.focusPart("properties");
+    else await this.focusPage();
+  }
+
   private onSelectionChange(event: OdsEvent<"selection-change">): void {
     this.setSelection(event.detail.itemIds);
   }
@@ -6503,6 +6523,7 @@ export class OdsApp extends LitElement {
         @inspector-collapse=${this.onInspectorCollapse}
         @inspector-resize=${this.onInspectorResize}
         @layers-reorder=${this.onLayersReorder}
+        @warned-select=${this.onWarnedSelect}
         @item-number-change=${this.onItemNumberChange}
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
@@ -6901,11 +6922,7 @@ export class OdsApp extends LitElement {
           <div>
             ${
               warnings.length === 1
-                ? selectWarnedButton(
-                    first,
-                    (id) => this.selectItem(id),
-                    this.selection
-                  )
+                ? selectWarnedButton(first, this.selectWarned, this.selection)
                 : nothing
             }
           </div>

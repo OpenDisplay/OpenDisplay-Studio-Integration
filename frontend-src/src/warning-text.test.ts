@@ -109,8 +109,8 @@ describe("the text of a warning", () => {
     [
       "de",
       "text_invisible",
-      "Weather: auf diesem Display nicht zu sehen.",
-      "Ein Text oder Symbol in Weather ist auf diesem Display nicht zu sehen.",
+      "Weather: auf diesem Display kaum zu sehen.",
+      "Ein Text oder Symbol in Weather ist auf diesem Display kaum zu sehen.",
     ],
   ])("says in %s what is hard to see: %s", (language, code, own, inside) => {
     applyLanguage(language);

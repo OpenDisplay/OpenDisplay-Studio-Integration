@@ -165,7 +165,9 @@ export class OdsDisplayTrial extends LitElement {
   private renderNotes(): TemplateResult | typeof nothing {
     const { tried } = this;
     if (!tried) return nothing;
-    const { notes, sourcePrompts, contrastWarnings } = tried;
+    const { notes, sourcePrompts } = tried;
+    // The old ones are about another display, and their button would close the trial.
+    const contrastWarnings = this.isDrawing ? [] : tried.contrastWarnings;
     if (notes.length + sourcePrompts.length + contrastWarnings.length === 0) {
       return nothing;
     }
@@ -180,7 +182,7 @@ export class OdsDisplayTrial extends LitElement {
           (warning) => html`
             <ha-alert alert-type="warning">
               ${warningText(warning)}
-              ${selectWarnedButton(warning, (itemId) => emit(this, "item-select", { itemId }))}
+              ${selectWarnedButton(warning, (itemId) => emit(this, "warned-select", { itemId }))}
             </ha-alert>
           `
         )}
