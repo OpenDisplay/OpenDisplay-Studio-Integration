@@ -624,10 +624,11 @@ keeping its name, status and display settings. The file supplies the language an
 time format when present. Missing settings stay as they are.
 A Basic dashboard takes only a Basic file, and its grid is
 replaced too; an Advanced one takes only an Advanced file. If the file was made
-for a display with more colours than yours, the import lists the colours your
-palette lacks and lets you pick a colour of your own for each; colours both
-displays have are kept. This import is one undo step and is not saved until you
-save.
+for a display with more colors than yours, the import lists the colors your
+display lacks. They are kept, and the display shows something similar. You can
+pick a color of your display for each instead. Without OpenDisplay from HACS,
+Studio suggests the nearest ones. This import is one undo step and is not saved
+until you save.
 
 A container can arrange its elements itself. Select it and choose **Row**, **Column**, **Grid**
 or **Masonry** as its **Layout** in the properties. The elements go in the order in which they

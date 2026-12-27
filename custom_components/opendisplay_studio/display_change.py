@@ -8,13 +8,14 @@ from itertools import chain
 from typing import Any, Final, NamedTuple
 
 from .color_mapping import EVERY_PALETTE, colors_to_map, recolored, used_colors
-from .const import SCHEMA_VERSION
+from .const import NATIVE_COLORS, SCHEMA_VERSION
 from .dashboards import checked_area, validate_dashboard
 from .display_fill import fill_display
 from .home_entities import HomeEntities
 from .item_fit import CORNERS, fit_items
 from .items import element_label
 from .layout_rules import layout_mode
+from .native_colors import color_library
 from .palette import PALETTE_COLORS
 from .primitives import PrimitiveRegistry
 from .validation import check_nesting, fail
@@ -83,17 +84,25 @@ def with_mapped_colors(
     Replace the mapped colors of a validated design.
 
     Also returns the colors its palette lacks that are not mapped yet, each with the
-    nearest one the palette has.
+    nearest one the palette has. None is lacking if Studio makes every color of dots.
     """
     palette = design["display"]["palette"]
     registry, primitives = installation.widgets, installation.primitives
-    lacking = colors_to_map(used_colors(design["items"], registry, primitives), palette)
+    lacking = []
+    if not _makes_every_color(design["display"]):
+        used = used_colors(design["items"], registry, primitives)
+        lacking = colors_to_map(used, palette)
     left = [row for row in lacking if row["source"] not in color_map]
     _check_mapping(color_map, palette)
     if not color_map:
         return design, left
     items = recolored(design["items"], color_map, registry, primitives)
     return validated_design({**design, "items": items}, installation), left
+
+
+def _makes_every_color(display: dict[str, Any]) -> bool:
+    """Return whether each color becomes dots, as `usesNativeColors` in the panel."""
+    return not display.get(NATIVE_COLORS, True) and color_library() is not None
 
 
 def _check_mapping(color_map: dict[str, str], palette: str) -> None:

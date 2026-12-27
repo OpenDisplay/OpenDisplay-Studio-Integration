@@ -4,7 +4,7 @@ import {
   leftOutside,
   reviewNotes,
   settledChange,
-  startMapping,
+  colorMapping,
   type DrawnDashboard,
 } from "./display-review";
 import { settingsOf } from "./dashboards";
@@ -252,8 +252,11 @@ describe("the colors a review starts with", () => {
     { source: "yellow", suggestion: "white" },
   ];
 
-  it("are the nearest ones", () => {
-    expect(startMapping(colors, {}, "bw")).toEqual({
+  it("keep_is_chosen_first, and the nearest one without the library", () => {
+    expect(colorMapping(colors, {}, "bw", true)).toEqual({});
+    // The panel could not ask.
+    expect(colorMapping(colors, {}, "bw")).toEqual({});
+    expect(colorMapping(colors, {}, "bw", false)).toEqual({
       red: "black",
       yellow: "white",
     });
@@ -262,8 +265,12 @@ describe("the colors a review starts with", () => {
   it("keep an earlier choice that the display still has", () => {
     const before = { red: "white", yellow: "blue", green: "black" };
 
-    expect(startMapping(colors, before, "bw")).toEqual({
+    expect(colorMapping(colors, before, "bw", true)).toEqual({ red: "white" });
+    expect(colorMapping(colors, before, "bw", false)).toEqual({
       red: "white",
+      yellow: "white",
+    });
+    expect(colorMapping(colors, { red: null }, "bw", false)).toEqual({
       yellow: "white",
     });
   });

@@ -237,8 +237,6 @@ export const displayFromForm = (
     ? typed
     : turnedCanvas(typed, display.rotation, rotation);
   const palette = value.palette in PALETTE_LABELS ? value.palette : "bw";
-  const areColorsKept =
-    palette === display.palette && value.background === display.background;
   return withTurnedColumns(display, {
     // Always in this order, as the backend has them: put back, they are no change.
     ...withSendingSettings(withColorSettings(display, value), value),
@@ -246,10 +244,8 @@ export const displayFromForm = (
     ...canvas,
     rotation,
     palette,
-    // A YAML may have given it a color that the palette lacks, which is not a mistake.
-    background: areColorsKept
-      ? display.background
-      : backgroundIn(palette, value.background),
+    // One that the palette lacks is no mistake, and the display shows something similar.
+    background: value.background,
     padding: Math.round(Number(value.padding) || 0),
     snapSize: Math.round(Number(value.snapSize) || 0),
     mediaAsDesigned: value.mediaAsDesigned === true,

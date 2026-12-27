@@ -147,7 +147,7 @@ test("a file that is not JSON, or not a dashboard, is refused with a message", a
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("colors the dashboard's palette lacks are mapped, and the rest are kept", async ({
+test("colors the dashboard's palette lacks can be replaced, and are kept first", async ({
   page,
 }) => {
   await libraryItem(page, "Rectangle").click();
@@ -172,6 +172,7 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Keep Green");
 
   await showEntities(page);
   await skipEntities(page);
@@ -180,7 +181,7 @@ test("colors the dashboard's palette lacks are mapped, and the rest are kept", a
   // The preview is composed again a moment after the change.
   await expect
     .poll(async () => (await sentItems(page)).at(-1)?.primitive?.fill)
-    .toBe("black");
+    .toBe("green");
 });
 
 test("a gray of the file has its name and its own picker", async ({ page }) => {

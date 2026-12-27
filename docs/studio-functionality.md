@@ -97,15 +97,18 @@ A physical display is optional for design and Media Source use.
   a layout that does not fit. In Advanced, elements keep their place, but one farther outside
   than a dashboard can store moves nearer, and one that is too large gets smaller. A container with
   the full width or height gets the size of the new display and is not named for that. A background
-  the new palette lacks becomes white, and comes back when the user picks a display that has it
-  before leaving the dialog.
+  the new palette lacks is kept. Without OpenDisplay from HACS it becomes white, and comes back when
+  the user picks a display that has it before leaving the dialog.
 - Apply shows a second step when the change has something to tell, with Back, Cancel and Apply.
   Without anything to tell, the change is made at once. The second step has:
-  - each color the elements use and the new palette lacks, with the nearest color to begin with, as
-    in the import. Only another palette asks. Colors written in a text, as in `[red]Hot[/red]`, count when
-    the text has Color markup, also in the texts around the value of an entity. Colors in
-    templates, in the state of an entity and those of an Inklet that is
-    not installed stay;
+  - each color the elements use and the new palette lacks, as in the import. **Keep Orange** is
+    chosen at first: the color stays stored, and the picture shows [what the display makes of
+    it](color-spec.md#a-color-that-the-display-lacks). A color of the display can be chosen instead.
+    Without OpenDisplay from HACS the nearest color is chosen at first. Only another palette asks,
+    and nothing is asked if everything is made of dots (`nativeColors: false`). Colors written in a
+    text, as in `[red]Hot[/red]` or `[gray]Warm[/gray]`, count when the text has Color markup, also in
+    the texts around the value of an entity. A color that is kept stays as it is written. Colors in
+    templates, in the state of an entity and those of an Inklet that is not installed stay;
   - in Advanced, the elements that were wholly on the display and are now cut or gone, and those
     that were partly on it and are now gone. Hidden elements count too. Of a container that is gone,
     only the container is named. Studio goes by the current preview and waits for it. If that cannot
@@ -119,7 +122,8 @@ A physical display is optional for design and Media Source use.
   unsaved edits included. The dialog works on a copy: the document, undo, the link to the display
   and the canvas stay as they are, and nothing is saved or sent. It has the choice of a display of
   Dashboard settings without the card that finds out which way up. Each choice goes through
-  `change_display` like Apply does, with the nearest color for each one the display lacks, and
+  `change_display` like Apply does and keeps the colors. Without OpenDisplay from HACS it takes the
+  nearest one for each that the display lacks. Then
   `preview_sending` draws the result as the display would get it: upright, with real data and
   without examples. Below the picture are the names that the second step of Dashboard settings
   gives, and the Inklets that have no source yet. A refusal takes the place of the picture. The
@@ -1050,9 +1054,9 @@ is fitted or recolored, and no device is linked. A name that is in use gets "cop
 is not valid creates nothing.
 
 **Import in the editor replaces the content.** The file must be of the same mode as the open
-dashboard. The backend adjusts geometry to the target's permitted ranges and offers mappings for
-missing palette colors. This can leave items off-screen. In Basic the grid and the widgets are
-replaced together, and the target display decides their frames. The file supplies the language and
+dashboard. The backend adjusts geometry to the target's permitted ranges and offers
+replacements for the colors that the palette lacks, as Dashboard settings do. This can leave items
+off-screen. In Basic the grid and the widgets are replaced together, and the target display decides their frames. The file supplies the language and
 time format when present. Confirmation is one undo step. The target keeps its identity, name,
 status and display. Save separately.
 

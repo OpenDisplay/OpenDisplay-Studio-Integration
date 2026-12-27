@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { makesColors } from "./color-settings";
 import {
   backgroundIn,
   dashboardAccent,
@@ -270,6 +271,8 @@ export class OdsDisplayPicker extends LitElement {
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** The display of a dashboard that has one already; it can always be chosen again. */
   @property({ attribute: false }) public now?: Display;
+  /** Whether Studio can make the colors; without it a background that is lacking becomes white. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
   /** What the display shows, when it is only tried. */
   @property({ attribute: false }) public trial?: TrialPicture;
 
@@ -316,7 +319,7 @@ export class OdsDisplayPicker extends LitElement {
   private change(display: Display): void {
     const { wanted } = this;
     const background =
-      display.palette === wanted.palette
+      makesColors(this.hasColorLibrary) || display.palette === wanted.palette
         ? wanted.background
         : backgroundIn(display.palette, wanted.background);
     this.reportedBackground = background;

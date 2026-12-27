@@ -250,6 +250,19 @@ class TestColors:
         with pytest.raises(DashboardValidationError, match="colorMap"):
             changed(value, {"red": "yellow"}, palette="bw")
 
+    @pytest.mark.parametrize("library", [None, object()])
+    def test_without_the_library_colors_are_told_whatever_the_option_says(
+        self, monkeypatch: pytest.MonkeyPatch, library: object
+    ) -> None:
+        module = "custom_components.opendisplay_studio.display_change"
+        monkeypatch.setattr(f"{module}.color_library", lambda: library)
+        value = advanced([text(color="red")])
+
+        found = changed(value, nativeColors=False)["colorsToMap"]
+
+        red = {"source": "red", "suggestion": "black"}
+        assert found == ([red] if library is None else [])
+
     def test_the_mapping_reaches_containers_inklets_and_ranges(self) -> None:
         ranges = [{"from": None, "color": "red"}]
         gauge = widget_item("gauge", options={"ranges": ranges})

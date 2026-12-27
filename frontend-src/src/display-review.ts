@@ -1,7 +1,8 @@
 /** What the user has to know before a dashboard gets another display, and how it is found. */
 
 import { hasSameContent, type DashboardSettings } from "./dashboards";
-import { suggestedMapping, type ColorToMap } from "./dashboard-file";
+import { makesColors } from "./color-settings";
+import type { ColorToMap } from "./dashboard-file";
 import { needsNewItems } from "./display-choice";
 import { hasFullSide, isFull } from "./display-fill";
 import { itemBounds } from "./geometry";
@@ -200,17 +201,30 @@ export const leftOutside = (
   return namesIn(before.items, fitted, { x: 0, y: 0 }, false);
 };
 
-/** The colors to begin with: what the user picked before, if the palette has it. */
-export const startMapping = (
+/** What the user picked for the colors that a display lacks; with `null` a color is kept. */
+export type PickedColors = Record<string, string | null>;
+
+/**
+ * What to replace: what the user picked, if the palette has it. The other colors are kept, for
+ * Studio shows something readable. If it cannot, the nearest ones are suggested.
+ */
+export const colorMapping = (
   colors: ColorToMap[],
-  picked: Record<string, string>,
-  palette: PaletteId
+  picked: PickedColors,
+  palette: PaletteId,
+  hasColorLibrary?: boolean
 ): Record<string, string> => {
   const offered = PALETTE_SWATCHES[palette].map(({ value }) => value);
-  const kept = colors
-    .map(({ source }) => [source, picked[source]] as const)
-    .filter(([, color]) => offered.includes(color));
-  return { ...suggestedMapping(colors), ...Object.fromEntries(kept) };
+  const targets = colors.map(({ source, suggestion }): [string, unknown] => {
+    const color = picked[source];
+    if (color === null || (color && offered.includes(color))) {
+      return [source, color];
+    }
+    return [source, makesColors(hasColorLibrary) ? null : suggestion];
+  });
+  return Object.fromEntries(
+    targets.filter((row): row is [string, string] => row[1] !== null)
+  );
 };
 
 /** How the names of a review are told. */

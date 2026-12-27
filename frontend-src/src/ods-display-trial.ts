@@ -67,6 +67,8 @@ export class OdsDisplayTrial extends LitElement {
   /** The dashboard as it was when the dialog was opened. */
   @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
   /** Draws the dashboard as it is, to find what another display cuts. */
   @property({ attribute: false }) public draw!: (
     dashboard: Dashboard
@@ -129,7 +131,7 @@ export class OdsDisplayTrial extends LitElement {
     try {
       const tried = await tryOn(
         hass,
-        { dashboard, display },
+        { dashboard, display, hasColorLibrary: this.hasColorLibrary },
         { draw, isWanted }
       );
       if (!tried) return;
@@ -185,6 +187,7 @@ export class OdsDisplayTrial extends LitElement {
           .display=${this.display}
           .devices=${this.devices}
           .now=${this.dashboard.display}
+          .hasColorLibrary=${this.hasColorLibrary}
           .trial=${this.trialPicture}
           @display-change=${this.displayChanged}
         ></ods-display-picker>

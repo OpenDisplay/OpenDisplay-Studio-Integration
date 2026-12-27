@@ -109,26 +109,39 @@ describe("trying another display", () => {
     expect(dashboard.display).toMatchObject({ width: 400, deviceId: null });
   });
 
-  it("shows colors the display lacks as the nearest ones, and says so", async () => {
-    const dashboard = dashboardWith([rectangleItem()], { palette: "bwr" });
-    const { hass, calls } = backend({
-      colorsToMap: [{ source: "red", suggestion: "black" }],
-    });
+  it.each([true, false])(
+    "shows every color, or the nearest ones without the library: %s",
+    async (hasColorLibrary) => {
+      const dashboard = dashboardWith([rectangleItem()], { palette: "bwr" });
+      const { hass, calls } = backend({
+        colorsToMap: [{ source: "red", suggestion: "black" }],
+      });
+      const display = {
+        ...dashboard.display,
+        ...SMALL,
+        palette: "bw",
+      } as const;
 
-    const result = await tried(hass, dashboard, { ...SMALL, palette: "bw" });
+      const result = await tryOn(
+        hass,
+        { dashboard, display, hasColorLibrary },
+        { draw: async () => drawn, isWanted: () => true }
+      );
 
-    expect(typesOf(calls)).toEqual([CHANGE, CHANGE, DRAW]);
-    expect(calls[0]).not.toHaveProperty("colorMap");
-    expect(calls[1]).toMatchObject({ colorMap: { red: "black" } });
-    expect(result?.notes).toEqual([
-      { ...strings.displayTrial.colors, names: [] },
-      {
-        title: strings.displayTrial.outside.title,
-        help: strings.displayTrial.outside.help,
-        names: ["rect"],
-      },
-    ]);
-  });
+      const { colors, nearestColors, outside } = strings.displayTrial;
+      expect(calls[0]).not.toHaveProperty("colorMap");
+      if (hasColorLibrary) {
+        expect(typesOf(calls)).toEqual([CHANGE, DRAW]);
+      } else {
+        expect(typesOf(calls)).toEqual([CHANGE, CHANGE, DRAW]);
+        expect(calls[1]).toMatchObject({ colorMap: { red: "black" } });
+      }
+      expect(result?.notes).toEqual([
+        { ...(hasColorLibrary ? colors : nearestColors), names: [] },
+        { title: outside.title, help: outside.help, names: ["rect"] },
+      ]);
+    }
+  );
 
   it.each([
     [CHANGE, 1],

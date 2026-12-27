@@ -1579,3 +1579,12 @@ as `#12ab34` can then give another picture than expected, or a message in its pl
 
 Accepted: the contract for Inklets says which codes to expect. All built-in Inklets take them.
 Since: 17.2b-3
+
+## A kept color can be hard to see where OpenDisplay makes the colors
+
+With OpenDisplay from HACS Studio suggests to keep the colors that a new display lacks. If the
+dashboard has another size than the display, or the display has a "Display mode" of its own,
+OpenDisplay makes the colors nevertheless, and a red text can become dots on black and white.
+
+Accepted: Dashboard settings say when OpenDisplay makes the colors, and each color can be replaced.
+Since: 17.2b-4

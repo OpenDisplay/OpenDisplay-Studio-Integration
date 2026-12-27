@@ -8,7 +8,6 @@ import {
   MAX_FILE_BYTES,
   parseJson,
   readDashboardFile,
-  suggestedMapping,
 } from "./dashboard-file";
 import { strings } from "./strings";
 
@@ -120,17 +119,6 @@ describe("importFailure for the file of a group", () => {
     ["invalid_group", groupFile.invalid("from the backend")],
   ])("explains %s", (code, text) => {
     expect(failure(code)).toBe(text);
-  });
-});
-
-describe("suggestedMapping", () => {
-  it("puts every color on its suggestion", () => {
-    expect(
-      suggestedMapping([
-        { source: "red", suggestion: "black" },
-        { source: "yellow", suggestion: "white" },
-      ])
-    ).toEqual({ red: "black", yellow: "white" });
   });
 });
 

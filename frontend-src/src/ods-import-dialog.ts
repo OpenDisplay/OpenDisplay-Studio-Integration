@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { suggestedMapping, type ColorToMap } from "./dashboard-file";
+import { makesColors } from "./color-settings";
+import type { ColorToMap } from "./dashboard-file";
+import { colorMapping, type PickedColors } from "./display-review";
 import {
   hasEntityChoices,
   hasEntityQuestions,
@@ -107,8 +109,11 @@ export class OdsImportDialog extends LitElement {
   /** The display of the open dashboard; a new one brings its own and maps no colors. */
   @property({ attribute: false }) public display?: Dashboard["display"];
 
-  /** The color of the palette chosen for each color of the file. */
-  @state() private mapping: Record<string, string> = {};
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
+
+  /** What the user picked for the colors of the file. */
+  @state() private pickedColors: PickedColors = {};
 
   /** The ids of the web addresses the user does not want. */
   @state() private leftOut: ReadonlySet<string> = new Set();
@@ -122,7 +127,7 @@ export class OdsImportDialog extends LitElement {
 
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("report")) this.leftOut = new Set();
-    if (changed.has("colors")) this.mapping = suggestedMapping(this.colors);
+    if (changed.has("colors")) this.pickedColors = {};
     if (changed.has("entities")) {
       this.chosen = { entities: {}, slots: {} };
       this.step = this.hasReport ? "report" : "entities";
@@ -217,11 +222,18 @@ export class OdsImportDialog extends LitElement {
   private onColorPick(event: OdsEvent<"color-mapping-change">): void {
     event.stopPropagation();
     const { source, color } = event.detail;
-    this.mapping = { ...this.mapping, [source]: color };
+    this.pickedColors = { ...this.pickedColors, [source]: color };
+  }
+
+  private get mapping(): Record<string, string> {
+    const { colors, pickedColors, display, hasColorLibrary } = this;
+    if (!display) return {};
+    return colorMapping(colors, pickedColors, display.palette, hasColorLibrary);
   }
 
   private renderMapping(): TemplateResult | typeof nothing {
     if (this.colors.length === 0) return nothing;
+    const { colorsHelp, colorsHelpWithNearest } = strings.importDialog;
     return html`
       <ods-color-mapping
         .hass=${this.hass}
@@ -230,7 +242,7 @@ export class OdsImportDialog extends LitElement {
         .sourcePalette=${this.sourcePalette}
         .display=${this.display}
         .heading=${strings.importDialog.colorsTitle}
-        .help=${strings.importDialog.colorsHelp}
+        .help=${makesColors(this.hasColorLibrary) ? colorsHelp : colorsHelpWithNearest}
         @color-mapping-change=${this.onColorPick}
       ></ods-color-mapping>
     `;

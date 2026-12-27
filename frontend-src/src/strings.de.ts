@@ -1266,8 +1266,10 @@ export const german: StringsOverride = {
     subtitle:
       "Noch ist nichts geändert. Sieh dir das an und wähle dann Übernehmen oder Zurück.",
     colors: {
-      title: "Das neue Display hat andere Farben",
-      help: "Wähle für jede Farbe, die ihm fehlt, eine seiner Farben. Farben in Vorlagen bleiben.",
+      title: "Diese Farben hat das neue Display nicht",
+      help: "Behaltene Farben bleiben gespeichert, und das Display zeigt etwas Ähnliches. Du kannst sie auch ersetzen. Farben in Vorlagen bleiben.",
+      helpWithNearest:
+        "Wähle für jede eine seiner Farben oder behalte sie. Eine behaltene Farbe ist vielleicht schlecht zu sehen. Farben in Vorlagen bleiben.",
     },
     outside: {
       title: "Diese Elemente sind abgeschnitten oder nicht mehr zu sehen",
@@ -1304,6 +1306,10 @@ export const german: StringsOverride = {
     drawing: "Wird gezeichnet…",
     wrongSize: "Gib eine Breite und eine Höhe von 64 bis 4096 Pixeln ein.",
     colors: {
+      title: "Diesem Display fehlen Farben",
+      help: "Das Bild zeigt, was daraus wird.",
+    },
+    nearestColors: {
       title: "Farben, die diesem Display fehlen, siehst du als die ähnlichsten",
       help: "Farben in Vorlagen bleiben, wie sie sind.",
     },
@@ -2585,7 +2591,9 @@ export const german: StringsOverride = {
       "Die Datei wurde für eine größere Anzeige erstellt, daher wurden einige Elemente verkleinert oder näher gerückt. Verschiebe sie nach dem Import, wohin du möchtest.",
     colorsTitle: "Die Datei wurde für andere Farben erstellt",
     colorsHelp:
-      "Wähle für jede Farbe der Datei eine Farbe dieses Dashboards. Gemeinsame Farben bleiben.",
+      "Behaltene Farben bleiben, und das Display zeigt etwas Ähnliches. Du kannst sie auch ersetzen.",
+    colorsHelpWithNearest:
+      "Wähle für jede eine Farbe dieses Dashboards oder behalte sie. Eine behaltene Farbe ist vielleicht schlecht zu sehen.",
     confirm: "Importieren",
   },
 
@@ -2765,6 +2773,7 @@ export const german: StringsOverride = {
     lacking: (color: string): string =>
       `${color} (keine Farbe dieses Displays)`,
     gray: (level: number): string => `Grau ${level}`,
+    keep: (color: string): string => `${color} behalten`,
     replacementFor: (color: string): string => `Ersatz für ${color}`,
     names: {
       black: "Schwarz",

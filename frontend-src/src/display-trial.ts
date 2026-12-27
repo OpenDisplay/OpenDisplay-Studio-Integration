@@ -1,5 +1,6 @@
 /** The open dashboard on another display, to look at. Nothing of it is kept. */
 
+import { makesColors } from "./color-settings";
 import {
   advancedIsWrong,
   displayIsValid,
@@ -10,7 +11,7 @@ import { presetProfile, profileName } from "./display-choice";
 import {
   reviewNotes,
   settledChange,
-  startMapping,
+  colorMapping,
   type DisplayReview,
   type DrawnDashboard,
 } from "./display-review";
@@ -42,6 +43,8 @@ export interface TrialPicture {
 interface Trial {
   dashboard: Dashboard;
   display: Display;
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  hasColorLibrary?: boolean;
 }
 
 interface Questions {
@@ -52,12 +55,18 @@ interface Questions {
 }
 
 /** What to tell about the picture; the texts do not speak of applying it. */
-export const trialNotes = (review?: DisplayReview): Note[] => {
+export const trialNotes = (
+  review?: DisplayReview,
+  hasColorLibrary?: boolean
+): Note[] => {
   if (!review) return [];
   const text = strings.displayTrial;
   const notes = reviewNotes(review, text);
+  const colors = makesColors(hasColorLibrary)
+    ? text.colors
+    : text.nearestColors;
   return review.colors.length > 0
-    ? [{ ...text.colors, names: [] }, ...notes]
+    ? [{ ...colors, names: [] }, ...notes]
     : notes;
 };
 
@@ -84,24 +93,23 @@ export const displayName = (
 
 /**
  * The picture another display would get after the change that the settings of the dashboard
- * make, with the nearest color for each one it lacks. The dashboard itself stays as it is.
+ * make at first, so with every color, or the nearest one if Studio cannot make the colors. The
+ * dashboard itself stays as it is.
  * Gives `undefined` once nobody waits for it.
  */
 export const tryOn = async (
   hass: HomeAssistant,
-  { dashboard, display }: Trial,
+  { dashboard, display, hasColorLibrary }: Trial,
   { draw, isWanted }: Questions
 ): Promise<TriedPicture | undefined> => {
   const settings = { ...settingsOf(dashboard), display };
   const questions = { now: () => (isWanted() ? dashboard : undefined), draw };
   const found = await settledChange(hass, settings, questions);
   const colors = found?.review?.colors ?? [];
-  const agreed = {
-    of: dashboard,
-    colorMap: startMapping(colors, {}, display.palette),
-  };
+  const colorMap = colorMapping(colors, {}, display.palette, hasColorLibrary);
+  const agreed = { of: dashboard, colorMap };
   const change =
-    colors.length > 0
+    Object.keys(colorMap).length > 0
       ? await settledChange(hass, settings, { ...questions, agreed })
       : found;
   if (!change) return undefined;
@@ -111,7 +119,7 @@ export const tryOn = async (
     ...change.content,
   });
   return isWanted()
-    ? { ...picture, notes: trialNotes(found?.review) }
+    ? { ...picture, notes: trialNotes(found?.review, hasColorLibrary) }
     : undefined;
 };
 

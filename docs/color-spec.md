@@ -39,7 +39,8 @@ Turning first would give other dots than the preview shows.
 - A color that no palette has is stored as a code such as `#12ab34`. It is accepted with the option
   on too, or turning it on would break the dashboard. The color picker shows it first then.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
-  and back loses nothing.
+  and back loses nothing: Studio asks about the colors that the new display lacks, and keeps each
+  that the user does not replace. Without OpenDisplay from HACS it suggests the nearest colors.
 
 ### Dithering parts
 
