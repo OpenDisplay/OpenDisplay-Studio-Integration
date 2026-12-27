@@ -51,6 +51,16 @@ describe("itemLocks", () => {
     expect(locks(item).handles).toHaveLength(8);
   });
 
+  it("locks the handles of a text with a box by its sides, and not by its size", () => {
+    const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
+    const handlesWith = (key: string) =>
+      locks(withExpressions(text, { [key]: "{{ 50 }}" })).handles;
+
+    expect(handlesWith("size")).toEqual([]);
+    expect(handlesWith("max_width")).toHaveLength(8);
+    expect(handlesWith("fit_height")).toHaveLength(8);
+  });
+
   it("locks only the handles that would write an expression-driven edge", () => {
     const item = withExpressions(rectangleItem(), { x_end: "{{ 300 }}" });
 

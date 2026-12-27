@@ -16,6 +16,7 @@ import {
   NO_TURN,
   ownRotation,
   turnedFrame,
+  turnsAboutFrame,
   turnsAround,
   turnsInside,
   type Turn,
@@ -97,14 +98,14 @@ const pivotIn = (
   box: ItemBounds,
   degrees: number
 ): Position => {
-  if (item.kind !== "primitive") return framePoint(box);
+  if (turnsAboutFrame(item)) return framePoint(box);
   const pivot = entryFor(picture.itemPivots, item.id);
   const drawn = entryFor(picture.itemBounds, item.id);
   const reported = pivot && drawn ? { pivot, box: drawn } : undefined;
   return pivotOf(box, reported, degrees);
 };
 
-/** The middle of what an element draws, in its own coordinates. */
+/** The middle of what an element draws or of its frame, in its own coordinates. */
 export const inkMiddle = (item: StudioItem, picture: PicturedTurns): Position =>
   pivotIn(
     picture,

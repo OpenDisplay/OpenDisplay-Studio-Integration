@@ -18,7 +18,10 @@
       "layout": { "padding": 0 },
       "frame": { "x": 61, "y": 70, "width": 121, "height": 40 }
     },
-    "after": { "frame": { "x": 100, "y": 51, "width": 121, "height": 40 }, "rotation": 90 }
+    "after": {
+      "frame": { "x": 100, "y": 51, "width": 121, "height": 40 },
+      "rotation": 90
+    }
   },
   {
     "case": "a text from the display into 90",
@@ -162,5 +165,43 @@
       }
     },
     "middleAfter": { "x": 90.5, "y": 180.0 }
+  },
+  {
+    "case": "a text with a box from the display into 90",
+    "from": [],
+    "to": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "text",
+        "value": "Hgj pq",
+        "x": 101,
+        "y": 73,
+        "size": 40,
+        "rotation": null,
+        "anchor": "mm",
+        "max_width": 101,
+        "fit_height": 40
+      }
+    },
+    "after": {
+      "primitive": {
+        "type": "text",
+        "value": "Hgj pq",
+        "x": 123,
+        "y": 149,
+        "size": 40,
+        "rotation": -90,
+        "anchor": "mm",
+        "max_width": 101,
+        "fit_height": 40
+      }
+    },
+    "middle": { "x": 101.5, "y": 76.0 },
+    "middleAfter": { "x": 123.5, "y": 152.0 }
   }
 ]

@@ -14,6 +14,7 @@ import {
   wrapDegrees,
   type Position,
 } from "./rotation";
+import { hasTextBox } from "./text-box";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -113,8 +114,12 @@ export const storedStep = (
 export const seenStep = (around: Turn | undefined, step: Position): Position =>
   around ? turnVector(around, step) : step;
 
+/** Whether an item turns about the middle of its frame, and not about that of its ink. */
+export const turnsAboutFrame = (item: StudioItem): boolean =>
+  item.kind !== "primitive" || hasTextBox(item.primitive);
+
 /**
- * The point an Inklet or a container turns about. It is whole for odd sides too, so four
+ * The point that something with a frame turns about. It is whole for odd sides too, so four
  * quarter turns lead back to the first picture.
  */
 export const framePoint = (box: ItemBounds): Position => ({

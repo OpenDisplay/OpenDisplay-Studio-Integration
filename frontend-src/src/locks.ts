@@ -3,6 +3,7 @@ import { isBoxPrimitive } from "./primitive-shape";
 import { definitionFor } from "./item-fields";
 import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
 import { ROTATION_KEY } from "./rotation";
+import { hasTextBox } from "./text-box";
 import { isAutomatic, isContainer } from "./tree";
 import { isQuarterTurn } from "./turned-space";
 import type {
@@ -26,6 +27,8 @@ const FREE: ItemLocks = { position: [], handles: [], scalingBlockedBy: [] };
 
 type Axis = "x" | "y";
 const TEXTS = ["text", "multiline"];
+/** What the squares of a text with a box write. */
+const TEXT_BOX = ["max_width", "fit_height"];
 
 /** The field a west/east or north/south handle writes; a flipped box swaps its ends. */
 const edgeKey = (
@@ -77,7 +80,9 @@ const primitiveLocks = (
   ].map((field) => field.key);
   if (!isCornerGeometry(definition)) {
     // Every other shape has size fields (a size, a radius, a module size) that any handle writes.
-    const sized = layout.some((field) => field.shape !== "coordinate");
+    const sized = hasTextBox(item.primitive)
+      ? TEXT_BOX.some((key) => expressed.has(key))
+      : layout.some((field) => field.shape !== "coordinate");
     const scaled = sized || pinned.length > 0;
     return {
       position,
@@ -105,7 +110,7 @@ export const drivesGeometry = (
 
 /**
  * Whether something turned by `degrees` has squares. Any number of it can change with its size,
- * so none may come from a template. Only the picture knows the middle of a text.
+ * so none may come from a template. Only the picture knows the middle of a text without a box.
  */
 export const hasTurnedSquares = (
   item: StudioItem,
@@ -113,7 +118,11 @@ export const hasTurnedSquares = (
   definitions: PrimitiveDefinition[]
 ): boolean =>
   isQuarterTurn(degrees) &&
-  !(item.kind === "primitive" && TEXTS.includes(item.primitive.type)) &&
+  !(
+    item.kind === "primitive" &&
+    TEXTS.includes(item.primitive.type) &&
+    !hasTextBox(item.primitive)
+  ) &&
   !drivesGeometry(item, definitions);
 
 /** Every element that scaling a group rewrites; a layout in it arranges its own again. */

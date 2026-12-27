@@ -6,6 +6,7 @@ import {
   type CornerPrimitive,
 } from "./primitive-shape";
 import { alignIntrinsicBounds, type ResizeHandle } from "./resize";
+import { hasTextBox } from "./text-box";
 import type { ItemBounds, Primitive } from "./types";
 
 /** What limits dragging a resize handle of a primitive. */
@@ -29,6 +30,11 @@ interface ResizeContext {
   displayHeight: number;
 }
 
+const FREE_BOX: ResizeConstraints = {
+  minimumWidth: 2,
+  minimumHeight: 2,
+  intrinsicAspect: false,
+};
 const MIN_TEXT_SIZE = 6;
 const MAX_TEXT_SIZE = 256;
 const MIN_ICON_SIZE = 8;
@@ -64,6 +70,7 @@ export const primitiveConstraints = (
   primitive: Primitive,
   measured?: ItemBounds
 ): ResizeConstraints => {
+  if (hasTextBox(primitive)) return FREE_BOX;
   switch (primitive.type) {
     case "circle":
     case "arc":
@@ -96,7 +103,7 @@ export const primitiveConstraints = (
     case "dlimg":
       return { minimumWidth: 1, minimumHeight: 1, intrinsicAspect: false };
     default:
-      return { minimumWidth: 2, minimumHeight: 2, intrinsicAspect: false };
+      return FREE_BOX;
   }
 };
 
@@ -223,6 +230,19 @@ const resizeText = (
   moveBoxTo(primitive, box, aligned);
 };
 
+/** A text with a box keeps its largest size: how large it is drawn follows from the box. */
+const resizeTextBox = (
+  primitive: Extract<Primitive, { type: "text" }>,
+  { requested, before, measured }: ResizeContext
+): void => {
+  // One without a width stays as wide as its letters until a side is pulled.
+  if (primitive.max_width || requested.width !== before.width) {
+    primitive.max_width = requested.width;
+  }
+  primitive.fit_height = requested.height;
+  moveBoxTo(primitive, primitiveBounds(primitive, measured), requested);
+};
+
 /** The cell size that makes `count` cells with `gap` between them fill `extent`. */
 const cellSize = (extent: number, count: number, gap: number): number =>
   Math.max(1, Math.floor((extent - 1 - (count - 1) * gap) / count));
@@ -265,6 +285,10 @@ export const resizePrimitive = (
 ): void => {
   if (isBoxPrimitive(primitive)) {
     resizeCorners(primitive, context, context.displayWidth);
+    return;
+  }
+  if (hasTextBox(primitive)) {
+    resizeTextBox(primitive, context);
     return;
   }
   switch (primitive.type) {

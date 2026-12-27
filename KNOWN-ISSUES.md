@@ -985,7 +985,9 @@ Since: 19.8
 
 In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
 without a box. When the layout is taken away it shrinks again, and Studio says that it looks
-different. Put the text into a plain container in the layout, and it shrinks there.
+different. Put the text into a plain container in the layout, and it shrinks there. With an angle of
+its own its frame can be drawn some pixels beside it in the layout: the text turns about its letters
+there, and the editor goes by the middle of the frame.
 
 Accepted for now: step 19.8b decides it.
 Since: 19.8
@@ -1006,3 +1008,11 @@ turns about the middle of its box. It can then be some pixels beside its place. 
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: 19.7c
+
+## The box of a text in a group does not follow one side
+
+When a group is made only wider or only higher, the box of a Text in it grows or shrinks evenly, as
+the size of its letters does. Resize the box by itself afterwards.
+
+Accepted: a group scales every size that names no direction in this way.
+Since: 19.8
