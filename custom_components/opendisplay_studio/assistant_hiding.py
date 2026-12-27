@@ -16,6 +16,7 @@ from unicodedata import category, normalize
 from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.helpers import entity_registry as er
 from jinja2 import Environment, TemplateSyntaxError
+from odl_renderer.colors import COLOR_TOKEN_PATTERN  # type: ignore[import-untyped]
 
 from .bindings import BINDINGS
 from .entity_places import (
@@ -56,6 +57,8 @@ _PUNCTUATION: Final = frozenset(
 )
 _LETTERS: Final = frozenset(["Ll", "Lo", "Lu", "Nd", "Zs"])
 _UNSEEN_LETTERS: Final = frozenset("\u115f\u1160")
+# `[red]` and `[/red]`. Either can be alone, with the value of an entity between them.
+_COLOR_MARK: Final = re.compile(rf"\[/?(?:{COLOR_TOKEN_PATTERN})\]")
 # A time, a number, a date, a version, or an abbreviation such as "e.g.".
 _ORDINARY: Final = re.compile(
     r"(?<![\w.:])(?:\d{1,2}:\d{2}(?::\d{2})?(?:[ap]m|h)?|\d+\.\d+(?:\.\d+)?|[a-z]\.[a-z]\.)"
@@ -84,7 +87,8 @@ _TEMPLATE_CODE: Final = frozenset(
 
 def is_plain(text: str) -> bool:
     """Return whether a text has nothing but words, numbers, times and the like."""
-    text = normalize("NFKC", text)
+    # Without its color marks, because the picture shows what is left as one text.
+    text = normalize("NFKC", _COLOR_MARK.sub("", text))
     return (
         all(char in _PUNCTUATION or category(char) in _LETTERS for char in text)
         and _UNSEEN_LETTERS.isdisjoint(text)

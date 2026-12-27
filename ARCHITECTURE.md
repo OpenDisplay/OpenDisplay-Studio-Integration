@@ -1377,17 +1377,18 @@ nor anything of `helpers.llm` is loaded.
   They only read, and an answer goes to the provider of the assistant. So a list has only ids,
   names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
-  A longer one is refused and never cut, and a design above 128 KB is not even looked through. The
-  rest runs in a thread. For a broken dashboard the reason is not told, because it can quote a
-  value.
+  A longer one is refused and never cut, and a design above 128 KB, without the pictures inside it,
+  is not even looked through. The rest runs in a thread. For a broken dashboard the reason is not
+  told, because it can quote a value.
 - `assistant_hiding.py` shows only what it recognizes as harmless, and puts `(hidden)` in place of
   everything else. The answer lists these places. A key that is not plain is left out, and only the
   place around it is listed.
 - An entity is shown if it exists here and is shared under "Voice assistants".
 - Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
   signs, nothing invisible, no slash or `@`, and no dot or colon inside a word, unless it is a
-  number, a time, a date or an abbreviation. The names in both lists follow the same rule. Known
-  icons, the fonts of Studio and the random id of an element are shown too.
+  number, a time, a date or an abbreviation. The color marks of the renderer, such as `[red]`, are
+  taken out before that. The names in both lists follow the same rule. Known icons, the fonts of
+  Studio and the random id of an element are shown too.
 - A template is shown only if it has nothing but shared entities, the names and signs in
   `_TEMPLATE_CODE`, and texts that are plain on their own and together. A hidden template or binding
   goes as a whole, with the value stored beside it.

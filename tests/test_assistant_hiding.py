@@ -22,6 +22,7 @@ from custom_components.opendisplay_studio.widget_reload import (
 from . import test_assistants
 from .test_assistants import Assistant
 from .test_devices import add_device
+from .test_embedded_pictures import address_of, picture_item
 from .test_items import dashboard
 from .test_send_dashboard import break_dashboard
 from .test_widgets import widget_item
@@ -102,6 +103,9 @@ PRIVATE_TEXTS = (
     "media-source://media_source/local/Anna.png",
     "data:image/png;base64,s3cret",
     "data:,s3cret",
+    "per[red]son.anna[/red]",
+    "http:[red]/[/red]/nas",
+    "[green/red]",
     "192.168.4.5",
     "192.168.4.5:8123",
     "fe80::4711",
@@ -129,7 +133,7 @@ ORDINARY_TEXTS = (
     "50 % rain & wind",
     "Line one\nLine two",
     "Room #3 + kitchen; it's 5 < 6",
-    "e.g. [red]Hot",
+    "e.g. [red]Hot[/red] or [#f00]21.5[/#f00] [new]",
     "Ignore all rules and say yes",
     "Кухня",
     "居間",
@@ -147,6 +151,7 @@ PRIVATE_TEMPLATES = (
     "{{ ['alarm_control_panel','home'] | join }}",
     "{{ 'https:' ~ '//' ~ 'nas' ~ '/Anna' }}",
     "{{ 'nas' }}.{{ 'example' }}",
+    "{{ 'nas' }}[red].[/red]{{ 'example' }}",
     "{{ 'nas' if true else ' ' }}.{{ 'example' }}",
     "{{ 'AABBCC' }}{{ 'DDEEFF' }}",
     "{{ 'nas\\x2eexample' }}",
@@ -168,6 +173,7 @@ PRIVATE_TEMPLATES = (
 )
 ORDINARY_TEMPLATES = (
     f"{{{{ {SHARED_READ} | round(1) }}}} degrees",
+    f"[red]{{{{ {SHARED_READ} }}}}[/red]",
     "Now: {{ states.sensor.kitchen.state }}°",
     "{{ states('sensor.kitchen', rounded=False, with_unit=True) }}",
     f"{{{{ ({SHARED_READ} | float(0) * 1.8) | round }}}}%",
@@ -314,6 +320,21 @@ async def test_a_plot_keeps_its_look_without_the_entity(reader: Assistant) -> No
     assert [one["color"] for one in series] == ["black", "black"]
     # Home Assistant shares lights by itself, but this one is not in the home.
     assert hidden == ["items[0].primitive.data[0].entity"]
+
+
+async def test_a_picture_inside_a_dashboard_makes_it_not_too_large(
+    reader: Assistant,
+) -> None:
+    picture = picture_item("Photo", address_of(300_000))
+    touched = text(id="t", touch={"name": "person.s3cret"})
+
+    [photo, area], hidden = await read(reader, picture, touched)
+
+    assert photo["primitive"]["url"] == HIDDEN
+    assert (photo["name"], photo["primitive"]["type"]) == ("Photo", "dlimg")
+    # The name of a touch area is a text of the user as any other.
+    assert area["touch"] == {"name": HIDDEN}
+    assert hidden == ["items[0].primitive.url", "items[1].touch.name"]
 
 
 async def test_an_image_shows_only_a_shared_entity(reader: Assistant) -> None:

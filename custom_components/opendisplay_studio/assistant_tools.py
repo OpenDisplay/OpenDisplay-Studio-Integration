@@ -23,6 +23,7 @@ from .const import DOMAIN, LOGGER
 from .dashboard_files import export_file
 from .devices import list_display_devices, list_known_displays
 from .item_failures import kind_of
+from .validation import without_picture_data
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -211,10 +212,11 @@ class ReadDashboard(ReadingTool):
         if dashboard is None or parse_datetime(str(dashboard["updatedAt"])) is None:
             raise RefusedError(DASHBOARD_BROKEN)
         design = export_file(dashboard)["dashboard"]
-        text = json_bytes(design)
-        if len(text) > MAX_DESIGN:
+        # A picture inside the dashboard is never shown, so its size does not matter.
+        text = without_picture_data(json_bytes(design).decode())
+        if len(text.encode()) > MAX_DESIGN:
             raise RefusedError(TOO_LARGE)
-        shared = SharedThings(hass, text.decode())
+        shared = SharedThings(hass, text)
         return await hass.async_add_executor_job(
             _answer, design, dashboard["updatedAt"], shared, hass.data[DOMAIN].widgets
         )

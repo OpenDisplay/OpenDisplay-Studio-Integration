@@ -1140,10 +1140,10 @@ Since: 22.1c
 ## An assistant finds harmless texts hidden
 
 Studio shows an assistant only texts that it recognizes as harmless. So it hides others too, for
-example "km/h" and "Open 7.30/8.30" with a slash, "[red]Hot[/red]" with color marks, an emoji, and
-templates with variables, loops, `+` or `format`. Of Inklets that are not from Studio it hides all
-texts, and of an Inklet with an entity that is not shared as well. Share the entity in Home
-Assistant under "Voice assistants" if the assistant should see it.
+example "km/h" and "Open 7.30/8.30" with a slash, an emoji, and templates with variables, loops, `+`
+or `format`. Of Inklets that are not from Studio it hides all texts, and of an Inklet with an entity
+that is not shared as well. Share the entity in Home Assistant under "Voice assistants" if the
+assistant should see it.
 
 Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
 Since: 22.1c
