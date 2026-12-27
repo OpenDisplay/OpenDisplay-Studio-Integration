@@ -1241,3 +1241,9 @@ again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## Some costly SVG drawings are accepted when pasted and fail only when drawn
+
+Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
+and its memory end it.
+Since: 17.10a
