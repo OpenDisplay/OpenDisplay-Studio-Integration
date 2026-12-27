@@ -302,6 +302,7 @@ async def _async_draw(
             with_margin=editor,
             examples=editor,
             access=Access.WITHOUT_WEB if msg.get("without_web") else Access.FULL,
+            original_colors=msg.get("original_colors", False),
             checks_contrast=editor or msg.get("checks_contrast", False),
         )
     except Exception as err:  # noqa: BLE001
@@ -309,9 +310,9 @@ async def _async_draw(
     return None
 
 
-def _picture_url(hass: HomeAssistant, rendered: RenderedDashboard) -> str:
+def _picture_url(hass: HomeAssistant, png: bytes) -> str:
     """Offer a picture for a short time, and return where."""
-    token = hass.data[DOMAIN].cache.put(rendered.picture.png)
+    token = hass.data[DOMAIN].cache.put(png)
     return RENDER_HTTP_PATH.replace("{token}", token)
 
 
@@ -364,7 +365,9 @@ async def websocket_preview_version(
         return
     rendered = await _async_draw(hass, connection, msg, dashboard)
     if rendered is not None:
-        connection.send_result(msg["id"], {"imageUrl": _picture_url(hass, rendered)})
+        connection.send_result(
+            msg["id"], {"imageUrl": _picture_url(hass, rendered.picture.png)}
+        )
 
 
 @websocket_api.websocket_command(
@@ -452,6 +455,8 @@ def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     {
         vol.Required("type"): "opendisplay_studio/compose_preview",
         vol.Required("dashboard"): dict,
+        # Also the picture before it gets the colors of the display.
+        vol.Optional("original_colors"): bool,
     }
 )
 @websocket_api.require_admin
@@ -470,10 +475,12 @@ async def websocket_compose_preview(
         return
     compiled = rendered.compiled
     picture = rendered.picture
+    original = rendered.original_png
     connection.send_result(
         msg["id"],
         {
-            "imageUrl": _picture_url(hass, rendered),
+            "imageUrl": _picture_url(hass, picture.png),
+            **({"originalUrl": _picture_url(hass, original)} if original else {}),
             "margin": rendered.margin,
             **_describe_traits(rendered.traits),
             "yaml": compiled.yaml,
@@ -525,7 +532,7 @@ async def websocket_preview_sending(
     connection.send_result(
         msg["id"],
         {
-            "imageUrl": _picture_url(hass, rendered),
+            "imageUrl": _picture_url(hass, rendered.picture.png),
             "sourcePrompts": source_prompts(rendered),
             "contrastWarnings": [
                 warning.as_dict()

@@ -1150,6 +1150,8 @@ export interface TouchArea {
 
 export interface ComposePreviewResponse {
   imageUrl: string;
+  /** The same before it got the colors of the display, if asked for and if it differs. */
+  originalUrl?: string;
   /** Pixels the picture shows beyond each edge of the display, where elements hang out. */
   margin?: number;
   /** Where the dashboard is on the display, if its frame hides something. */

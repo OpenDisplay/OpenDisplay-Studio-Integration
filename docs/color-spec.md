@@ -133,7 +133,9 @@ first replaces such a color by what it is used for:
 ### Preview
 
 - The editor shows the picture that will be sent.
-- A switch shows the picture before color handling, for comparison. It changes only the view.
+- A switch above the canvas shows the picture before color handling, for comparison. It changes only
+  the view, and the display gets the same picture as before. It is off when a dashboard is opened, and
+  cannot be used where the picture stays in full color anyway.
 - The margin around the display shows elements that hang out, without dithering.
 
 ### Low contrast

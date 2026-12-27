@@ -619,6 +619,6 @@ test("Tab goes through the toolbar in the order that is seen", async ({
     .evaluateAll((buttons) =>
       buttons.map((button) => button.getBoundingClientRect().x)
     );
-  expect(places).toHaveLength(6);
+  expect(places).toHaveLength(7);
   expect(places).toEqual([...places].sort((one, other) => one - other));
 });

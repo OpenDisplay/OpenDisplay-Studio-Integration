@@ -1726,6 +1726,23 @@ With several elements selected, the properties have no Dithering, and a template
 Accepted: a container or group around them sets it for all, except for an Image, which has its own.
 Since: 17.3-2
 
+## Comparing the colors draws the picture twice
+
+While "Show without color handling" is on, Studio draws the picture a second time after each change,
+from the same data. The new preview is shown when both are done, so it takes longer.
+
+Accepted: only the user who compares waits, and the two pictures always belong together.
+Since: 17.4
+
+## Comparing the colors fills the store of temporary pictures twice as fast
+
+The store holds 32 pictures for up to five minutes, those of the editor and those that OpenDisplay
+is about to fetch for a send. With "Show without color handling" on, each change adds two. After 16
+quick changes a picture that waits to be sent can be pushed out, and that send fails.
+
+Accepted: without comparing, 32 changes do the same, and sending again works.
+Since: 17.4
+
 ## The question before saving changes of an AI assistant can come again
 
 After such a save, undo and redo can bring back a step that has the changes of the assistant. Saving

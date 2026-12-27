@@ -6757,6 +6757,7 @@ var Ec = 60, Dc = 3600, Oc = (e, t) => {
 		alignToParent: "Align to the container or the working area",
 		grid: "Grid",
 		gridTitle: "Show the dots of the snap grid",
+		originalColors: "Show without color handling",
 		pan: "Pan",
 		panTitle: "Pan: the wheel moves the view; Ctrl + wheel zooms. Off: the wheel zooms.",
 		addPoint: (e, t) => `Add a point to ${e} after point ${t}`,
@@ -11448,6 +11449,7 @@ var Ec = 60, Dc = 3600, Oc = (e, t) => {
 		alignToParent: "Am Container oder Arbeitsbereich ausrichten",
 		grid: "Raster",
 		gridTitle: "Punkte des Einrastrasters zeigen",
+		originalColors: "Ohne Farbumwandlung zeigen",
 		pan: "Verschieben",
 		panTitle: "Verschieben: Mausrad bewegt die Ansicht, Strg + Mausrad zoomt. Aus: Mausrad zoomt.",
 		addPoint: (e, t) => `Punkt zu ${e} nach Punkt ${t} hinzufügen`,
@@ -15829,9 +15831,10 @@ var Px = {
 		type: "opendisplay_studio/delete_dashboard",
 		dashboard_id: t
 	});
-}, sT = (e, t) => e.callWS({
+}, sT = (e, t, n = !1) => e.callWS({
 	type: "opendisplay_studio/compose_preview",
-	dashboard: structuredClone(t)
+	dashboard: structuredClone(t),
+	...n && { original_colors: !0 }
 }), cT = (e, t, { withoutWeb: n = !1, checksContrast: r = !1 } = {}) => e.callWS({
 	type: "opendisplay_studio/preview_sending",
 	dashboard: structuredClone(t),
@@ -21961,7 +21964,7 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
 	"send-to-back"
 ], $I = mt((e, t) => xr(e, { itemBounds: t })), X = class extends L {
 	constructor(...e) {
-		super(...e), this.displayName = "", this.widgets = [], this.primitives = [], this.narrow = !1, this.canHaveSelectionBar = !1, this.hasSelectionBar = !1, this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.showsTouch = !1, this.touchAreas = [], this.workMessage = "", this.viewport = Fy, this.pressedElement = !1, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.usesColumns = !1, this.gridVisible = !0, this.keepsTouch = !1, this.spaceHeld = !1, this.stageObserver = new ResizeObserver(() => {
+		super(...e), this.displayName = "", this.widgets = [], this.primitives = [], this.narrow = !1, this.canHaveSelectionBar = !1, this.hasSelectionBar = !1, this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.showsOriginalColors = !1, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.showsTouch = !1, this.touchAreas = [], this.workMessage = "", this.viewport = Fy, this.pressedElement = !1, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.usesColumns = !1, this.gridVisible = !0, this.keepsTouch = !1, this.loadedOriginalUrl = "", this.spaceHeld = !1, this.stageObserver = new ResizeObserver(() => {
 			this.measuredStage = this.stageSize, this.onStageResize();
 		}), this.touchView = new CI(this, {
 			isOnView: (e) => this.isOnView(e),
@@ -22065,33 +22068,33 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
        * Each width is what the longest language needs for all that is still shown. The layers
        * go first, because the structure panel counts them too.
        */
-      @container (max-width: 994px) {
+      @container (max-width: 1038px) {
         .layer-count {
           display: none;
         }
       }
-      @container (max-width: 914px) {
+      @container (max-width: 958px) {
         .free .try-display span {
           display: none;
         }
       }
-      @container (max-width: 759px) {
+      @container (max-width: 803px) {
         .free .padding {
           display: none;
         }
       }
-      @container (max-width: 664px) {
+      @container (max-width: 708px) {
         .free .icon-if-narrow span,
         .basic .try-display span {
           display: none;
         }
       }
-      @container (max-width: 524px) {
+      @container (max-width: 568px) {
         .basic .padding {
           display: none;
         }
       }
-      @container (max-width: 434px) {
+      @container (max-width: 478px) {
         .basic .icon-if-narrow span {
           display: none;
         }
@@ -22110,6 +22113,11 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
         font-size: 10px;
         line-height: 1;
         white-space: nowrap;
+      }
+      @container (max-width: 560px) {
+        .free .tool-toggle {
+          padding: 0 8px;
+        }
       }
       .arrange-bar {
         display: flex;
@@ -23272,6 +23280,9 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
 	toggleSnap() {
 		U(this, "snap-toggle");
 	}
+	toggleOriginalColors() {
+		U(this, "original-colors-toggle");
+	}
 	deselect() {
 		U(this, "item-select", { itemId: "" });
 	}
@@ -23873,6 +23884,24 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
       </button>
     ` : I;
 	}
+	renderOriginalColorsToggle() {
+		let { showsOriginalColors: e, fullColorReason: t } = this;
+		return F`
+      <button
+        class=${Lx({
+			"tool-toggle": !0,
+			active: e
+		})}
+        aria-label=${A.canvas.originalColors}
+        aria-pressed=${e}
+        title=${t ?? A.canvas.originalColors}
+        ?disabled=${t !== void 0}
+        @click=${this.toggleOriginalColors}
+      >
+        <ha-icon icon="mdi:compare"></ha-icon>
+      </button>
+    `;
+	}
 	renderHistoryControls() {
 		return F`
       <div class="history-controls">
@@ -23931,7 +23960,7 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
         ${this.narrow ? I : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderGridToggle()}
         ${this.renderSnapToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
     `;
 	}
@@ -23943,24 +23972,39 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
         <span class="padding">${A.canvas.padding(e)}</span>
         ${this.narrow ? I : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
+    `;
+	}
+	onOriginalFailed({ target: e }) {
+		e instanceof Element && e.isConnected && this.toggleOriginalColors();
+	}
+	renderPicture(e, t, n = !1) {
+		return F`
+      ${VF(e, F`
+          <img
+            class=${n ? "original-colors" : ""}
+            draggable="false"
+            src=${e}
+            alt=${A.canvas.previewAlt}
+            style=${H(t)}
+            @load=${n ? () => this.loadedOriginalUrl = e : I}
+            @error=${n ? this.onOriginalFailed : I}
+          />
+        `)}
     `;
 	}
 	renderPreview() {
 		if (!this.preview) return F`
         <div class="canvas-placeholder">${A.canvas.rendering}</div>
       `;
-		let e = this.preview, t = e.margin ?? 0;
+		let e = this.preview, t = e.margin ?? 0, n = this.pixelBox(e.fit, t), r = this.showsOriginalColors ? e.originalUrl : "", i = r && r === this.loadedOriginalUrl ? "hidden" : "visible";
 		return F`
-      ${VF(e.imageUrl, F`
-          <img
-            draggable="false"
-            src=${e.imageUrl}
-            alt=${A.canvas.previewAlt}
-            style=${H(this.pixelBox(e.fit, t))}
-          />
-        `)}
+      ${this.renderPicture(e.imageUrl, {
+			...n,
+			visibility: i
+		})}
+      ${r ? this.renderPicture(r, n, !0) : I}
       ${this.renderExampleBadges(e)}
       ${this.renderClipFrame(t > 0 || e.fit !== void 0)}
       ${this.renderFrameCover(e)}
@@ -24116,7 +24160,7 @@ var UI = 3, WI = 1, GI = .36, KI = .18, qI = 8, JI = (e, t) => ({
     `;
 	}
 };
-Y([z({ attribute: !1 })], X.prototype, "policy", void 0), Y([z({ attribute: !1 })], X.prototype, "dashboard", void 0), Y([z({ attribute: !1 })], X.prototype, "preview", void 0), Y([z()], X.prototype, "displayName", void 0), Y([z({ attribute: !1 })], X.prototype, "widgets", void 0), Y([z({ attribute: !1 })], X.prototype, "primitives", void 0), Y([z({ type: Boolean })], X.prototype, "narrow", void 0), Y([z({ type: Boolean })], X.prototype, "canHaveSelectionBar", void 0), Y([z({ type: Boolean })], X.prototype, "hasSelectionBar", void 0), Y([z()], X.prototype, "selectedItemId", void 0), Y([z({ attribute: !1 })], X.prototype, "selectedItemIds", void 0), Y([z()], X.prototype, "enteredGroupId", void 0), Y([z({ type: Boolean })], X.prototype, "snapEnabled", void 0), Y([z()], X.prototype, "alignTo", void 0), Y([z({ type: Boolean })], X.prototype, "acceptingDrop", void 0), Y([z({ type: Boolean })], X.prototype, "canUndo", void 0), Y([z({ type: Boolean })], X.prototype, "canRedo", void 0), Y([z({ attribute: !1 })], X.prototype, "layoutFrames", void 0), Y([z({ attribute: !1 })], X.prototype, "layoutLimits", void 0), Y([z()], X.prototype, "basicStep", void 0), Y([z()], X.prototype, "selectedRegionId", void 0), Y([z()], X.prototype, "moveMessage", void 0), Y([z({ type: Boolean })], X.prototype, "showsTouch", void 0), Y([z({ attribute: !1 })], X.prototype, "touchAreas", void 0), Y([z()], X.prototype, "workMessage", void 0), Y([z({ attribute: !1 })], X.prototype, "focusSource", void 0), Y([z({ attribute: !1 })], X.prototype, "viewport", void 0), Y([V(".canvas")], X.prototype, "canvas", void 0), Y([V(".canvas-stage")], X.prototype, "stage", void 0), Y([V("ods-region-layer")], X.prototype, "regionLayer", void 0), Y([B()], X.prototype, "dropContainerId", void 0), Y([B()], X.prototype, "marker", void 0), Y([B()], X.prototype, "ghost", void 0), Y([B()], X.prototype, "layoutSize", void 0), Y([B()], X.prototype, "marquee", void 0), Y([B()], X.prototype, "guides", void 0), Y([B()], X.prototype, "spacing", void 0), Y([B()], X.prototype, "panMode", void 0), Y([B()], X.prototype, "usesColumns", void 0), Y([B()], X.prototype, "gridVisible", void 0), Y([B()], X.prototype, "keepsTouch", void 0), Y([B()], X.prototype, "spaceHeld", void 0), Y([B()], X.prototype, "measuredStage", void 0), X = Y([R("ods-canvas")], X);
+Y([z({ attribute: !1 })], X.prototype, "policy", void 0), Y([z({ attribute: !1 })], X.prototype, "dashboard", void 0), Y([z({ attribute: !1 })], X.prototype, "preview", void 0), Y([z()], X.prototype, "displayName", void 0), Y([z({ attribute: !1 })], X.prototype, "widgets", void 0), Y([z({ attribute: !1 })], X.prototype, "primitives", void 0), Y([z({ type: Boolean })], X.prototype, "narrow", void 0), Y([z({ type: Boolean })], X.prototype, "canHaveSelectionBar", void 0), Y([z({ type: Boolean })], X.prototype, "hasSelectionBar", void 0), Y([z()], X.prototype, "selectedItemId", void 0), Y([z({ attribute: !1 })], X.prototype, "selectedItemIds", void 0), Y([z()], X.prototype, "enteredGroupId", void 0), Y([z({ type: Boolean })], X.prototype, "snapEnabled", void 0), Y([z({ type: Boolean })], X.prototype, "showsOriginalColors", void 0), Y([z()], X.prototype, "fullColorReason", void 0), Y([z()], X.prototype, "alignTo", void 0), Y([z({ type: Boolean })], X.prototype, "acceptingDrop", void 0), Y([z({ type: Boolean })], X.prototype, "canUndo", void 0), Y([z({ type: Boolean })], X.prototype, "canRedo", void 0), Y([z({ attribute: !1 })], X.prototype, "layoutFrames", void 0), Y([z({ attribute: !1 })], X.prototype, "layoutLimits", void 0), Y([z()], X.prototype, "basicStep", void 0), Y([z()], X.prototype, "selectedRegionId", void 0), Y([z()], X.prototype, "moveMessage", void 0), Y([z({ type: Boolean })], X.prototype, "showsTouch", void 0), Y([z({ attribute: !1 })], X.prototype, "touchAreas", void 0), Y([z()], X.prototype, "workMessage", void 0), Y([z({ attribute: !1 })], X.prototype, "focusSource", void 0), Y([z({ attribute: !1 })], X.prototype, "viewport", void 0), Y([V(".canvas")], X.prototype, "canvas", void 0), Y([V(".canvas-stage")], X.prototype, "stage", void 0), Y([V("ods-region-layer")], X.prototype, "regionLayer", void 0), Y([B()], X.prototype, "dropContainerId", void 0), Y([B()], X.prototype, "marker", void 0), Y([B()], X.prototype, "ghost", void 0), Y([B()], X.prototype, "layoutSize", void 0), Y([B()], X.prototype, "marquee", void 0), Y([B()], X.prototype, "guides", void 0), Y([B()], X.prototype, "spacing", void 0), Y([B()], X.prototype, "panMode", void 0), Y([B()], X.prototype, "usesColumns", void 0), Y([B()], X.prototype, "gridVisible", void 0), Y([B()], X.prototype, "keepsTouch", void 0), Y([B()], X.prototype, "loadedOriginalUrl", void 0), Y([B()], X.prototype, "spaceHeld", void 0), Y([B()], X.prototype, "measuredStage", void 0), X = Y([R("ods-canvas")], X);
 //#endregion
 //#region src/display-trial.ts
 var eL = (e) => {
@@ -45664,7 +45708,7 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 		}), this.studioWidth = new AF(this, (e) => this.onNarrowChange(e)), this.sheetHeight = "half", this.hadSelectionBar = !1, this.newDashboardOpen = !1, this.newDashboard = nm("en"), this.openingRound = 0, this.settingsTab = "overview", this.displayDevices = [], this.unavailableDisplays = [], this.knownDisplays = {
 			devices: [],
 			unavailable: []
-		}, this.guideNews = [], this.devicesAsked = 0, this.devicesShown = 0, this.versionsOf = "", this.versionsNotice = "", this.versionsLostOf = /* @__PURE__ */ new Map(), this.versionsError = "", this.dashboardLanguages = [], this.asksForDraft = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.previewRequest = 0, this.hasPreviewFailed = !1, this.layoutRequest = 0, this.layoutArea = "", this.layoutKey = "", this.bootstrapStarted = !1, this.history = new Bj(), this.widgetVersions = new UP(), this.pictures = new NO((e, t) => this.askForPicture(e, t), () => this.requestUpdate()), this.deliveries = new aA(() => this.requestUpdate()), this.isKeepingPicture = !1, this.photo = new qk({
+		}, this.guideNews = [], this.devicesAsked = 0, this.devicesShown = 0, this.versionsOf = "", this.versionsNotice = "", this.versionsLostOf = /* @__PURE__ */ new Map(), this.versionsError = "", this.dashboardLanguages = [], this.asksForDraft = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.previewRequest = 0, this.hasPreviewFailed = !1, this.comparesColors = !1, this.layoutRequest = 0, this.layoutArea = "", this.layoutKey = "", this.bootstrapStarted = !1, this.history = new Bj(), this.widgetVersions = new UP(), this.pictures = new NO((e, t) => this.askForPicture(e, t), () => this.requestUpdate()), this.deliveries = new aA(() => this.requestUpdate()), this.isKeepingPicture = !1, this.photo = new qk({
 			hass: () => this.hass,
 			warn: (e) => {
 				this.refusal = e;
@@ -46061,7 +46105,7 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 			this.saving = !0, this.error = "";
 			try {
 				let e = await this.addNew(FD(this.newDashboard));
-				this.current = structuredClone(e), this.viewedDisplay = void 0, this.clearSelection(), this.dirty = !1, this.newDashboardOpen = !1, this.show("design"), this.basicStep = "layout", this.openPanel = void 0, this.clearHistory();
+				this.current = structuredClone(e), this.comparesColors = !1, this.viewedDisplay = void 0, this.clearSelection(), this.dirty = !1, this.newDashboardOpen = !1, this.show("design"), this.basicStep = "layout", this.openPanel = void 0, this.clearHistory();
 			} catch (e) {
 				this.error = M(e, A.app.createFailed);
 				return;
@@ -46659,7 +46703,7 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 		return t?.id === e.id && (this.dirty || t.updatedAt === e.updatedAt) ? (this.show("design"), this.checkDisplay(), this.preview || this.composePreview(), !0) : this.dirty && !window.confirm(A.app.discardChanges) ? !1 : (this.show("design"), this.loadDashboard(e), !0);
 	}
 	loadDashboard(e) {
-		this.leaveCurrentItems(), this.current = structuredClone(e), this.sendChoice = void 0, this.basicStep = $E(e).length > 0 ? "widgets" : "layout", this.openPanel = void 0, this.dirty = !1, this.clearHistory(), this.viewedDisplay = void 0, this.checkDisplay(), this.composePreview();
+		this.leaveCurrentItems(), this.current = structuredClone(e), this.comparesColors = !1, this.sendChoice = void 0, this.basicStep = $E(e).length > 0 ? "widgets" : "layout", this.openPanel = void 0, this.dirty = !1, this.clearHistory(), this.viewedDisplay = void 0, this.checkDisplay(), this.composePreview();
 	}
 	checkDisplay() {
 		this.loadDisplayDevices();
@@ -47385,7 +47429,7 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 		this.error = "", this.hasPreviewFailed = !1;
 		let e = ++this.previewRequest, { hass: t } = this, n = structuredClone(this.current);
 		try {
-			let r = await sT(t, n);
+			let r = await sT(t, n, this.showsOriginalColors);
 			e === this.previewRequest && (this.keepClosedWarnings(n.id, r.warnings), this.preview = {
 				...r,
 				composedFrom: n
@@ -47393,6 +47437,17 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 		} catch (t) {
 			this.error = M(t, A.app.previewFailed), e === this.previewRequest && (this.hasPreviewFailed = !0);
 		}
+	}
+	get fullColorReason() {
+		if (!this.current) return;
+		let { displayDevices: e, hasColorLibrary: t } = this;
+		return Bp(nC(this.current.display, e, t));
+	}
+	get showsOriginalColors() {
+		return this.comparesColors && this.fullColorReason === void 0;
+	}
+	toggleOriginalColors() {
+		this.comparesColors = !this.comparesColors, this.preview && (this.preview.originalUrl = void 0), this.comparesColors && this.composePreview();
 	}
 	changeTab(e) {
 		e !== this.view && this.leaveYaml(() => this.setEditorView(e));
@@ -49066,6 +49121,8 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
         .selectedItemIds=${this.selection}
         .enteredGroupId=${this.enteredGroupId}
         .snapEnabled=${this.snapEnabled}
+        .showsOriginalColors=${this.showsOriginalColors}
+        .fullColorReason=${this.fullColorReason}
         .alignTo=${this.alignTo}
         .acceptingDrop=${this.draggingCatalog}
         .canUndo=${this.undoCount > 0}
@@ -49093,6 +49150,7 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @snap-toggle=${this.toggleSnap}
+        @original-colors-toggle=${this.toggleOriginalColors}
         @align-target-change=${this.onAlignTargetChange}
         @region-select=${this.onRegionSelect}
         @region-move=${this.onRegionMove}
@@ -49549,6 +49607,6 @@ var Eq = (e, t) => w(e.items, t).map((e) => e.id), Dq = "opendisplay_studio.clip
 		return this.view === "dashboards" || !e ? this.renderGallery() : this.renderEditor(e);
 	}
 };
-Y([z({ attribute: !1 })], $.prototype, "hass", void 0), Y([B()], $.prototype, "dashboards", void 0), Y([B()], $.prototype, "brokenDashboards", void 0), Y([B()], $.prototype, "view", void 0), Y([B()], $.prototype, "closedWarnings", void 0), Y([B()], $.prototype, "widgets", void 0), Y([B()], $.prototype, "widgetErrors", void 0), Y([B()], $.prototype, "notice", void 0), Y([B()], $.prototype, "sending", void 0), Y([B()], $.prototype, "sent", void 0), Y([B()], $.prototype, "severalGotId", void 0), Y([B()], $.prototype, "sendChoice", void 0), Y([B()], $.prototype, "importing", void 0), Y([B()], $.prototype, "yamlDraft", void 0), Y([B()], $.prototype, "yamlProblem", void 0), Y([B()], $.prototype, "applyingYaml", void 0), Y([B()], $.prototype, "leavingYaml", void 0), Y([B()], $.prototype, "primitives", void 0), Y([B()], $.prototype, "current", void 0), Y([B()], $.prototype, "selection", void 0), Y([B()], $.prototype, "enteredGroupId", void 0), Y([B()], $.prototype, "menu", void 0), Y([B()], $.prototype, "shortcutsOpen", void 0), Y([B()], $.prototype, "renameRequestId", void 0), Y([B()], $.prototype, "preview", void 0), Y([B()], $.prototype, "loading", void 0), Y([B()], $.prototype, "saving", void 0), Y([B()], $.prototype, "dirty", void 0), Y([B()], $.prototype, "conflict", void 0), Y([B()], $.prototype, "conflictError", void 0), Y([B()], $.prototype, "assistantSave", void 0), Y([B()], $.prototype, "error", void 0), Y([B()], $.prototype, "galleryFailure", void 0), Y([B()], $.prototype, "draggingCatalog", void 0), Y([B()], $.prototype, "undoCount", void 0), Y([B()], $.prototype, "redoCount", void 0), Y([B()], $.prototype, "pendingDeleteIds", void 0), Y([B()], $.prototype, "pendingLayout", void 0), Y([B()], $.prototype, "pendingLayoutChoice", void 0), Y([B()], $.prototype, "pendingSettings", void 0), Y([B()], $.prototype, "pendingConversion", void 0), Y([B()], $.prototype, "isConversionSlow", void 0), Y([B()], $.prototype, "refusal", void 0), Y([B()], $.prototype, "layoutNote", void 0), Y([B()], $.prototype, "leftCollapsed", void 0), Y([B()], $.prototype, "rightCollapsed", void 0), Y([B()], $.prototype, "inspectorWidth", void 0), Y([B()], $.prototype, "snapEnabled", void 0), Y([B()], $.prototype, "isOverTouch", void 0), Y([B()], $.prototype, "alignTo", void 0), Y([B()], $.prototype, "viewport", void 0), Y([B()], $.prototype, "openPanel", void 0), Y([B()], $.prototype, "sheetHeight", void 0), Y([B()], $.prototype, "canvasRoom", void 0), Y([B()], $.prototype, "newDashboardOpen", void 0), Y([B()], $.prototype, "newDashboard", void 0), Y([B()], $.prototype, "newStarter", void 0), Y([B()], $.prototype, "settingsDialog", void 0), Y([B()], $.prototype, "triedDashboard", void 0), Y([B()], $.prototype, "displayDevices", void 0), Y([B()], $.prototype, "unavailableDisplays", void 0), Y([B()], $.prototype, "uploadSettings", void 0), Y([B()], $.prototype, "hasColorLibrary", void 0), Y([B()], $.prototype, "knownDisplays", void 0), Y([B()], $.prototype, "guideNews", void 0), Y([B()], $.prototype, "dashboardDialog", void 0), Y([B()], $.prototype, "dashboardDraft", void 0), Y([B()], $.prototype, "deleting", void 0), Y([B()], $.prototype, "versionsOf", void 0), Y([B()], $.prototype, "versionsNotice", void 0), Y([B()], $.prototype, "versionsLostOf", void 0), Y([B()], $.prototype, "versionsError", void 0), Y([B()], $.prototype, "dashboardLanguages", void 0), Y([B()], $.prototype, "layoutLimits", void 0), Y([B()], $.prototype, "layoutFrames", void 0), Y([B()], $.prototype, "layoutDraft", void 0), Y([B()], $.prototype, "basicStep", void 0), Y([B()], $.prototype, "selectedRegionId", void 0), Y([B()], $.prototype, "moveMessage", void 0), Y([V("ods-canvas")], $.prototype, "canvas", void 0), Y([V("ods-gallery")], $.prototype, "gallery", void 0), Y([V("ods-proposal-dialog")], $.prototype, "proposalDialog", void 0), Y([V("ods-header")], $.prototype, "header", void 0), Y([V(".shell")], $.prototype, "editor", void 0), Y([V("ods-inspector")], $.prototype, "inspector", void 0), Y([V("ods-library")], $.prototype, "library", void 0), Y([V("ods-panel-sheet")], $.prototype, "panelSheet", void 0), Y([V("ods-settings")], $.prototype, "settings", void 0), Y([V("ods-selection-bar")], $.prototype, "selectionBar", void 0), Y([V("[slot=start]")], $.prototype, "startPanel", void 0), Y([B()], $.prototype, "photoInDialog", void 0), Y([B()], $.prototype, "drawingQuestion", void 0), Y([B()], $.prototype, "isKeepingPicture", void 0), $ = Y([R("ods-app")], $);
+Y([z({ attribute: !1 })], $.prototype, "hass", void 0), Y([B()], $.prototype, "dashboards", void 0), Y([B()], $.prototype, "brokenDashboards", void 0), Y([B()], $.prototype, "view", void 0), Y([B()], $.prototype, "closedWarnings", void 0), Y([B()], $.prototype, "widgets", void 0), Y([B()], $.prototype, "widgetErrors", void 0), Y([B()], $.prototype, "notice", void 0), Y([B()], $.prototype, "sending", void 0), Y([B()], $.prototype, "sent", void 0), Y([B()], $.prototype, "severalGotId", void 0), Y([B()], $.prototype, "sendChoice", void 0), Y([B()], $.prototype, "importing", void 0), Y([B()], $.prototype, "yamlDraft", void 0), Y([B()], $.prototype, "yamlProblem", void 0), Y([B()], $.prototype, "applyingYaml", void 0), Y([B()], $.prototype, "leavingYaml", void 0), Y([B()], $.prototype, "primitives", void 0), Y([B()], $.prototype, "current", void 0), Y([B()], $.prototype, "selection", void 0), Y([B()], $.prototype, "enteredGroupId", void 0), Y([B()], $.prototype, "menu", void 0), Y([B()], $.prototype, "shortcutsOpen", void 0), Y([B()], $.prototype, "renameRequestId", void 0), Y([B()], $.prototype, "preview", void 0), Y([B()], $.prototype, "loading", void 0), Y([B()], $.prototype, "saving", void 0), Y([B()], $.prototype, "dirty", void 0), Y([B()], $.prototype, "conflict", void 0), Y([B()], $.prototype, "conflictError", void 0), Y([B()], $.prototype, "assistantSave", void 0), Y([B()], $.prototype, "error", void 0), Y([B()], $.prototype, "galleryFailure", void 0), Y([B()], $.prototype, "draggingCatalog", void 0), Y([B()], $.prototype, "undoCount", void 0), Y([B()], $.prototype, "redoCount", void 0), Y([B()], $.prototype, "pendingDeleteIds", void 0), Y([B()], $.prototype, "pendingLayout", void 0), Y([B()], $.prototype, "pendingLayoutChoice", void 0), Y([B()], $.prototype, "pendingSettings", void 0), Y([B()], $.prototype, "pendingConversion", void 0), Y([B()], $.prototype, "isConversionSlow", void 0), Y([B()], $.prototype, "refusal", void 0), Y([B()], $.prototype, "layoutNote", void 0), Y([B()], $.prototype, "leftCollapsed", void 0), Y([B()], $.prototype, "rightCollapsed", void 0), Y([B()], $.prototype, "inspectorWidth", void 0), Y([B()], $.prototype, "snapEnabled", void 0), Y([B()], $.prototype, "isOverTouch", void 0), Y([B()], $.prototype, "alignTo", void 0), Y([B()], $.prototype, "viewport", void 0), Y([B()], $.prototype, "openPanel", void 0), Y([B()], $.prototype, "sheetHeight", void 0), Y([B()], $.prototype, "canvasRoom", void 0), Y([B()], $.prototype, "newDashboardOpen", void 0), Y([B()], $.prototype, "newDashboard", void 0), Y([B()], $.prototype, "newStarter", void 0), Y([B()], $.prototype, "settingsDialog", void 0), Y([B()], $.prototype, "triedDashboard", void 0), Y([B()], $.prototype, "displayDevices", void 0), Y([B()], $.prototype, "unavailableDisplays", void 0), Y([B()], $.prototype, "uploadSettings", void 0), Y([B()], $.prototype, "hasColorLibrary", void 0), Y([B()], $.prototype, "knownDisplays", void 0), Y([B()], $.prototype, "guideNews", void 0), Y([B()], $.prototype, "dashboardDialog", void 0), Y([B()], $.prototype, "dashboardDraft", void 0), Y([B()], $.prototype, "deleting", void 0), Y([B()], $.prototype, "versionsOf", void 0), Y([B()], $.prototype, "versionsNotice", void 0), Y([B()], $.prototype, "versionsLostOf", void 0), Y([B()], $.prototype, "versionsError", void 0), Y([B()], $.prototype, "dashboardLanguages", void 0), Y([B()], $.prototype, "layoutLimits", void 0), Y([B()], $.prototype, "layoutFrames", void 0), Y([B()], $.prototype, "layoutDraft", void 0), Y([B()], $.prototype, "basicStep", void 0), Y([B()], $.prototype, "selectedRegionId", void 0), Y([B()], $.prototype, "moveMessage", void 0), Y([V("ods-canvas")], $.prototype, "canvas", void 0), Y([V("ods-gallery")], $.prototype, "gallery", void 0), Y([V("ods-proposal-dialog")], $.prototype, "proposalDialog", void 0), Y([V("ods-header")], $.prototype, "header", void 0), Y([V(".shell")], $.prototype, "editor", void 0), Y([V("ods-inspector")], $.prototype, "inspector", void 0), Y([V("ods-library")], $.prototype, "library", void 0), Y([V("ods-panel-sheet")], $.prototype, "panelSheet", void 0), Y([V("ods-settings")], $.prototype, "settings", void 0), Y([V("ods-selection-bar")], $.prototype, "selectionBar", void 0), Y([V("[slot=start]")], $.prototype, "startPanel", void 0), Y([B()], $.prototype, "comparesColors", void 0), Y([B()], $.prototype, "photoInDialog", void 0), Y([B()], $.prototype, "drawingQuestion", void 0), Y([B()], $.prototype, "isKeepingPicture", void 0), $ = Y([R("ods-app")], $);
 //#endregion
 export { $ as OdsApp };

@@ -164,7 +164,8 @@ import {
   versionTime,
   takesSameElements,
 } from "./dashboards";
-import { firstDisplay, misfitDevice } from "./display-choice";
+import { fullColorText } from "./color-settings";
+import { colorSituation, firstDisplay, misfitDevice } from "./display-choice";
 import {
   chooseFile,
   downloadFile,
@@ -1032,6 +1033,8 @@ export class OdsApp extends LitElement {
   private previewRequest = 0;
   /** Whether the last picture could not be drawn, so that waiting for it does not help. */
   private hasPreviewFailed = false;
+  /** Whether the user wants to see the picture before it gets the colors of the display. */
+  @state() private comparesColors = false;
   /** The display that the view of the canvas was made for, by its size. */
   private viewedDisplay?: Dashboard["display"];
   private layoutRequest = 0;
@@ -1489,6 +1492,7 @@ export class OdsApp extends LitElement {
     try {
       const created = await this.addNew(withFittingLayout(this.newDashboard));
       this.current = structuredClone(created);
+      this.comparesColors = false;
       this.viewedDisplay = undefined;
       this.clearSelection();
       this.dirty = false;
@@ -2423,6 +2427,7 @@ export class OdsApp extends LitElement {
   private loadDashboard(dashboard: Dashboard): void {
     this.leaveCurrentItems();
     this.current = structuredClone(dashboard);
+    this.comparesColors = false;
     this.sendChoice = undefined;
     this.basicStep = widgetsOf(dashboard).length > 0 ? "widgets" : "layout";
     this.openPanel = undefined;
@@ -3795,7 +3800,11 @@ export class OdsApp extends LitElement {
     const { hass } = this;
     const composedFrom = structuredClone(this.current);
     try {
-      const result = await api.composePreview(hass, composedFrom);
+      const result = await api.composePreview(
+        hass,
+        composedFrom,
+        this.showsOriginalColors
+      );
       if (request === this.previewRequest) {
         this.keepClosedWarnings(composedFrom.id, result.warnings);
         this.preview = { ...result, composedFrom };
@@ -3807,6 +3816,22 @@ export class OdsApp extends LitElement {
       this.error = messageFrom(error, strings.app.previewFailed);
       if (request === this.previewRequest) this.hasPreviewFailed = true;
     }
+  }
+  private get fullColorReason(): string | undefined {
+    if (!this.current) return undefined;
+    const { displayDevices, hasColorLibrary } = this;
+    return fullColorText(
+      colorSituation(this.current.display, displayDevices, hasColorLibrary)
+    );
+  }
+  private get showsOriginalColors(): boolean {
+    return this.comparesColors && this.fullColorReason === undefined;
+  }
+  private toggleOriginalColors(): void {
+    this.comparesColors = !this.comparesColors;
+    // Its address may be gone by the time it is wanted again.
+    if (this.preview) this.preview.originalUrl = undefined;
+    if (this.comparesColors) void this.composePreview();
   }
   /** The open dashboard gets a new picture. Nothing in it changes, so it stays saved. */
   private readonly drawAgainFor = (deviceId: string): void => {
@@ -6508,6 +6533,8 @@ export class OdsApp extends LitElement {
         .selectedItemIds=${this.selection}
         .enteredGroupId=${this.enteredGroupId}
         .snapEnabled=${this.snapEnabled}
+        .showsOriginalColors=${this.showsOriginalColors}
+        .fullColorReason=${this.fullColorReason}
         .alignTo=${this.alignTo}
         .acceptingDrop=${this.draggingCatalog}
         .canUndo=${this.undoCount > 0}
@@ -6535,6 +6562,7 @@ export class OdsApp extends LitElement {
         @gesture-cancel=${this.onGestureCancel}
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @snap-toggle=${this.toggleSnap}
+        @original-colors-toggle=${this.toggleOriginalColors}
         @align-target-change=${this.onAlignTargetChange}
         @region-select=${this.onRegionSelect}
         @region-move=${this.onRegionMove}

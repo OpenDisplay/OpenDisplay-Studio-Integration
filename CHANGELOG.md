@@ -312,6 +312,9 @@
   display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
   OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
   "Sending". Without them the defaults apply.
+- Compare the picture with what your display makes of it. The button "Show without color handling"
+  above the canvas shows it in full color until you press it again. Only the view changes. This needs
+  OpenDisplay from HACS.
 - See when a text or icon is hard to read on your display. Studio says so in the editor and in "Try
   another display" if its color is too close to what is behind it, such as yellow on white, or
   almost the same, such as red on black on a black and white display. Press "Select" beside the
