@@ -1507,5 +1507,17 @@ Inklet. That makes eight such threads at most. Everything but Inklets is still d
 `late_notice.py` measures the time from the moment the thread begins, not while a job waits for its
 place.
 
+A pasted SVG drawing is turned into a PNG by `resvg-py`, in a short process of its own
+(`svg_drawings.py` starts `svg_helper.py`). Studio never imports that library, because it would hold
+up all of Home Assistant. The process takes one of the two render places, and no Image uses it yet.
+
+- It gets no environment, and after it has loaded the library it can open no file and no connection.
+  It has 256 MB of memory. A system that refuses one of these limits draws no SVG at all.
+- It may take 10 seconds to start and then 2 seconds to draw. After that it is ended, also when Home
+  Assistant stops. If the request is cancelled, it goes on for that time, and its picture is kept.
+- The PNGs are kept in memory only, 64 and 8 MB at most, and a failure for 10 minutes. A failure has
+  one of three reasons and nothing of the drawing, so none gets into the log.
+- Without the library everything but these drawings works.
+
 Timings cover queue wait, data resolution, compilation, ODL rendering, PNG encoding, and the
 complete pipeline. No separate Renderer App or browser process is involved.

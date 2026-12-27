@@ -51,6 +51,7 @@ from .send_action import async_register_send_action
 from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .show_message import async_register_message_action
+from .svg_drawings import SvgDrawings
 from .thumbnails import Thumbnails
 from .update_problems import UpdateProblems
 from .websocket import async_register_commands
@@ -72,6 +73,7 @@ class OpenDisplayStudioData:
     group_templates: GroupTemplates
     fonts: FontLibrary
     renderer: OdlRenderService
+    svg_drawings: SvgDrawings
     widgets: WidgetRegistry
     delivery_times: DeliveryTimes
     pending_sends: PendingSends
@@ -144,6 +146,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
         group_templates=group_templates,
         fonts=fonts,
         renderer=renderer,
+        svg_drawings=SvgDrawings(renderer),
         widgets=widgets,
         delivery_times=DeliveryTimes(hass),
         pending_sends=PendingSends(hass),
