@@ -1,6 +1,7 @@
 import { hasSizeOf } from "./display-choice";
 import { codeFrom, isUnanswered, messageFrom } from "./error-message";
 import { momentText, type Clock } from "./moment-text";
+import { isMessage } from "./short-messages";
 import { strings } from "./strings";
 import type {
   Dashboard,
@@ -238,6 +239,7 @@ export const nameOf = (
   { dashboard }: ScheduledDisplay,
   dashboards: Dashboard[]
 ): string | undefined => {
+  if (isMessage(dashboardId)) return strings.displays.message.name;
   // This is newer if it was renamed in another browser.
   if (dashboard?.id === dashboardId && dashboard.name) return dashboard.name;
   const known = dashboards.find(({ id }) => id === dashboardId);
@@ -373,7 +375,7 @@ export const choicesHelp = (
   return isAnyThere ? "" : strings.displays.noneFits;
 };
 
-/** The dashboard of the rule that runs, and its end. Nothing once that is over without news. */
+/** What the running rule or message shows, and its end. Nothing once that is over. */
 const runningOn = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
@@ -381,13 +383,14 @@ const runningOn = (
 ): { name?: string; end: string } | undefined => {
   const { running } = display;
   if (!running || isOver(running.endsAt, clock)) return undefined;
-  return {
-    name: nameOf(running.dashboardId, display, dashboards),
-    end: momentText(running.endsAt, clock),
-  };
+  const name =
+    running.kind === "message"
+      ? strings.displays.message.name
+      : nameOf(running.dashboardId, display, dashboards);
+  return { name, end: momentText(running.endsAt, clock) };
 };
 
-/** The dashboard of the rule that runs, and until when. Empty if none runs. */
+/** What the running rule or message shows, and until when. Empty if none runs. */
 export const runningText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
@@ -402,15 +405,24 @@ export const runningText = (
 
 /**
  * The same as a sentence, wherever something else may be on the display. It does not say what
- * comes next there, because that depends on everything that waits.
+ * comes next there, because that depends on everything that waits. A message is told only
+ * if its picture surely got there last: it does not come back over one that a person sent.
  */
 export const ruleText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): string => {
-  const rule = runningOn(display, dashboards, clock);
-  return rule ? strings.displays.rules.runs(rule.name ?? "", rule.end) : "";
+  const { running, pending, lastDashboardId } = display;
+  const shown = runningOn(display, dashboards, clock);
+  if (!shown) return "";
+  const { message, rules } = strings.displays;
+  if (running?.kind !== "message") {
+    return rules.runs(shown.name ?? "", shown.end);
+  }
+  return isMessage(lastDashboardId) && !isMessage(pending?.dashboardId)
+    ? message.isShown(shown.end)
+    : "";
 };
 
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */
@@ -470,14 +482,17 @@ const updateText = (
     pending.dashboardId === (dashboardId ?? display.dashboard?.id)
       ? undefined
       : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
+  const isForMessage =
+    isMessage(pending.dashboardId) && !isOver(display.running?.endsAt, clock);
   return [
     ...(time ? [waiting.at(time)] : []),
     ...(other ? [waiting.other(other)] : []),
+    ...(isForMessage ? [strings.displays.message.isWaiting] : []),
     reasonText(pending.reason, durationText(shortest, clock.language)),
   ].join(" ");
 };
 
-/** When the display is updated next, or what it waits for and why, and the rule that runs. */
+/** When the display is updated next, or what it waits for and why, and what runs. */
 export const nextUpdateText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],

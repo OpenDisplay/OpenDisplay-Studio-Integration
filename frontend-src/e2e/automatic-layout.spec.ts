@@ -1258,30 +1258,41 @@ test.describe("a container that starts or stops arranging its elements", () => {
     await expect(layout(page)).toHaveValue("absolute");
   });
 
-  test("a layout starts from the picture of the last change, or not at all", async ({
+  const widenLabel = (page: Page): Promise<void> =>
+    commit(page.locator('.properties input[data-field="w"]'), "100");
+  const chooseColumn = async (page: Page) => {
+    await row(page, "fixed").click();
+    await layout(page).selectOption("Column");
+  };
+
+  test("a layout starts from the picture of the last change", async ({
     page,
   }) => {
     await open(page, labels.name, "label");
-    const change = async (width: string) => {
-      const input = page.locator('.properties input[data-field="w"]');
-      await row(page, "label").click();
-      await commit(input, width);
-      await row(page, "fixed").click();
-      await layout(page).selectOption("Column");
-    };
     // "Fixed" takes what the elements before it leave, so it is narrower than before.
     await onCommand(page, PREVIEW, "wait");
-    await change("100");
+    await widenLabel(page);
+    await chooseColumn(page);
     await expect(layout(page)).toHaveValue("absolute");
     await finishCommands(page);
     await expect(layout(page)).toHaveValue("column");
     const { children } = await stored(page, "line");
     const fixed = children.find(({ id }) => id === "fixed");
     expect(fixed?.layoutRules).toMatchObject({ grow: 2, w: 30, h: 100 });
-    await button(page, "Undo").click();
+  });
 
+  test("a layout stays as it is if the picture for it is refused", async ({
+    page,
+  }) => {
+    await open(page, labels.name, "label");
+    await expect(
+      page.getByAltText("Authoritative rendered display preview")
+    ).toBeVisible();
     await onCommand(page, PREVIEW, "refuse");
-    await change("90");
+    await widenLabel(page);
+    // The picture of this change is refused first. Later it would hide the other failure.
+    await expect(page.getByText("dashboard limit reached")).toBeVisible();
+    await chooseColumn(page);
     await expect(
       page.getByText("The layout could not be changed")
     ).toBeVisible();

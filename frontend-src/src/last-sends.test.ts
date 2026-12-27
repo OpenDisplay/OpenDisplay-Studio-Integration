@@ -236,6 +236,20 @@ describe("what became of a send", () => {
   });
 });
 
+it("a message is named, whoever sent it, and is never a deleted dashboard", () => {
+  const message = { dashboardId: "message-0f3a", dashboardName: "" };
+  const cause = "message";
+  expect(row({ ...message, cause, detail: null })).toMatchObject({
+    dashboard: "A message",
+    sentence: "Updated because an automation showed a message",
+  });
+  const detail = "2026-12-24T14:05:00+00:00";
+  expect(row({ ...message, cause: "resent", detail })).toMatchObject({
+    dashboard: "A message",
+    sentence: "Updated because somebody sent the picture of 14:05 again",
+  });
+});
+
 describe("words that this page does not know", () => {
   const unknown = "from_the_future" as never;
 

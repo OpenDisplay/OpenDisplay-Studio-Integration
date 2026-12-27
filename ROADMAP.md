@@ -2521,7 +2521,7 @@ the same display.
     on the display, and is part of what comes later today. Nothing starts one yet.
   - [ ] **15.12b2** A message that runs is drawn with the mark of a low battery, sent and tried
     again.
-  - [ ] **15.12c** The panel says "a message" wherever one can appear.
+  - [x] **15.12c** The panel says "a message" wherever one can appear.
   - [ ] **15.12d** The action `show_message`.
 
 - [x] **15.13 Display health dashboard.** The tab `Displays` of the settings lists all displays

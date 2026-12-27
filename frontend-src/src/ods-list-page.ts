@@ -574,7 +574,10 @@ export class OdsListPage extends LitElement {
   /** What saving does beside storing the list, and what the list needs to go on. */
   private renderEffects(): TemplateResult {
     const { display, dashboards, hass } = this;
-    const { begins, endsRules, needsUpdates } = strings.displays.list.page;
+    const { list, message } = strings.displays;
+    const { begins, endsRules, needsUpdates } = list.page;
+    const isMessage = display.running?.kind === "message";
+    const ends = isMessage ? message.endsWithSave : endsRules;
     const isBeginning = !usesList(display);
     const isUsualThere = hasUsual(display);
     const runs = runningText(display, dashboards, clockOf(hass)) !== "";
@@ -582,7 +585,7 @@ export class OdsListPage extends LitElement {
     const isOff = isUsualThere && !scheduleOf(display).automatic;
     return html`
       ${renderHelp(isBeginning && isUsualThere ? begins : "")}
-      ${renderHelp(isBeginning && runs ? endsRules : "")}
+      ${renderHelp(isBeginning && runs ? ends : "")}
       ${renderHelp(isOff ? needsUpdates : "")}
     `;
   }
