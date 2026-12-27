@@ -1523,7 +1523,8 @@ export type SendCause =
   | "margins"
   | "resent"
   | "rule"
-  | "rule_ended";
+  | "rule_ended"
+  | "message";
 
 /** What became of it. The first two are not final. */
 export type SendResult =

@@ -65,6 +65,7 @@ const CAUSES: Record<SendCause, string> = {
   resent: "somebody sent an earlier picture again",
   rule: "the rule “sensor.outside” started",
   rule_ended: "the rule “sensor.outside” was over",
+  message: "an automation showed a message",
 };
 
 const FAILURES: Record<SendFailure, string> = {

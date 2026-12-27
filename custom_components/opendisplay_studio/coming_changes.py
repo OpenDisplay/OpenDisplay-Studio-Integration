@@ -1,9 +1,10 @@
 """
 Which changes of a display are still to come today, as far as that is known.
 
-That are the starts of rules at fixed times, the ends of rules, the turns of a list, and
-the end of a pause. Nobody knows when another trigger fires. It is worked out with the
-same functions that decide what a display shows, so it follows the same order.
+That are the starts of rules at fixed times, the ends of rules and messages, the turns
+of a list, and the end of a pause. Nobody knows when another trigger fires. It is worked
+out with the same functions that decide what a display shows, so it follows the same
+order.
 
 The time of a turn counts from the arrival of its first picture. Here an upload takes no
 time, but a picture that is in no hurry waits for the shortest interval, as it really
@@ -33,8 +34,11 @@ from .what_runs import (
     AGAIN_TIME,
     Running,
     Target,
+    end_of,
     ends_at,
+    is_message_id,
     nobody_wants,
+    source_of,
     still_running,
     what_should_show,
     with_started,
@@ -333,13 +337,18 @@ class _Day:
     @property
     def sent_after_pause(self) -> str | None:
         """Return the dashboard that the end of a pause brings, if it brings one."""
-        is_sent = self._is_automatic or self._has_change
+        is_sent = self._is_refreshed or self._has_change
         return self.dashboard_id if is_sent else None
+
+    @property
+    def _is_refreshed(self) -> bool:
+        """Whether what should be there is sent again. A message goes out only once."""
+        return self._is_automatic and not is_message_id(self._shown() or "")
 
     def _told(self) -> str | None:
         """Return the dashboard that should be there. None if another picture stays."""
         shown = self._shown()
-        is_right = self._is_automatic or self._has_change or shown == self._arrived_id
+        is_right = self._is_refreshed or self._has_change or shown == self._arrived_id
         return shown if is_right else None
 
     def _note_change(self, *, has_started: bool) -> None:
@@ -375,9 +384,12 @@ class _Day:
         return dashboard_ends_at(self._entries, self._place, self._can_show)
 
     def ends(self) -> Iterator[datetime]:
-        """Return when each rule ends that runs now."""
+        """Return when each rule and message ends that runs now."""
         for one in self._running:
-            end = self._ends_at(one.rule_id, one.started_at)
+            if one.message is not None:
+                end = end_of(one, self._find_rule, self._zone)
+            else:
+                end = self._ends_at(one.rule_id, one.started_at)
             if end is not None:
                 yield end
 
@@ -455,8 +467,8 @@ class _Day:
         )
 
     def _dashboards_of(self, running: tuple[Running, ...]) -> set[str]:
-        rules = [self._find_rule(one.rule_id) for one in running]
-        shown = {rule.dashboard_id or self._normal_id for rule in rules if rule}
+        sources = [source_of(one, self._find_rule) for one in running]
+        shown = {one.dashboard_id or self._normal_id for one in sources if one}
         return {dashboard_id for dashboard_id in shown if dashboard_id}
 
     def _is_there_what_ended(
@@ -560,6 +572,12 @@ class _Day:
         # From now on nothing is there that somebody sent.
         self._showing = Showing()
         self._delivered_at = arrived_at
+        # Nobody can draw a message again whose text is lost.
+        self._running = tuple(
+            one
+            for one in self._running
+            if not one.has_lost_text or one.rule_id == self._there_id
+        )
         if (
             place is not None
             and not place.has_arrived

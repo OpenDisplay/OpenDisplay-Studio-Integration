@@ -8,12 +8,13 @@ the grid of regions. The order of the items is the order in which they are drawn
 may overlap and carry persistent visibility and position-lock flags.
 
 Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
-[schedule](#automatic-refreshing), [the rules that run now](#rules), the [settings](#margins), a
-[pause](#pause) and its end, the time of the last update, the [last sends](#the-last-sends) and
-since when [its updates fail](#a-display-that-cannot-be-updated). It also stores the
-[group templates](#group-templates) of the Library. For rules it keeps until when their
-triggers were checked, and for a [list of dashboards](#lists-of-dashboards) the place in it. Later it
-will also keep the user's own looks (ROADMAP 19.9).
+[schedule](#automatic-refreshing), [the rules and messages that run now](#rules), the
+[settings](#margins), a [pause](#pause) and its end, the time of the last update, the [last
+sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). It
+also stores the [group templates](#group-templates) of the Library. The text of a message is never
+stored. For rules it keeps until when their triggers were checked, and for a [list of
+dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
+(ROADMAP 19.9).
 
 A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
 one widget in each, and the backend sets the frames.
@@ -457,6 +458,27 @@ be shown (it is there, Ready, valid and has the right size), else that of an old
 normal dashboard. A start puts a rule on top and counts anew. One without an end removes the earlier
 ones without an end. `until` is the next time that the clock says so after the start.
 
+**A short message** runs beside the rules, like one with an end that is in a hurry. Nothing starts
+one yet (ROADMAP 15.12d). `Message` in `what_runs.py` has an ID of its own that begins with
+`message-` (`is_message_id`). It stands wherever that of a dashboard stands: in the target, the last
+sends and the forecast. So its start, its end, the return and the order are those of rules. It can
+always be shown. It is stored as `{kind: "message", id, startedAt, endsAt}`, with 1 minute to 7 days
+between the two times. `RunningRules.show_message` counts at most 12 new ones an hour on a display,
+in a `RuleLimit` of their own.
+
+After a restart the text is lost, and nobody can draw the message again. All it can do is stay on
+the display until its end, or until Studio sends anything else there. Then it is over for good:
+
+- When Studio begins, unless `_is_there_for_sure`: the newest of the last sends is of this message,
+  Studio sent it, it was delivered or nobody can tell, no older picture arrived after it, and the
+  time of the last delivery is not before it. In doubt the display gets a picture too many.
+- When the upload of the next picture begins, whoever sends that. If it fails, nobody knows what the
+  display shows.
+
+If a message is over by then, or the log shows one last that is not wanted, what should be there
+goes out as a return, unless something else was sent after its start. The send of a message, and the
+one that takes its place, are written to the file after 1 second, also without rules.
+
 `running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`: `{"displays":
 {<owner>: {"running": [...], "checkedAt": <time>, "place": {...}}}}`. The owner is the device ID so
 far. What it does not know in that file stays there: other keys, and what runs with another `kind`.
@@ -533,11 +555,11 @@ no request is stored, and `is_overridden` asks once more right before the upload
 
 `opendisplay_studio/end_display_rules` takes `device_id`, is for administrators only and ends all
 that runs. The error is `display_unknown`. `subscribe_displays` has `running` for each display, null
-or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
-normal one. After a send the panel says only which rule runs and until when (`ruleText`), and not
-what comes next: an automation can go first, a send can fail, and what a person sent stays at the
-end of the rule. After that end it names no rule until news come, because an earlier one can run
-then.
+or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. A message has only `kind` and
+`endsAt`. `dashboard` there is still the normal one. After a send the panel says only which rule
+runs and until when (`ruleText`), and not what comes next: an automation can go first, a send can
+fail, and what a person sent stays at the end of the rule. After that end it names no rule until
+news come, because an earlier one can run then.
 
 **What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the
 changes after now and before the next midnight of Home Assistant, by time. Each has `at`, the
@@ -554,6 +576,8 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
   at before it. The `dashboardId` is null if nothing is sent then: the normal dashboard cannot be
   shown, or `automatic` is off and no change waits. Without an end, or with one after today, there
   are no items.
+- A message goes out only once, so the end of a pause over one has no dashboard if it is there. One
+  without its text is gone after the next picture.
 - With `automatic` off only what is sent is told, so the end of a rule can be left out. `_note_change`
   decides that as `RunningRules` does: what a person sent stays, unless a rule begins after it.
 - `validUntil` is that midnight. After it the forecast says nothing, also not that nothing comes.
@@ -1086,9 +1110,10 @@ the list is empty. Each has:
   `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
   off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
   `retry`. `resent` is a person who sent an earlier picture again. `rule` and `rule_ended` are the
-  start of a rule and the return after it, and `next` and `previous` a rule that moved the list.
+  start of a rule and the return after it or after a short message, `message` is such a message, and
+  `next` and `previous` are a rule that moved the list.
   `detail` is the entity ID for `entity`, the time of the picture for `resent`, the name of the rule
-  as it was then for the last four, else null.
+  as it was then for the four of rules, else null.
 - `result`: `sending` and `queued` are not final. The others are `delivered`, `unconfirmed`,
   `unchanged`, `replaced`, `dropped`, `failed`, `cancelled` and `paused`.
 - `reason`, or null. For `unchanged`: `already_waiting`. For `dropped`: `expired`, `not_delivered`,

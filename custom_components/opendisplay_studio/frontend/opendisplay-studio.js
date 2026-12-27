@@ -5481,7 +5481,8 @@ var $o = 60, es = 3600, ts = (e, t) => {
 				retry: "the last try did not work",
 				margins: "the margins of the display were changed",
 				rule: "a rule started",
-				rule_ended: "what it showed for a while was over"
+				rule_ended: "what it showed for a while was over",
+				message: "an automation showed a message"
 			},
 			failures: {
 				dashboard_broken: "the dashboard is broken",
@@ -9347,7 +9348,8 @@ var $o = 60, es = 3600, ts = (e, t) => {
 				retry: "der letzte Versuch fehlgeschlagen ist",
 				margins: "die Ränder des Displays geändert wurden",
 				rule: "eine Regel begonnen hat",
-				rule_ended: "zu Ende war, was es vorübergehend gezeigt hat"
+				rule_ended: "zu Ende war, was es vorübergehend gezeigt hat",
+				message: "eine Automation eine Nachricht gezeigt hat"
 			},
 			failures: {
 				dashboard_broken: "Das Dashboard ist defekt",

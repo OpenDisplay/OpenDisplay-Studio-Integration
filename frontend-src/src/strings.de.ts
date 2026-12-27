@@ -822,6 +822,7 @@ export const german: StringsOverride = {
         margins: "die Ränder des Displays geändert wurden",
         rule: "eine Regel begonnen hat",
         rule_ended: "zu Ende war, was es vorübergehend gezeigt hat",
+        message: "eine Automation eine Nachricht gezeigt hat",
       },
       failures: {
         dashboard_broken: "Das Dashboard ist defekt",

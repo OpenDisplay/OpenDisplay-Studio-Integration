@@ -28,7 +28,16 @@ START: Final = Cause("start")
 RETRY: Final = Cause("retry")
 # With these the first drawing begins, whatever else is due by then.
 BEGINNINGS: Final = frozenset(
-    {"start", "chosen", "rule", "rule_ended", "turn", "next", "previous"}
+    {
+        "start",
+        "chosen",
+        "rule",
+        "rule_ended",
+        "message",
+        "turn",
+        "next",
+        "previous",
+    }
 )
 # How many changes during one drawing are told apart. Of more, the last ones count.
 MAX_CHANGES: Final = 100

@@ -47,6 +47,8 @@ type CauseKind = Literal[
     # detail.
     "rule",
     "rule_ended",
+    # An automation showed a short message.
+    "message",
     # The last attempt failed.
     "retry",
     # A person sent the picture of an earlier send again. When that was made is the
