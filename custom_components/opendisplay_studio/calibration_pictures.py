@@ -10,7 +10,6 @@ from __future__ import annotations
 from base64 import b64encode
 from io import BytesIO
 from itertools import product
-from math import sqrt
 from typing import TYPE_CHECKING, Any, Final, Literal, get_args
 
 from homeassistant.util import dt as dt_util
@@ -35,6 +34,8 @@ from .send_checks import available_display
 from .widgets import common_strings
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.core import HomeAssistant
 
     from .rendering import OdlRenderService
@@ -77,7 +78,7 @@ def colors_picture(size: Size, palette: str, language: str) -> list[Element]:
     elements = []
     for color, value, area in zip(palette_inks(palette), values, areas, strict=True):
         middle = (area.x + area.width // 2, area.y + area.height // 2)
-        text_size = min(area.width // 6, area.height // 3)
+        text_size = _name_size(area.width, area.height)
         readable = "black" if lightness(value) >= 0.5 else "white"
         # A gray has only its number.
         name = names.get(f"color.{color}", color.removeprefix("gray"))
@@ -105,7 +106,8 @@ def shades_picture(size: Size) -> list[Element]:
         for step in range(0, STEPS, every)
     ]
     return [
-        _shades(Box(0, 0, width, strip), SMOOTH),
+        # With more shades than columns it would end before white.
+        _shades(Box(0, 0, width, strip), min(SMOOTH, width)),
         _shades(Box(0, below, width, height - below), STEPS),
         *numbers,
     ]
@@ -148,13 +150,18 @@ def edges_picture(size: Size, hidden: Margins) -> list[Element]:
     box = visible_box(size, hidden)
     last_x, last_y = box.right - 1, box.bottom - 1
     spacing = 50 if min(box.width, box.height) >= 200 else 25
-    across = [*range(box.x, last_x, spacing), last_x]
-    down = [*range(box.y, last_y, spacing), last_y]
     grid = [
-        *(_line((x, box.y), (x, last_y)) for x in across),
-        *(_line((box.x, y), (last_x, y)) for y in down),
+        *_upright_lines(box, range(box.x + spacing, last_x, spacing)),
+        *_flat_lines(box, range(box.y + spacing, last_y, spacing)),
     ]
-    step, furthest = _marks_for(box)
+    border = [
+        *_upright_lines(box, (box.x, last_x)),
+        *_flat_lines(box, (box.y, last_y)),
+    ]
+    chosen = _marks_for(box)
+    if chosen is None:
+        return [*grid, *border]
+    step, furthest = chosen
     count = furthest // step + 1
     length, depth = count * MARK_ROOM, furthest + NUMBER_ROOM
     left, top = (last_x + box.x - length) // 2, (last_y + box.y - length) // 2
@@ -175,18 +182,26 @@ def edges_picture(size: Size, hidden: Margins) -> list[Element]:
             *_mark(far, (box.x + far, y), (1, 0)),
             *_mark(far, (last_x - far, y), (-1, 0)),
         ]
-    return [*grid, *(_area(area, "white") for area in clear), *marks]
+    return [*grid, *(_area(area, "white") for area in clear), *border, *marks]
 
 
-def _marks_for(box: Box) -> tuple[int, int]:
-    """Return the best marks of which those of one edge cover no other ones."""
+def _upright_lines(box: Box, places: Iterable[int]) -> list[Element]:
+    return [_line((x, box.y), (x, box.bottom - 1)) for x in places]
+
+
+def _flat_lines(box: Box, places: Iterable[int]) -> list[Element]:
+    return [_line((box.x, y), (box.right - 1, y)) for y in places]
+
+
+def _marks_for(box: Box) -> tuple[int, int] | None:
+    """Return the best marks that cover no other ones, None if there is no room."""
     shorter, longer = sorted((box.width, box.height))
     for step, furthest in MARKS:
         length = (furthest // step + 1) * MARK_ROOM
         depth = 2 * (furthest + NUMBER_ROOM)
         if max(length, depth) <= shorter and length + depth <= longer:
             return step, furthest
-    return MARKS[-1]
+    return None
 
 
 def _mark(far: int, place: Size, inwards: Size) -> list[Element]:
@@ -206,10 +221,15 @@ def _line(start: Size, end: Size) -> Element:
 
 
 def _columns(size: Size, count: int) -> int:
-    """Return in how many columns that many areas come closest to squares."""
+    """Return in how many columns that many areas have room for the largest names."""
+    width, height = size
     even = (columns for columns in range(1, count + 1) if count % columns == 0)
-    best = sqrt(count * size[0] / size[1])
-    return min(even, key=lambda columns: max(columns / best, best / columns))
+    return max(even, key=lambda n: (_name_size(width // n, height * n // count), n))
+
+
+def _name_size(width: int, height: int) -> int:
+    """Return how large the name of a color is in an area."""
+    return min(width // 6, height // 3)
 
 
 def _cells(size: Size, columns: int, count: int) -> list[Box]:

@@ -38,7 +38,7 @@ async def async_answer(
         connection.send_error(msg["id"], "render_failed", without_addresses(err))
         return
     except HomeAssistantError as err:
-        LOGGER.warning("Could not send the picture to the display: %s", err)
+        LOGGER.warning("No picture for the display: %s", err)
         connection.send_error(msg["id"], "send_failed", str(err))
         return
     connection.send_result(msg["id"], answer)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from base64 import b64decode
+from io import BytesIO
 from itertools import combinations, cycle
 from typing import TYPE_CHECKING, Any, Final
 
@@ -40,11 +41,6 @@ if TYPE_CHECKING:
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 SHOW: Final = "calibration_picture"
-
-
-@pytest.fixture
-def uploads(hass: HomeAssistant, action: None) -> Uploads:
-    return Uploads(hass)
 
 
 def shown(answer: dict[str, Any]) -> Image.Image:
@@ -85,6 +81,17 @@ def test_no_text_covers_another_one_or_leaves_the_display(
             assert is_beside or one.bottom <= other.y or other.bottom <= one.y
 
 
+def test_the_names_of_seven_colors_can_be_read_on_a_small_square_display() -> None:
+    elements = colors_picture((200, 200), "seven_color", "de")
+    assert min(one["size"] for one in elements if one["type"] == "text") >= 9
+
+
+def test_the_shades_go_all_the_way_from_black_to_white_on_a_narrow_display() -> None:
+    for strip in shades_picture((200, 200))[:2]:
+        with Image.open(BytesIO(b64decode(strip["url"].partition(",")[2]))) as row:
+            assert (row.getpixel((0, 0)), row.getpixel((199, 0))) == (0, 255)
+
+
 @pytest.mark.parametrize("size", [LANDSCAPE, SMALL])
 async def test_a_mark_is_as_far_from_its_edge_as_its_number_says(
     hass: HomeAssistant, call: Call, size: tuple[int, int]
@@ -110,6 +117,10 @@ async def test_a_mark_is_as_far_from_its_edge_as_its_number_says(
         # At 0 is the line around the whole panel.
         assert lines[1 if number else 0] == number
         numbers[edge].append(number)
+    for x in range(width):
+        assert not drawn.getpixel((x, 0)) + drawn.getpixel((x, height - 1))
+    for y in range(height):
+        assert not drawn.getpixel((0, y)) + drawn.getpixel((width - 1, y))
     marks = [*range(0, 41, 2)] if size == LANDSCAPE else [*range(0, 25, 4)]
     assert numbers == dict.fromkeys(numbers, marks)
 
@@ -136,18 +147,34 @@ async def test_the_edges_beside_the_frame_fill_what_a_turned_display_shows(
     assert ink_box(seen) == (0, 0, *LANDSCAPE)
 
 
+async def test_a_display_too_small_for_marks_gets_only_the_grid(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call
+) -> None:
+    hall = add_display(hass, "Hall", (64, 64))
+    await hide(studio, hall, (64, 64), top=16, right=16, bottom=16, left=16)
+
+    answer = await call(SHOW, device_id=hall, picture="edges", beside_frame=True)
+
+    assert ink_box(shown(answer)) == (16, 16, 48, 48)
+
+
 @pytest.mark.usefixtures("unpaced")
 async def test_it_is_only_sent_when_asked_and_changes_nothing_of_studio(
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
     call: Call,
     uploads: Uploads,
-    hass_storage: dict[str, Any],
 ) -> None:
     hall = add_display(hass, "Hall")
+
+    def kept() -> str:
+        """Return what a user has made or set. That there was a send is in the log."""
+        settings = studio.display_settings.get(hall)
+        return repr((studio.dashboards.list(), studio.schedules.get(hall), settings))
+
     dashboard = await save(studio, deviceId=hall)
     await send(hass, dashboard["id"])
-    stored = repr(hass_storage)
+    before = kept()
 
     for kind in KINDS:
         assert (await call(SHOW, device_id=hall, picture=kind))["success"]
@@ -155,7 +182,7 @@ async def test_it_is_only_sent_when_asked_and_changes_nothing_of_studio(
     assert (await call(SHOW, device_id=hall, picture="text", send=True))["success"]
 
     assert uploads.displays == [hall] * 2
-    assert repr(hass_storage) == stored
+    assert kept() == before
     # The display shows something else now, so the unchanged dashboard goes out again.
     await send(hass, dashboard["id"])
     assert uploads.displays == [hall] * 3

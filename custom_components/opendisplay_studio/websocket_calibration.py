@@ -38,8 +38,8 @@ async def websocket_calibration_picture(
     """
     Return a test picture as the display would get it, or send exactly that.
 
-    `rotation` is how far it is turned. `fullColor` says why OpenDisplay and not Studio
-    makes its colors, None if Studio does.
+    `rotation` is how far it is turned. `fullColor` says why Studio cannot make the
+    colors of this display, None if it can. A failure is only in the log.
     """
     wanted = (msg["device_id"], msg["picture"], msg["language"])
     draw = partial(

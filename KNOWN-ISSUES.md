@@ -1615,9 +1615,18 @@ Since: 17.13-1
 
 ## The marks on the test picture for the edges end at 40 pixels and are not exact
 
-The marks are 2 pixels apart and go up to 40. On a small display they are 4 pixels apart and go up to
-24, 16 or 8, or the numbers would cover each other. So the number that somebody reads can be up to
-three pixels too large, and a frame that hides more than the last mark cannot be measured.
+The marks are 2 pixels apart and go up to 40. On a small display they are 4 pixels apart and go up
+to 24, 16 or 8, or the numbers would cover each other. A tiny display has none. So the number that
+somebody reads can be up to three pixels too large, and a frame that hides more than the last mark
+cannot be measured.
 
 Accepted: a little more room does no harm, and the margins can still be entered by hand.
+Since: 17.13-2
+
+## The preview of a test picture can be of the colors that a display had before
+
+If OpenDisplay sets a display up with other colors just while its test picture is drawn to look at it,
+the picture can still have the old colors.
+
+Accepted: the next preview is right, and sending checks for this and draws the picture again.
 Since: 17.13-2

@@ -165,8 +165,8 @@ upload when a newer one arrives. `orientation_card.py` draws the card that tells
 display hangs, with the same renderer. It goes through the same upload, but with the size and the
 [native colors](#native-colors-of-a-display) of the display and no settings of a dashboard.
 `calibration_pictures.py` draws the test pictures of a display (R 17.13) upright, to look at or to
-send. They are no dashboards, and
-nothing of them is stored. What a display was sent stays in memory with the last sends, as always.
+send. They are no dashboards. A picture that was sent stays only in memory, and its send is in the
+last sends like any other.
 `upload_settings.py` alone turns the dithering and refresh mode of the dashboard into data of that
 action, and leaves out what the installed OpenDisplay does not offer.
 

@@ -28,11 +28,6 @@ if TYPE_CHECKING:
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 
-@pytest.fixture
-def uploads(hass: HomeAssistant, action: None) -> Uploads:
-    return Uploads(hass)
-
-
 @pytest.mark.usefixtures("unpaced")
 @pytest.mark.parametrize("scheme", [ColorScheme.MONO, ColorScheme.BWGBRY])
 @pytest.mark.parametrize("rotation", ROTATIONS)
