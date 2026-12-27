@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -11,7 +12,9 @@ import pytest
 
 from custom_components.opendisplay_studio.rules import Rule
 from custom_components.opendisplay_studio.what_runs import (
+    Message,
     Running,
+    end_of,
     ends_at,
     next_time,
     nobody_wants,
@@ -27,6 +30,11 @@ TEN = datetime(2026, 12, 24, 10, tzinfo=UTC)
 
 def at(minute: float) -> datetime:
     return TEN + timedelta(minutes=minute)
+
+
+def message(name: str, minute: float, minutes: int) -> Running:
+    text = Message(name, timedelta(minutes=minutes), "Pizza is ready")
+    return Running(name, at(minute), text)
 
 
 def rule(name: str, minutes: int | None = None, until: time | None = None) -> Rule:
@@ -76,6 +84,16 @@ def test_minutes_are_real_ones_also_when_the_clock_changes() -> None:
 
     assert end == start + timedelta(hours=2)
     assert ends_at(rule("G"), start, BERLIN) is None
+    text = Running("M", start, Message("M", timedelta(hours=2), "Hello"))
+    assert end_of(text, {}.get, BERLIN) == end
+
+
+STORED_MESSAGE = {
+    "kind": "message",
+    "id": "message-1",
+    "startedAt": "2026-12-24T10:00:00+00:00",
+    "endsAt": "2026-12-24T10:10:00+00:00",
+}
 
 
 @pytest.mark.parametrize(
@@ -88,6 +106,13 @@ def test_minutes_are_real_ones_also_when_the_clock_changes() -> None:
         {"ruleId": 1, "startedAt": "2026-12-24T10:00:00+00:00"},
         {"ruleId": "a", "startedAt": "ten"},
         {"ruleId": "a", "startedAt": 10},
+        {**STORED_MESSAGE, "id": "a"},
+        {**STORED_MESSAGE, "id": None},
+        {**STORED_MESSAGE, "startedAt": "ten"},
+        {**STORED_MESSAGE, "endsAt": None},
+        {**STORED_MESSAGE, "endsAt": "2026-12-24T10:10:00"},
+        {**STORED_MESSAGE, "endsAt": "2026-12-24T09:59:59+00:00"},
+        {**STORED_MESSAGE, "endsAt": "2026-12-31T10:00:01+00:00"},
     ],
 )
 def test_a_damaged_entry_runs_nothing(damaged: object) -> None:
@@ -107,6 +132,24 @@ def test_what_is_stored_comes_back_with_what_only_a_newer_studio_knows() -> None
     assert running is not None
     assert (running.rule_id, running.started_at) == ("a", TEN)
     assert running.as_dict() == stored
+
+
+def test_a_message_is_stored_without_its_text() -> None:
+    running = message("message-1", 0, 10)
+    running = replace(running, more={"step": 3})
+
+    stored = running.as_dict()
+    restored = restored_running({**stored, "text": "Pizza"})
+
+    assert stored == {**STORED_MESSAGE, "step": 3}
+    assert restored is not None
+    assert restored.as_dict() == stored
+    assert "Pizza" not in repr(running)
+    assert restored.has_lost_text
+    assert end_of(restored, {}.get, UTC) == at(10)
+    # The clock went back by an hour. It does not last longer than it was meant to.
+    [now] = still_running((restored,), {}.get, at(-60), UTC)
+    assert end_of(now, {}.get, UTC) == at(-50)
 
 
 def test_one_that_lasts_longer_is_stored_with_its_begin() -> None:
@@ -169,6 +212,24 @@ def test_a_start_does_not_change_the_order_of_the_others() -> None:
     assert [one.rule_id for one in later] == ["K", "L", "C"]
     earlier = with_started(running, Running("C", at(0), asked=9), rules.get)
     assert [one.rule_id for one in earlier] == ["C", "K", "L"]
+
+
+def test_messages_run_in_the_order_of_all_starts() -> None:
+    """The dashboard of a rule may be a Draft, but a message can always be shown."""
+    rules = {"L": rule("L", 5), "G": rule("G")}
+    running: tuple[Running, ...] = ()
+    starts = [message("K", 0, 60), message("M", 1, 20), Running("L", at(2))]
+    for new in (*starts, Running("G", at(3))):
+        running = with_started(running, new, rules.get)
+
+    def shown(minute: float) -> str | None:
+        left = still_running(running, rules.get, at(minute), UTC)
+        target = what_should_show(left, rules.get, "N", lambda one: one in "LKMN")
+        return target and target.dashboard_id
+
+    assert [shown(minute) for minute in (3, 7, 21, 60)] == ["L", "M", "K", "N"]
+    # A rule can have any ID.
+    assert len(with_started(running, Running("K", at(4)), rules.get)) == 5
 
 
 def _newest(

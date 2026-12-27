@@ -857,6 +857,7 @@ export const strings = {
         margins: "the margins of the display were changed",
         rule: "a rule started",
         rule_ended: "what it showed for a while was over",
+        message: "an automation showed a message",
       } satisfies Record<Exclude<SendCause, "entity" | "resent">, string>,
       failures: {
         dashboard_broken: "the dashboard is broken",

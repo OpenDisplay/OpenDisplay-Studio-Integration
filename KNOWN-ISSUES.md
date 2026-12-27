@@ -596,3 +596,40 @@ What runs is stored a moment after the rule. If the power fails in between, the 
 start, but begins only at its next time. A way around: send its dashboard by hand.
 Accepted: It is one start, and only within a moment of saving. No step removes it yet.
 Since: 15.15a
+
+## The forecast can be wrong after a restart with a rule over a short message
+A restart loses the text of a message. If a rule covers the message then, the forecast may still
+say that the message comes back, but the usual dashboard does. It is right again after the next
+picture. Nothing can start a message before step 15.12d.
+Accepted: the display itself shows the right picture.
+Since: 15.12b1
+
+## Setting the clock back can allow more than 12 short messages an hour
+The messages of the last hour are counted by the clock of Home Assistant. If it is set back, the
+count begins again. The count for rules does the same. Nothing can start a message before 15.12d.
+Accepted: clocks are rarely set back, and the limit works again from then on.
+Since: 15.12b1
+
+## A short message that a person sent again can stay longer after a restart
+If a person sends the picture of a running message again and Home Assistant then restarts, the
+message is over, but its picture stays until the next refresh. With "Keep up to date" off that can
+be long. Way around: send the dashboard yourself. Nothing can start a message before 15.12d.
+Accepted: Studio does not replace at once what a person has sent.
+Since: 15.12b1
+
+## A dashboard whose ID is made by hand to look like that of a short message is treated as one
+Studio makes the IDs of dashboards and rules itself. If somebody writes one that begins with
+"message-", a display can get that dashboard once more after each restart. A rule with the ID of a
+running message makes the message last longer instead of starting. If the ID is no text, the last
+delivery is stored a little later. A way around: use the IDs that Studio gives.
+Accepted: Only an ID that is made by hand can do this. No step removes it yet.
+Since: 15.12b1
+
+## A short message can stay after its end if it arrives late, or after a power failure
+A display that sleeps can get a message after the picture that already replaced it. And if the power
+fails right after a message came back from under a rule, before the last sends were stored, Studio
+does not know that it is there again. In both cases the message can stay until the next refresh,
+which can be long with "Keep up to date" off. A way around: send the dashboard yourself. Nothing can
+start a message before 15.12d.
+Accepted: Both need a rare order of events within a short time. No step removes it yet.
+Since: 15.12b1

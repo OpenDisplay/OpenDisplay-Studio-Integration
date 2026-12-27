@@ -1,5 +1,5 @@
 """
-Which rules run on each display, and what it should show because of them.
+Which rules and messages run on each display, and what it should show because of them.
 
 If none does, that is its normal dashboard, or the one in its list whose turn it is.
 
@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
+from functools import partial
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast, get_args
+from uuid import uuid4
 
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import HassJob, callback
@@ -45,9 +47,13 @@ from .send_rules import OTHERS
 from .stored_file import SparingSave
 from .what_runs import (
     AGAIN_TIME,
+    MESSAGE_PREFIX,
+    Kind,
+    Message,
     Running,
     Target,
-    ends_at,
+    end_of,
+    is_message_id,
     nobody_wants,
     restored_running,
     still_running,
@@ -64,7 +70,7 @@ if TYPE_CHECKING:
     from .dashboard_list import Place
     from .delivery_record import Delivery
     from .rules import Move
-    from .send_history import CauseKind
+    from .send_history import CauseKind, LoggedSend
 
 RUNNING_KEY: Final = f"{DOMAIN}.running"
 RUNNING_VERSION: Final = 1
@@ -92,6 +98,15 @@ class _IgnoredStart(NamedTuple):
     context: Context | None
 
 
+class TooManyMessagesError(Exception):
+    """A display had so many new messages that it takes no more for a while."""
+
+    def __init__(self, until: datetime) -> None:
+        """Note from when on it takes one again."""
+        super().__init__("Too many messages within an hour")
+        self.until = until
+
+
 class RunningRules:
     """
     Keeps what runs, also over a restart, and which change a display still has to get.
@@ -115,6 +130,10 @@ class RunningRules:
         # What runs, the newest last, and what each display has to get. A change stays
         # until the display has it, see `due_changes.py`.
         self._running: dict[str, tuple[Running, ...]] = {}
+        # The message that a display may show, from its upload until another picture has
+        # surely arrived. Once it is over, the display needs a return. It is stored too,
+        # or a restart would lose the reason for that.
+        self._left: dict[str, Running] = {}
         self._changes: dict[str, Change] = {}
         # What each display should show, as of the last look.
         self._targets: dict[str, Target | None] = {}
@@ -134,6 +153,8 @@ class RunningRules:
         # Whether a turn has passed that is not in the file.
         self._has_unsaved_turn = False
         self.limit = RuleLimit(hass)
+        # It counts new messages, and not their pictures.
+        self._message_limit = RuleLimit(hass)
         # When each rule moved the list of a display last.
         self._moved_at: dict[tuple[str, str], datetime] = {}
         # The last start on each display that the limit kept back.
@@ -237,6 +258,9 @@ class RunningRules:
             ]
             for owner, running in self._running.items()
         }
+        for owner in {*self._studio.send_log.displays(), *self._running}:
+            if owner not in self._left:
+                self._check_lost_messages(owner)
         self.look_at_all()
         self.places.begin()
 
@@ -284,6 +308,70 @@ class RunningRules:
         if self._rules_of(owner):
             self._plan_save()
 
+    def _check_lost_messages(self, owner: str) -> None:
+        """End the messages whose text is lost, unless one is there for sure."""
+        left = self._left_message(owner)
+        if left is not None:
+            self._left[owner] = left
+        is_there = left and self._is_there_for_sure(owner, left.rule_id)
+        self._end_lost_messages(owner, left if is_there else None)
+
+    def _left_message(self, owner: str) -> Running | None:
+        """
+        Return the message that a display may show after a restart.
+
+        That is the newest one of the file, unless another picture surely came after
+        it. If the file has none, the log may know of one.
+        """
+        lost = [one for one in self._running.get(owner, ()) if one.has_lost_text]
+        for send in self._studio.send_log.sends(owner):
+            message_id = send.dashboard_id
+            if is_message_id(message_id) and send.is_of_studio and send.was_drawn:
+                known = (one for one in lost if one.rule_id == message_id)
+                message = Message(message_id, timedelta())
+                return next(known, Running(message_id, send.at, message))
+            if self._has_counted(owner, send):
+                lost = [one for one in lost if one.started_at > send.at]
+                break
+        # The log may have lost its send.
+        return lost[-1] if lost else None
+
+    def _is_there_for_sure(self, owner: str, message_id: str) -> bool:
+        """
+        Return whether the last sends prove that a display shows a message.
+
+        Nothing less counts. A picture too many is better than a message that stays.
+        """
+        newest = next(iter(self._studio.send_log.sends(owner)), None)
+        return (
+            newest is not None
+            and newest.dashboard_id == message_id
+            and newest.is_of_studio
+            # Nothing older arrived after it.
+            and self._studio.send_log.last_shown(owner) is newest
+            and self._has_counted(owner, newest)
+        )
+
+    def _has_counted(self, owner: str, send: LoggedSend) -> bool:
+        """
+        Return whether a display surely had the picture of a send.
+
+        One that was only stopped is unconfirmed too, but was no delivery. If the last
+        delivery may be that of another send at the same time, nobody knows.
+        """
+        if send.result != "unconfirmed":
+            return send.was_shown
+        at = self._studio.delivery_times.last_known(owner)
+        return (
+            at is not None
+            and at >= send.at
+            and not any(
+                other.was_shown and other.at <= at and (other.ended_at or at) > send.at
+                for other in self._studio.send_log.sends(owner)
+                if other is not send
+            )
+        )
+
     def _find_rule(self, owner: str, rule_id: str) -> Rule | None:
         """Return a rule that can run."""
         schedule = self._studio.schedules.get(owner)
@@ -303,7 +391,7 @@ class RunningRules:
         """Return what is not over now, or was not at a moment."""
         return still_running(
             running,
-            lambda rule_id: self._find_rule(owner, rule_id),
+            partial(self._find_rule, owner),
             moment or dt_util.utcnow(),
             dt_util.get_default_time_zone(),
         )
@@ -319,7 +407,7 @@ class RunningRules:
     def _target_of(self, device_id: str, running: tuple[Running, ...]) -> Target | None:
         return what_should_show(
             running,
-            lambda rule_id: self._find_rule(device_id, rule_id),
+            partial(self._find_rule, device_id),
             self._studio.schedules.normal_dashboard_id(device_id),
             lambda dashboard_id: (
                 dashboard_problem(self._hass, dashboard_id, device_id) is None
@@ -333,20 +421,20 @@ class RunningRules:
         return {*shown, normal_id} if normal_id else shown
 
     def decides_about(self, device_id: str) -> bool:
-        """Return whether a rule runs, or a display still has to get a change."""
+        """Return whether anything runs, or a display still has to get a change."""
         return bool(self._running.get(device_id)) or device_id in self._changes
 
     def describe(self, device_id: str) -> dict[str, Any] | None:
-        """Return what the panel is told: the rule whose dashboard is shown."""
+        """Return what the panel is told: the message or the rule that is shown."""
         target = self.target(device_id)
         if target is None or target.running is None or target.rule is None:
             return None
         zone = dt_util.get_default_time_zone()
-        end = ends_at(target.rule, target.running.started_at, zone)
+        end = end_of(target.running, partial(self._find_rule, device_id), zone)
+        rule = {"ruleId": target.running.rule_id, "dashboardId": target.dashboard_id}
         return {
             "kind": target.running.kind,
-            "ruleId": target.running.rule_id,
-            "dashboardId": target.dashboard_id,
+            **(rule if target.running.message is None else {}),
             **({"endsAt": end.isoformat()} if end else {}),
         }
 
@@ -514,7 +602,7 @@ class RunningRules:
         self._running[owner] = with_started(
             self._running.get(owner, ()),
             longer,
-            lambda one: self._find_rule(owner, one),
+            partial(self._find_rule, owner),
         )
         self._forget_ignored_start(owner, rule_id)
         self._look(owner)
@@ -529,6 +617,10 @@ class RunningRules:
         if not self._not_over(owner, (new,)):
             return False
         self._forget_ignored_start(owner, rule.id)
+        return self._run(owner, new, wanted)
+
+    def _run(self, owner: str, new: Running, wanted: Change) -> bool:
+        """Let a rule or a message run. Return whether it asks for a picture."""
         shown, was_waiting = self._targets.get(owner), owner in self._changes
         self._look(owner, started=(new, wanted))
         self._plan_save()
@@ -536,6 +628,42 @@ class RunningRules:
         target = self._targets.get(owner)
         is_another = (shown and shown.dashboard_id) != (target and target.dashboard_id)
         return owner in self._changes and (is_another or not was_waiting)
+
+    @callback
+    def show_message(
+        self,
+        owner: str,
+        text: str,
+        duration: timedelta,
+        context: Context | None = None,
+    ) -> datetime:
+        """
+        Show a text for a while, and return when that is over.
+
+        Whoever calls has checked the text, and that the display has a normal dashboard
+        and no pause. Raises `TooManyMessagesError` before anything changes.
+        """
+        has_news = self.look_again(owner)
+        source = (owner, "messages")
+        until = self._message_limit.ends_at(source)
+        if until is not None:
+            if has_news:
+                self._listeners.tell(owner)
+            raise TooManyMessagesError(until)
+        self._message_limit.note_change(source)
+        message = Message(f"{MESSAGE_PREFIX}{uuid4().hex}", duration, text)
+        now, number = dt_util.utcnow(), self._number()
+        wanted = Change(
+            number,
+            "at_once",
+            _cause_of_start(message),
+            since=number,
+            has_fired=True,
+            context=context,
+            is_of_rule=True,
+        )
+        self._run(owner, Running(message.id, now, message, asked=number), wanted)
+        return now + duration
 
     @callback
     def _note_limit(self, owner: str) -> None:
@@ -665,8 +793,9 @@ class RunningRules:
         self._checked_at.pop(owner, None)
         self._ignored_starts.pop(owner, None)
         self._ran.pop(owner, None)
+        left = self._left.pop(owner, None)
         self.places.forget(owner)
-        if self._running.pop(owner, None):
+        if self._running.pop(owner, None) or left:
             self._plan_save()
 
     @callback
@@ -753,6 +882,9 @@ class RunningRules:
     @callback
     def _note_delivery(self, delivery: Delivery, _has_ended_waiting: bool) -> None:  # noqa: FBT001
         device_id = delivery.device_id
+        had_left = device_id in self._left
+        self._note_left_message(delivery)
+        has_news = self._end_lost_messages(device_id) and self.look_again(device_id)
         if delivery.counts_from is not None:
             self._note_arrival(device_id, delivery.dashboard_id, delivery.counts_from)
         change = self._changes.get(device_id)
@@ -767,9 +899,48 @@ class RunningRules:
             and delivery.dashboard_id != self._arrived.get(device_id)
         ):
             self._arrived[device_id] = delivery.dashboard_id
-            if delivery.origin != "turn" and self._rules_of(device_id):
+            if had_left or (delivery.origin != "turn" and self._rules_of(device_id)):
                 # Without it nobody would know after a power failure what is there.
                 self._studio.delivery_times.save_soon()
+        if has_news:
+            self._listeners.tell(device_id)
+
+    def _end_lost_messages(self, owner: str, there: Running | None = None) -> bool:
+        """
+        End the messages whose text is lost, but not the one that is there for sure.
+
+        None is once another upload begins: if it fails, nobody knows what is there.
+        Returns whether there were any.
+        """
+        before = self._running.get(owner, ())
+        left = tuple(one for one in before if not one.has_lost_text or one is there)
+        if left == before:
+            return False
+        self._running[owner] = left
+        self._plan_save()
+        return True
+
+    def _note_left_message(self, delivery: Delivery) -> None:
+        """Note that a display may show a message from now on, or surely none."""
+        owner, has_arrived = delivery.device_id, delivery.counts_from is not None
+        latest = self._latest(owner)
+        if is_message_id(delivery.dashboard_id):
+            if has_arrived or delivery.status == "sending":
+                ran = self._running.get(owner, ())
+                sent = (one for one in ran if one.rule_id == delivery.dashboard_id)
+                self._left.update((owner, one) for one in sent)
+            return
+        # One that was sent before the message may arrive during its upload.
+        is_newer = latest is not None and not is_message_id(latest.dashboard_id)
+        if has_arrived and is_newer and owner in self._left:
+            del self._left[owner]
+            self._plan_save()
+
+    def _needs_return(self, owner: str) -> bool:
+        """Return whether a display may show a message that is over."""
+        left = self._left.get(owner)
+        ids = {one.rule_id for one in self._running.get(owner, ())}
+        return left is not None and left.rule_id not in ids
 
     def _note_arrival(
         self, device_id: str, dashboard_id: str, moment: datetime | None = None
@@ -780,6 +951,10 @@ class RunningRules:
 
     def _note_replaced(self, device_id: str) -> None:
         """Let a picture stay for the rest of a turn that somebody sent past Studio."""
+        if self._needs_return(device_id):
+            # The return is dismissed like any other, and no later look brings it again.
+            del self._left[device_id]
+            self._plan_save()
         target = self._target_from_list(device_id)
         if target is not None:
             self._note_arrival(device_id, target.dashboard_id)
@@ -860,9 +1035,7 @@ class RunningRules:
         ended = [one for one in before if one.rule_id not in ids]
         running = left
         if started is not None:
-            running = with_started(
-                left, started[0], lambda one: self._find_rule(owner, one)
-            )
+            running = with_started(left, started[0], partial(self._find_rule, owner))
         if running:
             self._running[owner] = running
         else:
@@ -878,6 +1051,8 @@ class RunningRules:
             change = self._change_after_restart(owner, target, ended)
         else:
             change = self._next_change(owner, target, ended, ended_for)
+        if self._needs_return(owner):
+            change = self._change_from_message(owner, target, change, now)
         self._targets[owner] = target
         self.note_hold(owner)
         if target is not None and (change is None or change.is_turn):
@@ -890,6 +1065,24 @@ class RunningRules:
             self._studio.pending_sends.note_served(owner, target.running.asked)
         if is_other_turn:
             self.places.tell(owner)
+
+    def _change_from_message(
+        self, owner: str, target: Target | None, change: Change | None, now: datetime
+    ) -> Change | None:
+        """
+        Return the change of a display that may show a message that is over.
+
+        Nothing else may keep it there, also not an upload that was only stopped.
+        """
+        left = self._left[owner]
+        self._left[owner] = left.without_text(now)
+        # A pause takes the hurry from a change, and its end does not give it back.
+        is_known = left.is_over and owner in self._targets
+        if target is None or (change is not None and is_known):
+            return change
+        change = change or replace(self._change_to(target), cause=Cause("rule_ended"))
+        change = replace(change, is_return=True)
+        return new_change(change, target.dashboard_id, self._latest(owner))
 
     def _next_change(
         self,
@@ -931,7 +1124,9 @@ class RunningRules:
         was_asked = change is not None and change.is_of_rule
         if was_asked:
             self._studio.auto_refresh.begin_again(owner)
-        is_return = change is not None and change.is_return
+        is_return = (change is not None and change.is_return) or (
+            self._needs_return(owner)
+        )
         if is_return or self._left_by_rules(owner, target, ended, rules):
             asked, cause = self._number(), Cause("chosen")
             change = Change(asked, "paced", cause, since=asked, is_return=True)
@@ -1092,7 +1287,7 @@ class RunningRules:
             return Cause("rule_ended", shown.rule.name)
         now = target.running
         if target.rule and now and not (before and before.started_at > now.started_at):
-            return Cause("rule", target.rule.name)
+            return _cause_of_start(target.rule)
         # The dashboard of a rule cannot be shown any more.
         return Cause("returned")
 
@@ -1145,7 +1340,7 @@ class RunningRules:
         It is as fast as the start of its rule was, and as new as that.
         """
         running, rule = target.running, target.rule
-        cause = Cause("rule", rule.name if rule else None)
+        cause = _cause_of_start(rule)
         pace: Pace = "at_once" if rule and rule.is_hurried else "paced"
         since = running.asked if running else 0
         return Change(self._number(), pace, cause, since, is_of_rule=rule is not None)
@@ -1159,6 +1354,10 @@ class RunningRules:
         Nothing says what was still to do. So it follows from what the display showed
         last, as far as the log of the last sends tells.
         """
+        if target.running is not None and target.running.has_lost_text:
+            # It is there, see `open`, and nobody can draw it.
+            return None
+        ended = [one for one in ended if one.message is None]
         now = self._showing(device_id)
         if now.is_newer_than(target.running):
             return None
@@ -1246,8 +1445,9 @@ class RunningRules:
     def _dashboards_of(self, device_id: str, running: Iterable[Running]) -> set[str]:
         """Return the dashboards of what runs or ran, as the rules say it now."""
         normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        ids = {one.rule_id for one in running}
-        shown = {
+        running = tuple(running)
+        ids = {one.rule_id for one in running if one.message is None}
+        shown = {one.message.id for one in running if one.message} | {
             rule.dashboard_id or normal_id
             for rule in self._rules_of(device_id)
             if rule.id in ids and rule.move is None
@@ -1287,8 +1487,7 @@ class RunningRules:
             end
             for owner, running in self._running.items()
             for one in running
-            if (rule := self._find_rule(owner, one.rule_id)) is not None
-            and (end := ends_at(rule, one.started_at, zone)) is not None
+            if (end := end_of(one, partial(self._find_rule, owner), zone)) is not None
         ]
         now = dt_util.utcnow()
         wait = min([LONGEST_TIMER, *(end - now for end in (*ends, *turns))])
@@ -1321,7 +1520,12 @@ class RunningRules:
         stored = self._stored.get("displays", {})
         entries = {
             device_id: self._entry(device_id, stored.get(device_id))
-            for device_id in {**stored, **self._running, **self._studio.schedules.all()}
+            for device_id in {
+                **stored,
+                **self._running,
+                **self._left,
+                **self._studio.schedules.all(),
+            }
             if devices.async_get(device_id) is not None
         }
         displays = {device_id: entry for device_id, entry in entries.items() if entry}
@@ -1346,6 +1550,8 @@ class RunningRules:
             if _is_of_newer_studio(value)
         ]
         running = [one.as_dict() for one in self._running.get(device_id, ())]
+        if self._needs_return(device_id):
+            running.insert(0, self._left[device_id].as_dict())
         if unknown or running:
             return {**more, "running": [*unknown, *running]}
         return more
@@ -1374,7 +1580,9 @@ def _change_by(
     )
 
 
-def _with_hurry_of(rule: Rule | None, change: Change, before: Rule | None) -> Change:
+def _with_hurry_of(
+    rule: Rule | Message | None, change: Change, before: Rule | Message | None
+) -> Change:
     """
     Return the change with the pace of its rule, if the user made that another one.
 
@@ -1387,6 +1595,12 @@ def _with_hurry_of(rule: Rule | None, change: Change, before: Rule | None) -> Ch
     return replace(change, pace="at_once" if rule.is_hurried else "paced")
 
 
+def _cause_of_start(source: Rule | Message | None) -> Cause:
+    if isinstance(source, Message):
+        return Cause("message")
+    return Cause("rule", source.name if source else None)
+
+
 def _cause_of(place: Place) -> Cause:
     if place.moved_by is not None:
         return Cause(*place.moved_by)
@@ -1394,5 +1608,6 @@ def _cause_of(place: Place) -> Cause:
 
 
 def _is_of_newer_studio(value: object) -> bool:
-    """Return whether something else runs than a rule."""
-    return isinstance(value, dict) and value.get("kind", "rule") != "rule"
+    """Return whether something runs that this Studio does not know."""
+    kinds = get_args(Kind.__value__)
+    return isinstance(value, dict) and value.get("kind", "rule") not in kinds
