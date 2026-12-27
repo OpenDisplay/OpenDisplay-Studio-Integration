@@ -12,7 +12,8 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
 
-from .items import CONTAINER_KIND, every_item, path_to
+from .assistant_hiding import shown_id
+from .items import CONTAINER_KIND, MAX_ID_LENGTH, every_item, path_to
 from .validation import DashboardValidationError, fail
 
 type Element = dict[str, Any]
@@ -49,6 +50,16 @@ class Changes:
     def _is_basic(self) -> bool:
         return bool(self.design["mode"] == "basic")
 
+    def named_for_errors(self) -> Element:
+        """Return a copy in which each name says what the assistant knows it by."""
+        design = deepcopy(self.design)
+        for item in every_item(design["items"]):
+            # A longer one could not be a name.
+            shown = shown_id(item["id"])[:MAX_ID_LENGTH]
+            number = self.numbers.get(item["id"])
+            item["name"] = f"Operation {number} ({shown})" if number else shown
+        return design
+
     def _every(self) -> list[Element]:
         return list(every_item(self.design["items"]))
 
@@ -64,7 +75,7 @@ class Changes:
         if fields and kind != "set":
             fail(f"{min(fields)} does not belong to {kind}")
         if kind == "dashboard":
-            self._change_dashboard(about, others.get("clear", []))
+            self._change_dashboard(about, others.get("clear", []), number)
         elif kind == "remove":
             self._remove(about)
         elif kind == "add":
@@ -85,7 +96,7 @@ class Changes:
         siblings = path[-2]["children"] if len(path) > 1 else self.design["items"]
         return cast("list[Element]", siblings)
 
-    def _change_dashboard(self, fields: object, clear: object) -> None:
+    def _change_dashboard(self, fields: object, clear: object, number: int) -> None:
         if not isinstance(fields, dict):
             fail("dashboard must be an object")
         fields = dict(fields)
@@ -95,6 +106,9 @@ class Changes:
             fail(f"{min(wrong)} of the dashboard cannot be changed")
         _clear(self.design, clear, only=_OF_DASHBOARD)
         _merge(self.design, fields)
+        if "layout" in fields:
+            # Its regions place all elements.
+            self.numbers.update((one["id"], number) for one in self._every())
 
     def _remove(self, item_id: object) -> None:
         path = self._path(item_id)

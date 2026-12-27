@@ -1545,11 +1545,22 @@ switch (`assistant_access`).
   hidden child of an automatic container. `not_checked` has the fields with a template or a binding,
   and `picture` for each element with a picture that a gray box stood for in the drawing.
 - `assistant_changes.py` applies the operations of an assistant to a copy of a design, one after the
-  other and all or none: `set`, `add`, `remove` and `dashboard`. No tool uses it yet. It finds what
-  an operation itself can get wrong, such as an unknown id, and names the operation by its number.
-  The result is not validated there, because an operation in between may leave something invalid, as
-  when two Inklets of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`,
-  which then count from its new container.
+  other and all or none: `set`, `add`, `remove` and `dashboard`. It finds what an operation itself
+  can get wrong, such as an unknown id, and names the operation by its number. The result is not
+  validated there, because an operation in between may leave something invalid, as when two Inklets
+  of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`, which then count
+  from its new container.
+- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard and is
+  not offered to any assistant yet either. It needs the `version` that is saved now, and otherwise
+  says to read the dashboard again. The result is checked as a new dashboard is. Only entities that
+  the saved dashboard does not name have to be shared, and only what is new in it is a warning.
+  It is compared by dashboard, so an element can be moved or copied.
+- If the result is wrong, it is validated once more with "Operation 3 (clock)" or the id in place of
+  each name, so the error tells what the assistant can look up. The check draws the whole result but
+  tells only of elements that were added, set or moved, with all in them, or of all after a
+  change of the grid. An id that `read_dashboard` hides is "an element that you cannot see".
+- The proposal keeps the saved dashboard and the operations (`Change`), so that they can be applied
+  again to newer work.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

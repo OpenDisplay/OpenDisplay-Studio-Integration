@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     type Element = dict[str, Any]
 
 HIDDEN: Final = "(hidden)"
+UNSEEN: Final = "an element that you cannot see"
 # For this one the user shares entities, under "Voice assistants" and "Expose".
 ASSISTANT: Final = "conversation"
 _SECRET: Final = re.compile(
@@ -63,6 +64,11 @@ def without_secret(text: str) -> str:
         found["address"] for found in BLUETOOTH_ADDRESS.finditer(text)
     )
     return HIDDEN if is_secret else text
+
+
+def shown_id(item_id: str) -> str:
+    """Return what an assistant is told of an element whose id can be hidden."""
+    return UNSEEN if without_secret(item_id) == HIDDEN else item_id
 
 
 def is_shared(hass: HomeAssistant, entity_id: str) -> bool:

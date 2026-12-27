@@ -1532,3 +1532,12 @@ since then, colors that it lacks become the nearest ones, without dots.
 
 Accepted: only its size is checked, and a picture of long ago cannot be drawn again.
 Since: 17.2a-4
+
+## An assistant is not told what its change moves elsewhere
+
+`propose_changes` tells positions and warnings only of the elements that it added, set or moved, and
+of what is in them. In a container with an automatic layout, a change of one element can move or
+squeeze the others beside it. The assistant is not told.
+
+Accepted: the user sees it in Studio, and old warnings would fill the answer.
+Since: 22.1d
