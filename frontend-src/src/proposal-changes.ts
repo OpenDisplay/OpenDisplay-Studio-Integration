@@ -75,8 +75,9 @@ const labelOf = (
   return path[0] === "expressions" ? strings.proposals.template(label) : label;
 };
 
+/** All of it, because two long texts can differ only at the end. */
 const quoted = (text: string): string =>
-  strings.proposals.quoted(visibleText(text).text);
+  strings.proposals.quoted(visibleText(text, Infinity).text);
 
 const valueText = (value: unknown): string => {
   const text = strings.proposals;
@@ -96,10 +97,7 @@ const settingText = (
 ): string => {
   const text = strings.proposals;
   const item =
-    id === undefined
-      ? undefined
-      : (findItem(review.dashboard.items, id) ??
-        findItem(review.before?.items ?? [], id));
+    id === undefined ? undefined : findItem(review.dashboard.items, id);
   const label = labelOf(field, item, definitions);
   const setting =
     isGroup(before) || isGroup(after)
@@ -122,6 +120,10 @@ const changeText = (
     case "reordered":
       return text.of(quoted(change.name), text.reordered);
     case "moved": {
+      if (change.before !== null && change.before === change.after) {
+        const other = text.otherContainer(quoted(change.after));
+        return text.of(quoted(change.name), other);
+      }
       const [before, after] = [change.before, change.after].map((container) =>
         container === null ? text.noContainer : quoted(container)
       );

@@ -1047,6 +1047,7 @@ export const strings = {
     note: "The assistant says:",
     loading: "Loading the proposal…",
     current: "Now",
+    asRead: "When the assistant read it",
     proposed: "Proposed",
     withoutWeb:
       "The proposed picture leaves out pictures from the internet until you allow them.",
@@ -1070,6 +1071,8 @@ export const strings = {
     removed: (element: string): string => `Removed: ${element}`,
     reordered: "new place in the order",
     isIn: "Container",
+    otherContainer: (name: string): string =>
+      `moved to another container named ${name}`,
     noContainer: "none",
     yes: "yes",
     no: "no",

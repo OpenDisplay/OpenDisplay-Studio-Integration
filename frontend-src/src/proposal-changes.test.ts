@@ -29,8 +29,7 @@ const review = (
     note: "",
     canApply: true,
     before: dashboardWith(items),
-    // The text is only in the dashboard before.
-    dashboard: dashboardWith(items.slice(1)),
+    dashboard: dashboardWith(items),
     changes,
     failed,
   };
@@ -61,14 +60,25 @@ describe("changeTexts", () => {
         { code: "added", ...element },
         { code: "removed", ...element },
         { code: "reordered", ...element },
-        { code: "moved", ...element, before: "Box", after: null }
+        { code: "moved", ...element, before: "Box", after: null },
+        { code: "moved", ...element, before: "Box", after: "Box" }
       )
     ).toEqual([
       "Added: “Clock”",
       "Removed: “Clock”",
       "“Clock”, new place in the order",
       "“Clock”, Container: none (before: “Box”)",
+      "“Clock”, moved to another container named “Box”",
     ]);
+  });
+
+  it("shows where two long texts differ", () => {
+    const long = "x".repeat(4000);
+    const values = { before: `${long}A`, after: `${long}B` };
+
+    expect(setting("text", "primitive.value", values)).toBe(
+      `“Hall”, Text: “${long}B” (before: “${long}A”)`
+    );
   });
 
   it.each([

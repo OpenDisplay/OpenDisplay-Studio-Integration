@@ -95,9 +95,12 @@ export class OdsProposalPictures extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const { current, proposed, withoutWeb } = strings.proposals;
+    const { current, asRead, proposed, withoutWeb } = strings.proposals;
+    const { before, canApply } = this.review;
+    // What does not fit any more is shown with the dashboard that the assistant knew.
+    const caption = canApply ? current : asRead;
     return html`
-      ${this.review.before && this.renderPicture(current, this.current)}
+      ${before && this.renderPicture(caption, this.current)}
       ${this.renderPicture(proposed, this.proposed)}
       <p class="hint">${withoutWeb}</p>
     `;

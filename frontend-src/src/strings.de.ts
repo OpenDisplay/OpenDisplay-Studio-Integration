@@ -1017,6 +1017,7 @@ export const german: StringsOverride = {
     note: "Der Assistent schreibt:",
     loading: "Vorschlag wird geladen…",
     current: "Jetzt",
+    asRead: "Als der Assistent es gelesen hat",
     proposed: "Vorschlag",
     withoutWeb:
       "Im vorgeschlagenen Bild fehlen Bilder aus dem Internet, bis du sie erlaubst.",
@@ -1039,6 +1040,8 @@ export const german: StringsOverride = {
     removed: (element: string): string => `Entfernt: ${element}`,
     reordered: "neuer Platz in der Reihenfolge",
     isIn: "Container",
+    otherContainer: (name: string): string =>
+      `in einen anderen Container namens ${name} verschoben`,
     noContainer: "keiner",
     yes: "ja",
     no: "nein",

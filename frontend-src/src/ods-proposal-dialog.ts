@@ -1,4 +1,10 @@
-import { css, html, LitElement, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { dashboardTime } from "./dashboards";
 import { emit } from "./events";
@@ -7,7 +13,7 @@ import { changeTexts, failedNote, type Definitions } from "./proposal-changes";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { HomeAssistant, ProposalReview, WaitingProposal } from "./types";
-import { visibleText } from "./visible-text";
+import { visibleLines, visibleText } from "./visible-text";
 import "./ods-note";
 import "./ods-proposal-pictures";
 
@@ -31,6 +37,12 @@ export class OdsProposalDialog extends LitElement {
       }
       .icon-button {
         flex: none;
+      }
+      blockquote {
+        margin: 0;
+        padding: 8px 12px;
+        border-inline-start: 3px solid var(--studio-accent);
+        background: var(--studio-accent-soft);
       }
       .words {
         white-space: pre-line;
@@ -60,6 +72,16 @@ export class OdsProposalDialog extends LitElement {
 
   protected readonly modal = new modal.ModalDialog(this, () => this.close());
 
+  /** The news stand at the top, and the button that was used can be disabled or gone. */
+  protected updated(changed: PropertyValues<this>): void {
+    const isNews =
+      (changed.has("notice") && this.notice) ||
+      (changed.has("error") && this.error);
+    if (!isNews) return;
+    this.renderRoot.querySelector("[role=status]")?.scrollIntoView();
+    this.modal.focus();
+  }
+
   private close(): void {
     emit(this, "proposal-close");
   }
@@ -68,10 +90,12 @@ export class OdsProposalDialog extends LitElement {
     const text = strings.proposals;
     const failed = failedNote(review);
     const texts = changeTexts(review, this.definitions);
-    const changes = texts.length > 0 ? texts : [text.nothingNew];
+    const changes = texts.length > 0 || failed ? texts : [text.nothingNew];
     return html`
-      <p class="note" ?hidden=${!review.note}>${text.note}</p>
-      <p class="words" ?hidden=${!review.note}>${review.note}</p>
+      <blockquote ?hidden=${!review.note}>
+        <p class="note">${text.note}</p>
+        <p class="words">${visibleLines(review.note)}</p>
+      </blockquote>
       <ods-proposal-pictures
         .hass=${this.hass}
         .review=${review}
@@ -82,7 +106,10 @@ export class OdsProposalDialog extends LitElement {
           <ods-note .note=${failed}></ods-note>
         `
       }
-      <ul aria-label=${text.listLabel} ?hidden=${!review.before}>
+      <ul
+        aria-label=${text.listLabel}
+        ?hidden=${!review.before || changes.length === 0}
+      >
         ${changes.map(
           (change) => html`
             <li>${change}</li>
