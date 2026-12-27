@@ -8,16 +8,18 @@ on the glass, a display has no areas until the next picture that surely arrived.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
-from .devices import image_states, panel_setup, pixels_per_mm
+from .const import DOMAIN, LOGGER
+from .devices import image_states, list_display_ids, panel_setup, pixels_per_mm
 from .odl import Box
+from .stored_areas import areas_as_dict, restored_areas
 from .touch_areas import fingertip
 from .touch_point import SentAreas
+from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -31,6 +33,9 @@ if TYPE_CHECKING:
     from .sent_pictures import SentPictures
     from .touch_areas import TouchArea
     from .touch_point import PanelSetup
+
+# The one of OpenDisplay whose state is the time of the last picture.
+IMAGE_ENTITY: Final = ("image", "display_content")
 
 
 @dataclass(slots=True)
@@ -46,6 +51,8 @@ class _Picture:
     image_states: tuple[str, ...] = ()
     # When it, or what can be touched on it, last became another one.
     changed_at: datetime = field(default_factory=dt_util.utcnow)
+    # Whether Studio sent it before Home Assistant was restarted.
+    is_restored: bool = False
 
 
 def sent_areas(
@@ -71,13 +78,15 @@ class ShownAreas:
     """
     Follows what each display shows, and keeps the touch areas of that.
 
-    They are in memory only: after a restart a display has none until its next picture.
+    A restart of Home Assistant changes no display, so `DeliveryTimes` stores them.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Know no areas."""
         self._hass = hass
         self._pictures: dict[str, _Picture] = {}
+        # Where something else has sent, so that no older areas are restored there.
+        self._replaced: set[str] = set()
 
     @property
     def _sent_pictures(self) -> SentPictures:
@@ -156,8 +165,52 @@ class ShownAreas:
     @callback
     def note_other_sender(self, device_ids: list[str] | None) -> None:
         """Forget what is on displays to which something else sends, None for any."""
-        for device_id in list(self._pictures) if device_ids is None else device_ids:
+        if device_ids is None:
+            device_ids = [*self._pictures, *list_display_ids(self._hass)]
+        self._replaced.update(device_ids)
+        for device_id in device_ids:
             self.forget(device_id)
+
+    @callback
+    def note_image_entities(self) -> None:
+        """
+        Forget what is from before a restart where an image entity tells of a picture.
+
+        It knows of none after a restart, so that one is from something else, also while
+        it waits. A reload of OpenDisplay makes the entity forget it again.
+        """
+        for device_id in list_display_ids(self._hass):
+            if image_states(self._hass, device_id, even_if_pending=True):
+                self._replaced.add(device_id)
+                picture = self._pictures.get(device_id)
+                if picture is not None and picture.is_restored:
+                    self.forget(device_id)
+
+    def stored(self, device_id: str) -> dict[str, Any] | None:
+        """Return what is written for a display, None without areas that count now."""
+        areas = self.of(device_id)
+        panel = panel_setup(self._hass, device_id)
+        return areas_as_dict(areas, panel) if areas and panel and areas.areas else None
+
+    def restore(self, stored: dict[str, Any]) -> None:
+        """Take in what was written for each display, and leave out what is damaged."""
+        damaged = 0
+        for device_id, value in stored.items():
+            if device_id in self._replaced:
+                continue
+            try:
+                areas, panel = restored_areas(value)
+            except DashboardValidationError:
+                damaged += 1
+                continue
+            restored = _Picture(areas, panel, has_arrived=True, is_restored=True)
+            self._pictures.setdefault(device_id, restored)
+        if damaged:
+            LOGGER.warning(
+                "The touch areas on %d displays could not be read. Taps on them do "
+                "nothing until their next picture",
+                damaged,
+            )
 
     def forget(self, device_id: str) -> None:
         """Rely no longer on what a display shows."""

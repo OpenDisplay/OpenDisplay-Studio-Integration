@@ -77,6 +77,7 @@ GEOMETRIES: Final = frozenset(
 BOXED_GEOMETRIES: Final = frozenset({"box", "line"})
 ENTITY_ID_PATTERN: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 ENTITY_ID_LENGTH: Final = 255
+MIN_POINTS: Final = 3
 MAX_POINTS: Final = 256
 MAX_ICONS: Final = 64
 MAX_SERIES: Final = 4
@@ -645,9 +646,9 @@ def _font(value: object, name: str) -> str:
 def _points(
     value: object, name: str, display: tuple[int, int], *, relative: bool
 ) -> list[list[int]]:
-    """Return a list of at least three [x, y] pairs."""
-    if not isinstance(value, list) or not 3 <= len(value) <= MAX_POINTS:
-        fail(f"{name} must have between 3 and {MAX_POINTS} points")
+    """Return a list of enough [x, y] pairs."""
+    if not isinstance(value, list) or not MIN_POINTS <= len(value) <= MAX_POINTS:
+        fail(f"{name} must have between {MIN_POINTS} and {MAX_POINTS} points")
     points: list[list[int]] = []
     for index, pair in enumerate(value):
         if not isinstance(pair, list | tuple) or len(pair) != 2:

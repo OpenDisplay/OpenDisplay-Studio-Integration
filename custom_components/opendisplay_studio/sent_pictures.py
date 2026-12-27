@@ -528,6 +528,9 @@ class SentPictures:
         """
         display = self._displays.get(device_id)
         if display is None:
+            if news.has_arrived:
+                # Studio sent nothing since the start, so it is from another sender.
+                self._other_listeners.tell([device_id])
             return
         for delivery in display.waiting:
             if news.queued_at is not None and delivery.was_queued_at(news.queued_at):

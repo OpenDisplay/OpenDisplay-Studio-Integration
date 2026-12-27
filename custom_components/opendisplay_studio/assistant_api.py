@@ -29,7 +29,7 @@ Use list_displays to learn which displays there are, and list_dashboards to lear
 dashboards there are. Use read_dashboard to see what is on one of them.
 Use list_elements to learn what a dashboard can be made of, describe_elements to learn
 what these elements can be set to, and find_entities to learn which entities of the home
-they can show.
+they can show. describe_elements with the type format tells how a dashboard is written.
 These tools only read. They cannot create, change, save, send or delete anything. Never
 say that you did. For that the user opens OpenDisplay Studio in Home Assistant.
 (hidden) stands for something that may be private.

@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .devices import display_name, loaded_display
+from .followed_entities import async_follow_entities
 from .listeners import Listeners
 from .private_errors import traceback_without_addresses, without_addresses
 from .rendering import OdlRenderError
@@ -28,6 +29,7 @@ from .sending import (
     is_overridden,
     log_refused,
 )
+from .shown_areas import IMAGE_ENTITY
 from .turns import Turns
 
 if TYPE_CHECKING:
@@ -373,13 +375,16 @@ class PendingSends:
 async def async_pace_sends(hass: HomeAssistant) -> None:
     """Let deliveries decide when automations may send, from the stored ones on."""
     studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
+    # The areas of before a restart count only if nothing was sent since.
+    studio.sent_pictures.async_listen(studio.shown_areas.note_change)
+    studio.sent_pictures.async_listen_to_others(studio.shown_areas.note_other_sender)
+    async_follow_entities(hass, *IMAGE_ENTITY, studio.shown_areas.note_image_entities)
+    studio.shown_areas.note_image_entities()
     await studio.delivery_times.async_load()
     studio.update_problems.watch()
     # What was sent, and when it arrived, has to be known before anything decides.
     studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)
-    studio.sent_pictures.async_listen(studio.shown_areas.note_change)
-    studio.sent_pictures.async_listen_to_others(studio.shown_areas.note_other_sender)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
     studio.schedules.async_listen(lambda _: studio.pending_sends.look_at_all())
     # It tells the refreshing and the panel in turn.

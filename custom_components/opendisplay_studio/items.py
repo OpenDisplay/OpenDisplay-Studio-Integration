@@ -54,6 +54,9 @@ from .widgets.options import normalize_options, normalize_sources
 MAX_ITEMS: Final = 256
 MAX_DEPTH: Final = 8
 MAX_NAME_LENGTH: Final = 100
+MAX_WIDGET_PADDING: Final = 128
+MAX_BACKGROUND_OUTLINE: Final = 32
+MAX_BACKGROUND_RADIUS: Final = 256
 MAX_TOUCH_AREAS: Final = 50
 MAX_TOUCH_NAME_LENGTH: Final = 50
 CONTAINER_KIND: Final = "container"
@@ -161,16 +164,22 @@ def container_levels(raw: object) -> int:
     return 1 + max(map(container_levels, inside), default=0)
 
 
-def _touch(value: object, walk: _Walk) -> dict[str, str]:
-    """Return what makes an item a touch area. Several can have the same name."""
-    if not isinstance(value, dict):
-        fail(f"{TOUCH} must be an object")
+def touch_name(value: object) -> str:
+    """Return the name of a touch area, or raise what is wrong with it."""
     field_name = f"{TOUCH}.name"
-    name = string(value.get("name"), field_name, MAX_TOUCH_NAME_LENGTH)
+    name = string(value, field_name, MAX_TOUCH_NAME_LENGTH)
     if not is_printable(name):
         fail(f"{field_name} has characters that cannot be shown")
     if name.casefold() in RESERVED_TOUCH_NAMES:
         fail(f"{field_name} cannot be {name}, which has another meaning")
+    return name
+
+
+def _touch(value: object, walk: _Walk) -> dict[str, str]:
+    """Return what makes an item a touch area. Several can have the same name."""
+    if not isinstance(value, dict):
+        fail(f"{TOUCH} must be an object")
+    name = touch_name(value.get("name"))
     walk.touch_areas += 1
     if walk.touch_areas > MAX_TOUCH_AREAS:
         fail(f"{TOUCH}: a dashboard can have at most {MAX_TOUCH_AREAS} touch areas")
@@ -180,7 +189,7 @@ def _touch(value: object, walk: _Walk) -> dict[str, str]:
 def _item_state(
     value: dict[str, Any], walk: _Walk, parent_mode: str | None
 ) -> dict[str, Any]:
-    item_id = string(value.get("id"), "id", 64)
+    item_id = string(value.get("id"), "id", MAX_ID_LENGTH)
     if item_id in walk.ids:
         fail(f"id must be unique, and another element has {item_id} too")
     walk.ids.add(item_id)
@@ -413,13 +422,15 @@ def _validate_widget(
         "widget": body,
         "frame": box(value.get("frame"), walk.width, walk.height),
         "layout": {
-            "padding": integer(layout.get("padding", 0), "layout.padding", 0, 128)
+            "padding": integer(
+                layout.get("padding", 0), "layout.padding", 0, MAX_WIDGET_PADDING
+            )
         },
         **_own_rotation(value, place),
     }
     if "region" in value:
         # The region of a basic dashboard the widget fills; its frame follows from it.
-        item["region"] = string(value["region"], "region", 64)
+        item["region"] = string(value["region"], "region", MAX_ID_LENGTH)
     _add_driven_fields(
         item,
         value,
@@ -527,8 +538,12 @@ def validate_background(value: object, name: str) -> dict[str, Any] | None:
     return {
         "fill": color(value.get("fill"), f"{name}.fill", allow_none=True),
         "outline": color(value.get("outline", "black"), f"{name}.outline"),
-        "width": integer(value.get("width", 1), f"{name}.width", 0, 32),
-        "radius": integer(value.get("radius", 0), f"{name}.radius", 0, 256),
+        "width": integer(
+            value.get("width", 1), f"{name}.width", 0, MAX_BACKGROUND_OUTLINE
+        ),
+        "radius": integer(
+            value.get("radius", 0), f"{name}.radius", 0, MAX_BACKGROUND_RADIUS
+        ),
     }
 
 
