@@ -39,6 +39,7 @@ from custom_components.opendisplay_studio.safe_values import (
 from custom_components.opendisplay_studio.strangers_text import (
     MAX_DESCRIPTION_SHOWN,
     MAX_NAME_SHOWN,
+    is_printable,
     shown_text,
 )
 
@@ -385,10 +386,11 @@ def load_error(
     reason = describe_error(error, files or {}, MANIFEST_KEYS)
     message = load_message(error)
     # Nor could the panel tell a name that cannot be shown from one that is written so.
-    cannot_remove = origin == USER and not folder.isprintable()
+    is_shown = is_printable(folder)
+    cannot_remove = origin == USER and not is_shown
     if cannot_remove:
         message = f"{message}. Studio cannot remove this folder, delete it by hand"
-    name = folder if folder.isprintable() else ascii(folder)
+    name = folder if is_shown else ascii(folder)
     return LoadError(name, message, origin, reason, cannot_remove)
 
 

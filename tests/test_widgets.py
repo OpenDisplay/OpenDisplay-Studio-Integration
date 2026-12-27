@@ -580,7 +580,7 @@ class TestLoading:
         self, tmp_path: Path
     ) -> None:
         manifest = HELLO_MANIFEST.format(widget_id="other")
-        for folder in ("bad\n", r"'bad\n'", "half\udcff"):
+        for folder in ("bad\n", r"'bad\n'", "half\udcff", "👩\u200d💻"):
             package(tmp_path, folder, manifest, HELLO_RENDERER)
 
         errors = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
@@ -595,6 +595,7 @@ class TestLoading:
             (r"'bad\n'", False, False),
             (r"'bad\n'", True, True),
             (r"'half\udcff'", True, True),
+            ("👩\u200d💻", False, False),
         ]
 
     def test_changed_code_is_really_loaded_again(self, tmp_path: Path) -> None:

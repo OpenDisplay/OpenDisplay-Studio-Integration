@@ -119,6 +119,21 @@ async def async_on_trial(
     return registry
 
 
+async def async_compared[Answer](
+    hass: HomeAssistant,
+    registry: WidgetRegistry,
+    widget_id: str,
+    compare: Callable[[WidgetRegistry], Answer],
+) -> tuple[WidgetRegistry, Answer]:
+    """Return the catalog of a trial, and what `compare` finds with it in a thread."""
+    while True:
+        registry = await async_on_trial(hass, registry, widget_id)
+        answer = await hass.async_add_executor_job(compare, registry)
+        # What was saved after the conversions would count as broken.
+        if not missing_conversions(registry, everything_stored(hass.data[DOMAIN])):
+            return registry, answer
+
+
 async def async_with_conversions(
     hass: HomeAssistant, registry: WidgetRegistry, value: object
 ) -> WidgetRegistry:
@@ -191,6 +206,10 @@ def _begin(hass: HomeAssistant, package: WidgetPackage, work: Work) -> _Run:
                 done[key] = migrated(migrations, config)
             except MigrationFailedError as err:
                 done[key] = err
+            # Without a result it would be tried again and again.
+            except BaseException:  # noqa: BLE001 - even the text of an error can fail
+                message = "a migration failed with an error that nobody can read"
+                done[key] = MigrationFailedError(message)
 
     # Home Assistant does not wait at its end for what it did not begin itself.
     thread = hass.loop.run_in_executor(None, convert)

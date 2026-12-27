@@ -36,7 +36,7 @@ from .installed_packages import (
 )
 from .package_folders import PackageFolders, writing
 from .package_upload import PackageError, PackageUpload
-from .widget_conversions import async_on_trial
+from .widget_conversions import async_compared
 from .widget_reload import WidgetReloads
 from .widgets import WidgetRegistry, load_message
 from .widgets.manifest import package_folder
@@ -231,14 +231,12 @@ async def _async_check_unused(
     # With `force` too: the reload converts everything for a package of an integration
     # that takes over, and each reload would wait for a migration that hangs.
     try:
-        catalog = await async_on_trial(hass, catalog, widget_id)
+        compare = partial(_losses_without, data, widget_id)
+        _, losses = await async_compared(hass, catalog, widget_id, compare)
     except MigrationHangsError as err:
         package = f"{folder} of {successor}"
         origin = {"integration": successor}
         raise _gave_up(package, "Nothing was removed", origin) from err
-    losses = await hass.async_add_executor_job(
-        _losses_without, data, catalog, widget_id
-    )
     if any(losses.values()) and not force:
         message = f"{widget_id} is needed by {_names(losses)}"
         details: dict[str, Any] = dict(losses)
@@ -248,7 +246,7 @@ async def _async_check_unused(
 
 
 def _losses_without(
-    data: OpenDisplayStudioData, catalog: WidgetRegistry, widget_id: str
+    data: OpenDisplayStudioData, widget_id: str, catalog: WidgetRegistry
 ) -> Losses:
     """
     Return what a removal takes away or breaks, with the catalog after it.
@@ -292,13 +290,13 @@ async def _async_try(
     try:
         async with asyncio.timeout(TRIAL_LIMIT_SECONDS):
             catalog = await run(_loaded, data.widgets, directory)
-        catalog = await async_on_trial(hass, catalog, widget_id)
+        compare = partial(_broken_with, data)
+        catalog, broken = await async_compared(hass, catalog, widget_id, compare)
     except (TimeoutError, MigrationHangsError) as err:
         raise _gave_up(directory.name, "Nothing was installed") from err
     finally:
         # A migration can import something too.
         await run(_forget_modules, directory)
-    broken = await run(_broken_with, data, catalog)
     details = _with_lost_widgets(data, catalog, broken)
     if any(details.values()) and not accept_broken:
         message = f"With this version these cannot be used: {_names(details)}"

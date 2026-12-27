@@ -5,9 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import sys
-import threading
-from contextlib import asynccontextmanager
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,7 +17,6 @@ from custom_components.opendisplay_studio import (
     dashboards,
     group_templates,
     websocket_automatic,
-    widget_conversions,
     widget_reload,
 )
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
@@ -47,6 +43,7 @@ from custom_components.opendisplay_studio.widgets import (
 from custom_components.opendisplay_studio.widgets.manifest import MAX_VERSION_LENGTH
 from custom_components.opendisplay_studio.widgets.migrations import version_order
 
+from .migration_gate import Gate, Limits
 from .test_broken_dashboards import (
     library,
     restart,
@@ -56,7 +53,6 @@ from .test_broken_dashboards import (
 )
 from .test_dashboard_file_versions import with_items
 from .test_group_files import exported
-from .test_install_package import SAFETY_SECONDS
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
 from .test_versions import go_back, listed, save
@@ -64,7 +60,7 @@ from .test_web_addresses import addresses, new
 from .test_widgets import package, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable, Coroutine
+    from collections.abc import Callable, Coroutine
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -562,36 +558,45 @@ class TestFailing:
         assert "Could not convert notice from 1.0.0 to 2.0.0" in record.getMessage()
         assert "migrations.py" in caplog.text
 
+    def test_one_whose_error_nobody_can_read_is_tried_once(
+        self, tmp_path: Path
+    ) -> None:
+        code = """
+class Text(str):
+    def __getitem__(self, part):
+        raise RuntimeError
+
+
+class Unreadable(Exception):
+    def __str__(self):
+        return Text("odd")
+
+
+def errors():
+    yield Unreadable()
+    while True:
+        yield ValueError("it began again")
+
+
+ERRORS = errors()
+
+
+def to_2(config):
+    raise next(ERRORS)
+
+
+MIGRATIONS = {"2.0.0": to_2}
+"""
+        message = refusal(notice(), registry_with(tmp_path, "2.0.0", code))
+
+        assert "failed with an error that nobody can read" in message
+
     def test_the_message_names_the_migration_that_failed(self, tmp_path: Path) -> None:
         code = f'{TO_2}\nMIGRATIONS = {{"2.0.0": to_2_0_0, "2.5.0": len, "3.0.0": len}}'
 
         message = refusal(notice(), registry_with(tmp_path, "3.0.0", code))
 
         assert "the migration to 2.5.0 failed" in message
-
-
-class Gate:
-    """A migration waits here until the test opens it."""
-
-    def __init__(self) -> None:
-        self.came = 0
-        self.most_at_once = 0
-        self.reached = asyncio.Event()
-        self._inside = 0
-        self._loop = asyncio.get_running_loop()
-        self._is_open = threading.Event()
-
-    def go_through(self) -> None:
-        self.came += 1
-        self._inside += 1
-        self.most_at_once = max(self.most_at_once, self._inside)
-        self._loop.call_soon_threadsafe(self.reached.set)
-        if not self._is_open.wait(SAFETY_SECONDS):
-            raise RuntimeError("Nobody opened the gate of a test")
-        self._inside -= 1
-
-    def open(self) -> None:
-        self._is_open.set()
 
 
 GATED = f"""{TO_2}
@@ -605,51 +610,6 @@ def to_2(config):
 
 MIGRATIONS = {{"2.0.0": to_2}}
 """
-
-
-@pytest.fixture
-async def gate(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Gate]:
-    created = Gate()
-    monkeypatch.setitem(sys.modules, "gate_of_a_test", created)  # type: ignore[arg-type]
-    yield created
-    created.open()
-
-
-class Limits:
-    """The times that conversions get, which the test ends."""
-
-    def __init__(self, hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-        self._hass = hass
-        self._waiting: set[asyncio.Timeout] = set()
-        # Only this module gets the other `timeout`.
-        changed = SimpleNamespace(**{**vars(asyncio), "timeout": self._timeout})
-        monkeypatch.setattr(widget_conversions, "asyncio", changed)
-
-    @asynccontextmanager
-    async def _timeout(self, seconds: float) -> AsyncIterator[None]:
-        assert seconds <= 30
-        async with asyncio.timeout(seconds) as limit:
-            self._waiting.add(limit)
-            try:
-                yield
-            finally:
-                self._waiting.discard(limit)
-
-    @property
-    def thread(self) -> asyncio.Future[None]:
-        """The thread that converts notices."""
-        return self._run("notice").thread
-
-    def _run(self, folder: str) -> Any:
-        runs = self._hass.data[widget_conversions._RUNS]
-        [run] = [run for code, run in runs.items() if code.startswith(f"{folder}:")]
-        return run
-
-    async def end_that_of_the_notices(self) -> None:
-        await self._run("memo").thread
-        self._run("notice").deadline = 0
-        for limit in self._waiting:
-            limit.reschedule(0)
 
 
 def box(**options: Any) -> dict[str, Any]:
@@ -742,7 +702,7 @@ class TestInThreads:
 
         starting = hass.async_create_task(restart(hass))
         await gate.reached.wait()
-        await limits.end_that_of_the_notices()
+        await limits.end("notice")
         await starting
 
         names, [broken] = await library(call)
@@ -762,7 +722,7 @@ class TestInThreads:
         assert json.dumps(stored_records(storage)) == json.dumps(json.loads(before))
 
         gate.open()
-        await limits.thread
+        await limits.run("notice").thread
         await async_reload_widgets(hass)
         assert widget_of(studio.dashboards.get("hall"))["version"] == "2.0.0"
 

@@ -35,6 +35,11 @@ def shown_text(text: str, limit: int) -> str:
     return line if len(line) <= limit else line[: limit - 1] + "…"
 
 
+def is_printable(text: str) -> bool:
+    """Return whether all of a text can be shown, also an emoji of several ones."""
+    return all(part.isprintable() or part in JOINERS for part in text)
+
+
 def _without_piles(text: str) -> Iterator[str]:
     """Yield the characters that may stay, and only a few marks on each letter."""
     marks = 0
