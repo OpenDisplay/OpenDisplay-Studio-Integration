@@ -49,6 +49,11 @@
 - Make a photo look better on your display. An Image element has the sliders Brightness, Contrast and
   Color strength in its properties, from -100 to 100. The arrow beside a slider goes back to 0, and
   another photo starts at 0 again, but not with a template for the picture. A display without colors has no slider for the color strength.
+- Keep a picture in the dashboard itself. Press "Keep in the dashboard" below the picture of an Image
+  element. Studio makes it as small as it is shown and stores it with the dashboard, so it is still
+  there after an export to another Home Assistant, or when the file is gone. All pictures of a
+  dashboard have 400 KB together, and the properties say how much is left. For a larger element, undo
+  it or choose the picture again. The button does not work with "crop"; use "cover".
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.

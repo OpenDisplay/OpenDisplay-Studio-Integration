@@ -1052,7 +1052,8 @@ Since: 17.9
 "Crop" does not scale, so the part it shows depends on the size of the picture, and Studio has shrunk
 that. "Cover", "Contain" and "Stretch" show the same part as before. Use "Cover".
 
-Accepted: step 17.9b switches the button off for "Crop" and says why.
+Accepted: the button "Keep in the dashboard" is off for "Crop" and says why. This is only seen when
+"Crop" is chosen afterwards.
 Since: 17.9
 
 ## The panel opens slowly with many pictures inside dashboards
@@ -1126,6 +1127,14 @@ Give all of them a `size` that also fits the longest one.
 Accepted: each text is as large as it can be. No step changes it yet.
 Since: 19.8
 
+## A copy of a picture inside a dashboard can go over the limit
+
+Pasting or duplicating an Image does not check the room for pictures. If the 400,000 characters are
+exceeded, the dashboard cannot be saved until a picture is removed or the step is undone. The message
+names the element and how much was left.
+
+Accepted: the limit of 256 elements works the same way.
+Since: 17.9
 ## A text can move by some pixels when "Shrink to fit" is switched
 
 A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
@@ -1152,3 +1161,11 @@ previews and sends. Only Inklets are stopped after a while.
 
 Accepted: it has not been seen yet. No step changes it yet.
 Since: before 17.2
+
+## Two open tabs of Studio can have different copies
+
+Each tab keeps what was copied in it. What is copied in another tab later is only pasted after a
+reload, or if nothing was copied here yet.
+
+Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
+Since: before 17.9

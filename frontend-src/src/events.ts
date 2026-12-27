@@ -196,6 +196,8 @@ export interface OdsEventMap {
   /** Without a part, the choice is removed. */
   "photo-part-choose": { part?: PhotoPart };
   "photo-news-close": undefined;
+  /** The picture of the selected Image is to be kept in the dashboard itself. */
+  "picture-keep": undefined;
   "align-in-parent": { place: string };
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };

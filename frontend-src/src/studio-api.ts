@@ -1,3 +1,4 @@
+import type { PictureToKeep } from "./photo-target";
 import type { CopyReview } from "./schedule-copy";
 import type { TemplateAnswer } from "./template-result";
 import { locate } from "./tree";
@@ -814,4 +815,14 @@ export const imagePreview = (
     .finally(() => loadingPhotos.delete(url));
   loadingPhotos.set(url, answer);
   return answer;
+};
+
+/** An address that holds the picture itself, for the size it is shown at. Nothing is stored. */
+export const embedImage = async (
+  hass: HomeAssistant,
+  { image, size, left }: PictureToKeep
+): Promise<string> => {
+  const type = "opendisplay_studio/embed_image";
+  const question = { type, url: image.url, ...size, left };
+  return (await hass.callWS<{ url: string }>(question)).url;
 };

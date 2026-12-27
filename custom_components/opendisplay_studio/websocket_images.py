@@ -9,9 +9,14 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
 
-from .images import ImageSourceError, async_embedded_picture, async_small_picture
+from .images import (
+    ImageSourceError,
+    ImageTooLargeError,
+    async_embedded_picture,
+    async_small_picture,
+)
 from .primitives import DEFAULT_PRIMITIVES
-from .validation import DashboardValidationError, size_limit
+from .validation import MAX_EMBEDDED_LENGTH, DashboardValidationError, size_limit
 
 MAX_ADDRESS_LENGTH = DEFAULT_PRIMITIVES.field("dlimg", "url")["maxLength"]
 # As large as an element can be on the largest display.
@@ -79,6 +84,8 @@ async def websocket_image_preview(
         # The size that the picture is shown at.
         vol.Required("width"): FRAME_SIDE,
         vol.Required("height"): FRAME_SIDE,
+        # How many characters the pictures inside the dashboard can still have.
+        vol.Required("left"): vol.All(int, vol.Range(min=1, max=MAX_EMBEDDED_LENGTH)),
     }
 )
 @websocket_api.require_admin
@@ -93,7 +100,11 @@ async def websocket_embed_image(
     if address is None:
         return
     try:
-        url = await async_embedded_picture(hass, address, (msg["width"], msg["height"]))
+        frame = (msg["width"], msg["height"])
+        url = await async_embedded_picture(hass, address, frame, msg["left"])
+    except ImageTooLargeError as err:
+        connection.send_error(msg["id"], "image_too_large", str(err))
+        return
     except ImageSourceError as err:
         connection.send_error(msg["id"], "image_failed", str(err))
         return

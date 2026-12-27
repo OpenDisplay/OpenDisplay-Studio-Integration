@@ -5,12 +5,10 @@ from __future__ import annotations
 from base64 import b64decode, b64encode
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
 
 import pytest
 from PIL import Image
 
-from custom_components.opendisplay_studio import images
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.expressions import evaluate_template
@@ -104,7 +102,7 @@ async def test_a_kept_photo_is_upright_and_still_covers_its_frame(
     upright.paste("red", (0, 0, 900, 600))
     aioclient_mock.get(WEB, content=taken(upright, 6, "JPEG"))
 
-    answer = await call("embed_image", url=WEB, width=301, height=400)
+    answer = await call("embed_image", url=WEB, width=301, height=400, left=LIMIT)
 
     with picture_in(answer["result"]["url"]) as picture:
         assert picture.size == (301, 602)
@@ -114,7 +112,7 @@ async def test_a_kept_photo_is_upright_and_still_covers_its_frame(
         assert colors.getpixel((150, 500)) == pytest.approx((255, 255, 255), abs=12)
 
 
-async def test_the_best_quality_that_fits_is_kept(
+async def test_the_best_quality_that_fits_what_is_left_is_kept(
     aioclient_mock: AiohttpClientMocker, call: Call
 ) -> None:
     aioclient_mock.get(WEB, content=photo("PNG"))
@@ -124,17 +122,18 @@ async def test_the_best_quality_that_fits_is_kept(
             for quality in (80, 70, 60)
         )
 
-    async def kept(limit: int) -> dict[str, Any]:
-        with patch.object(images, "MAX_EMBEDDED_LENGTH", limit):
-            return await call("embed_image", url=WEB, width=800, height=480)
+    async def kept(left: int) -> dict[str, Any]:
+        return await call("embed_image", url=WEB, width=800, height=480, left=left)
 
     assert (await kept(len(best)))["result"] == {"url": best}
     assert (await kept(len(best) - 1))["result"] == {"url": second}
     assert (await kept(len(worst)))["result"] == {"url": worst}
     assert (await kept(len(worst) - 1))["error"] == {
-        "code": "image_failed",
-        "message": "the picture is too large to be kept in a dashboard",
+        "code": "image_too_large",
+        "message": "the picture is too large to be kept in this dashboard",
     }
+    # No dashboard could be saved with a longer one.
+    assert (await kept(LIMIT + 1))["error"]["code"] == "invalid_format"
 
 
 async def test_a_picture_too_long_for_its_format_is_refused_with_the_reason(
@@ -145,8 +144,8 @@ async def test_a_picture_too_long_for_its_format_is_refused_with_the_reason(
     other = "https://example.org/longer.png"
     aioclient_mock.get(other, content=encoded(Image.new("L", (1, longest + 1))))
 
-    fits = await call("embed_image", url=WEB, width=50, height=40)
-    refused = await call("embed_image", url=other, width=50, height=40)
+    fits = await call("embed_image", url=WEB, width=50, height=40, left=LIMIT)
+    refused = await call("embed_image", url=other, width=50, height=40, left=LIMIT)
 
     assert fits["success"]
     assert refused["error"] == {
@@ -163,7 +162,9 @@ async def test_a_file_with_a_kept_picture_needs_nothing_else(
 ) -> None:
     noise = Image.effect_noise((300, 240), 60)
     aioclient_mock.get(WEB, content=encoded(noise))
-    url = (await call("embed_image", url=WEB, width=300, height=240))["result"]["url"]
+    frame = {"width": 300, "height": 240}
+    kept = await call("embed_image", url=WEB, left=LIMIT, **frame)
+    url = kept["result"]["url"]
     # Longer than any other address may be.
     assert len(url) > 2048
     designed = dashboard_with([picture_item("Garden", url)])

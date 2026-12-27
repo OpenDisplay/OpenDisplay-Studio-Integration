@@ -2040,6 +2040,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/image_preview") {
       return (await photos.preview()) as T;
     }
+    if (message.type === "opendisplay_studio/embed_image") {
+      return (await photos.embed(Number(message.left))) as T;
+    }
     if (message.type === "opendisplay_studio/dashboard_picture") {
       const dashboard = storedDashboard(String(message.dashboard_id));
       if (dashboardErrors.has(dashboard.id)) throw notFound();
@@ -2163,6 +2166,7 @@ declare global {
         | "saved"
         | "previewFailure"
         | "previewSize"
+        | "embeddedLength"
         | "holdPreviews"
         | "releasePreviews"
       >;

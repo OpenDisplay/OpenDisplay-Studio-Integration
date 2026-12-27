@@ -127,11 +127,12 @@ but all `data:` addresses of images together have at most 400,000 characters in 
 dashboard: measured with one such picture and a short text, ten versions had 4.0 MB; with much
 else in the dashboard fewer are kept. The error names the element and how many characters are
 left. A picture in an option of an Inklet is not counted and keeps the limit of that option.
-`embed_image {url, width, height}` (`websocket_images.py`, administrators only) makes such an
+`embed_image {url, width, height, left}` (`websocket_images.py`, administrators only) makes such an
 address with the loader of `image_preview` and stores nothing. The picture is upright, whole and
 just large enough to cover a frame of that size, as WebP with quality 80, 70 or 60: the first that
-has at most 400,000 characters by itself. A side above 16,383 pixels, the limit of WebP, is
-refused. The command does not know the dashboard, so the sum is only checked with it. Warnings and
+has at most `left` characters. The panel counts what is left (`kept-picture.ts`), because the command
+does not know the dashboard; saving checks the sum again. If none fits, the code is
+`image_too_large`. A side above 16,383 pixels, the limit of WebP, is refused. Warnings and
 the address list of an import show only the kind of such a picture (`without_picture_data` in
 `validation.py`); addresses are still compared whole. The Code view shows it whole.
 

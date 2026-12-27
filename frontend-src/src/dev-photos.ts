@@ -38,6 +38,8 @@ export class MockPhotos {
   /** Why no photo can be loaded for the dialog that chooses its part. */
   public previewFailure = "";
   public previewSize = { width: 1200, height: 800 };
+  /** How many characters a picture has that is kept in a dashboard. */
+  public embeddedLength = 48_000;
   private heldPreviews?: Array<() => void>;
   private readonly files = new Map<string, string>();
   private readonly waiting: Array<() => void> = [];
@@ -75,6 +77,15 @@ export class MockPhotos {
     if (this.previewFailure) throw refusal("image_failed", this.previewFailure);
     const { width, height } = this.previewSize;
     return { picture: linedPicture(width, height), width, height };
+  }
+
+  /** Pictures that are to be kept in a dashboard wait like those for the dialog. */
+  public async embed(left: number): Promise<{ url: string }> {
+    await this.preview();
+    if (this.embeddedLength > left) {
+      throw refusal("image_too_large", "the picture is too large");
+    }
+    return { url: "data:image/webp;base64,".padEnd(this.embeddedLength, "A") };
   }
 
   public browse(mediaContentId: unknown): object {
