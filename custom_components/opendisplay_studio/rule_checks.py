@@ -113,7 +113,7 @@ class RuleChecks:
 
     def _describe(self, device_id: str, rule: Rule | DamagedRule) -> dict[str, Any]:
         if isinstance(rule, DamagedRule):
-            return {"id": rule.id, "name": rule.name, "problem": "invalid_rule"}
+            return rule.as_dict()
         told = self._trigger_problem(device_id, rule)
         if not told and (problem := self._dashboard_problem(device_id, rule)):
             told = {"problem": problem}

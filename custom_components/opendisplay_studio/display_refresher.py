@@ -162,6 +162,12 @@ class DisplayRefresher:
             self._state.begin_again(dt_util.utcnow(), Cause("chosen"))
 
     @callback
+    def begin_again(self) -> None:
+        """Be due because the user chose the dashboard, whatever it waited for."""
+        self._state.begin_again(dt_util.utcnow(), Cause("chosen"))
+        self._stop_drawing()
+
+    @callback
     def rest(self) -> None:
         """Send nothing while a rule shows another dashboard. Only note what changes."""
         self._is_resting = True

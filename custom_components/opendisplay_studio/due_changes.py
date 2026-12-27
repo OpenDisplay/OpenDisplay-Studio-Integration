@@ -106,6 +106,8 @@ class Change:
     context: Context | None = None
     # Which picture brings it, see `Delivery.generation`. None if there is none so far.
     brought_by: int | None = None
+    # Whether a rule asks for it, whatever the log says about its cause.
+    is_of_rule: bool = False
 
     @property
     def is_hurried(self) -> bool:

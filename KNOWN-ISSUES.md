@@ -554,3 +554,31 @@ When the clock goes back, a rule at 02:30 starts twice that night. Both lines sa
 which one is meant.
 Accepted: The order is right, and it is one hour a year. No step removes it yet.
 Since: 15.8c
+
+## A copied rule can still react to the first display
+When a schedule is copied to another display, a button in a trigger is replaced by the same button of
+that display. It is not if the display has no such button, if a template names it, or if the trigger is
+for the whole display. Pressing the button of the first display then changes both.
+A way around: change the trigger of the copied rule; the review names each such rule.
+Accepted: Nobody can know what a template or another device should become. No step removes it yet.
+Since: 15.15a
+
+## A copy whose answer was lost cannot simply be sent again
+If the connection is lost while a schedule is copied, a second try says that a schedule was changed if
+the first one worked. A way around: look at the new review, which shows whether anything is left to do.
+Accepted: Nothing is lost, and nothing is copied that was not shown. No step removes it yet.
+Since: 15.15a
+
+## A dashboard deleted while a schedule is saved is still stored in it
+If somebody deletes a dashboard in the moment in which another one chooses it for a display, or copies a
+schedule with it, both are saved. The display then keeps its picture, and its settings say that the
+dashboard is missing. A way around: choose another dashboard.
+Accepted: It needs two people and a moment, and it is the same as deleting it later. No step removes it yet.
+Since: 15.15a
+
+## A rule saved just before a power failure can miss its first start
+A rule with a fixed time and an end begins at once if it is saved, or copied, while it should run.
+What runs is stored a moment after the rule. If the power fails in between, the rule is there after the
+start, but begins only at its next time. A way around: send its dashboard by hand.
+Accepted: It is one start, and only within a moment of saving. No step removes it yet.
+Since: 15.15a

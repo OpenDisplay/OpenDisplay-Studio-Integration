@@ -26,13 +26,26 @@ def is_about_event(event: er.EventEntityRegistryUpdatedData) -> bool:
     return event["entity_id"].startswith("event.")
 
 
+def event_entities(hass: HomeAssistant, device_id: str) -> dict[str, er.RegistryEntry]:
+    """
+    Return the buttons and touch areas of a display, also those turned off.
+
+    The key is the same on every display, as in `button_0_1`. Both OpenDisplay
+    integrations put it after the address.
+    """
+    entries = er.async_entries_for_device(
+        er.async_get(hass), device_id, include_disabled_entities=True
+    )
+    return {
+        entry.unique_id.rpartition("-")[2]: entry
+        for entry in entries
+        if entry.platform == OPENDISPLAY_DOMAIN and entry.domain == "event"
+    }
+
+
 def describe_buttons(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
     """Return what the panel is told of the buttons that work, nothing without any."""
-    entries = [
-        entry
-        for entry in er.async_entries_for_device(er.async_get(hass), device_id)
-        if entry.platform == OPENDISPLAY_DOMAIN and entry.domain == "event"
-    ]
+    entries = event_entities(hass, device_id).values()
     buttons = [
         {
             "entityId": entry.entity_id,
@@ -40,7 +53,7 @@ def describe_buttons(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
             "pressType": press_type,
         }
         for entry in sorted(entries, key=lambda entry: entry.unique_id)
-        if (press_type := _press_type(entry)) is not None
+        if not entry.disabled and (press_type := _press_type(entry)) is not None
     ]
     return {"buttons": buttons} if buttons else {}
 

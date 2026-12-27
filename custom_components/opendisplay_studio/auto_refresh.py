@@ -184,6 +184,12 @@ class AutoRefresh:
             if self._studio.dashboards.get(refresher.dashboard_id) == dashboard:
                 refresher.note_sent(compiled, begun_at, outcome)
 
+    @callback
+    def begin_again(self, device_id: str) -> None:
+        """Forget what a display was drawn for, because the user chose its dashboard."""
+        if refresher := self._refreshers.get(device_id):
+            refresher.begin_again()
+
     def _refreshers_of(self, device_id: str) -> list[DisplayRefresher]:
         """Return the refresher of a display, and those that rest."""
         refresher = self._refreshers.get(device_id)
