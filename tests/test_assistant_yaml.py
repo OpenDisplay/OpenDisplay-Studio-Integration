@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from custom_components.opendisplay_studio.assistant_yaml import (
     MAX_NESTING,
     MAX_TEXT,
     YamlReadError,
     read_yaml,
+    write_yaml,
 )
 
 from .test_dashboard_file_versions import stored_file
@@ -106,3 +108,19 @@ def test_the_deepest_text_that_is_read_has_exactly_the_limit() -> None:
 def test_a_long_text_is_refused_before_it_is_read() -> None:
     assert read_yaml("a" * MAX_TEXT) == "a" * MAX_TEXT
     assert refusal("*" + "a" * MAX_TEXT).code == "tooLarge"
+
+
+@pytest.mark.parametrize("case", CASES["read"], ids=lambda case: repr(case["yaml"]))
+def test_what_an_assistant_gets_can_be_read_again(case: dict[str, Any]) -> None:
+    # Each case also as a text, because many look like something else without quotes.
+    value = [case["value"], case["yaml"], {case["yaml"]: "a: null\nb " * 20}]
+
+    written = write_yaml(value)
+
+    assert read_yaml(written) == value
+    assert yaml.safe_load(written) == value
+
+
+@pytest.mark.parametrize("text", ["1e5", "0o17", "-1E3", "on", "a\u2028b", "a\r\nb"])
+def test_a_text_stays_a_text(text: str) -> None:
+    assert read_yaml(write_yaml(text)) == text

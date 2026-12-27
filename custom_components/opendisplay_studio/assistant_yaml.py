@@ -1,5 +1,5 @@
 """
-Reads the YAML that an assistant writes, as the editor reads that of a user.
+Reads and writes YAML for assistants, as the editor reads that of a user.
 
 `frontend-src/src/dashboard-yaml.ts` is the other reader. Both are tested with the cases
 in `tests/fixtures/dashboard_yaml.json`. This one refuses a little more, such as a tab
@@ -69,6 +69,26 @@ class _Loader(yaml.SafeLoader):
     def check_key(self) -> bool:
         """Return whether a `?` is a sign. In YAML 1.1 it always is inside `{}`."""
         return self.peek(1) in "\0 \r\n"
+
+
+class _Dumper(yaml.SafeDumper):
+    """Writes for `read_yaml` and for the loader of PyYAML."""
+
+
+def _text_node(dumper: _Dumper, text: str) -> yaml.ScalarNode:
+    """Put a text in quotes that only `read_yaml` takes for something else."""
+    is_other = _NUMBER.fullmatch(text) or _HIDDEN_CHARACTER.search(text)
+    style = '"' if is_other else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", text, style=style)
+
+
+_Dumper.add_representer(str, _text_node)
+
+
+def write_yaml(value: Any) -> str:
+    """Return a YAML text from which `read_yaml` gets the same values."""
+    text: str = yaml.dump(value, Dumper=_Dumper, allow_unicode=True, sort_keys=False)
+    return text
 
 
 def read_yaml(text: str) -> Any:

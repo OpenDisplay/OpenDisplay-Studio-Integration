@@ -1389,6 +1389,7 @@ On a display with red and without grays, the soft edge of a black drawing can ge
 
 Accepted: a drawing counts as a photo, and its grays become dots of all colors of the display.
 Since: 17.2a-4
+
 ## The touch settings do not know your displays
 
 The section "Touch" says what touch needs, but not if one of your displays lacks it or sleeps. The
@@ -1409,6 +1410,15 @@ that searches entities gets the names of those that you share, so it gets such a
 
 Accepted: a name is what the assistant finds an entity by, and Studio cannot tell how it was made.
 Since: 22.1c
+
+## A proposal of an assistant can use a device, an area or a camera that is not shared
+
+An assistant may only add entities that you share. Of a device or an area, Home Assistant knows no such
+choice, so Studio only warns. An address such as `media-source://camera/camera.door` gets the warning
+of a web address, not a refusal.
+
+Accepted: the assistant gets no value and no picture of them, and you review each proposal.
+Since: 22.1d
 
 ## An SVG drawing has no text and no pictures in it
 
@@ -1464,6 +1474,7 @@ in it, so a text with a maximum width can lose more letters than before.
 
 Accepted: the renderer has no short name for these grays.
 Since: 17.2a-4
+
 ## Renaming a touch area does not look for its rules
 
 The help text at a touch area always says that a new name has to be changed in its rules too. It

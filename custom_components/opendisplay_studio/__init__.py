@@ -19,6 +19,7 @@ from .compat import library_problem  # noqa: F401
 # isort: split
 from .armed_rules import ArmedRules
 from .assistant_access import async_follow_assistant_switch
+from .assistant_proposals import Proposals
 from .auto_refresh import AutoRefresh
 from .cache import RenderCache
 from .const import (
@@ -95,6 +96,8 @@ class OpenDisplayStudioData:
     thumbnails: Thumbnails = field(default_factory=Thumbnails)
     widget_reloads: WidgetReloads = field(default_factory=WidgetReloads)
     widget_platforms: WidgetPlatforms = field(default_factory=WidgetPlatforms)
+    # What AI assistants propose, only in memory.
+    proposals: Proposals = field(default_factory=Proposals)
     # Held while an uploaded package is unpacked in memory, so that only one ever is.
     package_reviews: asyncio.Lock = field(default_factory=asyncio.Lock)
 

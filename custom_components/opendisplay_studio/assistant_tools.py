@@ -1,5 +1,5 @@
 """
-The tools of Studio for AI assistants. All of them only read.
+What all tools of Studio for AI assistants share, and those that read dashboards.
 
 An answer goes to the provider of the assistant. So Studio adds no address and no value
 of an entity, and `assistant_hiding.py` takes out what looks like a secret.
@@ -15,7 +15,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import llm
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util.dt import parse_datetime
-from homeassistant.util.yaml import dump
 
 from .assistant_access import Refusal, async_refusal
 from .assistant_hiding import (
@@ -24,6 +23,7 @@ from .assistant_hiding import (
     leave_out_pictures,
     without_secret,
 )
+from .assistant_yaml import write_yaml
 from .const import DOMAIN, LOGGER
 from .dashboard_files import export_file
 from .devices import list_display_devices, list_known_displays
@@ -59,8 +59,11 @@ TOO_MUCH: Final = Refusal(
 )
 # The most bytes of an answer.
 MAX_ANSWER: Final = 32 * 1024
+LONGEST_MESSAGE: Final = 2000
 # Of a design, before anything of it is hidden. A larger one is not looked through.
 MAX_DESIGN: Final = 4 * MAX_ANSWER
+# What a display and the picture for it have in common.
+PICTURE_KEYS: Final = ("width", "height", "palette")
 FAILED: Final = Refusal("failed", "OpenDisplay Studio could not answer.")
 
 
@@ -81,17 +84,16 @@ def within_limit(answer: dict[str, Any], refusal: Refusal = TOO_MUCH) -> dict[st
 
 
 def _refused(refusal: Refusal) -> llm.ToolResult:
-    data: JsonObjectType = {"error": refusal.code, "message": refusal.message}
+    # A message can quote what the assistant wrote.
+    message = refusal.message[:LONGEST_MESSAGE]
+    data: JsonObjectType = {"error": refusal.code, "message": message}
     return llm.ToolResult(data, error=True)
 
 
-class ReadingTool(llm.Tool):
-    """A tool that reads something of Studio for an administrator."""
+class StudioTool(llm.Tool):
+    """A tool of Studio, which only an administrator can use."""
 
     integration = DOMAIN
-    annotations = llm.ToolAnnotations(
-        read_only=True, destructive=False, idempotent=True, open_world=False
-    )
 
     @override
     async def async_call(
@@ -105,7 +107,7 @@ class ReadingTool(llm.Tool):
             refusal = await async_refusal(hass, llm_context.context)
             if refusal is not None:
                 return _refused(refusal)
-            result = await self._async_result(hass, tool_input)
+            result = await self._async_result(hass, tool_input, llm_context)
             # The user can take the right away while a tool works.
             refusal = await async_refusal(hass, llm_context.context)
             return result if refusal is None else _refused(refusal)
@@ -119,15 +121,38 @@ class ReadingTool(llm.Tool):
             return _refused(FAILED)
 
     async def _async_result(
-        self, hass: HomeAssistant, tool_input: llm.ToolInput
+        self,
+        hass: HomeAssistant,
+        tool_input: llm.ToolInput,
+        llm_context: llm.LLMContext,
     ) -> llm.ToolResult:
         try:
             inputs = self.parameters(tool_input.tool_args)
-            return llm.ToolResult(await self.async_read(hass, inputs))
+            return llm.ToolResult(await self.async_answer(hass, inputs, llm_context))
         except RefusedError as err:
             return _refused(err.refusal)
         except vol.Invalid:
             return _refused(INVALID_INPUT)
+
+    @abstractmethod
+    async def async_answer(
+        self, hass: HomeAssistant, inputs: dict[str, Any], llm_context: llm.LLMContext
+    ) -> dict[str, Any]:
+        """Return the answer, or raise `RefusedError`."""
+
+
+class ReadingTool(StudioTool):
+    """A tool that only reads something of Studio."""
+
+    annotations = llm.ToolAnnotations(
+        read_only=True, destructive=False, idempotent=True, open_world=False
+    )
+
+    @override
+    async def async_answer(
+        self, hass: HomeAssistant, inputs: dict[str, Any], llm_context: llm.LLMContext
+    ) -> dict[str, Any]:
+        return await self.async_read(hass, inputs)
 
     @abstractmethod
     async def async_read(
@@ -244,7 +269,7 @@ def _answer(
 ) -> dict[str, Any]:
     """Return a design for an assistant. It takes too long for the event loop."""
     design, hidden = hide_private(design, registry)
-    answer = {"version": version, "yaml": dump(design), "hidden": hidden}
+    answer = {"version": version, "yaml": write_yaml(design), "hidden": hidden}
     return within_limit(answer, TOO_LARGE)
 
 
@@ -255,7 +280,7 @@ def by_name(entry: dict[str, Any]) -> tuple[str, str]:
 
 def _picture(place: dict[str, Any]) -> dict[str, Any]:
     """Return what a display and that of a dashboard have in common."""
-    return {key: place[key] for key in ("width", "height", "palette")}
+    return {key: place[key] for key in PICTURE_KEYS}
 
 
 def _described(dashboard: Dashboard) -> dict[str, Any]:
