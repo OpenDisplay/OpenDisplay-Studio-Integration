@@ -48,6 +48,7 @@
   "runtime.condition.sunny": "Sonnig",
   "runtime.condition.windy": "Windig",
   "runtime.condition.windy-variant": "Windig",
+  "runtime.drawing_failed": "Zeichnung nicht darstellbar",
   "runtime.low": "Schwach",
   "runtime.more": "+{count} weitere",
   "runtime.more_unavailable": "{count} nicht verfügbar",

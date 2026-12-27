@@ -89,7 +89,7 @@ def test_every_picture_that_studio_reads_counts(kind: str) -> None:
 
 
 def test_only_a_picture_that_studio_reads_may_be_longer_than_an_address() -> None:
-    for address in ("https://example.org/", "data:image/svg+xml;base64,"):
+    for address in ("https://example.org/", "data:image/bmp;base64,"):
         item = picture_item("Garden", address.ljust(2049, "A"))
         with pytest.raises(DashboardValidationError, match="must contain 1-2048"):
             validate_dashboard(dashboard_with([item]), DEFAULT_REGISTRY)
@@ -197,8 +197,8 @@ async def test_a_template_that_fails_does_not_show_the_picture_it_gives(
         message: str = answer["error"]
         return message
 
-    drawing = "{{ 'data:image/svg+xml;base64,' ~ 'QUJD' * 1000 }}"
-    assert error(drawing, "url").endswith("(got 'data:image/svg+xml…')")
+    drawing = "{{ 'data:image/bmp;base64,' ~ 'QUJD' * 1000 }}"
+    assert error(drawing, "url").endswith("(got 'data:image/bmp…')")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' }}", "visible")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' | int }}", "xsize")
     # The loader reads these too.

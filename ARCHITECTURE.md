@@ -1555,7 +1555,16 @@ place.
 
 A pasted SVG drawing is turned into a PNG by `resvg-py`, in a short process of its own
 (`svg_drawings.py` starts `svg_helper.py`). Studio never imports that library, because it would hold
-up all of Home Assistant. The process takes one of the two render places, and no Image uses it yet.
+up all of Home Assistant. The process takes one of the two render places.
+
+`svg_pictures.py` exchanges each Image whose address holds an SVG (`data:image/svg+xml`) for the same
+Image with a PNG, before the pictures are loaded. From there on it is treated as a photo. The PNG has
+the size that the frame needs, with 4 million pixels at most, so its edges stay sharp. The drawing is
+cleaned again each time, because a file or a template can bring one that was never cleaned. One that
+is refused or fails becomes a gray box with a warning, which never quotes it, and the rest is drawn.
+The Code view has the PNG too, because ODL knows no SVG.
+
+About the process:
 
 - It gets no environment, and after it has loaded the library it can open no file and no connection.
   It has 256 MB of memory. A system that refuses one of these limits draws no SVG at all.

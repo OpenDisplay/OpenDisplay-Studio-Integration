@@ -1267,3 +1267,25 @@ Since: 21.2a
 Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
 and its memory end it.
 Since: 17.10a
+
+## Some SVG drawings are not as sharp as they could be
+
+An Image that shows a whole drawing on a frame of more than 4 million pixels shows it smaller, in the
+middle: the renderer enlarges no picture for this. A drawing that is stretched has slightly soft
+edges, because it is drawn in its own proportions first.
+
+Accepted: larger pictures take too long on a small computer, and 2560 x 1440 is below the limit.
+Since: 17.10c
+
+## The Code view shows an SVG drawing in its own size if a template gives that of its frame
+
+Accepted: the size is not known then. The display itself has the right one.
+Since: 17.10c
+
+## Several costly SVG drawings hold up a picture
+
+Each may take 2 seconds, and only two are drawn at once. After a failure it is not tried again for
+10 minutes.
+
+Accepted: a dashboard with many such drawings can only come from a file or from YAML.
+Since: 17.10c

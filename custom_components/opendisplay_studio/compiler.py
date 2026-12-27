@@ -68,6 +68,7 @@ from .quarter_turn import turn_of_frames
 from .raw_yaml import TurnedCode, async_raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
+from .svg_pictures import async_without_drawings
 from .validation import is_expression
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
@@ -674,6 +675,7 @@ async def _async_code(  # noqa: PLR0913, PLR0917
     arrangement: Arrangement,
     sharp: MakeSharp | None,
     turned: TurnedCode | None,
+    exchange: Callable[..., Coroutine[Any, Any, list[dict[str, Any]]]] | None,
 ) -> str:
     """Return the text of the Code view."""
     elements = await async_raw_elements(
@@ -683,6 +685,9 @@ async def _async_code(  # noqa: PLR0913, PLR0917
         arrangement.primitives.keys(),
         turned,
     )
+    if exchange is not None:
+        # The picture itself has told already what cannot be drawn.
+        elements = await exchange(elements, warnings=[])
     if sharp is not None:
         elements = [
             element if _is_changing(element) else await sharp(element)
@@ -934,6 +939,7 @@ async def _async_load_contents(  # noqa: PLR0913, PLR0917
     warnings: list[RenderWarning],
     log: FailureLog,
     access: Access,
+    language: str,
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Load the pictures and the history that elements show, and note their entities.
@@ -946,6 +952,7 @@ async def _async_load_contents(  # noqa: PLR0913, PLR0917
     if not access.reads_home:
         return with_example_history(elements)
     dependencies.entities |= plot_entities(elements) | image_entities(elements)
+    elements = await async_without_drawings(hass, elements, language, warnings)
     loaded = await async_load_images(hass, elements, warnings)
     return await async_prefetch_history(hass, loaded, warnings, log)
 
@@ -1079,7 +1086,14 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             raise DashboardCompileError(f"Item {item['id']}: {err}") from err
     gate = PictureGate(access, dashboard["language"], run_job)
     elements, history = await _async_load_contents(
-        hass, elements, gate, resolution, warnings, registry.failure_log, access
+        hass,
+        elements,
+        gate,
+        resolution,
+        warnings,
+        registry.failure_log,
+        access,
+        dashboard["language"],
     )
     elements, element_items = _without_marks(elements)
     shown_primitives = _shown_primitives(placed_items, primitives)
@@ -1133,6 +1147,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 arrangement,
                 sharp,
                 turned(compiled) if turned and compiled.turns else None,
+                partial(async_without_drawings, hass, language=dashboard["language"])
+                if access.reads_home
+                else None,
             ),
         )
         if with_code

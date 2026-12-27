@@ -16,7 +16,9 @@ MAX_EMBEDDED_LENGTH = 400_000
 # An address that holds its picture itself. Capital letters mean the same.
 DATA_ADDRESS = re.compile(r"\s*data:", re.IGNORECASE)
 # The kinds of picture whose address may be longer than others.
-LONG_ADDRESS = re.compile(r"\s*data:image/(?:png|jpeg|webp|gif);base64,", re.IGNORECASE)
+LONG_ADDRESS = re.compile(
+    r"\s*data:image/(?:png|jpeg|webp|gif|svg\+xml);base64,", re.IGNORECASE
+)
 # The same address anywhere in a text, up to a quotation mark or a web address.
 DATA_IN_TEXT = re.compile(
     r"(data:[\w/+.-]{0,40})(?:[^'\"{}:]|:(?!//)){0,200}?;base64,"
