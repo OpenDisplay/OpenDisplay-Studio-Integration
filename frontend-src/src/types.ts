@@ -1291,7 +1291,9 @@ export type StoredRule =
 
 /** What to do with the rules of a display. */
 export type RuleChange =
-  | { type: "store"; rule: DisplayRule }
+  /** `basedOn` is the rule that the user started from, or `null` if there is none yet. */
+  | { type: "store"; rule: DisplayRule; basedOn: DisplayRule | null }
+  | { type: "turn"; id: string; name: string; enabled: boolean }
   | { type: "delete"; id: string; name: string }
   /** Whatever rules run are over. */
   | { type: "end" };
@@ -1302,6 +1304,8 @@ export type RuleErrorCode =
   | "no_normal_dashboard"
   | "invalid_rule"
   | "invalid_trigger"
+  /** Somebody else stored another one since the user started. */
+  | "rule_changed"
   | "rule_unknown"
   | "too_many_rules";
 
@@ -1622,6 +1626,8 @@ export interface HomeAssistant {
   };
   /** Fetches an address of Home Assistant as the logged-in user. */
   fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
+  /** Loads the texts of another part of the frontend, such as `config`. */
+  loadFragmentTranslation?(fragment: string): Promise<unknown>;
   language: string;
   locale?: {
     language: string;

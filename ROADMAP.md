@@ -1192,6 +1192,7 @@ Keep Absolute as the default. Basic and legacy dashboards keep their existing al
 
 [engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
 [split-run]: https://github.com/davelee98/OpenDisplay-Studio-Integration/actions/runs/51633216371
+[renderer-release]: https://github.com/OpenDisplay/odl-renderer/pull/67
 
 Follow YAML-first delivery (G11, option B). No separate public release is required.
 
@@ -1354,10 +1355,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     - Once the wheel is there, **Home Assistant has to be restarted**. A reload does
       nothing, also after "Check configuration". Only someone who adds Studio for the first
       time can choose "Check configuration" and add it again (tested once by hand).
-  - **Left for later.** The candidate and publishing workflows of `odl-renderer` (its pull
-    request 62) and `odl-layout` have never run, because GitHub starts them only from
-    `main`. In each of the two repositories a maintainer first has to create the protected
-    environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
+  - **Changed on 2026-12-26: `odl-renderer` keeps its usual release.** Somebody else releases
+    it, and merging its release pull request publishes it. Its pull request 66 undid the
+    candidate workflow (62) and the tests on pushes to `studio_v2` (64). The rule that only
+    the tested files are published holds for `odl-layout` and `odl-taffy`.
+  - **Left for later.** The candidate and publishing workflows of `odl-layout` have never run,
+    because GitHub starts them only from `main`. A maintainer first has to create the
+    protected environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
     workflows and publishes `odl-renderer` before `odl-layout`. The missing wheel was not
     tested in Home Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
@@ -1377,6 +1381,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
     four jobs and run the full suite with four workers per Home Assistant version. Keep
     all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Divide the backend tests between two jobs with one overall result, `Checks`. Read the
+    states of the built-in widgets once in the slow tests, and count colors without room for 16
+    million. Measure the coverage only on GitHub. No test was removed. The aim is half of the
+    584 seconds that pytest took in Integration 52023827872; the first run has to confirm it.
   - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
     in English, German and Polish. Keep the four corners, the four inner points and
     the first intermediate width at minimum height, where Room status can lose its
@@ -1921,6 +1929,10 @@ a real Home Assistant.
     verifies their hashes again and publishes them without rebuilding. Publish in
     dependency order (`odl-renderer` and `odl-taffy` before `odl-layout`), skipping
     unchanged packages.
+  - **`odl-renderer` is the exception** (L0.2b): test a package built from its release pull
+    request with the complete set before the release. Afterwards compare the published files
+    with it. [Its pull request 67][renderer-release] asks for the release, which must stay
+    below 0.6 for Home Assistant's OpenDisplay integration.
   - Verify that missing approval, expired artifacts or mismatched files block publication.
     Any replacement build must repeat candidate verification and approval.
 - [ ] **L6.1 Exact release pins (G14, option A).** Keep editable installs for local
@@ -2389,19 +2401,19 @@ the same display.
   - [x] **15.2b** Home Assistant's triggers start the rules. A rule that is shown and fires again
     only lasts longer, a press draws anew. After 12 changes in an hour a rule is ignored until the
     hour is over. If it has no end, its last start is made up for then. Fixed times that Home
-    Assistant missed are made up for. Rules cannot be made in the panel before 15.2d3.
+    Assistant missed are made up for.
   - [x] **15.2c** The details of a display list its rules, what is wrong with them and which one
     runs. A rule can be turned off or deleted, and a running one ended.
-  - [ ] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
+  - [x] **15.2d** Rules are made and edited on a page of the tab `Displays`, with Home Assistant's
     trigger picker. Nothing typed is lost, and an unanswered save never makes a second rule.
     - [x] **15.2d1** A rule opens on a page of its own, where its dashboard and its name are
       changed. What starts it and how long it lasts stay as they are. A refusal stands at the
       dashboard, and leaving with changes asks. What somebody else changed is kept once the page
       knows it, or the page says that saving replaces it.
-    - [ ] **15.2d2** How long a rule lasts and whether it shows at once, with refusals at their
+    - [x] **15.2d2** How long a rule lasts and whether it shows at once, with refusals at their
       fields. A rule that was deleted meanwhile can be saved as a new one. A save that began from an
       older rule is refused by the backend, and the switch has a command of its own.
-    - [ ] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.
+    - [x] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.
       An unanswered save never makes a second rule. The real picker is tried in Home Assistant.
   - [ ] **15.2e** Shortcuts for a time and a button of the display. The overview, the texts after a
     send and those of a pause name the running rule.
@@ -2577,11 +2589,11 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
   dashboard.
-- [ ] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
+- [x] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
   - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
     and in dashboards that already exist.
-  - [ ] **17.6b** Uploading, by button and by dropping.
+  - [x] **17.6b** Uploading, by button and by dropping.
 - [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
@@ -2710,12 +2722,14 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   can get the same width or height as the first one.
 - [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
   they share, such as color or font. Different values show as mixed. A change is one undo step.
-- [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
+- [x] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
   decimals and its unit, with text before and after, and writes no template.
   - [x] **19.3a** Store, draw, export and import it. A Text element keeps it in `bindings`, beside
     its text, and has a template or a binding there, never both. A missing entity shows "—" and
     gives a warning; one without a value shows "—". The ODL tab shows the text of this moment.
-  - [ ] **19.3b** Choose it in the properties of a Text element.
+  - [x] **19.3b** Choose it in the properties of a Text element (`ods-entity-field.ts`). "Show an
+    entity" opens the picker, and "Write text instead" goes back to the text. `{}` starts a template
+    from the entity.
 - [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.

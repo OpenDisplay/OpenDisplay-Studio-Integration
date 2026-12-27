@@ -26,12 +26,14 @@ import { MockConnection } from "./dev-connection";
 import { MockDeliveries } from "./dev-delivery";
 import { MockDisplays } from "./dev-displays";
 import { framedAnswer, framedPicture } from "./dev-margins";
+import { MockPhotos } from "./dev-photos";
 import { refusal } from "./dev-refusal";
 import { MockTemplates } from "./dev-group-templates";
 import { MockPackages, type MockPackage } from "./dev-packages";
 import type { MockUpload } from "./dev-package-uploads";
 import { MockSends } from "./dev-sends";
-import "./dev-entity-picker";
+import { takeEarlyProperties } from "./dev-entity-picker";
+import "./dev-trigger-picker";
 import {
   mockAutomaticFrames,
   mockFreedContainer,
@@ -422,13 +424,7 @@ const defineForm = (): void => {
       private hassValue: unknown;
       constructor() {
         super();
-        // As Lit does: what was set before goes through the setters now.
-        for (const name of FORM_PROPERTIES) {
-          if (!Object.hasOwn(this, name)) continue;
-          const value: unknown = Reflect.get(this, name);
-          Reflect.deleteProperty(this, name);
-          Reflect.set(this, name, value);
-        }
+        takeEarlyProperties(this, FORM_PROPERTIES);
       }
       set hass(value: unknown) {
         this.hassValue = value;
@@ -1042,6 +1038,7 @@ interface PromoHooks {
 }
 
 const promo = window.__ODS_PROMO__;
+const photos = new MockPhotos();
 
 const widgetPlacement = (item: WidgetItem): string => {
   const { x, y, width, height } = item.frame;
@@ -1070,7 +1067,7 @@ const preview = (dashboard: Dashboard): string => {
   if (promoImage) return promoImage;
   if (dashboard.mode === "basic") return basicPreview(dashboard);
   const { width, height } = dashboard.display;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${dashboard.display.background}"/><rect x="8" y="8" width="388" height="149" rx="3" fill="white" stroke="black"/><circle cx="42" cy="94" r="10" fill="black"/><rect x="38" y="45" width="8" height="50" rx="4" fill="black"/><text x="225" y="52" text-anchor="middle" font-family="Roboto" font-size="22">${dashboard.items.length ? "Kitchen" : ""}</text><text x="225" y="116" text-anchor="middle" font-family="Roboto" font-size="58">21.4 °C</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${dashboard.display.background}"/><rect x="8" y="8" width="388" height="149" rx="3" fill="white" stroke="black"/><circle cx="42" cy="94" r="10" fill="black"/><rect x="38" y="45" width="8" height="50" rx="4" fill="black"/><text x="225" y="52" text-anchor="middle" font-family="Roboto" font-size="22">${dashboard.items.length ? "Kitchen" : ""}</text><text x="225" y="116" text-anchor="middle" font-family="Roboto" font-size="58">21.4 °C</text>${photos.drawn(dashboard)}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
@@ -1425,14 +1422,15 @@ const removePackage = ({ folder, force }: Record<string, unknown>) => {
   return widgetCatalog();
 };
 
-/** The entities the backend would report for the templates of a dashboard. */
-const expressionEntities = (dashboard: Dashboard): string[] => [
+/** The entities the backend would report for the templates and texts of a dashboard. */
+const shownEntities = (dashboard: Dashboard): string[] => [
   ...new Set(
-    dashboard.items.flatMap((item) =>
-      Object.values(item.expressions ?? {}).flatMap((template) =>
-        [...template.matchAll(/states\('([^']+)'\)/g)].map((match) => match[1])
-      )
-    )
+    dashboard.items.flatMap(({ expressions = {}, bindings = {} }) => [
+      ...Object.values(expressions).flatMap((template) =>
+        [...template.matchAll(/states\('([^']+)'/g)].map((match) => match[1])
+      ),
+      ...Object.values(bindings).map(({ entity }) => entity),
+    ])
   ),
 ];
 // --- fonts ----------------------------------------------------------------------------------
@@ -1602,7 +1600,12 @@ const language =
   new URLSearchParams(window.location.search).get("lang") ?? "en";
 
 /** What `hass.fetchWithAuth` gives the panel: the file of a mock font, no icon font. */
-const fetchMockFile = async (path: string): Promise<Response> => {
+const fetchMockFile = async (
+  path: string,
+  init?: RequestInit
+): Promise<Response> => {
+  const uploaded = await photos.answer(path, init);
+  if (uploaded) return uploaded;
   const name = decodeURIComponent(
     path.split("?")[0].replace("/api/opendisplay_studio/fonts/", "")
   );
@@ -1894,6 +1897,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_rule") {
       return displays.setRule(message) as T;
     }
+    if (message.type === "opendisplay_studio/turn_display_rule") {
+      return displays.turnRule(message) as T;
+    }
     if (message.type === "opendisplay_studio/delete_display_rule") {
       return displays.deleteRule(message) as T;
     }
@@ -1956,7 +1962,7 @@ const hass: HomeAssistant = {
         itemPivots: promo?.pivots,
         warnings: renderWarnings,
         dependencies: {
-          entities: expressionEntities(dashboard),
+          entities: shownEntities(dashboard),
           domains: [],
           allStates: false,
           usesTime: false,
@@ -2019,6 +2025,9 @@ const hass: HomeAssistant = {
         ({ id }) => id === dashboard.id
       );
       return (brokenDashboard ? { brokenDashboard } : { dashboard }) as T;
+    }
+    if (message.type === "media_source/browse_media") {
+      return photos.browse(message.media_content_id) as T;
     }
     if (message.type === "opendisplay_studio/dashboard_picture") {
       const dashboard = storedDashboard(String(message.dashboard_id));
@@ -2127,6 +2136,11 @@ declare global {
       >;
       /** The connection to Home Assistant breaks, or is there again. */
       connection: Pick<MockConnection, "lose" | "restore">;
+      /** The local media of Home Assistant, where photos are uploaded to. */
+      photos: Pick<
+        MockPhotos,
+        "folders" | "status" | "hold" | "release" | "waitingUploads" | "saved"
+      >;
       /** The group templates that are stored. */
       templates: Pick<MockTemplates, "set" | "lose" | "listening">;
       /** What the backend remembers of the last sends to each display. */
@@ -2201,6 +2215,7 @@ window.__ODS_E2E__ = {
   deliveryListeners: (deviceId) => deliveries.listening(deviceId),
   displays,
   connection,
+  photos,
   templates,
   lastSends,
 };

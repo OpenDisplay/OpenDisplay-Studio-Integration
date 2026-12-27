@@ -12,10 +12,12 @@ import type { CanvasRoom } from "./hint-place";
 import type { SendTarget } from "./send-targets";
 import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
+import type { RuleEnd } from "./rule-end";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { PackageReference } from "./package-work";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
+  Binding,
   ImportChoices,
   BrokenDashboard,
   ColumnGrid,
@@ -27,6 +29,7 @@ import type {
   GridLayout,
   Margins,
   PauseChange,
+  DisplayRule,
   RuleChange,
   QuietHours,
   Rotation,
@@ -107,15 +110,20 @@ export interface OdsEventMap {
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
   "rule-change": { change: RuleChange };
-  /** Opens the page of a rule. */
+  /** How long a rule lasts, as it is typed. */
+  "rule-end-change": { end: RuleEnd };
+  /** What starts a rule, as the picker gives it. It can be incomplete. */
+  "triggers-change": { triggers: DisplayRule["triggers"] };
+  /** Whether something is typed in the picker that it cannot read. */
+  "triggers-unread": { isUnread: boolean };
+  /** Opens the page of a rule, or of one that is new. */
+  "rule-add": undefined;
   "rule-edit": { ruleId: string };
   /** The display has the rule now as its page sent it, although no answer said so. */
   "rule-stored": undefined;
   /** The way back of a page inside the settings, and its button. */
   "page-leave": undefined;
   "page-save": undefined;
-  /** The last rule went away together with the control that had the focus. */
-  "rules-gone": undefined;
   "update-offer-close": undefined;
   // settings of the open dashboard
   "dashboard-settings-open": undefined;
@@ -157,6 +165,17 @@ export interface OdsEventMap {
   "popover-close": undefined;
   "icon-change": { icon: string };
   "image-change": { image: string };
+  /** Files for the picture of the selected element; only the first one is taken. */
+  "photo-pick": { files: File[] };
+  /** Files were let go over the canvas: on an element with a picture, or beside those. */
+  "photo-drop": {
+    files: File[];
+    itemId?: string;
+    clientX: number;
+    clientY: number;
+  };
+  "photo-cancel": undefined;
+  "photo-news-close": undefined;
   "align-in-parent": { place: string };
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };
@@ -304,6 +323,8 @@ export interface OdsEventMap {
   "container-background-change": { value: Record<string, unknown> };
   /** `template` is the new expression, `null` for back to the literal, `undefined` to start one. */
   "expression-change": { key: string; template: string | null | undefined };
+  /** What a field shows without a template, or `null` for its literal again. */
+  "binding-change": { key: string; binding: Binding | null };
   // confirm dialog
   "confirm-accept": undefined;
   "confirm-cancel": undefined;

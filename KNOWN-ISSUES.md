@@ -61,12 +61,6 @@ Pressing Enter can disable the button you just used. Press Tab to find the next 
 Accepted: A disabled button cannot keep keyboard focus.
 Since: 19.1
 
-## A text edit can prevent saving and remove its entity link
-Clearing Text or turning a long value into a template with `{}` can block Save.
-Undo the edit. Keep some text and limit the whole template to 2,048 characters.
-Planned: 19.3b
-Since: 19.3a
-
 ## Leaving through the Home Assistant sidebar can lose edits
 Switching panels can close the editor without asking. Apply YAML changes and save before leaving.
 Accepted: The browser warns when the page closes, but switching panels can keep the page open.
@@ -187,17 +181,6 @@ Older pictures can disappear when other displays get updates. A restart clears a
 Send the dashboard again for a picture with current data.
 Accepted: All displays share 16 MiB of memory for pictures. The log is stored separately.
 Since: 15.16a
-
-## Switching a rule on or off can undo another edit
-Two people changing the same rule at once can overwrite each other. Refresh before switching.
-Planned: 15.2d
-Since: 15.2c
-
-## You may be unable to switch off a rule at the size limit
-At exactly 16 KiB, changing `true` to `false` can put the rule one byte over the limit.
-Pause updates on the display if you need to stop automatic sends.
-Planned: 15.2d
-Since: 15.2c
 
 ## Focus can move off screen after deleting a rule
 On a small screen the heading may be above the visible rules. Scroll up to find it.
@@ -382,3 +365,65 @@ to the next dashboard counts from the one of that moment, so after late turns it
 one than was told in the morning. Where the shortest interval, failed uploads and rules overlap,
 what is told is only approximate.
 Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).
+## Turning a very long text into a template can prevent saving
+With about 2,000 characters or more, the template that `{}` starts can be too long, and Save is refused.
+Undo it, or shorten the template to at most 2,048 characters.
+Accepted: A text can be longer than a template, and so long a text on a display is rare.
+Since: 19.3b
+
+## A template made from an entity can look different
+Choosing `{}` beside an entity in a text starts a template that Home Assistant writes, not Studio:
+- It has no decimals set. For one decimal of an entity with a number, write
+  `{{ states('sensor.kitchen') | round(1) }} °C`, with your own entity and unit. Without a number, such as
+  while the entity is unavailable, the text is then not drawn.
+- Numbers and words are not in the language of the dashboard: `21.5` and `on`, not `21,5` and "An".
+- An entity that is missing or has no value shows `unknown` or `unavailable`, also with your own unit,
+  and not "—".
+- Spaces at the start and the end of the text are lost, and a number that stands alone can lose zeros
+  at its end.
+Use the entity without a template to keep all of this.
+Accepted: The template stays easy to read.
+Since: 19.3b
+## A rule can seem changed by somebody else after a save without an answer
+If the connection is lost while a rule is saved, and you change it further before Studio hears that it was stored,
+the next save says that the rule was changed meanwhile. That was your own save. Look at it and save again.
+Accepted: Nothing is lost, and Studio cannot tell who stored it.
+Since: 15.2d2
+
+## The bar of an uploaded photo shows no percentage
+While a photo is uploaded, the bar only moves. Home Assistant's own way to send a file tells no
+progress. The upload can be cancelled at any time.
+Since: 17.6b
+
+## An uploaded photo stays when it is not used
+After an undo, when the element was deleted meanwhile, or when the upload was cancelled at the very
+last moment, the photo stays in the media of Home Assistant, in the folder `opendisplay_studio`.
+Studio never deletes one. It can be deleted in the media browser of Home Assistant.
+Since: 17.6b
+
+## An uploaded photo keeps the place where it was taken
+Studio sends the file as it is, with all that the camera noted in it, as Home Assistant's own upload
+does. Only people who can log in to Home Assistant can open the file.
+Since: 17.6b
+
+## HEIC and AVIF photos cannot be uploaded
+Studio says so before it sends anything. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first.
+Since: 17.6b
+
+## Going to the YAML or ODL tab stops an upload
+A photo that is still on its way is not used then, and Studio says that the upload was stopped.
+Upload it again in the Design tab.
+Since: 17.6b
+## The title of a time in the picker of a rule can be another time
+Beside a time that starts a rule, Home Assistant writes a title such as "When the time is equal to
+1:00 AM". If the browser is in another time zone than Home Assistant, that title is converted and
+the field is not. The field counts, in the time of Home Assistant.
+Accepted: Home Assistant writes the title. Its automations have the same.
+Since: 15.2d3
+
+## If two people change what starts a rule, the page does not show what the other one chose
+It says that this was changed elsewhere, that saving replaces it, and that leaving without saving
+keeps it. To see the other choice, leave the page and open the rule again.
+Accepted: Triggers have no short text, and Studio does not show raw YAML.
+Since: 15.2d3

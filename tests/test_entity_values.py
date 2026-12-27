@@ -65,6 +65,7 @@ type Item = dict[str, Any]
 KITCHEN = "sensor.kitchen"
 CELSIUS = {"unit_of_measurement": "°C"}
 OLD = "The old text"
+WITH_UNIT = "{{ states('sensor.kitchen', rounded=False, with_unit=True) }}"
 WRONG_DECIMALS = "must be auto or a whole number from 0 to 3"
 NEW_KINDS = ("rules", "condition")
 
@@ -436,6 +437,36 @@ class TestWhatIsDrawn:
         )
 
         assert compiled.elements[0]["value"] == "Hi"
+
+    @pytest.mark.parametrize(
+        ("changes", "template"),
+        [
+            (
+                {"before": "Kitchen: "},
+                f"Kitchen: {WITH_UNIT}",
+            ),
+            (
+                {"unit": {"text": "deg"}, "before": "{{ it's "},
+                "{{ '{{ it\\'s ' }}{{ states('sensor.kitchen') }} deg",
+            ),
+            (
+                {"unit": "none", "before": "[", "after": "]"},
+                "[{{ states('sensor.kitchen') }}]",
+            ),
+        ],
+        ids=["its unit", "a brace", "a list in Python"],
+    )
+    async def test_the_template_that_the_editor_starts_with_changes_nothing(
+        self, draw: Studio, changes: Item, template: str
+    ) -> None:
+        """The same templates are in `entity-value.test.ts`."""
+        templated = {**literal(OLD), "expressions": {"value": template}}
+
+        assert same(
+            await draw.picture([bound(**changes)]), await draw.picture([templated])
+        )
+        found = await draw.compiled([templated])
+        assert found.dependencies.entities == {KITCHEN}
 
     async def test_a_template_of_another_field_works_beside_it(
         self, draw: Studio

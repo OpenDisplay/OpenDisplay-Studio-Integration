@@ -40,6 +40,8 @@ display can fetch.
   your own widget as a small Python package (see
   [`docs/widget-sdk.md`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widget-sdk.md)). Every widget is described, with its
   options and pictures, in [`docs/widgets`](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md).
+- **The value of an entity in a text.** Pick the entity, its decimals and its unit. No template
+  needed. See [Show an entity in a text](#show-an-entity-in-a-text).
 - **Your data in any property.** Switch the `{}` toggle next to a field and
   type a Home Assistant template. The panel re-renders when the entities it
   reads change.
@@ -196,6 +198,21 @@ does its file.
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/polygon-editor.webp" alt="Editing the points of a polygon" width="900">
 </p>
 
+## Show an entity in a text
+
+Select a text and choose **Show an entity** below it. Pick the entity, and the text shows its value.
+
+| Setting | What it does |
+|---|---|
+| **Decimals** | As reported, or 0 to 3 |
+| **Unit** | As reported, none, or your own |
+| **Before**, **After** | Text around the value. Spaces count: write one after "Kitchen:" to get "Kitchen: 21.5" |
+
+An entity that is missing or has no value now shows "—". **Write text instead** brings back the
+text you had. For anything more, the `{}` button beside the entity makes a template that shows the
+same entity, with your unit and your texts. Home Assistant writes the value then: without your
+decimals, with numbers and words in English, and with "unknown" or "unavailable" in place of "—".
+
 ## Turn anything
 
 Every element except the debug grid can be turned. Select one and drag the round handle
@@ -235,6 +252,13 @@ display's palette, a searchable picker for every Material Design icon, an image
 picker, and an entity picker for each series of a history plot. Sections show a dot when something differs from the defaults
 and a **reset** link puts it back in one step; rarely needed fields wait under
 **Advanced**.
+
+A photo of your own needs no detour. Choose **Upload a photo** above the picture of an Image element,
+or drop the file on that field, on an Image element or on the empty canvas. Studio saves it in the
+media of Home Assistant, in the folder `opendisplay_studio` under **My media**, and tells you so. It
+takes JPEG, PNG, WebP, GIF and BMP files up to 16 MB. An iPhone may convert a photo chosen from its photo library
+to JPEG. If Studio cannot read it, save it as JPEG first. Studio never deletes an uploaded photo, so remove
+what you do not need any more in the media browser of Home Assistant.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
@@ -747,6 +771,43 @@ Good to know:
   battery does update the display, at the next check.
 - After a restart of Home Assistant, Studio goes on after about two minutes.
 
+### Show a dashboard at a time or when something happens
+
+A rule shows another dashboard on a display when something happens: Morning from 6:00 to 9:00, or
+Laundry for 10 minutes when the washing machine has finished. In Studio's settings, under
+**Displays**, choose the display and then **Add a rule**. The display needs a usual dashboard first,
+because that returns after the rule.
+
+| Field | What you choose |
+|---|---|
+| **What starts it** | A time, a device that changes, a button and much more. Press the button there to choose. Home Assistant calls this a trigger, and the list is the one of its automations. With more than one, each of them starts the rule |
+| **What it shows** | A Ready dashboard that fits the display, or the usual one |
+| **How long** | Until something else changes it, for some minutes or until a time |
+| **Show at once** | Only for a rule without an end. It then does not wait for the shortest interval, which empties a battery sooner if the rule starts often |
+| **Name** | At first that of the dashboard |
+
+For example, to show Evening at 18:00 for 2 hours: choose the time 18:00, the dashboard Evening and
+"For some minutes" with 120, and press **Save**.
+
+The details of the display list its rules and say which one runs. There you turn a rule off, edit or
+delete it, and **Show the usual dashboard** ends the one that runs.
+
+- **The newest rule wins.** When a rule with an end is over, the display goes back to an earlier rule
+  that still runs, or to the usual dashboard.
+- **A rule with an end is on time**, also during quiet hours and within the shortest interval. Only a
+  [pause](#pause-a-display) holds it back.
+- **The minutes count from when the rule starts.** A sleeping display may show the dashboard later,
+  and then for a shorter time.
+- **If you change the end of a rule that runs,** it goes on with the new end, counted from its start.
+  If that is over already, the rule ends at once.
+- **A new rule for a time that has passed today starts as soon as you save**, if its end is still to
+  come. After a restart Studio also makes up for such times. It cannot do that for anything else that
+  starts a rule.
+- A display can have up to 20 rules, and a rule up to 10 things that start it. A rule that changes the
+  display 12 times in an hour is ignored until the hour is over.
+- For conditions or several actions, write an automation that
+  [sends a dashboard](#send-a-dashboard-from-an-automation).
+
 ### Keep dashboards clear of the frame
 
 Many frames cover a few pixels at the edges of a display. In Studio's settings, under **Displays**,
@@ -766,8 +827,9 @@ half of the height. While Home Assistant cannot reach the display, the fields ca
 ## Send a dashboard from an automation
 
 To show the same dashboard all the time, you need no automation: Studio can
-[keep the display up to date](#keep-a-display-up-to-date). Use one to send a dashboard at a certain
-moment.
+[keep the display up to date](#keep-a-display-up-to-date). For another one at a certain time, a
+[rule](#show-a-dashboard-at-a-time-or-when-something-happens) is easier. Use an automation for
+conditions, for several actions, or to send a dashboard once.
 
 Set the dashboard to Ready. Then add the action **OpenDisplay Studio: Send dashboard** to an
 automation and pick the dashboard by its name. Studio draws it with current data and sends it to
@@ -1291,6 +1353,14 @@ serves it on `127.0.0.1:4173` for four Playwright workers. Each worker runs a se
 headless Chromium process with its own clipboard. For manual testing with live updates,
 use `npm run dev:e2e` and stop it before running the browser tests.
 
+Only GitHub measures the test coverage every time. To see locally which lines the tests of a
+file reach, add two options, here for the schedules:
+
+```bash
+python -m pytest tests/test_schedules.py \
+  --cov=custom_components.opendisplay_studio --cov-report=term-missing
+```
+
 After adding, renaming or removing a Python file of the integration, also of an Inklet, run
 `python -m scripts.shipped_files`. The problem report names only the files on that list.
 
@@ -1358,13 +1428,16 @@ the checks. Manual runs and release validation always run.
 
 `.github/workflows/integration.yml` tests `studio_v2` with wheels built from the three
 library revisions selected in the workflow.
-It has four jobs:
+It has these jobs:
 
 - **Build the library wheels** looks up the four revisions once. The other jobs use them.
-- **Checks** runs Ruff and `mypy`, checks the layout schema and runs the full test suite on
-  one Home Assistant: the newest stable version that `pytest-homeassistant-custom-component`
-  supports. The workflow looks it up, and warns while there is a newer release. The suite uses
-  four `pytest-xdist` workers with `--dist worksteal`. A skipped test fails the run.
+- **Tests (1/2)** and **Tests (2/2)** share the full test suite, on one Home Assistant: the
+  newest stable version that `pytest-homeassistant-custom-component` supports. The workflow
+  looks it up, and warns while there is a newer release. Each job uses four `pytest-xdist`
+  workers with `--dist worksteal`, and a skipped test fails it. The first one also runs Ruff
+  and `mypy` and checks the layout schema. `scripts/integration/suite_parts.py` lists the paths
+  of the first job. The second one runs everything else that pytest finds under `tests/`.
+  Each prints the coverage of its own part only.
   Versions from the oldest supported one, 2026.10.0 in `hacs.json`, up to the tested one are
   not tested.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant
@@ -1378,6 +1451,7 @@ It has four jobs:
   it, have the pictures reviewed, then set `APPROVED_STUDIO` to that commit in a second
   commit of the same pull request. `scripts/render_comparison/__init__.py` explains this and
   how to compare locally, also two versions of the renderer.
+- **Checks** is the overall result. It fails unless all other jobs of this workflow succeeded.
 
 The artifacts hold the revisions, hashes, installed packages, test results and the pictures
 that differ. The scripts behind the jobs are in `scripts/integration`. There is no nightly

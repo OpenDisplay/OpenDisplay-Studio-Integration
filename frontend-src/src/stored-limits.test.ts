@@ -30,7 +30,7 @@ import {
   moveTargets,
   resizeWithSnapping,
 } from "./selection-gesture";
-import { isStorable, MAX_DEPTH, typedName } from "./stored-limits";
+import { isStorable, MAX_DEPTH, typedText } from "./stored-limits";
 import {
   containerItem,
   dashboardWith,
@@ -437,12 +437,13 @@ describe("names", () => {
 
   it("leave out in a field what is too much, where it was typed", () => {
     const full = "a".repeat(98);
-    expect(typedName(`xy🙂🙂${full}`, 6)).toEqual({
-      name: `xy${full}`,
+    expect(typedText(`xy🙂🙂${full}`, 6, 100)).toEqual({
+      text: `xy${full}`,
       caret: 2,
     });
-    expect(typedName("🙂".repeat(120), 240).name).toBe("🙂".repeat(100));
-    expect(typedName("Kitchen", 3)).toEqual({ name: "Kitchen", caret: 3 });
+    expect(typedText("🙂".repeat(120), 240, 100).text).toBe("🙂".repeat(100));
+    expect(typedText("Kitchen", 3, 100)).toEqual({ text: "Kitchen", caret: 3 });
+    expect(typedText("a🙂b🙂", 3, 3)).toEqual({ text: "ab🙂", caret: 1 });
   });
 
   it("are too long for a dashboard with 101 characters", () => {

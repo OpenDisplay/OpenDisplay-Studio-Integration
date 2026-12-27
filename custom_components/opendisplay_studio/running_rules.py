@@ -37,7 +37,7 @@ from .due_changes import (
 from .list_places import ListPlaces
 from .listeners import Listeners
 from .rule_limit import RuleLimit
-from .rules import MOVES, Rule
+from .rules import MOVES, Rule, is_same_json
 from .send_checks import dashboard_problem
 from .send_history import Cause
 from .send_rules import OTHERS
@@ -581,7 +581,7 @@ class RunningRules:
             rule is None
             or rule.has_end
             or rule.move is not None
-            or rule.triggers != ignored.triggers
+            or not is_same_json(rule.triggers, ignored.triggers)
         ):
             del self._ignored_starts[owner]
         elif ignored.at > now:
@@ -881,11 +881,11 @@ class RunningRules:
         # Somebody else may have sent something, but the user wants the usual one.
         is_wanted = ended_for == "rule_ended"
         if shown.dashboard_id == target.dashboard_id and not is_wanted:
-            if change is None or not ended:
-                return change
-            if not self._what_is_over(device_id, target, ended):
-                return change
-            return replace(change, is_return=True)
+            if change is None:
+                return None
+            change = _with_hurry_of(target.rule, change, shown.rule)
+            is_over = ended and self._what_is_over(device_id, target, ended)
+            return replace(change, is_return=True) if is_over else change
         if shown.is_normal and target.is_normal and not is_wanted:
             return self._change_to_normal(device_id, target, change)
         return self._change_back(device_id, shown, target, ended, ended_for)
@@ -1093,9 +1093,8 @@ class RunningRules:
         It is as fast as the start of its rule was, and as new as that.
         """
         running, rule = target.running, target.rule
-        is_hurried = rule is not None and rule.is_hurried
         cause = Cause("rule", rule.name if rule else None)
-        pace: Pace = "at_once" if is_hurried else "paced"
+        pace: Pace = "at_once" if rule and rule.is_hurried else "paced"
         since = running.asked if running else 0
         return Change(self._number(), pace, cause, since)
 
@@ -1309,6 +1308,19 @@ def _change_by(
         rule_id=None if is_press else rule.id,
         context=context,
     )
+
+
+def _with_hurry_of(rule: Rule | None, change: Change, before: Rule | None) -> Change:
+    """
+    Return the change with the pace of its rule, if the user made that another one.
+
+    Whoever pressed a button still waits for nothing.
+    """
+    if rule is None or before is None or rule.id != before.id or change.is_press:
+        return change
+    if rule.is_hurried == before.is_hurried:
+        return change
+    return replace(change, pace="at_once" if rule.is_hurried else "paced")
 
 
 def _cause_of(place: Place) -> Cause:

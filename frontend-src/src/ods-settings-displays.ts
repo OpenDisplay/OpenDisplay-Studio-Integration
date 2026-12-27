@@ -8,22 +8,32 @@ import { focusedElement, focusOnce } from "./dom";
 import type { OdsEvent } from "./events";
 import { hasNoFocus } from "./floating-part";
 import type { GuideNews } from "./guide-session";
+import { createId } from "./ids";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
 import { MarginSaves } from "./margin-saves";
 import "./ods-display-details";
 import "./ods-display-overview";
 import "./ods-rule-page";
 import { PauseSaves } from "./pause-saves";
+import { newRule } from "./rule-draft";
 import { RuleSaves } from "./rule-saves";
 import { ScheduleChanges } from "./schedule-changes";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type {
   Dashboard,
+  DisplayRule,
   DisplaysNews,
   HomeAssistant,
   ScheduledDisplay,
 } from "./types";
+
+/** The page of a rule. `start` is there if the rule is new. */
+interface OpenedRule {
+  id: string;
+  start?: DisplayRule;
+  hasSent?: boolean;
+}
 
 /** A list of all displays, and everything about the one that is open. */
 @customElement("ods-settings-displays")
@@ -92,11 +102,11 @@ export class OdsSettingsDisplays extends LitElement {
   private details?: HTMLElementTagNameMap["ods-display-details"];
 
   /** The rule whose page is open in place of the details. */
-  @state() private openedRule?: { id: string; hasSent?: boolean };
+  @state() private openedRule?: OpenedRule;
   @query("ods-rule-page")
   private rulePage?: HTMLElementTagNameMap["ods-rule-page"];
   /** The rule whose page was just left. Its button gets the focus. */
-  private leftRuleId = "";
+  private leftRule?: OpenedRule;
 
   /** With a single display its details are all there is, until another one was there. */
   private hasList = false;
@@ -148,9 +158,10 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   protected updated(): void {
-    if (this.leftRuleId && this.details) {
-      void this.details.focusRule(this.leftRuleId);
-      this.leftRuleId = "";
+    if (this.leftRule && this.details) {
+      const { id, start } = this.leftRule;
+      void this.details.focusRule(id, start !== undefined);
+      this.leftRule = undefined;
       return;
     }
     const isLost = this.hadFocus && !this.shadowRoot?.activeElement;
@@ -235,8 +246,18 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private onEditRule(event: OdsEvent<"rule-edit">): void {
+    this.openRule({ id: event.detail.ruleId });
+  }
+
+  /** It has its ID from the start, so that sending it twice never makes two. */
+  private onAddRule(display: ScheduledDisplay): void {
+    const start = newRule(createId(), display, this.dashboards);
+    this.openRule({ id: start.id, start });
+  }
+
+  private openRule(rule: OpenedRule): void {
     this.notice = "";
-    this.openedRule = { id: event.detail.ruleId };
+    this.openedRule = rule;
     this.hasMoved = true;
   }
 
@@ -251,7 +272,7 @@ export class OdsSettingsDisplays extends LitElement {
     const { id, hasSent } = this.openedRule;
     // The page can close by itself while the user is somewhere else.
     const isHere = this.shadowRoot?.activeElement || hasNoFocus();
-    if (isHere) this.leftRuleId = id;
+    if (isHere) this.leftRule = this.openedRule;
     this.openedRule = undefined;
     this.unsaved.delete("rule");
     // Nobody saw the others, and the user gave up only this one.
@@ -463,6 +484,7 @@ export class OdsSettingsDisplays extends LitElement {
         @rule-change=${(event: OdsEvent<"rule-change">) =>
           this.onRuleChange(display, event)}
         @rule-edit=${this.onEditRule}
+        @rule-add=${() => this.onAddRule(display)}
         @pause-change=${(event: OdsEvent<"pause-change">) =>
           this.onPauseChange(display, event)}
         @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>
@@ -483,13 +505,14 @@ export class OdsSettingsDisplays extends LitElement {
     display: ScheduledDisplay
   ): TemplateResult | typeof nothing {
     if (!this.openedRule) return nothing;
-    const { id } = this.openedRule;
+    const { id, start } = this.openedRule;
     return html`
       <ods-rule-page
         .hass=${this.hass}
         .display=${this.asShown(display)}
         .dashboards=${this.dashboards}
         .ruleId=${id}
+        .start=${start}
         .save=${this.ruleSaves.ofRule(display.deviceId, id)}
         @unsaved-input=${this.onUnsaved}
         @rule-change=${(event: OdsEvent<"rule-change">) =>

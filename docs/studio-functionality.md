@@ -499,8 +499,9 @@ affected item and reports a warning. The preview watches tracked HA state change
 500 ms delay and refreshes clock-dependent templates every minute.
 
 A Text element can also show the value of an entity without a template. It is stored in the map
-`bindings` beside the literal, and a field has a template or a binding, never both. The editor has
-no fields for it yet (19.3b); a file or the YAML tab can contain it:
+`bindings` beside the literal, and a field has a template or a binding, never both. **Show an
+entity** below the text opens the picker of Home Assistant. Nothing is stored before an entity is
+picked, and then each change is one undo step. The YAML tab shows it like this:
 
 ```yaml
 bindings:
@@ -525,7 +526,15 @@ bindings:
   100 characters. If even that is too long, the colors in both texts stay as they are.
 - Nothing is read for an element that is hidden by hand. One that a template hides does not make a
   picture due and gives no warning.
-- Typing a text, a template and a reset each replace the entity.
+- **Write text instead**, a template and a reset each replace the entity. The first brings back the
+  old text, which was kept. A reset sets the text of a new element. An own unit starts as the one
+  that the entity has, cut to the 100 characters that can be stored.
+- Elements from the clipboard that show something this version of Studio does not know are not pasted.
+- The `{}` toggle starts a template from the entity, with its unit as reported or an own one, and the
+  texts around it. It leaves out the decimals and writes numbers and words as Home Assistant does,
+  so an entity without a value shows `unknown` or `unavailable`, and spaces at both ends are lost.
+- What a template of a text gives is drawn as it is written, also if Home Assistant takes it for a
+  list, as with `[21.5]` or `21,5`. Only `None` is no text.
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
 `/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
@@ -533,6 +542,29 @@ have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. A photo sta
 whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
+
+A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a
+file on that field, on an Image element of the canvas or beside those on the display.
+
+- It goes to the folder `opendisplay_studio` of the first local media folder, with Home Assistant's
+  own upload, which only administrators can use. The name gets eight random characters, because Home
+  Assistant would replace a file of the same name.
+- Before anything is sent, Studio looks into the file: JPEG, PNG, WebP, GIF or BMP, up to 16 MB. The
+  browser also has to be able to open it, so a damaged file is not sent. Only the first of several
+  files is taken. One photo is uploaded at a time.
+- A dashboard that has 256 elements takes no new Image, but an Image in it can get another picture.
+- On an Image element only the picture changes. Beside them a new Image is made as if it came from
+  the Library, also in a container and in the order of a layout. It fills its frame and keeps its
+  proportions (`cover`). A locked element, or one whose picture is a template, says why it takes none.
+- The dashboard changes only when the photo is there, in one undo step. If the element was deleted,
+  locked, or got another picture or a template meanwhile, the photo is not used, and Studio says where
+  it is. A new Image keeps the place where the file was let go: it moves along with its container, and
+  is not made when the container, its layout or the neighbor there is gone. The same is true after an
+  undo or a redo, because a new step would take the redo away.
+- Leaving the Design tab or the dashboard, or importing another one into it, stops the upload.
+- Studio never deletes an uploaded photo, also not after an undo or when nothing uses it.
+- A Basic dashboard has no place for a photo and says so. A file that is dropped anywhere else in the
+  panel does nothing.
 
 See [compiler](../custom_components/opendisplay_studio/compiler.py),
 [providers](../custom_components/opendisplay_studio/data_providers/),

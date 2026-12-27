@@ -29,13 +29,37 @@ const expectHalf = async (page: Page) => {
   await expect(handle(page)).toHaveAttribute("aria-expanded", "false");
   expect(await heightOf(page)).toBe(PHONE.height * 0.4);
 };
-const dragHandle = async (page: Page, dy: number, rest = 150) => {
+const dragHandle = async (page: Page, dy: number) => {
   const { x, y } = middleOf(await boxOf(handle(page)));
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + dy, { steps: 8 });
-  if (rest) await page.waitForTimeout(rest);
+  await page.waitForTimeout(150);
   await page.mouse.up();
+};
+const FLING_SECONDS = 0.04;
+
+/** Each event says when it happened, so a slow machine does not make the fling slow. */
+const flingHandle = async (page: Page, dy: number) => {
+  const { x, y } = middleOf(await boxOf(handle(page)));
+  const browser = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  const send = (
+    type: "mousePressed" | "mouseMoved" | "mouseReleased",
+    share: number
+  ) =>
+    browser.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y: y + dy * share,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+      timestamp: start + share * FLING_SECONDS,
+    });
+  await send("mousePressed", 0);
+  for (const share of [0.25, 0.5, 0.75, 1]) await send("mouseMoved", share);
+  await send("mouseReleased", 1);
 };
 
 test.describe("the handle", () => {
@@ -114,7 +138,7 @@ test.describe("the handle", () => {
   test("flung down closes the sheet, also a high one", async ({ page }) => {
     await handle(page).click();
     await expectHigh(page);
-    await dragHandle(page, 90, 0);
+    await flingHandle(page, 90);
     await expect(anySheet(page)).toBeHidden();
   });
 

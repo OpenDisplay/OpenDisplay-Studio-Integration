@@ -3,9 +3,11 @@ import {
   isUsable,
   ruleFailure,
   ruleName,
+  shortWords,
   storableRule,
 } from "./display-rules";
 import { DisplaySaves, NO_SAVE, type DisplaySave } from "./display-saves";
+import { codeFrom, messageFrom } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type { HomeAssistant, RuleChange, ScheduledDisplay } from "./types";
@@ -23,16 +25,22 @@ const END = "";
 
 const subjectOf = (change: RuleChange): string => {
   if (change.type === "end") return END;
-  return change.type === "delete" ? change.id : change.rule.id;
+  return change.type === "store" ? change.rule.id : change.id;
 };
 
 const nameIn = (change: RuleChange): string => {
   if (change.type === "end") return "";
-  return change.type === "delete" ? change.name : ruleName(change.rule);
+  return change.type === "store" ? ruleName(change.rule) : change.name;
 };
 
 const named = (name: string, failure: string): string =>
   name && failure ? strings.displays.rules.about(name, failure) : failure;
+
+/** What Home Assistant says about the triggers that it refused. */
+const wordsOf = (error: unknown): string | undefined => {
+  if (codeFrom(error) !== "invalid_trigger") return undefined;
+  return shortWords(messageFrom(error, ""));
+};
 
 /** What a display has of a rule, as text, without what is only told about it. */
 const toldOf = (display: ScheduledDisplay, subject: string): string => {
@@ -44,6 +52,19 @@ const toldOf = (display: ScheduledDisplay, subject: string): string => {
 
 const isGone = (display: ScheduledDisplay, subject: string): boolean =>
   subject !== END && !display.rules.some(({ id }) => id === subject);
+
+/**
+ * Whether a refusal stays said although the rule is another one now: the news only tell why it
+ * was refused, or it is about triggers, and those are still on the page of the rule.
+ */
+const isExplained = (
+  display: ScheduledDisplay,
+  subject: string,
+  code: string | undefined
+): boolean =>
+  code === "rule_changed" ||
+  code === "invalid_trigger" ||
+  (code === "rule_unknown" && isGone(display, subject));
 
 /**
  * The changes of rules that are on their way to the backend. Each rule has its own saves, so
@@ -81,8 +102,8 @@ export class RuleSaves {
   public applyTo(display: ScheduledDisplay): ScheduledDisplay {
     const rules = display.rules.map((rule) => {
       const change = this.saves.get(rule.id)?.valueOnItsWay(display.deviceId);
-      if (change?.type !== "store" || !isUsable(rule)) return rule;
-      return { ...rule, enabled: change.rule.enabled };
+      if (change?.type !== "turn" || !isUsable(rule)) return rule;
+      return { ...rule, enabled: change.enabled };
     });
     return { ...display, rules };
   }
@@ -90,15 +111,11 @@ export class RuleSaves {
   /** The backend just told how the displays are, so some failures are over. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     this.lastDisplays = displays;
-    // That a rule was already deleted stays true once it is gone, and says why it is.
-    const wasDeleted = strings.displays.rules.failures.rule_unknown;
     for (const [subject, saves] of this.saves) {
-      const others = displays.filter(
-        (display) =>
-          saves.of(display.deviceId).failure !== wasDeleted ||
-          !isGone(display, subject)
-      );
-      saves.noteDisplays(others);
+      saves.noteDisplays(displays, (display) => {
+        const { code } = saves.of(display.deviceId);
+        return isExplained(display, subject, code);
+      });
     }
   }
 
@@ -130,6 +147,7 @@ export class RuleSaves {
         store: api.changeDisplayRules,
         isStored: isChangedAs,
         failureText: ruleFailure,
+        wordsOf,
         noAnswerHere: () => strings.displays.noAnswerHere,
         // An old error would contradict a rule that was changed elsewhere.
         told: (display) => toldOf(display, subject),

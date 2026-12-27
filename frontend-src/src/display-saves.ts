@@ -8,6 +8,8 @@ export interface DisplaySave {
   failure: string;
   /** What the backend calls that. There is none if no answer came. */
   code?: string;
+  /** What Home Assistant says about it, where the panel shows that. */
+  words?: string;
 }
 
 /** What differs between the values that a display can have. */
@@ -17,6 +19,8 @@ interface SaveKind<Value> {
   isStored: (display: ScheduledDisplay, value: Value) => boolean;
   /** Why it was not stored, in words for any place of the panel. */
   failureText: (error: unknown) => string;
+  /** What Home Assistant says about it, if it has to be shown. */
+  wordsOf?: (error: unknown) => string | undefined;
   /** What is said beside the setting when no answer came. */
   noAnswerHere: () => string;
   /** What the display has, as text. If given, a failure is forgotten once that is another. */
@@ -62,14 +66,18 @@ export class DisplaySaves<Value> {
 
   /**
    * Forgets the failures that what the displays have now shows to be over. Only for news that
-   * just came: older ones would take a value that was there before for an answer.
+   * just came: older ones would take a value that was there before for an answer. `isKept` says
+   * whose failure stays anyway.
    */
-  public noteDisplays(displays: ScheduledDisplay[]): void {
+  public noteDisplays(
+    displays: ScheduledDisplay[],
+    isKept: (display: ScheduledDisplay) => boolean = () => false
+  ): void {
     for (const display of displays) {
       const { deviceId } = display;
       const isAnother = this.isAnotherNow(display);
       const isOver = isAnother || this.isStoredNow(display);
-      if (!isOver || this.of(deviceId).isSaving) continue;
+      if (!isOver || this.of(deviceId).isSaving || isKept(display)) continue;
       this.unsure.delete(deviceId);
       this.saves.delete(deviceId);
     }
@@ -115,7 +123,8 @@ export class DisplaySaves<Value> {
       if (isUnsure) this.unsure.set(deviceId, value);
       const failure = isUnsure ? noAnswerHere() : text;
       const code = codeFrom(error);
-      this.note(deviceId, { isSaving: false, failure, code });
+      const words = this.kind.wordsOf?.(error);
+      this.note(deviceId, { isSaving: false, failure, code, words });
       return text;
     }
   }

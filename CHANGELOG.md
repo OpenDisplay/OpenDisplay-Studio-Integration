@@ -3,11 +3,24 @@
 ## Unreleased
 
 - This version needs Home Assistant 2026.10 or newer. HACS offers it only then.
+- Show the value of an entity in a text without a template. Choose "Show an entity" below the text in
+  its properties and pick one. You can set the decimals and the unit, and write something before and
+  after the value, such as "Kitchen: ". A space at the end counts. "Write text instead" brings your
+  text back, and `{}` makes a template from the entity.
+- A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
+  because Home Assistant takes that for a list.
+- An emptied text, multiline text or QR code gets its last content back, because without any the
+  dashboard could not be saved.
 - Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
   opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
   give all selected elements the size of the one you selected first. It has a stronger frame, and
   the tooltip names it. Icons and QR codes keep their proportions. Texts, turned and locked elements
   stay as they are. One undo takes it back.
+- Upload a photo from Studio. Choose "Upload a photo" above the picture of an Image element, also on
+  a phone, or drop a file on that field, on an Image element or on the empty canvas of an Advanced
+  dashboard, which makes a new Image there. Studio saves it in the media of Home Assistant, in the
+  folder "opendisplay_studio" under My media, and gives each file a name of its own. It takes JPEG,
+  PNG, WebP, GIF and BMP files up to 16 MB.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.
@@ -366,6 +379,10 @@
 - For authors of Inklets: `renderer` and `provider` in `widget.yml` have to be paths inside the folder
   of the package, without `..`. A package that ran a file outside its folder is no longer loaded, and
   Studio lists it with the reason.
+- Show another dashboard at a time or when something happens. In the settings under **Displays**, add
+  a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
+  dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
+  and deleted.
 
 ## 0.3.0
 

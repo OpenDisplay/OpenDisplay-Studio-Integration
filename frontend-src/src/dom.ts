@@ -1,4 +1,4 @@
-import { typedName } from "./stored-limits";
+import { MAX_NAME_LENGTH, typedText } from "./stored-limits";
 
 /**
  * The text of the input or select an event came from. This is the one place that
@@ -8,21 +8,28 @@ export const inputValue = (event: Event): string =>
   (event.target as HTMLInputElement | HTMLSelectElement).value;
 
 /**
- * The name in the field an event came from. More characters than a name can have are taken out
- * of the field, but not while an input method is still composing: then there is no name yet.
- * That is why the field needs `compositionend` beside `input`.
+ * The text in the field an event came from. More characters than `length` are taken out of the
+ * field, but not while an input method is still composing: then there is no text yet. That is
+ * why the field needs `compositionend` beside `input`.
  */
-export const nameFrom = (event: Event): string | undefined => {
+export const limitedTextFrom = (
+  event: Event,
+  length: number
+): string | undefined => {
   if (event instanceof InputEvent && event.isComposing) return undefined;
-  const input = event.target as HTMLInputElement;
+  const input = event.target as HTMLInputElement | HTMLTextAreaElement;
   const { value, selectionStart } = input;
-  const { name, caret } = typedName(value, selectionStart ?? value.length);
-  if (name !== value) {
-    input.value = name;
-    input.setSelectionRange(caret, caret);
+  const typed = typedText(value, selectionStart ?? value.length, length);
+  if (typed.text !== value) {
+    input.value = typed.text;
+    input.setSelectionRange(typed.caret, typed.caret);
   }
-  return name;
+  return typed.text;
 };
+
+/** The name in the field an event came from, no longer than a name can be. */
+export const nameFrom = (event: Event): string | undefined =>
+  limitedTextFrom(event, MAX_NAME_LENGTH);
 
 /** True while the user is typing in a field, where shortcuts must stay out of the way. */
 export const isTypingTarget = (event: Event): boolean =>
@@ -188,6 +195,17 @@ export const focusPanelOf = (host: HTMLElement): void => {
       part instanceof HTMLElement && part.getClientRects().length > 0
   );
   focusOnce(shown ?? host);
+};
+
+/** Whether a drag brings files, and not a text or a link. */
+export const hasFiles = ({ dataTransfer }: DragEvent): boolean =>
+  dataTransfer?.types.includes("Files") ?? false;
+
+/** Nothing takes files here. Without this the browser would open them in place of the page. */
+export const refuseFiles = (event: DragEvent): void => {
+  if (event.defaultPrevented || !hasFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
 };
 
 /** The topmost element at a point of the window, also inside of web components. */

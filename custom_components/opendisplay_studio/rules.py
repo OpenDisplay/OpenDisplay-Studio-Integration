@@ -82,15 +82,14 @@ class Rule:
 
     @property
     def is_hurried(self) -> bool:
-        """Whether it goes out without regard to the shortest interval."""
+        """Whether its dashboard goes out before the shortest interval is over."""
         return self.is_urgent or self.has_end
 
     def runs_like(self, other: Rule) -> bool:
         """Return whether both start and end at the same times, whatever they show."""
-        return (self.triggers, self.for_minutes, self.until) == (
-            other.triggers,
-            other.for_minutes,
-            other.until,
+        ends = (self.for_minutes, self.until)
+        return ends == (other.for_minutes, other.until) and is_same_json(
+            self.triggers, other.triggers
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -129,8 +128,6 @@ def parse_rule(name: str, value: object) -> Rule:
     if not isinstance(value, dict):
         fail(f"{name} must be an object")
     check_nesting(value, name)
-    if len(_json(value)) > MAX_RULE_BYTES:
-        fail(f"{name} must be at most {MAX_RULE_BYTES // 1024} KB")
     _check_keys(value, KEYS, name)
     for_minutes = value.get("forMinutes")
     until = value.get("until")
@@ -156,6 +153,24 @@ def parse_rule(name: str, value: object) -> Rule:
     )
 
 
+def is_same_json(one: object, other: object) -> bool:
+    """
+    Return whether two values are the same in JSON.
+
+    Python takes 1 for True, but a trigger does not. 1 and 1.0 are the same here,
+    because the browser knows no difference and sends back the first.
+    """
+    if isinstance(one, dict) and isinstance(other, dict):
+        return one.keys() == other.keys() and all(
+            is_same_json(one[key], other[key]) for key in one
+        )
+    if isinstance(one, list) and isinstance(other, list):
+        return len(one) == len(other) and all(
+            map(is_same_json, one, other, strict=True)
+        )
+    return isinstance(one, bool) == isinstance(other, bool) and one == other
+
+
 def _json(value: object) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True).encode()
 
@@ -172,6 +187,10 @@ def _triggers(value: object, name: str) -> list[dict[str, Any]]:
         fail(f"{name} must be a list of objects")
     if len(value) > MAX_TRIGGERS:
         fail(f"{name} can have at most {MAX_TRIGGERS} triggers")
+    # Everything else in a rule is short. Measured here, what was sent has the size of
+    # what is stored with its defaults, and each rule can be turned off.
+    if len(_json(value)) > MAX_RULE_BYTES:
+        fail(f"{name} must be at most {MAX_RULE_BYTES // 1024} KB")
     return value
 
 

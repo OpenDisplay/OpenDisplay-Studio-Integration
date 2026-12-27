@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboard, openGallery } from "./helpers";
+import { defineLater, lastCall, openDashboard, openGallery } from "./helpers";
 
 /**
  * Any field can hold an expression beside its literal. The `{}` toggle switches a field
@@ -177,5 +177,181 @@ test.describe("locks", () => {
       );
       await expect(reading(page).locator(".expression-lock")).toHaveCount(0);
     });
+  });
+});
+
+test.describe("the value of an entity", () => {
+  const picker = (page: Page) =>
+    page.getByRole("button", { name: "Entity", exact: true });
+  const pick = async (page: Page, entity: string) => {
+    await page.getByRole("option", { name: entity, exact: true }).click();
+    await expect(picker(page)).toHaveText(entity);
+  };
+  const setting = (page: Page, name: string) =>
+    page.locator("ods-entity-field").getByLabel(name, { exact: true });
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
+
+  test("is picked for a text, and each change is one undo step", async ({
+    page,
+  }) => {
+    await test.step("the entity replaces the template", async () => {
+      await page.getByRole("button", { name: "Show an entity" }).click();
+      await pick(page, "sensor.kitchen_temperature");
+      await expect(editor(page, "value")).toHaveCount(0);
+    });
+
+    await test.step("decimals, unit and the texts around it are stored", async () => {
+      await setting(page, "Decimals").selectOption("1");
+      await setting(page, "Unit").selectOption("Own");
+      await expect(setting(page, "Own unit")).toHaveValue("°C");
+      await setting(page, "Before").fill("Kitchen: ");
+      await setting(page, "Before").press("Tab");
+      await expect(setting(page, "After")).toBeFocused();
+
+      const saved = await save(page);
+      expect(saved.dashboard.items[0]).toMatchObject({
+        primitive: { value: "21.4" },
+        bindings: {
+          value: {
+            kind: "entity",
+            entity: "sensor.kitchen_temperature",
+            decimals: 1,
+            unit: { text: "°C" },
+            before: "Kitchen: ",
+            after: "",
+          },
+        },
+      });
+      expect(saved.dashboard.items[0]).not.toHaveProperty("expressions");
+    });
+
+    await test.step("each of them is a step back and forward", async () => {
+      const redo = page.getByRole("button", { name: "Redo" });
+      await undo(page).click();
+      await expect(setting(page, "Before")).toHaveValue("");
+      await expect(setting(page, "Own unit")).toHaveValue("°C");
+      await undo(page).click();
+      await expect(setting(page, "Unit")).toHaveValue("auto");
+      await expect(setting(page, "Decimals")).toHaveValue("1");
+      await undo(page).click();
+      await expect(setting(page, "Decimals")).toHaveValue("auto");
+      await redo.click();
+      await expect(setting(page, "Decimals")).toHaveValue("1");
+      await expect(setting(page, "Unit")).toHaveValue("auto");
+      await redo.click();
+      await expect(setting(page, "Own unit")).toHaveValue("°C");
+    });
+
+    await test.step("a late choice does not reach another text", async () => {
+      const late = await page.locator("ha-entity-picker").elementHandle();
+      await page.locator(".layer-row", { hasText: "Reading" }).focus();
+      await page.keyboard.press("Control+d");
+      await expect(page.locator(".layer-row.active")).not.toContainText(
+        "Reading"
+      );
+      await late?.evaluate((element) =>
+        element.dispatchEvent(
+          new CustomEvent("value-changed", {
+            detail: { value: "sensor.kitchen_power" },
+          })
+        )
+      );
+      await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
+      await undo(page).click();
+      await page.locator(".layer-row", { hasText: "Reading" }).click();
+      await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
+    });
+
+    await test.step("the old text comes back, and cannot be emptied", async () => {
+      await page.getByRole("button", { name: "Write text instead" }).click();
+      const text = page.getByRole("textbox", { name: "Text", exact: true });
+      await expect(text).toBeFocused();
+      await expect(text).toHaveValue("21.4");
+      await text.fill("");
+      await text.blur();
+      await expect(text).toHaveValue("21.4");
+      await undo(page).click();
+      await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
+    });
+
+    await test.step("a template starts from the entity", async () => {
+      await toggle(page, "value").click();
+      await expect(editor(page, "value")).toHaveValue(
+        "{{ states('sensor.kitchen_temperature') }} °C"
+      );
+      await expect(picker(page)).toHaveCount(0);
+    });
+  });
+
+  test("changes nothing until one is picked", async ({ page }) => {
+    const template = "{{ states('sensor.kitchen_temperature') }}";
+    const list = page.getByRole("dialog", { name: "Entity" });
+    const loadPicker = () =>
+      page.evaluate(() =>
+        window.dispatchEvent(new Event("load-ha-entity-picker"))
+      );
+    await defineLater(page, "ha-entity-picker");
+    await openGallery(page);
+    await openDashboard(page, "Hallway overview");
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+
+    await page.getByRole("button", { name: "Show an entity" }).click();
+    await expect(page.locator("ha-entity-picker")).toHaveCount(1);
+    await expect(picker(page)).toHaveCount(0);
+    await loadPicker();
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(picker(page)).toBeFocused();
+    await expect(undo(page)).toBeDisabled();
+
+    await toggle(page, "value").click();
+
+    await expect(editor(page, "value")).toHaveValue(template);
+    await expect(undo(page)).toBeDisabled();
+  });
+
+  test("fits a phone and works with the keyboard: de", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/?lang=de");
+    await page
+      .locator(".dashboard-card", { hasText: "Hallway overview" })
+      .locator(".dashboard-card-open")
+      .click();
+    await page.getByRole("tab", { name: "Elemente" }).click();
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+    await page.getByRole("tab", { name: "Eigenschaften" }).click();
+
+    await page.getByRole("button", { name: "Entität anzeigen" }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("kitchen_power");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "Entität", exact: true })
+    ).toHaveText("sensor.kitchen_power");
+    await page.keyboard.press("Tab");
+    await expect(toggle(page, "value")).toBeFocused();
+    for (const name of ["Nachkommastellen", "Einheit"]) {
+      await page.keyboard.press("Tab");
+      await expect(setting(page, name)).toBeFocused();
+    }
+    await page.keyboard.type("Ei");
+    for (const name of ["Eigene Einheit", "Davor", "Danach"]) {
+      await page.keyboard.press("Tab");
+      await expect(setting(page, name)).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Stattdessen Text schreiben" })
+    ).toBeFocused();
+
+    const isCutOff = await page
+      .locator("ods-inspector .properties")
+      .evaluate((panel) => panel.scrollWidth > panel.clientWidth);
+    expect(isCutOff).toBe(false);
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("textbox", { name: "Text", exact: true })
+    ).toBeFocused();
   });
 });

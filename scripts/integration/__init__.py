@@ -8,6 +8,7 @@ second, the third and the last one need more options, which `--help` lists:
     python -m scripts.integration.home_assistant
     python -m scripts.integration.wheels build/wheels --odl-layout PATH ...
     python -m scripts.integration.environment build/environment --wheels build/wheels
+    python -m scripts.integration.suite_parts 1
     python -m scripts.integration.record build/results --environment build/environment
     python -m scripts.integration.skipped_tests build/results/pytest.xml
     python -m scripts.integration.missing_wheel build/environment build/work ...

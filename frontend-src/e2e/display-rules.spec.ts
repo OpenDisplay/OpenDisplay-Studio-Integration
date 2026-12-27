@@ -19,6 +19,7 @@ import {
 /** The rules of a display in its details: what they do, what is wrong and which one runs. */
 
 const SET = "opendisplay_studio/set_display_rule";
+const TURN = "opendisplay_studio/turn_display_rule";
 const DELETE = "opendisplay_studio/delete_display_rule";
 const END = "opendisplay_studio/end_display_rules";
 const NO_ANSWER = "No answer came, so Studio does not know";
@@ -67,6 +68,21 @@ const shown = (page: Page): Locator =>
   editor(page).getByRole("combobox", { name: "What it shows" });
 const nameField = (page: Page): Locator =>
   editor(page).getByRole("textbox", { name: "Name" });
+const howLong = (page: Page): Locator =>
+  editor(page).getByRole("combobox", { name: "How long" });
+const minutes = (page: Page): Locator =>
+  editor(page).getByRole("spinbutton", { name: "Minutes" });
+const atOnce = (page: Page): Locator =>
+  editor(page).getByRole("switch", { name: "Show at once" });
+/** The stand-in for the picker of Home Assistant is in it. */
+const starts = (page: Page): Locator =>
+  editor(page).getByRole("group", { name: "What starts it" });
+const startTime = (page: Page): Locator =>
+  starts(page).getByLabel("Time", { exact: true });
+const press = (page: Page, name: string) =>
+  starts(page).getByRole("button", { name }).last().click();
+const add = (page: Page): Locator =>
+  section(page).getByRole("button", { name: "Add a rule" });
 const save = (page: Page): Locator =>
   editor(page).locator("ha-button", { hasText: /^\s*Sav/ });
 const end = (page: Page): Locator =>
@@ -86,13 +102,44 @@ const openRules = async (
   await expect(title(page)).toBeVisible();
 };
 
-test("without a rule there is no section", async ({ page }) => {
+test("a rule can be added only with a usual dashboard and up to 20 of them", async ({
+  page,
+}) => {
   await openDisplays(page);
-  await changeDisplay(page, "hallway", { schedule: KEPT });
-  await expect(details(page).locator(".next")).toBeVisible();
+  await expect(title(page)).toBeVisible();
+  await expect(section(page)).toContainText("has no usual dashboard yet");
+  await expect(add(page)).toHaveCount(0);
 
-  await expect(title(page)).toHaveCount(0);
-  await expect(section(page)).toHaveText("");
+  const twenty = Array.from({ length: 20 }, (_, index) => ({
+    ...MORNING,
+    id: `rule-${index}`,
+    name: `Rule ${index}`,
+  }));
+  await setRules(page, twenty, { schedule: KEPT });
+  await expect(add(page)).toHaveAccessibleDescription(
+    "A display can have at most 20 rules. Delete one of them first."
+  );
+  await add(page).click({ force: true });
+  await expect(editor(page)).toHaveCount(0);
+
+  await setRules(page, []);
+  await expect(section(page)).toContainText("For example: show Morning");
+  await add(page).click();
+  await expect(editor(page)).toBeVisible();
+  // Another panel takes the last place meanwhile.
+  await press(page, "Add time");
+  await startTime(page).fill("18:00");
+  await onCommand(page, SET, { code: "too_many_rules" });
+  await save(page).click();
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "at most 20 rules"
+  );
+  await expect(startTime(page)).toHaveValue("18:00");
+  // Somebody else takes the usual dashboard away meanwhile.
+  await setRules(page, [], { schedule: { ...KEPT, dashboardId: null } });
+  await expect(editor(page).getByRole("alert").first()).toContainText(
+    "has no usual dashboard yet"
+  );
 });
 
 test("each rule says what it does", async ({ page }) => {
@@ -127,11 +174,12 @@ test("a rule is turned off and on, also with the keyboard", async ({
   ]);
   await turn(page, "Washing machine").click();
   await expect(turn(page, "Washing machine")).not.toBeChecked();
-  // Only what the backend takes goes back.
-  expect(await lastCall(page, SET)).toEqual({
-    type: SET,
+  // Nothing else goes back, so it cannot undo what somebody else changes.
+  expect(await lastCall(page, TURN)).toEqual({
+    type: TURN,
     device_id: "hallway",
-    rule: { ...LAUNDRY, enabled: false },
+    rule_id: LAUNDRY.id,
+    enabled: false,
   });
   await expect(turn(page, "Morning")).toBeChecked();
 
@@ -139,12 +187,12 @@ test("a rule is turned off and on, also with the keyboard", async ({
   await page.keyboard.press("Space");
   await expect(turn(page, "Washing machine")).toBeChecked();
   await expect(turn(page, "Washing machine")).toBeFocused();
-  expect(await lastCall(page, SET)).toMatchObject({ rule: LAUNDRY });
+  expect(await lastCall(page, TURN)).toMatchObject({ enabled: true });
 });
 
 test("the last of two quick turns wins", async ({ page }) => {
   await openRules(page);
-  await onCommand(page, SET, "wait");
+  await onCommand(page, TURN, "wait");
   await turn(page, "Morning").click();
   await expect(turn(page, "Morning")).not.toBeChecked();
   await turn(page, "Morning").click();
@@ -155,8 +203,8 @@ test("the last of two quick turns wins", async ({ page }) => {
   await finishCommands(page);
 
   await expect(turn(page, "Morning")).toBeChecked();
-  expect(await callCount(page, SET)).toBe(2);
-  expect(await lastCall(page, SET)).toMatchObject({ rule: MORNING });
+  expect(await callCount(page, TURN)).toBe(2);
+  expect(await lastCall(page, TURN)).toMatchObject({ enabled: true });
   await expect(section(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -164,7 +212,7 @@ test("old news do not prove that an unanswered turn was stored", async ({
   page,
 }) => {
   await openRules(page);
-  await loseSecondAnswer(page, SET);
+  await loseSecondAnswer(page, TURN);
   await turn(page, "Morning").click();
   await turn(page, "Morning").click();
   const alert = section(page).getByRole("alert");
@@ -184,7 +232,7 @@ for (const isStored of [true, false]) {
     page,
   }) => {
     await openRules(page);
-    await onCommand(page, SET, isStored ? "lose" : "drop");
+    await onCommand(page, TURN, isStored ? "lose" : "drop");
     await turn(page, "Morning").click();
     const alert = section(page).getByRole("alert");
     if (isStored) {
@@ -207,7 +255,7 @@ test("a rule that was deleted elsewhere is refused in words", async ({
 }) => {
   const text = "Rule “Morning”: This rule was already deleted.";
   await openRules(page);
-  await onCommand(page, SET, { code: "rule_unknown" });
+  await onCommand(page, TURN, { code: "rule_unknown" });
   await turn(page, "Morning").click();
   await expect(section(page).getByRole("alert")).toHaveText(text);
   await setRules(page, [LAUNDRY]);
@@ -223,18 +271,6 @@ test("a rule that was deleted elsewhere is refused in words", async ({
   await finishCommands(page);
   await expect(section(page).getByRole("alert")).toHaveText(text);
   await expect(section(page).getByRole("listitem")).toHaveCount(0);
-});
-
-test("a switch keeps what was changed elsewhere", async ({ page }) => {
-  await openRules(page);
-  const edited = { ...MORNING, until: "10:00", name: "Late morning" };
-  await setRules(page, [LAUNDRY, edited]);
-  await turn(page, "Late morning").click();
-
-  await expect(turn(page, "Late morning")).not.toBeChecked();
-  expect(await lastCall(page, SET)).toMatchObject({
-    rule: { ...edited, enabled: false },
-  });
 });
 
 test("a damaged rule can only be deleted, and others work", async ({
@@ -343,13 +379,10 @@ test("a rule is deleted after a question, and the focus stays near", async ({
   await expect(rule(page, "Morning")).toHaveCount(0);
   await expect(title(page)).toBeFocused();
 
-  // With the last rule the whole section goes away.
+  // The section stays without a rule, so its heading can have the focus.
   await remove(page, "Washing machine").click();
   await question(page).getByRole("button", { name: "Delete rule" }).click();
-  await expect(title(page)).toHaveCount(0);
-  await expect(
-    details(page).getByRole("heading", { name: "Hallway display" })
-  ).toBeFocused();
+  await expect(title(page)).toBeFocused();
 });
 
 test("while a rule is being deleted, nothing else is done with it", async ({
@@ -579,8 +612,8 @@ test("a failure after the tab was left is told in the page", async ({
   page,
 }) => {
   await openRules(page);
-  await onCommand(page, SET, { code: "save_unconfirmed" });
-  await onCommand(page, SET, "wait");
+  await onCommand(page, TURN, { code: "save_unconfirmed" });
+  await onCommand(page, TURN, "wait");
   await turn(page, "Morning").click();
   await page.getByRole("tab", { name: "Fonts" }).click();
   await finishCommands(page);
@@ -604,7 +637,6 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   await expect(details(page)).toBeHidden();
   await expect(save(page)).toHaveAttribute("disabled");
   await expect(editor(page)).toContainText("Shows Weather until 09:00");
-  await expect(editor(page)).toContainText("starts and ends stays as it is");
 
   // Without a change nothing is asked. Each Escape goes up one level.
   await page.keyboard.press("Escape");
@@ -612,13 +644,16 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
   await page.keyboard.press("Enter");
   await expect(pageTitle(page)).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(starts(page).getByLabel("Entity")).toBeFocused();
+  await starts(page).getByRole("button").last().focus();
+  await page.keyboard.press("Tab");
   await expect(shown(page)).toBeFocused();
   await shown(page).selectOption({ label: "The usual dashboard" });
   await expect(editor(page)).toContainText(
     "Goes back to the usual dashboard until 09:00"
   );
   await page.keyboard.press("Tab");
-  await expect(nameField(page)).toBeFocused();
+  await expect(howLong(page)).toBeFocused();
   await nameField(page).fill(" ");
   await expect(editor(page)).toContainText("Enter a name for the rule.");
   await page.keyboard.press("Enter");
@@ -646,9 +681,294 @@ test("a rule is edited on a page of its own, also with the keyboard", async ({
     type: SET,
     device_id: "hallway",
     rule: { ...MORNING, name: "Good morning", show: { dashboardId: null } },
+    based_on: MORNING,
   });
   await page.keyboard.press("Escape");
   await expect(row(page, "Hallway display")).toBeFocused();
+});
+
+/** Every save from now on, also one that never reaches the backend. */
+const recordSaves = async (page: Page) => {
+  const saves: unknown[] = [];
+  await page.exposeFunction("noteSave", (save: unknown) => saves.push(save));
+  await page.evaluate((type) => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    const { noteSave } = window as unknown as {
+      noteSave: (save: unknown) => Promise<void>;
+    };
+    const callWS = async (message: { type: string }): Promise<unknown> => {
+      if (message.type === type) await noteSave(message);
+      return hass.callWS(message);
+    };
+    panel.hass = { ...hass, callWS };
+  }, SET);
+  return () => saves;
+};
+
+test("a new rule without an answer is saved again, and is only one", async ({
+  page,
+}) => {
+  await openRules(page, []);
+  await add(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    editor(page).getByRole("heading", { name: "New rule" })
+  ).toBeFocused();
+  // Nothing was typed yet, so nothing is asked.
+  await page.keyboard.press("Escape");
+  await expect(add(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(starts(page)).toContainText("Choose at least one thing");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await press(page, "Add time");
+  await startTime(page).fill("18:00");
+  // The usual dashboard is not offered first, and the name is that of what is shown.
+  await expect(nameField(page)).toHaveValue("Weather");
+  await shown(page).selectOption({ label: "The usual dashboard" });
+  await expect(nameField(page)).toHaveValue("The usual dashboard");
+  // A name that is empty was emptied by the user.
+  await nameField(page).fill("");
+  await shown(page).selectOption({ label: "Weather" });
+  await expect(nameField(page)).toHaveValue("");
+  await nameField(page).fill("Weather");
+  await howLong(page).selectOption({ label: "For some minutes" });
+  await minutes(page).fill("120");
+  await expect(editor(page)).toContainText("Shows Weather for 2 hours");
+  await expect(editor(page)).toContainText("starts as soon as you save");
+
+  await onCommand(page, SET, "drop");
+  const sent = await recordSaves(page);
+  await save(page).click();
+  await expect(editor(page)).toContainText(NO_ANSWER);
+  await save(page).click();
+  await expect(edit(page, "Weather")).toBeFocused();
+  await expect(section(page).getByRole("listitem")).toHaveCount(1);
+  const [first, second, ...others] = sent();
+  expect(second).toEqual(first);
+  expect(others).toEqual([]);
+  expect(first).toMatchObject({
+    based_on: null,
+    rule: {
+      name: "Weather",
+      enabled: true,
+      triggers: [{ trigger: "time", at: "18:00" }],
+      show: { dashboardId: "weather" },
+      forMinutes: 120,
+    },
+  });
+
+  // It was stored after all, although no answer says so.
+  await add(page).click();
+  await press(page, "Add time");
+  await startTime(page).fill("20:00");
+  await nameField(page).fill("Evening");
+  await onCommand(page, SET, "lose");
+  await save(page).click();
+  await expect(edit(page, "Evening")).toBeFocused();
+  await expect(section(page).getByRole("listitem")).toHaveCount(2);
+});
+
+test("what starts a rule is changed, and refused beside the picker", async ({
+  page,
+}) => {
+  const timed = { ...MORNING, triggers: [{ trigger: "time", at: "07:00" }] };
+  await openRules(page, [LAUNDRY, timed]);
+  await edit(page, "Morning").click();
+  await startTime(page).focus();
+  // The news come often. They must not close what is open in the picker.
+  await setRules(page, [timed]);
+  await expect(startTime(page)).toBeFocused();
+  await startTime(page).fill("");
+  await expect(save(page)).not.toHaveAttribute("disabled");
+  await save(page).click();
+  const refused = starts(page).getByRole("alert");
+  await expect(refused).toContainText(
+    "The message is: “expected HH:MM or HH:MM:SS”"
+  );
+  await expect(editor(page).getByRole("alert")).toHaveCount(1);
+  // A change elsewhere of something else does not make the time right.
+  await setRules(page, [{ ...timed, enabled: false }]);
+  await expect(refused).toContainText("expected HH:MM");
+  await setRules(page, [timed]);
+  await startTime(page).fill("08:00");
+  await expect(refused).toHaveCount(0);
+
+  await setRules(page, [
+    { ...timed, triggers: [{ trigger: "time", at: "06:00" }] },
+  ]);
+  await expect(startTime(page)).toHaveValue("08:00");
+  await expect(starts(page)).toContainText("was changed elsewhere");
+  await press(page, "Remove");
+  await expect(refused).toContainText("Choose at least one thing");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await press(page, "Add time");
+  await startTime(page).fill("09:30");
+  await save(page).click();
+  await expect(edit(page, "Morning")).toBeFocused();
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...timed, triggers: [{ trigger: "time", at: "09:30" }] },
+  });
+});
+
+test("a rule can be edited while the picker of Home Assistant does not come", async ({
+  page,
+}) => {
+  await openDisplays(page, { address: "&hold-picker" });
+  await setRules(page, [MORNING], { schedule: KEPT });
+  await page.clock.install({ time: NOW });
+  await edit(page, "Morning").click();
+  await expect(starts(page).getByRole("status")).toContainText("Loading");
+  await page.clock.runFor(10_100);
+  await expect(starts(page).getByRole("alert")).toContainText("did not load");
+  await nameField(page).fill("Good morning");
+  await save(page).click();
+  await expect(edit(page, "Good morning")).toBeFocused();
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...MORNING, name: "Good morning" },
+  });
+  await edit(page, "Good morning").click();
+  await nameField(page).fill("Early");
+  // It works as soon as it comes, and nothing that was typed is lost.
+  await page.evaluate(() => window.dispatchEvent(new Event("load-picker")));
+  await expect(starts(page).getByLabel("Entity")).toHaveValue("sensor.washer");
+  await expect(starts(page).getByRole("alert")).toHaveCount(0);
+  await expect(nameField(page)).toHaveValue("Early");
+});
+
+test("an old trigger stays as it is until it is changed", async ({ page }) => {
+  const old = {
+    ...MORNING,
+    triggers: [
+      { trigger: "time", at: "07:00" },
+      { platform: "time", at: "07:00" },
+      { platform: "event", event_type: "ring", context: { user_id: "one" } },
+    ],
+  };
+  await openRules(page, [old]);
+  await edit(page, "Morning").click();
+  await expect(startTime(page).first()).toHaveValue("07:00");
+  await nameField(page).fill("Early");
+  await save(page).click();
+  await expect(edit(page, "Early")).toBeFocused();
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...old, name: "Early" },
+    based_on: old,
+  });
+  await edit(page, "Early").click();
+  await starts(page).getByLabel("User").fill("two");
+  await press(page, "Add webhook");
+  await save(page).click();
+  await expect(edit(page, "Early")).toBeFocused();
+  const triggers = [
+    ...old.triggers.slice(0, 2),
+    { trigger: "event", event_type: "ring", context: { user_id: "two" } },
+    // The picker makes up its ID only after it told of the new trigger.
+    { trigger: "webhook", webhook_id: "made-up" },
+  ];
+  expect(await lastCall(page, SET)).toMatchObject({ rule: { triggers } });
+});
+
+test("YAML that Home Assistant cannot read is not lost silently", async ({
+  page,
+}) => {
+  const timed = { ...MORNING, triggers: [{ trigger: "time", at: "07:00" }] };
+  await openRules(page, [timed]);
+  await edit(page, "Morning").click();
+  await press(page, "Edit in YAML");
+  const yaml = starts(page).getByLabel("YAML");
+  const wrong = '{"trigger": "time", "at": ';
+  await yaml.fill(wrong);
+  const unread = starts(page).getByRole("alert");
+  await expect(unread).toContainText("cannot read the YAML");
+  await nameField(page).fill("Early");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await nameField(page).fill("Morning");
+  let question = "";
+  page.once("dialog", (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeVisible();
+  expect(question).toContain("is not saved. Leave without it?");
+  // What somebody else stores does not take its place.
+  await setRules(page, [
+    { ...timed, triggers: [{ trigger: "time", at: "05:00" }] },
+  ]);
+  await expect(starts(page)).toContainText("was changed elsewhere");
+  await expect(yaml).toHaveValue(wrong);
+
+  await yaml.fill(`${wrong}"0`);
+  await yaml.fill(`${wrong}"06:00"}`);
+  await expect(unread).toHaveCount(0);
+  await expect(yaml).toBeFocused();
+  // It is right as YAML, but no trigger, so the picker fails and tells nothing.
+  await yaml.fill('["word"]');
+  await expect(unread).toContainText("cannot read the YAML");
+  // The stand-in draws itself anew when it comes back, so what was typed is gone.
+  await page.locator("ods-trigger-picker").evaluate((picker) => {
+    const { parentNode, nextSibling } = picker;
+    picker.remove();
+    parentNode!.insertBefore(picker, nextSibling);
+  });
+  await expect(unread).toHaveCount(0);
+  await press(page, "Remove");
+  await expect(unread).toContainText("Choose at least one thing");
+  await press(page, "Add time");
+  await startTime(page).fill("09:30");
+  await save(page).click();
+  await expect(edit(page, "Morning")).toBeFocused();
+});
+
+test("how long a rule lasts is checked at its field, and changed", async ({
+  page,
+}) => {
+  await openRules(page, [LAUNDRY], { running: RUNNING });
+  await edit(page, "Washing machine").click();
+  await expect(minutes(page)).toHaveValue("10");
+  await expect(atOnce(page)).toHaveCount(0);
+  await expect(editor(page)).toContainText("This rule runs now.");
+  await minutes(page).fill("");
+  const wrong = "Enter whole minutes, from 1 to 10080 (7 days).";
+  await expect(minutes(page)).toHaveAccessibleDescription(wrong);
+  await expect(editor(page)).not.toContainText("for 10 minutes");
+  await minutes(page).press("Enter");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await minutes(page).fill("1.5");
+  await expect(editor(page).getByRole("alert")).toHaveText(wrong);
+  await howLong(page).selectOption({ label: "Until a time" });
+  const time = editor(page).getByLabel("Time", { exact: true });
+  await time.fill("");
+  await expect(time).toHaveAccessibleDescription("Enter a time.");
+  await expect(save(page)).toHaveAttribute("disabled");
+  await time.fill("21:15");
+  await expect(editor(page)).toContainText("Shows Weather until 21:15");
+  expect(await callCount(page, SET)).toBe(0);
+  await time.press("Enter");
+  await expect(rule(page, "Washing machine")).toContainText("until 21:15");
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...LAUNDRY, forMinutes: null, until: "21:15" },
+  });
+
+  // Without an end it can wait for the shortest interval, or not.
+  await edit(page, "Washing machine").click();
+  await howLong(page).selectOption({
+    label: "Until something else changes it",
+  });
+  await atOnce(page).click();
+  await expect(editor(page)).toContainText("empties the battery sooner");
+  await save(page).click();
+  await expect(editor(page)).toHaveCount(0);
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { ...LAUNDRY, forMinutes: null, until: null, urgent: true },
+  });
+  await changeDisplay(page, "hallway", { power: "external" });
+  await edit(page, "Washing machine").click();
+  await expect(atOnce(page)).toBeChecked();
+  await expect(editor(page)).not.toContainText("battery");
 });
 
 test("a refused dashboard is told at its field, and the input stays", async ({
@@ -680,8 +1000,8 @@ test("leaving a rule asks only with changes, and hides no other failure", async 
   page,
 }) => {
   await openRules(page);
-  await onCommand(page, SET, { code: "save_unconfirmed" });
-  await onCommand(page, SET, "wait");
+  await onCommand(page, TURN, { code: "save_unconfirmed" });
+  await onCommand(page, TURN, "wait");
   await turn(page, "Washing machine").click();
   await edit(page, "Morning").click();
   await finishCommands(page);
@@ -811,12 +1131,95 @@ test("what happens to a rule elsewhere loses no input", async ({ page }) => {
     "This rule was deleted meanwhile"
   );
   await expect(nameField(page)).toHaveValue("Early");
-  await expect(save(page)).toHaveAttribute("disabled");
   page.on("dialog", (dialog) => dialog.accept());
   await page.keyboard.press("Escape");
   await expect(
     details(page).getByRole("heading", { name: "Hallway display" })
   ).toBeFocused();
+});
+
+test("a save never takes back what somebody else stored at the same moment", async ({
+  page,
+}) => {
+  await openRules(page);
+  await edit(page, "Washing machine").click();
+  await minutes(page).fill("20");
+  await onCommand(page, SET, "wait");
+  await save(page).click();
+  const changed = { ...LAUNDRY, forMinutes: 30 };
+  await setRules(page, [changed, MORNING]);
+  await finishCommands(page);
+  await expect(editor(page).getByRole("alert")).toHaveCount(1);
+  await expect(editor(page)).toContainText("so nothing was saved yet");
+  await expect(minutes(page)).toHaveValue("20");
+  await expect(editor(page)).toContainText(
+    "Stored now: Shows Weather for 30 minutes"
+  );
+
+  await save(page).click();
+  await finishCommands(page);
+  await expect(rule(page, "Washing machine")).toContainText("for 20 minutes");
+  expect(await lastCall(page, SET)).toMatchObject({ based_on: changed });
+
+  // A choice that no longer counts is still there, until the user takes it back.
+  const stays = { ...LAUNDRY, forMinutes: null };
+  await setRules(page, [stays]);
+  await edit(page, "Washing machine").click();
+  await atOnce(page).click();
+  await setRules(page, [LAUNDRY]);
+  await expect(editor(page)).toContainText("has an end now");
+  await expect(atOnce(page)).toBeChecked();
+  await atOnce(page).click();
+  await expect(atOnce(page)).toHaveCount(0);
+  await expect(save(page)).toHaveAttribute("disabled");
+  await minutes(page).fill("20");
+  await setRules(page, [{ ...stays, show: { move: "next" } }]);
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "it cannot have an end"
+  );
+  await expect(save(page)).toHaveAttribute("disabled");
+  let question = "";
+  page.once("dialog", (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeVisible();
+  expect(question).not.toBe("");
+});
+
+test("a rule that was deleted elsewhere is saved as a new one, only once", async ({
+  page,
+}) => {
+  await openRules(page);
+  await edit(page, "Morning").click();
+  await nameField(page).fill("Early");
+  await onCommand(page, SET, "wait");
+  await save(page).click();
+  await setRules(page, [LAUNDRY]);
+  await finishCommands(page);
+  await expect(editor(page).getByRole("alert")).toHaveText(
+    "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule."
+  );
+  await expect(nameField(page)).toHaveValue("Early");
+  const saveAsNew = editor(page).locator("ha-button", {
+    hasText: "Save as a new rule",
+  });
+  await onCommand(page, SET, "drop");
+  await saveAsNew.click();
+  await expect(editor(page)).toContainText(NO_ANSWER);
+  await saveAsNew.click();
+  await finishCommands(page);
+
+  await expect(edit(page, "Early")).toBeFocused();
+  await expect(section(page).getByRole("listitem")).toHaveCount(2);
+  // With the ID that it had, so that the backend knows it when it comes again.
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    rule: { ...MORNING, name: "Early" },
+    based_on: null,
+  });
 });
 
 test("the page of a rule goes away with its display, and says what is lost", async ({
@@ -871,6 +1274,9 @@ test("it fits a phone in German", async ({ page }) => {
     ],
     { schedule: KEPT, running: RUNNING, pause: { until: null } }
   );
+  await expect(
+    section(page).getByRole("button", { name: "Regel hinzufügen" })
+  ).toBeVisible();
   for (const text of ["Regeln", "Läuft gerade", "Weather bis 18:30"]) {
     await expect(section(page)).toContainText(text);
   }
@@ -892,13 +1298,18 @@ test("it fits a phone in German", async ({ page }) => {
   await section(page)
     .getByRole("button", { name: `Bearbeiten: ${long}` })
     .click();
-  await expect(editor(page).getByRole("textbox")).toHaveValue(long);
+  const name = editor(page).getByRole("textbox", { name: "Name" });
+  await expect(name).toHaveValue(long);
   await expect(editor(page)).toContainText(/Zeigt Weather/);
   expect(
     await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)
   ).toBe(0);
-  await editor(page).getByRole("textbox").fill("");
+  await name.fill("");
   await expect(editor(page)).toContainText("Gib einen Namen");
+  await editor(page).getByRole("button", { name: "Remove" }).click();
+  await expect(editor(page)).toContainText("Wähle mindestens eine Sache");
+  await editor(page).getByRole("spinbutton").fill("");
+  await expect(editor(page)).toContainText("Gib ganze Minuten ein");
   for (const control of await editor(page)
     .locator("button, select, input, ha-button")
     .all()) {

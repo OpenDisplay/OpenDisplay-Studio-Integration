@@ -2,6 +2,7 @@ import { durationText, labelOf, scheduleFailure } from "./display-schedules";
 import { codeFrom } from "./error-message";
 import { momentText, timeOfDayText, type Clock } from "./moment-text";
 import { sortedJson } from "./sorted-json";
+import { shortText } from "./stored-limits";
 import { strings } from "./strings";
 import type {
   Dashboard,
@@ -103,6 +104,14 @@ type PlainProblem = keyof typeof strings.displays.rules.problems;
 const isPlainProblem = (problem: string): problem is PlainProblem =>
   Object.hasOwn(strings.displays.rules.problems, problem);
 
+/** The most characters of what Home Assistant says. It can repeat a whole template. */
+const MOST_WORDS = 300;
+
+export const shortWords = (words: string): string => {
+  const short = shortText(words, MOST_WORDS);
+  return short === words ? words : `${short}…`;
+};
+
 /** Why a rule does not work and what to do about it, or nothing. */
 export const problemText = (rule: StoredRule, clock: Clock): string => {
   const { problem } = rule;
@@ -110,7 +119,7 @@ export const problemText = (rule: StoredRule, clock: Clock): string => {
   if (!problem) return "";
   if (problem === "invalid_rule") return text.damaged;
   if (problem === "invalid_trigger") {
-    return text.triggerRefused(rule.problemText);
+    return text.triggerRefused(shortWords(rule.problemText ?? ""));
   }
   if (problem === "too_often") {
     if (isOver(rule.ignoredUntil, clock)) return "";
@@ -199,7 +208,12 @@ export const isChangedAs = (
   if (change.type === "delete") {
     return !rules.some(({ id }) => id === change.id);
   }
-  return rules.some((rule) => isUsable(rule) && isSameRule(rule, change.rule));
+  const usable = rules.filter(isUsable);
+  if (change.type === "turn") {
+    const { id, enabled } = change;
+    return usable.some((rule) => rule.id === id && rule.enabled === enabled);
+  }
+  return usable.some((rule) => isSameRule(rule, change.rule));
 };
 
 /** Why a change of a rule was not stored, or that nobody knows. */

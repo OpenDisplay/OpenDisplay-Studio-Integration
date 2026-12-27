@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,13 +14,23 @@ import yaml
 
 from scripts import dev_environment
 from scripts.dev_environment import LIBRARIES, REQUIREMENTS, DevEnvironmentError
-from scripts.integration import environment, home_assistant, record, wheels
+from scripts.integration import (
+    environment,
+    home_assistant,
+    record,
+    suite_parts,
+    wheels,
+)
 from scripts.integration.environment import shared_requirements
 from scripts.integration.skipped_tests import main as refuse_skipped_tests
 
 RUST_VERSION = wheels._rust_version
 
 WORKFLOWS = Path(__file__).parents[1] / ".github/workflows"
+COVERAGE = [
+    "--cov=custom_components.opendisplay_studio",
+    "--cov-report=term-missing",
+]
 CONSTRAINTS = """\
 # Packages that Home Assistant ships
 habluetooth==7.2.1
@@ -428,35 +439,90 @@ def test_validate_shares_frontend_dependencies() -> None:
     assert any(step.get("run") == command for step in browser["steps"])
 
 
+def test_a_release_measures_the_coverage_too() -> None:
+    release = _workflow("release.yml")["jobs"]
+    assert release["validation"] == {"uses": "./.github/workflows/validate.yml"}
+    assert "validation" in release["release"]["needs"]
+    validate = _workflow("validate.yml")
+    assert "workflow_call" in validate["on"]
+    steps = validate["jobs"]["quality"]["steps"]
+
+    assert steps[_position(steps, "pytest --")]["run"].split() == ["pytest", *COVERAGE]
+
+
 def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> None:
     assert Path(hass.config.path()).is_relative_to(tmp_path)
 
 
-def test_one_job_has_all_checks_and_runs_the_suite_in_parallel() -> None:
-    checks = _workflow("integration.yml")["jobs"]["checks"]
-    # The scripts that merge pull requests know the name, so it holds no version.
-    assert checks["name"] == "Checks"
-    assert "home-assistant" not in checks.get("strategy", {}).get("matrix", {})
-    steps = checks["steps"]
+def test_two_jobs_share_the_suite_and_the_other_checks_run_once() -> None:
+    jobs = _workflow("integration.yml")["jobs"]
+    first, second = jobs["tests-1"], jobs["tests-2"]
+    assert first == {**second, "name": "Tests (1/2)", "env": {"PART": 1}}
+    assert second["name"] == "Tests (2/2)"
+    assert second["env"] == {"PART": 2}
+    steps = first["steps"]
+    assert steps[0]["with"]["ref"] == "${{ needs.build.outputs.studio }}"
     install = steps[_position(steps, "scripts.integration.environment")]
     assert install["env"]["HOME_ASSISTANT"] == "${{ needs.build.outputs.tested }}"
-    for check in ("ruff check .", "ruff format --check .", "mypy custom_components"):
-        # Also after another check failed.
+    # Also after another check failed.
+    ready = "!cancelled() && steps.install.outcome == 'success' }}"
+    for check in (
+        "ruff check .",
+        "ruff format --check .",
+        "mypy custom_components",
+        "scripts.layout_schema --check",
+    ):
         condition = steps[_position(steps, check)]["if"]
-        assert condition == "${{ !cancelled() && steps.install.outcome == 'success' }}"
+        assert condition == f"${{{{ env.PART == '1' && {ready}"
     test = steps[_position(steps, "python -m pytest")]
+    assert test["if"] == f"${{{{ {ready}"
+    assert 'scripts.integration.suite_parts "$PART"' in test["run"]
+    assert "pytest $selection -n 4 --dist worksteal" in test["run"]
     report = "build/results/pytest.xml"
-    assert test["run"].split() == [
-        "python",
-        "-m",
-        "pytest",
-        "-n",
-        "4",
-        "--dist",
-        "worksteal",
-        "--basetemp=build/pytest",
-        f"--junitxml={report}",
-    ]
+    options = {"--basetemp=build/pytest", f"--junitxml={report}", *COVERAGE}
+    assert options <= set(test["run"].split())
     guard = steps[_position(steps, "scripts.integration.skipped_tests")]
     assert report in guard["run"]
-    assert "steps.test.outcome == 'success'" in guard["if"]
+    assert guard["if"] == "${{ !cancelled() && steps.test.outcome == 'success' }}"
+    artifact = steps[-1]["with"]
+    assert artifact["name"] == "tests-${{ env.PART }}"
+    assert "build/pytest/**/golden-*.png" in artifact["path"]
+
+
+def test_each_file_that_pytest_finds_runs_in_exactly_one_job(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    selections = []
+    for part in ("1", "2"):
+        suite_parts.main([part])
+        selections.append(capsys.readouterr().out.split())
+
+    first, second = selections
+    # Without a path pytest runs the whole suite, here except what the first job runs.
+    assert first
+    assert second == [f"--ignore={path}" for path in first]
+    assert all((WORKFLOWS.parents[1] / path).exists() for path in first)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="GitHub runs it with a Unix shell")
+@pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
+def test_the_final_check_passes_only_when_every_other_job_succeeded(
+    result: str,
+) -> None:
+    jobs = _workflow("integration.yml")["jobs"]
+    checks = jobs.pop("checks")
+    # The scripts that merge pull requests know the name.
+    assert checks["name"] == "Checks"
+    # Otherwise it is skipped after a failure, which GitHub counts as passed.
+    assert checks["if"] == "${{ always() }}"
+    assert set(checks["needs"]) == set(jobs)
+    [step] = checks["steps"]
+    assert step["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}
+
+    ended = subprocess.run(  # noqa: S603
+        ["/bin/sh", "-e", "-c", step["run"]],
+        env={"RESULTS": f"success {result} success"},
+        check=False,
+    )
+
+    assert (ended.returncode == 0) == (result == "success")

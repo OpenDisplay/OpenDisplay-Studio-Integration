@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { limitedTextFrom } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { isSeriesField } from "./series";
 import { UNCHANGED, valueForForm, valueFromForm } from "./field-codecs";
@@ -156,7 +157,9 @@ export class OdsValueField extends LitElement {
     if (number) return number.focusControl();
     const control =
       this.renderRoot.querySelector<HTMLElement>("[aria-pressed='true']") ??
-      this.renderRoot.querySelector<HTMLElement>("select, input, button");
+      this.renderRoot.querySelector<HTMLElement>(
+        "select, input, textarea, button"
+      );
     control?.focus();
   }
 
@@ -216,6 +219,24 @@ export class OdsValueField extends LitElement {
     const typed = Number(text);
     const value = this.field.decimal ? typed : Math.round(typed);
     this.change(Math.min(maximum, Math.max(minimum, value)));
+  }
+
+  /** Not `maxlength`: the browser counts some characters twice, and the backend does not. */
+  private onTyping(event: Event): void {
+    const { maxLength } = this.field;
+    if (maxLength !== undefined) limitedTextFrom(event, maxLength);
+  }
+
+  /** A text that has to be there comes back when it is emptied: it could not be saved. */
+  private onLongTextChange(event: Event): void {
+    const { target } = event;
+    const isEmptied =
+      target instanceof HTMLTextAreaElement && target.value.trim() === "";
+    if (isEmptied && this.field.required) {
+      target.value = String(this.value ?? "");
+      return;
+    }
+    this.onTextChange(event);
   }
 
   private onTextChange(event: Event): void {
@@ -450,7 +471,9 @@ export class OdsValueField extends LitElement {
           aria-label=${this.field.label}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
-          @change=${this.onTextChange}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
+          @change=${this.onLongTextChange}
         ></textarea>
       `;
     }
@@ -461,6 +484,8 @@ export class OdsValueField extends LitElement {
           aria-label=${this.field.label}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
           @change=${this.onTextChange}
         />
       </div>

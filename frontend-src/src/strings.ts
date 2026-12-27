@@ -1,3 +1,4 @@
+import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
@@ -486,6 +487,10 @@ export const strings = {
       serverTimes: "These times are those of Home Assistant.",
       inPause:
         "The display is paused, so a rule changes what it shows only after the pause.",
+      add: "Add a rule",
+      /** While there is no rule. */
+      example:
+        "A rule shows another dashboard when something happens. For example: show Morning from 6:00 to 9:00, or Laundry for 10 minutes when the washing machine has finished.",
       edit: "Edit",
       remove: "Delete",
       removeTitle: "Delete this rule?",
@@ -534,6 +539,8 @@ export const strings = {
         invalid_rule: "Studio cannot store this rule. Nothing changed.",
         invalid_trigger:
           "Home Assistant does not accept what starts this rule. Nothing changed.",
+        rule_changed:
+          "This rule was changed meanwhile, so nothing was saved. Edit it again.",
         rule_unknown: "This rule was already deleted.",
         too_many_rules:
           "A display can have at most 20 rules. Delete one of them first.",
@@ -541,17 +548,71 @@ export const strings = {
       /** Where one rule is edited. */
       page: {
         title: "Edit rule",
+        titleNew: "New rule",
+        starts: "What starts it",
+        startsHelp:
+          "For example a time of the day, or a door that opens. Home Assistant calls this a trigger. If you choose more than one, each of them starts the rule.",
+        loadingPicker: "Loading what can start a rule…",
+        pickerMissing:
+          "The list of what can start a rule did not load from Home Assistant. Wait a little, or reload the page. You can still change and save the rest of a rule that you have already.",
+        startMissing: "Choose at least one thing that starts the rule.",
+        startsOff:
+          "Everything that starts this rule is turned off. Turn something on again, or add something else.",
+        tooManyStarts: (most: number): string =>
+          `A rule can have at most ${most} things that start it. Remove some of them.`,
+        startTooLong:
+          "What starts this rule is too long to be stored (more than 16 KB). Make it shorter.",
+        /** `words` is what Home Assistant says about it. */
+        startRefused: (words: string): string =>
+          "Nothing was saved, because Home Assistant does not accept this. Check that everything is " +
+          `filled in. The message is: “${words}”`,
+        startReplaced:
+          "What starts this rule was changed elsewhere. If you save, what you have here replaces it. If you leave without saving, it stays.",
+        startUnread:
+          "Home Assistant cannot read the YAML that you typed here, so the rule cannot be saved. Correct it first.",
         /** From the rule to its display. */
         back: (display: string): string => `Back to ${display}`,
         shows: "What it shows",
         usual: "The usual dashboard",
         name: "Name",
         nameMissing: "Enter a name for the rule.",
-        stays: "When this rule starts and ends stays as it is.",
+        howLong: "How long",
+        ends: {
+          stays: "Until something else changes it",
+          for: "For some minutes",
+          until: "Until a time",
+        } satisfies Record<EndKind, string>,
+        minutes: "Minutes",
+        minutesWrong: (first: number, last: number): string =>
+          `Enter whole minutes, from ${first} to ${last} (7 days).`,
+        time: "Time",
+        timeMissing: "Enter a time.",
+        countsFromStart:
+          "The minutes count from when the rule starts, even if the picture reaches the display later.",
+        runsNow:
+          "This rule runs now. When you save, it goes on with the new end, counted from when it started. If that is over already, the rule ends at once.",
+        startsNow:
+          "If its start time has passed and its end is still to come, the rule starts as soon as you save, unless it runs already.",
+        mayRun:
+          "If this rule runs behind the one that is shown, its new end also counts from when it started.",
+        atOnce: "Show at once",
+        atOnceHelp:
+          "The rule then does not wait for the shortest interval between two updates. A button of the display never waits for that either. Only a pause holds both back.",
+        hasEndNow: "This rule has an end now, so it is shown at once anyway.",
+        onBattery:
+          "A rule that starts often and shows its dashboard at once empties the battery sooner.",
+        maybeOnBattery:
+          "Home Assistant does not know how this display gets its power. A rule that starts often and shows its dashboard at once empties a battery sooner.",
         changed:
           "This rule was changed meanwhile. If you save, what you chose here counts.",
+        changedMeanwhile:
+          "This rule was changed meanwhile, so nothing was saved yet. What you chose here is still there. Look at the rule and save again: then it counts.",
+        storedNow: (value: string): string => `Stored now: ${value}`,
+        endLost:
+          "This rule was changed meanwhile, and now it cannot have an end. The end you chose is not saved.",
         deleted:
-          "This rule was deleted meanwhile, so what you changed here cannot be saved.",
+          "This rule was deleted meanwhile. What you chose here is still there, and you can save it as a new rule.",
+        saveAsNew: "Save as a new rule",
         noAnswer:
           "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
       },
@@ -1714,7 +1775,8 @@ export const strings = {
   code: {
     eyebrow: "Generated output",
     title: "Generated ODL YAML",
-    description: "Read-only output generated from the current dashboard.",
+    description:
+      "Read-only output generated from the current dashboard. Values of entities are those of this moment.",
     copyLabel: "Copy generated ODL YAML",
     yaml: "Generated ODL YAML",
     copy: { idle: "Copy YAML", copied: "Copied", failed: "Copy failed" },
@@ -2084,6 +2146,22 @@ export const strings = {
     remove: (number: number): string => `Remove series ${number}`,
   },
 
+  entityValue: {
+    show: "Show an entity",
+    writeText: "Write text instead",
+    entity: "Entity",
+    decimals: "Decimals",
+    unit: "Unit",
+    asReported: "As reported",
+    noUnit: "None",
+    own: "Own",
+    ownUnit: "Own unit",
+    before: "Before",
+    after: "After",
+    spacesHelp:
+      "Spaces count. Add a space after “Kitchen:” if you want “Kitchen: 21.5”.",
+  },
+
   importDialog: {
     eyebrow: "Import",
     heading: "Import a dashboard",
@@ -2170,6 +2248,56 @@ export const strings = {
     unsupported:
       "Not a web address, a camera or image entity, a media source, or a file of /local or /media.",
     empty: "No image",
+  },
+
+  photo: {
+    upload: "Upload a photo",
+    uploading: "The photo is uploaded",
+    uploadingFile: (name: string): string => `Uploading “${name}”…`,
+    saved: (place: string): string =>
+      `Photo saved. In Home Assistant you find it under Media → ${place}.`,
+    savedOnly: (name: string, place: string): string =>
+      `“${name}” is not used, because the dashboard was changed meanwhile. It is saved ` +
+      `under Media → ${place}, so you can still choose it with “Choose from media”.`,
+    onlyFirst: "Of several files, only the first one is uploaded.",
+    stopped: "The upload was stopped. The dashboard stays as it is.",
+    busy: (name: string): string =>
+      `“${name}” is still on its way. Wait until it is there, or cancel it.`,
+    locked: (name: string): string =>
+      `“${name}” is locked. Unlock it to give it another picture.`,
+    template: (name: string): string =>
+      `A template chooses the picture of “${name}”. Remove the template in the ` +
+      "properties to give it a photo.",
+    notInBasic:
+      "A Basic dashboard shows Inklets only. For a photo, use an Advanced dashboard: “Copy as Advanced” in the list of dashboards makes one of this.",
+    problems: {
+      tooLarge: (name: string): string =>
+        `“${name}” is too large. A photo can have at most 16 MB. Make it smaller and try again.`,
+      heic: (name: string): string =>
+        `Studio cannot read the kind of photo that “${name}” is (HEIC). Save it as JPEG ` +
+        "and try again.",
+      notAPhoto: (name: string): string =>
+        `“${name}” is not a photo that Studio can show. Use a JPEG, PNG, WebP, GIF or BMP file.`,
+      damaged: (name: string): string =>
+        `“${name}” cannot be opened. It may be damaged or incomplete. Try another file.`,
+      unreadable: (name: string): string =>
+        `“${name}” cannot be read. A folder cannot be uploaded, only a photo.`,
+    },
+    noMediaFolder:
+      "Home Assistant does not find a media folder, so the photo cannot be saved. Check that every folder under “media_dirs” in the file configuration.yaml exists. Without that entry, it is the folder /media on Home Assistant OS.",
+    notAllowed:
+      "Home Assistant did not take the photo. Sign in again, or ask an administrator: only administrators can upload.",
+    noRoom: (limit: string): string =>
+      `The dashboard already has ${limit} elements, the most it can have. ` +
+      "Delete one, or drop the photo on an Image element.",
+    tooLargeForServer:
+      "The photo is too large for the way to Home Assistant, such as a proxy. Make it smaller, or upload it at home.",
+    notStored:
+      "Home Assistant could not save the photo. Its disk can be full, or its media folder can be write-protected. The log of Home Assistant says more.",
+    refused: (status: string): string =>
+      `Home Assistant did not take the photo (error ${status}). Its log says more.`,
+    offline: (name: string): string =>
+      `“${name}” could not be uploaded. Check the connection to Home Assistant and try again.`,
   },
 
   colors: {

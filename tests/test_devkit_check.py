@@ -36,6 +36,8 @@ from scripts.widget_devkit.scenario import (
 )
 
 from .test_widgets import HELLO_MANIFEST, package
+from .widgets.test_catalog import STATES as BUILT_IN_STATES
+from .widgets.test_catalog import built_in_state
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -716,8 +718,7 @@ async def built_in_findings(
     options: dict[str, Any],
     language: str = "en",
 ) -> list[Finding]:
-    folder = widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id)
-    scenario = with_options(load_states(folder)[state], options)
+    scenario = with_options(built_in_state(widget_id, state), options)
     return await findings_of_drawing(
         BUILT_IN, widget_id, {**scenario, "language": language}, size
     )
@@ -782,7 +783,7 @@ async def test_sizes_between_the_checked_ones_lose_nothing(widget_id: str) -> No
     ]
     found = {
         (state, size, language): findings
-        for state in load_states(widget_folder(BUILTIN_WIDGET_DIRECTORY, widget_id))
+        for state in BUILT_IN_STATES[widget_id]
         for size in sizes
         for language in ("en", "de", "pl")
         if (findings := await built_in_findings(widget_id, state, size, {}, language))

@@ -476,6 +476,9 @@ export const german: StringsOverride = {
       serverTimes: "Diese Zeiten sind die von Home Assistant.",
       inPause:
         "Das Display ist pausiert. Deshalb ändert eine Regel erst nach der Pause, was es zeigt.",
+      add: "Regel hinzufügen",
+      example:
+        "Eine Regel zeigt ein anderes Dashboard, wenn etwas passiert. Zum Beispiel: Morgen von 6:00 bis 9:00 zeigen, oder Wäsche 10 Minuten lang, wenn die Waschmaschine fertig ist.",
       edit: "Bearbeiten",
       remove: "Löschen",
       removeTitle: "Diese Regel löschen?",
@@ -520,22 +523,78 @@ export const german: StringsOverride = {
           "Studio kann diese Regel nicht speichern. Es wurde nichts geändert.",
         invalid_trigger:
           "Home Assistant akzeptiert nicht, was diese Regel startet. Es wurde nichts geändert.",
+        rule_changed:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Bearbeite sie noch einmal.",
         rule_unknown: "Diese Regel wurde schon gelöscht.",
         too_many_rules:
           "Ein Display kann höchstens 20 Regeln haben. Lösche zuerst eine davon.",
       },
       page: {
         title: "Regel bearbeiten",
+        titleNew: "Neue Regel",
+        starts: "Was sie startet",
+        startsHelp:
+          "Zum Beispiel eine Uhrzeit oder eine Tür, die sich öffnet. Home Assistant nennt das einen Auslöser. Wenn du mehrere wählst, startet jeder davon die Regel.",
+        loadingPicker: "Lädt, was eine Regel starten kann…",
+        pickerMissing:
+          "Die Liste, was eine Regel starten kann, wurde nicht von Home Assistant geladen. Warte ein wenig oder lade die Seite neu. Den Rest einer Regel, die es schon gibt, kannst du trotzdem ändern und speichern.",
+        startMissing: "Wähle mindestens eine Sache, die die Regel startet.",
+        startsOff:
+          "Alles, was diese Regel startet, ist ausgeschaltet. Schalte etwas davon wieder ein oder füge etwas anderes hinzu.",
+        tooManyStarts: (most: number): string =>
+          `Eine Regel kann höchstens ${most} Auslöser haben. Entferne einige davon.`,
+        startTooLong:
+          "Was diese Regel startet, ist zu lang zum Speichern (mehr als 16 KB). Kürze es.",
+        startRefused: (words: string): string =>
+          "Es wurde nichts gespeichert, weil Home Assistant das nicht akzeptiert. Prüfe, ob alles " +
+          `ausgefüllt ist. Die Meldung lautet: „${words}“`,
+        startReplaced:
+          "Was diese Regel startet, wurde anderswo geändert. Wenn du speicherst, ersetzt deine Eingabe diese Änderung. Wenn du ohne Speichern gehst, bleibt sie.",
+        startUnread:
+          "Home Assistant kann das YAML nicht lesen, das du hier geschrieben hast. Deshalb kann die Regel nicht gespeichert werden. Korrigiere es zuerst.",
         back: (display: string): string => `Zurück zu ${display}`,
         shows: "Was sie zeigt",
         usual: "Das übliche Dashboard",
         name: "Name",
         nameMissing: "Gib einen Namen für die Regel ein.",
-        stays: "Wann diese Regel beginnt und endet, bleibt, wie es ist.",
+        howLong: "Wie lange",
+        ends: {
+          stays: "Bis etwas anderes das ändert",
+          for: "Einige Minuten lang",
+          until: "Bis zu einer Uhrzeit",
+        },
+        minutes: "Minuten",
+        minutesWrong: (first: number, last: number): string =>
+          `Gib ganze Minuten ein, von ${first} bis ${last} (7 Tage).`,
+        time: "Uhrzeit",
+        timeMissing: "Gib eine Uhrzeit ein.",
+        countsFromStart:
+          "Die Minuten zählen ab dem Start der Regel, auch wenn das Bild das Display erst später erreicht.",
+        runsNow:
+          "Diese Regel läuft gerade. Wenn du speicherst, läuft sie mit dem neuen Ende weiter, gezählt ab ihrem Start. Ist das schon vorbei, endet die Regel sofort.",
+        startsNow:
+          "Wenn ihre Startzeit vorbei ist und ihr Ende noch kommt, startet die Regel, sobald du speicherst, außer sie läuft schon.",
+        mayRun:
+          "Falls diese Regel hinter der gezeigten läuft, zählt auch ihr neues Ende ab ihrem Start.",
+        atOnce: "Sofort zeigen",
+        atOnceHelp:
+          "Die Regel wartet dann nicht auf den kürzesten Abstand zwischen zwei Aktualisierungen. Auch eine Taste des Displays wartet darauf nie. Nur eine Pause hält beides auf.",
+        hasEndNow:
+          "Diese Regel hat jetzt ein Ende und wird deshalb ohnehin sofort gezeigt.",
+        onBattery:
+          "Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert die Batterie schneller.",
+        maybeOnBattery:
+          "Home Assistant weiß nicht, woher dieses Display seinen Strom bekommt. Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert eine Batterie schneller.",
         changed:
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
+        changedMeanwhile:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
+        storedNow: (value: string): string => `Gespeichert ist jetzt: ${value}`,
+        endLost:
+          "Diese Regel wurde inzwischen geändert und kann jetzt kein Ende haben. Das Ende, das du gewählt hast, wird nicht gespeichert.",
         deleted:
-          "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
+          "Diese Regel wurde inzwischen gelöscht. Was du hier gewählt hast, ist noch da, und du kannst es als neue Regel speichern.",
+        saveAsNew: "Als neue Regel speichern",
         noAnswer:
           "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal.",
       },
@@ -1685,7 +1744,7 @@ export const german: StringsOverride = {
     eyebrow: "Erzeugte Ausgabe",
     title: "Erzeugtes ODL-YAML",
     description:
-      "Schreibgeschützte Ausgabe, erzeugt aus dem aktuellen Dashboard.",
+      "Schreibgeschützte Ausgabe, erzeugt aus dem aktuellen Dashboard. Werte von Entitäten sind die von diesem Moment.",
     copyLabel: "Erzeugtes ODL-YAML kopieren",
     yaml: "Erzeugtes ODL-YAML",
     copy: {
@@ -2074,6 +2133,22 @@ export const german: StringsOverride = {
     remove: (number: number): string => `Reihe ${number} entfernen`,
   },
 
+  entityValue: {
+    show: "Entität anzeigen",
+    writeText: "Stattdessen Text schreiben",
+    entity: "Entität",
+    decimals: "Nachkommastellen",
+    unit: "Einheit",
+    asReported: "Wie gemeldet",
+    noUnit: "Keine",
+    own: "Eigene",
+    ownUnit: "Eigene Einheit",
+    before: "Davor",
+    after: "Danach",
+    spacesHelp:
+      "Leerzeichen zählen. Für „Küche: 21,5“ nach „Küche:“ ein Leerzeichen eingeben.",
+  },
+
   importDialog: {
     eyebrow: "Import",
     heading: "Dashboard importieren",
@@ -2160,6 +2235,63 @@ export const german: StringsOverride = {
     unsupported:
       "Keine Webadresse, Kamera- oder Bild-Entität, keine Medienquelle und keine Datei aus /local oder /media.",
     empty: "Kein Bild",
+  },
+
+  photo: {
+    upload: "Foto hochladen",
+    uploading: "Das Foto wird hochgeladen",
+    uploadingFile: (name) => `Wird hochgeladen: „${name}“`,
+    saved: (place) =>
+      `Foto gespeichert. In Home Assistant findest du es unter Medien → ${place}.`,
+    savedOnly: (name, place) =>
+      `„${name}“ wird nicht verwendet, weil das Dashboard inzwischen geändert wurde. Es ` +
+      `ist unter Medien → ${place} gespeichert, du kannst es also noch mit „Aus Medien ` +
+      "wählen“ nehmen.",
+    onlyFirst: "Von mehreren Dateien wird nur die erste hochgeladen.",
+    stopped:
+      "Das Hochladen wurde abgebrochen. Das Dashboard bleibt, wie es ist.",
+    busy: (name) =>
+      `„${name}“ ist noch unterwegs. Warte, bis es da ist, oder brich es ab.`,
+    locked: (name) =>
+      `„${name}“ ist gesperrt. Entsperre es, um ihm ein anderes Bild zu geben.`,
+    template: (name) =>
+      `Eine Vorlage wählt das Bild von „${name}“. Entferne die Vorlage in den ` +
+      "Eigenschaften, um ihm ein Foto zu geben.",
+    notInBasic:
+      "Ein einfaches Dashboard zeigt nur Inklets. Für ein Foto brauchst du ein erweitertes: „Als ‚Erweitert‘ kopieren“ in der Liste der Dashboards macht eines aus diesem.",
+    problems: {
+      tooLarge: (name) =>
+        `„${name}“ ist zu groß. Ein Foto darf höchstens 16 MB haben. Verkleinere es und ` +
+        "versuche es noch einmal.",
+      heic: (name) =>
+        `Studio kann die Art von Foto nicht lesen, die „${name}“ hat (HEIC). Speichere ` +
+        "es als JPEG und versuche es noch einmal.",
+      notAPhoto: (name) =>
+        `„${name}“ ist kein Foto, das Studio zeigen kann. Nimm eine Datei in JPEG, PNG, ` +
+        "WebP, GIF oder BMP.",
+      damaged: (name) =>
+        `„${name}“ lässt sich nicht öffnen. Vielleicht ist die Datei beschädigt oder ` +
+        "unvollständig. Versuche es mit einer anderen.",
+      unreadable: (name) =>
+        `„${name}“ lässt sich nicht lesen. Ein Ordner kann nicht hochgeladen werden, nur ein Foto.`,
+    },
+    noMediaFolder:
+      "Home Assistant findet einen Medienordner nicht, deshalb kann das Foto nicht gespeichert werden. Prüfe, ob es jeden Ordner gibt, der in der Datei configuration.yaml unter „media_dirs“ steht. Ohne diesen Eintrag ist es bei Home Assistant OS der Ordner /media.",
+    notAllowed:
+      "Home Assistant hat das Foto nicht angenommen. Melde dich neu an, oder frage einen Administrator: Nur Administratoren dürfen hochladen.",
+    noRoom: (limit) =>
+      `Das Dashboard hat schon ${limit} Elemente, mehr sind nicht möglich. Lösche eines, ` +
+      "oder lass das Foto auf einem Bild los.",
+    tooLargeForServer:
+      "Das Foto ist zu groß für den Weg zu Home Assistant, etwa für einen Proxy. Verkleinere es, oder lade es zu Hause hoch.",
+    notStored:
+      "Home Assistant konnte das Foto nicht speichern. Vielleicht ist der Speicher voll, oder der Medienordner ist schreibgeschützt. Mehr steht im Protokoll von Home Assistant.",
+    refused: (status) =>
+      `Home Assistant hat das Foto nicht angenommen (Fehler ${status}). Mehr steht in ` +
+      "seinem Protokoll.",
+    offline: (name) =>
+      `„${name}“ konnte nicht hochgeladen werden. Prüfe die Verbindung zu Home Assistant ` +
+      "und versuche es noch einmal.",
   },
 
   colors: {
