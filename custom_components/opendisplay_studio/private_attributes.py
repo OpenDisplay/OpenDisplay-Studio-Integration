@@ -20,6 +20,12 @@ def is_address(text: str) -> bool:
     return any(sign in lowered for sign in _ADDRESS_SIGNS)
 
 
+def may_name_a_login(text: str) -> bool:
+    """Return whether an error may name an address, a password or a token."""
+    # A password with a space or without the scheme before it still ends in an "@".
+    return is_address(text) or "@" in text
+
+
 def without_addresses(value: object) -> object:
     """Return a value of an attribute with None for each address in it."""
     if isinstance(value, str):

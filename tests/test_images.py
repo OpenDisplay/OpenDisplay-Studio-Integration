@@ -432,9 +432,11 @@ async def test_a_warning_does_not_show_the_password_of_an_address(
 ) -> None:
     aioclient_mock.get(re.compile("example.org"), status=404)
 
-    _, warnings = await load(hass, f"https://{credentials}example.org/a@b.png?c=d@e")
+    _, warnings = await load(
+        hass, f"https://{credentials}example.org/a@b.png?token=d@e"
+    )
 
-    assert warnings[0].details["url"] == "https://example.org/a@b.png?c=d@e"
+    assert warnings[0].details["url"] == "https://example.org/a@b.png"
 
 
 @pytest.mark.parametrize(
@@ -456,6 +458,7 @@ async def test_a_warning_does_not_show_the_password_of_an_address(
         ),
         ("http://homeassistant.local:8123/a@2x.png",) * 2,
         ("/local/logo@2x.png",) * 2,
+        ("/media/local/a.png?authSig=secret", "/media/local/a.png"),
         ("/media/local/logo@2x.png",) * 2,
         ("media-source://image_upload/a@b",) * 2,
         ("logo.png",) * 2,
@@ -557,7 +560,10 @@ async def test_an_unexpected_error_is_logged_and_leaves_only_its_picture_out(
         "url": "camera.door",
         "message": "the picture cannot be loaded; the log says why",
     }
-    assert "driver broke" in caplog.text
+    # The text of the error can have a password. Its type and place say enough.
+    assert "RuntimeError" in caplog.text
+    assert "_async_entity_image" in caplog.text
+    assert "driver broke" not in caplog.text
 
 
 @pytest.mark.parametrize("change", [{"url": None}, {"url": ""}, {"url": b"bytes"}])

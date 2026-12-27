@@ -682,7 +682,7 @@ var e = {
 		width: t.displayWidth,
 		height: t.displayHeight
 	}, r = { type: e.type };
-	for (let t of e.fields) r[t.key] = on(t, n);
+	for (let t of e.fields.filter(({ studio: e }) => !e)) r[t.key] = on(t, n);
 	return cn(e, r, t), r;
 }, un = (e) => Array.isArray(e) && e.length === 2 && e.every((e) => typeof e == "number"), dn = (e) => Array.isArray(e) ? e.filter(un).map(([e, t]) => [e, t]) : [], fn = (e) => e.length < 256, pn = (e) => e.length > 3, mn = (e) => {
 	if (!fn(e) || e.length === 0) return e;

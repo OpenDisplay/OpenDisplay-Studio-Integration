@@ -586,6 +586,11 @@ whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
 
+A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
+with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
+without a value the middle stays. The photo counts as it stands after the EXIF mark and **Rotate**.
+The choice holds at any size of the frame. The properties have no control for it yet (R 17.7b).
+
 A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a
 file on that field, on an Image element of the canvas or beside those on the display.
 

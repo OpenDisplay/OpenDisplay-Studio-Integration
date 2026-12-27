@@ -106,6 +106,7 @@ def raw_elements(
             drawn = [dict(element) for element in widget_elements.get(item["id"], [])]
         visible = _visible(placed, item.get("expressions", {}).get("visible"))
         elements.extend(
-            {**element, "visible": visible} if visible else element for element in drawn
+            {**element, "visible": visible} if visible else element
+            for element in map(primitives.without_studio_fields, drawn)
         )
     return elements
