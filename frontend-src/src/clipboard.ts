@@ -8,8 +8,10 @@ import {
 } from "./automatic-children";
 import { boundingBox } from "./container-ops";
 import { freeName } from "./dashboards";
+import { isEntityBinding } from "./entity-value";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
+import { definitionFor } from "./item-fields";
 import { defaultItemName, itemType } from "./item-names";
 import {
   displayOrigin,
@@ -56,6 +58,23 @@ const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
         ids.includes(container.id)
       )
   );
+
+/** Whether an element shows something that this version of Studio cannot, so cannot save. */
+export const hasUnknownBindings = (
+  items: StudioItem[],
+  definitions: PrimitiveDefinition[]
+): boolean =>
+  allItems(items).some((item) => {
+    const fields =
+      item.kind === "primitive"
+        ? (definitionFor(item, definitions)?.fields ?? [])
+        : [];
+    return Object.entries(item.bindings ?? {}).some(
+      ([key, binding]) =>
+        !isEntityBinding(binding) ||
+        !fields.some((field) => field.key === key && field.entityValue)
+    );
+  });
 
 /** Copies the selection, with everything inside each element. */
 export const copyItems = (

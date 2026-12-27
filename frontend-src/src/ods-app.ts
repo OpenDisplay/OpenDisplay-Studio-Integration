@@ -33,6 +33,7 @@ import {
   besideOthers,
   copyItems,
   duplicateItems,
+  hasUnknownBindings,
   pasteIntoLayout,
   pasteItems,
   pasteNeedsPlaces,
@@ -110,6 +111,7 @@ import {
   setColumnGrid,
   setDisplayNumber,
   setFullSide,
+  setItemBinding,
   setItemExpression,
   setItemNumber,
   setWidgetOptions,
@@ -3001,6 +3003,10 @@ export class OdsApp extends LitElement {
   ): void {
     const dashboard = this.current;
     if (!dashboard || !data) return;
+    if (hasUnknownBindings(data.items, this.primitives)) {
+      this.refusal = strings.structure.pasteFailed;
+      return;
+    }
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
     if (this.isRefused(data.items, target.parentId)) return;
     const { parentId } = target;
@@ -5102,6 +5108,14 @@ export class OdsApp extends LitElement {
     );
   }
 
+  private onBindingChange(event: OdsEvent<"binding-change">): void {
+    if (!this.canEditFields([event.detail.key])) return;
+    const { key, binding } = event.detail;
+    this.mutate((next) =>
+      setItemBinding(next, this.selectedItemId, key, binding)
+    );
+  }
+
   private onDisplayNumberChange(
     event: OdsEvent<"display-number-change">
   ): void {
@@ -5807,6 +5821,7 @@ export class OdsApp extends LitElement {
         @full-side-change=${this.onFullSideChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
+        @binding-change=${this.onBindingChange}
       ></ods-inspector>
     `;
   }

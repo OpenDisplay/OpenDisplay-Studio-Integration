@@ -39,16 +39,19 @@ describe("the elements of Home Assistant", () => {
 
   it("are not loaded twice", async () => {
     await loadHomeAssistantElements(
-      registry("ha-form", "ha-menu-button"),
+      registry("ha-form", "ha-menu-button", "ha-entity-picker"),
       () => {
         throw new Error("nothing to load");
       }
     );
   });
 
-  it("are loaded when only the button of the sidebar is missing", async () => {
+  it.each([
+    ["the button of the sidebar", "ha-entity-picker"],
+    ["the picker of entities", "ha-menu-button"],
+  ])("are loaded when only %s is missing", async (_name, present) => {
     let loaded = false;
-    await loadHomeAssistantElements(registry("ha-form"), () =>
+    await loadHomeAssistantElements(registry("ha-form", present), () =>
       resolver(async () => {
         loaded = true;
       })

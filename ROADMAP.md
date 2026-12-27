@@ -2714,12 +2714,14 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   can get the same width or height as the first one.
 - [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
   they share, such as color or font. Different values show as mixed. A change is one undo step.
-- [ ] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
+- [x] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
   decimals and its unit, with text before and after, and writes no template.
   - [x] **19.3a** Store, draw, export and import it. A Text element keeps it in `bindings`, beside
     its text, and has a template or a binding there, never both. A missing entity shows "—" and
     gives a warning; one without a value shows "—". The ODL tab shows the text of this moment.
-  - [ ] **19.3b** Choose it in the properties of a Text element.
+  - [x] **19.3b** Choose it in the properties of a Text element (`ods-entity-field.ts`). "Show an
+    entity" opens the picker, and "Write text instead" goes back to the text. `{}` starts a template
+    from the entity.
 - [ ] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing.
 - [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
   backend evaluates it, as always.

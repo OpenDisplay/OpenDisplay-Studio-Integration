@@ -3,6 +3,14 @@
 ## Unreleased
 
 - This version needs Home Assistant 2026.10 or newer. HACS offers it only then.
+- Show the value of an entity in a text without a template. Choose "Show an entity" below the text in
+  its properties and pick one. You can set the decimals and the unit, and write something before and
+  after the value, such as "Kitchen: ". A space at the end counts. "Write text instead" brings your
+  text back, and `{}` makes a template from the entity.
+- A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
+  because Home Assistant takes that for a list.
+- An emptied text, multiline text or QR code gets its last content back, because without any the
+  dashboard could not be saved.
 - Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
   opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
   give all selected elements the size of the one you selected first. It has a stronger frame, and

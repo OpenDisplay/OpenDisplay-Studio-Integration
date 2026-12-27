@@ -145,7 +145,14 @@ const visited = (
     );
     return { ...item, widget: { ...item.widget, sources } };
   }
-  const { primitive } = item;
+  const { primitive, bindings } = item;
+  if (bindings) {
+    const replaced = Object.entries(bindings).map(([key, binding]) => [
+      key,
+      { ...binding, entity: visit(binding.entity, []) },
+    ]);
+    return { ...item, bindings: Object.fromEntries(replaced) };
+  }
   if (primitive.type === "plot") {
     const series = primitive.data as Array<Record<string, unknown>>;
     const data = series.map((line) => ({

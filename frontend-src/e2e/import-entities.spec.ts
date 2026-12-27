@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  defineLater,
   fileWithAddresses,
   fileWithEntities,
   fileWithSlots,
@@ -336,16 +337,7 @@ test("what Studio does not know is named, without a picker", async ({
 test("the fields come when Home Assistant loads its form after the dialog opened", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const define = customElements.define.bind(customElements);
-    customElements.define = (name, element) => {
-      if (name === "ha-form") {
-        window.addEventListener("load-form", () => define(name, element));
-      } else {
-        define(name, element);
-      }
-    };
-  });
+  await defineLater(page, "ha-form");
   await page.goto("/");
   // Import is the first thing used, so nothing else has loaded the form.
   await importFile(page, fileWithEntities());
@@ -353,7 +345,7 @@ test("the fields come when Home Assistant loads its form after the dialog opened
   const pickers = dialog(page).getByRole("button", { name: "Your entity" });
   await expect(pickers).toHaveCount(0);
 
-  await page.evaluate(() => window.dispatchEvent(new Event("load-form")));
+  await page.evaluate(() => window.dispatchEvent(new Event("load-ha-form")));
   await expect(pickers).toHaveCount(2);
   await choose(page, "sensor.hall", "sensor.kitchen_temperature");
   await press(page, "Import");

@@ -16,8 +16,23 @@ interface PanelResolver extends HTMLElement {
 
 const RESOLVER = "partial-panel-resolver";
 const PAGE = "lovelace";
-/** The last one opens the sidebar, and it is on every page while that is hidden. */
-const NEEDED = ["ha-form", "ha-menu-button"];
+const ENTITY_PICKER = "ha-entity-picker";
+/** The button opens the sidebar, and it is on every page while that is hidden. */
+const NEEDED = ["ha-form", "ha-menu-button", ENTITY_PICKER];
+
+/** Home Assistant's picker, whose list can be opened from outside. */
+export interface EntityPicker extends HTMLElement {
+  open?: () => void | Promise<void>;
+}
+
+/** Opens the list of a picker once Home Assistant has it, unless nobody waits for it then. */
+export const openEntityPicker = async (
+  picker: EntityPicker,
+  isWanted: () => boolean
+): Promise<void> => {
+  await customElements.whenDefined(ENTITY_PICKER);
+  if (isWanted()) await picker.open?.();
+};
 
 /** Loads what is missing. It never fails: without it the panel is as Home Assistant left it. */
 export const loadHomeAssistantElements = async (
