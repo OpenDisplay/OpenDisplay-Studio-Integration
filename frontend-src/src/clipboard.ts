@@ -14,7 +14,12 @@ import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { definitionFor } from "./item-fields";
 import { defaultItemName, itemType } from "./item-names";
-import { drawnRotation, ownSeenBox, type PicturedTurns } from "./seen-places";
+import {
+  countedRotation,
+  ownSeenBox,
+  seenBoxOf,
+  type PicturedTurns,
+} from "./seen-places";
 import {
   displayOrigin,
   absoluteBox,
@@ -26,7 +31,6 @@ import {
   locate,
   type Offset,
 } from "./tree";
-import { isQuarterTurn } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -82,18 +86,15 @@ export const hasUnknownBindings = (
     );
   });
 
-/** Any other angle counts as none here, as in `ownSeenBox`. */
 const seenBoxes = (
   items: StudioItem[],
   picture?: PicturedTurns
 ): ClipboardData["seen"] =>
   Object.fromEntries(
     items.flatMap((item) => {
-      const degrees = drawnRotation(item, picture);
-      if (degrees === 0 || !isQuarterTurn(degrees)) return [];
-      const box = itemBounds(item, entryFor(picture?.itemBounds, item.id));
+      if (countedRotation(item, picture) === 0) return [];
       const { x, y } = itemBounds(item);
-      const seen = ownSeenBox(item, box, picture);
+      const seen = seenBoxOf(item, picture);
       return [[item.id, absoluteBox(seen, { x: -x, y: -y })]];
     })
   );

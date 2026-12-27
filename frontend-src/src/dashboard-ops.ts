@@ -33,6 +33,7 @@ import {
   keepSize,
   refusedElement,
 } from "./becoming-automatic";
+import type { PicturedTurns } from "./seen-places";
 import { createId } from "./ids";
 import { pointsOf } from "./polygon-points";
 import { PALETTE_COLORS } from "./palettes";
@@ -322,7 +323,8 @@ export const setDisplayNumber = (
   dashboard: Dashboard,
   key: "padding" | "snapSize",
   value: number,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): void => {
   const whole = Math.round(value);
   if (key === "padding") {
@@ -339,7 +341,7 @@ export const setDisplayNumber = (
   const policy = designPolicy(dashboard.items);
   for (const item of dashboard.items) {
     if (!policy.isAbsolute(item.id)) continue;
-    constrainItem(item, dashboard);
+    constrainItem(item, dashboard, picture);
     keepInReach(item, dashboard.display, definitions);
   }
 };

@@ -50,6 +50,10 @@ const positive = (degrees: number): number =>
 export const isQuarterTurn = (degrees: number): boolean =>
   degrees % QUARTER === 0;
 
+/** Whether an angle makes the width of an element its height on the display. */
+export const swapsSides = (degrees: number): boolean =>
+  Math.abs(degrees % (2 * QUARTER)) === QUARTER;
+
 /** A move of the upright space as it is seen on the display. */
 export const turnVector = ({ degrees }: Turn, vector: Position): Position => {
   let { x, y } = vector;

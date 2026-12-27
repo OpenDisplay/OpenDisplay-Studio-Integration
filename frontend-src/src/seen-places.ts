@@ -6,6 +6,7 @@
  */
 
 import { canvasFrames, entryFor } from "./canvas-frames";
+import { itemBounds } from "./item-box";
 import { pivotOf, ROTATION_KEY, type Position } from "./rotation";
 import {
   boundsOf,
@@ -52,6 +53,15 @@ export const drawnRotation = (
   return drawn ?? ownRotation(item);
 };
 
+/** The angle that calculations go by: any other than a quarter turn counts as none. */
+export const countedRotation = (
+  item: StudioItem,
+  picture?: PicturedTurns
+): number => {
+  const degrees = drawnRotation(item, picture);
+  return isQuarterTurn(degrees) ? degrees : 0;
+};
+
 const pivotIn = (
   picture: PicturedTurns,
   item: StudioItem,
@@ -89,8 +99,7 @@ const seenBoxAfter = (
   around: Turn,
   picture: PicturedTurns
 ): ItemBounds => {
-  const drawn = drawnRotation(item, picture);
-  const degrees = isQuarterTurn(drawn) ? drawn : 0;
+  const degrees = countedRotation(item, picture);
   if (degrees === 0 && around === NO_TURN) return box;
   return wholeBox(boundsOf(seenFrame(item, box, around, picture, degrees)));
 };
@@ -104,6 +113,21 @@ export const ownSeenBox = (
   box: ItemBounds,
   picture: PicturedTurns = NOT_PICTURED
 ): ItemBounds => seenBoxAfter(item, box, NO_TURN, picture);
+
+/**
+ * The same from the fields of an element. An upright one goes by them alone. For a turned one
+ * the size of a text decides where it is seen, so that comes from the picture.
+ */
+export const seenBoxOf = (
+  item: StudioItem,
+  picture: PicturedTurns = NOT_PICTURED
+): ItemBounds => {
+  const isUpright = countedRotation(item, picture) === 0;
+  const measured = isUpright
+    ? undefined
+    : entryFor(picture.itemBounds, item.id);
+  return ownSeenBox(item, itemBounds(item, measured), picture);
+};
 
 /** Where `items` are seen. Without a `picture` that follows from what is stored. */
 export const seenPlaces = (

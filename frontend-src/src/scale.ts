@@ -5,7 +5,7 @@ import { resolveLimit } from "./primitives";
 import { ownSeenBox } from "./seen-places";
 import { MAX_WIDGET_PADDING } from "./stored-limits";
 import { isAutomatic } from "./tree";
-import { ownRotation } from "./turned-space";
+import { ownRotation, swapsSides } from "./turned-space";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -106,9 +106,6 @@ const scaleBox = (
   box.width = scaled(box.width, context.sx, 1);
   box.height = scaled(box.height, context.sy, 1);
 };
-
-/** Whether an angle makes the width of an element its height on the display. */
-const swapsSides = (degrees: number): boolean => Math.abs(degrees % 180) === 90;
 
 /**
  * Something at 90 or 270 degrees is as wide as it is seen when its stored height is scaled, and

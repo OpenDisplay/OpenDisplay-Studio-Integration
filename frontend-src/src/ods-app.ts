@@ -3322,6 +3322,7 @@ export class OdsApp extends LitElement {
     return {
       target: this.alignTo,
       measure: this.measured,
+      picture: this.preview,
       movable: (item) => itemLocks(item, this.primitives).position.length === 0,
     };
   }
@@ -3421,7 +3422,8 @@ export class OdsApp extends LitElement {
         dy,
         workingArea(next),
         this.isMovable,
-        this.primitives
+        this.primitives,
+        this.preview
       );
     });
   }
@@ -3441,7 +3443,8 @@ export class OdsApp extends LitElement {
       itemIds,
       direction,
       ({ id }) => this.preview?.itemBounds[id],
-      this.isMovable
+      this.isMovable,
+      this.preview
     );
   }
 
@@ -5366,7 +5369,9 @@ export class OdsApp extends LitElement {
     event: OdsEvent<"display-number-change">
   ): void {
     const { key, value } = event.detail;
-    this.mutate((next) => setDisplayNumber(next, key, value, this.primitives));
+    this.mutate((next) =>
+      setDisplayNumber(next, key, value, this.primitives, this.preview)
+    );
   }
 
   private onColumnGridChange(event: OdsEvent<"column-grid-change">): void {
@@ -5594,9 +5599,11 @@ export class OdsApp extends LitElement {
   private onAlignInParent(event: OdsEvent<"align-in-parent">): void {
     if (!this.policy.allows("align", this.selection)) return;
     const id = this.selectedItemId;
-    const measured = this.preview?.itemBounds[id];
+    const { place } = event.detail;
+    const { preview, primitives } = this;
+    const measured = preview?.itemBounds[id];
     this.mutate((next) =>
-      alignInParent(next, id, event.detail.place, this.primitives, measured)
+      alignInParent(next, id, place, primitives, measured, preview)
     );
   }
 

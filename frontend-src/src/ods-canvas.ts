@@ -116,7 +116,12 @@ import {
   withRotation,
   type Position,
 } from "./rotation";
-import { drawnRotation, seenPlaces, type SeenPlaces } from "./seen-places";
+import {
+  drawnRotation,
+  ownSeenBox,
+  seenPlaces,
+  type SeenPlaces,
+} from "./seen-places";
 import { baseStyles, blackOrWhiteOn } from "./studio-styles";
 import { sizeContext } from "./size-rules";
 import { strings } from "./strings";
@@ -1520,7 +1525,8 @@ export class OdsCanvas extends LitElement {
       this.dashboard,
       moving,
       this.measure,
-      this.primitives
+      this.primitives,
+      this.preview
     );
     const snap = snapTargetsFor(
       this.dashboard,
@@ -1625,7 +1631,7 @@ export class OdsCanvas extends LitElement {
     const frame = this.measure(item, true);
     if (!frame) return { x: dx, y: dy };
     const area = workingArea(this.dashboard);
-    const { x, y, width, height } = frame;
+    const { x, y, width, height } = ownSeenBox(item, frame, this.preview);
     return {
       x: clamp(x + dx, ...outwardRange(area.x, area.width, width)) - x,
       y: clamp(y + dy, ...outwardRange(area.y, area.height, height)) - y,

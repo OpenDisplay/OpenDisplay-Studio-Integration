@@ -20,7 +20,12 @@ import {
 import { remeasured } from "./primitive-shape";
 import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
-import { seenPlaces, type PicturedTurns, type SeenPlaces } from "./seen-places";
+import {
+  ownSeenBox,
+  seenPlaces,
+  type PicturedTurns,
+  type SeenPlaces,
+} from "./seen-places";
 import { isStorable, roomFor, stepWithin, type Room } from "./stored-limits";
 import {
   absoluteBox,
@@ -106,6 +111,8 @@ export interface MoveTarget {
   /** Where the origin of the container it is in lies on the display. */
   offset: Offset;
   measured?: ItemBounds;
+  /** The picture that it was in then, which says how it was turned. */
+  picture?: PicturedTurns;
   /** How far it can go before the backend refuses its place. */
   room: Room;
 }
@@ -115,7 +122,8 @@ export const moveTargets = (
   dashboard: Dashboard,
   ids: string[],
   measure: MeasuredBounds,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): MoveTarget[] =>
   ids.flatMap((id) => {
     const found = locate(dashboard.items, id);
@@ -125,6 +133,7 @@ export const moveTargets = (
         original: structuredClone(found.item),
         offset: found.offset,
         measured: measure(found.item),
+        picture,
         room: roomFor(found.item, dashboard.display, definitions),
       },
     ];
@@ -176,8 +185,9 @@ const freeAlong = (targets: MoveTarget[], axis: Axis): MoveTarget[] =>
   targets.filter(({ original }) => !isFull(original, axis));
 
 /**
- * The box around the targets on the display, as `items` or else as they were when the drag
- * began. What is as long as the display along an axis does not count there, unless all are.
+ * The box around the targets as they are seen on the display, as `items` or else as they
+ * were when the drag began. What is as long as the display along an axis does not count
+ * there, unless all are.
  */
 const targetsBox = (
   targets: MoveTarget[],
@@ -187,9 +197,11 @@ const targetsBox = (
     const free = freeAlong(targets, axis);
     const counting = free.length > 0 ? free : targets;
     return boundingBox(
-      counting.flatMap(({ original, measured, offset }) => {
+      counting.flatMap(({ original, measured, offset, picture }) => {
         const item = items.find(({ id }) => id === original.id);
-        return item ? [absoluteBox(itemBounds(item, measured), offset)] : [];
+        if (!item) return [];
+        const seen = ownSeenBox(item, itemBounds(item, measured), picture);
+        return [absoluteBox(seen, offset)];
       })
     );
   };
@@ -353,6 +365,7 @@ export const moveSelection = (
       snapEnabled: snapEnabled && !snap?.columns,
       offset: primary.offset,
       measured: primary.measured,
+      picture: primary.picture,
     }
   );
   const before = itemBounds(primary.original, primary.measured);
