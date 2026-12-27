@@ -6,7 +6,7 @@ import {
   rotationNotice,
   type TreeMove,
 } from "./automatic-children";
-import { pasteTarget, targetOfNew } from "./clipboard";
+import { pasteTarget, targetOfNew, targetOfTemplate } from "./clipboard";
 import { designPolicy } from "./design-policy";
 import { dropPlaceAt } from "./drop-place";
 import {
@@ -183,5 +183,12 @@ describe("a turned container", () => {
       expect(targetOfNew(board(), [id]), id).toEqual({ afterId: "box" });
     }
     expect(targetOfNew(board(), ["upright"])).toEqual({ parentId: "upright" });
+
+    // A template is asked for with the row selected, and goes in if it is turned alike.
+    const row = board({ layoutRules: { display: "flex" } });
+    const spotOf = (template: StudioItem) =>
+      targetOfTemplate(row, ["box"], template, definitions);
+    expect(spotOf(turned(containerItem("t")))).toEqual({ parentId: "box" });
+    expect(spotOf(containerItem("t"))).toEqual({ afterId: "box" });
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  areOffsets,
   besideOthers,
   COPY_OFFSET,
   copyItems,
@@ -834,6 +835,14 @@ describe("a turned element that is pasted at a point", () => {
     // It begins 10 to the right of and 10 above its upright frame.
     const at = { x: 40, y: 70, width: 40, height: 20 };
     expect(itemBounds(pasted.items[0])).toEqual(at);
+  });
+
+  it("has no offset from another window that no place can have", () => {
+    const isTaken = (x: unknown) => areOffsets({ a: { x, y: 0 } });
+    expect([0, -7.5, 8192].map(isTaken)).toEqual([true, true, true]);
+    for (const x of [1e308, 8193, NaN, null, "5"]) {
+      expect(isTaken(x)).toBe(false);
+    }
   });
 
   it("knows in another window how large a text was", () => {

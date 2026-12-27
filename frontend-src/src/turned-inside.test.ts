@@ -16,6 +16,7 @@ import {
   duplicateItems,
   pasteIntoLayout,
   pasteItems,
+  withPlaces,
   type ClipboardData,
 } from "./clipboard";
 import { dropPlaceAt, movedBy, moveOutOfLayout } from "./drop-place";
@@ -23,6 +24,7 @@ import { itemBounds, workingArea } from "./geometry";
 import { resizedInLayout } from "./layout-resize";
 import { nudgeItems, stepInOrder } from "./nudge";
 import type { ResizeHandle } from "./resize";
+import { ownRotation } from "./rotation";
 import { seenPlaces, turnAround } from "./seen-places";
 import {
   movedGuides,
@@ -615,7 +617,28 @@ describe("a copy of something in something turned", () => {
     const all = { ...data, items };
     const [id] = pasteIntoLayout(dashboard, all, target, definitions);
     expect(locate(dashboard.items, id)?.parent?.id).toBe("row");
-    expect(findItem(dashboard.items, id)).not.toHaveProperty("rotation", 90);
+    const copy = findItem(dashboard.items, id);
+    expect(copy && ownRotation(copy)).toBe(0);
+  });
+
+  it("begins where it is let go with the size that a layout gave it", () => {
+    const row = containerItem("row", [inklet("a", [0, 0, 60, 40])], {
+      layoutRules: { display: "flex" },
+      rotation: 90,
+    });
+    const source = dashboardWith([row]);
+    const large = structuredClone(row);
+    large.children = [inklet("a", [0, 0, 120, 40])];
+    const places = {
+      bounds: { row: boxOf([100, 50, 200, 120]), a: boxOf([100, 50, 120, 40]) },
+      freed: [{ container: large, changed: [] }],
+    };
+    const data = withPlaces(copyItems(source, ["a"]), places);
+    const dashboard = dashboardWith([]);
+    const anchor = { x: 300, y: 100 };
+    const [id] = pasteItems(dashboard, data, {}, { anchor }, definitions);
+
+    expect(seen(dashboard, id)).toEqual([300, 100, 40, 120]);
   });
 
   it("lies beside the original as it is seen when it is duplicated", () => {
@@ -625,6 +648,20 @@ describe("a copy of something in something turned", () => {
 
     const place = seen(structuredClone(dashboard), id);
     expect(place).toEqual([x + 8, y + 8, ...size]);
+
+    // The angle is enough where no picture says where the containers are.
+    const box = containerItem("box", [inklet("b", [20, 30, 60, 40])], {
+      rotation: 90,
+    });
+    const arranged = dashboardWith([
+      containerItem("row", [containerItem("panel", [box])], {
+        layoutRules: { display: "flex" },
+      }),
+    ]);
+    const [copy] = duplicateItems(arranged, ["b"], definitions);
+    expect(findItem(arranged.items, copy)).toMatchObject({
+      frame: { x: 28, y: 22 },
+    });
   });
 });
 
@@ -652,8 +689,10 @@ describe("a turned group that is dissolved", () => {
 
     expect(ungroupRefusal(dashboard, "box", definitions)).toEqual(refusal);
     expect(copyRefusal(dashboard, ["text"], definitions)).toEqual(refusal);
-    // The group itself can be copied with all that is in it.
-    expect(copyRefusal(dashboard, ["box"], definitions)).toBeUndefined();
+    // The group itself can be copied with all that is in it, selected or not.
+    for (const ids of [["box"], ["box", "text"]]) {
+      expect(copyRefusal(dashboard, ids, definitions)).toBeUndefined();
+    }
 
     // One that was a container before stays one, with its turn and all in it.
     const box = findItem(dashboard.items, "box");

@@ -44,6 +44,7 @@ import {
   pasteNeedsPlaces,
   pasteTarget,
   targetOfNew,
+  targetOfTemplate,
   withPlaces,
   COPY_OFFSET,
   type ClipboardData,
@@ -2049,8 +2050,11 @@ export class OdsApp extends LitElement {
   }
 
   /** As for every entry of the library: into the selected layout, else on the display. */
-  private clickedSpot(dashboard: Dashboard): TemplateSpot {
-    const target = targetOfNew(dashboard, this.selection);
+  private clickedSpot(dashboard: Dashboard, value: string): TemplateSpot {
+    const { selection, primitives } = this;
+    const item = this.newItem(value, 0, 0, dashboard);
+    if (!item) return { target: {} };
+    const target = targetOfTemplate(dashboard, selection, item, primitives);
     const parent = findItem(dashboard.items, target.parentId ?? "");
     return { target: parent && isAutomatic(parent) ? target : {} };
   }
@@ -4152,7 +4156,8 @@ export class OdsApp extends LitElement {
     }
     const templateId = templateIdOf(value);
     if (templateId !== undefined) {
-      void this.insertTemplate(templateId, this.clickedSpot(this.current));
+      const spot = this.clickedSpot(this.current, value);
+      void this.insertTemplate(templateId, spot);
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);

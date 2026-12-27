@@ -3,6 +3,9 @@ import {
   broughtInto,
   broughtTo,
   copiesFor,
+  degreesIn,
+  pasteRefusal,
+  pictureOf,
   insertAt,
   isInLayout,
   needPlaces,
@@ -22,9 +25,9 @@ import {
   inkMiddle,
   ownSeenBox,
   seenBoxOf,
-  turnAround,
   type PicturedTurns,
 } from "./seen-places";
+import { sizeLimit } from "./primitives";
 import { centerOf } from "./rotation";
 import {
   absoluteBox,
@@ -36,7 +39,7 @@ import {
   topmost,
   type Offset,
 } from "./tree";
-import { isTurned, storedStep } from "./turned-space";
+import { isTurned, NO_TURN, storedStep } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -73,13 +76,18 @@ export interface ClipboardData {
   keepsNames?: boolean;
 }
 
+/** No place can be stored farther away than this, on the largest display. */
+const FARTHEST = sizeLimit(4096);
+
+const isDistance = (value: unknown): boolean =>
+  typeof value === "number" && Math.abs(value) <= FARTHEST;
+
 /** Whether every offset that comes from another window is one. */
 export const areOffsets = (value: unknown): value is Record<string, Offset> =>
   typeof value === "object" &&
   value !== null &&
   Object.values(value).every(
-    (one: Partial<Offset> | null) =>
-      Number.isFinite(one?.x) && Number.isFinite(one?.y)
+    (one: Partial<Offset> | null) => isDistance(one?.x) && isDistance(one?.y)
   );
 
 /** Whether an element shows something that this version of Studio does not know, so cannot save. */
@@ -113,7 +121,7 @@ const seenBoxes = (
 const inkOffsets = (
   items: StudioItem[],
   picture: PicturedTurns
-): ClipboardData["ink"] =>
+): Record<string, Offset> =>
   Object.fromEntries(
     items.flatMap((item) => {
       if (item.kind !== "primitive") return [];
@@ -146,16 +154,17 @@ export const copyItems = (
 
 /** The clipboard with its elements where they were on the display they were taken from. */
 export const withPlaces = (
-  { items, source, ...rest }: ClipboardData,
+  { source, ...data }: ClipboardData,
   places: Places
-): ClipboardData => ({
-  ...rest,
-  items: source
-    ? items.flatMap(
-        ({ id }) => broughtTo(source.items, id, undefined, places) ?? []
-      )
-    : items,
-});
+): ClipboardData => {
+  if (!source) return data;
+  const items = data.items.flatMap(
+    ({ id }) => broughtTo(source.items, id, undefined, places) ?? []
+  );
+  const picture = pictureOf(places);
+  const seen = seenBoxes(items, picture);
+  return { ...data, items, seen, ink: inkOffsets(items, picture) };
+};
 
 /** Gives an element, and everything in it, new ids and the next default names. */
 const renew = (item: StudioItem, pool: StudioItem[]): void => {
@@ -218,6 +227,20 @@ export const targetOfNew = (
   if (!turned) return pasteTarget(dashboard, selection);
   const parentId = locate(dashboard.items, turned.id)?.parent?.id;
   return { parentId, afterId: turned.id };
+};
+
+/** The same for a template, which can go into something turned where that takes it. */
+export const targetOfTemplate = (
+  dashboard: Dashboard,
+  selection: string[],
+  template: StudioItem,
+  definitions: PrimitiveDefinition[]
+): PasteTarget => {
+  const target = pasteTarget(dashboard, selection);
+  const { parentId } = target;
+  return pasteRefusal(dashboard, [template], parentId, definitions)
+    ? targetOfNew(dashboard, selection)
+    : target;
 };
 
 const listOf = (
@@ -382,7 +405,8 @@ export const duplicateItems = (
     const copy = structuredClone(found.item);
     if (!isInLayout(dashboard.items, id)) {
       const offset = { x: COPY_OFFSET, y: COPY_OFFSET };
-      const { x, y } = storedStep(turnAround(dashboard.items, id), offset);
+      const degrees = degreesIn(dashboard.items, found.parent);
+      const { x, y } = storedStep({ ...NO_TURN, degrees }, offset);
       translateItem(copy, x, y);
       keepInReach(copy, dashboard.display, definitions);
     }

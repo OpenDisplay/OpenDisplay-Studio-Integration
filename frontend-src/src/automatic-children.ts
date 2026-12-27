@@ -39,6 +39,7 @@ import {
   removeFromTree,
   replaceItem,
   slotBeside,
+  topmost,
   type Offset,
 } from "./tree";
 import {
@@ -356,6 +357,7 @@ export interface Places {
   bounds: Bounds;
   /** The middles of what primitives draw, if the picture has them. */
   pivots?: ComposePreviewResponse["itemPivots"];
+  rotations?: ComposePreviewResponse["itemRotations"];
   /** The containers of the elements asked about, which store the places now. */
   freed: FreedContainer[];
 }
@@ -402,7 +404,7 @@ export const askForPlaces = async (
     Promise.all([...new Set(parents)].map(free)),
   ]);
   if (!drawn) return undefined;
-  return { bounds: drawn.itemBounds, pivots: drawn.itemPivots, freed };
+  return { ...storedPlaces(drawn), freed };
 };
 
 /** A copy of an element that stores where it is on the upright display. */
@@ -427,11 +429,22 @@ const itemOnDisplay = (
 export const storedPlaces = (picture?: PicturedTurns): Places => ({
   bounds: picture?.itemBounds ?? {},
   pivots: picture?.itemPivots,
+  rotations: picture?.itemRotations,
   freed: [],
 });
 
+/** What the picture that places come from says about turns. */
+export const pictureOf = (places: Places): PicturedTurns => ({
+  itemBounds: places.bounds,
+  itemPivots: places.pivots,
+  itemRotations: places.rotations,
+});
+
 /** How far everything in a container is turned, with the container itself. */
-const degreesIn = (items: StudioItem[], container?: StudioItem): number =>
+export const degreesIn = (
+  items: StudioItem[],
+  container?: StudioItem
+): number =>
   container
     ? [container, ...ancestors(items, container.id)].reduce(
         (sum, item) => sum + ownRotation(item),
@@ -492,10 +505,10 @@ export const broughtTo = (
   places: Places = storedPlaces(),
   by?: Offset
 ): StudioItem | undefined => {
-  const { bounds, pivots } = places;
+  const { bounds } = places;
   const item = itemOnDisplay(items, itemId, places);
   if (!item) return undefined;
-  const picture = { itemBounds: bounds, itemPivots: pivots };
+  const picture = pictureOf(places);
   const parentId = locate(items, itemId)?.parent?.id;
   const from = turnFor(item, items, parentId, picture);
   const middle = inkMiddle(item, picture);
@@ -603,11 +616,12 @@ const turnRefusal = (
 
 /** Why elements cannot be copied: a copy has the angle that is seen on the display. */
 export const copyRefusal = (
-  { items }: Dashboard,
+  dashboard: Dashboard,
   ids: string[],
   definitions: PrimitiveDefinition[]
 ): Refusal | undefined => {
-  const refusals = ids.flatMap((id) => {
+  const { items } = dashboard;
+  const refusals = topmost(dashboard, ids).flatMap((id) => {
     const { item, parent } = locate(items, id) ?? {};
     if (!item) return [];
     return turnRefusal([item], degreesIn(items, parent), definitions) ?? [];
