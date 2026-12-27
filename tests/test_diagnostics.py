@@ -427,7 +427,7 @@ async def test_the_outline_shows_the_structure_that_was_stored(
             text("a", anchor="mm")
             | {"expressions": {"value": "{{ 1 }}"}, "touch": {"name": "Next"}},
             container("c", [text("b", x=3, y=4)], fillsWidth=True, fillsHeight=False)
-            | {"hidden": True},
+            | {"hidden": True, "dithering": "on"},
             widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80})
             | {"rotation": 270},
         ]
@@ -454,6 +454,7 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert "isTouchArea" not in box
     assert box["kind"] == "container"
     assert box["hidden"] is True
+    assert box["dithering"] == "on"
     assert (box["fillsWidth"], box["fillsHeight"]) == (True, False)
     assert "unknownItemKeys" not in box
     assert (box["children"][0]["x"], box["children"][0]["y"]) == (3, 4)
