@@ -38,6 +38,7 @@ from custom_components.opendisplay_studio.delivery_times import (
     DeliveryTimes,
 )
 from custom_components.opendisplay_studio.devices import panel_setup
+from custom_components.opendisplay_studio.items import MAX_TOUCH_AREAS
 from custom_components.opendisplay_studio.pending_sends import (
     PendingSends,
     async_pace_sends,
@@ -48,7 +49,12 @@ from custom_components.opendisplay_studio.sent_pictures import (
     async_watch_other_senders,
 )
 from custom_components.opendisplay_studio.shown_areas import sent_areas
-from custom_components.opendisplay_studio.stored_areas import STORED_AREAS
+from custom_components.opendisplay_studio.stored_areas import (
+    STORED_AREAS,
+    areas_as_dict,
+    restored_areas,
+)
+from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from . import test_delivery_status as delivering
@@ -249,6 +255,15 @@ async def is_not_confirmed(finger: Finger) -> None:
 
 async def is_from_somebody_else(finger: Finger) -> None:
     await delivering.outside(finger.hass, finger.hall)
+
+
+async def may_be_from_somebody_else(finger: Finger) -> None:
+    """Nobody knows an attic, so the call may mean any display."""
+    await call_of_others(finger.hass, area_id="attic")
+
+
+async def is_from_studio(finger: Finger) -> None:
+    await finger.show("New", 100)
 
 
 async def is_another_one_for_the_image_entity(finger: Finger) -> None:
@@ -587,14 +602,26 @@ async def stop(hass: HomeAssistant) -> None:
     await asyncio.sleep(0)
 
 
-async def start(finger: Finger) -> None:
-    """Start again. OpenDisplay knows of no picture then, and of none that waits."""
+async def start(
+    finger: Finger, before_studio: Callable[[Finger], Awaitable[None]] | None = None
+) -> None:
+    """
+    Start again. OpenDisplay knows of no picture then, and of none that waits.
+
+    It is loaded after Studio, or before it if something happens between them.
+    """
     hass = finger.hass
     finger.displays.waiting.clear()
     if finger.displays.gate is not None:
         finger.displays.gate.set()
     await hass.async_block_till_done()
     hass.set_state(CoreState.running)
+    if image := finger.displays.entity(finger.hall, "image"):
+        # Home Assistant says so of all entities until they are loaded.
+        hass.states.async_set(image, "unavailable")
+    if before_studio is not None:
+        await finger.displays.load(finger.hall)
+        await before_studio(finger)
     studio = hass.data[DOMAIN]
     studio.delivery_times = DeliveryTimes(hass)
     studio.sent_pictures = SentPictures()
@@ -602,7 +629,8 @@ async def start(finger: Finger) -> None:
     async_watch_other_senders(hass)
     async_watch_deliveries(hass)
     await async_pace_sends(hass)
-    await finger.displays.load(finger.hall)
+    if before_studio is None:
+        await finger.displays.load(finger.hall)
     finger.displays.clock.tick(A_MOMENT)
 
 
@@ -675,6 +703,78 @@ class TestAfterARestart:
         await delivering.move(finger.displays, dt_util.utcnow() + 60 * A_MOMENT)
         assert STORED_AREAS not in stored(hass_storage, finger)
 
+    @pytest.mark.parametrize("is_told_first", [True, False])
+    async def test_a_reload_of_opendisplay_does_not_bring_them_back(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        is_told_first: bool,  # noqa: FBT001
+    ) -> None:
+        """The image entity knows of no picture after that, also not of a newer one."""
+        await finger.show("Lamp")
+        await stop(hass)
+        if is_told_first:
+            await start(finger, is_another_one_for_the_image_entity)
+        else:
+            await start(finger, nothing_happens)
+            assert finger.touch() == "Lamp"
+            await is_another_one_for_the_image_entity(finger)
+        assert finger.touch() is None
+
+        await finger.displays.load(finger.hall)
+
+        assert finger.touch() is None
+
+    async def test_none_once_a_picture_of_somebody_else_arrives_that_waited(
+        self, hass: HomeAssistant, finger: Finger
+    ) -> None:
+        """Studio has sent nothing since the start, and only the event tells of it."""
+        finger.displays.remove_entity(finger.hall, "image")
+        await finger.show("Lamp")
+        await stop(hass)
+        waiting = finger.displays.queue(finger.hall, "cat")
+        await start(finger)
+        finger.displays.remove_entity(finger.hall, "image")
+        assert finger.touch() == "Lamp"
+
+        finger.displays.fire(delivering.DELIVERED, finger.hall, waiting)
+        await hass.async_block_till_done()
+
+        assert finger.touch() is None
+
+    @pytest.mark.parametrize(
+        ("send_another", "name"),
+        [
+            (is_from_somebody_else, None),
+            (may_be_from_somebody_else, None),
+            (is_from_studio, "New"),
+        ],
+    )
+    async def test_a_picture_that_is_sent_while_they_are_read_counts_instead(
+        self,
+        hass: HomeAssistant,
+        finger: Finger,
+        monkeypatch: pytest.MonkeyPatch,
+        send_another: Callable[[Finger], Awaitable[None]],
+        name: str | None,
+    ) -> None:
+        finger.displays.remove_entity(finger.hall, "image")
+        await finger.show("Lamp")
+        await stop(hass)
+        load = Store.async_load
+
+        async def load_during_a_send(store: Store[Any]) -> Any:
+            data = await load(store)
+            if store.key == DELIVERIES_KEY:
+                monkeypatch.setattr(Store, "async_load", load)
+                await send_another(finger)
+            return data
+
+        monkeypatch.setattr(Store, "async_load", load_during_a_send)
+        await start(finger)
+
+        assert finger.touch() == name
+
     async def test_none_if_the_file_still_has_them(
         self, hass: HomeAssistant, finger: Finger, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -692,24 +792,12 @@ class TestAfterARestart:
 
         assert finger.touch() is None
 
-    @pytest.mark.parametrize(
-        "damage",
-        [
-            {"areas": "Lamp"},
-            {"areas": [{"id": "area", "name": "Lamp", "box": [1, 2, 3]}]},
-            {"window": [0, 0, 0, 480]},
-            {"panel": [800, 480, 45]},
-            {"size": None},
-            None,
-        ],
-    )
     async def test_damaged_ones_are_left_out_and_all_else_is_kept(
         self,
         hass: HomeAssistant,
         hass_storage: dict[str, Any],
         finger: Finger,
         caplog: pytest.LogCaptureFixture,
-        damage: dict[str, Any] | None,
     ) -> None:
         await finger.show("Lamp")
         await stop(hass)
@@ -717,7 +805,7 @@ class TestAfterARestart:
         areas = entry.pop(STORED_AREAS)
         entry["of a newer version"] = 1
         kept = deepcopy(entry)
-        entry[STORED_AREAS] = damage and {**areas, **damage}
+        entry[STORED_AREAS] = {**areas, "size": None}
         caplog.clear()
 
         await start(finger)
@@ -726,3 +814,45 @@ class TestAfterARestart:
         assert stored(hass_storage, finger) == kept
         [warning] = [line for line in caplog.messages if "touch areas" in line]
         assert "Lamp" not in warning
+
+
+AREA = {"id": "area", "name": "Lamp", "box": [700, 440, 100, 40]}
+STORED = {
+    "panel": [*LANDSCAPE, 0],
+    "size": [*LANDSCAPE],
+    "rotation": 0,
+    "window": [0, 0, *LANDSCAPE],
+    "finger": 120,
+    "areas": [AREA] * MAX_TOUCH_AREAS,
+}
+
+
+class TestStoredAreas:
+    def test_what_is_written_is_read_again(self) -> None:
+        """An area may go up to the edges, and a finger may be a quarter of a side."""
+        assert areas_as_dict(*restored_areas(STORED)) == STORED
+
+    @pytest.mark.parametrize(
+        "damage",
+        [
+            {"panel": [800, 480, 45]},
+            {"size": None},
+            {"window": [0, 0, 0, 480]},
+            {"finger": 121},
+            {"areas": "Lamp"},
+            {"areas": [AREA] * (MAX_TOUCH_AREAS + 1)},
+            {"areas": [{**AREA, "box": [1, 2, 3]}]},
+            {"areas": [{**AREA, "box": [800, 0, 1, 1]}]},
+            {"areas": [{**AREA, "box": [701, 440, 100, 40]}]},
+            {"areas": [{**AREA, "box": [700, 441, 100, 40]}]},
+            {"areas": [{**AREA, "name": "Swipe_Left"}]},
+            {"areas": [{**AREA, "name": "La\u202emp"}]},
+        ],
+    )
+    def test_what_studio_never_writes_is_refused(self, damage: dict[str, Any]) -> None:
+        with pytest.raises(DashboardValidationError):
+            restored_areas({**STORED, **damage})
+
+    def test_nothing_is_refused(self) -> None:
+        with pytest.raises(DashboardValidationError):
+            restored_areas(None)

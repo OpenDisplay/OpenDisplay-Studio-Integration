@@ -8,7 +8,7 @@ on the glass, a display has no areas until the next picture that surely arrived.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
@@ -33,6 +33,9 @@ if TYPE_CHECKING:
     from .sent_pictures import SentPictures
     from .touch_areas import TouchArea
     from .touch_point import PanelSetup
+
+# The one of OpenDisplay whose state is the time of the last picture.
+IMAGE_ENTITY: Final = ("image", "display_content")
 
 
 @dataclass(slots=True)
@@ -82,6 +85,8 @@ class ShownAreas:
         """Know no areas."""
         self._hass = hass
         self._pictures: dict[str, _Picture] = {}
+        # Whether something else has sent since the start.
+        self._has_heard_others = False
 
     @property
     def _sent_pictures(self) -> SentPictures:
@@ -98,11 +103,6 @@ class ShownAreas:
             or panel_setup(self._hass, device_id) != picture.panel
         ):
             return None
-        if picture.is_restored:
-            # The image entity knows of no picture after a restart. If it tells of one,
-            # that is from something else, also while it waits.
-            is_other = image_states(self._hass, device_id, even_if_pending=True)
-            return None if is_other else picture.areas
         # An entity that could tell must still say the same.
         states = picture.image_states
         is_same = not states or states == image_states(self._hass, device_id)
@@ -165,8 +165,23 @@ class ShownAreas:
     @callback
     def note_other_sender(self, device_ids: list[str] | None) -> None:
         """Forget what is on displays to which something else sends, None for any."""
+        self._has_heard_others = True
         for device_id in list(self._pictures) if device_ids is None else device_ids:
             self.forget(device_id)
+
+    @callback
+    def note_image_entities(self) -> None:
+        """
+        Forget what is from before a restart where an image entity tells of a picture.
+
+        It knows of none after a restart, so that one is from something else, also while
+        it waits. A reload of OpenDisplay makes the entity forget it again.
+        """
+        for device_id, picture in list(self._pictures.items()):
+            if picture.is_restored and image_states(
+                self._hass, device_id, even_if_pending=True
+            ):
+                self.forget(device_id)
 
     def stored(self, device_id: str) -> dict[str, Any] | None:
         """Return what is written for a display, None without areas that count now."""
@@ -176,6 +191,8 @@ class ShownAreas:
 
     def restore(self, stored: dict[str, Any]) -> None:
         """Take in what was written for each display, and leave out what is damaged."""
+        if self._has_heard_others:
+            return
         damaged = 0
         for device_id, value in stored.items():
             try:
@@ -183,9 +200,9 @@ class ShownAreas:
             except DashboardValidationError:
                 damaged += 1
                 continue
-            self._pictures[device_id] = _Picture(
-                areas, panel, has_arrived=True, is_restored=True
-            )
+            restored = _Picture(areas, panel, has_arrived=True, is_restored=True)
+            self._pictures.setdefault(device_id, restored)
+        self.note_image_entities()
         if damaged:
             LOGGER.warning(
                 "The touch areas on %d displays could not be read. Taps on them do "

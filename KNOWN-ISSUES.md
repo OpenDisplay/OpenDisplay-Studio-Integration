@@ -1242,3 +1242,18 @@ Assistant was off meanwhile. Send the dashboard again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## Old touch areas can come back with an old file
+
+The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
+while it runs has none. A tap can count for the touch areas of an old picture in two cases:
+
+- somebody copies the file while Home Assistant is off, and puts it back after other pictures were
+  sent
+- the file cannot be written at the start, a new picture is sent, and Home Assistant crashes before
+  the file is written again
+
+The next send corrects it.
+
+Accepted: the file cannot tell that it is old. No step changes it yet.
+Since: 21.2b

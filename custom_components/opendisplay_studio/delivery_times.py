@@ -64,7 +64,9 @@ class DeliveryTimes:
     def __init__(self, hass: HomeAssistant) -> None:
         """Know of no delivery."""
         self._hass = hass
-        self._store = Store[dict[str, Any]](hass, DELIVERIES_VERSION, DELIVERIES_KEY)
+        self._store = Store[dict[str, Any]](
+            hass, DELIVERIES_VERSION, DELIVERIES_KEY, atomic_writes=True
+        )
         self._times: dict[str, datetime] = {}
         self._save = SparingSave(self._store, self._data, SAVE_DELAY, SAVE_INTERVAL)
         self.send_log = SendLog(self.plan_save)

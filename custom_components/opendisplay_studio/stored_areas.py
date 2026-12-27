@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import astuple
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
-from .items import MAX_TOUCH_NAME_LENGTH
+from .items import MAX_TOUCH_AREAS, touch_name
 from .odl import Box
-from .touch_areas import TouchArea
+from .quarter_turn import overlap
+from .touch_areas import MOST_OF_SIDE, TouchArea
 from .touch_point import PanelSetup, SentAreas
 from .validation import fail, integer, rotation, string
+
+if TYPE_CHECKING:
+    from .quarter_turn import Size
 
 # The key in the entry of a display. It is there only while Home Assistant is off.
 STORED_AREAS: Final = "touchAreas"
@@ -37,24 +41,29 @@ def restored_areas(value: object) -> tuple[SentAreas, PanelSetup]:
     """Return stored areas and the panel they are for, or raise what is wrong."""
     stored = _typed(value, dict, "touch areas")
     width, height, turn = _numbers(stored.get("panel"), "panel", 3)
+    size = _sides(stored.get("size"), "size")
+    listed = _typed(stored.get("areas"), list, "areas")
+    if len(listed) > MAX_TOUCH_AREAS:
+        fail(f"there are more than {MAX_TOUCH_AREAS} areas")
     areas = SentAreas(
-        tuple(
-            _restored_area(area) for area in _typed(stored.get("areas"), list, "areas")
-        ),
-        _sides(stored.get("size"), "size"),
+        tuple(_restored_area(area, size) for area in listed),
+        size,
         rotation(stored.get("rotation"), "rotation"),
         _box(stored.get("window"), "window"),
-        integer(stored.get("finger"), "finger", 0, MOST_PIXELS),
+        integer(stored.get("finger"), "finger", 0, min(size) // MOST_OF_SIDE),
     )
     return areas, PanelSetup(width, height, rotation(turn, "panel"))
 
 
-def _restored_area(value: object) -> TouchArea:
+def _restored_area(value: object, size: Size) -> TouchArea:
     area = _typed(value, dict, "touch areas")
+    box = _box(area.get("box"), "box")
+    if overlap(box, Box(0, 0, *size)) != box:
+        fail("box is not on the dashboard")
     return TouchArea(
         string(area.get("id"), "id", MAX_ID_LENGTH),
-        string(area.get("name"), "name", MAX_TOUCH_NAME_LENGTH),
-        _box(area.get("box"), "box"),
+        touch_name(area.get("name")),
+        box,
     )
 
 
@@ -67,7 +76,7 @@ def _numbers(value: object, name: str, count: int) -> list[int]:
     return numbers if len(numbers) == count else fail(f"{name} needs {count} numbers")
 
 
-def _sides(value: object, name: str) -> tuple[int, int]:
+def _sides(value: object, name: str) -> Size:
     width, height = _numbers(value, name, 2)
     return (width, height) if width and height else fail(f"{name} must not be empty")
 
