@@ -372,6 +372,8 @@ test.describe("the value of an entity", () => {
       name: "Verkleinern, bis es passt",
     });
     await shrink.click();
+    // The narrowest that the panel gets beside the canvas.
+    await page.setViewportSize({ width: 340, height: 740 });
     for (const name of [
       "Feldbreite",
       "Feldhöhe",
@@ -386,6 +388,12 @@ test.describe("the value of an entity", () => {
         )
       );
       expect(isShortened, name).toBe(false);
+      // The step buttons take some of the room for the number.
+      const input = label.locator("input");
+      await input.focus();
+      await expect(label.locator(".steppers")).toBeVisible();
+      const room = await input.evaluate(({ clientWidth }) => clientWidth);
+      expect(room, name).toBeGreaterThan(30);
     }
 
     const isCutOff = await page

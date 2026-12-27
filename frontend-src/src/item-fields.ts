@@ -31,6 +31,8 @@ export interface LayoutField {
   decimal: boolean;
   /** Shown behind the number; a count has none. */
   unit: string;
+  /** What an emptied input does, where it is not the lowest value. */
+  whenEmpty?: "unset" | "kept";
 }
 
 /** The layout inputs of an item: a grid of position/size fields plus any that sit below it. */
@@ -153,28 +155,16 @@ const isGridField = (field: PrimitiveField): boolean =>
 const WIDTH_KEY = "max_width";
 const HEIGHT_KEY = "fit_height";
 
-/** The numbers of a text that shrinks to its box, whose names differ from those without one. */
-const boxNames = (): Array<[string, string]> => [
-  [WIDTH_KEY, strings.fields.boxWidth],
-  [HEIGHT_KEY, strings.fields.boxHeight],
-  ["size", strings.fields.largestSize],
-  ["min_size", strings.fields.smallestSize],
-];
+type BoxNumber = [string, string, LayoutField["whenEmpty"]];
 
-const gridFields = (
-  item: PrimitiveItem,
-  { fields }: PrimitiveDefinition
-): PrimitiveField[] => {
-  const numbers = fields.filter(
-    (field) => field.section === "layout" && isGridField(field)
-  );
-  if (!isBoxedText(item)) return numbers;
-  const box = boxNames().flatMap(([key, label]) => {
-    const field = fields.find((candidate) => candidate.key === key);
-    return field ? [{ ...field, label }] : [];
-  });
-  return [...numbers.filter(({ shape }) => shape === "coordinate"), ...box];
-};
+/** The numbers of a text that shrinks to its box, whose names differ from those without one. */
+const boxNumbers = (): BoxNumber[] => [
+  [WIDTH_KEY, strings.fields.boxWidth, "unset"],
+  // Without a height there is no box, and only the switch takes that away.
+  [HEIGHT_KEY, strings.fields.boxHeight, "kept"],
+  ["size", strings.fields.largestSize, "kept"],
+  ["min_size", strings.fields.smallestSize, "unset"],
+];
 
 /** Whether an element can shrink to a box of its own. */
 export const canShrink = (
@@ -196,10 +186,19 @@ const storedLayoutFields = (
 ): LayoutFields => {
   const values: Record<string, unknown> = { ...item.primitive };
   const isStored = hasStoredLimits(dashboard.items, item);
-  const grid = gridFields(item, definition).map((field) =>
-    storedLayoutField(field, values, dashboard.display, isStored)
+  const numberOf = (field: PrimitiveField): LayoutField =>
+    storedLayoutField(field, values, dashboard.display, isStored);
+  const numbers = definition.fields.filter(
+    (field) => field.section === "layout" && isGridField(field)
   );
-  return { grid, extra: [] };
+  if (!isBoxedText(item)) return { grid: numbers.map(numberOf), extra: [] };
+  // A line each: their names leave no room for a number in half of one.
+  const extra = boxNumbers().flatMap(([key, label, whenEmpty]) => {
+    const field = definition.fields.find((known) => known.key === key);
+    return field ? [{ ...numberOf(field), label, whenEmpty }] : [];
+  });
+  const places = numbers.filter(({ shape }) => shape === "coordinate");
+  return { grid: places.map(numberOf), extra };
 };
 
 const isCornerGeometry = (definition: PrimitiveDefinition): boolean =>

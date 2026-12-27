@@ -3,6 +3,7 @@
 import type {
   ItemBounds,
   Primitive,
+  PrimitiveDefinition,
   PrimitiveItem,
   StudioItem,
   TextPrimitive,
@@ -43,15 +44,20 @@ const READABLE_SIZE = 12;
 export const boxAround = (
   { primitive, expressions }: PrimitiveItem,
   drawn: ItemBounds,
-  displayWidth: number
+  { fields }: PrimitiveDefinition
 ): Partial<TextPrimitive> | undefined => {
   if (primitive.type !== "text") return undefined;
-  const { size, stroke_width: stroke = 0 } = primitive;
+  const { size } = primitive;
   const letters = expressions?.size === undefined ? size : drawn.height;
+  // What a template gives is only known to the backend, so there is room for any outline.
+  const widest = fields.find(({ key }) => key === "stroke_width")?.max;
+  const stroke = expressions?.stroke_width ? widest : primitive.stroke_width;
   // The backend also counts the space after the last letter, which is not in `drawn`.
-  const width = Math.ceil(drawn.width + letters / 8 + 2 + 2 * stroke);
+  const width = Math.ceil(
+    drawn.width + letters / 8 + 2 + 2 * Number(stroke ?? 0)
+  );
   return {
-    max_width: primitive.max_width ?? Math.min(width, displayWidth),
+    max_width: primitive.max_width ?? width,
     fit_height: Math.ceil(drawn.height),
     min_size: Math.min(size, READABLE_SIZE),
   };

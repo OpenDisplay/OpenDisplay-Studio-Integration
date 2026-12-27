@@ -197,11 +197,10 @@ describe("primitiveFields", () => {
 
   it("puts the size and the box of a text that shrinks into the layout", () => {
     const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
-    const { grid } = layoutFields(text, dashboard, primitiveDefinitions);
+    const { grid, extra } = layoutFields(text, dashboard, primitiveDefinitions);
 
-    expect(grid.map(({ key, label, value }) => [key, label, value])).toEqual([
-      ["x", "X", 0],
-      ["y", "Y", 0],
+    expect(grid.map(({ key }) => key)).toEqual(["x", "y"]);
+    expect(extra.map(({ key, label, value }) => [key, label, value])).toEqual([
       ["max_width", "Box width", 101],
       ["fit_height", "Box height", 41],
       ["size", "Largest size", 32],

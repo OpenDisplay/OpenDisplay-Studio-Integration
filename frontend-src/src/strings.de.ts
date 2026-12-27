@@ -1701,6 +1701,7 @@ export const german: StringsOverride = {
     rotation: "Drehung",
     shrink: "Verkleinern, bis es passt",
     shrinkHelp: "Der Text wird kleiner, bis er in sein Feld passt.",
+    notDrawn: "Möglich, sobald der Text im Bild ist.",
     beforeTurning: "Position und Größe gelten vor dem Drehen.",
     fullSideHelp:
       "Passt sich an, wenn du das Display drehst oder ein anderes wählst. Der äußere Rand bleibt frei.",

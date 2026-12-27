@@ -1043,9 +1043,10 @@ Since: 19.8
 
 ## A text can move by some pixels when "Shrink to fit" is switched
 
-A Text that is turned, or that a row, a column, a grid or a masonry places, can move by some pixels
-when "Shrink to fit" is turned on or off. With it the box decides about the place, and without it the
-letters do. A turned text can be moved back by hand. Undo restores either one.
+A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
+can move by some pixels when "Shrink to fit" is turned on or off. With it the box decides about the
+place, and without it the letters do. One that no container arranges can be moved back by hand. Undo
+restores either one.
 
 Accepted: the letters keep their size, and the shift is seen at once. No step changes it yet.
 Since: 19.8

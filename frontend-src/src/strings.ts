@@ -1721,6 +1721,7 @@ export const strings = {
     rotation: "Rotation",
     shrink: "Shrink to fit",
     shrinkHelp: "The text gets smaller until it fits into its box.",
+    notDrawn: "Possible once the text is in the picture.",
     beforeTurning: "Position and size are those before turning.",
     fullSideHelp:
       "Follows the display when you turn it or choose another one. The outer padding stays free.",

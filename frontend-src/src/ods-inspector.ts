@@ -35,6 +35,7 @@ import { hasColors } from "./palettes";
 import { strings } from "./strings";
 import {
   canShrink,
+  definitionFor,
   hasCornerFields,
   layoutFields,
   primitiveFields,
@@ -54,7 +55,7 @@ import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
-import { measuredBox } from "./measured-box";
+import { drawnBox, measuredBox } from "./measured-box";
 import { photoToCut } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -63,6 +64,7 @@ import type {
   Dashboard,
   HaFormSchema,
   HomeAssistant,
+  ItemBounds,
   ContainerItem,
   PrimitiveDefinition,
   PrimitiveField,
@@ -378,6 +380,7 @@ export class OdsInspector extends LitElement {
       }
       .field-grid + .field-grid,
       .section-body > .field-grid + ods-value-field,
+      .section-body > ods-expression-field + ods-value-field,
       .section-body > ods-value-field + .field-grid,
       .field-grid + .stack-field,
       .stack-field + .field-grid {
@@ -548,6 +551,11 @@ export class OdsInspector extends LitElement {
     field: LayoutField
   ): void {
     event.stopPropagation();
+    if (field.whenEmpty && event.detail.value.trim() === "") {
+      if (field.whenEmpty === "kept") return;
+      emit(this, "primitive-change", { value: { [field.key]: null } });
+      return;
+    }
     const value = this.numberFrom(event, field.decimal);
     if (value === undefined) return;
     if (field.stored && field.key.includes("_")) {
@@ -816,6 +824,12 @@ export class OdsInspector extends LitElement {
 
   // --- the selected item's settings ------------------------------------------
 
+  /** What applies while a number of a text with a box is unset: its letters, or the least. */
+  private valueWithout({ key, min }: LayoutField, item: StudioItem): string {
+    if (key !== "max_width") return String(min);
+    return String(Math.round(itemBounds(item, measuredBox(this, item)).width));
+  }
+
   private renderLayoutField(
     field: LayoutField,
     item: StudioItem
@@ -827,7 +841,7 @@ export class OdsInspector extends LitElement {
         .label=${field.label}
         .fieldKey=${field.key}
         .unit=${field.unit}
-        placeholder="—"
+        .placeholder=${field.value === null ? this.valueWithout(field, item) : ""}
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}
@@ -1067,16 +1081,16 @@ export class OdsInspector extends LitElement {
 
   private onShrinkChoice(
     event: OdsEvent<"primitive-field-change">,
-    item: PrimitiveItem
+    item: PrimitiveItem,
+    drawn?: ItemBounds
   ): void {
     event.stopPropagation();
     if (event.detail.value !== true) {
       emit(this, "primitive-fields-reset", { values: NO_BOX });
       return;
     }
-    const measured = measuredBox(this, item);
-    const drawn = itemBounds(item, measured);
-    const box = boxAround(item, drawn, this.dashboard.display.width);
+    const definition = definitionFor(item, this.primitives);
+    const box = drawn && definition && boxAround(item, drawn, definition);
     if (box) emit(this, "primitive-change", { value: { ...box } });
   }
 
@@ -1085,15 +1099,21 @@ export class OdsInspector extends LitElement {
     item: StudioItem
   ): TemplateResult | typeof nothing {
     if (!canShrink(item, this.primitives)) return nothing;
+    const { shrinkHelp, notDrawn } = strings.inspector;
+    const isOn = isBoxedText(item);
+    const drawn = isOn
+      ? undefined
+      : drawnBox(this.dashboard, this.preview, item.id);
+    const isPossible = isOn || drawn !== undefined;
     return html`
       <ods-value-field
         .field=${shrinkField()}
-        .value=${isBoxedText(item)}
-        .disabled=${item.locked}
+        .value=${isOn}
+        .disabled=${item.locked || !isPossible}
         @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
-          this.onShrinkChoice(event, item)}
+          this.onShrinkChoice(event, item, drawn)}
       ></ods-value-field>
-      ${this.renderHelp(strings.inspector.shrinkHelp)}
+      ${this.renderHelp(isPossible ? shrinkHelp : notDrawn)}
     `;
   }
 
