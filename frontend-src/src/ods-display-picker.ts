@@ -8,7 +8,6 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
-  backgroundIn,
   dashboardAccent,
   dashboardFormLabel,
   displayFormData,
@@ -277,16 +276,6 @@ export class OdsDisplayPicker extends LitElement {
   @state() private source: DashboardSource = "custom";
   /** The device chosen last, for when the user comes back to the devices. */
   private deviceId = "";
-  /**
-   * The background the user wants, also while the colors of the display lack it, and the
-   * palette it was given with. With that one it always stays as it is.
-   */
-  private wanted: Pick<Display, "background" | "palette"> = {
-    background: "",
-    palette: "bw",
-  };
-  /** The background this picker reported last; with another one the user picked it. */
-  private reportedBackground = "";
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -301,26 +290,13 @@ export class OdsDisplayPicker extends LitElement {
   private readonly windowResized = (): void => this.requestUpdate();
 
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("display")) return;
-    const { background, palette } = this.display;
-    if (background !== this.reportedBackground) {
-      this.wanted = { background, palette };
-      this.reportedBackground = background;
-    }
-    if (this.hasUpdated) return;
+    if (!changed.has("display") || this.hasUpdated) return;
     this.source = sourceOf(this.display);
     this.deviceId = this.display.deviceId ?? "";
   }
 
-  /** Reports a display, with the wanted background as soon as it has that color again. */
   private change(display: Display): void {
-    const { wanted } = this;
-    const background =
-      display.palette === wanted.palette
-        ? wanted.background
-        : backgroundIn(display.palette, wanted.background);
-    this.reportedBackground = background;
-    emit(this, "display-change", { display: { ...display, background } });
+    emit(this, "display-change", { display });
   }
 
   private changeFields(value: Partial<DisplayFormData>): void {

@@ -1,6 +1,5 @@
 import {
   ALL_PALETTES,
-  backgroundIn,
   canvasSize,
   hasSameCanvas,
   PRESET_PROFILES,
@@ -33,7 +32,6 @@ const withIdentity = (display: Display, identity: Identity): Display =>
   withTurnedColumns(display, {
     ...display,
     ...identity,
-    background: backgroundIn(identity.palette, display.background),
   });
 
 /** The display of an OpenDisplay device: its resolution and its colors. */

@@ -7,7 +7,12 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { colorFields, colorHelp, usesNativeColors } from "./color-settings";
+import {
+  colorFields,
+  colorHelp,
+  makesColors,
+  usesNativeColors,
+} from "./color-settings";
 import {
   dashboardFormData,
   dashboardFormHelper,
@@ -25,7 +30,8 @@ import {
 import { misfitDevice } from "./display-choice";
 import {
   reviewNotes,
-  startMapping,
+  colorMapping,
+  type PickedColors,
   type DisplayReview,
 } from "./display-review";
 import { emit, type OdsEvent } from "./events";
@@ -102,7 +108,7 @@ export class OdsDashboardSettings extends LitElement {
   @state() private draft!: DashboardSettings;
   @state() private step: Step = "settings";
   /** The colors the user picked, also while going back to the settings. */
-  @state() private pickedColors: Record<string, string> = {};
+  @state() private pickedColors: PickedColors = {};
   /** The display when the dialog was opened. */
   private now!: Display;
 
@@ -130,7 +136,7 @@ export class OdsDashboardSettings extends LitElement {
   }
 
   private get canSwitchColors(): boolean {
-    return this.hasColorLibrary !== false;
+    return makesColors(this.hasColorLibrary);
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -158,7 +164,12 @@ export class OdsDashboardSettings extends LitElement {
   }
 
   private colorMapFor({ colors }: DisplayReview): Record<string, string> {
-    return startMapping(colors, this.pickedColors, this.draft.display.palette);
+    return colorMapping(
+      colors,
+      this.pickedColors,
+      this.draft.display.palette,
+      this.hasColorLibrary
+    );
   }
 
   private onColorPick(event: OdsEvent<"color-mapping-change">): void {

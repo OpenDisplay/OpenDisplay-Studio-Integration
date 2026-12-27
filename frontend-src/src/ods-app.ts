@@ -2756,6 +2756,7 @@ export class OdsApp extends LitElement {
         .hass=${hass}
         .dashboard=${triedDashboard}
         .devices=${this.displayDevices}
+        .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
       ></ods-display-trial>
@@ -6023,6 +6024,7 @@ export class OdsApp extends LitElement {
         .report=${report}
         .entities=${entities}
         .colors=${colorsToMap}
+        .hasColorLibrary=${this.hasColorLibrary}
         .sourcePalette=${sourcePalette}
         .adjusted=${adjusted}
         .group=${group}

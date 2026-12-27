@@ -687,31 +687,43 @@ test("the size of the device leaves the colors that the user chose", async ({
 });
 
 test.describe("a background that another display lacks", () => {
-  const withRedBackground = async (page: Page) => {
-    await openKitchen(page);
+  const NO_LIBRARY = "/?no-color-library";
+
+  const withRedBackground = async (page: Page, address: string) => {
+    await page.goto(address);
+    await openDashboard(page, "Kitchen display");
     const dialog = await openSettings(page);
     const background = dialog.getByRole("combobox", { name: "Background" });
     await background.selectOption("red");
     const device = dialog.getByRole("combobox", { name: "Device" });
     await device.selectOption("kitchen");
-    await expect(background).toHaveValue("white");
     return { background, device };
   };
 
-  test("comes back with the display before", async ({ page }) => {
-    const { background, device } = await withRedBackground(page);
-    await device.selectOption("hallway");
+  test("is kept, and called by its name", async ({ page }) => {
+    const { background } = await withRedBackground(page, "/");
     await expect(background).toHaveValue("red");
+    await expect(background.locator("option:checked")).toHaveText("Red");
   });
 
-  test("does not take the place of one that was picked since", async ({
+  test("is asked about like every color, and lost only with Apply", async ({
     page,
   }) => {
-    const { background, device } = await withRedBackground(page);
-    await background.selectOption("black");
-    await background.selectOption("white");
+    const { background, device } = await withRedBackground(page, NO_LIBRARY);
+    await apply(page);
+    const row = review(page).locator("[data-source-color]");
+    await expect(row).toHaveText(/Red.*Black/s);
+
+    await review(page).getByRole("button", { name: "Back" }).click();
     await device.selectOption("hallway");
-    await expect(background).toHaveValue("white");
+    await expect(background).toHaveValue("red");
+
+    await device.selectOption("kitchen");
+    await apply(page);
+    await review(page).getByRole("button", { name: "Apply" }).click();
+    await expect
+      .poll(async () => (await previewed(page)).display?.background)
+      .toBe("black");
   });
 });
 
@@ -962,7 +974,17 @@ test.describe("what the new display lacks", () => {
     await expect(dialog.locator("[data-source-color]")).toHaveCount(1);
     await expect(dialog.locator("li")).toHaveText(["Kitchen", "Bar"]);
     await expectUnchanged(page);
+    await expect(dialog.locator("[data-source-color]")).toContainText(
+      "Keep Red"
+    );
 
+    await button(dialog, "Apply").click();
+    await expect(canvasSize(page)).toContainText("296 × 128 px");
+    expect(await fillOfBar(page)).toBe("red");
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
+
+    await chooseKitchen(page);
     await pickWhite(dialog);
     await button(dialog, "Apply").click();
     await expect(dialog).toHaveCount(0);
@@ -972,7 +994,7 @@ test.describe("what the new display lacks", () => {
 
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect.poll(() => fillOfBar(page)).toBe("red");
-    await expectUnchanged(page);
+    await expect(canvasSize(page)).toContainText("800 × 480 px");
   });
 
   test("Cancel and Escape in it change nothing", async ({ page }) => {

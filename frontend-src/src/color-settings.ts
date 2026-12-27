@@ -22,13 +22,20 @@ export const colorFormData = (display: Display): ColorFormData => ({
 });
 
 /**
+ * Whether Studio makes the colors, so that a display shows something readable for one it lacks.
+ * `undefined` means that the panel could not ask.
+ */
+export const makesColors = (hasColorLibrary?: boolean): boolean =>
+  hasColorLibrary !== false;
+
+/**
  * Whether only native colors are used. Without the library Studio cannot do anything else, whatever
- * is stored; `undefined` means that the panel could not ask.
+ * is stored.
  */
 export const usesNativeColors = (
   display: Display,
   hasColorLibrary?: boolean
-): boolean => hasColorLibrary === false || display.nativeColors !== false;
+): boolean => !makesColors(hasColorLibrary) || display.nativeColors !== false;
 
 const isDitherMode = (value = ""): value is DitherMode =>
   Object.hasOwn(strings.colorSettings.ditherModes, value);

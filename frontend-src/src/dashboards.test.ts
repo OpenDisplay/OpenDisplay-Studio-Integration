@@ -129,10 +129,10 @@ describe("dashboard form", () => {
     expect(dashboard.display.width).toBe(400);
   });
 
-  it("resets an unsupported palette to black and white and a foreign background to white", () => {
+  it("resets an unsupported palette to black and white", () => {
     const dashboard = dashboardWith([], { palette: "bwr", background: "red" });
-    const next = dashboardFromForm(dashboard, { palette: "bw" });
-    expect(next.display).toMatchObject({ palette: "bw", background: "white" });
+    const next = dashboardFromForm(dashboard, { palette: "pink" as PaletteId });
+    expect(next.display).toMatchObject({ palette: "bw", background: "red" });
   });
 
   it.each(["accent", "yellow"])(

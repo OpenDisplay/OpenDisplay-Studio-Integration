@@ -79,10 +79,6 @@ export interface ColorToMap {
   suggestion: string;
 }
 
-/** The mapping the dialog starts with: every color on the one that looks most like it. */
-export const suggestedMapping = (rows: ColorToMap[]): Record<string, string> =>
-  Object.fromEntries(rows.map((row) => [row.source, row.suggestion]));
-
 /** The text of a file as JSON, or `undefined` when it is not. */
 export const parseJson = (text: string): unknown => {
   try {
