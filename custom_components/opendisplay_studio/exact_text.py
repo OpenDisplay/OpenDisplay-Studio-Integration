@@ -56,8 +56,8 @@ def has_box(element: dict[str, Any]) -> bool:
 
 
 def without_box(element: dict[str, Any]) -> dict[str, Any]:
-    """Return an element as ODL knows it, if it is a text, and else as it is."""
-    if element["type"] != "text":
+    """Return an element without the box that only Studio knows."""
+    if not has_box(element) and "min_size" not in element:
         return element
     return DEFAULT_PRIMITIVES.without_studio_fields(element)
 
@@ -112,16 +112,18 @@ class TextFitter:
         """
         Return a text that `has_box` in the largest size with which it fits there.
 
-        The box is the one of the element and not that of its letters. One line is drawn
-        as without a box, so that a text that fits stays where it is.
+        The box is the one of the element and not that of its letters. One line without
+        color markup is drawn as without a box, so that it stays where it is if it fits.
         """
         height = element["fit_height"]
         smallest = element.get("min_size") or _SMALLEST_SIZE
         plain = without_box(element)
         fit = self._measurer.fit(plain, None, height, min_size=smallest)
         drawn = {**plain, "size": fit.size}
-        if len(fit.metrics.lines) > 1 or len(text_lines(drawn)) > 1:
-            # The renderer breaks lines by other rules without its exact layout.
+        is_colored = plain.get("parse_colors") and "max_width" in plain
+        if is_colored or len(fit.metrics.lines) > 1 or len(text_lines(drawn)) > 1:
+            # Without its exact layout the renderer breaks lines by other rules, and
+            # counts color markup as letters.
             drawn = fit.element
         width = plain.get("max_width") or fit.metrics.width
         box = _drawn_box(plain, TextMetrics(width, height, lines=()))

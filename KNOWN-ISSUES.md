@@ -975,8 +975,8 @@ Since: 19.8
 
 ## The outline of a text can reach out of its box
 
-The letters of a Text with one line and a stroke can stand up to 3 pixels outside of the box they
-shrink to. Make the box a little larger than its place.
+The outline of a Text with one line and a stroke can reach out of the box it shrinks to, on each
+side by up to its own width. Leave that much room around the box.
 
 Accepted: a text that fits is drawn exactly as without a box, and so is its outline.
 Since: 19.8
@@ -988,4 +988,13 @@ without a box. When the layout is taken away it shrinks again, and Studio says t
 different. Put the text into a plain container in the layout, and it shrinks there.
 
 Accepted for now: step 19.8b decides it.
+Since: 19.8
+
+## Colored words in a box stand a little higher or lower
+
+One line with color markup that shrinks to its box is not at the same height in it as the same line
+without the markup: some pixels lower at the top of the box, and some higher at its bottom. It stays
+in the box.
+
+Accepted: only the exact layout of the renderer measures such a line as it is drawn.
 Since: 19.8

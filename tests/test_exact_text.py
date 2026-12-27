@@ -421,6 +421,31 @@ async def test_a_text_that_fits_its_box_keeps_its_pixels(
     )
 
 
+@pytest.mark.parametrize(
+    ("value", "words", "fields"),
+    [
+        ("[red]Hi[/red]", "Hi", {"truncate": True}),
+        ("[red]One[/red] two", "One two", {}),
+    ],
+)
+async def test_the_markup_of_colors_takes_no_room_in_the_box(
+    hass: HomeAssistant, value: str, words: str, fields: dict[str, Any]
+) -> None:
+    async def ink_size(shown: str, **colors: bool) -> tuple[int, int]:
+        place = {"x": 100, "y": 90, "anchor": "lt", "size": 28}
+        item = text_item(value=shown, **place, **BOX, **fields, **colors)
+        left, top, right, bottom = ink_box(
+            await shown_in_the_editor(hass, dashboard([item]))
+        )
+        assert left >= 100
+        assert top >= 90
+        assert right <= 201
+        assert bottom <= 131
+        return right - left, bottom - top
+
+    assert await ink_size(value, parse_colors=True) == await ink_size(words)
+
+
 @pytest.mark.parametrize("value", ["Living room 21", "Bring the bins out"])
 async def test_a_turned_text_stays_in_its_turned_box(
     hass: HomeAssistant, value: str

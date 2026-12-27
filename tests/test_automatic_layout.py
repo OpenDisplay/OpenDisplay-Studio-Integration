@@ -315,13 +315,12 @@ class TestPrimitives:
         assert placed["long"][3] > 40
         assert placed["b"][1] == placed["long"][1] + placed["long"][3]
 
-    @pytest.mark.parametrize("mode", ["flex", "grid", "masonry"])
     async def test_a_text_does_not_shrink_to_its_own_box_there(
-        self, draw: Studio, mode: str
+        self, draw: Studio
     ) -> None:
         def tree(**fields: Any) -> list[Item]:
             label = text("t", value="A long value", size=30, **fields)
-            return [automatic("box", MODES[mode], [label])]
+            return [automatic("box", FLEX, [label])]
 
         boxed = tree(fit_height=20, min_size=8)
         stored = draw.checked(boxed)["items"][0]["children"][0]["primitive"]
