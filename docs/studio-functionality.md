@@ -143,9 +143,17 @@ A physical display is optional for design and Media Source use.
   nearest one for each that the display lacks. Then
   `preview_sending` draws the result as the display would get it: upright, with real data and
   without examples. Below the picture are the names that the second step of Dashboard settings
-  gives, and the Inklets that have no source yet. A refusal takes the place of the picture. The
+  gives, what is hard to read there, and the Inklets that have no source yet. **Select** beside such
+  a warning closes the dialog and selects the element. A refusal takes the place of the picture. The
   next choice replaces one that is still being drawn. A picture is shown once it has arrived, and
   one that does not arrive is a refusal too. States that change do not draw it again.
+- A text or icon that is hard to tell from what is behind it, or can hardly be seen, gives a warning
+  in the editor and in **Try another display**. The rule is in the [color
+  spec](color-spec.md#low-contrast). **Select** beside the warning selects the element or Inklet, in
+  a basic dashboard with its region; it is gone once that is selected. Then the properties have the
+  focus, or the editor if they are not in view. In the trial the warnings are gone while another
+  picture is drawn. When a narrow Studio has several hints, it only gives their number, and the ODL
+  view lists them.
 - In a narrow window the toolbar drops what is needed least: the number of layers, then the texts
   of **Try another display**, of the padding, and of Pan and Grid. On a phone it scrolls sideways.
 - In a narrow window the bar at the top drops its texts too, first the name of Studio, then the

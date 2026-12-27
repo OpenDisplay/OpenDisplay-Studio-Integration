@@ -146,7 +146,9 @@ class ContainedDrawing:
             if item_id != MARK_ID and codes.get(item_id) != WarningCode.TEXT_INVISIBLE:
                 codes[item_id] = code
         for item_id, code in codes.items():
-            self.warnings.append(item_warning(self._placed[item_id].item, code))
+            item = self._placed[item_id].item
+            is_inklet = {"isInklet": True} if item["kind"] == "widget" else {}
+            self.warnings.append(item_warning(item, code, None, **is_inklet))
 
     def _dithers(self, item_id: str, element: dict[str, Any]) -> bool | None:
         if item_id == MARK_ID:

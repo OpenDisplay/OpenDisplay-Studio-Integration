@@ -71,7 +71,9 @@ export class OdsProposalPictures extends LitElement {
     withoutWeb = false
   ): Promise<string> {
     try {
-      const drawn = await api.previewSending(this.hass, dashboard, withoutWeb);
+      const drawn = await api.previewSending(this.hass, dashboard, {
+        withoutWeb,
+      });
       return drawn.imageUrl;
     } catch {
       return "";

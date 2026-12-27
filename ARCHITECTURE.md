@@ -468,8 +468,9 @@ spec](docs/color-spec.md).
 
 If a render `checks_contrast`, `low_contrast.py` finds the texts and icons that are hard to tell from
 what is behind them. They are drawn once more, each in a color that is its number, and compared with
-the finished picture. `ContainedDrawing` makes one warning for each item of that. Nothing asks for
-it yet.
+the finished picture. `ContainedDrawing` makes one warning for each item of that. Only
+`compose_preview` asks for it, and `preview_sending` with `checks_contrast`, which the trial of a
+display sets and the guide and proposals do not. The latter answers `contrastWarnings`.
 
 ### Pause
 

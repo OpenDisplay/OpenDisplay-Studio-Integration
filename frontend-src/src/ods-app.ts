@@ -295,6 +295,7 @@ import { ProposalDesk } from "./proposal-desk";
 import { TemplateLibrary, type TemplateQuestion } from "./template-library";
 import "./ods-template-dialog";
 import { strings } from "./strings";
+import { selectWarnedButton } from "./select-warned";
 import { warningKey, warningText } from "./warning-text";
 import { alignInParent } from "./align";
 import { type AssistantSave, assistantSave } from "./assistant-save";
@@ -2760,6 +2761,12 @@ export class OdsApp extends LitElement {
     this.triedDashboard = undefined;
   }
 
+  /** What is hard to see on the tried display is changed in the editor. */
+  private selectTried(event: OdsEvent<"warned-select">): void {
+    this.closeDisplayTrial();
+    this.onWarnedSelect(event);
+  }
+
   /** The picture of a dashboard as it is now; `undefined` when it cannot be drawn. */
   private async pictureOf(
     hass: HomeAssistant,
@@ -2846,6 +2853,7 @@ export class OdsApp extends LitElement {
         .hasColorLibrary=${this.hasColorLibrary}
         .draw=${this.drawForTrial}
         @display-trial-close=${this.closeDisplayTrial}
+        @warned-select=${this.selectTried}
       ></ods-display-trial>
     `;
   }
@@ -5226,6 +5234,26 @@ export class OdsApp extends LitElement {
     this.setSelection(toggledOff ? without : [...this.selection, itemId]);
   }
 
+  private onWarnedSelect(event: OdsEvent<"warned-select">): void {
+    this.selectWarned(event.detail.itemId);
+  }
+
+  /** A warning stays until the next picture, so its element can be gone. */
+  private readonly selectWarned = (itemId: string): void => {
+    const item = this.current && findItem(this.current.items, itemId);
+    if (!item) return;
+    if (item.kind === "widget" && item.region) this.selectRegion(item.region);
+    else this.selectItem(itemId);
+    void this.focusSelected();
+  };
+
+  /** The button that selected it is gone by now, or belongs to another warning. */
+  private async focusSelected(): Promise<void> {
+    await this.updateComplete;
+    if (this.inspector?.showsProperties) this.inspector.focusPart("properties");
+    else await this.focusPage();
+  }
+
   private onSelectionChange(event: OdsEvent<"selection-change">): void {
     this.setSelection(event.detail.itemIds);
   }
@@ -6551,6 +6579,7 @@ export class OdsApp extends LitElement {
         @inspector-collapse=${this.onInspectorCollapse}
         @inspector-resize=${this.onInspectorResize}
         @layers-reorder=${this.onLayersReorder}
+        @warned-select=${this.onWarnedSelect}
         @item-number-change=${this.onItemNumberChange}
         @layout-rule-change=${this.onLayoutRuleChange}
         @layout-choose=${this.onLayoutChoose}
@@ -6931,6 +6960,7 @@ export class OdsApp extends LitElement {
     if (!first || this.hintPlace?.isOverSheet) {
       return nothing;
     }
+    // The button is not the action of the alert, because it would take the place of the X.
     return html`
       <div class="hint narrow-warning">
         <ha-alert
@@ -6943,6 +6973,13 @@ export class OdsApp extends LitElement {
               warnings.length === 1
                 ? warningText(first)
                 : strings.warnings.several(warnings.length)
+            }
+          </div>
+          <div>
+            ${
+              warnings.length === 1
+                ? selectWarnedButton(first, this.selectWarned, this.selection)
+                : nothing
             }
           </div>
         </ha-alert>

@@ -64,6 +64,7 @@ import { allItems, findItem, isAutomatic, locate } from "./tree";
 import { mockConvertedWidget } from "./dev-conversion";
 import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
+import { isContrastWarning } from "./warning-text";
 import type {
   BrokenDashboard,
   DashboardVersion,
@@ -1818,6 +1819,9 @@ const hass: HomeAssistant = {
           dashboard.items,
           installedWidgets(hass.language)
         ).map((item) => item.name),
+        contrastWarnings: message.checks_contrast
+          ? renderWarnings.filter(isContrastWarning)
+          : [],
       } as T;
     }
     if (message.type === "opendisplay_studio/review_proposal") {

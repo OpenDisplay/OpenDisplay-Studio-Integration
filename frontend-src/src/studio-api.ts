@@ -347,12 +347,13 @@ export const composePreview = (
 export const previewSending = (
   hass: HomeAssistant,
   dashboard: ProposalReview["dashboard"],
-  withoutWeb = false
+  { withoutWeb = false, checksContrast = false } = {}
 ): Promise<SendingPreview> =>
   hass.callWS<SendingPreview>({
     type: "opendisplay_studio/preview_sending",
     dashboard: structuredClone(dashboard),
     ...(withoutWeb ? { without_web: true } : {}),
+    ...(checksContrast ? { checks_contrast: true } : {}),
   });
 
 /** The OpenDisplay devices a dashboard can be made for, and those out of reach. */

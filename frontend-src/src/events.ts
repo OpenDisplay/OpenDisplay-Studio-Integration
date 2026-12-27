@@ -281,6 +281,8 @@ export interface OdsEventMap {
   // canvas
   /** `additive` (Shift) adds the item to the selection, or takes it out again. */
   "item-select": { itemId: string; additive?: boolean };
+  /** Goes to what a warning is about. */
+  "warned-select": { itemId: string };
   /** A marquee or another gesture chose exactly these items. */
   "selection-change": { itemIds: string[] };
   "group-enter": { groupId: string };
