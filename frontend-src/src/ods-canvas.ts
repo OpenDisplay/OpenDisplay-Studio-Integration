@@ -122,6 +122,7 @@ import {
   drawnRotation,
   ownSeenBox,
   seenPlaces,
+  turnAround,
   type SeenPlaces,
 } from "./seen-places";
 import { baseStyles, blackOrWhiteOn } from "./studio-styles";
@@ -1800,6 +1801,7 @@ export class OdsCanvas extends LitElement {
     const measured = this.measure(item);
     // Like the rest of the beginning, so that another angle in a later picture changes nothing.
     const picture = this.preview;
+    const around = turnAround(this.dashboard.items, item.id, picture);
     this.resizing = { original, measured };
     const targets = snapTargetsFor(
       this.dashboard,
@@ -1829,6 +1831,7 @@ export class OdsCanvas extends LitElement {
             picture,
             definitions: this.primitives,
             offset: found?.offset,
+            around,
           },
           targets
         );
@@ -2189,15 +2192,15 @@ export class OdsCanvas extends LitElement {
    */
   private renderReasons(item: StudioItem): (TemplateResult | typeof nothing)[] {
     const { policy, selectedItemIds } = this;
-    const isHeld =
-      selectedItemIds.includes(item.id) && policy.isHeldByRotation([item.id]);
-    const turned = isHeld ? rotationNotice(policy, selectedItemIds) : "";
-    if (turned) {
-      return [this.renderReason("turned-lock", "rotate-right", turned)];
-    }
     const { position, scalingBlockedBy } = itemLocks(item, this.primitives);
     const driven = this.lockReason(position, scalingBlockedBy);
     const full = isFullSize(item) ? strings.canvas.fillsDisplay : "";
+    const isHeld =
+      selectedItemIds.includes(item.id) && policy.isHeldByRotation([item.id]);
+    if (isHeld && !driven) {
+      const turned = rotationNotice(policy, selectedItemIds);
+      return [this.renderReason("turned-lock", "rotate-right", turned)];
+    }
     return [
       this.renderReason("expression-lock", "function-variant", driven),
       this.renderReason("full-size", "fit-to-screen-outline", full),
@@ -2402,8 +2405,8 @@ export class OdsCanvas extends LitElement {
     box: ItemBounds
   ): TemplateResult[] {
     const { item, offset } = placed;
-    // The stored points do not say where the backend drew them.
-    if (placed.arranged) return [];
+    // The stored points do not say where the backend drew them, or where they are seen.
+    if (placed.arranged || placed.turnedBy) return [];
     if (item.kind !== "primitive") return [];
     if (drawnRotation(item, this.preview) !== 0) return [];
     const points = editablePoints(item.primitive);

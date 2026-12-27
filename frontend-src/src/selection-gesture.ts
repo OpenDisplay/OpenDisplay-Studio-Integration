@@ -23,6 +23,7 @@ import {
   drawnRotation,
   ownSeenBox,
   seenPlaces,
+  turnAround,
   type PicturedTurns,
   type SeenPlaces,
 } from "./seen-places";
@@ -56,7 +57,17 @@ import {
   type StickyState,
 } from "./snapping";
 import { ownTurn, resizedBox, targetsBack, turnGuide } from "./turned-resize";
-import { turnBack, turnBox, turnVector } from "./turned-space";
+import {
+  after,
+  seenFrom,
+  seenStep,
+  storedStep,
+  turnBack,
+  turnBox,
+  turnPoint,
+  turnVector,
+  type Turn,
+} from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -118,6 +129,8 @@ export interface MoveTarget {
   measured?: ItemBounds;
   /** The picture that it was in then, which says how it was turned. */
   picture?: PicturedTurns;
+  /** The turns of the containers around it, the same for all targets. */
+  around?: Turn;
   /** How far it can go before the backend refuses its place. */
   room: Room;
 }
@@ -139,6 +152,7 @@ export const moveTargets = (
         offset: found.offset,
         measured: measure(found.item),
         picture,
+        around: turnAround(dashboard.items, id, picture),
         room: roomFor(found.item, dashboard.display, definitions),
       },
     ];
@@ -202,11 +216,11 @@ const targetsBox = (
     const free = freeAlong(targets, axis);
     const counting = free.length > 0 ? free : targets;
     return boundingBox(
-      counting.flatMap(({ original, measured, offset, picture }) => {
+      counting.flatMap(({ original, measured, offset, picture, around }) => {
         const item = items.find(({ id }) => id === original.id);
         if (!item) return [];
         const seen = ownSeenBox(item, itemBounds(item, measured), picture);
-        return [absoluteBox(seen, offset)];
+        return [seenFrom(around, absoluteBox(seen, offset))];
       })
     );
   };
@@ -291,8 +305,8 @@ export const resizeAsSeen = (
   options: ResizeItemOptions,
   targets?: SnapTargets
 ): SnappedResize => {
-  const { offset = { x: 0, y: 0 }, measured, picture } = options;
-  if (drawnRotation(original, picture) === 0) {
+  const { offset = { x: 0, y: 0 }, measured, picture, around } = options;
+  if (drawnRotation(original, picture) === 0 && !around) {
     return resizeWithSnapping(
       original,
       handle,
@@ -304,15 +318,18 @@ export const resizeAsSeen = (
     );
   }
   const box = absoluteBox(itemBounds(original, measured), offset);
-  const turn = ownTurn(original, box, picture);
-  const { x, y } = turnVector(turnBack(turn), { x: delta.dx, y: delta.dy });
+  const own = ownTurn(original, box, picture);
+  const turn = around ? after(around, own) : own;
+  const back = turnBack(turn);
+  const { x, y } = turnVector(back, { x: delta.dx, y: delta.dy });
+  const gridOrigin = turnPoint(back, workingArea(dashboard));
   const { item, guides } = resizeWithSnapping(
     original,
     handle,
     shiftKey,
     { dx: x, dy: y },
     dashboard,
-    { ...options, turn },
+    { ...options, turn: own, gridOrigin },
     targets && targetsBack(turn, targets)
   );
   return { item, guides: guides.map((guide) => turnGuide(turn, guide)) };
@@ -391,14 +408,20 @@ export const moveSelection = (
 ): StudioItem[] => {
   const primary = targets.find((target) => target.original.id === primaryId);
   if (!primary) return [];
-  const { original, offset, measured, picture } = primary;
+  const { original, offset, measured, picture, around } = primary;
   const before = itemBounds(original, measured);
   const stepOf = (isOnGrid: boolean): Offset => {
-    const options = { snapEnabled: isOnGrid, offset, measured, picture };
+    const options = {
+      snapEnabled: isOnGrid,
+      offset,
+      measured,
+      picture,
+      around,
+    };
     const move = { mode: "move" } as const;
-    const moved = transformItem(original, move, dx, dy, dashboard, options);
-    const after = itemBounds(moved, measured);
-    return { x: after.x - before.x, y: after.y - before.y };
+    const item = transformItem(original, move, dx, dy, dashboard, options);
+    const moved = itemBounds(item, measured);
+    return seenStep(around, { x: moved.x - before.x, y: moved.y - before.y });
   };
   let { x: actualX, y: actualY } = stepOf(snapEnabled && !snap?.columns);
   if (snap && snapEnabled && !primary.original.locked) {
@@ -418,7 +441,8 @@ export const moveSelection = (
     freeAlong(targets, axis)
       .filter(({ original }) => targets.length > 1 && !original.locked)
       .map(({ room }) => room);
-  const step = freeStep(primary.original, { x: actualX, y: actualY });
+  const wanted = storedStep(around, { x: actualX, y: actualY });
+  const step = freeStep(primary.original, wanted);
   const { x } = stepWithin(step, roomsAlong("x"));
   const { y } = stepWithin(step, roomsAlong("y"));
   return targets.map(({ original }) => {

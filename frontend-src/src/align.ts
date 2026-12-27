@@ -5,8 +5,9 @@ import {
   translateItem,
   workingArea,
 } from "./geometry";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import { ownSeenBox, turnAround, type PicturedTurns } from "./seen-places";
 import { locate } from "./tree";
+import { seenFrom, storedStep } from "./turned-space";
 import type { Dashboard, ItemBounds, PrimitiveDefinition } from "./types";
 
 /**
@@ -41,17 +42,20 @@ export const alignInParent = (
   picture?: PicturedTurns
 ): void => {
   const found = locate(dashboard.items, itemId);
-  const parent = parentBox(dashboard, itemId);
-  if (!found || !parent || found.item.locked) return;
+  const area = parentBox(dashboard, itemId);
+  if (!found || !area || found.item.locked) return;
   const upright = itemBounds(found.item, measured);
-  const bounds = ownSeenBox(found.item, upright, picture);
+  const around = turnAround(dashboard.items, itemId, picture);
+  // Only the distance between the two counts, so where their container begins does not matter.
+  const parent = seenFrom(around, area);
+  const bounds = seenFrom(around, ownSeenBox(found.item, upright, picture));
   const fraction = anchorFraction(place, "lt");
   const targetX = parent.x + (parent.width - bounds.width) * fraction.x;
   const targetY = parent.y + (parent.height - bounds.height) * fraction.y;
-  translateItem(
-    found.item,
-    Math.round(targetX - bounds.x),
-    Math.round(targetY - bounds.y)
-  );
+  const { x, y } = storedStep(around, {
+    x: Math.round(targetX - bounds.x),
+    y: Math.round(targetY - bounds.y),
+  });
+  translateItem(found.item, x, y);
   keepInReach(found.item, dashboard.display, definitions);
 };
