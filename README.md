@@ -1374,8 +1374,8 @@ It has these jobs:
   looks it up, and warns while there is a newer release. Each job uses four `pytest-xdist`
   workers with `--dist worksteal`, and a skipped test fails it. The first one also runs Ruff
   and `mypy` and checks the layout schema. `scripts/integration/suite_parts.py` lists the paths
-  of the first job. The second one runs everything else, also each new file. Each prints the
-  coverage of its own part only.
+  of the first job. The second one runs everything else that pytest finds under `tests/`.
+  Each prints the coverage of its own part only.
   Versions from the oldest supported one, 2026.10.0 in `hacs.json`, up to the tested one are
   not tested.
 - **Set up Studio without a wheel of odl-taffy** starts the latest stable Home Assistant

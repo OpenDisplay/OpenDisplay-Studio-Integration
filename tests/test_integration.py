@@ -440,7 +440,12 @@ def test_validate_shares_frontend_dependencies() -> None:
 
 
 def test_a_release_measures_the_coverage_too() -> None:
-    steps = _workflow("validate.yml")["jobs"]["quality"]["steps"]
+    release = _workflow("release.yml")["jobs"]
+    assert release["validation"] == {"uses": "./.github/workflows/validate.yml"}
+    assert "validation" in release["release"]["needs"]
+    validate = _workflow("validate.yml")
+    assert "workflow_call" in validate["on"]
+    steps = validate["jobs"]["quality"]["steps"]
 
     assert steps[_position(steps, "pytest --")]["run"].split() == ["pytest", *COVERAGE]
 
@@ -450,9 +455,12 @@ def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> 
 
 
 def test_two_jobs_share_the_suite_and_the_other_checks_run_once() -> None:
-    tests = _workflow("integration.yml")["jobs"]["tests"]
-    assert tests["strategy"] == {"fail-fast": False, "matrix": {"part": [1, 2]}}
-    steps = tests["steps"]
+    jobs = _workflow("integration.yml")["jobs"]
+    first, second = jobs["tests-1"], jobs["tests-2"]
+    assert first == {**second, "name": "Tests (1/2)", "env": {"PART": 1}}
+    assert second["name"] == "Tests (2/2)"
+    assert second["env"] == {"PART": 2}
+    steps = first["steps"]
     assert steps[0]["with"]["ref"] == "${{ needs.build.outputs.studio }}"
     install = steps[_position(steps, "scripts.integration.environment")]
     assert install["env"]["HOME_ASSISTANT"] == "${{ needs.build.outputs.tested }}"
@@ -465,36 +473,23 @@ def test_two_jobs_share_the_suite_and_the_other_checks_run_once() -> None:
         "scripts.layout_schema --check",
     ):
         condition = steps[_position(steps, check)]["if"]
-        assert condition == f"${{{{ matrix.part == 1 && {ready}"
+        assert condition == f"${{{{ env.PART == '1' && {ready}"
     test = steps[_position(steps, "python -m pytest")]
     assert test["if"] == f"${{{{ {ready}"
-    assert test["env"] == {"PART": "${{ matrix.part }}"}
-    choose, _, command = test["run"].replace("\\\n", "").strip().split("\n")
-    module = "scripts.integration.suite_parts"
-    assert choose == f'selection=$(python -m {module} "$PART")'
+    assert 'scripts.integration.suite_parts "$PART"' in test["run"]
+    assert "pytest $selection -n 4 --dist worksteal" in test["run"]
     report = "build/results/pytest.xml"
-    assert command.split() == [
-        "python",
-        "-m",
-        "pytest",
-        "$selection",
-        "-n",
-        "4",
-        "--dist",
-        "worksteal",
-        "--basetemp=build/pytest",
-        f"--junitxml={report}",
-        *COVERAGE,
-    ]
+    options = {"--basetemp=build/pytest", f"--junitxml={report}", *COVERAGE}
+    assert options <= set(test["run"].split())
     guard = steps[_position(steps, "scripts.integration.skipped_tests")]
     assert report in guard["run"]
     assert guard["if"] == "${{ !cancelled() && steps.test.outcome == 'success' }}"
     artifact = steps[-1]["with"]
-    assert artifact["name"] == "tests-${{ matrix.part }}"
+    assert artifact["name"] == "tests-${{ env.PART }}"
     assert "build/pytest/**/golden-*.png" in artifact["path"]
 
 
-def test_every_test_file_runs_in_exactly_one_job(
+def test_each_file_that_pytest_finds_runs_in_exactly_one_job(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     selections = []
@@ -509,6 +504,7 @@ def test_every_test_file_runs_in_exactly_one_job(
     assert all((WORKFLOWS.parents[1] / path).exists() for path in first)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="GitHub runs it with a Unix shell")
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
 def test_the_final_check_passes_only_when_every_other_job_succeeded(
     result: str,

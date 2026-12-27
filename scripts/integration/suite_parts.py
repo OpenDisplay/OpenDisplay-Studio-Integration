@@ -2,8 +2,8 @@
 Print what pytest runs in one of the two jobs that share the test suite.
 
 The first job runs the paths below, which take about half of the time. The second one
-runs the whole suite except these paths, so a new test file always runs in exactly one
-of them. To balance the jobs again, move paths here and nowhere else.
+runs the whole suite except these paths, so each file that pytest finds under `tests/`
+runs in exactly one of them. To balance the jobs again, move paths here only.
 """
 
 from __future__ import annotations

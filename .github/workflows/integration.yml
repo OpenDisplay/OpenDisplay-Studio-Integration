@@ -99,17 +99,16 @@ jobs:
           path: build/wheels
           retention-days: 30
 
-  tests:
-    name: Tests (${{ matrix.part }}/${{ strategy.job-total }})
+  # Two jobs share the test suite. scripts/integration/suite_parts.py divides it. They are
+  # no matrix, because that has only one result, which can hide a job that never started.
+  tests-1:
+    name: Tests (1/2)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Each job runs one part of the suite. scripts/integration/suite_parts.py divides it.
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2]
-    steps:
+    env:
+      PART: 1
+    steps: &test-steps
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.studio }}
@@ -131,19 +130,17 @@ jobs:
           echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
       # Every check runs, also after another one failed. Those before the tests run once.
       - run: ruff check .
-        if: ${{ matrix.part == 1 && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - run: ruff format --check .
-        if: ${{ matrix.part == 1 && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - run: mypy custom_components/opendisplay_studio scripts
-        if: ${{ matrix.part == 1 && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - name: Check the layout schema
-        if: ${{ matrix.part == 1 && !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
         run: python -m scripts.layout_schema --check
       - name: Test
         id: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        env:
-          PART: ${{ matrix.part }}
         run: |
           selection=$(python -m scripts.integration.suite_parts "$PART")
           echo "The coverage below is that of part $PART alone. The other job may reach more."
@@ -161,12 +158,21 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: tests-${{ matrix.part }}
+          name: tests-${{ env.PART }}
           # The pictures show golden images that failed: expected, drawn and marked.
           path: |
             build/results
             build/pytest/**/golden-*.png
           retention-days: 30
+
+  tests-2:
+    name: Tests (2/2)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PART: 2
+    steps: *test-steps
 
   missing-wheel:
     name: Set up Studio without a wheel of odl-taffy
@@ -300,7 +306,7 @@ jobs:
   # as passed on GitHub, so this one always runs and fails unless all others succeeded.
   checks:
     name: Checks
-    needs: [build, tests, missing-wheel, legacy-dashboards]
+    needs: [build, tests-1, tests-2, missing-wheel, legacy-dashboards]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
