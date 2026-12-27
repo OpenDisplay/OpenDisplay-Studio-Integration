@@ -707,6 +707,8 @@ export const strings = {
         atTime: "At a time",
         onButton: "A button on this display",
         whichButton: "Which button?",
+        onArea: "A touch area",
+        bySwipe: "A swipe",
         startAdded: (name: string): string =>
           `“${name}” starts this rule. You can change it below.`,
         loadingPicker: "Loading what can start a rule…",
@@ -1990,6 +1992,7 @@ export const strings = {
     help: (limit: number): string =>
       `Home Assistant gets each tap by this name (at most ${limit} characters). ` +
       "Areas with the same name do the same. " +
+      "If you rename it, change the name in its rules too. " +
       "This needs a display with touch and OpenDisplay from HACS. " +
       "While it sleeps, the display does not feel a tap.",
     show: "Show touch areas",
@@ -1997,6 +2000,21 @@ export const strings = {
       `“${name}” has another meaning in Home Assistant. Choose another name.`,
     tooMany: (limit: number): string =>
       `A dashboard can have at most ${limit} touch areas.`,
+    areaNamed: (name: string): string => `Touch area ${name}`,
+    swipes: {
+      swipe_left: "Swipe left",
+      swipe_right: "Swipe right",
+      swipe_up: "Swipe up",
+      swipe_down: "Swipe down",
+    },
+    makeRule: "Make a rule for it",
+    whichDisplay: "For which display?",
+    saveFirst:
+      "Save the dashboard first. Then you can make a rule for this name.",
+    noDisplay:
+      "No display with touch fits this dashboard, so there is no rule yet.",
+    missing: (name: string): string =>
+      `No dashboard for this display has a touch area “${name}”.`,
   },
 
   zoom: {

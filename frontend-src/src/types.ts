@@ -1485,12 +1485,18 @@ export interface DisplayBattery {
   isMarkShown: boolean;
 }
 
-/** A button of a display, whose press can start a rule. */
+/** A button of a display, whose press can start a rule. A touch area or a swipe is like one. */
 export interface DisplayButton {
   entityId: string;
   name: string;
   /** What its entity tells once for each press. The two OpenDisplay integrations differ. */
   pressType: string;
+}
+
+/** A touch area for which a new rule is made, on one of the displays that its dashboard fits. */
+export interface AreaStart {
+  dashboard: Dashboard;
+  name: string;
 }
 
 /** What the backend tells about a display and about keeping it up to date. */
@@ -1507,6 +1513,8 @@ export interface ScheduledDisplay {
   battery: DisplayBattery | null;
   /** Those that are turned on. Missing if there is none. */
   buttons?: DisplayButton[];
+  /** What tells of each tap on a touch area and each swipe. Missing without touch. */
+  touchEntityId?: string;
   schedule: DisplaySchedule | null;
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;

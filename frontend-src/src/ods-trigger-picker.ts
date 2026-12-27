@@ -13,7 +13,12 @@ import { MOST_STARTS, startNames } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
-import type { DisplayButton, DisplayRule, HomeAssistant } from "./types";
+import type {
+  Dashboard,
+  DisplayRule,
+  HomeAssistant,
+  ScheduledDisplay,
+} from "./types";
 import "./ods-trigger-shortcuts";
 
 /** Home Assistant loads this element once a selector for triggers is on the page. */
@@ -61,8 +66,9 @@ export class OdsTriggerPicker extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public triggers: Triggers = [];
-  /** Those of the display, for a shortcut. */
-  @property({ attribute: false }) public buttons: DisplayButton[] = [];
+  /** Its buttons and touch, and the areas of the dashboards, are for the shortcuts. */
+  @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ type: Boolean }) public disabled = false;
 
   /** What a shortcut added, until the picker changes something. */
@@ -191,7 +197,7 @@ export class OdsTriggerPicker extends LitElement {
   /** The picker keeps what is open in it, because it gets its own objects again. */
   private onAdd(event: OdsEvent<"trigger-add">): void {
     const { trigger } = event.detail;
-    [this.added] = startNames([trigger], this.buttons, clockOf(this.hass));
+    [this.added] = startNames([trigger], this.display, clockOf(this.hass));
     const json = sortedJson(trigger);
     if (this.known.some((one) => sortedJson(one) === json)) return;
     this.report([...this.shown, trigger]);
@@ -233,7 +239,8 @@ export class OdsTriggerPicker extends LitElement {
     // The picker would lose what it cannot read if it got another trigger.
     return html`
       <ods-trigger-shortcuts
-        .buttons=${this.buttons}
+        .display=${this.display}
+        .dashboards=${this.dashboards}
         .disabled=${this.disabled || this.unread.size > 0 || isFull}
         @trigger-add=${this.onAdd}
       ></ods-trigger-shortcuts>

@@ -1,6 +1,7 @@
 import { timeOfDayText, type Clock } from "./moment-text";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
+import { SWIPES } from "./touch-mark";
 import type { DisplayButton, DisplayRule, ScheduledDisplay } from "./types";
 
 /**
@@ -10,6 +11,7 @@ import type { DisplayButton, DisplayRule, ScheduledDisplay } from "./types";
 
 type Triggers = DisplayRule["triggers"];
 type Trigger = Triggers[number];
+type Press = Omit<DisplayButton, "name">;
 
 /** So many can start a rule. */
 export const MOST_STARTS = 10;
@@ -33,10 +35,7 @@ export const triggersFailure = (triggers: Triggers): string => {
 export const timeTrigger = (): Trigger => ({ trigger: "time", at: "07:00:00" });
 
 /** Only one of the events of a press, or one press would start the rule twice. */
-export const buttonTrigger = ({
-  entityId,
-  pressType,
-}: DisplayButton): Trigger => ({
+export const buttonTrigger = ({ entityId, pressType }: Press): Trigger => ({
   trigger: "event.received",
   target: { entity_id: [entityId] },
   options: { event_type: [pressType] },
@@ -62,19 +61,42 @@ export const working = (triggers: Triggers): Triggers =>
 export const hasTimeOfDay = (triggers: Triggers): boolean =>
   working(triggers).some((trigger) => timeOf(trigger) !== undefined);
 
-/** What starts a rule: times and buttons of the display. Everything else has one name. */
+export const touchName = (name: string): string => {
+  const swipes: Record<string, string> = strings.touch.swipes;
+  return SWIPES.includes(name) ? swipes[name] : strings.touch.areaNamed(name);
+};
+
+/** The touch areas and swipes that start a rule, if the trigger is about nothing else. */
+export const touchesIn = (
+  trigger: Trigger,
+  { touchEntityId: entityId }: ScheduledDisplay
+): string[] => {
+  const options = trigger.options as { event_type?: unknown } | undefined;
+  const types = options?.event_type;
+  if (!entityId || !Array.isArray(types)) return [];
+  const plain = {
+    ...buttonTrigger({ entityId, pressType: "" }),
+    options: { event_type: types },
+  };
+  return sortedJson(trigger) === sortedJson(plain) ? types.map(String) : [];
+};
+
+/** What starts a rule: times, and buttons and touch of the display. The rest has one name. */
 export const startNames = (
   triggers: Triggers,
-  buttons: DisplayButton[],
+  display: ScheduledDisplay,
   clock: Clock
 ): string[] => {
   const { otherStart } = strings.displays.rules;
+  const { buttons = [] } = display;
   const names = new Map(
     buttons.map((one) => [sortedJson(buttonTrigger(one)), one.name])
   );
-  const starts = working(triggers).map((trigger) => {
+  const starts = working(triggers).flatMap((trigger) => {
     const time = timeOf(trigger);
     if (time) return timeOfDayText(time, clock);
+    const touches = touchesIn(trigger, display).map(touchName);
+    if (touches.length > 0) return touches;
     return names.get(sortedJson(trigger)) ?? otherStart;
   });
   return [...new Set(starts)];
@@ -82,9 +104,9 @@ export const startNames = (
 
 export const startsText = (
   triggers: Triggers,
-  { buttons = [] }: ScheduledDisplay,
+  display: ScheduledDisplay,
   clock: Clock
 ): string => {
-  const starts = startNames(triggers, buttons, clock).join(", ");
+  const starts = startNames(triggers, display, clock).join(", ");
   return starts && strings.displays.rules.startedBy(starts);
 };

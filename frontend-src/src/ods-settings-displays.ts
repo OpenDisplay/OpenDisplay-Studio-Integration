@@ -5,8 +5,9 @@ import { repeat } from "lit/directives/repeat.js";
 import { BatteryMarkSaves } from "./battery-mark-saves";
 import { needingAttention } from "./display-health";
 import { DisplayWatch } from "./display-watch";
+import { fits } from "./display-schedules";
 import { focusedElement, focusOnce } from "./dom";
-import type { OdsEvent } from "./events";
+import type { OdsEvent, OdsEventMap } from "./events";
 import { hasNoFocus } from "./floating-part";
 import type { GuideNews } from "./guide-session";
 import { HealthWatch } from "./health-watch";
@@ -22,6 +23,7 @@ import { PauseSaves } from "./pause-saves";
 import { newRule } from "./rule-draft";
 import { RuleSaves } from "./rule-saves";
 import { ScheduleChanges } from "./schedule-changes";
+import { buttonTrigger } from "./rule-triggers";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -29,6 +31,7 @@ import type {
   DisplayRule,
   DisplaysNews,
   HomeAssistant,
+  AreaStart,
   ScheduledDisplay,
 } from "./types";
 
@@ -94,6 +97,8 @@ export class OdsSettingsDisplays extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** The display that is open at first, if any. A later change of it does nothing. */
   @property({ attribute: false }) public firstDeviceId = "";
+  /** The touch area for which a new rule is made, until it is clear for which display. */
+  @property({ attribute: false }) public area?: AreaStart;
   /** Says in the page what became of a change after the tab was left. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
@@ -159,6 +164,33 @@ export class OdsSettingsDisplays extends LitElement {
     this.hadFocus = Boolean(this.shadowRoot?.activeElement);
   }
 
+  /** For a touch area. If several displays can show it, the list asks for one. */
+  private chooseDisplay(displays: ScheduledDisplay[]): void {
+    if (!this.area) return;
+    const { noDisplay, whichDisplay } = strings.touch;
+    const [first, ...others] = this.withArea(displays);
+    this.notice = first ? whichDisplay : noDisplay;
+    if (first && others.length === 0) this.addAreaRule(first, this.area);
+    if (!first) this.area = undefined;
+  }
+
+  /** Those that can show the touch area for which a rule is made, or all without one. */
+  private withArea(displays: ScheduledDisplay[]): ScheduledDisplay[] {
+    const { area } = this;
+    if (!area) return displays;
+    return displays.filter(
+      (one) => one.touchEntityId && fits(area.dashboard, one)
+    );
+  }
+
+  private addAreaRule(display: ScheduledDisplay, { name }: AreaStart): void {
+    const { deviceId, touchEntityId: entityId = "" } = display;
+    this.area = undefined;
+    this.enter(deviceId);
+    const trigger = buttonTrigger({ entityId, pressType: name });
+    this.addRule(display, { trigger });
+  }
+
   /** Only when the tab opens and when a display comes or goes. */
   private noteOrder(): void {
     const { displays } = this.watch.news ?? {};
@@ -208,6 +240,7 @@ export class OdsSettingsDisplays extends LitElement {
 
   /** Opens the only display, and leaves one that is gone. */
   private chooseLevel({ displays, error }: DisplaysNews): void {
+    this.chooseDisplay(displays);
     const opened = displays.find(({ deviceId }) => deviceId === this.openedId);
     if (opened) this.openedName = opened.name;
     if (error) {
@@ -249,7 +282,10 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private onOpen(event: OdsEvent<"display-open">): void {
-    this.enter(event.detail.deviceId);
+    const { deviceId } = event.detail;
+    const display = this.watch.find(deviceId);
+    if (this.area && display) this.addAreaRule(display, this.area);
+    else this.enter(deviceId);
   }
 
   private onUnsaved(event: OdsEvent<"unsaved-input">): void {
@@ -287,12 +323,11 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   /** It has its ID from the start, so that sending it twice never makes two. */
-  private onAddRule(
+  private addRule(
     display: ScheduledDisplay,
-    event: OdsEvent<"rule-add">
+    given: OdsEventMap["rule-add"]
   ): void {
-    const { show } = event.detail;
-    const start = newRule(createId(), display, this.dashboards, show);
+    const start = newRule(createId(), display, this.dashboards, given);
     this.openPage({ part: "rule", id: start.id, start });
   }
 
@@ -562,7 +597,7 @@ export class OdsSettingsDisplays extends LitElement {
         @rule-edit=${this.onEditRule}
         @list-edit=${this.onEditList}
         @rule-add=${(event: OdsEvent<"rule-add">) =>
-          this.onAddRule(display, event)}
+          this.addRule(display, event.detail)}
         @pause-change=${(event: OdsEvent<"pause-change">) =>
           this.onPauseChange(display, event)}
         @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>
@@ -658,7 +693,7 @@ export class OdsSettingsDisplays extends LitElement {
       ({ deviceId }) => deviceId === this.openedId
     );
     if (opened) return this.renderDetails(opened);
-    return this.renderList(news.displays);
+    return this.renderList(this.withArea(news.displays));
   }
 
   private renderList(displays: ScheduledDisplay[]): TemplateResult {

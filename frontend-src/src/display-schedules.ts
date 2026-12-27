@@ -256,7 +256,7 @@ const otherDashboard = (
     : undefined;
 
 /** As the backend decides: the display a dashboard is made for always fits. */
-const fits = (
+export const fits = (
   { display }: Dashboard,
   { deviceId, width, height }: ScheduledDisplay
 ): boolean => {

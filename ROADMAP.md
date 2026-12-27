@@ -2916,11 +2916,15 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does.
     margins, and only if it is certain which picture the display shows.
   - [x] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
     after a restart of Home Assistant.
-- [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
+- [x] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
   - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
     each tap on a touch area, by its name, and of each swipe. Both can start a
-    rule through a trigger of Home Assistant. A shortcut for that is missing in the rules.
+    rule through a trigger of Home Assistant.
+  - [x] **21.3b** "A touch area" and "A swipe" stand beside "A button on this display" when a rule
+    is made. "Make a rule for it" at a touch area in the editor opens a new rule with it. With a
+    list, a swipe to the left proposes the next dashboard, and to the right the previous one. A
+    rule names a touch area that no dashboard for its display has any more.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it

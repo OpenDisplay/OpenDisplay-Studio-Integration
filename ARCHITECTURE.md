@@ -843,16 +843,22 @@ with `isValid`). The element listens while that event goes in, and tells `trigge
 the picker reports at once. Until it does or the field is gone, the page cannot save and asks before
 it is left. `rule-triggers.ts` is pure and has the limits of the backend, except for the exact size.
 
-`ods-trigger-shortcuts` stands above the picker once that is ready, and adds a time or a button.
-`ods-trigger-picker` appends it to the objects that the picker has, so nothing closes there, and
-reports it like a change in the picker. What is there already is not added again. They are off while
-something is unread, and at 10 triggers. `display_buttons.py` finds the event entities of the
-display. Its `pressType` is `press_start` with OpenDisplay from HACS. With the one in Home Assistant
-it is `button_up`, so such a rule starts when the button is let go: that integration writes the
-state of its entity once for all news of a message, so of a short press only the end is seen, and
-after another button it tells no begin at all. `startNames` in `rule-triggers.ts` knows both kinds
-of triggers again, and has one phrase for all others. `ods-choice-button` is the button with a list
-of choices, here and for a pause.
+`ods-trigger-shortcuts` stands above the picker once that is ready, and adds a time, a button, a
+touch area or a swipe. `ods-trigger-picker` appends it to the objects that the picker has, so
+nothing closes there, and reports it like a change in the picker. What is there already is not added
+again. They are off while something is unread, and at 10 triggers. `display_buttons.py` finds the
+event entities of the display. Its `pressType` is `press_start` with OpenDisplay from HACS. With the
+one in Home Assistant it is `button_up`, so such a rule starts when the button is let go: that
+integration writes the state of its entity once for all news of a message, so of a short press only
+the end is seen, and after another button it tells no begin at all. `startNames` in
+`rule-triggers.ts` knows both kinds of triggers again and those of touch, and has one phrase for all
+others. `ods-choice-button` is the button with a list of choices, here and for a pause.
+
+A display with touch also has `touchEntityId`, which is Studio's own event entity "Touch".
+`touch-starts.ts` is pure. It has the areas of the saved dashboards that fit a display, and says
+which area of a rule none of them has. The backend does not check that. The entity has the same key
+on every display, so a copied rule gets the one of its new display. "Make a rule for it" opens the
+settings with `area`, and `ods-settings-displays` finds the display or lets its list ask for it.
 
 ### Lists of dashboards
 

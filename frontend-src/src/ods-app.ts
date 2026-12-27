@@ -331,6 +331,7 @@ import {
 import { baseStyles, chromeStyles, hintStyles } from "./studio-styles";
 import { DEFAULT_VIEWPORT, type Viewport } from "./viewport";
 import type {
+  AreaStart,
   PreviewState,
   BrokenDashboard,
   DashboardVersion,
@@ -938,6 +939,8 @@ export class OdsApp extends LitElement {
   private openingRound = 0;
   /** The tab that the settings open with. */
   private settingsTab: SettingsTab = "overview";
+  /** The touch area for which they open with a new rule, if any. */
+  private settingsArea?: AreaStart;
   @state() private displayDevices: DisplayDevice[] = [];
   /** The names of the displays that are set up and cannot be reached. */
   @state() private unavailableDisplays: string[] = [];
@@ -4937,6 +4940,7 @@ export class OdsApp extends LitElement {
 
   private openSettings(event: OdsEvent<"settings-open">): void {
     this.settingsTab = event.detail.tab;
+    this.settingsArea = event.detail.area;
     this.show("settings");
   }
 
@@ -6148,6 +6152,7 @@ export class OdsApp extends LitElement {
       <ods-settings
         .hass=${this.hass}
         .tab=${this.settingsTab}
+        .area=${this.settingsArea}
         .dashboards=${this.dashboards}
         .tell=${this.tellNews}
         .picturesOutdated=${this.drawAgainFor}
@@ -6268,6 +6273,7 @@ export class OdsApp extends LitElement {
         slot="end"
         .hass=${this.hass}
         .dashboard=${dashboard}
+        .stored=${this.dashboards.find(({ id }) => id === dashboard.id)}
         .widgets=${this.widgets}
         .widgetDefinition=${this.selectedDefinition}
         .definitionOf=${this.definitionOf}
@@ -6306,6 +6312,7 @@ export class OdsApp extends LitElement {
         @align-in-parent=${this.onAlignInParent}
         @touch-change=${this.onTouchChange}
         @touch-hover=${this.onTouchHover}
+        @settings-open=${this.openSettings}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
         @container-background-change=${this.onContainerBackgroundChange}

@@ -61,6 +61,8 @@ import {
   pageStyles,
   settingsStyles,
 } from "./studio-styles";
+import { touchesIn } from "./rule-triggers";
+import { missingAreas, SWIPE_MOVES } from "./touch-starts";
 import type {
   Dashboard,
   DisplayRule,
@@ -208,6 +210,16 @@ export class OdsRulePage extends LitElement {
     this.change("triggers", event.detail.triggers);
   }
 
+  /** A new rule for a list goes the way that the swipe suggests, unless one was chosen. */
+  private onTriggerAdd(event: OdsEvent<"trigger-add">): void {
+    const { draft, told, display, isNew } = this;
+    const [swipe] = touchesIn(event.detail.trigger, display);
+    const move = SWIPE_MOVES.get(swipe);
+    const isOpen = isNew && !draft.show && !moveOf(told);
+    if (!move || !isOpen || !usesList(display)) return;
+    this.draft = withShow(draft, told, { move }, this.sent !== undefined);
+  }
+
   /** While something is unread, what somebody else changes must not take its place. */
   private onUnread(event: OdsEvent<"triggers-unread">): void {
     this.isStartUnread = event.detail.isUnread;
@@ -330,7 +342,7 @@ export class OdsRulePage extends LitElement {
   /** What starts the rule, in the picker of Home Assistant. */
   private renderStart(clock: Clock): TemplateResult {
     const { page } = strings.displays.rules;
-    const { told, draft, edited } = this;
+    const { told, draft, edited, display, dashboards } = this;
     const isReplaced = replacedKeys(told, draft).includes("triggers");
     // Before the user did anything it is no mistake.
     const isUntouched = !draft.triggers && told.triggers.length === 0;
@@ -341,14 +353,17 @@ export class OdsRulePage extends LitElement {
         <ods-trigger-picker
           .hass=${this.hass}
           .triggers=${edited.triggers}
-          .buttons=${this.display.buttons ?? []}
+          .display=${display}
+          .dashboards=${dashboards}
           .disabled=${this.isSaving}
+          @trigger-add=${this.onTriggerAdd}
           @triggers-change=${this.onTriggers}
           @triggers-unread=${this.onUnread}
         ></ods-trigger-picker>
         ${renderHelp(isUntouched ? page.startMissing : "")}
         ${renderHelp(isReplaced ? page.startReplaced : "")}
         ${renderAlert("error", this.startFailure(clock))}
+        ${renderAlert("warning", missingAreas(edited.triggers, display, dashboards))}
       </div>
     `;
   }
