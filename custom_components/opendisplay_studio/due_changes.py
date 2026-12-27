@@ -106,6 +106,8 @@ class Change:
     context: Context | None = None
     # Which picture brings it, see `Delivery.generation`. None if there is none so far.
     brought_by: int | None = None
+    # Whether a rule asks for it, whatever the log says about its cause.
+    is_of_rule: bool = False
 
     @property
     def is_hurried(self) -> bool:
@@ -123,11 +125,6 @@ class Change:
         if self.is_move:
             return not self.is_hurried
         return self.cause.kind == "turn"
-
-    @property
-    def is_of_rule(self) -> bool:
-        """Return whether a rule asks for it that fired, also because of a press."""
-        return self.cause.kind == "rule" or self.is_move
 
     @property
     def is_move(self) -> bool:

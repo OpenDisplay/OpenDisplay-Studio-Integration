@@ -193,8 +193,8 @@ class ListPlaces:
         return (found and found[1]) != self._places.get(owner)
 
     @callback
-    def look(self, owner: str) -> None:
-        """Take in the turns that passed, and what the user changed."""
+    def look(self, owner: str) -> bool:
+        """Take in what changed. Return whether that has to be told."""
         before, found = self._places.get(owner), self._now(owner)
         self._outdated.discard(owner)
         if found is None:
@@ -204,14 +204,18 @@ class ListPlaces:
             self._known[owner], place = found
             self._places[owner] = place
         if before == place:
-            return
+            return False
         is_same = before and place and before.entry_id == place.entry_id
         if place is None or (place.is_chosen and not is_same):
             self._save()
         else:
             self._save_sometimes()
-        if not is_same:
-            self._listeners.tell(owner)
+        return not is_same
+
+    @callback
+    def tell(self, owner: str) -> None:
+        """Tell that it is the turn of another entry, once all follows from that."""
+        self._listeners.tell(owner)
 
     @callback
     def go_to(self, owner: str, dashboard_id: str) -> bool:

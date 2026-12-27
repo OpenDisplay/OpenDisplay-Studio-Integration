@@ -843,23 +843,26 @@ sends.
   source), `longest_raised` with `from` and `to` in minutes, `button_replaced` with the entity IDs
   `from` and `to`, and `source_named`. Those about a rule have `ruleId` and `ruleName`.
 - `copied_triggers.py` puts the button or touch area of the destination in the place of the same one
-  of the source, wherever a string has only entity IDs, in any case as Home Assistant takes them, or
-  several with commas between them. Both OpenDisplay integrations end the
-  `unique_id` of the same button alike, such as `button_0_1`. If the destination has none that is
-  enabled, or a template or a trigger names a button or the display itself, that stays and the note
-  is `source_named`. Other entities of the source are not mentioned.
+  of the source, wherever a string is an entity ID or several with commas between them, in any case
+  as Home Assistant takes them. Both OpenDisplay integrations end the `unique_id` of the same button
+  alike, such as `button_0_1`. If the destination has none that is enabled, or a template or a
+  trigger names a button or the display itself, that stays and the note is `source_named`. Other
+  entities of the source are not mentioned.
 - The errors are `display_unknown`, `display_unavailable` (its size is not known since the start),
   `same_display`, `no_schedule` (the source has no usual dashboard), `invalid_schedule` (also if
   that of the source is damaged), `schedule_changed`, `turn_too_short` (if nothing else is wrong),
   `copy_refused` and `save_unconfirmed`. The message of a refusal names each place, but no ID.
 
 `RunningRules.start_over` ends what runs on the destination and lets the list begin with its first
-dashboard, after the save and before anybody hears of the new schedule. If the list moves by that,
-the panel and the entities are told a moment earlier, and again when all is done.
-Then it is as after the same choice by hand: the cause is `chosen`, also for a dashboard that waited
-for a rule, and a pause holds. The first dashboard of a list waits for the shortest interval, but not
-for the end of the quiet hours. If the display may still show what is over, the new one waits for
-neither. A copied rule with a fixed time and an end that would run now starts as if it had just been
+dashboard, after the save and before anybody hears of the new schedule. It gets the rules of before,
+so the store only ever has the old schedule or the new one. `ListPlaces` tells of another turn when
+all follows from it.
+
+Then it is as after the same choice by hand: nothing is left of what a rule or a press asked for
+(`Change.is_of_rule`), the cause is `chosen`, and a pause holds. The first dashboard of a list waits
+for the shortest interval, but not for the end of the quiet hours. If the display may still show
+what is over, the new one waits for neither; that is the dashboard of a rule, not the usual one of
+before. A copied rule with a fixed time and an end that would run now starts as if it had just been
 saved.
 
 ### Automatic refreshing
