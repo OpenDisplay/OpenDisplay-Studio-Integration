@@ -2519,7 +2519,7 @@ the same display.
   - [x] **15.12a** The picture of a message. Nothing uses it yet.
   - [x] **15.12b1** A message can run and end like a rule, is known after a restart if it is still
     on the display, and is part of what comes later today. Nothing starts one yet.
-  - [ ] **15.12b2** A message that runs is drawn with the mark of a low battery, sent and tried
+  - [x] **15.12b2** A message that runs is drawn with the mark of a low battery, sent and tried
     again.
   - [x] **15.12c** The panel says "a message" wherever one can appear.
   - [ ] **15.12d** The action `show_message`.

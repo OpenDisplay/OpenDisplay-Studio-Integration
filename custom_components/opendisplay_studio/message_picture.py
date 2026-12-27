@@ -7,14 +7,22 @@ from bisect import bisect_left
 from typing import TYPE_CHECKING, Any, Final
 from unicodedata import category
 
+from homeassistant.util import dt as dt_util
+
+from .battery_mark import battery_mark
 from .const import DOMAIN
-from .devices import sent_picture_size
-from .display_settings import fit_on
+from .devices import list_display_devices, png_digest, sent_picture_size
+from .display_settings import fit_on, needs_battery_mark
 from .exact_text import TextFitter
+from .fit_elements import fitted
 from .hanging_rotation import hanging_rotation
+from .kept_pictures import KeptPicture
 from .margins import NO_MARGINS, Margins, visible_box
 from .measure import font_directories_in_use
 from .odl import Box
+from .palette import accent_color_for_palette
+from .rendering import OdlRenderError
+from .send_checks import known_name, refusal
 from .validation import fail, string
 
 if TYPE_CHECKING:
@@ -168,14 +176,33 @@ def _line_count(element: Element, height: int, fitter: TextFitter) -> int:
 
 
 async def async_draw_message(
-    hass: HomeAssistant, device_id: str, message: str, size: tuple[int, int]
-) -> bytes:
+    hass: HomeAssistant, device_id: str, message: str
+) -> KeptPicture:
     """
-    Return the PNG of a message for a display whose pictures have this size.
+    Return the picture of a message for a display.
 
     `message` is what `message_text` returned. It is upright and beside the frame, as a
-    dashboard would be.
+    dashboard would be, and has the same mark if the battery is low.
+
+    Nothing that comes out of here says anything of the text, because errors are logged.
     """
+    devices = {device["id"]: device for device in list_display_devices(hass)}
+    device = devices.get(device_id)
+    if device is None:
+        raise refusal("display_unavailable", display=known_name(hass, device_id))
+    try:
+        return await _async_draw(hass, device, message)
+    except Exception:  # noqa: BLE001, S110 - the error may quote the text
+        pass
+    # Raised here and not above, or it would still lead to the first one.
+    raise OdlRenderError("The picture of the message could not be drawn")
+
+
+async def _async_draw(
+    hass: HomeAssistant, device: dict[str, Any], message: str
+) -> KeptPicture:
+    begun_at = dt_util.utcnow()
+    device_id, size = device["id"], (device["width"], device["height"])
     renderer: OdlRenderService = hass.data[DOMAIN].renderer
     rotation = hanging_rotation(hass, device_id)
     sent = {"width": size[0], "height": size[1], "rotation": rotation}
@@ -184,13 +211,20 @@ async def async_draw_message(
     upright = {"width": width, "height": height, "rotation": rotation}
     fit = fit_on(hass, {"display": upright}, device_id)
     box = message_box((width, height), NO_MARGINS if fit is None else fit.hidden)
-    element = await renderer.async_run_job(message_element, message, box)
+    elements = [await renderer.async_run_job(message_element, message, box)]
+    accent_color = accent_color_for_palette(device["palette"])
+    if needs_battery_mark(hass, device_id):
+        mark = battery_mark(width, height, accent_color)
+        if fit is not None:
+            mark = await renderer.async_run_job(fitted, mark, fit)
+        elements += mark
     result = await renderer.async_render(
         width=width,
         height=height,
-        elements=[element],
+        elements=elements,
         background="white",
-        accent_color="black",
+        accent_color=accent_color,
         rotation=rotation,
     )
-    return result.png
+    digest = png_digest(result.png)
+    return KeptPicture(result.png, digest, {}, size, rotation, begun_at)

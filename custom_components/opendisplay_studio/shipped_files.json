@@ -102,6 +102,7 @@
   "measure.py",
   "media_source.py",
   "message_picture.py",
+  "message_refresher.py",
   "next_change.py",
   "odl.py",
   "orientation_card.py",
