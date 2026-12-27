@@ -5,8 +5,11 @@ from __future__ import annotations
 from math import ceil
 from typing import TYPE_CHECKING, Any, Final
 
+from .measure import primitive_box, union
 from .odl import Box
 from .quarter_turn import combined_turn, frame_point, is_plain_number, turned_element
+from .renderer_defaults import RENDERER_DEFAULTS
+from .validation import size_limit
 
 if TYPE_CHECKING:
     from .compiler import CompiledDashboard
@@ -15,21 +18,35 @@ if TYPE_CHECKING:
 
 # Letters and round shapes can reach a little out of the box that is measured for them.
 INK_ROOM: Final = 2
+# Their parts have whole pixels, so one that is made smaller can stay larger than its
+# place.
+TYPES_WITH_PARTS: Final = frozenset({"qrcode", "rectangle_pattern"})
 
 
 def _with_ink(bounds: Box, element: dict[str, Any]) -> Box:
     """Return the box of an item with room for all that one of its elements draws."""
-    room = INK_ROOM
-    width = element.get("width", 1)
-    # The places of a line are in its middle, and an Inklet can make it of any width.
-    if element["type"] == "line" and is_plain_number(width):
-        room += min(ceil(abs(width) / 2), bounds.width + bounds.height)
+    edge = element.get("stroke_width")
+    if element["type"] == "line":
+        # Its box is only as wide as its places. Half of the width would be enough.
+        edge = element.get("width", 1)
+    room = INK_ROOM + (ceil(abs(edge)) if is_plain_number(edge) else 0)
     return Box(
         bounds.x - room,
         bounds.y - room,
         bounds.width + 2 * room,
         bounds.height + 2 * room,
     )
+
+
+def _with_parts(bounds: Box, element: dict[str, Any]) -> Box:
+    """Return the box of an item that was made smaller with all parts of an element."""
+    kind = element["type"]
+    if kind not in TYPES_WITH_PARTS:
+        return bounds
+    try:
+        return union([bounds, primitive_box(RENDERER_DEFAULTS[kind] | element, (0, 0))])
+    except ArithmeticError, LookupError, TypeError, ValueError:
+        return bounds  # The renderer says what is wrong with it.
 
 
 def margin_with_room(compiled: CompiledDashboard, size: Size, margin: int) -> int:
@@ -40,6 +57,10 @@ def margin_with_room(compiled: CompiledDashboard, size: Size, margin: int) -> in
     outside of the picture. A strip that stands along the longer side of a display can
     be too wide for that. One pixel more at each edge is for a whole point to turn it
     about.
+
+    There is room for the largest frame that can be stored. A pattern, or what an Inklet
+    draws, can be much larger. It may lose its ends, or the picture would need too much
+    memory.
     """
     if not compiled.turns:
         return margin
@@ -48,7 +69,10 @@ def margin_with_room(compiled: CompiledDashboard, size: Size, margin: int) -> in
         if item_id in compiled.turns:
             box = _with_ink(Box(**compiled.item_bounds[item_id]), element)
             sides = zip((box.width, box.height), size, strict=True)
-            needed += [ceil((side - shown) / 2) + 1 for side, shown in sides]
+            needed += [
+                ceil((min(side, size_limit(shown) + 2 * INK_ROOM) - shown) / 2) + 1
+                for side, shown in sides
+            ]
     return max(needed)
 
 
@@ -81,7 +105,10 @@ class TurnedItems:
         turn = self._turns.get(item_id)
         if turn is None:
             return element
-        bounds = _with_ink(self._bounds[item_id], element)
+        bounds = self._bounds[item_id]
+        if self._fit is not None:
+            bounds = _with_parts(bounds, element)
+        bounds = _with_ink(bounds, element)
         return turned_element(element, turn, bounds, self._picture_size)
 
     def _in_picture(self, point: Point) -> Point:

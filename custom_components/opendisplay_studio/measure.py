@@ -307,7 +307,8 @@ def anchored_box(
     return Box(left, top, width, height)
 
 
-def _union(boxes: list[Box]) -> Box:
+def union(boxes: list[Box]) -> Box:
+    """Return the smallest box around all of these."""
     left = min(box.x for box in boxes)
     top = min(box.y for box in boxes)
     right = max(box.x + box.width for box in boxes)
@@ -355,7 +356,7 @@ def _multiline_box(primitive: dict[str, Any]) -> Box:
         )
         for index, line in enumerate(lines)
     ]
-    return _union(boxes)
+    return union(boxes)
 
 
 def _icon_box(primitive: dict[str, Any]) -> Box:
@@ -374,7 +375,7 @@ def _icon_sequence_box(primitive: dict[str, Any]) -> Box:
         primitive.get("direction", "right")
     ]
     anchor = primitive.get("anchor", "la")
-    return _union(
+    return union(
         [
             anchored_box(
                 primitive["x"] + dx * step * index,

@@ -5,16 +5,10 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 from custom_components.opendisplay_studio.items import every_item
 from custom_components.opendisplay_studio.quarter_turn import Point
-
-CLOCKWISE = {
-    90: Image.Transpose.ROTATE_270,
-    180: Image.Transpose.ROTATE_180,
-    270: Image.Transpose.ROTATE_90,
-}
 
 
 def with_turns(dashboard: dict[str, Any], turns: dict[str, int]) -> dict[str, Any]:
@@ -32,12 +26,5 @@ def with_turns(dashboard: dict[str, Any], turns: dict[str, int]) -> dict[str, An
 
 
 def turned_by_pillow(picture: Image.Image, point: Point, degrees: int) -> Image.Image:
-    """Turn all of a picture about a point, and cut off what leaves it."""
-    room = max(picture.size)
-    x, y = point[0] + room, point[1] + room
-    square = ImageOps.expand(picture, 2 * room, "white").crop(
-        (x, y, x + 2 * room, y + 2 * room)
-    )
-    turned = Image.new("RGB", picture.size, "white")
-    turned.paste(square.transpose(CLOCKWISE[degrees]), (x - 2 * room, y - 2 * room))
-    return turned
+    """Turn all of a picture clockwise about a point, and cut off what leaves it."""
+    return picture.rotate(-degrees, center=point, fillcolor="white")

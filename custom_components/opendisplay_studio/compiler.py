@@ -89,6 +89,11 @@ type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
 type MakeSharp = Callable[[dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
+# How far beside the display something may be for each of its turns, and still count. Made
+# smaller for the frame of a display it can get nearer: its point and its places are
+# rounded down, by less than two pixels together, at half the size or more. One picture
+# too many is better than a clock that stands still.
+TURNED_REACH: Final = 4
 # How long an Inklet may draw until it counts as one that never ends.
 LATE_SECONDS: Final = 30
 
@@ -122,7 +127,7 @@ class CompiledDashboard:
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
     # Turned primitives by item id, to find what they turn about.
-    turned: dict[str, dict[str, Any]] = field(default_factory=dict)
+    turned_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
     unchecked: Unchecked = field(default_factory=Unchecked)
@@ -195,11 +200,12 @@ def _on_display(placed: Placed, display: DisplayContext) -> bool:
     """Whether a nonempty frame survives the device crop, after its turns."""
     upright = frame_box(placed.item, placed.x, placed.y)
     bounds = turn_of_frames(placed.turns).box(upright)
+    reach = TURNED_REACH * len(placed.turns)
     return (
-        bounds.x < display.width
-        and bounds.right > 0
-        and bounds.y < display.height
-        and bounds.bottom > 0
+        bounds.x < display.width + reach
+        and bounds.right > -reach
+        and bounds.y < display.height + reach
+        and bounds.bottom > -reach
     )
 
 
@@ -1043,7 +1049,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned=_turned_primitives(placed_items, primitives),
+        turned_primitives=_turned_primitives(placed_items, primitives),
         next_changes=_next_changes(
             [
                 jobs[item_id]

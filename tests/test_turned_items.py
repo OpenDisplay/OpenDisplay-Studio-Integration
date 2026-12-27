@@ -6,16 +6,23 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from odl_renderer import generate_image  # type: ignore[import-untyped]
 from PIL import Image, ImageChops
 
 from custom_components.opendisplay_studio import delivery
+from custom_components.opendisplay_studio.compiler import CompiledDashboard
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
     preview_margin,
 )
+from custom_components.opendisplay_studio.expressions import Resolution
+from custom_components.opendisplay_studio.fit_elements import fitted
+from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.margins import Margins, fit_between
+from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.outside_access import Access
+from custom_components.opendisplay_studio.turned_items import margin_with_room
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -42,6 +49,7 @@ type Item = dict[str, Any]
 
 pytestmark = pytest.mark.usefixtures("studio")
 
+SMALL = (128, 296)
 WIDGETS = sorted(DEFAULT_REGISTRY.widget_types)
 
 
@@ -216,14 +224,97 @@ async def test_a_thick_line_that_hangs_out_keeps_its_width(hass: HomeAssistant) 
     assert same(await in_editor(hass, with_turns(value, {"c": 90})), expected)
 
 
+@pytest.mark.parametrize(
+    ("bounds", "element", "expected"),
+    [
+        ((256, 60), {"type": "rectangle"}, 67),
+        # Such a pattern can be stored, and an Inklet can ask for any width.
+        ((51_201, 50_881), {"type": "rectangle_pattern"}, 151),
+        ((256, 592), {"type": "line", "width": 10**9}, 151),
+        ((256, 592), {"type": "text", "stroke_width": 10**9}, 151),
+    ],
+    ids=["a strip", "a pattern", "a line", "a text"],
+)
+def test_the_margin_has_room_for_the_largest_frame_and_no_more(
+    bounds: tuple[int, int], element: dict[str, Any], expected: int
+) -> None:
+    box = Box(0, 0, *bounds)
+    compiled = CompiledDashboard(
+        elements=[element],
+        element_items=["w"],
+        item_bounds={"w": box.as_dict()},
+        turns={"w": ((box, 90),)},
+        warnings=[],
+        dependencies=Resolution(items=[]),
+        yaml="",
+        data_ms=0,
+        compile_ms=0,
+    )
+
+    # The limit is two pixels of ink and one more beside half of the longer side.
+    assert margin_with_room(compiled, SMALL, 51) == expected
+
+
+async def test_the_edge_of_a_text_is_outside_of_its_box(hass: HomeAssistant) -> None:
+    fields = {"value": "Kitchen 21", "size": 30, "anchor": "lt", "stroke_width": 12}
+    edged = primitive("text", "text", x=-128, y=148, stroke_fill="black", **fields)
+    value = checked(
+        [container("c", [edged], x=-32, y=0, width=192, height=296)], size=SMALL
+    )
+    # This place is far to the left of the display, so the upright picture is of a
+    # display that shows it.
+    wide = checked([container("c", [edged], x=368, y=100, width=192, height=296)])
+    whole = turned_by_pillow(await on_display(hass, wide), (464, 248), 90)
+
+    turned = await on_display(hass, with_turns(value, {"c": 90}))
+
+    assert same(turned, whole.crop((400, 100, 528, 396)))
+
+
+async def test_a_code_that_does_not_get_as_small_as_its_place(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fit = fit_between(SMALL, Margins(15, 15, 15, 15))
+    assert fit is not None
+    monkeypatch.setattr(delivery, "fit_on", lambda *_: fit)
+    code: Item = {
+        "type": "qrcode",
+        "data": "ODX",
+        "x": 0,
+        "y": 60,
+        "boxsize": 6,
+        "border": 0,
+    }
+    frame = {"x": 0, "y": 0, "width": 128, "height": 296}
+    value = checked(
+        [container("c", [primitive("code", "qrcode", **code)], **frame)], size=SMALL
+    )
+    # Upright it is wider than the window too, so this picture has room around it.
+    small = translate_elements(fitted([code], fit), 100, 100)
+    upright = await generate_image(328, 496, small)
+    point = (fit.across(64) + 100, fit.down(148) + 100)
+    expected = turned_by_pillow(upright.convert("RGB"), point, 90)
+
+    turned = await on_display(hass, with_turns(value, {"c": 90}))
+
+    x, y, right, bottom = (
+        fit.window.x,
+        fit.window.y,
+        fit.window.right,
+        fit.window.bottom,
+    )
+    window = turned.crop((x, y, right, bottom))
+    assert same(window, expected.crop((x + 100, y + 100, right + 100, bottom + 100)))
+
+
 async def test_a_strip_that_is_longer_than_the_display_is_wide(
     hass: HomeAssistant,
 ) -> None:
     strip = primitive("strip", "rectangle", **black_box(0, 0, 256, 60))
     value = checked(
-        [container("c", [strip], x=-64, y=118, width=256, height=60)], size=(128, 296)
+        [container("c", [strip], x=-64, y=118, width=256, height=60)], size=SMALL
     )
-    expected = Image.new("RGB", (128, 296), "white")
+    expected = Image.new("RGB", SMALL, "white")
     expected.paste("black", (34, 20, 94, 276))
 
     turned = with_turns(value, {"c": 90})
