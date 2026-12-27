@@ -1726,6 +1726,31 @@ With several elements selected, the properties have no Dithering, and a template
 Accepted: a container or group around them sets it for all, except for an Image, which has its own.
 Since: 17.3-2
 
+## Comparing the colors draws the picture twice
+
+While "Show without color handling" is on, Studio draws the picture a second time after each change,
+from the same data. The new preview is shown when both are done, so it takes longer.
+
+Accepted: only the user who compares waits, and the two pictures always belong together.
+Since: 17.4
+
+## Comparing the colors fills the store of temporary pictures twice as fast
+
+The store holds 32 pictures for up to five minutes, those of the editor and those that OpenDisplay
+is about to fetch for a send. With "Show without color handling" on, each change adds two. After 16
+quick changes a picture that waits to be sent can be pushed out, and that send fails.
+
+Accepted: without comparing, 32 changes do the same, and sending again works.
+Since: 17.4
+
+## The question before saving changes of an AI assistant can come again
+
+After such a save, undo and redo can bring back a step that has the changes of the assistant. Saving
+it asks again, and the version gets the mark again. The same happens after an edit during a save.
+
+Accepted: the changes are in the dashboard, so one question too many is better than one too few.
+Since: 22.2c
+
 ## A test picture that is open while the usual dashboard is turned
 
 If the usual dashboard of a display gets another rotation, or OpenDisplay other colors, while a test
@@ -1772,3 +1797,23 @@ Turn on automatic updates or schedule the dashboard to send it at the chosen int
 
 Accepted: the display cannot read the media folder itself.
 Since: 17.11-3
+## Shades are less even if everything is dithered or OpenDisplay makes the colors
+
+A fill such as gray has the same even dots everywhere only while Studio does the colors and the fill
+is not dithered. With "Use only native colors" off, or **Dithering** on for the part, it has the dots
+of the method like everything around it. Without a fitting `epaper-dithering`, OpenDisplay makes the
+dots in its own way.
+
+A fill over a photo of exactly the same color can keep the photo's dots instead of its own.
+
+Accepted: the dots can be less even, and with "None" the shade can become lighter or darker.
+Since: 17.5-1
+
+## A color close to a shade can look different beside it
+
+Only a color exactly a quarter, a half or three quarters between two colors of the display has the
+even dots. One beside it, such as `#828282` next to `#808080`, has the dots of the method, and with
+"None" it becomes black or white.
+
+Accepted: other colors stay as they were. The color picker is to offer the exact ones (17.5-2).
+Since: 17.5-1

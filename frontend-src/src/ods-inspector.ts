@@ -106,6 +106,7 @@ import {
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
+import { selectWarnedButton } from "./select-warned";
 import { warningText } from "./warning-text";
 import "./ods-entity-field";
 import "./ods-expression-field";
@@ -546,6 +547,10 @@ export class OdsInspector extends LitElement {
     return this.structure ? isInside(this.structure, element) : false;
   }
 
+  public get showsProperties(): boolean {
+    return Boolean(this.propertiesPanel?.getClientRects().length);
+  }
+
   /** Puts the focus on the tree or the properties; on the rail if the panel is folded. */
   public focusPart(part: "elements" | "properties"): void {
     const panel = part === "elements" ? this.structure : this.propertiesPanel;
@@ -673,11 +678,15 @@ export class OdsInspector extends LitElement {
     return "itemId" in warning && this.selectedItemIds.includes(warning.itemId);
   }
 
+  private readonly selectWarned = (itemId: string): void =>
+    emit(this, "warned-select", { itemId });
+
   private renderWarnings(warnings: RenderWarning[]): TemplateResult[] {
     return warnings.map(
       (warning) => html`
         <ha-alert class="warning" alert-type="warning">
           ${warningText(warning)}
+          ${selectWarnedButton(warning, this.selectWarned, this.selectedItemIds)}
         </ha-alert>
       `
     );
@@ -686,6 +695,11 @@ export class OdsInspector extends LitElement {
   private renderSelectionWarnings(): TemplateResult[] {
     const warnings = this.preview?.warnings ?? [];
     return this.renderWarnings(warnings.filter((w) => this.isSelected(w)));
+  }
+
+  private renderOtherWarnings(): TemplateResult[] {
+    const warnings = this.preview?.warnings ?? [];
+    return this.renderWarnings(warnings.filter((w) => !this.isSelected(w)));
   }
 
   /** The mark is in the picture and nowhere in the dashboard, so nothing can select it. */
@@ -716,8 +730,7 @@ export class OdsInspector extends LitElement {
       [labels.total, timings.pipeline],
     ];
     return html`
-      ${this.renderWarnings(preview.warnings.filter((w) => !this.isSelected(w)))}
-      ${this.renderBatteryNote(preview)}
+      ${this.renderOtherWarnings()} ${this.renderBatteryNote(preview)}
       <details class="inspector-section telemetry">
         <summary>${strings.inspector.diagnostics}</summary>
         <div class="section-body metrics">
@@ -2141,6 +2154,7 @@ export class OdsInspector extends LitElement {
           : nothing
       }
       ${this.isBasic ? nothing : this.renderSharedSettings()}
+      ${this.renderOtherWarnings()}
     `;
   }
 

@@ -23,7 +23,11 @@ const SMALL = { width: 200, height: 100 };
 const CHANGE = "opendisplay_studio/change_display";
 const DRAW = "opendisplay_studio/preview_sending";
 
-const picture: SendingPreview = { imageUrl: "/tried.png", sourcePrompts: [] };
+const picture: SendingPreview = {
+  imageUrl: "/tried.png",
+  sourcePrompts: [],
+  contrastWarnings: [],
+};
 
 const fitted: DisplayChange = {
   content: { items: [rectangleItem("fitted")] },
@@ -84,7 +88,7 @@ describe("trying another display", () => {
 
     const result = await tried(hass, dashboard, {});
 
-    expect(calls).toEqual([{ type: DRAW, dashboard }]);
+    expect(calls).toEqual([{ type: DRAW, dashboard, checks_contrast: true }]);
     expect(result).toEqual({ ...picture, notes: [] });
   });
 

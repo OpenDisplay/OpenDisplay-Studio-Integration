@@ -1125,8 +1125,23 @@ export const strings = {
     },
   },
 
+  /** The question before changes of an AI assistant go into a Ready dashboard. */
+  assistantSave: {
+    title: "Save the changes of the AI assistant?",
+    shown:
+      "This dashboard is Ready. The Media Source changes, and so do these displays when they next show the dashboard:",
+    notShown:
+      "This dashboard is Ready. The Media Source changes. No display shows the dashboard by itself.",
+    unknown:
+      "This dashboard is Ready. The Media Source changes. Studio could not find out which displays show the dashboard by themselves.",
+    usual: "usual dashboard",
+    inList: "in the list",
+    rule: (name: string): string => `rule “${name}”`,
+  },
+
   versions: {
     title: "Earlier versions",
+    assistantChanges: "With changes of an AI assistant.",
     hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",
     current: (time: string): string => `The version in use was saved ${time}.`,
     list: "Earlier versions, newest first",
@@ -2089,6 +2104,7 @@ export const strings = {
     alignToParent: "Align to the container or the working area",
     grid: "Grid",
     gridTitle: "Show the dots of the snap grid",
+    originalColors: "Show without color handling",
     pan: "Pan",
     panTitle:
       "Pan: the wheel moves the view; Ctrl + wheel zooms. Off: the wheel zooms.",
@@ -2170,6 +2186,19 @@ export const strings = {
       height: (name: string, excess: number): string =>
         `${name}: the text needs ${excess} px more height`,
     },
+    lowContrast: (name: string): string =>
+      `${name}: hard to read on this display. Its color is too close to the one behind it.`,
+    lowContrastInside: (name: string): string =>
+      `A text or icon in ${name} is hard to read on this display. ` +
+      "Its color is too close to the one behind it.",
+    invisible: (name: string): string =>
+      `${name}: can hardly be seen on this display. ` +
+      "It has almost the same color as what is behind it.",
+    invisibleInside: (name: string): string =>
+      `A text or icon in ${name} can hardly be seen on this display. ` +
+      "It has almost the same color as what is behind it.",
+    select: "Select",
+    selectNamed: (name: string): string => `Select ${name}`,
     withDroppedParts: (text: string): string =>
       `${text}. Some parts are not drawn.`,
     elementsDropped: (name: string): string =>

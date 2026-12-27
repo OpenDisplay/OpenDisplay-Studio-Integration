@@ -2644,10 +2644,13 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   properties show the setting only in Advanced; the YAML tab takes it in both.
   - [x] **17.3-1** The setting in the backend and in the YAML tab.
   - [x] **17.3-2** The setting in the properties.
-- [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
+- [x] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the
   dashboard.
+  - [x] **17.5-1** A fill in the color of a shade has the same even dots everywhere.
+  - [ ] **17.5-2** The color picker offers them for the fills of elements and containers.
+  - [ ] **17.5-3** Also for Inklets, the background of the dashboard and rules.
 - [x] **17.6 Uploading a photo.** From the Image element, by picker or by dropping a file. It is
   saved in Home Assistant's media folder through Home Assistant's own upload.
   - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
@@ -2674,14 +2677,14 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.10e** The dialog to paste one, and the entry in the library.
 - [x] **17.11 Photo frame.** An Inklet that shows a picture from a media folder and changes it daily
   or at another interval, in order or mixed. It tells 14.4 when the next one is due.
-- [ ] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
+- [x] **17.12 Low contrast warnings.** Check text and icons against their backgrounds after
   color conversion for the display being previewed, including a temporary one (16.17).
   Name the element or Inklet and explain when its colors are too close or become identical.
   Let the user select it from the warning. Keep warnings out of the picture and leave the
   colors alone. Test a pair that becomes identical on monochrome, a low-contrast pair that
   stays distinct, and clear black on white. Changing displays must refresh the warnings.
-  - [x] **17.12-1** The check in the backend, which nothing asks for yet.
-  - [ ] **17.12-2** The warnings in the editor and the trial of a display, with a button to select.
+  - [x] **17.12-1** The check in the backend.
+  - [x] **17.12-2** The warnings in the editor and the trial of a display, with a button to select.
 - [x] **17.13 Display calibration pictures.** From display settings, preview native color
   swatches, a gray ramp, solid fills, text at several sizes and an alignment grid with
   numbered edge marks. Let the user compare the grid with and without the margins (16.14)
@@ -2984,7 +2987,7 @@ works without it.
     be shared with assistants, and the assistant hears of errors, warnings and positions. Proposals
     wait in memory for the user, apart from the dashboards, for 7 days or until
     a restart, and are forgotten when the switch goes off.
-- [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
+- [x] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying edits the working copy in one undo step and saves nothing. If the working copy or
   saved version changed since the proposal, preserve both and require a fresh review against
   the latest edits. Offer a separate Draft to avoid overwriting work. A separate Draft and a

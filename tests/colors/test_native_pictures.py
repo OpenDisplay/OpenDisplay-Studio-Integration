@@ -12,6 +12,8 @@ from opendisplay import ColorScheme, DitherMode, prepare_image
 from opendisplay.models.capabilities import DeviceCapabilities
 from PIL import Image
 
+from custom_components.opendisplay_studio import rendering
+from custom_components.opendisplay_studio.cache import RenderCache
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
@@ -323,3 +325,37 @@ async def test_there_and_back_is_the_same_dashboard(
     assert before["display"] == first["display"]
     pictures = [await received_by_the_display(hass, one) for one in (first, before)]
     assert same_picture(*pictures)
+
+
+async def test_the_editor_can_compare_with_the_picture_before_its_colors_change(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dashboard = await studio.dashboards.async_create(colorful(palette="spectra6"))
+    studio.cache = RenderCache(ttl_seconds=60, max_items=9)
+
+    async def preview(**fields: Any) -> tuple[Any, Any]:
+        result = (await call("compose_preview", dashboard=dashboard, **fields))[
+            "result"
+        ]
+        original = result.get("originalUrl")
+        return shown_picture(studio, result), original and shown_picture(
+            studio, {"imageUrl": original}
+        )
+
+    usual, nothing = await preview()
+    sent, original = await preview(original_colors=True)
+    refused = await call("preview_sending", dashboard=dashboard, original_colors=True)
+    # A failure of the colors costs no picture, and then there is nothing to compare.
+    monkeypatch.setattr(rendering, "in_native_colors", None)
+    failed, nothing_either = await preview(original_colors=True)
+
+    assert nothing is None
+    assert nothing_either is None
+    assert same_picture(sent, usual)
+    assert (255, 128, 0) not in colors_in(sent)
+    assert same_picture(original, failed)
+    assert (255, 128, 0) in colors_in(original)
+    assert refused["error"]["code"] == "invalid_format"

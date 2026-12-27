@@ -557,6 +557,11 @@ Studio does the colors only if the dashboard has the size of its display, the di
 default "Display mode", and Studio knows its colors. Otherwise, and with the OpenDisplay that comes
 with Home Assistant, Studio sends full color, and OpenDisplay makes the whole picture of dots.
 
+To compare, press **Show without color handling** in the bar above the canvas, the button with the
+two halves. The editor then shows the picture in full color until you press it again or open another
+dashboard. Only the view changes: the display gets the same picture as before. If the picture is in
+full color anyway, the button cannot be pressed, and its tooltip says why.
+
 Three settings are in [Dashboard settings](#change-the-display-and-other-settings), or in the YAML
 tab under `display`. **Use only native colors** and **How dots are placed** are under **Colors**, and
 **Refresh mode** is under **Sending**:
@@ -574,6 +579,8 @@ display:
   This counts only if Studio does the colors. If it cannot, the dialog says why.
 - `ditherMode`: `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`,
   `sierra_lite`, `jarvis_judice_ninke` or `dizzy`. `none` uses the nearest color instead of dots.
+  With only native colors, a fill halfway or a quarter of the way between two colors of the display,
+  such as `gray`, has the same even dots with each of them.
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
 
@@ -615,13 +622,20 @@ fits. Select **Change display**, then the button with the new size.
 To only look at the dashboard on another display, select **Try another display** above the canvas,
 in either editor. Choose a device, a predefined display or a size, and turn it with the arrows. You
 see the picture that display would get, with your unsaved changes and your own data, and below it
-the elements that would be cut or moved. Your colours are kept, and what the display lacks can look
-different there. Without OpenDisplay from HACS you see the nearest colours instead. Nothing is
-changed, saved or sent, and **Close** brings you back to where you were.
+the elements that would be cut or moved, and those that are hard to read there. Your colours are
+kept, and what the display lacks can look different there. Without OpenDisplay from HACS you see the
+nearest colours instead. Nothing is changed, saved or sent, and **Close** brings you back to where
+you were.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/display-trial.webp" alt="The dialog Try on another display with a dashboard on a smaller display" width="640">
 </p>
+
+If a text or icon is hard to read, or can hardly be seen, because its color on the display is too
+close to what is behind it, Studio says so in the editor and in **Try another display**. Press
+**Select** beside the warning to go to the element or Inklet and choose another color. Studio never
+changes the color itself. Without OpenDisplay from HACS it goes by the full-color picture that you
+see, so it can miss colors that only become the same on the display.
 
 Dashboard settings also let you change the language of its widgets or choose a 12- or
 24-hour clock. New dashboards start with the clock in your Home Assistant profile. Older
@@ -773,6 +787,31 @@ of **Insert from file…**, you can also tick **Also save as template**.
 
 Studio keeps up to 100 templates in Home Assistant, so they are in its backups. A template that
 cannot be used any more stays in the list and says why when you click it.
+
+## Let an AI assistant propose a dashboard
+
+If you use an AI assistant with Home Assistant, it can propose a new dashboard or changes to one you
+have. Studio has no AI of its own, and this is off until you turn it on:
+
+1. Open **Settings → Devices & services → OpenDisplay Studio → Configure** and turn on **Let AI
+   assistants use OpenDisplay Studio**. The page says what an assistant can read then. That may go
+   to a cloud provider.
+2. Choose **OpenDisplay Studio** in the settings of your assistant.
+3. Ask it, for example: "Propose a dashboard with the weather and my calendar for the display in the
+   hall."
+
+A proposal only waits. Studio shows it under **Proposals of AI assistants** in the list of
+dashboards, and in the editor of the dashboard that it is about. **Review** shows a preview and sums
+up the changes to a dashboard you have. **Apply** puts them in the editor as one undo step and saves
+nothing. A new dashboard becomes a Draft. **Discard** forgets the proposal. Proposals also go away
+after 7 days, when Home Assistant restarts, or when you turn this off.
+
+Before you save such changes to a Ready dashboard, Studio names the displays that show it. **Earlier
+versions** says which versions were saved with changes of an assistant.
+
+Only administrators who are signed in can ask for this, so a voice speaker cannot. An assistant can
+only use entities for something new that you share under **Voice assistants**. Before you turn this
+off, deselect OpenDisplay Studio in the settings of the assistant, or it may stop answering.
 
 ## Keep a display up to date
 

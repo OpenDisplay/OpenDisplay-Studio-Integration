@@ -7,16 +7,17 @@ display settings and a tree of containers, widgets and ODL primitives, and in Ba
 the grid of regions. The order of the items is the order in which they are drawn. Items
 may overlap and carry persistent visibility and position-lock flags.
 
-Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
-[schedule](#automatic-refreshing), [the rules and messages that run now](#rules), the
-[settings](#margins), a [pause](#pause) and its end, the time of the last update, the [last
-sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). While
-Home Assistant is off it also has the [touch areas](#touch-areas) of the picture on each display. It
-also stores the [group templates](#group-templates) of the Library. The text of a message is never
-stored. For rules it keeps until when their triggers were checked, and for a [list of
-dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
-(ROADMAP 19.9). The options of the config entry keep only whether [AI assistants](#ai-assistants)
-may use Studio.
+Studio stores the dashboards with their earlier versions (`versions.py`). Each may carry one mark,
+`assistantChanges`: it was saved with changes of an [assistant](#ai-assistants). Proposals are only
+in memory. For each display Studio stores the [schedule](#automatic-refreshing), [the rules and
+messages that run now](#rules), the [settings](#margins), a [pause](#pause) and its end, the time of
+the last update, the [last sends](#the-last-sends) and since when [its updates
+fail](#a-display-that-cannot-be-updated). While Home Assistant is off it also has the [touch
+areas](#touch-areas) of the picture on each display. It also stores the [group
+templates](#group-templates) of the Library. The text of a message is never stored. For rules it
+keeps until when their triggers were checked, and for a [list of dashboards](#lists-of-dashboards)
+the place in it. Later it will also keep the user's own looks (ROADMAP 19.9). The options of the
+config entry keep only whether [AI assistants](#ai-assistants) may use Studio.
 
 A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
 one widget in each, and the backend sets the frames.
@@ -452,23 +453,25 @@ for a drive mode, or if the picture has another size than the display. `native_p
 and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
 worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
 the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
-`native_colors.py` makes dots of them afterwards. With `display.nativeColors: false` nothing is
-replaced, and the whole picture is dithered, except for parts whose `dithering` is off. `Placed` in
-`flatten.py` knows the closest `dithering` of each item, and `ContainedDrawing` hands on what
-follows for each element. What is dithered, and what is off by a setting, is drawn once more alone,
-to know its pixels. So are photos that are off, if something else is off too and a light fill gets
-dots. If any of it fails, the picture is drawn again as it was designed. Only if it worked
-`sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of the dashboard. A
-message and the card for hanging ask `colors_of_display` in `delivery.py`, and `settings_of_picture`
-for the same setting. `panel_traits` is what a display is set up as. It is part of `picture_key`,
-and is compared before each upload with what it was when the picture was drawn, in
-`async_send_picture` too. If it differs, the picture is drawn again. See the [color
-spec](docs/color-spec.md).
+`native_colors.py` makes dots of them afterwards: the same 2 x 2 pixels over the whole display for a
+color exactly a quarter, a half or three quarters between two of the palette, and those of the
+method for any other. With `display.nativeColors: false` nothing is replaced, and the whole picture
+is dithered, except for parts whose `dithering` is off. `Placed` in `flatten.py` knows the closest
+`dithering` of each item, and `ContainedDrawing` hands on what follows for each element. What is
+dithered, and what is off by a setting, is drawn once more alone, to know its pixels. So are photos
+that are off, if something else is off too and a light fill gets dots. If any of it fails, the
+picture is drawn again as it was designed. Only if it worked `sending.py` asks for `dither_mode:
+none`. Otherwise the upload has the method of the dashboard. A message and the card for hanging ask
+`colors_of_display` in `delivery.py`, and `settings_of_picture` for the same setting. `panel_traits`
+is what a display is set up as. It is part of `picture_key`, and is compared before each upload with
+what it was when the picture was drawn, in `async_send_picture` too. If it differs, the picture is
+drawn again. See the [color spec](docs/color-spec.md).
 
 If a render `checks_contrast`, `low_contrast.py` finds the texts and icons that are hard to tell from
 what is behind them. They are drawn once more, each in a color that is its number, and compared with
-the finished picture. `ContainedDrawing` makes one warning for each item of that. Nothing asks for
-it yet.
+the finished picture. `ContainedDrawing` makes one warning for each item of that. Only
+`compose_preview` asks for it, and `preview_sending` with `checks_contrast`, which the trial of a
+display sets and the guide and proposals do not. The latter answers `contrastWarnings`.
 
 ### Pause
 
@@ -1599,6 +1602,16 @@ switch (`assistant_access`).
   version that is stored. If the answer is another one, the user gets that and decides again. Apply
   takes the way of the YAML tab: the same question about web addresses, one undo step and no save. A
   separate Draft and a new dashboard take the way of an import.
+- `takeProposal` in the panel sets `assistantChanges: true` in the dashboard, so undo takes it away.
+  A save stores it. The store gives out dashboards without it, so the next save has none. Only
+  `list_versions` tells it, of the version in use and of each earlier one. A save that changes
+  nothing leaves it as it was, and going back to a version brings its mark back. It is no content,
+  and copies, files and the YAML tab do not have it. Only the export of a broken dashboard can, as
+  it is the record as it is stored.
+- Before a dashboard with the mark is saved as Ready, `assistant-save.ts` reads the displays once,
+  for at most 3 seconds, and names those that show it: as the usual one, in their list, or by a rule
+  that is on. The answer counts only for the dashboard as it was then. Overwriting a newer version
+  has a question of its own.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

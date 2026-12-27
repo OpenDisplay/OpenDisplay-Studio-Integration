@@ -35,6 +35,7 @@ from .native_colors import color_library
 from .outside_access import Access
 from .palette import PALETTE_COLORS
 from .primitives import DEFAULT_PRIMITIVES
+from .render_warnings import CONTRAST_CODES
 from .rendering import OdlRenderService
 from .sdk.locale import dashboard_languages
 from .send_checks import known_name, refusal
@@ -301,15 +302,17 @@ async def _async_draw(
             with_margin=editor,
             examples=editor,
             access=Access.WITHOUT_WEB if msg.get("without_web") else Access.FULL,
+            original_colors=msg.get("original_colors", False),
+            checks_contrast=editor or msg.get("checks_contrast", False),
         )
     except Exception as err:  # noqa: BLE001
         report_failed_drawing(connection, msg, err)
     return None
 
 
-def _picture_url(hass: HomeAssistant, rendered: RenderedDashboard) -> str:
+def _picture_url(hass: HomeAssistant, png: bytes) -> str:
     """Offer a picture for a short time, and return where."""
-    token = hass.data[DOMAIN].cache.put(rendered.picture.png)
+    token = hass.data[DOMAIN].cache.put(png)
     return RENDER_HTTP_PATH.replace("{token}", token)
 
 
@@ -327,12 +330,15 @@ async def websocket_list_versions(
     msg: dict[str, Any],
 ) -> None:
     """Return the earlier versions of a dashboard, newest first, without content."""
+    store, dashboard_id = _store(hass), msg["dashboard_id"]
     try:
-        versions = await _store(hass).async_versions(msg["dashboard_id"])
+        versions = await store.async_versions(dashboard_id)
+        has_assistant_changes = store.has_assistant_changes(dashboard_id)
     except (KeyError, VersionsUnreadableError) as err:
         _error(connection, msg, err)
         return
-    connection.send_result(msg["id"], {"versions": versions})
+    result = {"versions": versions, "assistantChanges": has_assistant_changes}
+    connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command(
@@ -359,7 +365,9 @@ async def websocket_preview_version(
         return
     rendered = await _async_draw(hass, connection, msg, dashboard)
     if rendered is not None:
-        connection.send_result(msg["id"], {"imageUrl": _picture_url(hass, rendered)})
+        connection.send_result(
+            msg["id"], {"imageUrl": _picture_url(hass, rendered.picture.png)}
+        )
 
 
 @websocket_api.websocket_command(
@@ -447,6 +455,8 @@ def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     {
         vol.Required("type"): "opendisplay_studio/compose_preview",
         vol.Required("dashboard"): dict,
+        # Also the picture before it gets the colors of the display.
+        vol.Optional("original_colors"): bool,
     }
 )
 @websocket_api.require_admin
@@ -465,10 +475,12 @@ async def websocket_compose_preview(
         return
     compiled = rendered.compiled
     picture = rendered.picture
+    original = rendered.original_png
     connection.send_result(
         msg["id"],
         {
-            "imageUrl": _picture_url(hass, rendered),
+            "imageUrl": _picture_url(hass, picture.png),
+            **({"originalUrl": _picture_url(hass, original)} if original else {}),
             "margin": rendered.margin,
             **_describe_traits(rendered.traits),
             "yaml": compiled.yaml,
@@ -499,6 +511,8 @@ async def websocket_compose_preview(
         vol.Required("dashboard"): dict,
         # For a proposal, whose web addresses the user has not allowed yet.
         vol.Optional("without_web", default=False): bool,
+        # Only when the user looks for what is hard to see, because it takes time.
+        vol.Optional("checks_contrast", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -518,8 +532,13 @@ async def websocket_preview_sending(
     connection.send_result(
         msg["id"],
         {
-            "imageUrl": _picture_url(hass, rendered),
+            "imageUrl": _picture_url(hass, rendered.picture.png),
             "sourcePrompts": source_prompts(rendered),
+            "contrastWarnings": [
+                warning.as_dict()
+                for warning in rendered.compiled.warnings
+                if warning.code in CONTRAST_CODES
+            ],
         },
     )
 

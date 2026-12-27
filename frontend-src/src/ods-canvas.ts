@@ -298,33 +298,33 @@ export class OdsCanvas extends LitElement {
        * Each width is what the longest language needs for all that is still shown. The layers
        * go first, because the structure panel counts them too.
        */
-      @container (max-width: 994px) {
+      @container (max-width: 1038px) {
         .layer-count {
           display: none;
         }
       }
-      @container (max-width: 914px) {
+      @container (max-width: 958px) {
         .free .try-display span {
           display: none;
         }
       }
-      @container (max-width: 759px) {
+      @container (max-width: 803px) {
         .free .padding {
           display: none;
         }
       }
-      @container (max-width: 664px) {
+      @container (max-width: 708px) {
         .free .icon-if-narrow span,
         .basic .try-display span {
           display: none;
         }
       }
-      @container (max-width: 524px) {
+      @container (max-width: 568px) {
         .basic .padding {
           display: none;
         }
       }
-      @container (max-width: 434px) {
+      @container (max-width: 478px) {
         .basic .icon-if-narrow span {
           display: none;
         }
@@ -343,6 +343,11 @@ export class OdsCanvas extends LitElement {
         font-size: 10px;
         line-height: 1;
         white-space: nowrap;
+      }
+      @container (max-width: 560px) {
+        .free .tool-toggle {
+          padding: 0 8px;
+        }
       }
       .arrange-bar {
         display: flex;
@@ -1006,6 +1011,10 @@ export class OdsCanvas extends LitElement {
   /** The group whose children can be selected one by one. */
   @property() public enteredGroupId = "";
   @property({ type: Boolean }) public snapEnabled = true;
+  /** Whether the user wants the picture before it gets the colors of the display. */
+  @property({ type: Boolean }) public showsOriginalColors = false;
+  /** Why the picture has all its colors anyway; there is nothing to compare then. */
+  @property() public fullColorReason?: string;
   /** What aligning and spacing out measure against. */
   @property() public alignTo: AlignTarget = "selection";
   /** True while a catalog drag is in progress, so the stage shows it accepts a drop. */
@@ -1061,6 +1070,8 @@ export class OdsCanvas extends LitElement {
   @state() private gridVisible = true;
   /** Whether the touch areas are shown at all times. */
   @state() private keepsTouch = false;
+  /** The picture in its original colors that can be seen, so that it hides the other one. */
+  @state() private loadedOriginalUrl = "";
   /** While Space is held a drag moves the view, whatever is under the pointer. */
   @state() private spaceHeld = false;
   /** What the view was fitted to last. */
@@ -2091,6 +2102,10 @@ export class OdsCanvas extends LitElement {
     emit(this, "snap-toggle");
   }
 
+  private toggleOriginalColors(): void {
+    emit(this, "original-colors-toggle");
+  }
+
   private deselect(): void {
     emit(this, "item-select", { itemId: "" });
   }
@@ -3032,6 +3047,22 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
+  private renderOriginalColorsToggle(): TemplateResult {
+    const { showsOriginalColors: isOn, fullColorReason } = this;
+    return html`
+      <button
+        class=${classMap({ "tool-toggle": true, active: isOn })}
+        aria-label=${strings.canvas.originalColors}
+        aria-pressed=${isOn}
+        title=${fullColorReason ?? strings.canvas.originalColors}
+        ?disabled=${fullColorReason !== undefined}
+        @click=${this.toggleOriginalColors}
+      >
+        <ha-icon icon="mdi:compare"></ha-icon>
+      </button>
+    `;
+  }
+
   private renderHistoryControls(): TemplateResult {
     return html`
       <div class="history-controls">
@@ -3115,7 +3146,7 @@ export class OdsCanvas extends LitElement {
         ${this.narrow ? nothing : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderGridToggle()}
         ${this.renderSnapToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
     `;
   }
@@ -3129,8 +3160,42 @@ export class OdsCanvas extends LitElement {
         <span class="padding">${strings.canvas.padding(padding)}</span>
         ${this.narrow ? nothing : this.renderHistoryControls()}
         ${this.renderPanToggle()} ${this.renderTouchToggle()}
-        ${this.renderZoomReadout()}
+        ${this.renderOriginalColorsToggle()} ${this.renderZoomReadout()}
       </div>
+    `;
+  }
+
+  /** One that was replaced may still fail, and says nothing about the picture shown now. */
+  private onOriginalFailed({ target }: Event): void {
+    if (target instanceof Element && target.isConnected) {
+      this.toggleOriginalColors();
+    }
+  }
+
+  /**
+   * A reused img can show the old pixels while the next URL loads, so each has its own. In its
+   * original colors it covers the one that is sent, which stays loaded: its address is soon gone.
+   */
+  private renderPicture(
+    url: string,
+    place: Record<string, string>,
+    isOriginal = false
+  ): TemplateResult {
+    return html`
+      ${keyed(
+        url,
+        html`
+          <img
+            class=${isOriginal ? "original-colors" : ""}
+            draggable="false"
+            src=${url}
+            alt=${strings.canvas.previewAlt}
+            style=${styleMap(place)}
+            @load=${isOriginal ? () => (this.loadedOriginalUrl = url) : nothing}
+            @error=${isOriginal ? this.onOriginalFailed : nothing}
+          />
+        `
+      )}
     `;
   }
 
@@ -3142,20 +3207,14 @@ export class OdsCanvas extends LitElement {
     }
     const preview = this.preview;
     const margin = preview.margin ?? 0;
-    // A reused img can show the old pixels while the next URL loads. Replace the
-    // image with its own labels, positioned by the same preview even during edits.
+    const place = this.pixelBox(preview.fit, margin);
+    const originalUrl = this.showsOriginalColors ? preview.originalUrl : "";
+    const isCovered = originalUrl && originalUrl === this.loadedOriginalUrl;
+    const visibility = isCovered ? "hidden" : "visible";
+    // The labels are positioned by the same preview even during edits.
     return html`
-      ${keyed(
-        preview.imageUrl,
-        html`
-          <img
-            draggable="false"
-            src=${preview.imageUrl}
-            alt=${strings.canvas.previewAlt}
-            style=${styleMap(this.pixelBox(preview.fit, margin))}
-          />
-        `
-      )}
+      ${this.renderPicture(preview.imageUrl, { ...place, visibility })}
+      ${originalUrl ? this.renderPicture(originalUrl, place, true) : nothing}
       ${this.renderExampleBadges(preview)}
       ${this.renderClipFrame(margin > 0 || preview.fit !== undefined)}
       ${this.renderFrameCover(preview)}

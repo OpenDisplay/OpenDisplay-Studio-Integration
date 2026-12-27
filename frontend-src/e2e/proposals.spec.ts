@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   callCount,
+  changeDisplay,
   fileWithAddresses,
   expectFocusStaysIn,
   lastCall,
+  openDashboardMenu,
   openGallery,
   openKitchen,
   PHOTO_ADDRESS,
@@ -16,6 +18,7 @@ import type { Dashboard, HomeAssistant } from "../src/types";
 
 const REVIEW = "opendisplay_studio/review_proposal";
 const DISCARD = "opendisplay_studio/discard_proposal";
+const MARK = "With changes of an AI assistant.";
 
 const CHANGE: MockProposal = {
   id: "proposal-1",
@@ -168,6 +171,7 @@ test("Apply is one undo step on top of unsaved work and saves nothing", async ({
   await expect
     .poll(() => editedDashboard(page))
     .toMatchObject({ name: "My kitchen", items: withNames(true) });
+  expect(await editedDashboard(page)).not.toHaveProperty("assistantChanges");
 });
 
 test("a separate Draft leaves the open dashboard as it is", async ({
@@ -267,4 +271,52 @@ test("a proposal cannot be applied while another dashboard is open", async ({
   await expect(proposalDialog(page)).toContainText("Show name: no");
   await expect(button(page, "Open as separate Draft")).toBeEnabled();
   await expect(button(page, "Apply")).toHaveCount(0);
+});
+
+test("saving changes of an assistant asks once and marks the version", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await changeDisplay(page, "hallway", {
+    schedule: { dashboardId: "demo", automatic: true },
+  });
+  await propose(page, CHANGE);
+  await reviewButton(page).click();
+  await button(page, "Apply").click();
+  await button(page, "Set Ready").click();
+
+  await button(page, "Save").click();
+  const question = page.getByRole("dialog", {
+    name: "Save the changes of the AI assistant?",
+  });
+  await expect(question.getByRole("listitem")).toHaveText(
+    /^Hallway.* \(usual dashboard\)$/
+  );
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toHaveCount(0);
+  expect(await callCount(page, UPDATE)).toBe(0);
+
+  // Two presses make one question, and overwriting another save has its own.
+  await page.evaluate(() =>
+    window.__ODS_E2E__.saveElsewhere("demo", { name: "Theirs" })
+  );
+  await page.keyboard.press("Control+s");
+  await page.keyboard.press("Control+s");
+  await question.getByRole("button", { name: "Save" }).click();
+  await expect(question).toHaveCount(0);
+  await page.getByRole("button", { name: /^Overwrite the newer/ }).click();
+  await question.getByRole("button", { name: "Save" }).click();
+  await expect(button(page, "Save")).toBeDisabled();
+  await nameField(page).fill("My kitchen");
+  await button(page, "Save").click();
+  await expect.poll(() => callCount(page, UPDATE)).toBe(3);
+  await expect(question).toHaveCount(0);
+
+  await button(page, "Dashboards").click();
+  await openDashboardMenu(page, "My kitchen");
+  await page.getByRole("menuitem", { name: /^Earlier versions/ }).click();
+  const versions = page.getByRole("dialog", { name: "Earlier versions" });
+  await expect(versions.getByRole("listitem")).toHaveCount(3);
+  await expect(versions.getByRole("listitem").first()).toContainText(MARK);
+  await expect(versions.getByText(MARK)).toHaveCount(1);
 });
