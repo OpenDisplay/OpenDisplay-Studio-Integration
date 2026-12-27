@@ -806,3 +806,40 @@ describe("elements of another version of Studio", () => {
     );
   });
 });
+
+describe("a turned element that is pasted at a point", () => {
+  const anchor = { x: 50, y: 60 };
+
+  it("begins there as it is seen", () => {
+    const frame = { x: 10, y: 20, width: 40, height: 20 };
+    const inklet = { ...widgetItem("inklet"), frame, ...{ rotation: 90 } };
+    const source = dashboardWith([inklet]);
+    const pasted = dashboardWith([]);
+
+    const data = copyItems(source, ["inklet"]);
+    pasteItems(pasted, data, {}, { anchor }, primitiveDefinitions);
+
+    // It begins 10 to the right of and 10 above its upright frame.
+    const at = { x: 40, y: 70, width: 40, height: 20 };
+    expect(itemBounds(pasted.items[0])).toEqual(at);
+  });
+
+  it("knows in another window how large a text was", () => {
+    const text = textItem("text");
+    text.primitive.rotation = 90;
+    const upright = itemBounds(text);
+    const box = { ...upright, width: 80, height: 20 };
+    const picture = {
+      itemBounds: { text: box },
+      itemPivots: { text: { x: box.x + 40, y: box.y + 10 } },
+    };
+    const pasted = dashboardWith([]);
+
+    const data = copyItems(dashboardWith([text]), ["text"], picture);
+    const elsewhere = JSON.parse(JSON.stringify(data));
+    pasteItems(pasted, elsewhere, {}, { anchor }, primitiveDefinitions);
+
+    // 80 x 20 turned about its middle begins 30 to the right and 30 above.
+    expect(itemBounds(pasted.items[0])).toMatchObject({ x: 20, y: 90 });
+  });
+});

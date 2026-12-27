@@ -2791,7 +2791,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   - [ ] **19.7b** Button, handle and snapping.
     - [x] **b1** The arithmetic of turned places in the panel.
     - [x] **b2** Show turned things where they are.
-    - [ ] **b3** Rules that stay: placement, sizes, scaling, grouping and numbers.
+    - [x] **b3** Rules that stay: placement, sizes, scaling, grouping and numbers.
     - [ ] **b4** Move and align a turned thing as it is seen.
     - [ ] **b5** Lock what is not ready, and say why.
     - [ ] **b6** The button, and "Rotation" in the properties.

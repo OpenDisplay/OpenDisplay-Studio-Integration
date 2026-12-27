@@ -296,6 +296,7 @@
     "src/rule-rows.ts",
     "src/entity-value.ts",
     "src/geometry.ts",
+    "src/item-box.ts",
     "src/history.ts",
     "src/i18n.ts",
     "src/item-fields.ts",

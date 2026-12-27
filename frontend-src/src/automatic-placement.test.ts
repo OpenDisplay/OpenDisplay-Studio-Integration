@@ -45,6 +45,16 @@ describe("directPlacementBlocker", () => {
     expect(blocker(upright)).toBeUndefined();
   });
 
+  it.each([widgetItem(), containerItem()])(
+    "names the rotation of a $kind too",
+    (item) => {
+      expect(blocker({ ...item, ...{ rotation: 90 } })).toEqual({
+        field: "rotation",
+        wrapperHelps: true,
+      });
+    }
+  );
+
   it("names a template that places the element, but no other template", () => {
     const placed = { ...textItem(), expressions: { x: "{{ 4 }}" } };
     const turned = { ...textItem(), expressions: { rotation: "{{ 45 }}" } };

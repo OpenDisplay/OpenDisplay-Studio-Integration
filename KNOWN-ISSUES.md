@@ -809,3 +809,10 @@ computer and more on a small one. The result is kept until Home Assistant restar
 changed elements take time, such as a turned clock.
 Accepted: few dashboards turn more than a handful. No step changes it yet.
 Since: 19.7a
+
+## A turned text can shift when its group gets only wider or only higher
+The size of a text is only known from the picture. When a group is resized along one side, a text at
+90 or 270 degrees in it can end up beside its place until it is moved back by hand. With both sides
+resized alike it stays in place.
+Accepted: it needs a turned text in a group that changes its proportions. No step changes it yet.
+Since: 19.7b

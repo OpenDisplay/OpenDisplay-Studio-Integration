@@ -6,11 +6,7 @@ import {
   resizePrimitive,
   type ResizeConstraints,
 } from "./primitive-resize";
-import {
-  isMeasured,
-  primitiveBounds,
-  translatePrimitive,
-} from "./primitive-shape";
+import { itemBounds, translateItem } from "./item-box";
 import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
 import { furthest, isStorable, wayBack } from "./stored-limits";
@@ -22,26 +18,7 @@ import type {
   WidgetDefinition,
 } from "./types";
 
-/**
- * Where an item is drawn. Text and QR codes take their size from `measured`, what the
- * backend reports for the last render; until there is one, or for shapes whose size
- * follows from their fields, the panel works it out itself.
- */
-export const itemBounds = (
-  item: StudioItem,
-  measured?: ItemBounds
-): ItemBounds => {
-  if (item.kind === "widget") {
-    return item.frame;
-  }
-  if (item.kind === "container") {
-    return { x: item.x, y: item.y, width: item.width, height: item.height };
-  }
-  return primitiveBounds(
-    item.primitive,
-    isMeasured(item.primitive) ? measured : undefined
-  );
-};
+export { itemBounds, translateItem };
 
 /** The editable area: the display minus its padding on every side. */
 export const workingArea = (
@@ -64,24 +41,6 @@ export const snapToGrid = (
   enabled
     ? snap(value, dashboard.display.snapSize, dashboard.display.padding)
     : Math.round(value);
-
-export const translateItem = (
-  item: StudioItem,
-  dx: number,
-  dy: number
-): void => {
-  if (item.kind === "widget") {
-    item.frame.x += dx;
-    item.frame.y += dy;
-    return;
-  }
-  if (item.kind === "container") {
-    item.x += dx;
-    item.y += dy;
-    return;
-  }
-  translatePrimitive(item.primitive, dx, dy);
-};
 
 /** Move an item back inside the working area; widgets larger than it are shrunk. */
 export const constrainItem = (

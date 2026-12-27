@@ -6,6 +6,7 @@ import {
   needPlaces,
   type Places,
 } from "./automatic-children";
+import { entryFor } from "./canvas-frames";
 import { boundingBox } from "./container-ops";
 import { freeName } from "./dashboards";
 import { isKnownBinding } from "./entity-rules";
@@ -13,6 +14,7 @@ import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { definitionFor } from "./item-fields";
 import { defaultItemName, itemType } from "./item-names";
+import { ownSeenBox, type PicturedTurns } from "./seen-places";
 import {
   displayOrigin,
   absoluteBox,
@@ -24,6 +26,7 @@ import {
   locate,
   type Offset,
 } from "./tree";
+import { isTurned } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -46,6 +49,11 @@ export interface ClipboardData {
    * display. `withPlaces` finds that out, and only an absolute container needs it.
    */
   source?: Dashboard;
+  /**
+   * The boxes of turned items as they are seen, from where `itemBounds` begins. Only the picture
+   * that they were copied from knows how large a text is.
+   */
+  seen?: Record<string, ItemBounds>;
   /** The copies are called as the items, as a template or a file is known by its name. */
   keepsNames?: boolean;
 }
@@ -74,10 +82,24 @@ export const hasUnknownBindings = (
     );
   });
 
+const seenBoxes = (
+  items: StudioItem[],
+  picture?: PicturedTurns
+): ClipboardData["seen"] =>
+  Object.fromEntries(
+    items.filter(isTurned).map((item) => {
+      const box = itemBounds(item, entryFor(picture?.itemBounds, item.id));
+      const { x, y } = itemBounds(item);
+      const seen = ownSeenBox(item, box, picture);
+      return [item.id, absoluteBox(seen, { x: -x, y: -y })];
+    })
+  );
+
 /** Copies the selection, with everything inside each element. */
 export const copyItems = (
   dashboard: Dashboard,
-  ids: string[]
+  ids: string[],
+  picture?: PicturedTurns
 ): ClipboardData => {
   const copied = topmost(dashboard, ids);
   const items = copied.flatMap((id) => {
@@ -89,17 +111,19 @@ export const copyItems = (
     }
     return [copy];
   });
+  const data = { items, seen: seenBoxes(items, picture) };
   return needPlaces(dashboard.items, copied)
-    ? { items, source: structuredClone(dashboard) }
-    : { items };
+    ? { ...data, source: structuredClone(dashboard) }
+    : data;
 };
 
 /** The clipboard with its elements where they were on the display they were taken from. */
 export const withPlaces = (
-  { items, source, keepsNames }: ClipboardData,
+  { items, source, seen, keepsNames }: ClipboardData,
   places: Places
 ): ClipboardData => ({
   keepsNames,
+  seen,
   items: source
     ? items.flatMap(({ id }) => itemOnDisplay(source.items, id, places) ?? [])
     : items,
@@ -208,11 +232,18 @@ export const besideOthers = (
   return { x: by, y: by };
 };
 
-/** The box around everything on the clipboard, on the display. */
-export const clipboardBox = (data: ClipboardData): ItemBounds | undefined =>
-  data.items.length > 0
-    ? boundingBox(data.items.map((item) => itemBounds(item)))
-    : undefined;
+/** The box around everything on the clipboard as it is seen, on the display. */
+export const clipboardBox = ({
+  items,
+  seen,
+}: ClipboardData): ItemBounds | undefined => {
+  const boxOf = (item: StudioItem): ItemBounds => {
+    const upright = itemBounds(item);
+    const known = entryFor(seen, item.id);
+    return known ? absoluteBox(known, upright) : ownSeenBox(item, upright);
+  };
+  return items.length > 0 ? boundingBox(items.map(boxOf)) : undefined;
+};
 
 /**
  * Pastes the clipboard. The copies are moved by `delta` (or so that their box starts at

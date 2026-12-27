@@ -22,6 +22,7 @@ import {
 } from "./layout-controls";
 import { isMisplacedRule, modeOf } from "./misplaced-rules";
 import { sizeLimit } from "./primitives";
+import type { PicturedTurns } from "./seen-places";
 import { isStorable, MAX_DEPTH } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -141,14 +142,16 @@ export const groupRefusal = (
   dashboard: Dashboard,
   ids: string[],
   definitions: PrimitiveDefinition[],
-  measure?: Measure
+  measure?: Measure,
+  picture?: PicturedTurns
 ): Refusal | undefined => {
   const members = ids.flatMap((id) => locate(dashboard.items, id)?.item ?? []);
   if (members.length === 1 && isContainer(members[0])) return undefined;
   const refusal = placementRefusal(members, "absolute", definitions);
   if (refusal) return refusal;
   const grouped = structuredClone(dashboard);
-  const found = locate(grouped.items, groupItems(grouped, ids, measure) ?? "");
+  const groupId = groupItems(grouped, ids, measure, picture);
+  const found = locate(grouped.items, groupId ?? "");
   if (!found) return undefined;
   const { item: group, parent } = found;
   if (isTooDeep(grouped.items, parent?.id, group)) {

@@ -87,7 +87,7 @@ export const placedBox = (
     : displayBoxOf(placed.item, placed.offset, measure(placed.item));
 
 /** The same for where it is seen, which is another place when it or a container is turned. */
-const seenBox = (
+export const seenBox = (
   placed: Placed,
   measure: MeasuredBounds,
   seen: SeenPlaces

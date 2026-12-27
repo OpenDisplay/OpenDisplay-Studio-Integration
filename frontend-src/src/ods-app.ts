@@ -47,6 +47,7 @@ import {
 import { columnLines } from "./column-grid";
 import { nudgeItems, snappedStep } from "./nudge";
 import { seenPlaces } from "./seen-places";
+import { ownSeenBox } from "./seen-places";
 import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";
@@ -459,7 +460,7 @@ const writeClipboard = (data: ClipboardData): void => {
 /** Where a group starts when its middle is at a point. */
 const centredAt = (
   { x, y }: Offset,
-  { width, height }: ContainerItem
+  { width, height }: ItemBounds
 ): Offset => ({
   x: Math.round(x - width / 2),
   y: Math.round(y - height / 2),
@@ -2013,7 +2014,10 @@ export class OdsApp extends LitElement {
     group: ContainerItem,
     { parentId }: PasteTarget
   ): Offset {
-    const placed = { ...group, ...centredAt(center, group) };
+    const { x, y, width, height } = group;
+    const seen = ownSeenBox(group, { x, y, width, height });
+    // An upright one that is as large as this is seen, for the columns.
+    const placed = { ...group, ...seen, ...centredAt(center, seen) };
     if (this.current && !parentId && this.snapEnabled) {
       pullToColumns(placed, this.current);
     }
@@ -3025,7 +3029,7 @@ export class OdsApp extends LitElement {
   private copy(itemIds: string[]): void {
     const dashboard = this.current;
     if (!dashboard) return;
-    this.clipboard = copyItems(dashboard, itemIds);
+    this.clipboard = copyItems(dashboard, itemIds, this.preview);
     writeClipboard(this.clipboard);
   }
 
@@ -4540,12 +4544,13 @@ export class OdsApp extends LitElement {
       this.current,
       itemIds,
       this.primitives,
-      this.measured
+      this.measured,
+      this.preview
     );
     if (this.refuse(refusal)) return;
     let groupId: string | undefined;
     this.mutate((next) => {
-      groupId = groupItems(next, itemIds, this.measured);
+      groupId = groupItems(next, itemIds, this.measured, this.preview);
     });
     if (groupId) this.selectItem(groupId);
   }

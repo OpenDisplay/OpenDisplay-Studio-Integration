@@ -7,7 +7,12 @@
  */
 
 import { entryFor, keptPerPicture } from "./canvas-frames";
-import { rotationOf, wrapDegrees, type Position } from "./rotation";
+import {
+  ROTATION_KEY,
+  rotationOf,
+  wrapDegrees,
+  type Position,
+} from "./rotation";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -110,6 +115,10 @@ export const ownRotation = (item: StudioItem): number => {
   const { rotation }: Rotated = item;
   return rotation ?? 0;
 };
+
+/** Whether an element has an angle of its own, also one that a template sets. */
+export const isTurned = (item: StudioItem): boolean =>
+  ownRotation(item) !== 0 || item.expressions?.[ROTATION_KEY] !== undefined;
 
 const findTurns = (
   items: StudioItem[],

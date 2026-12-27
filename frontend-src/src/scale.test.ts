@@ -247,3 +247,59 @@ describe("a container that arranges its elements, in a group that is resized", (
     });
   });
 });
+
+describe("something turned in a group that gets three times as wide", () => {
+  const turned = { rotation: 90 };
+
+  it("gets longer along the side that is seen as its width", () => {
+    // It is seen at (10, 40) with 20 x 40 pixels.
+    const inklet = {
+      ...widgetItem(),
+      frame: { x: 0, y: 50, width: 40, height: 20 },
+      ...turned,
+    };
+    const shape = rectangleItem("shape", {
+      x_start: 0,
+      y_start: 50,
+      x_end: 39,
+      y_end: 69,
+      ...turned,
+    });
+    const group = containerItem("g", [inklet, shape], { grouped: true });
+
+    scale(group, 3, 1);
+
+    // They are seen at (30, 40) with 60 x 40 pixels. Corners make a rectangle 58 wide.
+    expect(inklet.frame).toEqual({ x: 40, y: 30, width: 40, height: 60 });
+    expect(primitiveOf(shape)).toMatchObject({
+      x_start: 39,
+      y_start: 31,
+      x_end: 78,
+      y_end: 88,
+    });
+  });
+
+  it("changes the factors over for what is in it, and back in the next turn", () => {
+    const frame = { x: 10, y: 10, width: 40, height: 20 };
+    const upright = { ...widgetItem("upright"), frame: { ...frame } };
+    const back = { ...widgetItem("back"), frame: { ...frame }, ...turned };
+    const box = {
+      ...containerItem("box", [upright, back], {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 60,
+      }),
+      ...turned,
+    };
+    const group = containerItem("g", [box], { grouped: true });
+
+    scale(group, 3, 1);
+
+    // It is seen at (20, -20), and then at (60, -20) with 180 x 100 pixels.
+    expect(box).toMatchObject({ x: 100, y: -60, width: 100, height: 180 });
+    expect(upright.frame).toEqual({ x: 10, y: 30, width: 40, height: 60 });
+    // In the box it is seen at (20, 0), and then at (20, 0) with 20 x 120 pixels.
+    expect(back.frame).toEqual({ x: -30, y: 50, width: 120, height: 20 });
+  });
+});

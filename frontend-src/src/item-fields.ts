@@ -2,13 +2,12 @@ import { PALETTE_COLORS } from "./display-profiles";
 import { UNCHANGED, valueFromForm } from "./field-codecs";
 import { isBoxPrimitive, primitiveBounds } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
-import { MAX_WIDGET_PADDING } from "./stored-limits";
+import { hasStoredLimits, MAX_WIDGET_PADDING } from "./stored-limits";
 import { strings } from "./strings";
-import { isAutomatic } from "./tree";
 import type {
-  ContainerItem,
   Dashboard,
   HaFormSchema,
+  ItemBounds,
   PaletteId,
   PrimitiveDefinition,
   PrimitiveField,
@@ -59,53 +58,43 @@ const layoutField = (
   { decimal = false, unit = "px" } = {}
 ): LayoutField => ({ label, key, value, min, max, stored, decimal, unit });
 
+/** The step buttons stop at the limits, which are those of `setItemNumber`. */
+const boxFields = (
+  item: StudioItem,
+  { x, y, width, height }: ItemBounds,
+  { display, items }: Dashboard
+): LayoutField[] => {
+  const labels = strings.fields;
+  const isStored = hasStoredLimits(items, item);
+  const place = (extent: number): [number, number] => {
+    if (isStored) return positionRange(extent);
+    return [item.kind === "container" ? -extent : 0, extent];
+  };
+  const longest = (extent: number): number =>
+    isStored ? sizeLimit(extent) : extent;
+  return [
+    layoutField(labels.x, "x", x, ...place(display.width)),
+    layoutField(labels.y, "y", y, ...place(display.height)),
+    layoutField(labels.width, "width", width, 1, longest(display.width)),
+    layoutField(labels.height, "height", height, 1, longest(display.height)),
+  ];
+};
+
 const widgetLayoutFields = (
   item: WidgetItem,
   dashboard: Dashboard
-): LayoutFields => {
-  const { width, height } = dashboard.display;
-  const labels = strings.fields;
-  return {
-    grid: [
-      layoutField(labels.x, "x", item.frame.x, 0, width),
-      layoutField(labels.y, "y", item.frame.y, 0, height),
-      layoutField(labels.width, "width", item.frame.width, 1, width),
-      layoutField(labels.height, "height", item.frame.height, 1, height),
-    ],
-    extra: [
-      layoutField(
-        labels.innerPadding,
-        "padding",
-        item.layout.padding,
-        0,
-        MAX_WIDGET_PADDING
-      ),
-    ],
-  };
-};
-
-const containerLayoutFields = (
-  item: ContainerItem,
-  dashboard: Dashboard
-): LayoutFields => {
-  const { width, height } = dashboard.display;
-  const labels = strings.fields;
-  // The step buttons stop at the limits, which are those of `setItemNumber`.
-  const automatic = isAutomatic(item);
-  const [minX, maxX] = automatic ? positionRange(width) : [-width, width];
-  const [minY, maxY] = automatic ? positionRange(height) : [-height, height];
-  const maxWidth = automatic ? sizeLimit(width) : width;
-  const maxHeight = automatic ? sizeLimit(height) : height;
-  return {
-    grid: [
-      layoutField(labels.x, "x", item.x, minX, maxX),
-      layoutField(labels.y, "y", item.y, minY, maxY),
-      layoutField(labels.width, "width", item.width, 1, maxWidth),
-      layoutField(labels.height, "height", item.height, 1, maxHeight),
-    ],
-    extra: [],
-  };
-};
+): LayoutFields => ({
+  grid: boxFields(item, item.frame, dashboard),
+  extra: [
+    layoutField(
+      strings.fields.innerPadding,
+      "padding",
+      item.layout.padding,
+      0,
+      MAX_WIDGET_PADDING
+    ),
+  ],
+});
 
 /** A box or line is edited as left, top, width and height, whichever way it was drawn. */
 const cornerLayoutFields = (
@@ -116,16 +105,8 @@ const cornerLayoutFields = (
   if (!isBoxPrimitive(primitive)) {
     return NO_FIELDS;
   }
-  const { width, height } = dashboard.display;
-  const labels = strings.fields;
-  const bounds = primitiveBounds(primitive);
   return {
-    grid: [
-      layoutField(labels.x, "x", bounds.x, 0, width),
-      layoutField(labels.y, "y", bounds.y, 0, height),
-      layoutField(labels.width, "width", bounds.width, 1, width),
-      layoutField(labels.height, "height", bounds.height, 1, height),
-    ],
+    grid: boxFields(item, primitiveBounds(primitive), dashboard),
     extra: [],
   };
 };
@@ -133,19 +114,20 @@ const cornerLayoutFields = (
 const storedLayoutField = (
   field: PrimitiveField,
   values: Record<string, unknown>,
-  dashboard: Dashboard
+  display: Dashboard["display"],
+  isStored: boolean
 ): LayoutField => {
-  const display = dashboard.display;
   const coordinateLimit = field.axis === "x" ? display.width : display.height;
   const isCoordinate = field.shape === "coordinate";
+  const [first, last] = isStored
+    ? positionRange(coordinateLimit)
+    : [0, coordinateLimit];
   return layoutField(
     field.label,
     field.key,
     Number(values[field.key]),
-    isCoordinate ? 0 : resolveLimit(field.min, display, 0),
-    isCoordinate
-      ? coordinateLimit
-      : resolveLimit(field.max, display, coordinateLimit),
+    isCoordinate ? first : resolveLimit(field.min, display, 0),
+    isCoordinate ? last : resolveLimit(field.max, display, coordinateLimit),
     true,
     {
       decimal: field.decimal,
@@ -171,9 +153,12 @@ const storedLayoutFields = (
   dashboard: Dashboard
 ): LayoutFields => {
   const values: Record<string, unknown> = { ...item.primitive };
+  const isStored = hasStoredLimits(dashboard.items, item);
   const grid = definition.fields
     .filter((field) => field.section === "layout" && isGridField(field))
-    .map((field) => storedLayoutField(field, values, dashboard));
+    .map((field) =>
+      storedLayoutField(field, values, dashboard.display, isStored)
+    );
   return { grid, extra: [] };
 };
 
@@ -204,7 +189,7 @@ export const layoutFields = (
     return widgetLayoutFields(item, dashboard);
   }
   if (item.kind === "container") {
-    return containerLayoutFields(item, dashboard);
+    return { grid: boxFields(item, item, dashboard), extra: [] };
   }
   const definition = definitionFor(item, definitions);
   if (!definition) {

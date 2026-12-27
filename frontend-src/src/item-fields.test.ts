@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setItemNumber } from "./dashboard-ops";
 import {
   hasCornerFields,
   layoutFields,
@@ -15,6 +16,7 @@ import {
   widgetItem,
   primitiveDefinitions,
 } from "./test-support";
+import { findItem } from "./tree";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -386,5 +388,58 @@ describe("the shapes with several points or nested settings", () => {
     expect(
       hasCornerFields(primitiveItem("plot", "p"), primitiveDefinitions)
     ).toBe(true);
+  });
+});
+
+describe("the numbers of something turned", () => {
+  const narrow = { x: 60, y: 0, width: 20, height: 100 };
+  const inklet = { ...widgetItem("inklet"), frame: narrow };
+  const shape = rectangleItem("shape");
+  const shown = { width: 100, height: 200 };
+
+  it("go as far as the backend stores them, typed and with the step buttons", () => {
+    const box = containerItem("box", [shape], { x: 50, y: 0 });
+    const turned = dashboardWith(
+      [
+        { ...inklet, ...{ rotation: 90 } },
+        { ...box, ...{ rotation: 270 } },
+      ],
+      shown
+    );
+    const limitsOf = (id: string) => {
+      const item = findItem(turned.items, id);
+      if (!item) throw new Error(id);
+      return layoutFields(item, turned, primitiveDefinitions).grid.map(
+        ({ min, max }) => [min, max]
+      );
+    };
+    const stored = [
+      [-100, 200],
+      [-200, 400],
+      [1, 200],
+      [1, 400],
+    ];
+    expect(limitsOf("inklet")).toEqual(stored);
+    expect(limitsOf("shape")).toEqual(stored);
+
+    // As it is seen, 100 pixels wide, a part of it is still on the display.
+    setItemNumber(turned, "inklet", "x", 120, primitiveDefinitions);
+    // Upright it would be beside the display.
+    setItemNumber(turned, "shape", "y", -190, primitiveDefinitions);
+
+    expect(findItem(turned.items, "inklet")).toMatchObject({
+      frame: { x: 120 },
+    });
+    expect(findItem(turned.items, "shape")).toMatchObject({
+      primitive: { y_start: -190 },
+    });
+  });
+
+  it("stay as they are for an upright one", () => {
+    const upright = dashboardWith([structuredClone(inklet)], shown);
+
+    setItemNumber(upright, "inklet", "x", 120, primitiveDefinitions);
+
+    expect(upright.items[0]).toMatchObject({ frame: { x: 100 } });
   });
 });

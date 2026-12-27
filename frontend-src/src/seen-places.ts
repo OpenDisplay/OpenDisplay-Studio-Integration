@@ -74,6 +74,37 @@ const wholeBox = ({ x, y, width, height }: ItemBounds): ItemBounds => {
   };
 };
 
+const seenFrame = (
+  item: StudioItem,
+  box: ItemBounds,
+  around: Turn,
+  picture: PicturedTurns,
+  degrees = drawnRotation(item, picture)
+): TurnedFrame =>
+  turnedFrame({ box, pivot: pivotIn(picture, item, box), degrees }, around);
+
+const seenBoxAfter = (
+  item: StudioItem,
+  box: ItemBounds,
+  around: Turn,
+  picture: PicturedTurns
+): ItemBounds => {
+  const drawn = drawnRotation(item, picture);
+  const degrees = isQuarterTurn(drawn) ? drawn : 0;
+  if (degrees === 0 && around === NO_TURN) return box;
+  return wholeBox(boundsOf(seenFrame(item, box, around, picture, degrees)));
+};
+
+/**
+ * The box that is seen after the turn of the element itself, in the coordinates of `box`. What
+ * is around it does not count.
+ */
+export const ownSeenBox = (
+  item: StudioItem,
+  box: ItemBounds,
+  picture: PicturedTurns = NOT_PICTURED
+): ItemBounds => seenBoxAfter(item, box, NO_TURN, picture);
+
 /** Where `items` are seen. Without a `picture` that follows from what is stored. */
 export const seenPlaces = (
   items: StudioItem[],
@@ -81,21 +112,8 @@ export const seenPlaces = (
 ): SeenPlaces => {
   const turns = turnsAround(items, canvasFrames(items, picture.itemBounds));
   const around = ({ id }: StudioItem): Turn => turns.get(id) ?? NO_TURN;
-  const seenAt = (
-    item: StudioItem,
-    box: ItemBounds,
-    degrees: number
-  ): TurnedFrame => {
-    const pivot = pivotIn(picture, item, box);
-    return turnedFrame({ box, pivot, degrees }, around(item));
-  };
   return {
-    frameOf: (item, box) => seenAt(item, box, drawnRotation(item, picture)),
-    boxOf: (item, box) => {
-      const drawn = drawnRotation(item, picture);
-      const degrees = isQuarterTurn(drawn) ? drawn : 0;
-      const isTurned = degrees !== 0 || around(item) !== NO_TURN;
-      return isTurned ? wholeBox(boundsOf(seenAt(item, box, degrees))) : box;
-    },
+    frameOf: (item, box) => seenFrame(item, box, around(item), picture),
+    boxOf: (item, box) => seenBoxAfter(item, box, around(item), picture),
   };
 };
