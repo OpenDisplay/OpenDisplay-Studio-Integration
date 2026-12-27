@@ -228,7 +228,10 @@ export interface OdsEventMap {
   /** A setting that the selected elements share has a new value, which is one step. */
   "shared-field-change": { targets: FieldTarget[]; value: unknown };
   /** A section was reset: these fields go back to their defaults, in one step. */
-  "primitive-fields-reset": { values: Record<string, unknown> };
+  "primitive-fields-reset": {
+    values: Record<string, unknown>;
+    dithering?: DitheringChoice;
+  };
   "send-to-device": undefined;
   /** The list of displays to send to was opened. */
   "send-menu-open": undefined;

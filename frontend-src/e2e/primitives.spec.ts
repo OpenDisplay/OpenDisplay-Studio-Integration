@@ -1394,9 +1394,23 @@ test("an Image can do without dots, in one step that can be undone", async ({
   await expect(page.locator(".properties")).toContainText(
     "Light parts can disappear."
   );
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
   await expect.poll(stored).not.toHaveProperty("dithering");
   await expect(dithering).toHaveValue("on");
+
+  await test.step("a reset of the section takes it back too", async () => {
+    await dithering.selectOption("Off");
+    await page.getByRole("button", { name: "cover", exact: true }).click();
+    await page.getByTitle("Reset Appearance to the defaults").click();
+    await expect(dithering).toHaveValue("on");
+    await expect.poll(stored).not.toHaveProperty("dithering");
+    await undo.click();
+    await expect.poll(stored).toMatchObject({
+      dithering: "off",
+      primitive: { resize_method: "cover" },
+    });
+  });
 
   await page.goto("/?no-color-library");
   await openDashboard(page, "Kitchen display");

@@ -9,9 +9,25 @@ import {
   widgetItem,
 } from "./test-support";
 import { findItem } from "./tree";
-import type { DitheringChoice, StudioItem } from "./types";
+import type {
+  Display,
+  DitheringChoice,
+  DisplayDevice,
+  StudioItem,
+} from "./types";
 
 type Setting = DitheringChoice | undefined;
+
+const otherSize: DisplayDevice = {
+  id: "wall",
+  name: "Wall",
+  width: 100,
+  height: 100,
+  rotation: 0,
+  palette: "bw",
+  colors: ["black", "white"],
+  fullColorReason: null,
+};
 
 const photo = primitiveItem("dlimg", "photo");
 
@@ -60,11 +76,23 @@ describe("the dithering of an element", () => {
       const around = { ...containerItem("out", [inside]), dithering: outer };
       const dashboard = dashboardWith([around], { nativeColors });
 
-      const scene = { dashboard, primitives };
+      const scene = { dashboard, primitives, devices: [] };
       expect(ditheringHelp(item, scene)).toContain(help);
-      expect(
-        ditheringHelp(item, { ...scene, hasColorLibrary: false })
-      ).toContain("OpenDisplay from HACS");
     }
   );
+
+  it("promises no dots where Studio makes none", () => {
+    const text = textItem("text");
+    const helpFor = (display: Partial<Display>, hasColorLibrary = true) =>
+      ditheringHelp(text, {
+        dashboard: dashboardWith([text], { nativeColors: false, ...display }),
+        primitives,
+        devices: [otherSize],
+        hasColorLibrary,
+      });
+
+    expect(helpFor({ ditherMode: "none" })).toContain("makes no dots");
+    expect(helpFor({ deviceId: "wall" })).toContain("OpenDisplay resizes");
+    expect(helpFor({}, false)).toContain("OpenDisplay from HACS");
+  });
 });

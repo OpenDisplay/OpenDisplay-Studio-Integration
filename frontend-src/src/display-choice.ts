@@ -7,6 +7,7 @@ import {
   withTurnedColumns,
   type DashboardSource,
 } from "./dashboards";
+import type { ColorSituation } from "./color-settings";
 import { profileById } from "./display-profiles";
 import type {
   Display,
@@ -150,6 +151,18 @@ export const misfitDevice = (
   const device = devices.find(({ id }) => id === display.deviceId);
   return device && !hasSizeOf(display, device) ? device : undefined;
 };
+
+/** What decides who makes the colors of a dashboard on this display. */
+export const colorSituation = (
+  display: Display,
+  devices: DisplayDevice[] = [],
+  hasColorLibrary?: boolean
+): ColorSituation => ({
+  hasColorLibrary,
+  displayReason: devices.find(({ id }) => id === display.deviceId)
+    ?.fullColorReason,
+  isResized: misfitDevice(display, devices) !== undefined,
+});
 
 /** Whether the backend has to fit the elements, and to say whether they fit at all. */
 export const needsNewItems = (before: Display, after: Display): boolean =>
