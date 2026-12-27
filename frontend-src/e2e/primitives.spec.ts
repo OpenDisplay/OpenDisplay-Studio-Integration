@@ -245,6 +245,8 @@ test("offers every primitive in the library, in the backend's order", async ({
     "Icon sequence",
     "Image",
     "QR code",
+    // No primitive, but it adds an Image.
+    "SVG drawing",
     "Progress bar",
     "History plot",
     "Debug grid",
