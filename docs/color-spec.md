@@ -1,13 +1,14 @@
 # Color and dithering
 
-Written 23 December 2026. Every picture that Studio makes for a display has native colors, with dots
-only in its photos and in fills of colors that the display lacks: the preview, the Media Source, a
-send, a short message and the card for hanging a display. The option **Use only native colors** is
-in the YAML tab only, as `display.nativeColors`. Not built yet: its switch, colors that the user
-mixes, the other options below, the measured colors and shades made of dots. This spec belongs to the color targets in the [feature
-targets](../FEATURES.md): photos in the preview, dithering only parts, native colors, and shades
-made of dots. It ranks below the [vision](../VISION.md) and the feature targets. The steps are in
-phase 17 of the [roadmap](../ROADMAP.md).
+Written 23 December 2026. Every picture that Studio makes for a display has native colors, by default
+with dots only in its photos and in fills of colors that the display lacks: the preview, the Media
+Source, a send, a short message and the card for hanging a display. The option **Use only native
+colors** is in the YAML tab only, as `display.nativeColors`. Not built yet: its switch, colors that
+the user mixes, the other options below, the measured colors and shades made of dots. This spec
+belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
+dithering only parts, native colors, and shades made of dots. It ranks below the
+[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
+[roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -32,7 +33,9 @@ Turning first would give other dots than the preview shows.
 - **On:** each pixel outside a dithered part becomes a native color. That includes the soft edges of
   pictures, icons and SVG drawings. [Below](#a-color-that-the-display-lacks) is which color.
 - **Off:** any color can be picked, and the whole picture is dithered. What has exactly a color of
-  the display stays solid. The [replacements below](#a-color-that-the-display-lacks) do not count.
+  the display stays solid. The [replacements below](#a-color-that-the-display-lacks) do not count,
+  but with the method `none` a gray still becomes black or white on a display without grays, and
+  never a color such as red.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
   and back loses nothing.
 

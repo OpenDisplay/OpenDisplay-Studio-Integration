@@ -171,14 +171,13 @@ class TestFiles:
     @pytest.mark.parametrize(
         "settings",
         [
-            BOTH,
+            {"nativeColors": False, **BOTH},
             {"ditherMode": "none"},
             {"refreshMode": "partial"},
-            {"nativeColors": False},
         ],
     )
     def test_a_new_dashboard_gets_those_of_the_file(
-        self, settings: dict[str, str], mode: str, *, as_yaml: bool
+        self, settings: dict[str, Any], mode: str, *, as_yaml: bool
     ) -> None:
         dashboard = created(stored_file(f"version-2-{mode}"))
         plain = export_file(dashboard)
@@ -188,7 +187,8 @@ class TestFiles:
 
         imported = created(yaml.safe_load(text) if as_yaml else json.loads(text))
 
-        assert plain["dashboard"]["display"].keys().isdisjoint(BOTH)
+        optional = {"nativeColors", *BOTH}
+        assert plain["dashboard"]["display"].keys().isdisjoint(optional)
         assert settings.items() <= imported["display"].items()
         assert imported == dashboard
 
