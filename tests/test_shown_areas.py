@@ -262,6 +262,18 @@ async def may_be_from_somebody_else(finger: Finger) -> None:
     await call_of_others(finger.hass, area_id="attic")
 
 
+async def is_for_another_display(finger: Finger) -> None:
+    await call_of_others(finger.hass, device_id="kitchen")
+
+
+async def is_forgotten_by_a_reload(finger: Finger) -> None:
+    """The image entity told of it only before Studio could compare anything."""
+    entity_id = finger.displays.entity(finger.hall, "image")
+    finger.hass.states.async_set(entity_id, dt_util.utcnow().isoformat())
+    await finger.hass.async_block_till_done()
+    finger.hass.states.async_set(entity_id, "unknown")
+
+
 async def is_from_studio(finger: Finger) -> None:
     await finger.show("New", 100)
 
@@ -725,6 +737,25 @@ class TestAfterARestart:
 
         assert finger.touch() is None
 
+    async def test_a_reload_while_they_are_read_does_not_bring_them_back(
+        self, hass: HomeAssistant, finger: Finger, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        await finger.show("Lamp")
+        await stop(hass)
+        load = Store.async_load
+
+        async def load_during_a_reload(store: Store[Any]) -> Any:
+            data = await load(store)
+            if store.key == DELIVERIES_KEY:
+                monkeypatch.setattr(Store, "async_load", load)
+                await finger.displays.load(finger.hall)
+            return data
+
+        monkeypatch.setattr(Store, "async_load", load_during_a_reload)
+        await start(finger, is_another_one_for_the_image_entity)
+
+        assert finger.touch() is None
+
     async def test_none_once_a_picture_of_somebody_else_arrives_that_waited(
         self, hass: HomeAssistant, finger: Finger
     ) -> None:
@@ -748,6 +779,8 @@ class TestAfterARestart:
             (is_from_somebody_else, None),
             (may_be_from_somebody_else, None),
             (is_from_studio, "New"),
+            (is_for_another_display, "Lamp"),
+            (is_forgotten_by_a_reload, None),
         ],
     )
     async def test_a_picture_that_is_sent_while_they_are_read_counts_instead(
@@ -758,7 +791,8 @@ class TestAfterARestart:
         send_another: Callable[[Finger], Awaitable[None]],
         name: str | None,
     ) -> None:
-        finger.displays.remove_entity(finger.hall, "image")
+        if send_another is not is_forgotten_by_a_reload:
+            finger.displays.remove_entity(finger.hall, "image")
         await finger.show("Lamp")
         await stop(hass)
         load = Store.async_load
@@ -856,3 +890,7 @@ class TestStoredAreas:
     def test_nothing_is_refused(self) -> None:
         with pytest.raises(DashboardValidationError):
             restored_areas(None)
+
+    def test_the_length_of_a_list_is_checked_before_its_content(self) -> None:
+        with pytest.raises(DashboardValidationError, match="needs 2 numbers"):
+            restored_areas({**STORED, "size": ["wide"] * 3})

@@ -72,8 +72,10 @@ def _typed[Kind](value: object, kind: type[Kind], name: str) -> Kind:
 
 
 def _numbers(value: object, name: str, count: int) -> list[int]:
-    numbers = [integer(one, name, 0, MOST_PIXELS) for one in _typed(value, list, name)]
-    return numbers if len(numbers) == count else fail(f"{name} needs {count} numbers")
+    numbers = _typed(value, list, name)
+    if len(numbers) != count:
+        fail(f"{name} needs {count} numbers")
+    return [integer(number, name, 0, MOST_PIXELS) for number in numbers]
 
 
 def _sides(value: object, name: str) -> Size:

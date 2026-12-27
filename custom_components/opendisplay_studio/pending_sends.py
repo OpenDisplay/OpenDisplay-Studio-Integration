@@ -379,6 +379,7 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     studio.sent_pictures.async_listen(studio.shown_areas.note_change)
     studio.sent_pictures.async_listen_to_others(studio.shown_areas.note_other_sender)
     async_follow_entities(hass, *IMAGE_ENTITY, studio.shown_areas.note_image_entities)
+    studio.shown_areas.note_image_entities()
     await studio.delivery_times.async_load()
     studio.update_problems.watch()
     # What was sent, and when it arrived, has to be known before anything decides.

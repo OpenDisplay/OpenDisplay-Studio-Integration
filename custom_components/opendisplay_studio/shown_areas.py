@@ -14,7 +14,7 @@ from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
-from .devices import image_states, panel_setup, pixels_per_mm
+from .devices import image_states, list_display_ids, panel_setup, pixels_per_mm
 from .odl import Box
 from .stored_areas import areas_as_dict, restored_areas
 from .touch_areas import fingertip
@@ -85,8 +85,8 @@ class ShownAreas:
         """Know no areas."""
         self._hass = hass
         self._pictures: dict[str, _Picture] = {}
-        # Whether something else has sent since the start.
-        self._has_heard_others = False
+        # Where something else has sent, so that no older areas are restored there.
+        self._replaced: set[str] = set()
 
     @property
     def _sent_pictures(self) -> SentPictures:
@@ -165,8 +165,10 @@ class ShownAreas:
     @callback
     def note_other_sender(self, device_ids: list[str] | None) -> None:
         """Forget what is on displays to which something else sends, None for any."""
-        self._has_heard_others = True
-        for device_id in list(self._pictures) if device_ids is None else device_ids:
+        if device_ids is None:
+            device_ids = [*self._pictures, *list_display_ids(self._hass)]
+        self._replaced.update(device_ids)
+        for device_id in device_ids:
             self.forget(device_id)
 
     @callback
@@ -177,11 +179,12 @@ class ShownAreas:
         It knows of none after a restart, so that one is from something else, also while
         it waits. A reload of OpenDisplay makes the entity forget it again.
         """
-        for device_id, picture in list(self._pictures.items()):
-            if picture.is_restored and image_states(
-                self._hass, device_id, even_if_pending=True
-            ):
-                self.forget(device_id)
+        for device_id in list_display_ids(self._hass):
+            if image_states(self._hass, device_id, even_if_pending=True):
+                self._replaced.add(device_id)
+                picture = self._pictures.get(device_id)
+                if picture is not None and picture.is_restored:
+                    self.forget(device_id)
 
     def stored(self, device_id: str) -> dict[str, Any] | None:
         """Return what is written for a display, None without areas that count now."""
@@ -191,10 +194,10 @@ class ShownAreas:
 
     def restore(self, stored: dict[str, Any]) -> None:
         """Take in what was written for each display, and leave out what is damaged."""
-        if self._has_heard_others:
-            return
         damaged = 0
         for device_id, value in stored.items():
+            if device_id in self._replaced:
+                continue
             try:
                 areas, panel = restored_areas(value)
             except DashboardValidationError:
@@ -202,7 +205,6 @@ class ShownAreas:
                 continue
             restored = _Picture(areas, panel, has_arrived=True, is_restored=True)
             self._pictures.setdefault(device_id, restored)
-        self.note_image_entities()
         if damaged:
             LOGGER.warning(
                 "The touch areas on %d displays could not be read. Taps on them do "

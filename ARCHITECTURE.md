@@ -344,8 +344,9 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 - During an upload, and while any picture waits for the display, there are none. A touch that began
   before the end of the upload does not count.
 - There are none after something else sent to the display, or after OpenDisplay delivered a picture
-  that is no send of Studio, or one that Studio had given up. The first is heard from its call. Home Assistant tells which devices a
-  room, a floor or a label means. If it cannot, no display has areas any more.
+  that is no send of Studio, or one that Studio had given up. The first is heard from its call. Home
+  Assistant tells which devices a room, a floor or a label means. If it cannot, no display has areas
+  any more.
 - If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
   After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
   that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
@@ -364,8 +365,8 @@ rotation and the window of the dashboard, the size of a finger, and the id, name
 - The image entity of OpenDisplay knows of no picture after a restart. As soon as it tells of one,
   also of one that waits, something else sent, and the areas are gone for good. They do not come back
   when a reload of OpenDisplay clears that entity.
-- `ShownAreas` listens before the file is read. If something else sends meanwhile, no stored areas
-  count.
+- `ShownAreas` listens before the file is read. Where something else sends meanwhile, or the image
+  entity told of a picture, the stored areas do not count. Those of the other displays do.
 - Damaged ones are left out, by the limits of a dashboard: 50 areas, their names, and boxes that are
   on it. In that case the log says for how many displays. An older version of Studio ignores them and
   writes the file without them.
