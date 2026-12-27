@@ -1604,3 +1604,12 @@ list compares only the order before and after, and both say the same.
 
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
+
+## Text on a color of an Inklet can be hard to read if everything becomes dots
+
+The School timetable and the Waste collection choose a text color that can be read on a highlight in
+native colors. They do not know when "Use only native colors" is off. Then a few combinations, such
+as white on a red bin on a black, white and yellow display, can still be hard to read.
+
+Accepted: native colors are the default, and another highlight color helps.
+Since: 17.2b-4

@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 from odl_renderer.colors import ColorResolver
 
-from custom_components.opendisplay_studio.missing_colors import replace_missing
+from custom_components.opendisplay_studio.missing_colors import (
+    is_readable,
+    replace_missing,
+)
 from custom_components.opendisplay_studio.native_colors import Dots
 from custom_components.opendisplay_studio.palette import (
     HEX_BY_COLOR,
@@ -180,3 +183,28 @@ def test_colors_inside_an_element_are_ink_too() -> None:
     assert bar["fill"] == BLACK
     assert (code["bgcolor"], code["color"]) == (WHITE, BLACK)
     assert others == before[-2:]
+
+
+@pytest.mark.parametrize(
+    ("palette", "ink", "fill", "expected"),
+    [
+        ("spectra6", "black", "red", True),
+        ("spectra6", "white", "green", True),
+        ("spectra6", "white", "yellow", False),
+        # Both become black, or both the same dots.
+        ("bw", "black", "red", False),
+        ("bw", "blue", "accent", False),
+        ("bw", "white", "yellow", False),
+        ("bw", "black", "yellow", True),
+        # Dots of red and black are darker than the color, and those of cyan are white.
+        ("bwr", "black", "#800000", False),
+        ("spectra6", "white", "#00ffff", False),
+        ("grayscale4", "red", "#555555", False),
+        ("bw", "#ffffff00", "black", False),
+        ("bw", "black", "#00000000", True),
+    ],
+)
+def test_which_text_can_be_read_on_a_fill(
+    palette: str, ink: str, fill: str, *, expected: bool
+) -> None:
+    assert is_readable(ink, fill, "red", palette) is expected

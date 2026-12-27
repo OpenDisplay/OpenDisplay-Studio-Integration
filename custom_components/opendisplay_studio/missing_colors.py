@@ -19,7 +19,15 @@ from odl_renderer.colors import NAMED_COLORS, ColorResolver  # type: ignore[impo
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
-from .palette import Rgb, has_grays, is_gray, lightness_of, palette_inks
+from .palette import (
+    Rgb,
+    has_grays,
+    is_gray,
+    light_of_dots,
+    light_on_paper,
+    lightness_of,
+    palette_inks,
+)
 from .primitives import DEFAULT_PRIMITIVES, FILL, INK, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
@@ -33,6 +41,9 @@ BLACK: Final = _NAMES[0, 0, 0]
 WHITE: Final = _NAMES[255, 255, 255]
 _LIGHT_INK: Final = 0.9
 _LIGHT_AREA: Final = 0.5
+# Contrast as in WCAG. Red on black has 1.7 and can be read, yellow on white has 1.2.
+_READABLE: Final = 1.5
+_READABLE_ON_DOTS: Final = 2
 # In degrees of the color wheel. Dots of two colors further apart look gray.
 _CLOSE: Final = 30
 _CAN_MIX: Final = 120
@@ -64,6 +75,26 @@ def replace_missing(
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
     background = replacing.color(background, FILL)
     return Replaced([*map(replacing.element, elements)], background, replacing.dots)
+
+
+def is_readable(ink: str, fill: str, accent_color: str, palette: str) -> bool:
+    """Return whether a display shows enough of a difference, as far as is known."""
+    resolver = ColorResolver(accent_color)
+    replacing = _Replacing(palette, [*palette_inks(palette).values()], resolver)
+    *text, opacity = resolver.resolve(replacing.color(ink, INK))
+    *area, area_opacity = resolver.resolve(replacing.color(fill, FILL))
+    if area_opacity < 255:
+        return True
+    dots = [made.palette for made in replacing.dots.values()]
+    # Mixed colors can be as dark as on paper or as light as they should be.
+    lights = [] if dots == ["bw"] else [light_on_paper(area)]
+    if dots:
+        lights.append(light_of_dots(lightness_of(area)))
+    light = light_on_paper(text)
+    contrast = min(
+        (max(light, other) + 0.05) / (min(light, other) + 0.05) for other in lights
+    )
+    return opacity == 255 and contrast >= (_READABLE_ON_DOTS if dots else _READABLE)
 
 
 def _hue(color: Rgb) -> float:

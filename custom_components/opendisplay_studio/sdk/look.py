@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
+from custom_components.opendisplay_studio.missing_colors import is_readable
 from custom_components.opendisplay_studio.odl import (
     Box,
     DisplayContext,
@@ -75,6 +76,14 @@ class Look:
         text turns into a pattern of dots.
         """
         return self.visible(display.accent_color if color == ACCENT else color)
+
+    def text_on(self, fill: str, preferred: str, display: DisplayContext) -> str:
+        """Return `preferred` or, if that is hard to read on `fill`, another color."""
+        colors = (preferred, self.ink, self.paper, BLACK, WHITE)
+        accent, palette = display.accent_color, display.palette
+        return next(
+            color for color in colors if is_readable(color, fill, accent, palette)
+        )
 
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""

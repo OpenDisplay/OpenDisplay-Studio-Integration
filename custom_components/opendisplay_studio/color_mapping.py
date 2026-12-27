@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from copy import deepcopy
-from typing import Any, Final, TypeGuard
+from typing import TYPE_CHECKING, Any, Final, TypeGuard
 
 from odl_renderer.colors import (  # type: ignore[import-untyped]
     ACCENT_ALIASES,
@@ -33,7 +33,10 @@ from custom_components.opendisplay_studio.palette import (
     VALUE_BY_HEX,
 )
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
-from custom_components.opendisplay_studio.widgets import WidgetRegistry
+
+if TYPE_CHECKING:
+    # Inklets ask which colors go together, so this must not load them.
+    from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
 # Names the renderer resolves against the display itself: they exist in every palette.
 EVERY_PALETTE: Final = frozenset({"accent", "transparent"})

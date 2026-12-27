@@ -24,6 +24,8 @@
   If it does not fit in its smallest size, Studio says how many pixels are missing.
 - A number or a text that you typed in the properties counts for its element when you press another
   one on the canvas. It was given to the other element, or was lost.
+- The lesson in progress in the School timetable can be read on a black and white display. It was
+  black on black. In the Waste collection the text on a yellow bin is black, no longer white.
 - A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
   because Home Assistant takes that for a list.
 - An emptied text, multiline text or QR code gets its last content back, because without any the
