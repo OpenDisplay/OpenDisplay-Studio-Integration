@@ -288,7 +288,7 @@ test.describe("the context menu", () => {
     await page.keyboard.press("ArrowDown");
     // Paste is dimmed.
     await expect(entry(/^Move up/)).toBeFocused();
-    for (let step = 0; step < 5; step += 1) {
+    for (let step = 0; step < 6; step += 1) {
       await page.keyboard.press("ArrowDown");
     }
     await expect(entry(/^Rename/)).toBeFocused();
