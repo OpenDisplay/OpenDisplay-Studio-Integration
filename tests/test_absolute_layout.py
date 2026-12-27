@@ -242,13 +242,33 @@ async def test_a_text_that_cannot_look_the_same_is_named_and_still_placed(
     assert abs(placed["y"]) < 10
 
 
-async def test_a_text_with_a_box_keeps_its_width(call: Call) -> None:
-    label = text("One two three", max_width=220, fit_height=41, rules={"w": 90})
+@pytest.mark.parametrize(
+    ("anchor", "degrees", "rules", "size"),
+    [
+        ("rb", None, {"w": 90, "h": 60}, (90, 60)),
+        ("mm", 90, {}, (101, 41)),
+    ],
+    ids=["another frame", "turned"],
+)
+async def test_a_text_keeps_the_frame_it_shrinks_to_as_its_box(  # noqa: PLR0913, PLR0917
+    call: Call,
+    draw: Studio,
+    anchor: str,
+    degrees: int | None,
+    rules: Item,
+    size: tuple[int, int],
+) -> None:
+    look = {"size": 40, "max_width": 101, "fit_height": 41, "anchor": anchor}
+    label = text(LONG, rules=rules, **look)
+    children = [text("Before", "a"), label]
+    box = automatic("auto", {**COLUMN, "padding": 9}, children)
+    box["rotation"] = degrees
 
-    result = await freed(call, [automatic("auto", COLUMN, [label])])
-
-    stored = result["container"]["children"][0]["primitive"]
-    assert (stored["max_width"], stored["fit_height"]) == (220, 41)
+    assert await is_unchanged(call, draw, box) == (True, [])
+    result = await freed(call, [box])
+    stored = result["container"]["children"][1]["primitive"]
+    assert (stored["max_width"], stored["fit_height"]) == size
+    assert stored["size"] == 40
 
 
 async def test_the_search_for_wrap_widths_ends(call: Call) -> None:

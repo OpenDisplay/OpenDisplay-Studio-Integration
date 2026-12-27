@@ -2811,7 +2811,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   (`TextFitter.fit` with `min_size`).
   - [x] **a** Fit, draw and export it. `fit_height` in the YAML tab gives a Text a box, as wide as
     its `max_width`. `size` is then the largest size and `min_size` the smallest.
-  - [ ] **b** In automatic layouts.
+  - [x] **b** In automatic layouts: the box is the size it asks for, and it shrinks to its frame.
   - [x] **c** Show and resize the box in the editor.
   - [ ] **d** The switch and its fields in the properties.
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other

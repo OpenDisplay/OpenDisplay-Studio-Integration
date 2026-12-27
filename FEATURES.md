@@ -49,7 +49,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Overflow warnings | A hint in the editor names an Inklet whose content does not fit or that is smaller than its minimum, with the axis and the missing pixels, in English, German and Polish. The same hint names a container that arranges its elements, or a text in one, when something does not fit, and an element without any space. Elements placed over an edge on purpose give none | Later add ink measurements and interactive guides (B47, B48) |
 | **Text and style** | | |
 | Text | One font and size per element; colors can change within the text | Mixed sizes, fonts and colors on one baseline, with line height and line limits (B25) |
-| Text that fits | Text inside Inklets can shrink. A Text element has a fixed size, unless `fit_height` in the YAML tab gives it a box. Then it is drawn in the largest size that fits, not in a container that arranges its elements | A Text element can shrink its text to fit a box (R 19.8) |
+| Text that fits | Text inside Inklets can shrink. A Text element has a fixed size, unless `fit_height` in the YAML tab gives it a box. Then it is drawn in the largest size that fits. In a container that arranges its elements it shrinks to the place that it gets | A Text element can shrink its text to fit a box (R 19.8) |
 | Numbers | Inklets write decimals as 21.5 in English and 21,5 in German and Polish | Keep |
 | Fonts | Bundled and uploaded TTF or OTF files, picked by file | Family, weight and style, with fallback for missing characters (B26, B27) |
 | Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (B30, B31) |
