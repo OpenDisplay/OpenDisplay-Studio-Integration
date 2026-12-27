@@ -1569,6 +1569,7 @@ the next proposal comes or goes. A review of it then says that it does not wait 
 
 Accepted: a timer for this would be more code than the case is worth.
 Since: 22.2a
+
 ## Some lists offer no custom color
 
 The lines of a plot and other lists in an element, and "Background" in Dashboard settings, are edited
