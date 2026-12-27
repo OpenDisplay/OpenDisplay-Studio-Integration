@@ -6409,6 +6409,7 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 		refusedBecause: (e, t) => e === "type" ? "Its type needs a fixed place." : e === "rotation" ? "It is rotated." : e === "visible" ? "Its visibility is not a single expression." : `An expression sets its ${t}.`,
 		notSingle: (e) => `Its ${e} is not a single expression.`,
 		rotated: "This does not work yet with something rotated or in it.",
+		partlyRotated: "Some things do not work yet with something rotated or in it.",
 		numbersWork: "Position and size can be changed in the properties.",
 		groupFirst: "Group it first.",
 		groupOutside: "Add it outside of the container and group it there first.",
@@ -8483,31 +8484,37 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 }, Mp = (e, t, n, r, i, a, o, s) => {
 	let c = e.find((e) => e.original.id === t);
 	if (!c) return [];
-	let l = ti(c.original, { mode: "move" }, n, r, i, {
-		snapEnabled: a && !o?.columns,
-		offset: c.offset,
-		measured: c.measured,
-		picture: c.picture
-	}), u = T(c.original, c.measured), d = T(l, c.measured), f = d.x - u.x, p = d.y - u.y;
+	let { original: l, offset: u, measured: d, picture: f } = c, p = T(l, d), m = (e) => {
+		let t = T(ti(l, { mode: "move" }, n, r, i, {
+			snapEnabled: e,
+			offset: u,
+			measured: d,
+			picture: f
+		}), d);
+		return {
+			x: t.x - p.x,
+			y: t.y - p.y
+		};
+	}, { x: h, y: g } = m(a && !o?.columns);
 	if (o && a && !c.original.locked) {
 		let t = Ep(e), i = lp({
 			...t,
 			x: t.x + n,
 			y: t.y + r
 		}, o, s, {
-			dx: f - n,
-			dy: p - r
-		});
-		f = n + i.dx, p = r + i.dy;
+			dx: h - n,
+			dy: g - r
+		}), a = m(!1);
+		h = i.dx === 0 ? a.x : n + i.dx, g = i.dy === 0 ? a.y : r + i.dy;
 	}
-	let m = (t) => Tp(e, t).filter(({ original: t }) => e.length > 1 && !t.locked).map(({ room: e }) => e), h = Hd(c.original, {
-		x: f,
-		y: p
-	}), { x: g } = Cr(h, m("x")), { y: _ } = Cr(h, m("y"));
+	let _ = (t) => Tp(e, t).filter(({ original: t }) => e.length > 1 && !t.locked).map(({ room: e }) => e), v = Hd(c.original, {
+		x: h,
+		y: g
+	}), { x: y } = Cr(v, _("x")), { y: b } = Cr(v, _("y"));
 	return e.map(({ original: e }) => {
 		let t = structuredClone(e), n = Hd(t, {
-			x: g,
-			y: _
+			x: y,
+			y: b
 		});
 		return t.locked || E(t, n.x, n.y), t;
 	});
@@ -8904,10 +8911,10 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 		Zm(e, t),
 		...a.wrapperHelps ? [o] : []
 	].join(" ");
-}, $m = (e, t) => {
-	if (!e.isHeldByRotation([t.id])) return "";
-	let { rotated: n, numbersWork: r } = A.layoutRules;
-	return e.allows("place", [t.id]) && !t.locked ? `${n} ${r}` : n;
+}, $m = (e, t, n = !1) => {
+	if (!e.isHeldByRotation(t)) return "";
+	let { partlyRotated: r, numbersWork: i } = A.layoutRules;
+	return t.length === 1 && e.allows("place", t) && !n ? `${r} ${i}` : r;
 }, eh = (e, t = !1) => {
 	let n = A.layoutRules;
 	switch (e.reason) {
@@ -10287,6 +10294,7 @@ var qs = 60, Js = 3600, Ys = (e, t) => {
 		refusedBecause: (e, t) => e === "type" ? "Dieser Typ braucht einen festen Platz." : e === "rotation" ? "Das Element ist gedreht." : e === "visible" ? "Seine Sichtbarkeit ist kein einzelner Ausdruck." : `Ein Ausdruck bestimmt den Wert von ${t}.`,
 		notSingle: (e) => `Der Wert von ${e} ist kein einzelner Ausdruck.`,
 		rotated: "Das geht noch nicht mit etwas Gedrehtem oder darin.",
+		partlyRotated: "Manches geht noch nicht mit etwas Gedrehtem oder darin.",
 		numbersWork: "Position und Größe lassen sich in den Eigenschaften ändern.",
 		groupFirst: "Gruppiere es zuerst.",
 		groupOutside: "Füge es außerhalb des Containers hinzu und gruppiere es dort zuerst.",
@@ -22122,10 +22130,10 @@ var CN = 3, wN = 1, TN = .36, EN = .18, DN = 8, ON = (e, t) => ({
     `;
 	}
 	renderReasons(e) {
-		let t = this.selectedItemIds.includes(e.id) ? $m(this.policy, e) : "";
-		if (t) return [this.renderReason("turned-lock", "rotate-right", t)];
-		let { position: n, scalingBlockedBy: r } = kf(e, this.primitives), i = this.lockReason(n, r), a = Bd(e) ? A.canvas.fillsDisplay : "";
-		return [this.renderReason("expression-lock", "function-variant", i), this.renderReason("full-size", "fit-to-screen-outline", a)];
+		let { policy: t, selectedItemIds: n } = this, r = n.includes(e.id) && t.isHeldByRotation([e.id]) ? $m(t, n) : "";
+		if (r) return [this.renderReason("turned-lock", "rotate-right", r)];
+		let { position: i, scalingBlockedBy: a } = kf(e, this.primitives), o = this.lockReason(i, a), s = Bd(e) ? A.canvas.fillsDisplay : "";
+		return [this.renderReason("expression-lock", "function-variant", o), this.renderReason("full-size", "fit-to-screen-outline", s)];
 	}
 	renderReason(e, t, n) {
 		return n ? F`
@@ -40967,7 +40975,7 @@ var xU = 340, SU = 560, CU = () => ({
       <details class="inspector-section" open>
         <summary>${A.inspector.layout}</summary>
         <div class="section-body">
-          ${this.renderNotice($m(this.policy, e))}
+          ${this.renderNotice($m(this.policy, [e.id], e.locked))}
           ${this.renderPlacement(e)} ${this.renderLayoutRules(e)}
           ${this.renderVisibility(e)}
         </div>
@@ -41297,7 +41305,7 @@ var xU = 340, SU = 560, CU = () => ({
 		return F`
       ${this.renderHeader(A.inspector.selectedElements(e), A.inspector.selectionHint, "mdi:select-multiple")}
       ${this.renderSelectionWarnings()}
-      ${this.policy.isHeldByRotation(this.selectedItemIds) ? this.renderNotice(A.layoutRules.rotated) : I}
+      ${this.renderNotice($m(this.policy, this.selectedItemIds))}
       ${this.selectedItemIds.every(this.policy.isAbsolute) ? I : this.renderLayoutNotice(A.inspector.automaticSelection, this.selectedItemIds)}
       ${t ? F`
               <details class="inspector-section" open>

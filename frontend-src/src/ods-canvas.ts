@@ -2167,8 +2167,10 @@ export class OdsCanvas extends LitElement {
    * expression, or both sides of a container follow the display.
    */
   private renderReasons(item: StudioItem): (TemplateResult | typeof nothing)[] {
-    const isSelected = this.selectedItemIds.includes(item.id);
-    const turned = isSelected ? rotationNotice(this.policy, item) : "";
+    const { policy, selectedItemIds } = this;
+    const isHeld =
+      selectedItemIds.includes(item.id) && policy.isHeldByRotation([item.id]);
+    const turned = isHeld ? rotationNotice(policy, selectedItemIds) : "";
     if (turned) {
       return [this.renderReason("turned-lock", "rotate-right", turned)];
     }

@@ -1815,6 +1815,8 @@ export const strings = {
     notSingle: (label: string): string =>
       `Its ${label} is not a single expression.`,
     rotated: "This does not work yet with something rotated or in it.",
+    partlyRotated:
+      "Some things do not work yet with something rotated or in it.",
     numbersWork: "Position and size can be changed in the properties.",
     groupFirst: "Group it first.",
     groupOutside: "Add it outside of the container and group it there first.",

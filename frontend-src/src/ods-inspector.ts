@@ -1181,7 +1181,7 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
-          ${this.renderNotice(rotationNotice(this.policy, item))}
+          ${this.renderNotice(rotationNotice(this.policy, [item.id], item.locked))}
           ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
         </div>
@@ -1768,11 +1768,7 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
-      ${
-        this.policy.isHeldByRotation(this.selectedItemIds)
-          ? this.renderNotice(strings.layoutRules.rotated)
-          : nothing
-      }
+      ${this.renderNotice(rotationNotice(this.policy, this.selectedItemIds))}
       ${
         this.selectedItemIds.every(this.policy.isAbsolute)
           ? nothing

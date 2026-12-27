@@ -18,7 +18,6 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
-import { locate } from "./tree";
 import type { ContainerItem, StudioItem } from "./types";
 
 type Operation = Parameters<ReturnType<typeof designPolicy>["allows"]>[0];
@@ -105,13 +104,14 @@ describe("what does not work yet with something turned", () => {
 
   it("is said with the number fields only where there are some", () => {
     const rows = board({ layoutRules: { display: "flex" } });
-    const noticeOf = ({ items }: ReturnType<typeof board>, id: string) => {
-      const item = locate(items, id)?.item;
-      return item && rotationNotice(designPolicy(items), item);
-    };
+    const noticeOf = ({ items }: ReturnType<typeof board>, ...ids: string[]) =>
+      rotationNotice(designPolicy(items), ids);
 
     expect(noticeOf(board(), "inside")).toMatch(/in it\. Position and size/);
     expect(noticeOf(rows, "inside")).toMatch(/in it\.$/);
+    expect(noticeOf(board(), "inside", "free")).toMatch(/^Some .* in it\.$/);
+    // Several elements have no squares anyway.
+    expect(noticeOf(board(), "inklet", "free")).toBe("");
     expect(noticeOf(board(), "free")).toBe("");
   });
 });
@@ -177,12 +177,28 @@ describe("a turned container", () => {
     expect(reasonOf({ savedBackground: null })).toBeUndefined();
   });
 
-  it("gets a paste beside it, also from something in it", () => {
-    for (const id of ["box", "inside", "deep"]) {
-      expect(pasteTarget(board(), [id]), id).toEqual({
-        parentId: undefined,
-        afterId: "box",
-      });
+  it("gets a paste beside it, but not at a place in it", () => {
+    const nested = board({
+      children: [
+        textItem("inside"),
+        turned(containerItem("inner", [textItem("deep")])),
+      ],
+    });
+    for (const dashboard of [board(), nested]) {
+      for (const id of ["box", "inside", "inner", "deep"]) {
+        expect(pasteTarget(dashboard, [id]), id).toEqual({
+          parentId: undefined,
+          afterId: "box",
+        });
+      }
+      // The place is given where the menu was opened, or a template was let go.
+      const refusal = insertionRefusal(
+        dashboard,
+        [containerItem("copy")],
+        "inner",
+        definitions
+      );
+      expect(refusal?.reason).toBe("rotated");
     }
     expect(pasteTarget(board(), ["upright"])).toEqual({ parentId: "upright" });
   });

@@ -120,12 +120,22 @@ describe("something at a quarter turn is moved by the box that is seen", () => {
         itemRotations: { a: 90 },
       };
 
-      // It is seen from 115 on, and lets go of the display at 400.
+      // It is seen from 115 to 165, so it has left the display at 400 and at -50.
       const at = (dx: number) =>
         dragged(besideNeighbor(text), dx, 0, picture).x;
-      expect([at(126), at(9999)]).toEqual([228, 385]);
+      expect([at(126), at(9999), at(-9999)]).toEqual([228, 385, -65]);
     }
   );
+
+  it("and does not leave the display for an exact hit", () => {
+    const board = dashboardWith(
+      [inklet("a", LYING, 90), shape("outside", [420, 250, 11, 20])],
+      { snapSize: 10 }
+    );
+
+    // Its left edge would be at 420. It stops at 400.
+    expect(dragged(board, 295).x).toBe(375);
+  });
 
   it("and goes to a column, with the mouse and with Shift and an arrow", () => {
     // The columns are 58 pixels wide and begin at 8, 74, 140, 206 and so on.

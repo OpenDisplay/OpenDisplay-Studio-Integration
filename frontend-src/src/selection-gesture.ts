@@ -355,23 +355,16 @@ export const moveSelection = (
 ): StudioItem[] => {
   const primary = targets.find((target) => target.original.id === primaryId);
   if (!primary) return [];
-  const moved = transformItem(
-    primary.original,
-    { mode: "move" },
-    dx,
-    dy,
-    dashboard,
-    {
-      snapEnabled: snapEnabled && !snap?.columns,
-      offset: primary.offset,
-      measured: primary.measured,
-      picture: primary.picture,
-    }
-  );
-  const before = itemBounds(primary.original, primary.measured);
-  const after = itemBounds(moved, primary.measured);
-  let actualX = after.x - before.x;
-  let actualY = after.y - before.y;
+  const { original, offset, measured, picture } = primary;
+  const before = itemBounds(original, measured);
+  const stepOf = (isOnGrid: boolean): Offset => {
+    const options = { snapEnabled: isOnGrid, offset, measured, picture };
+    const move = { mode: "move" } as const;
+    const moved = transformItem(original, move, dx, dy, dashboard, options);
+    const after = itemBounds(moved, measured);
+    return { x: after.x - before.x, y: after.y - before.y };
+  };
+  let { x: actualX, y: actualY } = stepOf(snapEnabled && !snap?.columns);
   if (snap && snapEnabled && !primary.original.locked) {
     const box = targetsBox(targets);
     const pull = snapAdjustment(
@@ -380,8 +373,10 @@ export const moveSelection = (
       sticky,
       { dx: actualX - dx, dy: actualY - dy }
     );
-    actualX = dx + pull.dx;
-    actualY = dy + pull.dy;
+    // Where nothing pulls it, it goes no farther than any element can.
+    const free = stepOf(false);
+    actualX = pull.dx === 0 ? free.x : dx + pull.dx;
+    actualY = pull.dy === 0 ? free.y : dy + pull.dy;
   }
   const roomsAlong = (axis: Axis): Room[] =>
     freeAlong(targets, axis)

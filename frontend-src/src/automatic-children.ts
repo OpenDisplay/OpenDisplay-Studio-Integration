@@ -228,15 +228,17 @@ export const placementText = (
   return sentences.join(" ");
 };
 
-/** Why some of the usual ways to change an element are off, and what works; empty if none is. */
+/** Why something is off for what is selected, and what works; empty if nothing is off. */
 export const rotationNotice = (
   policy: DesignPolicy,
-  item: StudioItem
+  ids: string[],
+  isLocked = false
 ): string => {
-  if (!policy.isHeldByRotation([item.id])) return "";
-  const { rotated, numbersWork } = strings.layoutRules;
-  const hasNumbers = policy.allows("place", [item.id]) && !item.locked;
-  return hasNumbers ? `${rotated} ${numbersWork}` : rotated;
+  if (!policy.isHeldByRotation(ids)) return "";
+  const { partlyRotated, numbersWork } = strings.layoutRules;
+  const hasNumbers =
+    ids.length === 1 && policy.allows("place", ids) && !isLocked;
+  return hasNumbers ? `${partlyRotated} ${numbersWork}` : partlyRotated;
 };
 
 export const refusalText = (refusal: Refusal, isNew = false): string => {

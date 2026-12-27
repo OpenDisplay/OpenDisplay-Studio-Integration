@@ -846,3 +846,9 @@ has in the last picture. Right after its size or its words were changed, that is
 the text can end some pixels off. Doing it again once the picture is there puts it right.
 Accepted: it lasts for a moment. No step changes it yet.
 Since: 19.7b
+
+## A copy can take a dashboard above 256 elements
+Duplicating and pasting do not count the elements. With more than 256 of them the dashboard is still
+shown, but saving is refused until some are deleted. Undo takes the copy back too.
+Accepted: it needs a very full dashboard. No step changes it yet.
+Since: before 19.7b
