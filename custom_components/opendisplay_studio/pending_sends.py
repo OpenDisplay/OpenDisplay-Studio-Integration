@@ -378,6 +378,8 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     # What was sent, and when it arrived, has to be known before anything decides.
     studio.sent_pictures.async_listen(studio.send_log.note_change)
     studio.sent_pictures.async_listen(studio.delivery_times.note)
+    studio.sent_pictures.async_listen(studio.shown_areas.note_change)
+    studio.sent_pictures.async_listen_to_others(studio.shown_areas.note_other_sender)
     studio.sent_pictures.async_listen(studio.pending_sends.note_change)
     studio.schedules.async_listen(lambda _: studio.pending_sends.look_at_all())
     # It tells the refreshing and the panel in turn.
@@ -387,6 +389,7 @@ async def async_pace_sends(hass: HomeAssistant) -> None:
     def note_device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         if event.data["action"] == "remove":
             studio.send_log.forget(event.data["device_id"])
+            studio.shown_areas.forget(event.data["device_id"])
 
     @callback
     def stop(_event: Event) -> None:

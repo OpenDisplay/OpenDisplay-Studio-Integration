@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from .send_history import LoggedSend
     from .send_log import SendLog
+    from .touch_point import SentAreas
 
 # For all displays together, without those that are being uploaded: an upload has its
 # picture in memory anyway. A dashboard of texts takes 10 to 30 KB, a photo that fills
@@ -42,6 +43,8 @@ class KeptPicture:
     rotation: int
     # When it was sent for the first time.
     at: datetime
+    # Where it can be touched, None if it is not of a dashboard.
+    areas: SentAreas | None = None
 
 
 class KeptPictures:
