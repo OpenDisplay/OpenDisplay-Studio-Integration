@@ -1,12 +1,13 @@
 import type { LayoutRules } from "./layout-controls";
 import { itemBounds, translateItem } from "./geometry";
 import { hasOwnSize } from "./layout-resize";
-import { hasTextBox } from "./text-box";
+import { isBoxedText } from "./text-box";
 import { isAutomatic } from "./tree";
 import type {
   ContainerItem,
   FreedContainer,
   ItemBounds,
+  Primitive,
   StudioItem,
 } from "./types";
 
@@ -166,24 +167,31 @@ export const mockAutomaticFrames = (
 
 /**
  * Stores a container or an Inklet in a frame, which also is the box of a text that has one. The
- * harness only moves any other primitive to it.
+ * harness only moves any other primitive to it. What is beside a template stays, as in Studio.
  */
 const storeFrame = (item: StudioItem, frame: ItemBounds): void => {
   if (item.kind === "widget") item.frame = frame;
   else if (item.kind === "container") Object.assign(item, frame);
   else {
-    if (hasTextBox(item.primitive)) {
-      item.primitive.max_width = frame.width;
-      item.primitive.fit_height = frame.height;
-    }
-    const { x, y } = itemBounds(item);
+    const { primitive, expressions } = item;
+    const sides = isBoxedText(item)
+      ? { max_width: frame.width, fit_height: frame.height }
+      : {};
+    const { x, y } = itemBounds({
+      ...item,
+      primitive: { ...primitive, ...sides } as Primitive,
+    });
     translateItem(item, frame.x - x, frame.y - y);
+    for (const [key, side] of Object.entries(sides)) {
+      if (!expressions?.[key]) Object.assign(primitive, { [key]: side });
+    }
   }
 };
 
 /**
  * An automatic container with its elements stored where `bounds` has them on the display.
- * Only a text in a frame that is narrower than it cannot look the same here.
+ * Only a text in a frame that is narrower than it cannot look the same here, or one with a box
+ * that a template makes larger or smaller than its frame.
  */
 export const mockFreedContainer = (
   automatic: ContainerItem,
@@ -198,11 +206,12 @@ export const mockFreedContainer = (
     const frame = bounds[item.id];
     if (!frame) continue;
     storeFrame(item, { ...frame, x: frame.x - x, y: frame.y - y });
-    const isText =
-      item.kind === "primitive" &&
-      item.primitive.type === "text" &&
-      !hasTextBox(item.primitive);
-    if (isText && frame.width < naturalSize(item).width) changed.push(item.id);
+    if (item.kind !== "primitive" || item.primitive.type !== "text") continue;
+    const { width, height } = naturalSize(item);
+    const isChanged = isBoxedText(item)
+      ? width !== frame.width || height !== frame.height
+      : frame.width < width;
+    if (isChanged) changed.push(item.id);
   }
   return { container, changed };
 };

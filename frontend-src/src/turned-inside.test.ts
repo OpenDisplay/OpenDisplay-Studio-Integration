@@ -589,12 +589,14 @@ describe("a copy of something in something turned", () => {
     );
   });
 
-  it("goes by the box of a text that a template has made wider", () => {
-    const text = primitiveItem("text", "text", {
-      ...{ x: 70, y: 40, anchor: "lt" },
-      ...{ max_width: 101, fit_height: 41 },
-    });
-    text.expressions = { max_width: "{{ 161 }}" };
+  it.each([
+    ["width", { max_width: 101, fit_height: 41 }, { max_width: "{{ 161 }}" }],
+    ["height", { max_width: 161 }, { fit_height: "{{ 41 }}" }],
+  ])("goes by the box of a text with a template for its %s", (...box) => {
+    const [, sides, expressions] = box;
+    const place = { x: 70, y: 40, anchor: "lt" };
+    const text = primitiveItem("text", "text", { ...place, ...sides });
+    text.expressions = expressions;
     const picture = {
       itemBounds: { text: boxOf([170, 90, 161, 41]) },
       itemPivots: { text: { x: 190, y: 105 } },

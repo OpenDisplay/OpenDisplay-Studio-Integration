@@ -4,6 +4,7 @@ import type {
   ItemBounds,
   Primitive,
   PrimitiveItem,
+  StudioItem,
   TextPrimitive,
 } from "./types";
 
@@ -12,6 +13,14 @@ type BoxedText = TextPrimitive & { fit_height: number };
 
 export const hasTextBox = (primitive: Primitive): primitive is BoxedText =>
   primitive.type === "text" && typeof primitive.fit_height === "number";
+
+/** The same for an item, where a template alone can also give the text its box. */
+export const isBoxedText = (
+  item: StudioItem
+): item is PrimitiveItem & { primitive: TextPrimitive } =>
+  item.kind === "primitive" &&
+  item.primitive.type === "text" &&
+  (hasTextBox(item.primitive) || item.expressions?.fit_height !== undefined);
 
 /** The primitive with the sides that a template gives its box, which only the picture knows. */
 export const withDrawnBox = (

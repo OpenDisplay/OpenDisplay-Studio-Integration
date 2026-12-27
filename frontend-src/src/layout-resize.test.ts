@@ -32,7 +32,10 @@ describe("the handles of an element in a layout", () => {
     ["grid", "es"],
     ["masonry", "s"],
   ])("are on the sides that a %s leaves to it", (layout, handles) => {
+    const driven = primitiveItem("text", "Driven", { max_width: 80 });
+    driven.expressions = { fit_height: "{{ 30 }}" };
     const elements = [
+      driven,
       widgetItem(),
       rectangleItem(),
       circleItem(),

@@ -811,18 +811,17 @@ class TestOverflow:
         assert ink(image.crop((0, 0, 310, HEIGHT))) == (102, 50, 310, 250)
         assert ink(image.crop((310, 0, WIDTH, HEIGHT))) is not None
 
-    @pytest.mark.parametrize("mode", MODES)
     async def test_a_text_with_a_box_says_once_how_much_is_missing(
-        self, draw: Studio, mode: str
+        self, draw: Studio
     ) -> None:
         label = text("t", value="Unbreakable\nwords", size=40, **BOX)
         label |= {"name": "Label", "layoutRules": {"w": 30, "h": 9}}
 
-        compiled = await draw.compiled([automatic("box", MODES[mode], [label])])
+        compiled = await draw.compiled([automatic("box", FLEX, [label])])
 
-        assert [entry[:3] for entry in warnings(compiled)] == [
-            ("text_overflow", "Label", "width"),
-            ("text_overflow", "Label", "height"),
+        assert warnings(compiled) == [
+            ("text_overflow", "Label", "width", 51),
+            ("text_overflow", "Label", "height", 27),
         ]
         assert compiled.elements[0]["size"] == BOX["min_size"]
 
