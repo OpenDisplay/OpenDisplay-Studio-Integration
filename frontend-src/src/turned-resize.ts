@@ -5,14 +5,12 @@
  */
 
 import { itemBounds } from "./item-box";
-import { drivesGeometry } from "./locks";
 import { remeasured } from "./primitive-shape";
 import type { Position } from "./rotation";
 import { ownFrame, type PicturedTurns } from "./seen-places";
 import type { Axis, Guide, SnapTargets } from "./snapping";
 import { absoluteBox, type Offset } from "./tree";
 import {
-  isQuarterTurn,
   swapsSides,
   turnAbout,
   turnBack,
@@ -20,23 +18,9 @@ import {
   turnPoint,
   type Turn,
 } from "./turned-space";
-import type { ItemBounds, PrimitiveDefinition, StudioItem } from "./types";
+import type { ItemBounds, StudioItem } from "./types";
 
 const OTHER: Record<Axis, Axis> = { x: "y", y: "x" };
-const TEXTS = ["text", "multiline"];
-
-/**
- * Whether something turned by `degrees` has squares. Any number of it can change with its size,
- * so none may come from a template. Only the picture knows the middle of a text.
- */
-export const hasTurnedSquares = (
-  item: StudioItem,
-  degrees: number,
-  definitions: PrimitiveDefinition[]
-): boolean =>
-  isQuarterTurn(degrees) &&
-  !(item.kind === "primitive" && TEXTS.includes(item.primitive.type)) &&
-  !drivesGeometry(item, definitions);
 
 /** The upright box of `item` on the display; texts and codes go by what was measured. */
 export const resizedBox = (

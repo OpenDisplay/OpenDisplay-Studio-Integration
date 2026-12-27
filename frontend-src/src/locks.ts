@@ -4,6 +4,7 @@ import { definitionFor } from "./item-fields";
 import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
 import { ROTATION_KEY } from "./rotation";
 import { isAutomatic, isContainer } from "./tree";
+import { isQuarterTurn } from "./turned-space";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -24,6 +25,7 @@ export interface ItemLocks {
 const FREE: ItemLocks = { position: [], handles: [], scalingBlockedBy: [] };
 
 type Axis = "x" | "y";
+const TEXTS = ["text", "multiline"];
 
 /** The field a west/east or north/south handle writes; a flipped box swaps its ends. */
 const edgeKey = (
@@ -100,6 +102,19 @@ export const drivesGeometry = (
   const locks = itemLocks(item, definitions);
   return locks.position.length > 0 || locks.handles.length > 0;
 };
+
+/**
+ * Whether something turned by `degrees` has squares. Any number of it can change with its size,
+ * so none may come from a template. Only the picture knows the middle of a text.
+ */
+export const hasTurnedSquares = (
+  item: StudioItem,
+  degrees: number,
+  definitions: PrimitiveDefinition[]
+): boolean =>
+  isQuarterTurn(degrees) &&
+  !(item.kind === "primitive" && TEXTS.includes(item.primitive.type)) &&
+  !drivesGeometry(item, definitions);
 
 /** Every element that scaling a group rewrites; a layout in it arranges its own again. */
 const scaledItems = (items: StudioItem[]): StudioItem[] =>
