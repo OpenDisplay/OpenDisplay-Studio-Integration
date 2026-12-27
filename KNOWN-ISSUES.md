@@ -1596,6 +1596,7 @@ OpenDisplay makes the colors nevertheless, and a red text can become dots on bla
 
 Accepted: Dashboard settings say when OpenDisplay makes the colors, and each color can be replaced.
 Since: 17.2b-4
+
 ## A new order can be told of the wrong element
 
 If an assistant proposes to move A behind B, the list of changes can say that B got a new place. The
