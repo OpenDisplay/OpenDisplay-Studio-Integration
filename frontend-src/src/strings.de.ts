@@ -746,6 +746,54 @@ export const german: StringsOverride = {
           "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal.",
       },
     },
+    copy: {
+      open: "Auf ein anderes Display kopieren",
+      choose: (source: string): string =>
+        `Welches Display bekommt den Zeitplan von ${source}? Dazu gehören das übliche Dashboard ` +
+        "oder die Liste, die Abstände der Aktualisierungen, die Ruhezeit und die Regeln.",
+      otherSize:
+        "Es hat eine andere Größe. Deshalb passen diese Dashboards nicht.",
+      to: (target: string): string => `Auf ${target} kopieren`,
+      loading: "Studio sieht nach, was sich ändert…",
+      now: "Jetzt",
+      after: "Nach dem Kopieren",
+      on: "An",
+      off: "Aus",
+      none: "Keine",
+      notInUse: "gerade nicht verwendet",
+      differs: "in Einzelheiten anders",
+      otherOrder: "in anderer Reihenfolge",
+      inList: (dashboard: string, place: number): string =>
+        `${dashboard}, Nummer ${place} in der Liste`,
+      sizes: (picture: string, display: string): string =>
+        `${picture} statt ${display}`,
+      refused: (target: string): string =>
+        `Auf ${target} lässt sich noch nichts kopieren:`,
+      ready: (target: string): string =>
+        `Du kannst jetzt kopieren. Das würde sich auf ${target} ändern:`,
+      notes: {
+        target_damaged:
+          "Die jetzigen Einstellungen des Displays sind unbrauchbar.",
+        turns_left_out: "Beschädigte Einträge der Liste fallen weg",
+        rule_left_out:
+          "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
+        longest_raised: (from: string, to: string): string =>
+          `In der Kopie wird der längste Abstand ${to} statt ${from}, ` +
+          "weil er nicht unter dem kürzesten liegen kann.",
+        button_replaced: (from: string, to: string): string =>
+          `${to} startet sie, nicht ${from}.`,
+        source_named: (source: string): string =>
+          `Was sie startet, gehört noch zu ${source}. Prüfe das nach dem Kopieren.`,
+      },
+      changed:
+        "Inzwischen wurde etwas geändert. Es wurde nichts kopiert. Sieh dir das deshalb noch einmal an.",
+      unsure: "Studio weiß nicht, ob der Zeitplan kopiert wurde.",
+      same: (target: string): string =>
+        `Das Kopieren würde auf ${target} nichts ändern.`,
+      confirm: (target: string): string => `Zeitplan von ${target} ersetzen`,
+      done: (source: string, target: string): string =>
+        `${target} hat jetzt den Zeitplan von ${source}. Beide lassen sich einzeln ändern.`,
+    },
     sentPicture: {
       show: "Bild ansehen",
       of: (time: string, display: string): string =>

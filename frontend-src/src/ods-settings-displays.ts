@@ -539,12 +539,14 @@ export class OdsSettingsDisplays extends LitElement {
   private renderDetails(display: ScheduledDisplay): TemplateResult {
     const arePausesLost = Boolean(this.watch.news?.pausesError);
     const pauseSave = this.pauseSaves.of(display.deviceId);
+    const { displays = [] } = this.watch.news ?? {};
     const details = html`
       <ods-display-details
         ?hidden=${this.openedPage !== undefined}
         data-display=${display.deviceId}
         .hass=${this.hass}
         .display=${this.asShown(display)}
+        .others=${displays.filter((one) => one !== display)}
         .health=${this.health.readings.get(display.deviceId)}
         .pictures=${this.pictures}
         .dashboards=${this.dashboards}

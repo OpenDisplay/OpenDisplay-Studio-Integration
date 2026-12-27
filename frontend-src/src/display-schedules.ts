@@ -237,7 +237,7 @@ export const isOver = (moment: string | undefined, { now }: Clock): boolean =>
 export const nameOf = (
   dashboardId: string,
   { dashboard }: ScheduledDisplay,
-  dashboards: Dashboard[]
+  dashboards: Array<Pick<Dashboard, "id" | "name">>
 ): string | undefined => {
   if (isMessage(dashboardId)) return strings.displays.message.name;
   // This is newer if it was renamed in another browser.

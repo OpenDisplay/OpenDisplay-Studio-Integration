@@ -89,7 +89,7 @@ export const hasMoveRule = ({ rules }: ScheduledDisplay): boolean =>
 export const ruleSentence = (
   rule: UsableRule,
   display: ScheduledDisplay,
-  dashboards: Dashboard[],
+  dashboards: Array<Pick<Dashboard, "id" | "name">>,
   clock: Clock
 ): string => {
   const text = strings.displays.rules;
@@ -171,6 +171,10 @@ export const usualHelp = (display: ScheduledDisplay): string => {
   return display.dashboard ? usualNotShown : chooseUsual;
 };
 
+/** Whether a rule starts or ends at a time of the day. */
+export const hasFixedTime = (rule: StoredRule): boolean =>
+  isUsable(rule) && (rule.until !== null || hasTimeOfDay(rule.triggers));
+
 /** Whether a time shown here is another one on the clock of the reader. */
 export const hasOtherTimes = (
   { running, rules }: ScheduledDisplay,
@@ -183,11 +187,7 @@ export const hasOtherTimes = (
     ...rules.filter(isUsable).map(({ ignoredUntil }) => ignoredUntil),
   ].filter((moment) => !isOver(moment, clock));
   // That is a time of any day, so the difference of today counts.
-  const hasTime = rules.some(
-    (rule) =>
-      isUsable(rule) && (rule.until !== null || hasTimeOfDay(rule.triggers))
-  );
-  return [...shown, ...(hasTime ? [now] : [])].some(
+  return [...shown, ...(rules.some(hasFixedTime) ? [now] : [])].some(
     (moment) => momentText(moment, clock) !== momentText(moment, reader)
   );
 };

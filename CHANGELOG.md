@@ -426,6 +426,9 @@
   start at a time or by a time pattern use the new one, and so does the end of a rule that runs.
 - A time and a button of the display have shortcuts in a rule. The list of displays and the messages
   after a send name the dashboard of the rule that runs, and until when it does.
+- Copy the schedule of a display to another one of the same size. Press "Copy to another display" in
+  its details. Studio shows what will change there before it replaces anything, and names each
+  dashboard that does not fit. Afterwards you can change each display on its own.
 
 ## 0.3.0
 

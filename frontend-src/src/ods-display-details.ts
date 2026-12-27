@@ -57,6 +57,7 @@ import "./ods-display-pause";
 import "./ods-display-rules";
 import "./ods-last-sends";
 import "./ods-quiet-hours";
+import "./ods-schedule-copy";
 import "./ods-value-field";
 
 /** Stands for "not chosen", which a list cannot show. It is never stored. */
@@ -134,6 +135,7 @@ export class OdsDisplayDetails extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
   /** They are of one display and never get another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public others: ScheduledDisplay[] = [];
   @property({ attribute: false }) public health?: DisplayHealth;
   @property({ attribute: false }) public pictures!: KeptPictures;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
@@ -603,8 +605,14 @@ export class OdsDisplayDetails extends LitElement {
         .display=${this.display}
         .dashboards=${this.dashboards}
       ></ods-display-coming>
-      ${this.renderRules()} ${this.renderPause()} ${this.renderLastSends()}
-      ${this.renderMore()}
+      ${this.renderRules()}
+      <ods-schedule-copy
+        .hass=${this.hass}
+        .display=${this.display}
+        .others=${this.others}
+        .dashboards=${this.dashboards}
+      ></ods-schedule-copy>
+      ${this.renderPause()} ${this.renderLastSends()} ${this.renderMore()}
     `;
   }
 }

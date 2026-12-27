@@ -1,3 +1,4 @@
+import type { CopyReview } from "./schedule-copy";
 import type {
   BootstrapResponse,
   ComposePreviewResponse,
@@ -440,6 +441,27 @@ export const setDisplaySchedule = async (
     ...changes,
   });
 };
+
+/** The displays of a copy, and the shortest interval if it changes that. */
+export interface CopyRequest {
+  from_device_id: string;
+  to_device_id: string;
+  minimum_minutes?: number;
+}
+
+/** What a copy of a schedule would change. Nothing is stored. */
+export const reviewScheduleCopy = (
+  hass: HomeAssistant,
+  request: CopyRequest
+): Promise<CopyReview> =>
+  hass.callWS({ type: "opendisplay_studio/review_schedule_copy", ...request });
+
+/** Copies a schedule as the review with this token showed it. */
+export const copySchedule = (
+  hass: HomeAssistant,
+  request: CopyRequest & { token: string }
+): Promise<unknown> =>
+  hass.callWS({ type: "opendisplay_studio/copy_display_schedule", ...request });
 
 /** Stores how many pixels the frame of a display hides at each edge of a picture. */
 export const setDisplayMargins = async (

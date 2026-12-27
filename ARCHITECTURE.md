@@ -835,9 +835,10 @@ a turn is no new choice. The problem report has only the number of entries (`lis
 
 ### Copying a schedule
 
-`schedule_copies.py` copies the schedule of one display to another, after a review. Nothing in the
-panel asks for it yet. Two commands, both for administrators only, take `from_device_id`,
-`to_device_id` and, if the user allows another shortest interval, `minimum_minutes`:
+`schedule_copies.py` copies the schedule of one display to another, after a review. In the
+panel `ods-schedule-copy` shows it from the details of a display, and `schedule-copy.ts` puts it into
+words. Two commands, both for administrators only, take `from_device_id`, `to_device_id` and, if the
+user allows another shortest interval, `minimum_minutes`:
 
 - `opendisplay_studio/review_schedule_copy` stores nothing and answers `{before, after, problems,
   notes, token}`. `before` (null without a schedule that can be used) and `after` have `schedule`

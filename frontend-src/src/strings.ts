@@ -776,6 +776,53 @@ export const strings = {
           "No answer came, so Studio does not know whether this was saved. If it was, this page closes once Home Assistant is back. If it stays open, save again.",
       },
     },
+    /** What a display shows by itself goes to another one, after a look at what changes. */
+    copy: {
+      open: "Copy to another display",
+      choose: (source: string): string =>
+        `Which display gets the schedule of ${source}? That is its usual dashboard or list, ` +
+        "how often it is updated, its quiet hours and its rules.",
+      otherSize: "It has another size, so these dashboards do not fit.",
+      to: (target: string): string => `Copy to ${target}`,
+      loading: "Looking at what changes…",
+      now: "Now",
+      after: "After copying",
+      on: "On",
+      off: "Off",
+      none: "None",
+      notInUse: "not in use now",
+      /** After a rule or a turn that otherwise reads as it does now. */
+      differs: "differs in details",
+      otherOrder: "in another order",
+      inList: (dashboard: string, place: number): string =>
+        `${dashboard}, number ${place} in the list`,
+      sizes: (picture: string, display: string): string =>
+        `${picture} instead of ${display}`,
+      refused: (target: string): string =>
+        `Nothing can be copied to ${target} yet:`,
+      ready: (target: string): string =>
+        `You can copy now. This would change on ${target}:`,
+      notes: {
+        target_damaged: "The settings that the display has now cannot be used.",
+        turns_left_out: "Damaged entries of the list are left out",
+        rule_left_out: "Studio cannot use this rule, so it is left out.",
+        longest_raised: (from: string, to: string): string =>
+          `In the copy, the longest interval becomes ${to} instead of ${from}, ` +
+          "because it cannot be below the shortest one.",
+        button_replaced: (from: string, to: string): string =>
+          `${to} starts it, not ${from}.`,
+        source_named: (source: string): string =>
+          `What starts it still belongs to ${source}. Check that after copying.`,
+      },
+      changed:
+        "Something was changed meanwhile. Nothing has been copied, so look at this again.",
+      unsure: "Studio does not know whether the schedule was copied.",
+      same: (target: string): string =>
+        `Copying would change nothing on ${target}.`,
+      confirm: (target: string): string => `Replace the schedule of ${target}`,
+      done: (source: string, target: string): string =>
+        `${target} has the schedule of ${source} now. You can change each on its own.`,
+    },
     /** The picture of one of the last sends. */
     sentPicture: {
       show: "Show the picture",

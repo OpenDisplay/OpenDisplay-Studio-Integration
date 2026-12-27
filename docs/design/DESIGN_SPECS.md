@@ -106,7 +106,14 @@ the updates. Rarely needed ones stay folded under `More`. A change is stored at 
 button. Only the pixels that the frame hides have one, because the four numbers belong together.
 They stand around a drawing of the display, which can be turned until it hangs like the real one.
 Whoever leaves the details before a change is stored, also for another tab or the list of
-dashboards, is asked first. See [Keeping displays up to
+dashboards, is asked first.
+
+`Copy to another display` stands below the rules. Its dialog first offers the other displays and
+says why one cannot be chosen. Then it shows only what changes, with now and after beside each
+other, or below each other on a phone. What is in the way comes first, each with its place, and then
+there is no button to copy. Otherwise that button names the display whose schedule is replaced.
+
+See [Keeping displays up to
 date](../studio-functionality.md#keeping-displays-up-to-date).
 
 ## 5. New Dashboard
