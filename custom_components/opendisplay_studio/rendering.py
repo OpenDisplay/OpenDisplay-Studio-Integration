@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 from io import BytesIO
@@ -24,7 +25,7 @@ from .fonts import DEFAULT_FONT
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
 from .item_failures import FailureKind, kind_of
 from .late_notice import with_late_notice
-from .low_contrast import find_low_contrast, number_texts
+from .low_contrast import SeenText, find_low_contrast, find_texts, number_texts
 from .measure import font_version
 from .missing_colors import replace_missing
 from .native_colors import Dots, NativeColors, color_library, in_native_colors
@@ -396,6 +397,7 @@ class OdlRenderService:
                 "font_dirs": self._font_dirs,
             }
             painted = None
+            texts: list[SeenText] = []
             if colors is not None:
                 painted = await self._async_painted(
                     elements,
@@ -405,21 +407,23 @@ class OdlRenderService:
                     window,
                     dithering=dithering,
                     show_margin=show_margin,
-                    keeps_drawn=checks_contrast,
+                    checks_contrast=checks_contrast,
                 )
             if painted is None:
-                image = drawn = await self._async_drawn(elements, picture)
-                looks, colors_ms = elements, 0.0
+                image = await self._async_drawn(elements, picture)
+                colors_ms = 0.0
                 cut = _Cut.within(picture, margin, window)
+                if checks_contrast:
+                    texts = await self._async_texts(elements, picture, cut, image)
             else:
-                image, colors_ms, drawn, looks = painted
+                image, colors_ms, texts = painted
                 cut = _Cut(margin, window) if show_margin else _Cut()
             low_contrast = {}
-            if checks_contrast:
-                clear = _Cut(margin, window, (0, 0, 0, 0))
-                low_contrast = await self._async_low_contrast(
-                    looks, picture, clear, drawn, cut.of(image)
-                )
+            if texts:
+                with self._checking():
+                    low_contrast = await asyncio.to_thread(
+                        lambda: find_low_contrast(texts, cut.of(image))
+                    )
             encoded_from = monotonic()
             png = await asyncio.to_thread(
                 _encode_png, image, rotation, cut, show_margin=show_margin
@@ -468,12 +472,12 @@ class OdlRenderService:
         *,
         dithering: list[bool | None] | None,
         show_margin: bool,
-        keeps_drawn: bool,
-    ) -> tuple[Image.Image, float, Image.Image, list[dict[str, Any]]] | None:
+        checks_contrast: bool,
+    ) -> tuple[Image.Image, float, list[SeenText]] | None:
         """
         Return the picture in the colors of the display, and how long the colors took.
 
-        Then follow the picture before that, if it `keeps_drawn`, and its elements.
+        If it `checks_contrast`, the texts and icons to look at follow.
         Return None if that fails. The picture must then be drawn as it was designed.
         """
         try:
@@ -497,6 +501,10 @@ class OdlRenderService:
                 if not colors.dithers_all:
                     picture = {**picture, "background": background}
             image = await self._async_drawn(elements, picture)
+            cut = _Cut.within(picture, margin, window)
+            texts: list[SeenText] = []
+            if checks_contrast:
+                texts = await self._async_texts(elements, picture, cut, image)
             drawn_at = monotonic()
             photos = solid = plain_photos = None
             # What just has the look of the dashboard needs no picture of its own.
@@ -521,21 +529,19 @@ class OdlRenderService:
                 )
             if colors.makes_dots and not colors.dithers_all and any(has_dots):
                 photos = await _async_alone(elements, picture, has_dots)
-            # The colors can change in this very picture.
-            drawn = image.copy() if keeps_drawn else image
             painted = await asyncio.to_thread(
                 _paint,
                 library,
                 image,
                 photos,
                 colors,
-                _Cut.within(picture, margin, window),
+                cut,
                 dots=dots,
                 solid=solid,
                 plain_photos=plain_photos,
                 show_margin=show_margin,
             )
-            return painted, (monotonic() - drawn_at) * 1000, drawn, elements
+            return painted, (monotonic() - drawn_at) * 1000, texts
         except asyncio.CancelledError, GeneratorExit, KeyboardInterrupt, SystemExit:
             raise
         # What cannot be drawn has nothing to do with its colors.
@@ -546,26 +552,31 @@ class OdlRenderService:
             self._tell_once("Pictures stay in full color", kind_of(err))
             return None
 
-    async def _async_low_contrast(
+    async def _async_texts(
         self,
         elements: list[dict[str, Any]],
         picture: dict[str, Any],
-        clear: _Cut,
+        cut: _Cut,
         drawn: Image.Image,
-        shown: Image.Image,
-    ) -> dict[int, WarningCode]:
-        """Return which elements are hard to see, or none if that cannot be found."""
-        try:
-            numbered = number_texts(elements, picture["accent_color"])
+    ) -> list[SeenText]:
+        """Return the texts and icons to look at in the finished picture."""
+        clear, accent = cut._replace(background=(0, 0, 0, 0)), picture["accent_color"]
+        with self._checking():
+            numbered = await asyncio.to_thread(number_texts, elements, accent)
             copies = [copy for copy, *_ in numbered]
             alone = await _async_alone(copies, picture, [True] * len(copies))
             return await asyncio.to_thread(
-                find_low_contrast, numbered, clear.of(alone), clear.of(drawn), shown
+                lambda: find_texts(numbered, clear.of(alone), clear.of(drawn))
             )
-        # A warning never costs the picture.
+        return []
+
+    @contextmanager
+    def _checking(self) -> Iterator[None]:
+        """Go on without a warning if the check fails, which never costs the picture."""
+        try:
+            yield
         except Exception as err:  # noqa: BLE001
             self._tell_once("Could not check for low contrast", kind_of(err))
-            return {}
 
     def _tell_once(self, message: str, failure: FailureKind) -> None:
         """

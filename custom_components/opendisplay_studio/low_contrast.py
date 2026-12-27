@@ -8,7 +8,7 @@ gives their pixels. The finished picture gives the colors, so dots count as they
 from __future__ import annotations
 
 from copy import deepcopy
-from functools import cache, partial, reduce
+from functools import cache, partial
 from typing import Any, Final
 
 from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
@@ -47,6 +47,9 @@ _LIGHT_OF_COLORS: Final = {
 # A copy of a text or icon in a color that is its number, from 1. Then where it is among
 # the elements of the picture, and the colors that it has there.
 type Numbered = tuple[dict[str, Any], int, set[Rgb]]
+# Where that element is among them, the left, top, right and bottom (exclusive) of its
+# surroundings, and masks in there of its ink and of what can be seen of that.
+type SeenText = tuple[int, tuple[int, int, int, int], Image.Image, Image.Image]
 
 
 def number_texts(elements: list[dict[str, Any]], accent_color: str) -> list[Numbered]:
@@ -57,15 +60,14 @@ def number_texts(elements: list[dict[str, Any]], accent_color: str) -> list[Numb
         if element.get("type") not in _CHECKED or len(numbered) == _MOST_NUMBERS:
             continue
         copy = {**RENDERER_DEFAULTS[element["type"]], **deepcopy(element)}
-        # What is not drawn must not count as a color of the element.
-        copy["fill"] = ink = copy.get("color") or copy["fill"]
-        if not copy["stroke_width"]:
-            copy["stroke_fill"] = ink
-        # An outline in another color makes a text readable everywhere. The renderer
-        # breaks a text with its marks, and a number is longer than a name.
-        has_outline = resolver.resolve(ink) != resolver.resolve(copy["stroke_fill"])
-        if has_outline or (copy.get("parse_colors") and copy.get("max_width")):
+        # An outline can make any text readable. A text with marks would break somewhere
+        # else, because a number is longer than a name and can have the delimiter in it.
+        can_break = copy.get("max_width") or copy.get("delimiter")
+        is_unclear = copy["stroke_width"] or (copy.get("parse_colors") and can_break)
+        if is_unclear or not _keeps_numbers(copy):
             continue
+        # What is not drawn must not count as a color of the element.
+        copy["fill"] = copy["stroke_fill"] = copy.get("color") or copy["fill"]
         colors: set[Rgb] = set()
         rename = partial(_numbered, resolver, f"#{len(numbered) + 1:02x}0000", colors)
         walk_color_fields(COLOR_FIELDS[element["type"]], copy, rename)
@@ -74,36 +76,40 @@ def number_texts(elements: list[dict[str, Any]], accent_color: str) -> list[Numb
     return numbered
 
 
+def _keeps_numbers(element: dict[str, Any]) -> bool:
+    """Return whether no pixels are mixed by a turn, and nothing before moves it."""
+    turn, pivot = float(element.get("rotation") or 0), element.get("pivot") or ()
+    is_whole = not element.get("mirror") and all(isinstance(one, int) for one in pivot)
+    return "y" in element and (not turn or (turn % 90 == 0 and is_whole))
+
+
 def _numbered(
     resolver: ColorResolver, number: str, colors: set[Rgb], name: str, *_: object
 ) -> str:
-    """Return the number instead of a color, and note the color."""
+    """Return the number instead of a color, and note the color if it is opaque."""
     red, green, blue, opacity = resolver.resolve(name)
-    if opacity < 255:
-        return name
-    colors.add((red, green, blue))
+    if opacity == 255:
+        colors.add((red, green, blue))
     return number
 
 
-def find_low_contrast(
-    numbered: list[Numbered], alone: Image.Image, drawn: Image.Image, shown: Image.Image
-) -> dict[int, WarningCode]:
+def find_texts(
+    numbered: list[Numbered], alone: Image.Image, drawn: Image.Image
+) -> list[SeenText]:
     """
-    Return what is wrong with which element, by its position.
+    Return where the texts and icons can be seen in the picture, as it was `drawn`.
 
-    `alone` has the copies on nothing. `drawn` is the picture before its colors were
-    changed for the display, which tells what is covered, and `shown` the one after it.
+    `alone` has the copies on nothing. Not yet changed colors tell what is covered.
     """
-    red, *_, opacity = alone.convert("RGBA").split()
-    # A soft edge has another number.
-    numbers = ImageChops.multiply(red, opacity.point(_only(255)))
+    numbers, drawn = alone.convert("RGBA").getchannel("R"), drawn.convert("RGB")
     boxes = _boxes(numbers, len(numbered))
-    drawn, shown = drawn.convert("RGB"), shown.convert("RGB")
-    found = {}
+    icons = {n: boxes[n] for n in boxes if numbered[n - 1][0]["type"] == "icon"}
+    texts = []
     for number, box in boxes.items():
-        above = (other for later, other in boxes.items() if later > number)
-        if any(union([box, other]) == box for other in above):
-            # Only the backdrop of another one, such as a disc behind an icon.
+        _, position, colors = numbered[number - 1]
+        above = [other for later, other in icons.items() if later > number]
+        if number in icons and any(union([box, other]) == box for other in above):
+            # Only the backdrop of another icon, such as a disc.
             continue
         area = (
             max(0, box.x - _AROUND),
@@ -111,12 +117,21 @@ def find_low_contrast(
             min(numbers.width, box.right + _AROUND),
             min(numbers.height, box.bottom + _AROUND),
         )
-        _, position, colors = numbered[number - 1]
         ink = numbers.crop(area).point(_only(number))
         # Something in another color can cover a part.
-        before = drawn.crop(area)
-        uncovered = reduce(ImageChops.lighter, (pixels_of(before, c) for c in colors))
-        seen = ImageChops.darker(ink, uncovered)
+        before, uncovered = drawn.crop(area), Image.new("L", ink.size)
+        for color in colors:
+            uncovered = ImageChops.lighter(uncovered, pixels_of(before, color))
+        texts.append((position, area, ink, ImageChops.darker(ink, uncovered)))
+    return texts
+
+
+def find_low_contrast(
+    texts: list[SeenText], shown: Image.Image
+) -> dict[int, WarningCode]:
+    """Return what is wrong with which element of the finished picture, by position."""
+    shown, found = shown.convert("RGB"), {}
+    for position, area, ink, seen in texts:
         if code := _judged(ink, seen, _light(shown.crop(area))):
             found[position] = code
     return found
@@ -155,10 +170,12 @@ def _judged(
     if seen.histogram()[255] < _LEAST_INK:
         return None
     around = seen.filter(ImageFilter.MaxFilter(2 * _AROUND + 1))
+    # Whole squares, because a smaller one would count as much as they do.
+    whole = (0, 0, light.width + _SQUARE - 1, light.height + _SQUARE - 1)
     parts = []
     for mask in (seen, ImageChops.subtract(around, ink)):
-        lit = Image.composite(light, Image.new("L", mask.size), mask)
-        parts += [part.convert("F").reduce(_SQUARE) for part in (mask, lit)]
+        both = (mask, ImageChops.darker(mask, light))
+        parts += [part.crop(whole).convert("F").reduce(_SQUARE) for part in both]
     squares = [
         (amount, contrast_of(own / amount, behind / beside))
         for amount, own, beside, behind in zip(
@@ -166,8 +183,8 @@ def _judged(
         )
         if amount and beside
     ]
-    whole = sum(amount for amount, _ in squares)
+    total = sum(amount for amount, _ in squares)
     for limit, share, code in _LIMITS:
-        if sum(amount for amount, found in squares if found < limit) > share * whole:
+        if sum(amount for amount, found in squares if found < limit) > share * total:
             return code
     return None

@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from PIL import Image
 
 from custom_components.opendisplay_studio import rendering
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.low_contrast import find_low_contrast
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     WidgetRegistry,
@@ -98,7 +100,6 @@ def warned(rendered: RenderedDashboard) -> dict[str, str]:
     return dict(told)
 
 
-@pytest.mark.parametrize("with_margin", [True, False])
 @pytest.mark.parametrize(
     ("palette", "color", "behind", "code"),
     [
@@ -126,18 +127,10 @@ async def test_which_pairs_are_too_close(  # noqa: PLR0913, PLR0917
     color: str,
     behind: dict[str, Any] | None,
     code: str | None,
-    with_margin: bool,  # noqa: FBT001
 ) -> None:
     items = [behind] if behind else []
 
-    rendered = await drawn(
-        hass,
-        studio,
-        *items,
-        words(color=color),
-        palette=palette,
-        with_margin=with_margin,
-    )
+    rendered = await drawn(hass, studio, *items, words(color=color), palette=palette)
 
     assert warned(rendered) == ({"words": code} if code else {})
 
@@ -155,12 +148,84 @@ async def test_which_pairs_are_too_close(  # noqa: PLR0913, PLR0917
         ),
         pytest.param([words(color="white", x=-700)], id="outside"),
         pytest.param([area("yellow")], id="shape"),
+        pytest.param([area("black"), words(color="red", rotation=35)], id="turned"),
+        pytest.param(
+            [
+                *(words(f"before{number}", x=-700) for number in range(7)),
+                words(color="white", rotation=35, y=150),
+                words("after", color="white", x=-700),
+            ],
+            id="turned beside others",
+        ),
+        pytest.param(
+            [
+                words(
+                    type="multiline",
+                    value="[black]Kitchen[/black]#[black]Home[/black]",
+                    color="white",
+                    delimiter="#",
+                    offset_y=40,
+                    parse_colors=True,
+                )
+            ],
+            id="marks and a delimiter",
+        ),
+        pytest.param(
+            [
+                words(
+                    value="[white]Kitchen[/white]",
+                    parse_colors=True,
+                    stroke_width=2,
+                    stroke_fill="black",
+                )
+            ],
+            id="marks and an outline",
+        ),
     ],
 )
 async def test_what_is_not_checked(
     hass: HomeAssistant, studio: OpenDisplayStudioData, items: list[dict[str, Any]]
 ) -> None:
     assert warned(await drawn(hass, studio, *items, palette="bwry")) == {}
+
+
+async def test_a_text_is_no_backdrop_of_another(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    items = [words(color="white"), text("dot", value="a", x=60, y=66, size=12)]
+
+    assert warned(await drawn(hass, studio, *items, palette="bwry")) == {"words": GONE}
+
+
+async def test_a_text_covered_by_a_color_like_its_number_is_not_seen(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rendering, "color_library", lambda: None)
+
+    assert warned(await drawn(hass, studio, words(), area("#010000"))) == {}
+
+
+def test_the_rest_of_a_row_of_squares_counts_by_its_pixels() -> None:
+    """Of 16 pixels of ink, 12 are black on white, and 4 in half a square are white."""
+    ink = Image.new("L", (12, 8))
+    ink.paste(255, (1, 1, 5, 4))
+    ink.paste(255, (9, 1, 11, 3))
+    shown = Image.new("RGB", ink.size, "white")
+    shown.paste("black", (1, 1, 5, 4))
+
+    assert find_low_contrast([(0, (0, 0, 12, 8), ink, ink)], shown) == {}
+
+
+async def test_the_margin_changes_no_warning(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    items = [words(color="yellow", x=-40), words("dark", y=160, x=-40)]
+
+    for with_margin in (True, False):
+        rendered = await drawn(
+            hass, studio, *items, palette="bwry", with_margin=with_margin
+        )
+        assert warned(rendered) == {"words": HARD}
 
 
 async def test_an_inklet_is_named_once_for_the_worst(
@@ -222,18 +287,20 @@ async def test_the_check_changes_no_pixel(
     assert warned(plain) == {}
 
 
+@pytest.mark.parametrize("step", ["number_texts", "find_texts", "find_low_contrast"])
 async def test_a_failure_of_the_check_keeps_the_picture(
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    step: str,
 ) -> None:
     def fail(*_: object) -> None:
         raise ValueError("secret")
 
     item = words(color="yellow")
     plain = await drawn(hass, studio, item, palette="bwry", checks_contrast=False)
-    monkeypatch.setattr(rendering, "find_low_contrast", fail)
+    monkeypatch.setattr(rendering, step, fail)
 
     for _ in range(2):
         rendered = await drawn(hass, studio, item, palette="bwry")

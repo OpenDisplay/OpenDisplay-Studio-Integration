@@ -54,7 +54,9 @@ _LINE: Final = 2
 _COLOR: Final = {"key": "color", "shape": "color"}
 # By type. A photo is made of dots anyway, and can be too large for a copy.
 COLOR_FIELDS: Final = {
-    definition["type"]: [*definition["fields"], _COLOR]
+    definition["type"]: [
+        *{field["key"]: field for field in (_COLOR, *definition["fields"])}.values()
+    ]
     for definition in DEFAULT_PRIMITIVES.definitions
     if not definition.get("dithering")
 }

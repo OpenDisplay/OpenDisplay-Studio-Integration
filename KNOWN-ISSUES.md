@@ -1699,7 +1699,10 @@ Since: 22.2b
   after the first 255 texts and icons of a dashboard.
 - It uses typical colors of e-paper, not those of the exact display. In full color, it does not
   find colors that only become the same on the display.
-- A text with an outline in another color is not checked, nor one that has color marks and wraps.
+- A text or icon with an outline is not checked, nor one that is turned by anything but a quarter
+  turn, or about a half pixel. An icon behind another icon that lies fully in it is not checked.
+- A text with color marks is not checked if it can wrap or has a delimiter. Neither is an element of
+  an Inklet without `y`, whose place depends on the one before it.
 - Two colors in one text count together, so one unreadable word in a long text is not found.
 - A text covered by an area of its own color counts as one that cannot be seen.
 - It looks at the values of the moment, and runs only with a preview.
