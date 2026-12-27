@@ -209,6 +209,61 @@ class TestContainers:
             validated([{**text(), "children": []}])
 
 
+def turnable(kind: str, **fields: Any) -> dict[str, Any]:
+    """Return an Inklet or a container that can be turned."""
+    if kind == "container":
+        return container("w", **fields)
+    frame = {"x": 5, "y": 5, "width": 100, "height": 60}
+    return {"id": "w", "kind": "widget", "widget": {"type": "weather"}} | {
+        "frame": frame,
+        **fields,
+    }
+
+
+@pytest.mark.parametrize("kind", ["widget", "container"])
+class TestTurning:
+    def test_a_quarter_turn_is_stored_in_and_outside_of_a_container(
+        self, kind: str
+    ) -> None:
+        for rotation in (90, 180, 270):
+            turned = turnable(kind, rotation=rotation)
+
+            [alone] = validated([turned])
+            [outer] = validated([container("c", [turned])])
+
+            assert alone["rotation"] == rotation
+            assert outer["children"][0]["rotation"] == rotation
+            assert "rotation" not in outer
+
+    def test_an_upright_one_is_stored_as_before(self, kind: str) -> None:
+        before = validated([turnable(kind)])
+
+        assert "rotation" not in before[0]
+        for upright in (None, 0):
+            assert validated([turnable(kind, rotation=upright)]) == before
+
+    def test_any_other_turn_is_refused_by_name(self, kind: str) -> None:
+        for rotation in (45, -90, 360, True, False, "90"):
+            with pytest.raises(DashboardValidationError, match=r"^w\.rotation must be"):
+                validated([turnable(kind, rotation=rotation)])
+
+    def test_a_row_cannot_place_a_turned_one_itself(self, kind: str) -> None:
+        turned = turnable(kind, rotation=90)
+        rules = {"layoutRules": {"display": "flex"}}
+
+        with pytest.raises(DashboardValidationError) as refused:
+            validated([container("row", [turned], **rules)])
+
+        assert str(refused.value) == (
+            "w.rotation cannot be used directly in an automatic container; put it in "
+            "an absolute container there"
+        )
+        around = container("c", [turned], rotation=0)
+        [row] = validated([container("row", [around], rotation=90, **rules)])
+        assert row["rotation"] == 90
+        assert row["children"][0]["children"][0]["rotation"] == 90
+
+
 class TestDebugGrid:
     @staticmethod
     def grid(item_id: str) -> dict[str, Any]:

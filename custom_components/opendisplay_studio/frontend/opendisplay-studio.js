@@ -1,9 +1,5 @@
 //#region src/rotation.ts
-var e = "rotation", t = (e) => e.type !== "debug_grid", n = (e) => e.kind !== "primitive" || !t(e.primitive) ? 0 : e.primitive.rotation ?? 0, r = (e) => {
-	if (e.kind === "primitive") return n(e);
-	let { rotation: t } = e;
-	return t ?? 0;
-}, i = (e) => r(e) !== 0 || e.expressions?.rotation !== void 0, a = (e) => ({
+var e = "rotation", t = (e) => e.type !== "debug_grid", n = (e) => e.kind !== "primitive" || !t(e.primitive) ? 0 : e.primitive.rotation ?? 0, r = (e) => e.kind === "primitive" ? n(e) : e.rotation ?? 0, i = (e) => r(e) !== 0 || e.expressions?.rotation !== void 0, a = (e) => ({
 	x: e.x + e.width / 2,
 	y: e.y + e.height / 2
 }), o = (e, t) => {

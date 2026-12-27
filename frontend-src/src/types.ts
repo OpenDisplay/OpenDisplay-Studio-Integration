@@ -91,7 +91,13 @@ export interface WidgetConfig {
   options: WidgetOptions;
 }
 
-export interface WidgetItem extends ItemState {
+/** Inklets and containers can be turned as a whole, clockwise about their middle. */
+interface QuarterTurnable {
+  /** Degrees; absent when upright. Everything else about the item stays upright. */
+  rotation?: 90 | 180 | 270;
+}
+
+export interface WidgetItem extends ItemState, QuarterTurnable {
   kind: "widget";
   widget: WidgetConfig;
   frame: ItemFrame;
@@ -336,7 +342,7 @@ export interface ContainerBackground {
  * A parent of other items (LVGL "Object"). Children store coordinates relative to its
  * top-left corner. A `grouped` container is a group: it has no background of its own.
  */
-export interface ContainerItem extends ItemState {
+export interface ContainerItem extends ItemState, QuarterTurnable {
   kind: "container";
   /** With a `display`, the container arranges its children; without one it is absolute. */
   layoutRules?: LayoutChildRules | (LayoutContainerRules & LayoutChildRules);

@@ -398,6 +398,18 @@ class TestAnotherDisplay:
         assert (placed["rotation"], child["rotation"]) == (90, 270)
         assert fit_items([placed], *size, DEFAULT_PRIMITIVES) == [placed]
 
+    def test_a_file_keeps_the_turns_of_a_group(self) -> None:
+        inner = card(frame={"x": 5, "y": 5, "width": 40, "height": 30})
+        inner["rotation"] = 270
+        group = container("g", [inner], x=0, y=0, width=200, height=60, rotation=90)
+
+        placed = prepared(exported(group), SMALL)["group"]
+
+        # Upright it would fit, but it is seen 200 pixels high.
+        assert (placed["width"], placed["height"]) == (128, 38)
+        assert placed["rotation"] == 90
+        assert placed["children"][0]["rotation"] == 270
+
     def test_what_is_far_out_of_the_group_comes_within_reach(self) -> None:
         group = container("g", [text(x=1500)], width=80, height=40)
 

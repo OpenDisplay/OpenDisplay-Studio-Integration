@@ -111,7 +111,8 @@ class TestSaving:
     async def test_a_template_survives_a_restart_and_can_be_inserted(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData, call: Call
     ) -> None:
-        file = exported(block(card(), text()))
+        file = exported(block(card(), text()) | {"rotation": 90})
+        assert file["group"]["rotation"] == 90
 
         template = (await save(call, " Weather ", file=file))["result"]["template"]
 

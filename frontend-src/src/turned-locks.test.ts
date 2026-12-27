@@ -24,7 +24,7 @@ type Operation = Parameters<ReturnType<typeof designPolicy>["allows"]>[0];
 
 const turned = <Item extends StudioItem>(item: Item): Item => ({
   ...item,
-  ...{ rotation: 90 },
+  rotation: 90,
 });
 
 /** `box` and `inklet` are turned. `deep` is in an upright container in the box. */

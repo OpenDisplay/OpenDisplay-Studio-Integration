@@ -24,7 +24,7 @@ from .const import OPTIONAL_DISPLAY_CHOICES
 from .dashboards import MODES, TIME_FORMATS
 from .display_fill import FULL_SIDES
 from .fonts import BUNDLED_FONTS
-from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH
+from .items import CONTAINER_KIND, ITEM_EXPRESSIONS, MAX_DEPTH, ROTATION
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES, accepts_layout_value
 from .palette import PALETTE_COLORS
 from .primitives import PrimitiveRegistry
@@ -56,7 +56,7 @@ DISPLAY_KEYS: Final = frozenset(
 )
 ITEM_KEYS: Final = frozenset(
     {
-        *("id", "name", "kind", "locked", "hidden", LAYOUT_RULES),
+        *("id", "name", "kind", "locked", "hidden", LAYOUT_RULES, ROTATION),
         *("expressions", BINDINGS, "primitive", "widget", "frame", "layout", "region"),
         *(*FRAME, *FULL_SIDES, "grouped", "background", "savedBackground", "children"),
     }
@@ -245,6 +245,7 @@ class DashboardOutliner:
         elif kind == CONTAINER_KIND:
             result |= _numbers(item, FRAME) | _switches(item, (*FULL_SIDES, "grouped"))
             result["hasBackground"] = item.get("background") is not None
+        result |= _numbers(item, (ROTATION,))
         # Off is the usual state and says nothing.
         flags = _switches(item, ("hidden", "locked"))
         result |= {key: value for key, value in flags.items() if value is not False}

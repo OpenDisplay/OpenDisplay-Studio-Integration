@@ -387,6 +387,12 @@ moves it. The points of a small line or polygon do not.
 - Pan, zoom, fit the display, snap to the grid, drag, resize and nudge by 1 px or the snap
   step, which goes to the next column if there are columns and stops at the last one. Rotate individual primitives except the canvas-wide debug grid. Shift snaps turns
   to 15° increments. Whole-display rotation is separate.
+- An Inklet or a container turns by quarters, with everything in it, when the YAML tab, a file or a
+  template gives it `rotation: 90`, `180` or `270`. There is no button for it yet. Position and size
+  stay those before turning, and it turns about its middle. It is refused in Basic, directly in a
+  container that arranges its elements, and together with a full width or height. The editor shows
+  turned things where they are, and moves and aligns them as they are seen. What does not work yet
+  with them or in them is off, and the properties say so.
 - Drag an element within, into, out of or between containers that arrange their elements. A
   marker shows its place, and nothing else changes until the drop. The arrow keys, the tree and
   cut and paste do the same without a pointer.
@@ -495,7 +501,8 @@ Home Assistant's word for it, or the usual unit, where Studio knows it. An attri
 is "—". Web addresses and secrets are not shown, so they are "—" too, even a harmless address. A dial whose entity or attribute has only words asks for an attribute with a number.
 
 The compiler resolves HA Jinja expressions, flattens the tree and requests data for visible
-widgets. Shared providers cover entity state, history and long-term statistics, device readings,
+widgets. The flat elements of a turned Inklet or container are turned last, each about a point that
+puts it in its place. Shared providers cover entity state, history and long-term statistics, device readings,
 calendar events, to-do items, weather forecasts, the energy of the home and the status of the
 display. Equivalent requests are shared within a render. Python widget renderers receive data,
 time, language, display and frame information and return ODL. The compiler warns when the content
@@ -744,7 +751,7 @@ See the [steps](../frontend-src/src/guide.ts) and what is
 | Action `opendisplay_studio.show_message` | A short text as large as it fits, from 1 minute to 7 days. Then the display goes back to what it should show |
 | Save as Ready | Browsable image rendered from saved content and live data on each request |
 | YAML | The dashboard as an editable text, without identity, status and device. Apply puts it in the open dashboard as one undo step |
-| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display |
+| ODL | Read-only ODL YAML with absolute coordinates, primitive templates, the present values of entities in texts, the present colors of rules and expanded widgets, always in the full size of the display: what its frame hides belongs to the display. Of something turned, each element has its own `rotation` and `pivot`, and templates for the place or the angle are shown as their results |
 | Export | Version 2 file, as JSON or YAML, with name, mode, language, optional time format, display settings (device ID omitted), item tree and, in Basic, the whole grid |
 
 The backend can also show what a send would give, before anything is sent. The command

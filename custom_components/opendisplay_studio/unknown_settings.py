@@ -14,15 +14,21 @@ from custom_components.opendisplay_studio.bindings import BINDINGS
 from custom_components.opendisplay_studio.dashboard_files import export_file
 from custom_components.opendisplay_studio.items import (
     CONTAINER_KIND,
+    ROTATION,
     element_label,
     validate_background,
 )
 from custom_components.opendisplay_studio.validation import fail
 
 # Validation leaves these out on purpose: templates and bindings when there are none,
-# and the former background of a group when the container is no group.
+# the angle of what is upright, and the former background of a group when the container
+# is no group.
 OPTIONAL_KEYS: Final = frozenset({"expressions", BINDINGS})
-OPTIONAL_CONTAINER_KEYS: Final = OPTIONAL_KEYS | {"savedBackground"}
+OPTIONAL_KEYS_OF_KIND: Final = {
+    "primitive": OPTIONAL_KEYS,
+    "widget": OPTIONAL_KEYS | {ROTATION},
+    CONTAINER_KIND: OPTIONAL_KEYS | {ROTATION, "savedBackground"},
+}
 # What a migration of an Inklet can rename. Validation refuses unknown keys in both.
 MIGRATED_KEYS: Final = frozenset({"options", "sources"})
 
@@ -44,7 +50,7 @@ def _check_items(
     for index, (raw, known) in enumerate(zip(raw_items, known_items, strict=True)):
         label = element_label(raw, f"{place}[{index}]")
         is_container = known["kind"] == CONTAINER_KIND
-        optional = OPTIONAL_CONTAINER_KEYS if is_container else OPTIONAL_KEYS
+        optional = OPTIONAL_KEYS_OF_KIND[known["kind"]]
         settings = {
             key: value
             for key, value in raw.items()

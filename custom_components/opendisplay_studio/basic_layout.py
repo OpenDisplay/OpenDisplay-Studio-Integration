@@ -346,6 +346,8 @@ def apply_layout(
     for item, label in zip(items, labels, strict=True):
         if item["kind"] != "widget":
             fail(f"{label}.kind must be widget: a basic dashboard holds widgets only")
+        if "rotation" in item:
+            fail(f"{label}.rotation cannot be used in a basic dashboard")
         region_id = item.get("region")
         if not isinstance(region_id, str) or region_id not in frames:
             fail(f"{label}.region: the widget needs a region of the layout")

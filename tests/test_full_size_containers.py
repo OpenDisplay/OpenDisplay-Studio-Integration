@@ -157,6 +157,14 @@ class TestRefusedSwitches:
         with pytest.raises(DashboardValidationError, match=rf"^c\.{key} is only for"):
             with_items([container(grouped=True, **{key: True})])
 
+    @pytest.mark.parametrize("key", ["fillsWidth", "fillsHeight"])
+    def test_one_that_is_turned_is_refused(self, key: str) -> None:
+        """Its sides are the upright ones, so it would not fill the display."""
+        with pytest.raises(DashboardValidationError, match=r"^c\.rotation cannot be"):
+            with_items([container(rotation=90, **{key: True})])
+
+        with_items([container(rotation=90, **{key: False})])
+
     def test_a_switch_that_is_off_is_accepted_anywhere(self) -> None:
         off = {"fillsWidth": False, "fillsHeight": False}
 

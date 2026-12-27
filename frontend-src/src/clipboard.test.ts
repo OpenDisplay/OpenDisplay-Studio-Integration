@@ -812,7 +812,7 @@ describe("a turned element that is pasted at a point", () => {
 
   it("begins there as it is seen", () => {
     const frame = { x: 10, y: 20, width: 40, height: 20 };
-    const inklet = { ...widgetItem("inklet"), frame, ...{ rotation: 90 } };
+    const inklet = { ...widgetItem("inklet"), frame, rotation: 90 };
     const source = dashboardWith([inklet]);
     const pasted = dashboardWith([]);
 

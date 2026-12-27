@@ -1014,8 +1014,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             if _skip_drawing(placed, bounds, arrangement, failures):
                 continue
             if item["kind"] != "widget":
-                drawn = _own_elements(placed, primitives, warnings)
-                elements.extend(_marked(item["id"], drawn))
+                elements.extend(
+                    _marked(item["id"], _own_elements(placed, primitives, warnings))
+                )
                 continue
             job = jobs.get(item["id"])
             rendered = await _async_widget_elements(

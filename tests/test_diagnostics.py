@@ -191,7 +191,7 @@ def advanced_dashboard() -> dict[str, Any]:
     box = container(marker(), [child]) | {"name": marker()}
     grouped = text(marker(), value=marker()) | {"name": marker()}
     group = container(marker(), [grouped], grouped=True, savedBackground=None)
-    group["name"] = marker()
+    group |= {"name": marker(), "rotation": 90}
     return private_dashboard([*items, agenda, missing, box, group])
 
 
@@ -426,7 +426,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
             text("a", anchor="mm") | {"expressions": {"value": "{{ 1 }}"}},
             container("c", [text("b", x=3, y=4)], fillsWidth=True, fillsHeight=False)
             | {"hidden": True},
-            widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80}),
+            widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80})
+            | {"rotation": 270},
         ]
     ) | {"id": "hall", "timeFormat": "12"}
     await load(hass, storage, dashboard)
@@ -454,6 +455,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert (box["children"][0]["x"], box["children"][0]["y"]) == (3, 4)
     assert battery["inklet"] == "battery"
     assert (battery["width"], battery["height"]) == (90, 80)
+    assert battery["rotation"] == 270
+    assert "rotation" not in box
 
 
 @pytest.mark.parametrize(

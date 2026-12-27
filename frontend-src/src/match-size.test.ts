@@ -139,7 +139,7 @@ describe("the size of the element that was selected first", () => {
 });
 
 describe("something turned", () => {
-  const turned = { ...clock, ...{ rotation: 90 } };
+  const turned = { ...clock, rotation: 90 };
 
   it("gives the size that is seen", () => {
     expect(matched("width", [turned, box("a", [0, 0, 9, 9])])).toMatchObject({

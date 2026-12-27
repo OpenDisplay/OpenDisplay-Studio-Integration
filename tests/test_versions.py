@@ -30,8 +30,8 @@ from .test_broken_dashboards import (
     stored,
     stored_records,
 )
+from .test_items import container, text
 from .test_items import dashboard as dashboard_with
-from .test_items import text
 from .test_widgets import widget_item
 
 if TYPE_CHECKING:
@@ -229,6 +229,19 @@ async def test_going_back_brings_back_how_the_picture_is_sent(
         **kitchen["display"],
         **settings,
     }
+
+
+async def test_a_turned_container_is_stored_and_comes_back(
+    hass: HomeAssistant, call: Call, kitchen: dict[str, Any]
+) -> None:
+    turned = await save(call, kitchen, items=[container("c", [text()], rotation=90)])
+    await restart(hass)
+    third = await save(call, turned, items=[])
+
+    response = await go_back(call, third, turned["updatedAt"])
+
+    [item] = response["result"]["dashboard"]["items"]
+    assert item["rotation"] == 90
 
 
 async def test_going_back_does_not_replace_a_version_the_user_did_not_see(

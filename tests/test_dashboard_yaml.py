@@ -341,6 +341,23 @@ class TestUnknownSettings:
 
         assert (await refusal(call, file)).startswith(f"{message} is not a setting")
 
+    async def test_a_turn_is_one_only_of_inklets_and_containers(
+        self, call: Call
+    ) -> None:
+        file = stored_yaml("three-layouts")
+        row, heading = element_at(file, (0,)), element_at(file, (0, 0))
+        row["rotation"], heading["rotation"] = 90, 0
+
+        read = await call("read_dashboard_file", file=file, mode="advanced")
+
+        [turned, *_] = read["result"]["design"]["items"]
+        assert turned["rotation"] == 90
+        assert "rotation" not in turned["children"][0]
+        # An element without a frame has its angle among its own settings.
+        item = {"id": "line", "kind": "primitive", "primitive": LINE, "rotation": 90}
+        file["dashboard"]["items"].append(item)
+        assert (await refusal(call, file)).startswith("line.rotation is not a setting")
+
     async def test_are_refused_in_a_primitive_and_a_background(
         self, call: Call
     ) -> None:

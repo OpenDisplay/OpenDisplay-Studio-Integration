@@ -362,6 +362,17 @@ class TestOtherDisplaySize:
         assert items["photo"]["primitive"]["ysize"] == 960
         assert items["photo"]["primitive"]["xsize"] == 480
 
+    def test_a_turned_container_stays_turned(self) -> None:
+        file = export_file(SIX_COLORS)
+        turned = {"id": "c", "kind": "container", "rotation": 270, "children": []}
+        turned |= {"x": 0, "y": 0, "width": 300, "height": 2000}
+        file["dashboard"]["items"].append(turned)
+        smaller = {**display("spectra6"), "width": 480, "height": 480}
+
+        [*_, fitted] = import_file(file, smaller)["content"]["items"]
+
+        assert (fitted["rotation"], fitted["height"]) == (270, 960)
+
     def test_a_design_that_fits_is_not_marked_adjusted(self) -> None:
         assert import_into("spectra6")["adjusted"] is False
 

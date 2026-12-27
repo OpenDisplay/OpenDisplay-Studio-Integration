@@ -48,7 +48,7 @@ describe("directPlacementBlocker", () => {
   it.each([widgetItem(), containerItem()])(
     "names the rotation of a $kind too",
     (item) => {
-      expect(blocker({ ...item, ...{ rotation: 90 } })).toEqual({
+      expect(blocker({ ...item, rotation: 90 })).toEqual({
         field: "rotation",
         wrapperHelps: true,
       });

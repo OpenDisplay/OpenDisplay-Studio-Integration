@@ -210,6 +210,13 @@ def test_a_basic_dashboard_holds_one_widget_in_each_region_and_nothing_else(
         validated(basic(items))
 
 
+def test_a_basic_dashboard_has_nothing_turned() -> None:
+    turned = {**in_region("a"), "rotation": 90, "name": "Weather"}
+
+    with pytest.raises(DashboardValidationError, match=r"^Weather\.rotation "):
+        validated(basic([turned]))
+
+
 def test_a_basic_dashboard_needs_a_layout() -> None:
     value = basic([])
     del value["layout"]

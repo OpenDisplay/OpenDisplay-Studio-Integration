@@ -40,18 +40,9 @@ export const rotationOf = (item: StudioItem): number => {
   return item.primitive.rotation ?? 0;
 };
 
-/** The document types get this field when the backend stores it (19.7a). */
-interface Rotated {
-  kind: StudioItem["kind"];
-  rotation?: number;
-}
-
 /** The stored angle of an item, without those of the containers around it. */
-export const ownRotation = (item: StudioItem): number => {
-  if (item.kind === "primitive") return rotationOf(item);
-  const { rotation }: Rotated = item;
-  return rotation ?? 0;
-};
+export const ownRotation = (item: StudioItem): number =>
+  item.kind === "primitive" ? rotationOf(item) : (item.rotation ?? 0);
 
 /** Whether an element has an angle of its own, also one that a template sets. */
 export const isTurned = (item: StudioItem): boolean =>
