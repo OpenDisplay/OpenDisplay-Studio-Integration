@@ -29,12 +29,23 @@ const partsOf = (value: unknown): Map<string, unknown> =>
 const hasOnly = (parts: Map<string, unknown>, ...keys: string[]): boolean =>
   parts.size === keys.length && keys.every((key) => parts.has(key));
 
+const DECIMAL = /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i;
+
+/** The limit that a number or a text stands for, if the backend takes it. */
+export const limitFrom = (value: unknown): number | undefined => {
+  const isText = typeof value === "string" && DECIMAL.test(value);
+  const number = isText ? Number(value) : value;
+  return typeof number === "number" && Math.abs(number) <= MAX_LIMIT
+    ? number
+    : undefined;
+};
+
 const isComparison = (parts: Map<string, unknown>): boolean => {
   const value = parts.get("value");
   switch (parts.get("is")) {
     case "above":
     case "below":
-      return typeof value === "number" && Math.abs(value) <= MAX_LIMIT;
+      return typeof value === "number" && limitFrom(value) === value;
     case "equal":
     case "not_equal":
       return (

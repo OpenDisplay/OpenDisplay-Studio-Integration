@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { defineLater, lastCall, openDashboard, openGallery } from "./helpers";
+import {
+  defineLater,
+  lastCall,
+  libraryItem,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * Any field can hold an expression beside its literal. The `{}` toggle switches a field
@@ -243,22 +249,36 @@ test.describe("the value of an entity", () => {
     });
 
     await test.step("a late choice does not reach another text", async () => {
-      const late = await page.locator("ha-entity-picker").elementHandle();
-      await page.locator(".layer-row", { hasText: "Reading" }).focus();
+      const pickerElement = () =>
+        page.locator("ha-entity-picker").elementHandle();
+      const choose = (late: Awaited<ReturnType<typeof pickerElement>>) =>
+        late?.evaluate((element) =>
+          element.dispatchEvent(
+            new CustomEvent("value-changed", {
+              detail: { value: "sensor.kitchen_power" },
+            })
+          )
+        );
+      const reading = page.locator(".layer-row", { hasText: "Reading" });
+      const first = await pickerElement();
+      await reading.focus();
       await page.keyboard.press("Control+d");
       await expect(page.locator(".layer-row.active")).not.toContainText(
         "Reading"
       );
-      await late?.evaluate((element) =>
-        element.dispatchEvent(
-          new CustomEvent("value-changed", {
-            detail: { value: "sensor.kitchen_power" },
-          })
-        )
-      );
+      await choose(first);
       await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
       await undo(page).click();
-      await page.locator(".layer-row", { hasText: "Reading" }).click();
+
+      await reading.click();
+      const second = await pickerElement();
+      await libraryItem(page, "Text").click();
+      const show = page.getByRole("button", { name: "Show an entity" });
+      await expect(show).toBeVisible();
+      await choose(second);
+      await expect(show).toBeVisible();
+      await undo(page).click();
+      await reading.click();
       await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
     });
 
@@ -361,6 +381,9 @@ const KITCHEN = "sensor.kitchen_temperature";
 /** The numbers in the rules of a color or of the visibility. */
 const limits = (page: Page) =>
   page.locator("ods-rules-field").getByRole("spinbutton", { name: "Value" });
+/** An element on the canvas, where a press does not take the focus from a field. */
+const otherElement = (page: Page) =>
+  page.locator('.selection[data-item-id="chip"]');
 const bindingsOf = async (page: Page) =>
   (await save(page)).dashboard.items[0].bindings as
     Record<string, unknown> | undefined;
@@ -433,6 +456,27 @@ test.describe("rules", () => {
       await expect(limits(page)).toHaveCount(2);
     });
 
+    await test.step("an unfinished rule belongs to its entity", async () => {
+      const add = page.getByRole("button", { name: "Add rule" });
+      await add.click();
+      await field(page, "Color")
+        .getByRole("button", { name: "Entity" })
+        .click();
+      await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+      await expect(limits(page)).toHaveCount(3);
+      await undo(page).click();
+      await expect(limits(page)).toHaveCount(2);
+
+      await add.click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await expect(limits(page)).toHaveValue("");
+      expect(await bindingsOf(page)).not.toHaveProperty("color");
+      await undo(page).click();
+      await undo(page).click();
+      await expect(limits(page)).toHaveCount(2);
+    });
+
     await test.step("the last rule takes the entity with it", async () => {
       await page.getByRole("button", { name: "Remove rule 1" }).click();
       await page.getByRole("button", { name: "Remove rule 1" }).click();
@@ -447,10 +491,18 @@ test.describe("rules", () => {
     await start(page, "Change with an entity: Color").click();
     await page.getByRole("option", { name: KITCHEN, exact: true }).click();
     await limits(page).fill("25");
-    await page.locator(".layer-row").first().click();
+    await otherElement(page).click();
 
     await expect(limits(page)).toHaveCount(0);
     expect(await bindingsOf(page)).toHaveProperty("color");
+
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+    await page.locator('[data-field="x"]').fill("77");
+    await otherElement(page).click();
+    await expect(page.locator('[data-field="x"]')).not.toHaveValue("77");
+    expect((await save(page)).dashboard.items[0]).toMatchObject({
+      primitive: { x: 77 },
+    });
   });
 
   test("show an element only in one state", async ({ page }) => {

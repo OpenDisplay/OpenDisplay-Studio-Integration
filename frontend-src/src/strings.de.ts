@@ -2167,6 +2167,7 @@ export const german: StringsOverride = {
     removeRule: (number: number): string => `Regel ${number} entfernen`,
     order: "Die erste Regel, die passt, gilt.",
     unfinished: "Die Regel gilt, sobald du einen Wert gesetzt hast.",
+    replacing: "Bis du einen Wert setzt, gilt die Regel von vorher.",
     emptyState: "Ohne Wert steht sie für einen leeren Zustand.",
     remove: "Regeln entfernen",
     named: (action: string, field: string): string => `${action}: ${field}`,

@@ -102,6 +102,13 @@ const backgroundField = (): PrimitiveField => ({
   section: "appearance",
 });
 
+const visibilityField = (): PrimitiveField => ({
+  key: VISIBLE_KEY,
+  label: strings.expression.visibleLabel,
+  shape: "boolean",
+  section: "layout",
+});
+
 /** What elements snap to: pixels, unless the dashboard has a column grid. */
 const snapToField = (): PrimitiveField => ({
   key: "snapTo",
@@ -817,16 +824,11 @@ export class OdsInspector extends LitElement {
    */
   private renderRules(
     item: StudioItem,
-    {
-      key,
-      label,
-      color,
-    }: { key: string; label: string; color?: PrimitiveField }
+    field: PrimitiveField,
+    normalColor?: unknown
   ): TemplateResult | typeof nothing {
-    if (item.expressions?.[key] !== undefined) return nothing;
-    const binding = item.bindings?.[key];
-    const values: Record<string, unknown> =
-      item.kind === "primitive" ? { ...item.primitive } : {};
+    if (item.expressions?.[field.key] !== undefined) return nothing;
+    const binding = item.bindings?.[field.key];
     const shown = Object.values(item.bindings ?? {}).find(
       ({ kind }) => kind === "entity"
     );
@@ -834,10 +836,8 @@ export class OdsInspector extends LitElement {
       <ods-rules-field
         .hass=${this.hass}
         .itemId=${item.id}
-        .fieldKey=${key}
-        .label=${label}
-        .color=${color}
-        .normalColor=${values[key]}
+        .field=${field}
+        .normalColor=${normalColor}
         .palette=${this.dashboard.display.palette}
         .binding=${binding?.kind === "entity" ? undefined : binding}
         .suggestedEntity=${shown?.entity ?? ""}
@@ -879,18 +879,18 @@ export class OdsInspector extends LitElement {
   }
 
   private renderVisibility(item: StudioItem): TemplateResult {
-    const label = strings.expression.visibleLabel;
+    const field = visibilityField();
     const state = this.conditionText(item) ?? strings.expression.alwaysVisible;
     return html`
       ${this.renderExpressible(
         item,
-        VISIBLE_KEY,
-        label,
+        field.key,
+        field.label,
         html`
           <span class="field-help">${state}</span>
         `
       )}
-      ${this.renderRules(item, { key: VISIBLE_KEY, label })}
+      ${this.renderRules(item, field)}
     `;
   }
 
@@ -1493,7 +1493,7 @@ export class OdsInspector extends LitElement {
         }
         ${
           field.shape === "color"
-            ? this.renderRules(item, { ...field, color: field })
+            ? this.renderRules(item, field, values[field.key])
             : nothing
         }
       </div>

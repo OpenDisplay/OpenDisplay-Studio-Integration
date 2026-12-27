@@ -1,11 +1,12 @@
-import { NO_STATES } from "./entity-rules";
-import { colorHex, PALETTE_COLORS } from "./palettes";
+import { limitFrom, NO_STATES } from "./entity-rules";
+import { PALETTE_COLORS, unusedColor } from "./palettes";
 import type {
-  Binding,
   ColorRule,
   Comparison,
+  ConditionBinding,
   HomeAssistant,
   PaletteId,
+  RulesBinding,
 } from "./types";
 
 export type ComparisonKind = Comparison["is"];
@@ -24,7 +25,14 @@ export interface RuleRow {
   stored?: ColorRule;
 }
 
-export type EntityState = NonNullable<HomeAssistant["states"]>[string];
+/** The rules of a field while they are edited, with the entity that all of them are about. */
+export interface RuleSession {
+  /** Empty before one is picked. */
+  entity: string;
+  rows: RuleRow[];
+}
+
+type EntityState = NonNullable<HomeAssistant["states"]>[string];
 
 /** The order in which they are offered. */
 const COMPARISONS: ComparisonKind[] = ["above", "below", "equal", "not_equal"];
@@ -33,9 +41,6 @@ const RULE_COLORS = ["red", "yellow", "blue", "green", "orange", "black"];
 
 const hasLimit = (is: ComparisonKind): is is "above" | "below" =>
   is === "above" || is === "below";
-
-const isNumber = (text: string): boolean =>
-  text.trim() !== "" && Number.isFinite(Number(text));
 
 const comparisonOf = ({ is, value }: RuleDraft): Comparison | undefined => {
   if (hasLimit(is)) {
@@ -52,51 +57,55 @@ const ruleOf = (draft: RuleDraft): ColorRule | undefined => {
 let lastId = 0;
 const newId = (): number => (lastId += 1);
 
-const colorRulesOf = (binding: Binding | undefined): ColorRule[] => {
-  switch (binding?.kind) {
-    case "rules":
-      return binding.rules;
-    case "condition":
-      return [{ ...binding.when, color: null }];
-    default:
-      return [];
-  }
-};
-
 /** The rows for what is stored, in that order. The condition of a visibility is one row. */
-export const rowsOf = (binding: Binding | undefined): RuleRow[] =>
-  colorRulesOf(binding).map((rule) => ({
+export const sessionOf = (
+  binding: RulesBinding | ConditionBinding | undefined
+): RuleSession | undefined => {
+  if (!binding) return undefined;
+  const rules: ColorRule[] =
+    binding.kind === "rules"
+      ? binding.rules
+      : [{ ...binding.when, color: null }];
+  const rows = rules.map((rule) => ({
     id: newId(),
     draft: rule,
     stored: rule,
   }));
+  return { entity: binding.entity, rows };
+};
 
 export const storedRules = (rows: RuleRow[]): ColorRule[] =>
   rows.flatMap(({ stored }) => stored ?? []);
 
-/** What decides whether an element is shown, from its only row. */
-export const conditionOf = ({ is, value }: ColorRule): Comparison =>
-  // Taken apart for its color, a rule is still one of the comparisons.
-  ({ is, value }) as Comparison;
+/** What to store for the whole rules, or `null` if there is none. */
+export const bindingOf = (
+  { entity, rows }: RuleSession,
+  kind: "rules" | "condition"
+): RulesBinding | ConditionBinding | null => {
+  const rules = storedRules(rows);
+  const when = rules.map(comparisonOf).at(0);
+  if (!when) return null;
+  return kind === "rules" ? { kind, entity, rules } : { kind, entity, when };
+};
 
-const isWord = ({ state, attributes }: EntityState): boolean =>
-  !NO_STATES.includes(state) &&
-  !isNumber(state) &&
-  !attributes?.unit_of_measurement;
+/** Whether the states of an entity are words, also one without a state now. */
+const hasWords = ({ state, attributes }: EntityState): boolean => {
+  const options: unknown = attributes?.options;
+  if (Array.isArray(options)) {
+    return options.every((option) => limitFrom(option) === undefined);
+  }
+  const isWord = !NO_STATES.includes(state) && limitFrom(state) === undefined;
+  return isWord && !attributes?.unit_of_measurement;
+};
 
 /** What the state of an entity can be compared with. `current` is always among them. */
 export const comparisonsFor = (
   entity: EntityState | undefined,
-  current: ComparisonKind
+  current?: ComparisonKind
 ): ComparisonKind[] =>
-  entity && isWord(entity)
+  entity && hasWords(entity)
     ? COMPARISONS.filter((is) => !hasLimit(is) || is === current)
     : COMPARISONS;
-
-/** The comparison that a first rule starts with. */
-export const usualComparison = (
-  entity: EntityState | undefined
-): ComparisonKind => (entity && isWord(entity) ? "equal" : "above");
 
 /** A color for one more rule that differs from the normal one and those of the others. */
 export const nextRuleColor = (
@@ -104,74 +113,89 @@ export const nextRuleColor = (
   normal: unknown,
   rows: RuleRow[]
 ): string => {
-  const available = PALETTE_COLORS[palette];
-  const used = [normal, ...rows.map(({ draft }) => draft.color)].map((color) =>
-    typeof color === "string" ? colorHex(color, palette) : undefined
-  );
-  const isFresh = (color: string): boolean =>
-    available.includes(color) && !used.includes(colorHex(color, palette));
-  return [...RULE_COLORS, ...available].find(isFresh) ?? available[0];
+  const used = rows.map(({ draft }) => draft.color);
+  return unusedColor(palette, RULE_COLORS, [normal, ...used]);
 };
 
-/** One more row, which compares as the last one does. */
-export const newRuleRow = (
+export const withDraft = (
+  row: RuleRow,
+  change: Partial<RuleDraft>
+): RuleRow => ({ ...row, draft: { ...row.draft, ...change } });
+
+/** The rows with colors that the display has. What is stored is changed with the display. */
+export const withPalette = (
   rows: RuleRow[],
-  { is, color }: { is: ComparisonKind; color: string | null }
-): RuleRow => ({
-  id: newId(),
-  draft: { is: rows.at(-1)?.draft.is ?? is, color },
-});
+  palette: PaletteId,
+  normal: unknown
+): RuleRow[] =>
+  rows.map((row) => {
+    const { value, color } = row.draft;
+    const isKept = color === null || PALETTE_COLORS[palette].includes(color);
+    return value !== undefined || isKept || color === "accent"
+      ? row
+      : withDraft(row, { color: nextRuleColor(palette, normal, rows) });
+  });
 
-/** The value for another kind of comparison, if there is one that means the same. */
-const convertedValue = (
-  value: RuleDraft["value"],
-  is: ComparisonKind
-): RuleDraft["value"] => {
-  if (value === undefined) return undefined;
-  if (!hasLimit(is)) return String(value);
-  return isNumber(String(value)) ? Number(value) : undefined;
-};
-
+/** It keeps the value if there is one for the other comparison that means the same. */
 export const withComparison = (row: RuleRow, is: ComparisonKind): RuleRow => {
   const value = row.draft.value ?? row.stored?.value;
-  return {
-    ...row,
-    draft: { ...row.draft, is, value: convertedValue(value, is) },
-  };
+  const word = value === undefined ? undefined : String(value);
+  const converted = hasLimit(is) ? limitFrom(value) : word;
+  return withDraft(row, { is, value: converted });
 };
 
-/** An emptied number has no value, so that the rule stays as it was. */
-export const withValue = (row: RuleRow, value: unknown): RuleRow =>
-  typeof value === "number" || typeof value === "string"
-    ? { ...row, draft: { ...row.draft, value } }
-    : row;
+/** The rows for another entity. A new one that could never fit compares with a word. */
+export const withEntity = (
+  rows: RuleRow[],
+  entity: EntityState | undefined
+): RuleRow[] =>
+  rows.map((row) =>
+    row.stored || comparisonsFor(entity).includes(row.draft.is)
+      ? row
+      : withComparison(row, "equal")
+  );
 
-export const withColor = (row: RuleRow, color: string | null): RuleRow => ({
-  ...row,
-  draft: { ...row.draft, color },
-});
+/** The rows with one more, which compares as the last one does if the entity can. */
+export const withNewRow = (
+  rows: RuleRow[],
+  entity: EntityState | undefined,
+  color: string | null
+): RuleRow[] => {
+  const is = rows.at(-1)?.draft.is ?? "above";
+  return withEntity([...rows, { id: newId(), draft: { is, color } }], entity);
+};
 
 /**
- * Orders the limits around a row so that each rule can fit: "above" from the highest down and
- * "below" from the lowest up. It stops at a rule that compares in another way, because a
- * state can fit both.
+ * How much of what a limit fits another one fits: "above" from the highest down and "below"
+ * from the lowest up, as the rules have to be so that each can count.
  */
-const withSortedLimits = (rows: RuleRow[], index: number): RuleRow[] => {
-  const is = rows[index].stored?.is;
+const reachOf = ({ stored }: RuleRow): number =>
+  stored?.is === "above" ? -Number(stored.value) : Number(stored?.value);
+
+/**
+ * Puts a row whose limit is new among those next to it that compare in the same way. No other
+ * rule is passed, because a state can fit both. Only a rule that could never count, because
+ * one before it always fits first, goes directly before that one.
+ */
+const withLimitInOrder = (rows: RuleRow[], row: RuleRow): RuleRow[] => {
+  const is = row.stored?.is;
   if (is === undefined || !hasLimit(is)) return rows;
-  const isOther = (row: RuleRow): boolean => row.stored?.is !== is;
-  const start = rows.findLastIndex((row, at) => at < index && isOther(row)) + 1;
-  const next = rows.findIndex((row, at) => at > index && isOther(row));
+  const isOther = (one: RuleRow): boolean => one.stored?.is !== is;
+  const index = rows.indexOf(row);
+  const start = rows.findLastIndex((one, at) => at < index && isOther(one)) + 1;
+  const next = rows.findIndex((one, at) => at > index && isOther(one));
   const end = next < 0 ? rows.length : next;
-  const direction = is === "above" ? -1 : 1;
-  const limitOf = ({ stored }: RuleRow): number => Number(stored?.value);
-  return [
+  const sorted = [
     ...rows.slice(0, start),
-    ...rows
-      .slice(start, end)
-      .toSorted((a, b) => direction * (limitOf(a) - limitOf(b))),
+    ...rows.slice(start, end).toSorted((a, b) => reachOf(a) - reachOf(b)),
     ...rows.slice(end),
   ];
+  const covering = sorted
+    .slice(0, sorted.indexOf(row))
+    .find((one) => !isOther(one) && reachOf(one) >= reachOf(row));
+  if (!covering || reachOf(covering) === reachOf(row)) return sorted;
+  const others = sorted.filter((one) => one !== row);
+  return others.toSpliced(others.indexOf(covering), 0, row);
 };
 
 /** Puts a changed row back, and in order if its limit is another one now. */
@@ -179,8 +203,9 @@ export const withRow = (rows: RuleRow[], changed: RuleRow): RuleRow[] => {
   const index = rows.findIndex(({ id }) => id === changed.id);
   if (index < 0) return rows;
   const { stored: before } = rows[index];
-  const stored = ruleOf(changed.draft) ?? before;
-  const next = rows.with(index, { ...changed, stored });
-  const isSame = stored?.is === before?.is && stored?.value === before?.value;
-  return isSame ? next : withSortedLimits(next, index);
+  const row = { ...changed, stored: ruleOf(changed.draft) ?? before };
+  const next = rows.with(index, row);
+  const isSame =
+    row.stored?.is === before?.is && row.stored?.value === before?.value;
+  return isSame ? next : withLimitInOrder(next, row);
 };

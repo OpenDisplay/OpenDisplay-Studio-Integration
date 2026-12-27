@@ -539,7 +539,8 @@ bindings:
 A color of a primitive and the visibility of any element can depend on an entity in the same map.
 **Change with an entity** below a color and **Show only when …** below the visibility pick the entity
 and the rules. An entity that the text of the element shows is filled in already. Nothing is stored
-before a rule has a value, and then each change is one undo step. The normal color stays above the
+before a rule has a value, and then each change is one undo step. While a change has no value yet,
+the rule from before applies. The normal color stays above the
 rules. **Remove rules** takes the field back to it, or to always shown. An Inklet in Basic only says
 that it depends on an entity, and has **Remove rules**. A field with a template offers no rules until
 the template is off. The YAML tab shows both like this:
@@ -569,12 +570,14 @@ bindings:
   A limit is at most 10¹⁵, with or without a minus.
 - `equal` and `not_equal` compare the state exactly as Home Assistant stores it, such as `on` and not
   "Open". The word has at most 255 characters and can be empty.
-- The properties name the comparisons "is above", "is below", "is" and "is not". They offer limits only
-  if the entity can have a number, and the states by the names of Home Assistant. An emptied state
-  stands for an empty one.
+- The properties name the comparisons "is above", "is below", "is" and "is not". They leave
+  out limits if the state is a word now or the entity has only words to choose from, and offer the
+  states by the names of Home Assistant. A rule that exists stays if another entity is picked. An
+  emptied state stands for an empty one.
 - A changed limit is sorted among its neighbors with the same comparison: "is above" from the highest
-  down, "is below" from the lowest up. No rule passes one with another comparison, because a state
-  can fit both. Rules from the YAML tab keep their order until a limit is changed.
+  down, "is below" from the lowest up. It passes a rule with another comparison only if it could
+  never count otherwise: "is above 30" goes before "is above 25". A state can fit both, so no other
+  rule is moved. Rules from the YAML tab keep their order until a limit is changed.
 - If no rule fits, the color is the normal one, which is stored beside the rules and can be changed
   without losing them. A fill that can be empty can also be made empty by a rule (`color: null`).
 - Nothing fits an entity that is missing, `unavailable` or `unknown`, also not `not_equal`: a color

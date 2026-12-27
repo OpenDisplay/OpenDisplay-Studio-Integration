@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   comparisonsFor,
-  newRuleRow,
-  rowsOf,
+  sessionOf,
   storedRules,
   withComparison,
+  withDraft,
+  withNewRow,
   withRow,
-  withValue,
   type RuleRow,
 } from "./rule-rows";
-import type { ColorRule } from "./types";
+import type { ColorRule, RulesBinding } from "./types";
 
 const above = (value: number, color = "red"): ColorRule => ({
   is: "above",
@@ -23,16 +23,19 @@ const below = (value: number): ColorRule => ({
 });
 const NOT_OFF: ColorRule = { is: "not_equal", value: "off", color: "yellow" };
 
-const rowsWith = (...rules: ColorRule[]): RuleRow[] =>
-  rowsOf({ kind: "rules", entity: "sensor.kitchen", rules });
+const rowsWith = (...rules: ColorRule[]): RuleRow[] => {
+  const binding: RulesBinding = { kind: "rules", entity: "sensor.x", rules };
+  return sessionOf(binding)?.rows ?? [];
+};
+const DOOR = { state: "off", attributes: {} };
 
 /** The rules after a value is typed in one of the rows. */
-const typed = (rows: RuleRow[], index: number, value: unknown) =>
-  storedRules(withRow(rows, withValue(rows[index], value)));
+const typed = (rows: RuleRow[], index: number, value?: string | number) =>
+  storedRules(withRow(rows, withDraft(rows[index], { value })));
 
 describe("a new rule", () => {
   it("is stored once it has a value, which can be an empty word", () => {
-    const row = newRuleRow([], { is: "equal", color: "red" });
+    const [row] = withNewRow([], DOOR, "red");
     expect(storedRules([row])).toEqual([]);
 
     expect(typed([row], 0, "")).toEqual([
@@ -41,9 +44,18 @@ describe("a new rule", () => {
   });
 
   it("is not stored for an emptied number", () => {
-    const row = newRuleRow([], { is: "above", color: "red" });
+    const [row] = withNewRow([], undefined, "red");
 
-    expect(typed([row], 0, undefined)).toEqual([]);
+    expect(typed([row], 0)).toEqual([]);
+  });
+
+  it("compares as the last one does, if that makes sense for the entity", () => {
+    expect(withNewRow(rowsWith(NOT_OFF), DOOR, "red")[1].draft.is).toBe(
+      "not_equal"
+    );
+    expect(withNewRow(rowsWith(above(25)), DOOR, "red")[1].draft.is).toBe(
+      "equal"
+    );
   });
 });
 
@@ -58,11 +70,18 @@ describe("the order of rules", () => {
     ]);
   });
 
-  // A state can fit both, and then the order decides the color.
-  it("never puts a rule past one that compares in another way", () => {
-    const rows = rowsWith(above(25), NOT_OFF, above(10));
+  it("puts a rule that could never count before the one that covers it", () => {
+    const rows = rowsWith(above(25), below(10), above(5));
 
-    expect(typed(rows, 2, 30)).toEqual([above(25), NOT_OFF, above(30)]);
+    expect(typed(rows, 2, 30)).toEqual([above(30), above(25), below(10)]);
+  });
+
+  // A state can fit both, and then the order decides the color.
+  it("puts no other rule past one that compares in another way", () => {
+    const rows = rowsWith(above(25), below(20), above(5));
+
+    expect(typed(rows, 2, 10)).toEqual([above(25), below(20), above(10)]);
+    expect(typed(rows, 2, 25)).toEqual([above(25), below(20), above(25)]);
   });
 
   it("stays as it was written until a limit changes", () => {
@@ -71,7 +90,7 @@ describe("the order of rules", () => {
     expect(storedRules(rows)).toEqual(written);
 
     const [first] = rows;
-    const recolored = { ...first, draft: { ...first.draft, color: "blue" } };
+    const recolored = withDraft(first, { color: "blue" });
     expect(storedRules(withRow(rows, recolored))).toEqual([
       above(20, "blue"),
       above(25),
@@ -100,6 +119,15 @@ describe("another comparison", () => {
     expect(withComparison(waiting, "not_equal").draft).toEqual(NOT_OFF);
     expect(typed([waiting], 0, 3)).toEqual([above(3, "yellow")]);
   });
+
+  it.each(["1e16", "-1e16", "0x10"])("takes no limit from %s", (value) => {
+    const rule: ColorRule = { is: "equal", value, color: "red" };
+    const [row] = rowsWith(rule);
+    const [waiting] = withRow([row], withComparison(row, "above"));
+
+    expect(waiting.draft.value).toBeUndefined();
+    expect(storedRules([waiting])).toEqual([rule]);
+  });
 });
 
 describe("the comparisons to choose from", () => {
@@ -107,10 +135,8 @@ describe("the comparisons to choose from", () => {
   const ALL = ["above", "below", ...WORDS];
 
   it("leaves out limits for an entity with words, unless a rule has one", () => {
-    const door = { state: "off", attributes: {} };
-
-    expect(comparisonsFor(door, "equal")).toEqual(WORDS);
-    expect(comparisonsFor(door, "above")).toEqual(["above", ...WORDS]);
+    expect(comparisonsFor(DOOR, "equal")).toEqual(WORDS);
+    expect(comparisonsFor(DOOR, "above")).toEqual(["above", ...WORDS]);
   });
 
   it.each([

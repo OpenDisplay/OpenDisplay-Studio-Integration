@@ -2183,6 +2183,7 @@ export const strings = {
     removeRule: (number: number): string => `Remove rule ${number}`,
     order: "The first rule that fits counts.",
     unfinished: "The rule counts once you have set a value.",
+    replacing: "Until you set a value, the rule from before applies.",
     emptyState: "Without a value, it stands for an empty state.",
     remove: "Remove rules",
     /** A button that is there for several fields, for those who only hear it. */

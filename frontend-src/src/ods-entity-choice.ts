@@ -40,7 +40,7 @@ export class OdsEntityChoice extends LitElement {
   private onPicked(event: CustomEvent<{ value?: string }>): void {
     event.stopPropagation();
     // It reports only when its list has closed, and may belong to another element by then.
-    if (event.currentTarget !== this.picker) return;
+    if (event.currentTarget !== this.picker || !this.isConnected) return;
     const entity = event.detail.value;
     if (entity) emit(this, "entity-pick", { entity });
   }

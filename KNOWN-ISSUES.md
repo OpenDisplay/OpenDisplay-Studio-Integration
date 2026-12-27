@@ -462,10 +462,11 @@ again.
 Accepted: That integration does not tell the begin of each press. No step removes it.
 Since: 15.2e
 
-## A rule for a color cannot be moved past one that compares in another way
-The first rule that fits gives the color. The editor sorts limits only next to others of the same
-kind, because a state can fit two rules that compare in different ways. After "is above 25" and "is
-below 10", a new "is above 30" is the last one and never counts. A way around: remove the rule in
-between and add it again, or change the order in the YAML tab.
-Accepted: The order says which rule wins, so the editor does not guess. No step removes it.
+## A lower limit can leave a later rule for a color without effect
+The first rule that fits gives the color. The editor puts a rule in order when its own limit changes,
+and leaves the others. If "is above 30" is changed to "is above 20", an "is above 25" that stands
+after a rule with another comparison never counts. A way around: change the limit of that rule to
+another number and back.
+Accepted: The order says which rule wins, so the editor moves only the rule that is edited. No step
+removes it.
 Since: 19.6b

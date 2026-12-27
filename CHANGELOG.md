@@ -11,6 +11,8 @@
   below a color of an element and add up to four rules, such as "is above 25" with red. The normal
   color stays there for when no rule fits. "Show only when …" below the visibility shows an element,
   a container or an Inklet of an Advanced dashboard only in one state, such as while a door is open.
+- A number or a text that you typed in the properties counts for its element when you press another
+  one on the canvas. It was given to the other element, or was lost.
 - A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
   because Home Assistant takes that for a list.
 - An emptied text, multiline text or QR code gets its last content back, because without any the
