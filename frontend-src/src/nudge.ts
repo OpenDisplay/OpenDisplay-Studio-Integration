@@ -15,6 +15,7 @@ import { roomFor, stepWithin } from "./stored-limits";
 import {
   absoluteBox,
   locate,
+  topmost,
   type Location,
   type MeasuredBounds,
 } from "./tree";
@@ -50,16 +51,23 @@ export const stepInOrder = (
 /** Whether an item may be moved: not locked, not pinned by an expression. */
 export type Movable = (item: StudioItem) => boolean;
 
-/** The selected items that an arrow key moves; the others stay put. */
+/**
+ * The selected items that an arrow key moves; the others stay put. What is in one that moves goes
+ * along with it.
+ */
 const movingAmong = (
   dashboard: Dashboard,
   ids: string[],
   movable: Movable
-): Location[] =>
-  ids.flatMap((id) => {
-    const found = locate(dashboard.items, id);
-    return found && !found.item.locked && movable(found.item) ? [found] : [];
+): Location[] => {
+  const free = ids.filter((id) => {
+    const item = locate(dashboard.items, id)?.item;
+    return item && !item.locked && movable(item);
   });
+  return topmost(dashboard, free).flatMap(
+    (id) => locate(dashboard.items, id) ?? []
+  );
+};
 
 /** The ones that can move along an axis, with the box around them as seen on the display. */
 const freeAlong = (

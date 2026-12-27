@@ -579,7 +579,8 @@ test("an element of a turned row is dragged, stepped and resized as it is seen",
   await expect(status(page)).toHaveText("One: 3 of 3");
   await expect.poll(() => placeOf(one)).toEqual([170, 160, 60, 60]);
 
-  await page.keyboard.press("ArrowUp");
+  // To the right is upwards in the upright row, so to the one before.
+  await page.keyboard.press("ArrowRight");
   await expect(status(page)).toHaveText("One: 2 of 3");
   await expect.poll(() => placeOf(one)).toEqual([170, 90, 60, 60]);
 

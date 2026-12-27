@@ -13103,10 +13103,10 @@ var fc = 60, pc = 3600, mc = (e, t) => {
 }, G_ = (e, t, n, r) => {
 	let { x: i, y: a } = Tt($n(e, t, r), W_[n]);
 	return i + a < 0 ? "up" : "down";
-}, K_ = (e, t, n) => t.flatMap((t) => {
-	let r = C(e.items, t);
-	return r && !r.item.locked && n(r.item) ? [r] : [];
-}), q_ = (e, t, n, r) => {
+}, K_ = (e, t, n) => he(e, t.filter((t) => {
+	let r = C(e.items, t)?.item;
+	return r && !r.locked && n(r);
+})).flatMap((t) => C(e.items, t) ?? []), q_ = (e, t, n, r) => {
 	let i = e.filter(({ item: e }) => !rf(e, t));
 	return i.length === 0 ? { free: i } : {
 		free: i,
