@@ -466,9 +466,9 @@
 - See a dashboard in the colors of its display. With OpenDisplay from HACS (4.1 or newer), the
   editor, the Media Source and every send show photos as dots, as the display does. Text, icons and
   lines stay solid: a color that the display lacks becomes a close one or black, so red text no longer
-  disappears on black and white. Fills in such a color become dots, or black if they are dark. Short
-  messages have the colors of the display too. With the OpenDisplay that comes with Home Assistant
-  nothing changes.
+  disappears on black and white. Fills in such a color become dots, or black if they are dark. On a
+  display with grays a color becomes the gray that is as dark as it looks. Short messages have the
+  colors of the display too. With the OpenDisplay that comes with Home Assistant nothing changes.
 
 ## 0.3.0
 

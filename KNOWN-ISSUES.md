@@ -1442,3 +1442,12 @@ Since: 17.10e
 
 Accepted: this is the same for photos. Its edges are slightly softer there.
 Since: 17.10e
+
+## A color can match its background on a display with grays
+
+A color becomes the gray that is as dark as it looks. So red cannot be seen on dark gray, and two colors
+that are as dark look the same. A color with transparency and the soft edge of a photo or drawing still
+become the nearest gray, so a half transparent red can be too light.
+
+Accepted: every color has to become one of the grays.
+Since: 17.2a-4

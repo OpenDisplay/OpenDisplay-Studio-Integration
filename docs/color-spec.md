@@ -73,7 +73,10 @@ first replaces such a color by what it is used for:
 - A gray pixel that is left, such as at the soft edge of a turned black text, becomes black or white
   on a display without grays, never a color.
 - Ink is always solid. On a dotted fill it stays solid too.
-- A color of the display never changes, and on a display with grays the nearest color is used.
+- A color of the display never changes.
+- On a display with 4 or 16 grays the table does not count. Ink, fill and paper alike become the
+  gray whose lightness is closest to that of the color, without dots, as in a photo. So red becomes
+  the dark gray of four. A gray becomes the nearest one.
 - `colorUse` in the primitive definitions says what a color is for. Without it a color is ink.
   `colorUseWith` has another use for while a switch is on: a progress bar that shows its percentage
   writes it in the color of its fill or of its background, so the fill is ink then.
@@ -176,6 +179,8 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 - The dots of all photos are made in one pass over the whole display, and those of fills in one more
   for each color. The last four of those are kept. Of the photos alone it would take up to 58 ms
   less on 1200×1600, but the dots of a photo would move when another photo appears.
+- Making the soft edges black or white came after the table below. On a display without grays it adds
+  about 3 ms on 800×480 and 15 ms on 1200×1600.
 - Measured on 27 December 2026 on a desktop computer that other programs were using too: the
   dashboards of `python -m scripts.performance`, drawn in the test environment. The median of five
   drawings after a first one, in milliseconds:
