@@ -470,3 +470,23 @@ another number and back.
 Accepted: The order says which rule wins, so the editor moves only the rule that is edited. No step
 removes it.
 Since: 19.6b
+## A photo with a chosen part is a little softer on a display whose frame hides pixels
+Studio cuts such a photo to its element first. If the frame of the display hides some pixels, the
+whole dashboard is made smaller afterwards, and this photo is scaled a second time. The chosen part
+stays right. A way around: none is needed on most displays, because their frame hides nothing.
+Accepted: Studio draws a dashboard for several displays from one set of loaded pictures.
+Since: 17.7a
+
+## The picture of a camera or an image entity has no limit for its size
+Files may have 16 MB and web pictures 32 MB, but an entity gives its picture as a whole, so Studio
+cannot stop earlier. A very large one takes that much memory until it is drawn. A way around: choose
+a smaller picture in the settings of the camera.
+Accepted: Home Assistant already holds that picture in its memory. No step adds a limit.
+Since: 17.7a
+## A broken dashboard of a list has no name in the details of the display
+While it is not its turn, the list names it "A deleted or broken dashboard", because the tab
+"Displays" gets only the dashboards that can be used. The same stands there for one that was made in
+another browser since the page was opened. A way around: reload the page, and look at the list of
+dashboards, which names broken ones.
+Accepted: Lists cannot be made in the panel yet. No step removes it yet.
+Since: 15.7c

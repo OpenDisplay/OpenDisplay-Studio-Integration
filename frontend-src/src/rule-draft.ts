@@ -2,6 +2,7 @@ import { isSameRule, storableRule, targetOf } from "./display-rules";
 import {
   canShow,
   chosenLabel,
+  hasUsual,
   nameOf,
   scheduleOf,
   type Choice,
@@ -241,11 +242,6 @@ const chosenChoice = (
   const name =
     nameOf(id, display, dashboards) ?? strings.displays.rules.runningDashboard;
   return { value: id, label: chosenLabel({ id, name, state }) };
-};
-
-export const hasUsual = (display: ScheduledDisplay): boolean => {
-  const { dashboardId, list } = scheduleOf(display);
-  return dashboardId !== null || Boolean(list?.length);
 };
 
 /**

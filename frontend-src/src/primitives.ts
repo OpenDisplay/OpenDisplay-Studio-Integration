@@ -122,7 +122,7 @@ const place = (
 };
 
 /**
- * Build the primitive a definition describes, with every field at its default,
+ * Build the primitive a definition describes, with every field of ODL at its default,
  * placed at the given point. `undefined` when there is no definition, so an
  * unknown catalog entry never turns into some other element.
  */
@@ -138,7 +138,7 @@ export const createPrimitive = (
     height: context.displayHeight,
   };
   const values: Record<string, unknown> = { type: definition.type };
-  for (const field of definition.fields) {
+  for (const field of definition.fields.filter(({ studio }) => !studio)) {
     values[field.key] = startingValue(field, display);
   }
   place(definition, values, context);

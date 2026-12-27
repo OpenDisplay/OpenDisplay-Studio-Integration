@@ -20,14 +20,13 @@ import {
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import { focusWhenDrawn, inputValue, nameFrom } from "./dom";
 import { emit, type OdsEvent } from "./events";
-import { choicesHelp } from "./display-schedules";
+import { choicesHelp, hasUsual } from "./display-schedules";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import {
   canStore,
   editedRule,
   hasEnd,
   hasEndAnyway,
-  hasUsual,
   isAboutDashboard,
   isComplete,
   isEdited,

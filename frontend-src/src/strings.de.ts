@@ -4,6 +4,9 @@ import { timeAgo } from "./time-ago";
 /** The switch of a display. Other texts name it. */
 const keepUpToDate = "Aktuell halten";
 
+const listOf = (count: number): string =>
+  `Liste mit ${count} ${count === 1 ? "Dashboard" : "Dashboards"}`;
+
 /**
  * The German text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -340,6 +343,28 @@ export const german: StringsOverride = {
     next: "Nächste Aktualisierung",
     whenNeeded: (longest: string): string =>
       `Wenn sich im Dashboard etwas ändert. Längster Abstand: ${longest}.`,
+    whenNeededInTurn: (longest: string): string =>
+      "Wenn sich im Dashboard etwas ändert oder ein anderes an der Reihe ist. " +
+      `Längster Abstand: ${longest}.`,
+    list: {
+      count: listOf,
+      stays: "Bis eine Regel weiterschaltet",
+      turn: (time: string): string =>
+        time ? `Jetzt an der Reihe, bis ${time}` : "Jetzt an der Reihe",
+      turnOf: (dashboard: string, time: string): string =>
+        `An der Reihe: ${dashboard}${time ? ` bis ${time}` : ""}`,
+      goesOn: "Mit der nächsten Aktualisierung geht die Liste weiter.",
+      stopped: `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter.`,
+      passedOver: "Dieses wird übersprungen.",
+      unknown: "Ein gelöschtes oder defektes Dashboard",
+      noneShown: "Keins davon kann gezeigt werden.",
+      showOne: "Nur eins zeigen",
+      showOneHelp:
+        "Die Liste bleibt erhalten, und du kannst sie wieder verwenden.",
+      kept: (count: number): string =>
+        `Dieses Display hat auch eine ${listOf(count)}. Sie bleibt erhalten.`,
+      useAgain: "Liste wieder verwenden",
+    },
     more: "Mehr",
     shortest: "Kürzester Abstand",
     longest: "Längster Abstand",
@@ -393,7 +418,7 @@ export const german: StringsOverride = {
     quietFrom: "Von",
     quietTo: "Bis",
     quietHelp:
-      "In dieser Zeit aktualisiert Studio das Display nicht von selbst. Was du oder eine Automation sendet, geht trotzdem hinaus.",
+      "In dieser Zeit aktualisiert Studio den Inhalt nicht. Regeln und der Wechsel der Dashboards laufen weiter. Was du oder eine Automation sendet, geht trotzdem hinaus.",
     quietSame: "Wähle ein Ende, das nicht dem Beginn gleicht.",
     studioOnly: "Nur Studio",
     studioOnlyHelp:
@@ -748,6 +773,10 @@ export const german: StringsOverride = {
         "Der Knopf setzt dieses hier an seine Stelle.",
       keep: (display: string): string =>
         `${display} mit diesem Dashboard aktuell halten`,
+      replacesList: (display: string, count: number): string =>
+        `${display} verwendet eine ${listOf(count)}. ` +
+        "Der Knopf setzt dieses Dashboard an ihre Stelle. Die Liste bleibt erhalten.",
+      keepInTurn: (display: string): string => `${display} aktuell halten`,
       keepSeveral: "Diese Displays mit diesem Dashboard aktuell halten",
       ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
       returns: (display: string, name: string): string =>
@@ -763,8 +792,12 @@ export const german: StringsOverride = {
         "Es sendet das Dashboard erneut, wenn sich darin etwas ändert.",
       replaces: (display: string, name: string): string =>
         `Das übliche Dashboard von ${display} ist „${name}“. Dieses hier tritt an seine Stelle.`,
+      replacesList: (display: string, count: number): string =>
+        `${display} verwendet eine ${listOf(count)}. ` +
+        "Dieses Dashboard tritt an ihre Stelle. Die Liste bleibt erhalten.",
       mayReplace: (display: string): string =>
-        `Wenn ${display} ein anderes übliches Dashboard hat, tritt dieses hier an seine Stelle.`,
+        `Wenn ${display} ein anderes übliches Dashboard oder eine Liste von Dashboards hat, ` +
+        "tritt dieses hier an deren Stelle. Eine Liste bleibt erhalten.",
       kept: (display: string): string =>
         `Studio hält ${display} mit diesem Dashboard aktuell. ` +
         "Ändern kannst du das in den Einstellungen unter Displays.",

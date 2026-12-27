@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { pausedText } from "./display-pause";
-import { shownText } from "./display-schedules";
+import { shownText } from "./display-lists";
 import { emit } from "./events";
 import { clockOf, momentText } from "./moment-text";
 import { MomentWatch } from "./moment-watch";

@@ -6,11 +6,20 @@ import {
 import { isUnanswered } from "./error-message";
 import { strings } from "./strings";
 import * as api from "./studio-api";
-import type { DisplaySchedule, HomeAssistant, ScheduledDisplay } from "./types";
+import type {
+  DisplaySchedule,
+  HomeAssistant,
+  ListEntry,
+  ScheduleChange,
+  ScheduledDisplay,
+  SentListEntry,
+} from "./types";
 
 interface Change {
   deviceId: string;
-  changes: Partial<DisplaySchedule>;
+  changes: ScheduleChange;
+  /** Whether the last news since then say that it is stored. */
+  isStored?: boolean;
 }
 
 interface Failure extends Change {
@@ -19,15 +28,25 @@ interface Failure extends Change {
   isUnsure: boolean;
 }
 
+/** Only entries that were sent with an ID have to have it: the backend gives it to the others. */
+const isSameList = (stored: ListEntry[], sent: SentListEntry[]): boolean =>
+  stored.length === sent.length &&
+  sent.every(({ id, dashboardId, minutes }, place) => {
+    const entry = stored[place];
+    const isSame =
+      entry.dashboardId === dashboardId && entry.minutes === minutes;
+    return isSame && (id === undefined || entry.id === id);
+  });
+
 /** Whether a display has everything that was to be changed. */
 const hasAll = (
   display: ScheduledDisplay,
-  changes: Partial<DisplaySchedule>
+  { list, ...others }: ScheduleChange
 ): boolean => {
   const schedule = scheduleOf(display);
-  return (
-    JSON.stringify({ ...schedule, ...changes }) === JSON.stringify(schedule)
-  );
+  const isSame =
+    JSON.stringify({ ...schedule, ...others }) === JSON.stringify(schedule);
+  return isSame && (!list || isSameList(schedule.list ?? [], list));
 };
 
 /**
@@ -71,6 +90,10 @@ export class ScheduleChanges {
   /** The backend just told how the displays are. A change that nobody answered may be stored. */
   public noteDisplays(displays: ScheduledDisplay[]): void {
     for (const display of displays) {
+      for (const change of this.sent) {
+        if (change.deviceId !== display.deviceId) continue;
+        change.isStored = hasAll(display, change.changes);
+      }
       const failure = this.failures.get(display.deviceId);
       if (failure?.isUnsure && hasAll(display, failure.changes)) {
         this.failures.delete(display.deviceId);
@@ -82,11 +105,11 @@ export class ScheduleChanges {
   public async send(
     hass: HomeAssistant,
     display: ScheduledDisplay,
-    change: Partial<DisplaySchedule>
+    change: ScheduleChange
   ): Promise<string> {
     const { deviceId } = display;
     const changes = changesToStore(this.applyTo(display), change);
-    const sent = { deviceId, changes };
+    const sent: Change = { deviceId, changes };
     this.sent = [...this.sent, sent];
     this.failures.delete(deviceId);
     this.onChange();
@@ -94,9 +117,11 @@ export class ScheduleChanges {
     try {
       await api.setDisplaySchedule(hass, deviceId, changes);
     } catch (error) {
-      text = scheduleFailure(error);
       const isUnsure = isUnanswered(error);
-      this.failures.set(deviceId, { ...sent, text, isUnsure });
+      if (!isUnsure || !sent.isStored) {
+        text = scheduleFailure(error);
+        this.failures.set(deviceId, { ...sent, text, isUnsure });
+      }
     }
     this.sent = this.sent.filter((one) => one !== sent);
     this.onChange();

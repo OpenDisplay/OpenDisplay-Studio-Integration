@@ -96,7 +96,8 @@ def test_defaults_alone_make_a_valid_primitive(primitive_type: str) -> None:
 
     assert normalized["type"] == primitive_type
     for field in definition["fields"]:
-        assert field["key"] in normalized
+        # What only Studio knows is not stored before the user has chosen it.
+        assert (field["key"] in normalized) is not field.get("studio", False)
 
 
 @pytest.mark.parametrize("angle", [30, 30.5, -359.75])

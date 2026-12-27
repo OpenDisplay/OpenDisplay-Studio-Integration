@@ -1,6 +1,12 @@
 import { refusal } from "./dev-refusal";
 import { roomProblem } from "./display-margins";
 import { isSameRule, isUsable } from "./display-rules";
+import {
+  describedDashboard,
+  hasUsual,
+  NO_SCHEDULE,
+  usesList,
+} from "./display-schedules";
 import type {
   Dashboard,
   DisplayDevice,
@@ -8,6 +14,7 @@ import type {
   DisplaySchedule,
   DisplaysNews,
   HomeAssistant,
+  ListTurn,
   Margins,
   Pause,
   ScheduledDisplay,
@@ -17,15 +24,9 @@ import type {
 
 type Tell = (news: DisplaysNews) => void;
 
-const NO_SCHEDULE: DisplaySchedule = {
-  dashboardId: null,
-  automatic: false,
-  minimumMinutes: null,
-  longestMinutes: null,
-  quietHours: null,
-};
-
-const KEYS = Object.keys(NO_SCHEDULE) as Array<keyof DisplaySchedule>;
+const KEYS = [...Object.keys(NO_SCHEDULE), "list"] as Array<
+  keyof DisplaySchedule
+>;
 
 /** What the backend takes of a rule. It refuses everything else. */
 const RULE_KEYS = new Set([
@@ -106,22 +107,25 @@ export class MockDisplays {
     ) as Partial<DisplaySchedule>;
     if (changes.dashboardId) this.check(changes.dashboardId);
     const before = display.schedule ?? NO_SCHEDULE;
-    const isFirst = before.dashboardId === null && changes.dashboardId;
+    const isFirst = !hasUsual(display) && changes.dashboardId;
     const schedule: DisplaySchedule = {
       ...before,
       ...(isFirst && { automatic: true }),
       ...changes,
     };
-    if (schedule.automatic && !schedule.dashboardId) {
-      throw refusal("invalid_schedule", "automatic needs a dashboardId");
+    const changed = { ...display, schedule };
+    if (schedule.automatic && !hasUsual(changed)) {
+      throw refusal("invalid_schedule", "automatic needs a dashboard");
     }
     const { minimumMinutes, longestMinutes } = schedule;
     const shortest = minimumMinutes ?? display.defaults.minimumMinutes;
     if (longestMinutes !== null && longestMinutes < shortest) {
       throw refusal("invalid_schedule", "longestMinutes is too short");
     }
-    // Who chooses a usual dashboard, also the same one, ends what runs.
-    const ended = changes.dashboardId ? { running: null } : {};
+    // Who chooses a usual dashboard, also the same one, or begins a list, ends what runs.
+    const isChosen =
+      changes.dashboardId || (usesList(changed) && !usesList(display));
+    const ended = isChosen ? { running: null } : {};
     this.change(deviceId, { schedule, error: undefined, ...ended });
     return { schedule };
   }
@@ -256,22 +260,19 @@ export class MockDisplays {
     return { shown };
   }
 
+  /** Whose turn it is: as a test said, or the first one's. */
+  private turn(known: Partial<ScheduledDisplay>): ListTurn | undefined {
+    const { dashboardId, list = [] } = known.schedule ?? NO_SCHEDULE;
+    if (dashboardId !== null || list.length === 0) return undefined;
+    return known.turn ?? { entryId: list[0].id };
+  }
+
   /** A test can say itself what another browser made of the dashboard. */
-  private usual(
-    known: Partial<ScheduledDisplay>,
-    device: DisplayDevice
-  ): UsualDashboard | null {
-    const id = known.schedule?.dashboardId;
-    if (!id) return null;
-    if (known.dashboard?.id === id) return known.dashboard;
-    const stored = this.dashboards().find((one) => one.id === id);
-    if (!stored) return { id, name: null, state: "deleted" };
-    const { name, status, display } = stored;
-    if (status !== "ready") return { id, name, state: "draft" };
-    const isFitting =
-      display.deviceId === device.id ||
-      (display.width === device.width && display.height === device.height);
-    return { id, name, state: isFitting ? "ready" : "other_size" };
+  private usual(display: ScheduledDisplay): UsualDashboard | null {
+    const { schedule, turn } = display;
+    const entry = schedule?.list?.find(({ id }) => id === turn?.entryId);
+    const id = schedule?.dashboardId ?? entry?.dashboardId;
+    return id ? describedDashboard(id, display, this.dashboards()) : null;
   }
 
   private check(dashboardId: string): void {
@@ -285,7 +286,7 @@ export class MockDisplays {
   private news(): DisplaysNews {
     const displays = this.devices().map((device): ScheduledDisplay => {
       const known = this.known.get(device.id) ?? {};
-      return {
+      const display: ScheduledDisplay = {
         deviceId: device.id,
         name: device.name,
         isLoaded: true,
@@ -294,6 +295,7 @@ export class MockDisplays {
         power: "battery",
         battery: null,
         schedule: null,
+        dashboard: null,
         defaults: { minimumMinutes: 15, longestMinutes: 60 },
         limits: {
           minimumMinutes: [1, 1440],
@@ -307,8 +309,9 @@ export class MockDisplays {
         running: null,
         pause: null,
         ...known,
-        dashboard: this.usual(known, device),
+        turn: this.turn(known),
       };
+      return { ...display, dashboard: this.usual(display) };
     });
     if (this.arePausesLost) {
       return { displays, pausesError: "pauses_unreadable" };

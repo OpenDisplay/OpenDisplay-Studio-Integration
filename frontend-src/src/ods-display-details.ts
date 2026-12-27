@@ -5,11 +5,13 @@ import {
   choicesHelp,
   dashboardChoices,
   durationText,
+  hasUsual,
   isHardOnBattery,
   longestChoices,
   nextUpdateText,
   scheduleOf,
   shortestChoices,
+  usesList,
   type Choice,
 } from "./display-schedules";
 import { focusOnce, inputValue } from "./dom";
@@ -31,6 +33,7 @@ import type {
   ScheduledDisplay,
   SendsNews,
 } from "./types";
+import "./ods-display-list";
 import "./ods-display-margins";
 import "./ods-display-pause";
 import "./ods-display-rules";
@@ -325,8 +328,19 @@ export class OdsDisplayDetails extends LitElement {
     `;
   }
 
+  private renderList(): TemplateResult | typeof nothing {
+    if (!scheduleOf(this.display).list?.length) return nothing;
+    return html`
+      <ods-display-list
+        .hass=${this.hass}
+        .display=${this.display}
+        .dashboards=${this.dashboards}
+      ></ods-display-list>
+    `;
+  }
+
   private renderAutomatic(): TemplateResult {
-    const { automatic, dashboardId } = scheduleOf(this.display);
+    const { automatic } = scheduleOf(this.display);
     const field: PrimitiveField = {
       key: "automatic",
       label: strings.displays.automatic,
@@ -337,7 +351,7 @@ export class OdsDisplayDetails extends LitElement {
       <ods-value-field
         .field=${field}
         .value=${automatic}
-        .disabled=${dashboardId === null}
+        .disabled=${!hasUsual(this.display)}
         @primitive-field-change=${this.onAutomatic}
       ></ods-value-field>
     `;
@@ -499,9 +513,11 @@ export class OdsDisplayDetails extends LitElement {
 
   protected render(): TemplateResult {
     return html`
-      ${this.renderHeader()} ${this.renderAlerts()} ${this.renderDashboard()}
-      ${this.renderAutomatic()} ${this.renderTimes()} ${this.renderRules()}
-      ${this.renderPause()} ${this.renderLastSends()} ${this.renderMore()}
+      ${this.renderHeader()} ${this.renderAlerts()}
+      ${usesList(this.display) ? nothing : this.renderDashboard()}
+      ${this.renderList()} ${this.renderAutomatic()} ${this.renderTimes()}
+      ${this.renderRules()} ${this.renderPause()} ${this.renderLastSends()}
+      ${this.renderMore()}
     `;
   }
 }

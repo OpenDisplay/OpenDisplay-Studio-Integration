@@ -50,6 +50,31 @@ fields:
     options: [stretch, cover, contain, crop]
     default: stretch
     section: appearance
+  # Which part of a picture that is cut to its frame stays: how much of what is cut off
+  # goes on the left and at the top, in percent. Without one it is the middle.
+  - key: focus_x
+    label: Visible part, left to right
+    shape: number
+    decimal: true
+    min: 0
+    max: 100
+    optional: true
+    studio: true
+    # Chosen in a dialog (17.7b), not as a number.
+    visible: false
+    unit: "%"
+    section: appearance
+  - key: focus_y
+    label: Visible part, top to bottom
+    shape: number
+    decimal: true
+    min: 0
+    max: 100
+    optional: true
+    studio: true
+    visible: false
+    unit: "%"
+    section: appearance
   - key: rotate
     label: Rotate
     shape: number
