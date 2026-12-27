@@ -7,6 +7,7 @@ import { clockOf, type Clock } from "./moment-text";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
 import type {
+  Dashboard,
   HomeAssistant,
   LastSend,
   ScheduledDisplay,
@@ -89,6 +90,7 @@ export class OdsLastSends extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** What is known, if anything yet. */
   @property({ attribute: false }) public news?: SendsNews;
   /** Home Assistant refused to tell. What is known may be old. */
@@ -162,6 +164,7 @@ export class OdsLastSends extends LitElement {
       <ods-sent-picture
         .hass=${this.hass}
         .display=${this.display}
+        .dashboards=${this.dashboards}
         .send=${this.opened}
         .tell=${this.tell}
         @sent-picture-close=${this.closePicture}

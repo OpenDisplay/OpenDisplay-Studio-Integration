@@ -51,6 +51,7 @@
   "devices.py",
   "diagnostics.py",
   "display_battery.py",
+  "display_buttons.py",
   "display_change.py",
   "display_contacts.py",
   "display_entities.py",

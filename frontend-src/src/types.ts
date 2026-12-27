@@ -1375,6 +1375,14 @@ export interface DisplayBattery {
   isMarkShown: boolean;
 }
 
+/** A button of a display, whose press can start a rule. */
+export interface DisplayButton {
+  entityId: string;
+  name: string;
+  /** What its entity tells once for each press. The two OpenDisplay integrations differ. */
+  pressType: string;
+}
+
 /** What the backend tells about a display and about keeping it up to date. */
 export interface ScheduledDisplay {
   deviceId: string;
@@ -1387,6 +1395,8 @@ export interface ScheduledDisplay {
   power: "battery" | "external" | "unknown";
   /** Unknown without a sensor for it, and on a cable there is none. */
   battery: DisplayBattery | null;
+  /** Those that are turned on. Missing if there is none. */
+  buttons?: DisplayButton[];
   schedule: DisplaySchedule | null;
   /** Why the stored schedule cannot be used; then there is none here. */
   error?: string;

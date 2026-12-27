@@ -1,7 +1,8 @@
-import { isSameRule, nameOf, storableRule, targetOf } from "./display-rules";
+import { isSameRule, storableRule, targetOf } from "./display-rules";
 import {
   canShow,
   chosenLabel,
+  nameOf,
   scheduleOf,
   type Choice,
 } from "./display-schedules";

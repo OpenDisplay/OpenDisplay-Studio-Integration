@@ -730,10 +730,11 @@ why. **Last sends** answers why a display changed, or why it did not: each of th
 Studio has a sentence such as "Updated because Outside temperature changed" or "Not sent: the picture
 is the same".
 
-**Show the picture** in the last sends opens what was sent then, and **Send again** sends exactly this
-picture to the same display, with the data of then. If the display is kept up to date, its usual
-dashboard returns with the next update. Studio keeps these pictures in the memory of Home Assistant
-only, 16 MB for all displays together. After a restart they are gone, and the list says so.
+**Show the picture** in the last sends opens what was sent then, and **Send again** sends exactly
+this picture to the same display, with the data of then. If the display is kept up to date and no
+rule runs, its usual dashboard returns with the next update. Studio keeps these pictures in the
+memory of Home Assistant only, 16 MB for all displays together. After a restart they are gone, and
+the list says so.
 
 Under **More** you find:
 
@@ -778,19 +779,28 @@ Laundry for 10 minutes when the washing machine has finished. In Studio's settin
 **Displays**, choose the display and then **Add a rule**. The display needs a usual dashboard first,
 because that returns after the rule.
 
+<p align="center">
+  <img src="docs/images/display-rules.webp" alt="The rules of a display: Morning is started by 06:00, Laundry by something in Home Assistant, and Calendar by a button. Laundry runs until 18:28, with the button Show the usual dashboard" width="560">
+</p>
+
 | Field | What you choose |
 |---|---|
-| **What starts it** | A time, a device that changes, a button and much more. Press the button there to choose. Home Assistant calls this a trigger, and the list is the one of its automations. With more than one, each of them starts the rule |
+| **What starts it** | A time, a device that changes, a button and much more. **At a time** and **A button on this display** are the short ways. The list below them is the one of Home Assistant's automations and has everything else. Home Assistant calls this a trigger. With more than one, each of them starts the rule |
 | **What it shows** | A Ready dashboard that fits the display, or the usual one |
 | **How long** | Until something else changes it, for some minutes or until a time |
 | **Show at once** | Only for a rule without an end. It then does not wait for the shortest interval, which empties a battery sooner if the rule starts often |
 | **Name** | At first that of the dashboard |
 
-For example, to show Evening at 18:00 for 2 hours: choose the time 18:00, the dashboard Evening and
-"For some minutes" with 120, and press **Save**.
+For example, to show Evening at 18:00 for 2 hours: press **At a time** and change the time below to
+18:00. Choose the dashboard Evening and "For some minutes" with 120, and press **Save**.
 
-The details of the display list its rules and say which one runs. There you turn a rule off, edit or
-delete it, and **Show the usual dashboard** ends the one that runs.
+**A button on this display** adds a press of a button, and asks which one if there are several. It
+is there if the display has a button that is turned on in Home Assistant. With Home Assistant's own
+OpenDisplay integration the rule starts when you let go of the button.
+
+The details of the display list its rules, say what starts each and which one runs. There you turn a
+rule off, edit or delete it, and **Show the usual dashboard** ends the one that runs. The list of
+displays also names the dashboard of the rule that runs, and until when.
 
 - **The newest rule wins.** When a rule with an end is over, the display goes back to an earlier rule
   that still runs, or to the usual dashboard.
@@ -804,7 +814,9 @@ delete it, and **Show the usual dashboard** ends the one that runs.
   come. After a restart Studio also makes up for such times. It cannot do that for anything else that
   starts a rule.
 - A display can have up to 20 rules, and a rule up to 10 things that start it. A rule that changes the
-  display 12 times in an hour is ignored until the hour is over.
+  display 12 times in an hour is ignored until the hour is over. Presses of a button do not count.
+- **A picture that you send while a rule runs** stays until the next update, also when the rule ends
+  before that. **Show the usual dashboard** brings that one back at once.
 - For conditions or several actions, write an automation that
   [sends a dashboard](#send-a-dashboard-from-an-automation).
 

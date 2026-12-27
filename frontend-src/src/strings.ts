@@ -477,6 +477,14 @@ export const strings = {
       runningUntil: (dashboard: string, time: string): string =>
         `${dashboard} until ${time}`,
       runningDashboard: "A dashboard",
+      /** `dashboard` is empty if its name is not known, and `time` if the rule has no end. */
+      runs: (dashboard: string, time: string): string => {
+        const rule = dashboard ? `A rule for “${dashboard}”` : "A rule";
+        return `${rule} runs ${time ? `until ${time}` : "now"}.`;
+      },
+      /** `starts` are times, names of buttons and `otherStart`. */
+      startedBy: (starts: string): string => `Started by: ${starts}`,
+      otherStart: "something in Home Assistant",
       runsNow: "Runs now",
       showUsual: "Show the usual dashboard",
       /** Instead of that button. */
@@ -552,6 +560,11 @@ export const strings = {
         starts: "What starts it",
         startsHelp:
           "For example a time of the day, or a door that opens. Home Assistant calls this a trigger. If you choose more than one, each of them starts the rule.",
+        atTime: "At a time",
+        onButton: "A button on this display",
+        whichButton: "Which button?",
+        startAdded: (name: string): string =>
+          `“${name}” starts this rule. You can change it below.`,
         loadingPicker: "Loading what can start a rule…",
         pickerMissing:
           "The list of what can start a rule did not load from Home Assistant. Wait a little, or reload the page. You can still change and save the rest of a rule that you have already.",
