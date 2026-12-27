@@ -1472,9 +1472,10 @@ switch (`assistant_access`).
   itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools only read, and an answer goes to the provider of the assistant. In `assistant_tools.py`
-  are `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names,
-  sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- Six of the eight tools only read. The two others keep a proposal, which nothing but the panel can
+  apply. An answer goes to the provider of the assistant. In `assistant_tools.py` are
+  `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names, sizes,
+  palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
   and the definitions of the primitives at each call and have no list of their own, so a new package
   or field is in the next answer. A broken package is in neither, nor is one whose type is longer
@@ -1528,10 +1529,12 @@ switch (`assistant_access`).
   if it is for the same dashboard, and raises its `revision`. They are gone after 7 days, a restart,
   when the switch goes off, and when an unload of the entry begins. A call that has begun before
   that keeps nothing, even if the switch is on again.
-- `propose_dashboard` (`assistant_proposing.py`) is not offered to any assistant yet. It validates as
-  the Code view does (`prepare_new` with `open_mode`), so an unknown setting is refused, `status` and
-  `deviceId` too. Studio adds the status Draft and the size, colors and link of `display_id`. The
-  first thing that is wrong is told, and then nothing is kept.
+- The prompt (`assistant_api.py`) only tells the order of the steps and that the user decides. The
+  rules are in the descriptions of the tools, because some programs do not show the prompt.
+- `propose_dashboard` (`assistant_proposing.py`) validates as the Code view does (`prepare_new` with
+  `open_mode`), so an unknown setting is refused, `status` and `deviceId` too. Studio adds the
+  status Draft and the size, colors and link of `display_id`. The first thing that is wrong is told,
+  and then nothing is kept.
 - Each entity that Studio can read in a proposal has to be shared, also in a template or a binding.
   One that does not exist gets the same refusal. A web address is a warning, because the user has to
   allow it. Nothing is evaluated or fetched. A warning names elements by their ids and does not repeat
@@ -1551,10 +1554,10 @@ switch (`assistant_access`).
   of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`, which then count
   from its new container. `set` and `clear` refuse what other fields depend on: the type and the
   version of an Inklet, and `grouped`.
-- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard and is
-  not offered to any assistant yet either. It needs the `version` that is saved now, and otherwise
-  says to read the dashboard again. The result is checked as a new dashboard is. Only entities that
-  the saved dashboard does not name have to be shared, and only what is new in it is a warning.
+- `propose_changes` (`assistant_proposing.py`) proposes such operations for a saved dashboard. It
+  needs the `version` that is saved now, and otherwise says to read the dashboard again. The result
+  is checked as a new dashboard is. Only entities that the saved dashboard does not name have to be
+  shared, and only what is new in it is a warning.
   It is compared by dashboard, so an element can be moved or copied. A web address is compared with
   what it is used for, because a text that is only shown can be an address that an Image loads.
 - The check draws the whole result but tells only of elements that were added, set or moved, with all
