@@ -1390,7 +1390,7 @@ export interface Pause {
 export interface ComingChange {
   /** Before the next midnight in Home Assistant. */
   at: string;
-  /** `null` if a pause ends and the usual dashboard cannot be shown. */
+  /** `null` if a pause ends and nothing is sent then. */
   dashboardId: string | null;
   /** `next` and `previous` are rules that move a list. */
   cause: "rule" | "rule_ended" | "pause_ended" | "turn" | "next" | "previous";
@@ -1398,11 +1398,15 @@ export interface ComingChange {
   ruleName?: string;
   /** The dashboards of a list go on in turn until then, and that is not told. */
   inTurnUntil?: string;
+  /** The time is certain, but the dashboard depends on when earlier pictures arrive. */
+  isLikely?: true;
 }
 
 /** What is known to change until midnight, by time. Many triggers cannot be foreseen. */
 export interface ComingChanges {
   items: ComingChange[];
+  /** The next midnight in Home Assistant. Nothing is known of what comes after it. */
+  validUntil: string;
   /** There may be more than these. */
   isCut?: true;
 }

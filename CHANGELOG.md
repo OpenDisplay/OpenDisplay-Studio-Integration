@@ -406,6 +406,10 @@
 - Go through your dashboards with the buttons of the display. A rule can show the next or the previous
   dashboard of the list. A dashboard can also stay until such a rule moves on. If there is none yet,
   the details of the display say so and have a link that adds it.
+- See what a display will show later today. Its details list the changes until midnight, such as
+  "18:00 Evening (rule Evening)", "20:00 back to Weather" and "about 14:30 Calendar" for a list, and
+  the list of displays names the next one. Rules that wait for something other than a time are not
+  listed.
 - Follow another time zone at once. When you change it in the settings of Home Assistant, rules that
   start at a time or by a time pattern use the new one, and so does the end of a rule that runs.
 - A time and a button of the display have shortcuts in a rule. The list of displays and the messages

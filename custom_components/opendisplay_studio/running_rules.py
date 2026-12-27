@@ -1024,6 +1024,10 @@ class RunningRules:
         logged = self._studio.send_log.last_shown(device_id)
         return showing(self._latest(device_id), logged)
 
+    def showing(self, device_id: str) -> Showing:
+        """Return what a display shows now, whoever sent it."""
+        return self._showing(device_id)
+
     def shown_dashboard(self, device_id: str) -> str | None:
         """Return the dashboard that a display shows now, if that is known."""
         dashboards = self._showing(device_id).dashboards

@@ -27,6 +27,7 @@ from .dashboard_list import (
     place_at,
     place_beside,
 )
+from .due_changes import Showing
 from .rule_clock import ClockTimes, moments_in
 from .what_runs import (
     AGAIN_TIME,
@@ -87,10 +88,16 @@ class Display(NamedTuple):
     minimum_interval: timedelta = timedelta()
     # Whether the last picture got there. If not, `shown_id` only may be there.
     has_arrived: bool = True
+    # What is there, whoever sent it.
+    showing: Showing = Showing()
+    # Whether Studio keeps the content up to date. If not, only changes are sent.
+    is_automatic: bool = True
+    # Whether the display still has to get a change.
+    has_change: bool = False
 
 
 class ComingChange(NamedTuple):
-    """Another dashboard at a time. None if a pause ends and none can be shown."""
+    """Another dashboard at a time. None if a pause ends and none is sent then."""
 
     at: datetime
     dashboard_id: str | None
@@ -99,6 +106,8 @@ class ComingChange(NamedTuple):
     rule_name: str | None = None
     # Until when more turns follow that are not told.
     in_turn_until: datetime | None = None
+    # Whether the list can be elsewhere if earlier pictures are late. Not for a turn.
+    is_likely: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Return it as the panel gets it."""
@@ -111,6 +120,7 @@ class ComingChange(NamedTuple):
             "cause": self.cause,
             **name,
             **turns,
+            **({"isLikely": True} if self.is_likely else {}),
         }
 
 
@@ -118,13 +128,19 @@ class Coming(NamedTuple):
     """The changes until midnight, by time."""
 
     items: tuple[ComingChange, ...]
+    # The midnight. After it nothing of this counts, also not that there is nothing.
+    valid_until: datetime
     # Whether there may be more of them.
     is_cut: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Return it as the panel gets it."""
         items = [item.as_dict() for item in self.items]
-        return {"items": items, **({"isCut": True} if self.is_cut else {})}
+        return {
+            "items": items,
+            "validUntil": self.valid_until.isoformat(),
+            **({"isCut": True} if self.is_cut else {}),
+        }
 
 
 def next_midnight(now: datetime, zone: tzinfo) -> datetime:
@@ -144,7 +160,7 @@ def coming_changes(plan: Plan, display: Display, now: datetime, zone: tzinfo) ->
     midnight = next_midnight(now, zone)
     resumes_at = now if display.paused is None else display.paused.until
     if resumes_at is None or resumes_at >= midnight:
-        return Coming(())
+        return Coming((), midnight)
     day = _Day(plan, display, now, zone)
     lines = _Lines(day)
     # Without a list there is nothing to move.
@@ -162,7 +178,7 @@ def coming_changes(plan: Plan, display: Display, now: datetime, zone: tzinfo) ->
         moment = min(moments)
         if moment >= midnight:
             lines.end_turns(midnight)
-            return Coming(tuple(lines.items))
+            return Coming(tuple(lines.items), midnight)
         if looks == MOST_MOMENTS or day.starts >= MOST_STARTS:
             # That is as far as anybody looked.
             lines.end_turns(moment)
@@ -175,10 +191,10 @@ def coming_changes(plan: Plan, display: Display, now: datetime, zone: tzinfo) ->
         if moment < resumes_at:
             continue
         if display.paused is not None and moment == resumes_at:
-            change = ComingChange(moment, day.dashboard_id, "pause_ended")
+            change = ComingChange(moment, day.sent_after_pause, "pause_ended")
         if not lines.take_in(moment, change):
             break
-    return Coming(tuple(lines.items), is_cut=True)
+    return Coming(tuple(lines.items), midnight, is_cut=True)
 
 
 class _Lines:
@@ -262,10 +278,15 @@ class _Day:
         self._running = still_running(plan.running, self._find_rule, now, zone)
         # How many were looked at, also those that the limit keeps back.
         self.starts = 0
-        # Numbers for the starts, so that of several at once the last one wins.
-        self._asked = max((one.asked for one in self._running), default=0)
+        # Numbers for the starts, so that of several at once the last one wins. They are
+        # newer than what somebody sent.
+        self._showing = display.showing
+        asked = [one.asked for one in self._running]
+        self._asked = max(asked, default=0) + (self._showing.request or 0)
+        self._is_automatic = display.is_automatic
+        self._has_change = display.has_change
         self._moved_at = dict(plan.moved_at)
-        self.dashboard_id = self._shown()
+        self.dashboard_id = self._wanted_id = self._shown()
         # What may be there, and what surely is.
         self._there_id = display.shown_id
         self._arrived_id = display.shown_id if display.has_arrived else None
@@ -273,6 +294,10 @@ class _Day:
         # When the display gets the dashboard that it should show. None if it has it, or
         # if nobody knows. Until then a turn has not arrived.
         self._picture_at: datetime | None = None
+        # Whether the turn of now counts from a time that is only expected, and whether
+        # the list went on from such a turn.
+        self._is_expected = False
+        self._is_likely = False
         if self._paused is None and self.dashboard_id != self._arrived_id:
             self._expect_first(now, is_on_its_way=display.is_on_its_way)
 
@@ -304,6 +329,34 @@ class _Day:
         if target is None or not self._can_show(target.dashboard_id):
             return None
         return target.dashboard_id
+
+    @property
+    def sent_after_pause(self) -> str | None:
+        """Return the dashboard that the end of a pause brings, if it brings one."""
+        is_sent = self._is_automatic or self._has_change
+        return self.dashboard_id if is_sent else None
+
+    def _told(self) -> str | None:
+        """Return the dashboard that should be there. None if another picture stays."""
+        shown = self._shown()
+        is_right = self._is_automatic or self._has_change or shown == self._arrived_id
+        return shown if is_right else None
+
+    def _note_change(self, *, has_started: bool) -> None:
+        """
+        Note whether the display has to get what it should show, as `RunningRules` does.
+
+        What somebody sent stays, unless a rule begins after that.
+        """
+        shown, target = self._shown(), self._target()
+        before, self._wanted_id = self._wanted_id, shown
+        if shown == before:
+            is_replaced = has_started and self._showing.is_of_others
+            self._has_change = self._has_change or is_replaced
+        elif not has_started and target and self._showing.is_newer_than(target.running):
+            self._has_change = False
+        else:
+            self._has_change = shown != self._arrived_id
 
     @property
     def shows_turn(self) -> bool:
@@ -339,7 +392,7 @@ class _Day:
         First rules end, then the next turn begins, and then rules start.
         """
         self._catch_up(moment - timedelta.resolution)
-        target, before, ran = self._target(), self._shown(), self._running
+        target, before, ran = self._target(), self._told(), self._running
         is_resumed = self._paused is not None and moment == self._paused.until
         if is_resumed:
             self._paused = None
@@ -347,7 +400,8 @@ class _Day:
             self._running = still_running(
                 self._running, self._find_rule, moment, self._zone
             )
-        shown = self._shown()
+        self._note_change(has_started=False)
+        shown = self._told()
         cause: ComingCause = "turn" if shown == before else "rule_ended"
         change = ComingChange(moment, None, cause)
         self._pass_turns(moment)
@@ -355,7 +409,7 @@ class _Day:
         # What a rule showed goes away at once, but nothing passes the end of a pause.
         is_over = not is_resumed and self._is_there_what_ended(target, ran)
         is_hurried = is_over
-        shown, has_moved = self._shown(), False
+        shown, has_moved = self._told(), False
         self.starts += len(starting)
         for rule in starting:
             if rule.move is not None:
@@ -375,8 +429,8 @@ class _Day:
                 begun = ComingChange(moment, None, "rule", rule.name)
                 hurries = is_over or rule.is_hurried
             # Whatever was the last to change the dashboard gets the credit.
-            if self._shown() != shown:
-                shown = self._shown()
+            if self._told() != shown:
+                shown = self._told()
                 ended = ComingChange(moment, None, "rule_ended")
                 change, is_hurried = (begun, hurries) if is_step else (ended, is_over)
             elif is_step:
@@ -393,7 +447,12 @@ class _Day:
             self._arrive(moment)
         if shown in (None, before):
             return None
-        return change._replace(dashboard_id=shown)
+        return change._replace(
+            dashboard_id=shown,
+            is_likely=self._is_likely
+            and self._is_turn_wanted
+            and change.cause != "turn",
+        )
 
     def _dashboards_of(self, running: tuple[Running, ...]) -> set[str]:
         rules = [self._find_rule(one.rule_id) for one in running]
@@ -442,17 +501,24 @@ class _Day:
 
     def _pass_turns(self, moment: datetime) -> None:
         if self._place is not None and moment > self._place.since:
+            before = self._place.entry_id
             self._place = place_at(self._entries, self._place, moment, self._can_show)
+            if self._is_expected and self._place.entry_id != before:
+                self._is_likely = True
 
     def _start(self, rule: Rule, moment: datetime) -> bool:
         """Start a rule. Return whether its own dashboard is shown now."""
         if not self._may_start(rule, moment):
             return False
+        lasts_longer = self._goes_on(rule, moment)
         self._asked += 1
         new = Running(rule.id, moment, asked=self._asked)
         self._running = with_started(self._running, new, self._find_rule)
         target = self._target()
-        return target is not None and target.running == new
+        is_shown = target is not None and target.running == new
+        if is_shown and not lasts_longer:
+            self._note_change(has_started=True)
+        return is_shown
 
     def _move(self, rule: Rule, move: Move, moment: datetime) -> bool:
         """
@@ -471,16 +537,17 @@ class _Day:
         if has_moved or self._running:
             self._moved_at[rule.id] = moment
         self._place, self._running = moved, ()
+        self._note_change(has_started=has_moved)
         return has_moved
 
     def _expect(self, arrives_at: datetime) -> None:
         """Let the picture of what should be shown arrive then, if it is not there."""
         self._picture_at = None
-        shown = self._shown()
-        if self._paused is not None or shown in (None, self._arrived_id):
+        if self._paused is not None or self._told() in (None, self._arrived_id):
             return
         self._picture_at = arrives_at
         if self._place is not None and self._is_turn_wanted:
+            self._is_expected = self._is_expected or not self._place.has_arrived
             self._place = self._place.waiting_until(arrives_at)
 
     def _arrive(self, moment: datetime) -> None:
@@ -490,6 +557,8 @@ class _Day:
             return
         self._picture_at = None
         self._there_id = self._arrived_id = self._shown()
+        # From now on nothing is there that somebody sent.
+        self._showing = Showing()
         self._delivered_at = arrived_at
         if (
             place is not None
@@ -516,7 +585,10 @@ class _Day:
         limited_until = self._plan.limited_until.get(rule.id)
         if limited_until is None or moment >= limited_until:
             return True
-        # One that is shown only lasts longer.
+        return self._goes_on(rule, moment)
+
+    def _goes_on(self, rule: Rule, moment: datetime) -> bool:
+        """Return whether a rule is shown that only lasts longer if it fires again."""
         target = self._target()
         shown = target.running if target else None
         return (

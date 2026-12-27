@@ -114,7 +114,8 @@ async def test_every_display_and_each_change(
         "pending": None,
         "running": None,
         "pause": None,
-        "coming": {"items": []},
+        # The tests are in Los Angeles.
+        "coming": {"items": [], "validUntil": "2026-12-25T08:00:00+00:00"},
         "rules": [],
         "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
     }

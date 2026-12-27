@@ -530,6 +530,24 @@ export const german: StringsOverride = {
       save_unconfirmed:
         "Studio konnte nicht prüfen, ob das gespeichert wurde. Lade die Seite neu, um zu sehen, was gespeichert ist.",
     },
+    coming: {
+      title: "Heute noch",
+      next: (change: string): string => `Als Nächstes: ${change}`,
+      about: (time: string): string => `gegen ${time}`,
+      probably: (what: string): string => `wahrscheinlich ${what}`,
+      backTo: (dashboard: string): string => `zurück zu ${dashboard}`,
+      byRule: (rule: string): string => `(Regel ${rule})`,
+      afterPause: "(nach der Pause)",
+      pauseEnds: "die Pause endet",
+      inTurn: (time: string): string =>
+        time ? `im Wechsel bis ${time}` : "im Wechsel für den Rest des Tages",
+      afterThat: (what: string): string => `· danach ${what}`,
+      nothing: "Heute nichts mehr.",
+      untilResumed: "Nichts, bis du fortsetzt.",
+      othersNotListed:
+        "Regeln, die auf etwas anderes warten, stehen nicht in der Liste.",
+      mayBeMore: "Vielleicht kommt heute noch mehr.",
+    },
     rules: {
       title: "Regeln",
       unnamed: "Regel ohne Namen",
