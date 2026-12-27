@@ -14,5 +14,6 @@ pytest-homeassistant-custom-component
 py-opendisplay==7.18.1
 odl-layout==0.1.1
 odl-renderer==0.5.13
+resvg-py==0.6.0
 ruff
 PyTurboJPEG

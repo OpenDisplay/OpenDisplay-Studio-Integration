@@ -77,7 +77,7 @@ The Home Assistant team reviews all of it, so write it for people to read.
 ## Architecture
 
 ```
-dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute ODL ─▶ odl-renderer ─▶ PNG
+dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute ODL ─▶ odl-renderer ─▶ native colors ─▶ PNG
 ```
 
 - **The backend PNG is the truth.** The browser never draws ODL. It draws only the overlay
@@ -87,7 +87,8 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   for source prompts. The editor's picture has a margin to show what hangs out. It is cut off
   for a display.
 - **Rendering is bounded** by the semaphore in `rendering.py`. Never add a second render path,
-  process or browser.
+  process or browser. Only exception: `svg_helper.py` turns a pasted SVG drawing into a PNG in a
+  short process of its own, within the same semaphore. It is ended after 2 seconds of drawing.
 - **Stored state (HA `Store`) is only** what [ARCHITECTURE.md](ARCHITECTURE.md) lists. Ask the user
   before storing anything else. `localStorage` is only for conveniences such as panel widths, in a
   try/catch.
