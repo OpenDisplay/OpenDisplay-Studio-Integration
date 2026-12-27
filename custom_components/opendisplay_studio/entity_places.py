@@ -120,7 +120,8 @@ class EntityPlaces:
         definition = self._registry.definition(widget["type"])
         yield list(option_fields(definition).values()), widget["options"]
         for source in definition["sources"]:
-            fields = [{"key": "id", "selector": source["selector"]}]
+            data = source.get("data")
+            fields = [{"key": "id", "selector": source["selector"], "data": data}]
             fields += source["perSource"]
             for pick in widget["sources"][source["key"]]:
                 yield fields, pick

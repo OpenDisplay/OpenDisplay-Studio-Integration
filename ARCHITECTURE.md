@@ -1377,25 +1377,28 @@ nor anything of `helpers.llm` is loaded.
   They only read, and an answer goes to the provider of the assistant. So a list has only ids,
   names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
-  A longer one is refused and never cut, and a design above 128 KB, without the pictures inside it,
-  is not even looked through. The rest runs in a thread. For a broken dashboard the reason is not
-  told, because it can quote a value.
-- `assistant_hiding.py` shows only what it recognizes as harmless, and puts `(hidden)` in place of
-  everything else. The answer lists these places. A key that is not plain is left out, and only the
-  place around it is listed.
+  A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
+  still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken
+  dashboard the reason is not told, because it can quote a value.
+- `assistant_hiding.py` puts `(hidden)` in place of what it recognizes as private and of what it
+  does not understand. It cannot recognize everything, such as the meaning of a sentence. The answer
+  lists these places. A key that is not plain is left out, and only the place around it is listed.
 - An entity is shown if it exists here and is shared under "Voice assistants".
 - Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
-  signs, nothing invisible, no slash or `@`, and no dot or colon inside a word, unless it is a
-  number, a time, a date or an abbreviation. The color marks of the renderer, such as `[red]`, are
-  taken out before that. The names in both lists follow the same rule. Known icons, the fonts of
-  Studio and the random id of an element are shown too.
-- A template is shown only if it has nothing but shared entities, the names and signs in
-  `_TEMPLATE_CODE`, and texts that are plain on their own and together. A hidden template or binding
-  goes as a whole, with the value stored beside it.
+  signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
+  digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
+  breaks and without them. The color marks of the renderer, such as `[red]`, are taken out before
+  that. The names in both lists follow the same rule, and the lists are sorted by what is shown.
+  Known icons, the fonts of Studio and the random id of an element are shown too.
+- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts that
+  are plain on their own and together, and functions in `_READING` that begin with the written-out
+  id of a shared entity. A hidden template or binding goes as a whole, with the value stored beside
+  it.
 - Of an Inklet of Studio, only selectors in `SAME_IN_EVERY_HOME` (`entity_places.py`) and entities
   are shown. Of any other Inklet, only `VALUE_SELECTORS` and entities, because its texts can be ids
-  of anything. Of one that is not installed, no source and no option. An Inklet with a hidden entity
-  loses the texts, attributes and states that may tell of it.
+  of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
+  if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
+  One with a hidden entity loses the texts, attributes and states that may tell of it.
 - Hiding reads the state of no entity. Asking whether an entity is shared is not free of effects:
   Home Assistant stores its own default for one that it was never asked about, and may look at its
   device class for that. Studio asks only about entities that the dashboard names.

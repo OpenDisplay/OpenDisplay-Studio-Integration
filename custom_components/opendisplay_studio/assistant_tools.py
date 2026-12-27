@@ -18,12 +18,17 @@ from homeassistant.util.dt import parse_datetime
 from homeassistant.util.yaml import dump
 
 from .assistant_access import Refusal, async_refusal
-from .assistant_hiding import HIDDEN, SharedThings, hide_private, shown_name
+from .assistant_hiding import (
+    HIDDEN,
+    SharedThings,
+    hide_private,
+    leave_out_pictures,
+    shown_name,
+)
 from .const import DOMAIN, LOGGER
 from .dashboard_files import export_file
 from .devices import list_display_devices, list_known_displays
 from .item_failures import kind_of
-from .validation import without_picture_data
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -142,7 +147,7 @@ class ListDisplays(ReadingTool):
                     **({} if device is None else _picture(device)),
                 }
             )
-        return {"displays": displays}
+        return {"displays": sorted(displays, key=_by_name)}
 
 
 class ListDashboards(ReadingTool):
@@ -172,13 +177,10 @@ class ListDashboards(ReadingTool):
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> dict[str, Any]:
         store: DashboardStore = hass.data[DOMAIN].dashboards
-        dashboards = store.list()
+        dashboards = sorted(map(_described, store.list()), key=_by_name)
         end = inputs["offset"] + DASHBOARDS_AT_ONCE
         return {
-            "dashboards": [
-                _described(dashboard)
-                for dashboard in dashboards[inputs["offset"] : end]
-            ],
+            "dashboards": dashboards[inputs["offset"] : end],
             "more": end < len(dashboards),
         }
 
@@ -212,11 +214,11 @@ class ReadDashboard(ReadingTool):
         if dashboard is None or parse_datetime(str(dashboard["updatedAt"])) is None:
             raise RefusedError(DASHBOARD_BROKEN)
         design = export_file(dashboard)["dashboard"]
-        # A picture inside the dashboard is never shown, so its size does not matter.
-        text = without_picture_data(json_bytes(design).decode())
-        if len(text.encode()) > MAX_DESIGN:
+        leave_out_pictures(design)
+        text = json_bytes(design)
+        if len(text) > MAX_DESIGN:
             raise RefusedError(TOO_LARGE)
-        shared = SharedThings(hass, text)
+        shared = SharedThings(hass, text.decode())
         return await hass.async_add_executor_job(
             _answer, design, dashboard["updatedAt"], shared, hass.data[DOMAIN].widgets
         )
@@ -231,6 +233,11 @@ def _answer(
     if len(json_bytes(answer)) > MAX_ANSWER:
         raise RefusedError(TOO_LARGE)
     return answer
+
+
+def _by_name(entry: dict[str, Any]) -> tuple[str, str]:
+    """Sort by what is shown, because the place would tell how a hidden name begins."""
+    return entry["name"].casefold(), entry["id"]
 
 
 def _picture(place: dict[str, Any]) -> dict[str, Any]:

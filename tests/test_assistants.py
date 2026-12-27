@@ -292,11 +292,12 @@ async def test_dashboards_are_listed_in_parts_without_their_content(
     first = await assistant.ask("list_dashboards")
     rest = await assistant.ask("list_dashboards", offset=50)
 
-    assert [entry["name"] for entry in first["dashboards"]] == names
+    [hidden, *others] = [*first["dashboards"], *rest["dashboards"]]
+    assert [entry["name"] for entry in others] == names
+    assert len(first["dashboards"]) == 50
     assert (first["more"], rest["more"]) == (True, False)
-    [last] = rest["dashboards"]
-    [stored] = [one for one in studio.dashboards.list() if one["id"] == last["id"]]
-    assert last == {
+    [stored] = [one for one in studio.dashboards.list() if one["id"] == hidden["id"]]
+    assert hidden == {
         "id": stored["id"],
         "name": "(hidden)",
         "mode": "advanced",

@@ -108,6 +108,16 @@ PRIVATE_TEXTS = (
     "[green/red]",
     "192.168.4.5",
     "192.168.4.5:8123",
+    "person.\nanna",
+    "192.168.\n4.5",
+    "192.16\n8.4.5",
+    "192.168.4\n00",
+    "+1 202-555-0199",
+    "(0202) 555 0199",
+    "202.555.0199",
+    "0170\n5550199",
+    "0011.2233.4455",
+    "AABBCC\nDDEEFF",
     "fe80::4711",
     "Anna@example.org",
     "Anna:s3cret",
@@ -128,7 +138,9 @@ ORDINARY_TEXTS = (
     "Dinner at 7:30 pm (or 19:30), 7:30pm at the latest.",
     "Heute: 21.5 °C, morgen 1.234,50 €",
     "Tür zu – z.B. im „Größeren Wohnzimmer“",  # noqa: RUF001
-    "Seen on 24.12.2026 and 2026-12-24",
+    "Seen on 24.12.2026 and 2026-12-24, at 2026-12-24 19:30:00",
+    "8:00 Math\n9:45 Art\nBus 13:05\nHome",
+    "Studio 1.10.0, 1.234.567 steps, 800 x 480",
     "Battery 50%",
     "50 % rain & wind",
     "Line one\nLine two",
@@ -166,6 +178,17 @@ PRIVATE_TEMPLATES = (
     "{{ states | selectattr('name', 'eq', 'Anna') | list }}",
     "{{ area_entities('Anna') }}",
     "{{ states(anna) }}",
+    "{{ states }}",
+    "{{ states['person']['anna']['state'] }}",
+    "{{ states['person.anna'].state }}",
+    "{{ (states)('person.anna') }}",
+    "{{ states('person' 'anna') }}",
+    "{{ states('sensor.kitchen' ~ 'anna') }}",
+    "{{ state_attr(default('anna'), 'sensor.kitchen') }}",
+    "{{ states('sensor.kitchen' 'anna') }}",
+    "{{ 'sensor.kitchen' | states }}",
+    "{{ 'sensor.kitchen' }}",
+    f"{{{{ {SHARED_READ} in ['on'] }}}}",
     "{{ 'Anna",
     # They name a shared one too.
     "{{ states('sensor.kitchen') ~ states('frigate.door') }}s3cret",
@@ -179,7 +202,7 @@ ORDINARY_TEMPLATES = (
     f"{{{{ ({SHARED_READ} | float(0) * 1.8) | round }}}}%",
     f"{{{{ 'red' if is_number({SHARED_READ}) else 'black' }}}}",
     f"{{{{ {SHARED_READ} | float > 2.5 and now() }}}}",
-    f"{{% if {SHARED_READ} in ['on', 'open'] %}}It's on{{% else %}}Off{{% endif %}}",
+    f"{{% if {SHARED_READ} in ('on', 'open') %}}It's on{{% else %}}Off{{% endif %}}",
     "{{ state_attr('sensor.kitchen', 'current_temperature') | default('No answer') }}",
 )
 
@@ -337,27 +360,6 @@ async def test_a_picture_inside_a_dashboard_makes_it_not_too_large(
     assert hidden == ["items[0].primitive.url", "items[1].touch.name"]
 
 
-async def test_an_image_shows_only_a_shared_entity(reader: Assistant) -> None:
-    hass = reader.hass
-    hass.states.async_set("camera.garden", "idle")
-    share(hass, "camera.garden", is_shared=True)
-    size = {"x": 0, "y": 0, "xsize": 50, "ysize": 50}
-    urls = ("camera.garden", "camera.s3cret", "/local/Anna.png")
-    images = [
-        {
-            "id": f"i{index}",
-            "kind": "primitive",
-            "primitive": {"type": "dlimg", "url": url, **size},
-        }
-        for index, url in enumerate(urls)
-    ]
-
-    found, _ = await read(reader, *images)
-
-    shown = [image["primitive"]["url"] for image in found]
-    assert shown == ["camera.garden", HIDDEN, HIDDEN]
-
-
 async def test_a_binding_goes_with_its_states_also_in_a_container(
     reader: Assistant,
 ) -> None:
@@ -409,6 +411,13 @@ sources:
   - key: meter
     label: Meter
     selector: {entity: {}}
+    perSource:
+      - {key: account, label: Account, selector: {number: {}}, data: device_entities}
+      - {key: size, label: Size, selector: {number: {}}}
+  - key: number
+    label: Number
+    selector: {number: {}}
+    data: device_entities
 options:
   - section: content
     fields:
@@ -428,7 +437,8 @@ async def test_an_inklet_of_somebody_else_shows_only_what_no_text_can_be(
         "acme-solar",
         sources={
             "device": [{"id": "s3cret", "label": "Anna"}],
-            "meter": [{"id": SHARED}],
+            "meter": [{"id": SHARED, "account": "4711", "size": 3}],
+            "number": [{"id": "0a1b2c3d-1111-4222-8333-0a1b2c3d4e5f"}, {"id": SHARED}],
         },
         options={"account": "Anna", "bars": 4},
     )
@@ -437,7 +447,8 @@ async def test_an_inklet_of_somebody_else_shows_only_what_no_text_can_be(
 
     assert found["widget"]["sources"] == {
         "device": [{"id": HIDDEN, "label": HIDDEN}],
-        "meter": [{"id": SHARED}],
+        "meter": [{"id": SHARED, "account": HIDDEN, "size": 3}],
+        "number": [{"id": HIDDEN}, {"id": SHARED}],
     }
     assert found["widget"]["options"] == {"account": HIDDEN, "bars": 4}
     # Not even the place tells the key that looks like an address.
@@ -445,19 +456,23 @@ async def test_an_inklet_of_somebody_else_shows_only_what_no_text_can_be(
 
 
 async def test_both_lists_show_the_names_that_reading_shows(reader: Assistant) -> None:
-    names = ("person.s3cret", SHARED, "Home, 7:30")
+    names = ("Attic", "person.s3cret", SHARED, "Home, 7:30")
     ids = [await store(reader, text(), name=name) for name in names]
-    add_device(reader.hass, "person.s3cret", None)
+    for name in names[:2]:
+        add_device(reader.hass, name, None)
 
     listed = (await reader.ask("list_dashboards"))["dashboards"]
     displays = (await reader.ask("list_displays"))["displays"]
 
     by_id = {entry["id"]: entry["name"] for entry in listed}
-    assert [by_id[one] for one in ids] == [HIDDEN, HIDDEN, "Home, 7:30"]
+    assert [by_id[one] for one in ids] == ["Attic", HIDDEN, HIDDEN, "Home, 7:30"]
     for one in ids:
         answer = await reader.ask("read_dashboard", dashboard_id=one)
         assert yaml.safe_load(answer["yaml"])["name"] == by_id[one]
-    assert [display["name"] for display in displays] == [HIDDEN]
+    # The place in the list would tell how a hidden name begins.
+    shown = [HIDDEN, HIDDEN, "Attic", "Home, 7:30"]
+    assert [entry["name"] for entry in listed] == shown
+    assert [display["name"] for display in displays] == [HIDDEN, "Attic"]
 
 
 async def test_the_answer_says_what_it_is_about_but_not_which_display_it_is_for(
@@ -520,7 +535,9 @@ async def test_a_large_dashboard_does_not_hold_up_home_assistant(
     hide_private = assistant_tools.hide_private
     monkeypatch.setattr(assistant_tools, "hide_private", noted)
 
-    await read(reader, text())
+    long = [text("so " * 1200, id=f"t{index}") for index in range(7)]
+    found, _ = await read(reader, *long)
 
+    assert len(found) == len(long)
     assert threads
     assert threading.get_ident() not in threads

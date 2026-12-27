@@ -2929,10 +2929,10 @@ works without it.
   - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
     dashboards there are.
-  - *Done so far (22.1c):* an assistant can read a dashboard. Entities that the user did not share
-    with assistants are hidden, and so is every text or template that is not recognized as harmless.
-    What a plain sentence says is sent. An assistant does not know the format of a dashboard or the
-    Inklets yet.
+  - *Done so far (22.1c):* an assistant can read a dashboard. Studio hides what it recognizes as
+    private and what it does not understand, such as entities that the user did not share with
+    assistants. It cannot recognize everything: what a plain sentence says is sent. An assistant
+    does not know the format of a dashboard or the Inklets yet.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a
