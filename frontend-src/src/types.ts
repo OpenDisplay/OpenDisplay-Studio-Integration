@@ -608,6 +608,8 @@ export interface WidgetLoadError extends WidgetOrigin {
   /** For all packages of an integration at once, its domain. */
   folder: string;
   message: string;
+  /** `folder` only stands for a name that Studio cannot remove it by. */
+  cannotRemove?: true;
 }
 
 /** What an upload is, compared with what is installed. */

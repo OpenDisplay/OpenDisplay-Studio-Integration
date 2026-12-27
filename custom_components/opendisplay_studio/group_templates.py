@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 from uuid import uuid4
@@ -21,7 +21,7 @@ from .listeners import Listeners
 from .primitives import DEFAULT_PRIMITIVES
 from .stored_file import async_save_confirmed
 from .validation import DashboardValidationError, string
-from .widget_conversions import async_with_conversions
+from .widget_conversions import async_catalog_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -110,7 +110,7 @@ class GroupTemplates:
     def __init__(self, hass: HomeAssistant, registry: WidgetRegistry) -> None:
         """Know no template."""
         self._hass = hass
-        self._registry = registry
+        self.widgets = registry
         self._store: Store[dict[str, Any]] = Store(
             hass, TEMPLATES_VERSION, TEMPLATES_KEY, atomic_writes=True
         )
@@ -118,7 +118,8 @@ class GroupTemplates:
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
         self._is_readable = True
-        self._lock = asyncio.Lock()
+        # Held until a save is on the disk. Also what replaces the catalog needs it.
+        self.lock = asyncio.Lock()
         self._listeners = Listeners[()]("Could not tell of changed group templates")
 
     def async_listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
@@ -150,10 +151,8 @@ class GroupTemplates:
                 # Nothing else can name this record.
                 template_id = str(uuid4())
             self._records[template_id] = record
-        stored = self.all_stored()
-        self.revalidate(
-            await async_with_conversions(self._hass, self._registry, stored)
-        )
+        async with async_catalog_for(self._hass, self, self.all_stored()) as registry:
+            self.revalidate(registry)
 
     def all_stored(self) -> list[Any]:
         """Return every record as the storage holds it, to be read only."""
@@ -167,7 +166,7 @@ class GroupTemplates:
 
     def revalidate(self, registry: WidgetRegistry) -> None:
         """Check every stored template against `registry`, used from now on."""
-        self._registry = registry
+        self.widgets = registry
         installation = self._installation(registry)
         for template_id, record in self._records.items():
             record.check(template_id, installation)
@@ -244,7 +243,8 @@ class GroupTemplates:
         It stays on the display it was made for, so the colors chosen for the open
         dashboard do not matter.
         """
-        async with self._lock:
+        async with async_catalog_for(self._hass, self, file, self.lock) as registry:
+            installation = replace(installation, widgets=registry)
             self._check_readable()
             if len(self._records) >= MAX_TEMPLATES:
                 message = f"there can be at most {MAX_TEMPLATES} templates"
@@ -265,11 +265,13 @@ class GroupTemplates:
                     "updatedAt": now,
                     "file": reviewed,
                 },
+                registry,
             )
 
     async def async_rename(self, template_id: str, name: str) -> TemplateEntry:
         """Give a template that can be used another name."""
-        async with self._lock:
+        stored = self._records[template_id].stored
+        async with async_catalog_for(self._hass, self, stored, self.lock) as registry:
             record = self._records[template_id]
             if record.size is None:
                 message = "a template that cannot be used is kept as it is"
@@ -277,12 +279,14 @@ class GroupTemplates:
             name = self._free_name(name, template_id)
             now = datetime.now(UTC).isoformat()
             return await self._async_put(
-                template_id, {**record.stored, "name": name, "updatedAt": now}
+                template_id,
+                {**record.stored, "name": name, "updatedAt": now},
+                registry,
             )
 
     async def async_delete(self, template_id: str) -> None:
         """Remove a template. What was inserted from it stays in its dashboards."""
-        async with self._lock:
+        async with self.lock:
             records = self._records.copy()
             del records[template_id]
             await self._async_save(records)
@@ -305,10 +309,9 @@ class GroupTemplates:
         return checked
 
     async def _async_put(
-        self, template_id: str, stored: dict[str, Any]
+        self, template_id: str, stored: dict[str, Any], registry: WidgetRegistry
     ) -> TemplateEntry:
         record = _Record(stored)
-        registry = await async_with_conversions(self._hass, self._registry, stored)
         record.check(template_id, self._installation(registry))
         await self._async_save({**self._records, template_id: record})
         return record.entry(template_id)

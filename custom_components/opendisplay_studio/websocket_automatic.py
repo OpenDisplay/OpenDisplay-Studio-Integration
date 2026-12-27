@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -16,7 +17,7 @@ from .items import every_item
 from .primitives import DEFAULT_PRIMITIVES
 from .validation import DashboardValidationError, fail
 from .websocket_failures import report_failed_drawing
-from .widget_conversions import async_with_conversions
+from .widget_conversions import async_checked
 from .widgets import WidgetRegistry
 
 
@@ -41,9 +42,9 @@ async def websocket_free_container(
     its layout rules, and `changed` names the elements that will look different.
     """
     data = hass.data[DOMAIN]
-    registry = await async_with_conversions(hass, data.widgets, msg["dashboard"])
+    check = partial(validate_dashboard, msg["dashboard"])
     try:
-        dashboard = validate_dashboard(msg["dashboard"], registry)
+        dashboard, registry = await async_checked(hass, msg["dashboard"], check)
     except DashboardValidationError as err:
         connection.send_error(msg["id"], "invalid_dashboard", str(err))
         return
@@ -61,7 +62,7 @@ async def websocket_free_container(
         return
     try:
         freed = await async_free_container(
-            hass, dashboard, container, data.widgets, data.renderer.async_run_job
+            hass, dashboard, container, registry, data.renderer.async_run_job
         )
     except Exception as err:  # noqa: BLE001
         report_failed_drawing(connection, msg, err)
@@ -94,9 +95,9 @@ async def websocket_convert_widget(
     the elements get their names.
     """
     data = hass.data[DOMAIN]
-    registry = await async_with_conversions(hass, data.widgets, msg["dashboard"])
+    check = partial(validate_dashboard, msg["dashboard"])
     try:
-        dashboard = validate_dashboard(msg["dashboard"], registry)
+        dashboard, registry = await async_checked(hass, msg["dashboard"], check)
         if dashboard["mode"] == "basic":
             fail("only an advanced dashboard can have a group")
     except DashboardValidationError as err:
@@ -122,12 +123,12 @@ async def websocket_convert_widget(
             hass,
             dashboard,
             item,
-            data.widgets,
+            registry,
             names,
             run_job=data.renderer.async_run_job,
             run_limited=data.renderer.async_run_limited,
         )
-        _check_group(dashboard, item, group, data.widgets)
+        _check_group(dashboard, item, group, registry)
     except ConversionError as err:
         connection.send_error(
             msg["id"],

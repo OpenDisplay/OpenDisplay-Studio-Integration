@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import importlib
 import json
 import sys
@@ -55,15 +54,12 @@ from .manifest import (
 from .migrations import (
     MIGRATIONS_FILE,
     MIGRATIONS_NAME,
+    ConversionKey,
     Conversions,
     Migration,
     MigrationFailedError,
     WidgetConfig,
-    check_hanging,
-    conversion_key,
     is_newer,
-    migrated,
-    migrations_since,
     read_migrations,
 )
 from .options import option_defaults
@@ -129,17 +125,20 @@ class LoadError:
     origin: Origin = USER
     # The same without names and paths, for the problem report.
     reason: SafeError | None = None
+    # Whether `folder` only stands for a name that cannot be sent to the panel and back.
+    cannot_remove: bool = False
 
     @property
     def builtin(self) -> bool:
         """Return whether Studio ships the package."""
         return self.origin == BUILT_IN
 
-    def as_dict(self) -> dict[str, str]:
+    def as_dict(self) -> dict[str, Any]:
         """Return the transport representation."""
         return {
             "folder": self.folder,
             "message": self.message,
+            **({"cannotRemove": True} if self.cannot_remove else {}),
             **self.origin.as_dict(),
         }
 
@@ -153,14 +152,6 @@ class LoadProgress:
 
     # The folder of the package that is read now.
     folder: Path | None = None
-
-
-def _is_event_loop() -> bool:
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return False
-    return True
 
 
 def _expose_sdk() -> None:
@@ -211,19 +202,20 @@ def _read_translations(folder: Path) -> dict[str, dict[str, str]]:
     translations: dict[str, dict[str, str]] = {}
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         texts = json.loads(path.read_text(encoding="utf-8"))
-        _check_texts(texts, f"translations/{path.name}")
-        translations[path.stem] = texts
+        translations[path.stem] = _checked_texts(texts, f"translations/{path.name}")
     return translations
 
 
-def _check_texts(texts: object, file: str) -> None:
+def _checked_texts(texts: object, file: str) -> dict[str, str]:
     if not isinstance(texts, dict):
         message = f"{file}: must contain an object"
         raise WidgetPackageError(message)
     for key, text in texts.items():
-        if not isinstance(text, str) or not _can_be_sent([key, text]):
-            message = f"{file}: {key}: must be a text that can be sent"
+        if not _can_be_sent([key, text]):
+            message = f"{file}: {key}: has a value that cannot be sent"
             raise WidgetPackageError(message)
+    # A number is shown as it is written. Nothing counts as no translation.
+    return {key: str(text) for key, text in texts.items() if text is not None}
 
 
 def _can_be_sent(value: object) -> bool:
@@ -391,9 +383,13 @@ def load_error(
 ) -> LoadError:
     """Return what to tell of a package that did not load."""
     reason = describe_error(error, files or {}, MANIFEST_KEYS)
-    # A name on the disk need not be text that can be sent.
+    message = load_message(error)
+    # Nor could the panel tell a name that cannot be shown from one that is written so.
+    cannot_remove = origin == USER and not folder.isprintable()
+    if cannot_remove:
+        message = f"{message}. Studio cannot remove this folder, delete it by hand"
     name = folder if folder.isprintable() else ascii(folder)
-    return LoadError(name, load_message(error), origin, reason)
+    return LoadError(name, message, origin, reason, cannot_remove)
 
 
 def load_for_good(directory: Path, origin: Origin) -> LoadedPackage:
@@ -691,26 +687,19 @@ class WidgetRegistry:
         """Return the manifest of an installed widget."""
         return self.package(widget_type).manifest
 
-    def converted(
-        self, widget_type: str, stored: str, config: WidgetConfig
-    ) -> WidgetConfig:
+    def converted(self, needed: ConversionKey) -> WidgetConfig:
         """
-        Return what the version `stored` of a widget stored, in the form of this one.
+        Return what a thread converted before, or raise `MigrationFailedError`.
 
-        In the event loop nothing could end a migration that hangs. So there it only
-        finds what a thread did before. Raises `MigrationFailedError`.
+        `widget_conversions.py` says who has to ask for it, and why not here.
         """
-        done = self.conversions.get(conversion_key(widget_type, stored, config))
+        done = self.conversions.get(needed)
         if isinstance(done, MigrationFailedError):
             raise MigrationFailedError(str(done)) from done.__cause__
-        if done is not None:
-            return deepcopy(done)
-        if _is_event_loop():
-            message = "the widgets were loaded again in this moment. Try it again"
+        if done is None:
+            message = "nothing converted it before this check"
             raise MigrationFailedError(message)
-        package = self.package(widget_type)
-        check_hanging(package.code)
-        return migrated(migrations_since(package.migrations, stored), config)
+        return deepcopy(done)
 
     def renderer(self, widget_type: str) -> WidgetRenderer:
         """Return the ODL renderer of an installed widget."""

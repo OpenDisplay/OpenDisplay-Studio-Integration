@@ -24,7 +24,10 @@ from homeassistant.setup import ATTR_COMPONENT, async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.opendisplay_studio as studio_module
-from custom_components.opendisplay_studio import package_installation, widget_platforms
+from custom_components.opendisplay_studio import (
+    widget_conversions,
+    widget_platforms,
+)
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import STORAGE_KEY
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
@@ -1428,7 +1431,7 @@ class TestInstallingBesideAnIntegration:
         await add_dashboard(hass.data[DOMAIN], greeting="Hello")
 
         with monkeypatch.context() as patch:
-            give_up_once(pause.has_begun, package_installation, patch)
+            give_up_once(pause.has_begun, widget_conversions, patch)
             hangs = await call("remove_widget_package", folder=FOLDER)
         assert hangs["error"]["code"] == "load_failed"
         assert "washing_machine of Zeta did not" in hangs["error"]["message"]
@@ -1529,7 +1532,7 @@ class TestInstallingBesideAnIntegration:
 
         for force in (False, True):
             with monkeypatch.context() as patch:
-                give_up_once(pause.began_again, package_installation, patch)
+                give_up_once(pause.has_begun, widget_conversions, patch)
                 removal = await call(
                     "remove_widget_package", folder=FOLDER, force=force
                 )

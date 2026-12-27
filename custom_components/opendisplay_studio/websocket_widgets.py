@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN
 from .items import MAX_ITEMS, convert_widget
 from .validation import DashboardValidationError
-from .widget_conversions import async_with_conversions
+from .widget_conversions import async_checked
 from .widget_reload import async_reload_widgets
 from .widgets import WidgetRegistry
 
@@ -127,10 +127,12 @@ async def websocket_migrate_widgets(
     copied with this command. The answers are in the order of the question, and a
     widget that fails does not keep the others from being converted.
     """
-    registry = await async_with_conversions(
-        hass, hass.data[DOMAIN].widgets, msg["widgets"]
+    widgets = msg["widgets"]
+    answers, _ = await async_checked(
+        hass,
+        widgets,
+        lambda registry: [_answer(widget, registry) for widget in widgets],
     )
-    answers = [_answer(widget, registry) for widget in msg["widgets"]]
     connection.send_result(msg["id"], {"widgets": answers})
 
 

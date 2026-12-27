@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sys
+import threading
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +16,13 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.components.media_source import MediaSourceItem
 
-from custom_components.opendisplay_studio import widget_conversions
+from custom_components.opendisplay_studio import (
+    dashboards,
+    group_templates,
+    websocket_automatic,
+    widget_conversions,
+    widget_reload,
+)
 from custom_components.opendisplay_studio.const import DOMAIN, STORAGE_KEY
 from custom_components.opendisplay_studio.dashboard_import import Installation
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
@@ -27,6 +36,9 @@ from custom_components.opendisplay_studio.media_source import (
 )
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.validation import DashboardValidationError
+from custom_components.opendisplay_studio.widget_conversions import (
+    async_with_conversions,
+)
 from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
@@ -43,7 +55,8 @@ from .test_broken_dashboards import (
     stored_records,
 )
 from .test_dashboard_file_versions import with_items
-from .test_install_package import Pause
+from .test_group_files import exported
+from .test_install_package import SAFETY_SECONDS
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
 from .test_versions import go_back, listed, save
@@ -51,7 +64,7 @@ from .test_web_addresses import addresses, new
 from .test_widgets import package, widget_item
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Coroutine, Iterator
+    from collections.abc import AsyncIterator, Callable, Coroutine
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -217,9 +230,24 @@ def widget_of(value: dict[str, Any]) -> dict[str, Any]:
     return widget
 
 
+def prepared(registry: WidgetRegistry, value: object) -> WidgetRegistry:
+    """Return the catalog after a thread converted for it what a check needs."""
+
+    async def convert() -> WidgetRegistry:
+        loop = asyncio.get_running_loop()
+        hass: Any = SimpleNamespace(data={}, loop=loop)
+        return await async_with_conversions(hass, registry, value)
+
+    return asyncio.run(convert())
+
+
+def checked(value: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
+    return validate_dashboard(value, prepared(registry, value))
+
+
 def converted(item: dict[str, Any], registry: WidgetRegistry) -> dict[str, Any]:
     """Return the widget of an item after a check."""
-    return widget_of(validate_dashboard(dashboard_with([item]), registry))
+    return widget_of(checked(dashboard_with([item]), registry))
 
 
 def refusal(item: dict[str, Any], registry: WidgetRegistry) -> str:
@@ -542,63 +570,150 @@ class TestFailing:
         assert "the migration to 2.5.0 failed" in message
 
 
+class Gate:
+    """A migration waits here until the test opens it."""
+
+    def __init__(self) -> None:
+        self.came = 0
+        self.most_at_once = 0
+        self.reached = asyncio.Event()
+        self._inside = 0
+        self._loop = asyncio.get_running_loop()
+        self._is_open = threading.Event()
+
+    def go_through(self) -> None:
+        self.came += 1
+        self._inside += 1
+        self.most_at_once = max(self.most_at_once, self._inside)
+        self._loop.call_soon_threadsafe(self.reached.set)
+        if not self._is_open.wait(SAFETY_SECONDS):
+            raise RuntimeError("Nobody opened the gate of a test")
+        self._inside -= 1
+
+    def open(self) -> None:
+        self._is_open.set()
+
+
+GATED = f"""{TO_2}
+import sys
+
+
+def to_2(config):
+    sys.modules["gate_of_a_test"].go_through()
+    return to_2_0_0(config)
+
+
+MIGRATIONS = {{"2.0.0": to_2}}
+"""
+
+
 @pytest.fixture
-def pause(tmp_path: Path) -> Iterator[Pause]:
-    created = Pause(tmp_path)
+async def gate(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Gate]:
+    created = Gate()
+    monkeypatch.setitem(sys.modules, "gate_of_a_test", created)  # type: ignore[arg-type]
     yield created
-    created.end()
+    created.open()
 
 
-def pausing(pause: Pause) -> str:
-    """Return the usual migrations, which wait until the test ends them."""
-    wait = pause.code().rstrip().replace("\n", "\n    ")
-    hangs = f"def to_2(config):\n    {wait}\n    return to_2_0_0(config)\n"
-    return f'{TO_2}\n\n{hangs}\n\nMIGRATIONS = {{"2.0.0": to_2}}\n'
+class Limits:
+    """The times that conversions get, which the test ends."""
+
+    def __init__(self, hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._hass = hass
+        self._waiting: set[asyncio.Timeout] = set()
+        # Only this module gets the other `timeout`.
+        changed = SimpleNamespace(**{**vars(asyncio), "timeout": self._timeout})
+        monkeypatch.setattr(widget_conversions, "asyncio", changed)
+
+    @asynccontextmanager
+    async def _timeout(self, seconds: float) -> AsyncIterator[None]:
+        assert seconds <= 30
+        async with asyncio.timeout(seconds) as limit:
+            self._waiting.add(limit)
+            try:
+                yield
+            finally:
+                self._waiting.discard(limit)
+
+    @property
+    def thread(self) -> asyncio.Future[None]:
+        """The thread that converts notices."""
+        return self._run("notice").thread
+
+    def _run(self, folder: str) -> Any:
+        runs = self._hass.data[widget_conversions._RUNS]
+        [run] = [run for code, run in runs.items() if code.startswith(f"{folder}:")]
+        return run
+
+    async def end_that_of_the_notices(self) -> None:
+        await self._run("memo").thread
+        self._run("notice").deadline = 0
+        for limit in self._waiting:
+            limit.reschedule(0)
 
 
-def let_the_time_be_over(
-    is_over: Callable[[], bool], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Give up the last conversion that still waits, as soon as this is true."""
-    waiting: set[asyncio.Future[Any]] = set()
-
-    async def wait(futures: Collection[asyncio.Future[Any]], *, timeout: float) -> None:  # noqa: ASYNC109
-        assert 0 < timeout <= 30
-        waiting.update(futures)
-        while any(not future.done() for future in futures):
-            if is_over() and len(waiting) == 1:
-                break
-            await asyncio.wait(futures, timeout=0.005)
-        waiting.difference_update(futures)
-
-    # Only this module gets the other `wait`.
-    changed = SimpleNamespace(**{**vars(asyncio), "wait": wait})
-    monkeypatch.setattr(widget_conversions, "asyncio", changed)
+def box(**options: Any) -> dict[str, Any]:
+    return {**container("box", [notice(**options)]), "grouped": True, "name": "box"}
 
 
 def commands(studio: OpenDisplayStudioData) -> dict[str, dict[str, Any]]:
-    """Return every command that checks a widget as an older version stored it."""
+    """Return the commands that check a widget as an older version stored it."""
     old = hall()
-    group = {**old["items"][0], "grouped": True, "name": "box"}
-    display = old["display"]
     [current] = [entry for entry in studio.dashboards.stored() if entry["id"] == "hall"]
-    file = {
-        "format": "opendisplay-studio-dashboard",
-        "version": 2,
-        "dashboard": {**old, "mode": "advanced"},
-    }
+    group = {"file": exported(box()), "display": old["display"]}
     return {
         "migrate_widgets": {"widgets": [notice()["widget"]]},
-        "compose_preview": {"dashboard": old},
         "create_dashboard": {"dashboard": old},
         "update_dashboard": {"dashboard_id": "hall", "dashboard": current},
-        "export_group": {"group": group, "display": display},
-        "change_display": {"dashboard": old, "display": display},
-        "read_dashboard_file": {"file": file},
+        "export_group": {"group": box(), "display": old["display"]},
+        "prepare_group": group,
+        "change_display": {"dashboard": old, "display": old["display"]},
+        "convert_widget": {"dashboard": old, "item_id": "w"},
         "free_container": {"dashboard": old, "container_id": "box"},
-        "convert_widget": {"dashboard": old, "item_id": "notice"},
         "send_to_displays": {"dashboard": old, "device_ids": ["none"]},
     }
+
+
+class Saved:
+    """Saves one thing, either as a dashboard or as a template."""
+
+    def __init__(self, hass: HomeAssistant, call: Call, kind: str) -> None:
+        self._studio: OpenDisplayStudioData = hass.data[DOMAIN]
+        self._call = call
+        self._is_template = kind == "template"
+        self.module = group_templates if self._is_template else dashboards
+
+    async def save(self) -> None:
+        if self._is_template:
+            file = exported(box())
+            answer = await self._call("save_group_template", name="Hall", file=file)
+        else:
+            answer = await self._call("create_dashboard", dashboard=hall())
+        assert answer["success"], answer
+
+    def version(self) -> str:
+        """Return the version of the widget in what is used now."""
+        if self._is_template:
+            [template] = self._studio.group_templates.list()
+            file = self._studio.group_templates.file(template["id"])
+            assert file is not None, template
+            return str(file["group"]["children"][0]["widget"]["version"])
+        [dashboard] = self._studio.dashboards.list()
+        return str(widget_of(dashboard)["version"])
+
+    def errors(self) -> list[str]:
+        """Return why it cannot be used now, or nothing if it can."""
+        found = (
+            self._studio.group_templates.list()
+            if self._is_template
+            else self._studio.dashboards.broken()
+        )
+        return [entry["error"] for entry in found if "error" in entry]
+
+
+@pytest.fixture(params=["dashboard", "template"])
+def saved(hass: HomeAssistant, call: Call, request: pytest.FixtureRequest) -> Saved:
+    return Saved(hass, call, request.param)
 
 
 class TestInThreads:
@@ -609,7 +724,7 @@ class TestInThreads:
         hass: HomeAssistant,
         call: Call,
         storage: dict[str, Any],
-        pause: Pause,
+        gate: Gate,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         memo = notice()
@@ -622,35 +737,33 @@ class TestInThreads:
         manifest = manifest.replace("id: notice", "id: memo")
         directory = package(root, "memo", manifest, RENDERER)
         (directory / "migrations.py").write_text(MIGRATIONS["2.0.0"], "utf-8")
-        await install(hass, "2.0.0", pausing(pause))
-        let_the_time_be_over(pause.has_begun, monkeypatch)
+        await install(hass, "2.0.0", GATED)
+        limits = Limits(hass, monkeypatch)
 
-        await restart(hass)
+        starting = hass.async_create_task(restart(hass))
+        await gate.reached.wait()
+        await limits.end_that_of_the_notices()
+        await starting
 
         names, [broken] = await library(call)
         assert names == ["Kitchen", "Study"]
         assert broken["id"] == "hall"
         assert "did not finish within 30 seconds" in broken["error"]
-        assert pause.began_again()
 
-        # Nothing begins a second thread beside the first one.
+        # Nobody waits again for the thread, and nothing begins a second one.
         studio = hass.data[DOMAIN]
         for command, fields in commands(studio).items():
             response = await call(command, **fields)
-            assert "2.0.0: a migration" in json.dumps(response), command
+            assert "2.0.0: a migration did not" in json.dumps(response), command
         await async_get_config_entry_diagnostics(hass, None)  # type: ignore[arg-type]
         await async_reload_widgets(hass)
         assert (await library(call))[0] == ["Kitchen", "Study"]
-        # As the trial of another package does it.
-        trial = studio.dashboards.unusable_with, studio.widgets.without("clock")
-        assert await hass.async_add_executor_job(*trial) == []
-        assert not pause.has_begun()
+        assert gate.came == 1
         assert json.dumps(stored_records(storage)) == json.dumps(json.loads(before))
 
-        pause.end()
-        async with asyncio.timeout(10):
-            while studio.dashboards.broken():
-                await async_reload_widgets(hass)
+        gate.open()
+        await limits.thread
+        await async_reload_widgets(hass)
         assert widget_of(studio.dashboards.get("hall"))["version"] == "2.0.0"
 
     async def test_every_command_converts_what_it_gets(
@@ -659,35 +772,138 @@ class TestInThreads:
         store_records(storage, hall())
         await install(hass, "2.0.0")
         await restart(hass)
-        old = commands(hass.data[DOMAIN])
+        hass.states.async_set("sensor.door", "open")
+        # What the others answer has the widget in its new form.
+        others = {
+            "convert_widget": "Door open sensor.door",
+            "free_container": '"changed"',
+            "send_to_displays": "none",
+        }
 
-        for command, fields in old.items():
-            assert "not converted" not in json.dumps(await call(command, **fields))
-        file = (await call("export_group", **old["export_group"]))["result"]["file"]
-        file["group"] = old["export_group"]["group"]
-        display = old["export_group"]["display"]
-        assert (await call("prepare_group", file=file, display=display))["success"]
-        saved = await call("save_group_template", name="Box", file=file)
-        assert saved["success"], saved
+        for command, fields in commands(hass.data[DOMAIN]).items():
+            answer = await call(command, **fields)
+            assert answer["success"], (command, answer)
+            expected = others.get(command, '"headline": "Door open"')
+            assert expected in json.dumps(answer["result"]), command
+
+    async def test_one_package_has_one_thread(
+        self, hass: HomeAssistant, call: Call, storage: dict[str, Any], gate: Gate
+    ) -> None:
+        store_records(storage)
+        await restart(hass)
+        await install(hass, "2.0.0", GATED)
+        await async_reload_widgets(hass)
+        studio = hass.data[DOMAIN]
+        other = hall(container("box", [notice(message="Late")]))
+        asked = [
+            hass.async_create_task(work)
+            for work in (
+                async_with_conversions(hass, studio.widgets, hall()),
+                async_with_conversions(hass, studio.widgets, hall()),
+                studio.dashboards.async_create(other),
+            )
+        ]
+        await gate.reached.wait()
+
+        # A save that waits for a migration keeps nobody from another save.
+        plain = stored("kitchen", [text()])
+        assert (await call("create_dashboard", dashboard=plain))["success"]
+
+        assert not any(task.done() for task in asked)
+        gate.open()
+        for task in asked[:2]:
+            shown = widget_of(validate_dashboard(hall(), await task))
+            assert shown["options"] == {"headline": "Door open"}
+        assert widget_of(await asked[2])["options"] == {"headline": "Late"}
+        assert (gate.came, gate.most_at_once) == (2, 1)
 
     async def test_what_is_saved_during_a_reload_is_converted_too(
-        self, hass: HomeAssistant, call: Call, storage: dict[str, Any], pause: Pause
+        self, hass: HomeAssistant, call: Call, storage: dict[str, Any], gate: Gate
     ) -> None:
         await install(hass, "1.0.0")
         store_records(storage, hall())
         await restart(hass)
-        await install(hass, "2.0.0", pausing(pause))
+        await install(hass, "2.0.0", GATED)
         reloading = hass.async_create_task(async_reload_widgets(hass))
-        await pause.begins()
+        await gate.reached.wait()
 
-        other = {**hall(), "name": "Attic"}
-        other["items"][0]["children"][0]["widget"]["options"]["message"] = "Late"
-        assert (await call("create_dashboard", dashboard=other))["success"]
+        attic = {**hall(container("box", [notice(message="Late")])), "name": "Attic"}
+        assert (await call("create_dashboard", dashboard=attic))["success"]
         assert not reloading.done()
-        pause.end()
+        gate.open()
         await reloading
 
         assert await library(call) == (["Attic", "Hall"], [])
+
+    async def test_a_save_that_waits_while_the_widgets_change_has_the_new_form(
+        self, hass: HomeAssistant, saved: Saved, gate: Gate
+    ) -> None:
+        await install(hass, "2.0.0", GATED)
+        await async_reload_widgets(hass)
+        saving = hass.async_create_task(saved.save())
+        await gate.reached.wait()
+
+        await install(hass, "3.0.0")
+        await async_reload_widgets(hass)
+        gate.open()
+        await saving
+
+        assert saved.version() == "3.0.0"
+
+    async def test_what_is_being_written_is_checked_with_the_new_widgets(
+        self, hass: HomeAssistant, saved: Saved, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        await install(hass, "1.0.0")
+        await async_reload_widgets(hass)
+        writes, goes_on, loaded = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        write = saved.module.async_save_confirmed
+        load = widget_reload._load_in_time
+
+        async def slowly(*fields: Any) -> None:
+            writes.set()
+            await goes_on.wait()
+            await write(*fields)
+
+        async def and_tell(*fields: Any) -> WidgetRegistry:
+            registry = await load(*fields)
+            loaded.set()
+            return registry
+
+        monkeypatch.setattr(widget_reload, "_load_in_time", and_tell)
+        monkeypatch.setattr(saved.module, "async_save_confirmed", slowly)
+        saving = hass.async_create_task(saved.save())
+        await writes.wait()
+        await install(hass, "2.0.0", failing("raise KeyError"))
+        reloading = hass.async_create_task(async_reload_widgets(hass))
+        await loaded.wait()
+
+        goes_on.set()
+        await saving
+        await reloading
+
+        assert "the migration to 2.0.0 failed" in " ".join(saved.errors())
+
+    async def test_the_widgets_can_change_while_one_becomes_elements(
+        self, hass: HomeAssistant, call: Call, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        await install(hass, "1.0.0")
+        await async_reload_widgets(hass)
+        hass.states.async_set("sensor.door", "open")
+        draw = websocket_automatic.async_convert_widget
+
+        async def and_reload(*fields: Any, **named: Any) -> Any:
+            await install(hass, "2.0.0")
+            await async_reload_widgets(hass)
+            return await draw(*fields, **named)
+
+        monkeypatch.setattr(websocket_automatic, "async_convert_widget", and_reload)
+        other = {**notice(), "id": "other"}
+
+        answer = await call(
+            "convert_widget", dashboard=hall(notice(), other), item_id="w"
+        )
+
+        assert answer["success"], answer
 
 
 class TestLoading:
@@ -698,11 +914,11 @@ class TestLoading:
         code = MIGRATIONS["2.0.0"].replace('"2.0.0"', f'"{version}"')
         registry = registry_with(tmp_path, version, code)
 
-        once = validate_dashboard(hall(), registry)
+        once = checked(hall(), registry)
 
         assert widget_of(once)["version"] == version
         assert widget_of(once)["options"] == {"headline": "Door open"}
-        assert validate_dashboard(once, registry) == once
+        assert checked(once, registry) == once
 
     def test_a_version_too_long_for_a_dashboard_does_not_load(
         self, tmp_path: Path
@@ -716,9 +932,9 @@ class TestLoading:
             "notice/widget.yml: version: must have at most 64 characters"
         )
         # Nothing is converted to a version that the next check would refuse.
-        kept = validate_dashboard(hall(), registry)
+        kept = checked(hall(), registry)
         assert widget_of(kept) == notice()["widget"]
-        assert validate_dashboard(kept, registry) == kept
+        assert checked(kept, registry) == kept
 
     @pytest.mark.parametrize(
         ("code", "reason"),
@@ -1016,9 +1232,10 @@ class TestFiles:
         self, tmp_path: Path
     ) -> None:
         registry = registry_with(tmp_path, "2.0.0")
-        here = Installation(registry, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
         address = "https://photos.example/garden.png"
         file = self.file(message=address)
+        registry = prepared(registry, file)
+        here = Installation(registry, DEFAULT_PRIMITIVES, BUNDLED_FONTS)
 
         [found] = addresses(file, here)
         assert found["address"] == address

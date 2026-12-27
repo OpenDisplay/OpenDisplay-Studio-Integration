@@ -20,7 +20,11 @@ from zipfile import ZipFile, ZipInfo
 
 import pytest
 
-from custom_components.opendisplay_studio import package_installation, widget_reload
+from custom_components.opendisplay_studio import (
+    package_installation,
+    widget_conversions,
+    widget_reload,
+)
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import STORAGE_KEY
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
@@ -639,8 +643,7 @@ class TestTheTrial:
         pause: Pause,
         stored: str,
     ) -> None:
-        """A reload converts in the event loop, and so does each start."""
-        monkeypatch.setattr(package_installation, "TRIAL_LIMIT_SECONDS", 0.3)
+        """The next trial of it finds the thread, which still runs."""
         await installer.copy_by_hand(usable(version("1.0.0")))
         if stored == "template":
             await store_template(installer, storage)
@@ -657,10 +660,18 @@ class TestTheTrial:
             "MIGRATIONS = {'1.2.0': convert}\n"
         )
 
-        response = await installer.install(usable(migrations=migrations))
+        give_up_once(pause.has_begun, widget_conversions, monkeypatch)
 
-        assert code(response) == "load_failed"
-        await pause.begins()
+        first = await installer.install(usable(migrations=migrations))
+
+        assert code(first) == "load_failed"
+        assert pause.began_again()
+        monkeypatch.undo()
+        [run] = installer.hass.data[widget_conversions._RUNS].values()
+        run.deadline = 0
+        second = await installer.install(usable(migrations=migrations))
+        assert code(second) == "load_failed"
+        assert not pause.began_again()
         assert installer.installed() == as_bytes(usable(version("1.0.0")))
 
     async def test_it_takes_no_module_of_the_installed_one_with_the_same_code(

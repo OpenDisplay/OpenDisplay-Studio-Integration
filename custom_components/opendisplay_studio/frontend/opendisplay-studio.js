@@ -36748,7 +36748,7 @@ var aV = class extends F {
         <span class="title">
           <ha-icon icon="mdi:package-variant-remove"></ha-icon>
           <bdi>${t}</bdi>
-          ${zA(e) ? this.renderRemove({
+          ${zA(e) && !e.cannotRemove ? this.renderRemove({
 			folder: t,
 			name: t
 		}) : P}

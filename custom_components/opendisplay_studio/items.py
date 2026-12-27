@@ -37,10 +37,12 @@ from .validation import (
 from .widgets import WidgetPackage, WidgetRegistry
 from .widgets.manifest import MAX_VERSION_LENGTH, SIZE_SCHEMA
 from .widgets.migrations import (
+    ConversionKey,
+    Migration,
     MigrationFailedError,
+    WidgetConfig,
     is_newer,
     migrations_since,
-    stored_config,
 )
 from .widgets.options import normalize_options, normalize_sources
 
@@ -205,6 +207,23 @@ def _add_driven_fields(
         item[BINDINGS] = bindings
 
 
+def stored_form(
+    widget: dict[str, Any], package: WidgetPackage
+) -> tuple[ConversionKey, WidgetConfig, tuple[Migration, ...]]:
+    """
+    Return what a widget stores and what names this, with the migrations it needs.
+
+    A part of the wrong type needs none, because the check refuses it as it is.
+    """
+    check_nesting(widget)
+    version = widget.get("version", package.manifest["version"])
+    stored = string(version, "widget.version", MAX_VERSION_LENGTH)
+    config = {key: widget.get(key, {}) for key in ("sources", "options")}
+    is_whole = all(isinstance(part, dict) for part in config.values())
+    migrations = migrations_since(package.migrations, stored) if is_whole else ()
+    return (package.manifest["id"], stored, repr(config)), config, migrations
+
+
 def _installed_body(
     widget: dict[str, Any], package: WidgetPackage, registry: WidgetRegistry
 ) -> dict[str, Any]:
@@ -212,18 +231,14 @@ def _installed_body(
     definition = package.manifest
     widget_type = definition["id"]
     installed = definition["version"]
-    stored = string(
-        widget.get("version", installed), "widget.version", MAX_VERSION_LENGTH
-    )
-    config = stored_config(widget)
-    migrations = migrations_since(package.migrations, stored)
+    key, config, migrations = stored_form(widget, package)
+    stored = key[1]
     not_converted = (
         f"widget: {widget_type} was not converted from {stored} to {installed}"
     )
     try:
-        # A part of the wrong type is refused below, and no migration has to expect it.
-        if migrations and all(isinstance(part, dict) for part in config.values()):
-            config = registry.converted(widget_type, stored, config)
+        if migrations:
+            config = registry.converted(key)
         return {
             "type": widget_type,
             "version": installed,

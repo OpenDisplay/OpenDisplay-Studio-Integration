@@ -50,7 +50,7 @@ from .versions import (
     VersionNotKeptError,
     VersionStore,
 )
-from .widget_conversions import async_with_conversions
+from .widget_conversions import async_catalog_for
 from .widgets import WidgetRegistry
 
 type Dashboard = dict[str, Any]
@@ -305,12 +305,13 @@ class DashboardStore:
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, STORAGE_KEY, atomic_writes=True
         )
-        self._registry = registry
+        self.widgets = registry
         self._versions = VersionStore(hass)
         # What the storage holds; whatever is there besides the dashboards is kept.
         self._data: dict[str, Any] = {}
         self._records: dict[str, _Record] = {}
-        self._lock = asyncio.Lock()
+        # Held until a save is on the disk. Also what replaces the catalog needs it.
+        self.lock = asyncio.Lock()
         self._listeners = Listeners[()]("Could not tell of changed dashboards")
 
     def notify_on_change(self, on_change: Callable[[], None]) -> CALLBACK_TYPE:
@@ -333,11 +334,8 @@ class DashboardStore:
                 # panel left open from naming another record by accident.
                 record_id = str(uuid4())
             self._records[record_id] = record
-        self.revalidate(await self._async_registry_for(self.stored()))
-
-    async def _async_registry_for(self, value: object) -> WidgetRegistry:
-        """Return the catalog to check `value` with, right after this."""
-        return await async_with_conversions(self._hass, self._registry, value)
+        async with async_catalog_for(self._hass, self, self.stored()) as registry:
+            self.revalidate(registry)
 
     def _reclaim_ids(self) -> None:
         """Name a record by its stored id again once no other record has that id."""
@@ -354,7 +352,7 @@ class DashboardStore:
 
     def revalidate(self, registry: WidgetRegistry) -> None:
         """Check every stored record against `registry`, which is used from now on."""
-        self._registry = registry
+        self.widgets = registry
         self._reclaim_ids()
         for record_id, record in self._records.items():
             record.check(record_id, registry)
@@ -462,10 +460,9 @@ class DashboardStore:
         With `advanced`, a basic one becomes an advanced one with the same picture: the
         widgets stay in the frames that their regions gave them.
         """
-        async with self._lock:
+        async with async_catalog_for(self._hass, self, value, self.lock) as registry:
             if len(self._records) >= MAX_DASHBOARDS:
                 raise DashboardValidationError("dashboard limit reached")
-            registry = await self._async_registry_for(value)
             dashboard = validate_dashboard(value, registry)
             if advanced and dashboard["mode"] == "basic":
                 dashboard = validate_dashboard(as_advanced(dashboard), registry)
@@ -491,14 +488,13 @@ class DashboardStore:
         When it cannot be kept, the save goes on and the answer says so. With
         `must_keep_version` nothing is saved and `VersionNotKeptError` is raised.
         """
-        async with self._lock:
+        async with async_catalog_for(self._hass, self, value, self.lock) as registry:
             current = self._records[dashboard_id]
             version = current.text("updatedAt")
             if _text(value, "updatedAt") != version:
                 raise DashboardConflictError(
                     "the dashboard was saved since this version was opened"
                 )
-            registry = await self._async_registry_for(value)
             dashboard = validate_dashboard(value, registry)
             if current.mode() not in (None, dashboard["mode"]):
                 raise ModeIsFixedError(
@@ -535,7 +531,7 @@ class DashboardStore:
 
     async def async_delete(self, dashboard_id: str) -> None:
         """Remove earlier versions only after the dashboard is gone."""
-        async with self._lock:
+        async with self.lock:
             records = self._records.copy()
             del records[dashboard_id]
             await self._async_save(records)
@@ -555,12 +551,12 @@ class DashboardStore:
     async def _async_checked(
         self, dashboard_id: str, versions: StoredVersions
     ) -> tuple[_Record, ...]:
-        registry = await self._async_registry_for(versions)
         records = tuple(
             _Record({**version, "id": dashboard_id}) for version in versions
         )
-        for record in records:
-            record.check(dashboard_id, registry)
+        async with async_catalog_for(self._hass, self, versions) as registry:
+            for record in records:
+                record.check(dashboard_id, registry)
         return records
 
     async def async_versions(self, dashboard_id: str) -> DashboardVersions:

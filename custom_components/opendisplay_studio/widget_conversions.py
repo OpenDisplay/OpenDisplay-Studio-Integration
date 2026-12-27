@@ -2,56 +2,132 @@
 Convert stored widgets in threads, before the event loop checks them.
 
 A check runs in the event loop, where a migration that hangs would stop Home Assistant.
-So whoever checks something there asks for its conversions first.
+So whatever has widgets in it comes through here before it is checked.
 """
 
 from __future__ import annotations
 
 import asyncio
-import threading
 from collections import defaultdict
+from contextlib import asynccontextmanager, nullcontext, suppress
 from copy import copy
-from typing import TYPE_CHECKING, Any, Final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
-from .validation import DashboardValidationError, check_nesting, string
-from .widgets.manifest import MAX_VERSION_LENGTH
+from homeassistant.util.hass_dict import HassKey
+
+from .const import DOMAIN
+from .dashboard_usage import every_value
+from .items import stored_form
+from .validation import DashboardValidationError
 from .widgets.migrations import (
     Conversions,
     MigrationFailedError,
-    conversion_key,
+    MigrationHangsError,
+    migrated,
     migrations_since,
-    note_hanging,
-    stored_config,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import AsyncIterator, Callable
 
     from homeassistant.core import HomeAssistant
 
-    from .widgets import WidgetRegistry
+    from . import OpenDisplayStudioData
+    from .widgets import WidgetPackage, WidgetRegistry
     from .widgets.migrations import ConversionKey, WidgetConfig
 
     type Work = dict[ConversionKey, WidgetConfig]
+
+    class _Holder(Protocol):
+        """Whoever has a catalog that a reload replaces."""
+
+        widgets: WidgetRegistry
+
 
 # What all conversions of one package get. Then only its own widgets fail.
 CONVERSION_LIMIT_SECONDS: Final = 30
 
 
+@dataclass(slots=True)
+class _Run:
+    """What converts for one package, in the only thread that its code has."""
+
+    # The time of the event loop at which nobody waits for it any more.
+    deadline: float
+    thread: asyncio.Future[None]
+    done: Conversions
+
+
+# The last run of each package, by its code. They outlive a reload, as threads do.
+_RUNS: HassKey[dict[str, _Run]] = HassKey(f"{DOMAIN}.conversions")
+
+
+@asynccontextmanager
+async def async_catalog_for(
+    hass: HomeAssistant,
+    holder: _Holder,
+    value: object,
+    lock: asyncio.Lock | None = None,
+) -> AsyncIterator[WidgetRegistry]:
+    """
+    Give the catalog that `holder` has now, with what a check of `value` needs.
+
+    `value` can be anything with widgets somewhere in it. The `lock` of a store is taken
+    only after the conversions, so that nobody else waits for them. A reload needs it to
+    replace the catalog, which therefore stays the same as long as it is held.
+    """
+    while True:
+        registry = holder.widgets
+        prepared = await async_with_conversions(hass, registry, value)
+        async with lock or nullcontext():
+            if holder.widgets is registry:
+                yield prepared
+                return
+
+
+async def async_checked[Result](
+    hass: HomeAssistant, value: object, check: Callable[[WidgetRegistry], Result]
+) -> tuple[Result, WidgetRegistry]:
+    """Return what `check` makes of `value`, and the catalog that it got for this."""
+    async with async_catalog_for(hass, hass.data[DOMAIN], value) as registry:
+        return check(registry), registry
+
+
+def everything_stored(data: OpenDisplayStudioData) -> list[Any]:
+    """Return every dashboard and template as it is stored, to be read only."""
+    return [*data.dashboards.stored(), *data.group_templates.all_stored()]
+
+
+async def async_on_trial(
+    hass: HomeAssistant, registry: WidgetRegistry, widget_id: str
+) -> WidgetRegistry:
+    """
+    Return a catalog that is not used yet, with the conversions of all that is stored.
+
+    Raises `MigrationHangsError` if it is `widget_id` that hangs. What hangs in another
+    Inklet is not the fault of this one.
+    """
+    data: OpenDisplayStudioData = hass.data[DOMAIN]
+    # Again, as long as somebody saves something else meanwhile.
+    while missing_conversions(registry, everything_stored(data)):
+        stored = everything_stored(data)
+        registry = await async_with_conversions(hass, registry, stored)
+    for (widget_type, _, _), found in registry.conversions.items():
+        if widget_type == widget_id and isinstance(found, MigrationHangsError):
+            raise found
+    return registry
+
+
 async def async_with_conversions(
     hass: HomeAssistant, registry: WidgetRegistry, value: object
 ) -> WidgetRegistry:
-    """
-    Return the catalog with all conversions that a check of `value` needs.
-
-    `value` can be anything with widgets somewhere in it, such as the message of a
-    command. The answer is `registry` itself when it needs none or has them already.
-    """
-    work = _missing_conversions(registry, value)
+    """Return the catalog with what a check of `value` needs, or itself if it has it."""
+    work = missing_conversions(registry, value)
     if not work:
         return registry
     found = await asyncio.gather(
-        *(_async_convert(hass, registry, name, work[name]) for name in work)
+        *(_async_convert(hass, registry.package(name), work[name]) for name in work)
     )
     prepared = copy(registry)
     prepared.conversions = dict(registry.conversions)
@@ -60,75 +136,62 @@ async def async_with_conversions(
     return prepared
 
 
-def _missing_conversions(registry: WidgetRegistry, value: object) -> dict[str, Work]:
-    """Return what has to be converted, by the widget."""
+def missing_conversions(registry: WidgetRegistry, value: object) -> dict[str, Work]:
+    """Return what has to be converted before a check of `value`, by the widget."""
     work: dict[str, Work] = defaultdict(dict)
     migrating = {
         name for name in registry.widget_types if registry.package(name).migrations
     }
-    if not migrating:
-        return work
-    for widget in _objects_in(value):
-        name = widget.get("type")
-        if not isinstance(name, str) or name.strip() not in migrating:
+    for widget in every_value(value) if migrating else ():
+        name = widget.get("type") if isinstance(widget, dict) else None
+        name = name.strip() if isinstance(name, str) else None
+        if not isinstance(widget, dict) or name not in migrating:
             continue
-        name = name.strip()
         try:
-            check_nesting(widget)
-            stored = string(widget.get("version"), "version", MAX_VERSION_LENGTH)
+            key, config, migrations = stored_form(widget, registry.package(name))
         except DashboardValidationError:
-            # The check refuses it too, or takes it for one of the installed version.
+            # The check refuses it too.
             continue
-        config = stored_config(widget)
-        key = conversion_key(name, stored, config)
-        if (
-            key not in registry.conversions
-            and migrations_since(registry.package(name).migrations, stored)
-            and all(isinstance(part, dict) for part in config.values())
-        ):
+        if migrations and key not in registry.conversions:
             work[name][key] = config
     return work
 
 
-def _objects_in(value: object) -> Iterator[dict[str, Any]]:
-    """Yield every object at any depth, however deep that is."""
-    left = [value]
-    while left:
-        found = left.pop()
-        if isinstance(found, dict):
-            yield found
-            left.extend(found.values())
-        elif isinstance(found, (list, tuple)):
-            left.extend(found)
-
-
 async def _async_convert(
-    hass: HomeAssistant, registry: WidgetRegistry, name: str, work: Work
+    hass: HomeAssistant, package: WidgetPackage, work: Work
 ) -> Conversions:
-    """Convert in one thread what one package has to, each with a result or an error."""
+    """Return a result or an error for each conversion that one package has to do."""
+    runs = hass.data.setdefault(_RUNS, {})
     done: Conversions = {}
-    began, ended = threading.Event(), threading.Event()
+    while missing := {key: work[key] for key in work if key not in done}:
+        run = runs.get(package.code)
+        if run is None or run.thread.done():
+            run = runs[package.code] = _begin(hass, package, missing)
+        with suppress(TimeoutError):
+            async with asyncio.timeout(run.deadline - hass.loop.time()):
+                # This does not cancel the thread, whose end has to be known.
+                await asyncio.wait({run.thread})
+        done |= {key: run.done[key] for key in missing if key in run.done}
+        if not run.thread.done():
+            message = (
+                f"a migration did not finish within {CONVERSION_LIMIT_SECONDS} seconds."
+                " Repair or remove the package, then reload the widgets"
+            )
+            return dict.fromkeys(missing, MigrationHangsError(message)) | done
+    return done
 
-    def run() -> None:
-        began.set()
-        try:
-            for key, config in work.items():
-                try:
-                    done[key] = registry.converted(name, key[1], config)
-                except MigrationFailedError as err:
-                    done[key] = err
-        finally:
-            ended.set()
 
-    thread = hass.async_add_executor_job(run)
-    await asyncio.wait({thread}, timeout=CONVERSION_LIMIT_SECONDS)
-    if not thread.done():
-        # This does not stop a thread, but nobody waits for it any more.
-        thread.cancel()
-        if began.is_set():
-            note_hanging(registry.package(name).code, ended)
-    message = (
-        f"a migration did not finish within {CONVERSION_LIMIT_SECONDS} seconds. Repair "
-        "or remove the package, then reload the widgets"
-    )
-    return dict.fromkeys(work, MigrationFailedError(message)) | done
+def _begin(hass: HomeAssistant, package: WidgetPackage, work: Work) -> _Run:
+    done: Conversions = {}
+
+    def convert() -> None:
+        for key, config in work.items():
+            migrations = migrations_since(package.migrations, key[1])
+            try:
+                done[key] = migrated(migrations, config)
+            except MigrationFailedError as err:
+                done[key] = err
+
+    # Home Assistant does not wait at its end for what it did not begin itself.
+    thread = hass.loop.run_in_executor(None, convert)
+    return _Run(hass.loop.time() + CONVERSION_LIMIT_SECONDS, thread, done)

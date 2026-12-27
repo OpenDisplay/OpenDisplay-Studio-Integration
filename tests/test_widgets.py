@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import io
 import json
-import os
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -448,7 +448,7 @@ class TestLoading:
         )
         for language, texts in {
             "de": {"name": "Uhr\u202e " * 100, "description": "Wort\n" * 500},
-            "fr": {"name": "\u200b", "description": "Mot"},
+            "fr": {"name": "\u200b", "description": 7},
         }.items():
             (directory / "translations" / f"{language}.json").write_text(
                 json.dumps(texts), encoding="utf-8"
@@ -470,6 +470,7 @@ class TestLoading:
         assert len(german["description"]) == MAX_DESCRIPTION_SHOWN
         # A name that shows nothing would leave a card without one.
         assert shown("fr")["name"] == "loud"
+        assert shown("fr")["description"] == "7"
 
     def test_built_in_texts_are_shown_as_they_are(self) -> None:
         for widget_id in DEFAULT_REGISTRY.widget_types:
@@ -518,18 +519,14 @@ class TestLoading:
     @pytest.mark.parametrize(
         ("file", "content", "reason"),
         [
-            (
-                GERMAN,
-                r'{"categories.General": "\ud800"}',
-                "categories.General: must be",
-            ),
-            (GERMAN, '{"runtime.now": 5}', "runtime.now: must be a text"),
+            (GERMAN, r'{"runtime.now": "\ud800"}', "runtime.now: has a value that"),
+            (GERMAN, '{"runtime.now": NaN}', "runtime.now: has a value that"),
             (GERMAN, "[]", "must contain an object"),
             ("widget.yml", "default: 1" + "0" * 30, "options: has a value that"),
             ("widget.yml", "default: .inf", "options: has a value that"),
             ("widget.yml", r'default: "\ud800"', "options: has a value that"),
         ],
-        ids=["half a pair", "a number", "a list", "huge", "infinite", "a default"],
+        ids=["half a pair", "no number", "a list", "huge", "infinite", "a default"],
     )
     def test_what_cannot_be_sent_harms_only_its_package(
         self, tmp_path: Path, file: str, content: str, reason: str
@@ -554,28 +551,23 @@ class TestLoading:
         assert json_bytes([registry.definitions("de"), error])
 
     @pytest.mark.parametrize(
-        ("name", "kind"),
-        [
-            ("widget.yml", "pipe"),
-            ("helper.py", "device"),
-            (GERMAN, "pipe"),
-            ("states.yml", "folder"),
-            ("preview.png", "folder"),
-        ],
+        "name", ["widget.yml", "helper.py", GERMAN, "states.yml", "preview.png"]
     )
     def test_a_file_that_is_none_is_reported_and_never_read(
-        self, tmp_path: Path, name: str, kind: str
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
     ) -> None:
         """Reading a pipe waits for ever, and reading `/dev/zero` never ends."""
         manifest = HELLO_MANIFEST.format(widget_id="hello")
         path = package(tmp_path, "hello", manifest, HELLO_RENDERER) / name
-        path.unlink(missing_ok=True)
-        if kind == "pipe":
-            os.mkfifo(path)
-        elif kind == "device":
-            path.symlink_to("/dev/zero")
-        else:
-            path.mkdir()
+        path.write_text("", "utf-8")
+        is_file, open_file = Path.is_file, io.open
+
+        def refuse(file: Any, *fields: Any, **named: Any) -> Any:
+            assert file != path, f"{name} was read"
+            return open_file(file, *fields, **named)
+
+        monkeypatch.setattr(io, "open", refuse)
+        monkeypatch.setattr(Path, "is_file", lambda at: at != path and is_file(at))
 
         [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
 
@@ -584,14 +576,26 @@ class TestLoading:
             f"{name} is not a regular file",
         )
 
-    def test_a_folder_whose_name_is_no_text_is_reported(self, tmp_path: Path) -> None:
-        manifest = HELLO_MANIFEST.format(widget_id="bad")
-        package(tmp_path, "bad\udcff\n", manifest, HELLO_RENDERER)
+    def test_a_folder_that_the_panel_cannot_name_has_to_be_deleted_by_hand(
+        self, tmp_path: Path
+    ) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="other")
+        for folder in ("bad\n", r"'bad\n'", "half\udcff"):
+            package(tmp_path, folder, manifest, HELLO_RENDERER)
 
-        [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+        errors = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
 
-        assert error.folder == r"'bad\udcff\n'"
-        assert json_bytes(error.as_dict())
+        told = [error.as_dict() for error in errors]
+        assert json_bytes(told)
+        by_hand = "Studio cannot remove this folder, delete it by hand"
+        assert sorted(
+            (entry["folder"], "cannotRemove" in entry, by_hand in entry["message"])
+            for entry in told
+        ) == [
+            (r"'bad\n'", False, False),
+            (r"'bad\n'", True, True),
+            (r"'half\udcff'", True, True),
+        ]
 
     def test_changed_code_is_really_loaded_again(self, tmp_path: Path) -> None:
         directory = package(

@@ -1359,8 +1359,11 @@ user is in a field of an Inklet that has other options or another version now. I
 
 **What is stored is converted before the swap**, each package in a thread of its own
 ([`widget_conversions.py`][conversions]). A command that checks a dashboard, a group or a file does
-the same first. So no migration runs in the event loop, and one that hangs delays a start or a
-reload by 30 seconds once, until Home Assistant is restarted.
+the same first, and so does the trial of a package. The code of a package never has two such
+threads: whoever comes while one works waits for it. So no migration runs in the event loop, and one
+that hangs delays a start or a reload by 30 seconds once, until Home Assistant is restarted. The
+swap waits for a save that is being written, and a save that was converted for the old packages
+begins again.
 
 **Per package**, in order: check that each file that Studio reads is a regular one, read
 `widget.yml`, check the manifest, check the folder name, load the renderer, load the provider, load
@@ -1368,13 +1371,15 @@ translations, read `preview.png`, load `migrations.py`, check that the `data` of
 exists, check that the id is free.
 
 **What the panel cannot get** keeps a package from loading, because one such value would keep the
-panel from getting any Inklet. That is a translation that is no text, a text with half of a
-surrogate pair, a whole number over 64 bits and a number that is not finite. The message names the
-file and the key. **Files** that are none, such as a pipe, a device or a folder with the name of a
-file, are not read. This goes for `widget.yml`, `states.yml`, `preview.png`, `*.py` and
-`translations/*.json`. A link to a regular file is followed. **Messages** of errors of a package are
-cut to one line of 300 characters, without control and direction characters, for the panel and the
-log. A traceback in the log has the whole one.
+panel from getting any Inklet. That is a text with half of a surrogate pair, a whole number over 64
+bits and a number that is not finite. The message names the file and the key. A translation that is
+a number is shown as a text. A **folder** of the user whose name has characters that cannot be shown
+is told with another name and `cannotRemove`: only a person can delete it, by hand. **Files** that
+are none, such as a pipe, a device or a folder with the name of a file, are not read. This goes for
+`widget.yml`, `states.yml`, `preview.png`, `*.py` and `translations/*.json`. A link to a regular
+file is followed. **Messages** of errors of a package are cut to one line of 300 characters, without
+control and direction characters, for the panel and the log. A traceback in the log has the whole
+one.
 
 **Module names.** A user package's file is run from source under
 `opendisplay_studio_widget_<folder>_<file>_<digest>`, where the digest covers the path of the folder
@@ -1633,7 +1638,8 @@ The details are in `translation_placeholders` of the error. The message is Engli
 - `not_reloaded` is told as installed or removed, with what is missing.
 - After an installation the panel names the dashboards that became broken with it and the packages
   that stopped loading. It takes them from the answer.
-- Remove is on each package of the user, also on one that did not load, and never on a built-in.
+- Remove is on each package of the user, also on one that did not load, and never on a built-in or on
+  an entry with `cannotRemove`.
 - Each card, also that of a package that did not load, says where it comes from: "Built in", "Yours" or
   "From" and the name of the integration. An origin that the panel does not know is shown as "From" and
   its key, without Remove. An `origin` of `user` with an `originName` is an integration with that domain.

@@ -78,7 +78,7 @@ async def websocket_save_group_template(
     msg: dict[str, Any],
 ) -> None:
     """Store the group of a file as a new template."""
-    installation = await async_installation(hass, msg["file"])
+    installation = await async_installation(hass)
     try:
         template = await _templates(hass).async_save(
             msg["name"], msg["file"], choices_from(msg["choices"]), installation

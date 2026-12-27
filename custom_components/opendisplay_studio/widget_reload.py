@@ -11,7 +11,11 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, LOGGER
 from .listeners import Listeners
-from .widget_conversions import async_with_conversions
+from .widget_conversions import (
+    async_with_conversions,
+    everything_stored,
+    missing_conversions,
+)
 from .widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     LoadedPackage,
@@ -118,26 +122,20 @@ class WidgetReloads:
         """
         data = hass.data[DOMAIN]
         registry = await _load_in_time(hass, data.widget_platforms.packages(hass))
-        registry = await _async_converted(hass, registry)
-        # Nothing is awaited from here on, so all of it changes in one step.
-        data.widgets = registry
-        data.dashboards.revalidate(registry)
-        data.group_templates.revalidate(registry)
-        self._listeners.tell()
-        return registry
-
-
-async def _async_converted(
-    hass: HomeAssistant, registry: WidgetRegistry
-) -> WidgetRegistry:
-    """Convert what is stored, and also what somebody saves meanwhile."""
-    data = hass.data[DOMAIN]
-    while True:
-        stored = [data.dashboards.stored(), data.group_templates.all_stored()]
-        converted = await async_with_conversions(hass, registry, stored)
-        if converted is registry:
-            return registry
-        registry = converted
+        while True:
+            stored = everything_stored(data)
+            registry = await async_with_conversions(hass, registry, stored)
+            # A save has its lock until the file is written. So none ends with the old
+            # catalog after this, and what one saved before it is converted too.
+            async with data.dashboards.lock, data.group_templates.lock:
+                if missing_conversions(registry, everything_stored(data)):
+                    continue
+                # Nothing is awaited from here on, so all of it changes in one step.
+                data.widgets = registry
+                data.dashboards.revalidate(registry)
+                data.group_templates.revalidate(registry)
+                self._listeners.tell()
+                return registry
 
 
 def _was_busy() -> HomeAssistantError:

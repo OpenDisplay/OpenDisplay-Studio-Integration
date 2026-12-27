@@ -55,7 +55,6 @@
   only the dashboards that need it are shown as broken, and Home Assistant goes on. A text or number
   that cannot be sent, or a file that nobody can read, leaves out only that package, and the settings
   say which one it is. A message about a folder names the place where it really is.
-- For authors of Inklets: a translation has to be a text. A package with a number there is left out.
 - Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
   copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
   or drag it to the display with a mouse. It has the entities it had. You can rename, export and

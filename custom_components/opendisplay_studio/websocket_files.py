@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final
 
 import voluptuous as vol
@@ -15,9 +16,11 @@ from .home_entities import HomeEntities, checked_config
 from .primitives import DEFAULT_PRIMITIVES
 from .source_slots import MAX_SLOTS
 from .web_addresses import MAX_WEB_ADDRESSES
-from .widget_conversions import async_with_conversions
+from .widget_conversions import async_checked
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
     from .widgets import WidgetRegistry
@@ -46,12 +49,8 @@ def choices_from(raw: dict[str, Any]) -> Choices:
     )
 
 
-async def async_installation(hass: HomeAssistant, checked: object) -> Installation:
-    """
-    Return what is installed here, read from the disk where it has to be.
-
-    `checked` is what somebody checks against it right after this.
-    """
+async def async_installation(hass: HomeAssistant) -> Installation:
+    """Return what is installed here, read from the disk where it has to be."""
     widgets: WidgetRegistry = hass.data[DOMAIN].widgets
 
     def read_files() -> set[str]:
@@ -61,5 +60,16 @@ async def async_installation(hass: HomeAssistant, checked: object) -> Installati
         return names
 
     fonts = await hass.async_add_executor_job(read_files)
-    widgets = await async_with_conversions(hass, widgets, checked)
     return Installation(widgets, DEFAULT_PRIMITIVES, fonts, HomeEntities(hass))
+
+
+async def async_checked_file[Result](
+    hass: HomeAssistant, value: object, check: Callable[[Installation], Result]
+) -> Result:
+    """Return what `check` makes of a file or a dashboard with what is installed."""
+    installation = await async_installation(hass)
+
+    def with_catalog(widgets: WidgetRegistry) -> Result:
+        return check(replace(installation, widgets=widgets))
+
+    return (await async_checked(hass, value, with_catalog))[0]

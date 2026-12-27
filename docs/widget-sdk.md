@@ -481,9 +481,8 @@ file into the folder, correct the path and reload. A link in a package that you 
 followed, also to a file elsewhere.
 
 Studio leaves out a package with something that the panel cannot get or that nobody can read, and
-says which file it is. So give each translation as a text, also a number (`"7"`), and write no half
-of an emoji such as `\ud83d` alone. Numbers in `widget.yml` need to be finite and have at most 64
-bits. A folder or a pipe cannot have the name of a file that Studio reads.
+says which file it is. So write no half of an emoji such as `\ud83d` alone. Numbers need to be finite
+and have at most 64 bits. A folder or a pipe cannot have the name of a file that Studio reads.
 
 ### Ship Inklets with your integration
 
