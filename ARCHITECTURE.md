@@ -478,8 +478,9 @@ the display until its end, or until Studio sends anything else there. Then it is
 
 `_left` is the one piece of evidence that a display may show a message. It is set when the upload of
 a message begins, and a later message replaces it. It goes when a picture that is no message has
-surely arrived, or with the display. Once its message does not run any more, however that ended, the
-display needs a return (`_needs_return`), which `_look` adds to whatever else follows
+surely arrived, when another sender replaces the return that waits for the display, or with the
+display. Once its message does not run any more, however that ended, the display needs a return
+(`_needs_return`), which `_look` adds to whatever else follows
 (`_change_from_message`). So neither an upload that was only stopped, nor a time without a usual
 dashboard, nor another restart keeps a message there. A message that still runs under a rule is no
 reason for a return, so the rule keeps its pace. In the file it is an ordinary record of a message

@@ -624,3 +624,12 @@ running message makes the message last longer instead of starting. If the ID is 
 delivery is stored a little later. A way around: use the IDs that Studio gives.
 Accepted: Only an ID that is made by hand can do this. No step removes it yet.
 Since: 15.12b1
+
+## A short message can stay after its end if it arrives late, or after a power failure
+A display that sleeps can get a message after the picture that already replaced it. And if the power
+fails right after a message came back from under a rule, before the last sends were stored, Studio
+does not know that it is there again. In both cases the message can stay until the next refresh,
+which can be long with "Keep up to date" off. A way around: send the dashboard yourself. Nothing can
+start a message before 15.12d.
+Accepted: Both need a rare order of events within a short time. No step removes it yet.
+Since: 15.12b1

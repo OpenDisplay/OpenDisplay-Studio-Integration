@@ -39,6 +39,7 @@ from .test_send_dashboard import LANDSCAPE, HacsUploadError, Uploads, add_displa
 
 if TYPE_CHECKING:
     from .test_coming_today import Listener
+    from .test_delivery_status import SleepingDisplays
     from .test_running_rules import Wall
     from .test_send_log import Log
     from .test_update_problems import Problems
@@ -51,6 +52,7 @@ log = rules.log
 both = rules.both
 uploads = rules.uploads
 problems = rules.problems
+sleeping = rules.sleeping
 studio_entry = rules.studio_entry
 listener = coming.listener
 
@@ -249,6 +251,34 @@ class TestItRuns:
         await wall.until(HOUR)
 
         assert messages.sent[1:] == [(11, "N")]
+
+    @pytest.mark.parametrize("is_replaced", [True, False])
+    async def test_its_return_waits_for_the_display(
+        self,
+        wall: Wall,
+        messages: Messages,
+        sleeping: SleepingDisplays,
+        *,
+        is_replaced: bool,
+    ) -> None:
+        """If another sender replaces it, an edit does not bring it again."""
+        await begin(wall)
+        await wall.until(1)
+        await messages.show(10)
+        await wall.until(5)
+        sleeping.asleep.add(wall.hall)
+        await wall.until(12)
+        assert messages.sent == [(11, "N")]
+        if is_replaced:
+            sleeping.queue(wall.hall, "a cat")
+        else:
+            sleeping.drop(wall.hall)
+        await wall.draft("X")
+        await wall.until(HOUR)
+
+        assert [name for _, name in messages.sent] == ["N"] * (1 if is_replaced else 2)
+        left = rules.what_ran(wall.studio.running_rules._data())
+        assert bool(left) != is_replaced
 
     async def test_there_is_no_usual_dashboard_at_its_end(
         self, wall: Wall, messages: Messages, uploads: Uploads

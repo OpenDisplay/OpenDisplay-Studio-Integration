@@ -951,6 +951,10 @@ class RunningRules:
 
     def _note_replaced(self, device_id: str) -> None:
         """Let a picture stay for the rest of a turn that somebody sent past Studio."""
+        if self._needs_return(device_id):
+            # The return is dismissed like any other, and no later look brings it again.
+            del self._left[device_id]
+            self._plan_save()
         target = self._target_from_list(device_id)
         if target is not None:
             self._note_arrival(device_id, target.dashboard_id)
