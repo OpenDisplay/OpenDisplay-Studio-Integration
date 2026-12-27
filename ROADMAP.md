@@ -1061,8 +1061,8 @@ fixture.
     `scripts.widget_docs`; a package of the user's brings its own), its description,
     size and origin, the packages that did not load, and the reload button. Adding and removing a
     package came with 20.1.
-  - *(done)* **Overview:** dashboards, elements, widgets and fonts, and which widgets the
-    dashboards use.
+  - *(done)* **Overview:** dashboards, elements, widgets and fonts, which widgets the dashboards
+    use, and whether AI assistants may use Studio, with a link to the page where that is changed.
   - *(open)* Turning widgets on and off, adding a widget to a dashboard straight from the list
     and more statistics.
 

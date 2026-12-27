@@ -37769,10 +37769,11 @@ var OU = () => ({
 		this.countFonts(), this.askAssistants();
 	}
 	async askAssistants() {
-		if (this.hass) try {
-			this.assistantsOn = await iw(this.hass);
-		} catch {
+		if (this.hass) {
 			this.assistantsOn = void 0;
+			try {
+				this.assistantsOn = await iw(this.hass);
+			} catch {}
 		}
 	}
 	async countFonts() {

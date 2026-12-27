@@ -219,11 +219,12 @@ export class OdsSettings extends LitElement {
 
   private async askAssistants(): Promise<void> {
     if (!this.hass) return;
+    // Without an answer the overview says nothing of them, and not what was once true.
+    this.assistantsOn = undefined;
     try {
       this.assistantsOn = await loadAssistantsOn(this.hass);
     } catch {
-      // The overview then says nothing of them.
-      this.assistantsOn = undefined;
+      // The value stays unknown.
     }
   }
 
