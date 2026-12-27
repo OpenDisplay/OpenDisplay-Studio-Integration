@@ -6,6 +6,7 @@
   "assistant_api.py",
   "assistant_elements.py",
   "assistant_entities.py",
+  "assistant_format.py",
   "assistant_hiding.py",
   "assistant_tools.py",
   "auto_refresh.py",

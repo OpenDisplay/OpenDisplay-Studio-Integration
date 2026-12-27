@@ -54,6 +54,9 @@ from .widgets.options import normalize_options, normalize_sources
 MAX_ITEMS: Final = 256
 MAX_DEPTH: Final = 8
 MAX_NAME_LENGTH: Final = 100
+MAX_WIDGET_PADDING: Final = 128
+MAX_BACKGROUND_OUTLINE: Final = 32
+MAX_BACKGROUND_RADIUS: Final = 256
 MAX_TOUCH_AREAS: Final = 50
 MAX_TOUCH_NAME_LENGTH: Final = 50
 CONTAINER_KIND: Final = "container"
@@ -180,7 +183,7 @@ def _touch(value: object, walk: _Walk) -> dict[str, str]:
 def _item_state(
     value: dict[str, Any], walk: _Walk, parent_mode: str | None
 ) -> dict[str, Any]:
-    item_id = string(value.get("id"), "id", 64)
+    item_id = string(value.get("id"), "id", MAX_ID_LENGTH)
     if item_id in walk.ids:
         fail(f"id must be unique, and another element has {item_id} too")
     walk.ids.add(item_id)
@@ -413,13 +416,15 @@ def _validate_widget(
         "widget": body,
         "frame": box(value.get("frame"), walk.width, walk.height),
         "layout": {
-            "padding": integer(layout.get("padding", 0), "layout.padding", 0, 128)
+            "padding": integer(
+                layout.get("padding", 0), "layout.padding", 0, MAX_WIDGET_PADDING
+            )
         },
         **_own_rotation(value, place),
     }
     if "region" in value:
         # The region of a basic dashboard the widget fills; its frame follows from it.
-        item["region"] = string(value["region"], "region", 64)
+        item["region"] = string(value["region"], "region", MAX_ID_LENGTH)
     _add_driven_fields(
         item,
         value,
@@ -527,8 +532,12 @@ def validate_background(value: object, name: str) -> dict[str, Any] | None:
     return {
         "fill": color(value.get("fill"), f"{name}.fill", allow_none=True),
         "outline": color(value.get("outline", "black"), f"{name}.outline"),
-        "width": integer(value.get("width", 1), f"{name}.width", 0, 32),
-        "radius": integer(value.get("radius", 0), f"{name}.radius", 0, 256),
+        "width": integer(
+            value.get("width", 1), f"{name}.width", 0, MAX_BACKGROUND_OUTLINE
+        ),
+        "radius": integer(
+            value.get("radius", 0), f"{name}.radius", 0, MAX_BACKGROUND_RADIUS
+        ),
     }
 
 

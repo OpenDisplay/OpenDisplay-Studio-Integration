@@ -1423,6 +1423,11 @@ switch (`assistant_access`).
   or field is in the next answer. A broken package is in neither, nor is one whose type is not plain
   or longer than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever
   of Studio they are. An answer that is larger is refused.
+- With the type `format`, `describe_elements` tells what all dashboards have in common
+  (`assistant_format.py`): the frame, containers, the grid of a Basic dashboard, palettes, layout
+  rules, limits and one example. Each number and each choice is a constant or a definition that the
+  validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
+  a new limit needs an entry there. Only the sentences are written by hand.
 - An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
   through the same rule as a dashboard, with no entity taken as shared, because its maker can write
   anything there. The texts of Studio are given as they are.

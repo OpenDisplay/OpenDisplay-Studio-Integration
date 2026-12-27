@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Final, override
 import voluptuous as vol
 
 from .assistant_access import Refusal
+from .assistant_format import dashboard_format
 from .assistant_hiding import SharedThings, is_plain, only_harmless
 from .assistant_tools import (
     ANSWERS_ARE_DATA,
@@ -35,6 +36,8 @@ if TYPE_CHECKING:
 
 # How many types one answer describes.
 MOST_TYPES: Final = 8
+# Asks for what all dashboards have in common, in place of a type.
+FORMAT: Final = "format"
 TYPE_UNKNOWN: Final = Refusal(
     "type_unknown",
     "There is no element with one of these types. Use types from list_elements.",
@@ -77,6 +80,7 @@ class DescribeElements(ReadingTool):
     name = "describe_elements"
     title = "Describe elements"
     description = (
+        f"The type {FORMAT} alone tells how a dashboard is written, with an example. "
         "Describe elements before you use them: the sources and options of an Inklet, "
         "and the fields of a primitive, with their choices, limits and defaults. "
         "selector or shape tells which kind of value fits. A source takes up to max "
@@ -86,7 +90,8 @@ class DescribeElements(ReadingTool):
         {
             vol.Required(
                 "types",
-                description=f"Required. 1 to {MOST_TYPES} types from list_elements.",
+                description=f"Required. {FORMAT}, or 1 to {MOST_TYPES} types from "
+                "list_elements.",
             ): vol.All([str], vol.Length(min=1, max=MOST_TYPES))
         }
     )
@@ -126,15 +131,17 @@ def _described(
 ) -> Definition:
     """Return all about some elements. An Inklet and a primitive can share a type."""
     inklet_types = types & _usable_types(registry)
-    if not types <= inklet_types | DEFAULT_PRIMITIVES.types:
+    if not types <= inklet_types | DEFAULT_PRIMITIVES.types | {FORMAT}:
         raise RefusedError(TYPE_UNKNOWN)
-    answer = {
+    answer: Definition = {
         "inklets": _inklets(registry, nothing_shared, inklet_types),
         "primitives": [
             _primitive(DEFAULT_PRIMITIVES.definition(primitive_type))
             for primitive_type in sorted(types & DEFAULT_PRIMITIVES.types)
         ],
     }
+    if FORMAT in types:
+        answer[FORMAT] = dashboard_format()
     return within_limit(answer)
 
 
