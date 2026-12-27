@@ -319,6 +319,7 @@ export interface OdsEventMap {
   "inspector-collapse": { collapsed: boolean };
   "inspector-resize": { width: number };
   "item-number-change": { key: string; value: number };
+  "rotation-change": { degrees: number };
   "full-side-change": { side: FullSide; isFull: boolean };
   "display-number-change": {
     key: "padding" | "snapSize";

@@ -1,14 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   libraryItem,
+  onCommand,
   openDashboard,
   openGallery,
   openKitchen,
 } from "./helpers";
 import {
+  PREVIEW,
   board,
+  button,
   container,
+  expectNothingChanged,
   inklet,
+  items,
   outline,
   placeOf,
   pointAt,
@@ -86,10 +91,9 @@ test("dragging the rotate handle round to the right turns it a quarter", async (
   await expect(selection(page).locator("[data-resize-handle]")).toHaveCount(8);
   expect(await rotationField(page).inputValue()).toBe("");
 
-  await dragRotateHandle(page, { degrees: 90 });
+  await dragRotateHandle(page, { degrees: 87 });
 
-  expect(await turnOf(page)).toBeGreaterThan(86);
-  expect(await turnOf(page)).toBeLessThan(94);
+  expect(await turnOf(page)).toBe(90);
 });
 
 test("the frame turns with the item", async ({ page }) => {
@@ -170,11 +174,75 @@ test("typing an angle turns the frame about its middle", async ({ page }) => {
   expect(after.y).toBeCloseTo(before.y, 0);
 });
 
-test("a container has no rotate handle", async ({ page }) => {
-  await libraryItem(page, "Container").click();
+test("a new element is turned before there is a picture of it", async ({
+  page,
+}) => {
+  await onCommand(page, PREVIEW, "wait");
+  await libraryItem(page, "Rectangle").click();
 
-  await expect(selection(page)).toBeVisible();
-  await expect(rotateHandle(page)).toHaveCount(0);
+  await dragRotateHandle(page, { degrees: 87 });
+
+  expect(await turnOf(page)).toBe(90);
+});
+
+test("a turn that comes back to its start changes nothing", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Old", [text("old", "Old")])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Old");
+  await row(page, "old").click();
+  const center = await frameCenter(page);
+  await rotateHandle(page).hover();
+  await page.mouse.down();
+  await page.mouse.move(center.x + 120, center.y, { steps: 8 });
+  expect(await turnOf(page)).not.toBe(0);
+
+  await page.mouse.move(center.x, center.y - 120, { steps: 8 });
+  await page.mouse.up();
+
+  await expectNothingChanged(page);
+});
+
+test("a container is turned by a quarter, also inside another one", async ({
+  page,
+}) => {
+  const inner = container("inner", "Inner", 60, undefined, [], {
+    x: 70,
+    width: 60,
+  });
+  const outer = container("outer", "Outer", 100, undefined, [inner], {
+    x: 100,
+    width: 200,
+  });
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Nested", [{ ...outer, height: 100 }])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Nested");
+  const angle = (degrees: string) =>
+    page.getByRole("button", { name: degrees, exact: true });
+
+  await row(page, "outer").click();
+  await dragRotateHandle(page, { degrees: 70 });
+  await expect(angle("90°")).toHaveAttribute("aria-pressed", "true");
+  await expect(rotateHandle(page)).toBeVisible();
+
+  // It is seen at 90 degrees already, and turns from there about the middle that is seen.
+  await row(page, "inner").click();
+  await dragRotateHandle(page, { degrees: 170 });
+  await expect(angle("90°")).toHaveAttribute("aria-pressed", "true");
+  expect(await outline(page, "inner").getAttribute("style")).toContain(
+    "rotate(180deg)"
+  );
 });
 
 test("a turned Inklet in a turned container is selected where it is seen", async ({
@@ -285,7 +353,7 @@ test("a turned container does not take a new element yet, and says so", async ({
   await expect(page.locator("ods-inspector .locked-notice")).toContainText(
     `${reason} Position and size can be changed in the properties.`
   );
-  await expect(rotateHandle(page)).toHaveCount(0);
+  await expect(rotateHandle(page)).toBeVisible();
 
   await page.keyboard.press("Control+d");
   await expect(page.locator(".layer-row")).toHaveCount(5);
@@ -296,4 +364,57 @@ test("a turned container does not take a new element yet, and says so", async ({
   await row(page, "free").click({ modifiers: ["Shift"] });
   await expect(selection(page)).toHaveCount(2);
   await expect(page.locator(".turned-lock")).toHaveCount(0);
+});
+
+/** Opens a dashboard with one upright Inklet and selects it. */
+const selectUprightInklet = async (page: Page) => {
+  const frame = { x: 100, y: 100, width: 80, height: 40 };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [board("Upright", [{ ...inklet("clock", "Clock"), frame }])]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Upright");
+  await row(page, "clock").click();
+};
+
+test("the button turns an Inklet by 90 degrees, and one undo takes it back", async ({
+  page,
+}) => {
+  await selectUprightInklet(page);
+  const frame = outline(page, "clock");
+  expect(await placeOf(frame)).toEqual([100, 100, 80, 40]);
+
+  await button(page, "Turn 90° to the right").click();
+
+  await expect.poll(() => placeOf(frame)).toEqual([120, 80, 40, 80]);
+  await button(page, "Undo").click();
+  await expect.poll(() => placeOf(frame)).toEqual([100, 100, 80, 40]);
+  await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("the properties turn an Inklet, and turn it back", async ({ page }) => {
+  await selectUprightInklet(page);
+  const option = (degrees: string) =>
+    page
+      .getByRole("group", { name: "Rotation" })
+      .getByRole("button", { name: degrees, exact: true });
+  const hint = page.getByText("Position and size are those before turning.");
+  await expect(hint).toHaveCount(0);
+
+  await option("270°").click();
+
+  await expect
+    .poll(() => placeOf(outline(page, "clock")))
+    .toEqual([120, 80, 40, 80]);
+  await expect(hint).toBeVisible();
+  await expect(option("270°")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("ods-inspector").getByLabel("Width")).toHaveValue(
+    "80"
+  );
+  await option("0°").click();
+  await expect(hint).toHaveCount(0);
+  expect((await items(page))[0]).not.toHaveProperty("rotation");
 });

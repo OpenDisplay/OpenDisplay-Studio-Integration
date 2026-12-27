@@ -2793,14 +2793,14 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **e** The Code view of turned things.
     - [x] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
     - [x] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
-  - [ ] **19.7b** Button, handle and snapping.
+  - [x] **19.7b** Button, handle and snapping.
     - [x] **b1** The arithmetic of turned places in the panel.
     - [x] **b2** Show turned things where they are.
     - [x] **b3** Rules that stay: placement, sizes, scaling, grouping and numbers.
     - [x] **b4** Move and align a turned thing as it is seen.
     - [x] **b5** Lock what is not ready, and say why.
-    - [ ] **b6** The button, and "Rotation" in the properties.
-    - [ ] **b7** The round handle, with quarter turns to snap to.
+    - [x] **b6** The button, and "Rotation" in the properties.
+    - [x] **b7** The round handle, with quarter turns to snap to.
   - [ ] **19.7c** Resizing and editing inside.
     - [ ] **c1** Resize what is turned by its squares.
     - [ ] **c2** Move, align and resize inside something turned.
@@ -2934,6 +2934,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | LVGL behaviour | Ours | Why |
 |---|---|---|
 | Dark hard-coded theme | HA theme tokens | Panel lives inside HA and follows the user's theme |
+| Widgets cannot be rotated | Inklets and containers turn by 90, 180 and 270 degrees with everything in them (19.7) | A display often hangs upright, and a turned column or sign is common there |
 | Children clipped to parent | Not clipped; warning badge | ODL has no clipping |
 | Tree re-parent resets position to 0,0 | Preserve the resolved frame in an absolute parent. Insert in document order in an automatic parent (L5.2). | Automatic layout determines final coordinates. |
 | The last sibling is on top of the tree | In an automatic container the first element is on top of the tree. Up and Left move an element earlier, Down and Right later (L5.2a). Everywhere else the last sibling stays on top. | There the order is the place, and the tree reads like the picture |

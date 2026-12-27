@@ -257,8 +257,10 @@ export class OdsDisplayMargins extends LitElement {
   }
 
   private renderTurn(direction: 1 | -1): TemplateResult {
-    const { turnLeft, turnRight } = strings.newDashboard;
-    const label = direction === 1 ? turnRight : turnLeft;
+    const label =
+      direction === 1
+        ? strings.common.turnRight
+        : strings.newDashboard.turnLeft;
     const side = direction === 1 ? "right" : "left";
     return html`
       <button

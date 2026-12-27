@@ -17,6 +17,9 @@ export const ROTATION_KEY = "rotation";
 /** Shift snaps the turn to multiples of this many degrees. */
 export const SNAP_DEGREES = 15;
 
+/** This many degrees from a quarter turn or closer, the round handle stops there. */
+const STOP_DEGREES = 5;
+
 /** A quarter turn, in degrees. */
 export const QUARTER = 90;
 const HALF_TURN = 180;
@@ -109,22 +112,37 @@ const angleTo = (from: Position, to: Position): number =>
   (Math.atan2(to.y - from.y, to.x - from.x) * HALF_TURN) / Math.PI;
 
 /**
+ * Where the round handle comes to rest: only at quarter turns, at steps of `SNAP_DEGREES`, at
+ * whole degrees with a stop at each quarter turn, or at any whole degree.
+ */
+export type TurnSnap = "quarters" | "steps" | "stops" | "free";
+
+const nearest = (degrees: number, step: number): number =>
+  Math.round(degrees / step) * step;
+
+const snapped = (degrees: number, snap: TurnSnap): number => {
+  if (snap === "steps") return nearest(degrees, SNAP_DEGREES);
+  const quarter = nearest(degrees, QUARTER);
+  if (snap === "quarters") return quarter;
+  const stops = snap === "stops" && Math.abs(degrees - quarter) <= STOP_DEGREES;
+  return stops ? quarter : Math.round(degrees);
+};
+
+/**
  * The turn an item gets when the pointer that took hold at `grabbed` is at `pointer`,
- * both on screen, about the pivot on screen. Whole degrees; with `snap`, multiples of
- * `SNAP_DEGREES`.
+ * both on screen, about the pivot on screen.
  */
 export const turnByPointer = (
   startRotation: number,
   pivot: Position,
   grabbed: Position,
   pointer: Position,
-  snap: boolean
+  snap: TurnSnap
 ): number => {
-  const raw = startRotation + angleTo(pivot, pointer) - angleTo(pivot, grabbed);
-  const turned = snap
-    ? Math.round(raw / SNAP_DEGREES) * SNAP_DEGREES
-    : Math.round(raw);
-  return wrapDegrees(turned);
+  const added = angleTo(pivot, pointer) - angleTo(pivot, grabbed);
+  // Back at the start, no snapping may change what was there.
+  if (wrapDegrees(Math.round(added)) === 0) return startRotation;
+  return wrapDegrees(snapped(startRotation + added, snap));
 };
 
 /** A turn as it is stored: no turn at all is `null`, so the renderer is not told one. */
@@ -142,9 +160,8 @@ export const withRotation = <Item extends StudioItem>(
     turned.primitive.rotation = storedRotation(degrees);
     return turned;
   }
-  const quarter = QUARTER_TURNS.find((turn) => turn === positive(degrees));
-  if (quarter) turned.rotation = quarter;
-  else delete turned.rotation;
+  // Not deleted: the field keeps its place, so a turn all the way round changes nothing.
+  turned.rotation = QUARTER_TURNS.find((turn) => turn === positive(degrees));
   return turned;
 };
 

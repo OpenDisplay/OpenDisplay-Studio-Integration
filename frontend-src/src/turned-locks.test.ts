@@ -45,7 +45,6 @@ const board = (box: Partial<ContainerItem> = {}) =>
 const OF_ITS_PLACE: Operation[] = [
   "drag",
   "resize",
-  "turn",
   "align",
   "align-left",
   "distribute-vertical",
@@ -55,6 +54,8 @@ const OF_ITS_PLACE: Operation[] = [
 const COPYING: Operation[] = ["copy", "cut", "save-template", "export-group"];
 const WORKING: Operation[] = [
   "structure",
+  "turn",
+  "turn-right",
   "place",
   "size",
   "duplicate",

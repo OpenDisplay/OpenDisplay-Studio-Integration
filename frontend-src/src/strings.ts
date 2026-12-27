@@ -30,6 +30,7 @@ const dashboardCount = (count: number): string =>
 
 export const strings = {
   common: {
+    turnRight: "Turn 90° to the right",
     increase: "Increase",
     decrease: "Decrease",
     cancel: "Cancel",
@@ -94,6 +95,8 @@ export const strings = {
     },
     selectAll: "Select all",
     matchSize: { width: "Same width", height: "Same height" },
+    cannotTurn:
+      "This cannot be turned: it is locked, in an automatic layout, has full width or height, or an expression sets its rotation.",
     matchSizeOf: {
       width: (name: string): string => `As wide as ${name}`,
       height: (name: string): string => `As tall as ${name}`,
@@ -1145,7 +1148,6 @@ export const strings = {
     create: "Create dashboard",
     previewLabel: "Display preview",
     turnLeft: "Turn 90° to the left",
-    turnRight: "Turn 90° to the right",
     creating: "Creating…",
   },
 
@@ -1716,6 +1718,8 @@ export const strings = {
       "An automatic layout is selected. Select one element to change its layout, or use the YAML tab.",
     fullWidth: "Full width",
     fullHeight: "Full height",
+    rotation: "Rotation",
+    beforeTurning: "Position and size are those before turning.",
     fullSideHelp:
       "Follows the display when you turn it or choose another one. The outer padding stays free.",
     automaticInGroup:

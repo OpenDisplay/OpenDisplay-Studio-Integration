@@ -103,17 +103,17 @@ import { displayBox, shownArea } from "./framed-picture";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
 import { itemLocks } from "./locks";
 import { clamp } from "./math";
+import { canTurn, turnableIds } from "./turn-items";
 import { sizeMatching } from "./match-size";
 import { measuredBox, type Measurement } from "./measured-box";
 import { isResizable } from "./primitive-resize";
 import { keptPerPicture } from "./canvas-frames";
 import type { ResizeHandle } from "./resize";
 import {
-  isTurnable,
   originPercent,
-  ROTATION_KEY,
-  rotationOf,
+  ownRotation,
   turnByPointer,
+  type TurnSnap,
   withRotation,
   type Position,
 } from "./rotation";
@@ -382,7 +382,7 @@ export class OdsCanvas extends LitElement {
         flex: none;
         width: 1px;
         height: 18px;
-        margin: 0 8px;
+        margin: 0 6px;
         background: var(--studio-border);
       }
       .arrange-bar button[aria-pressed="true"] {
@@ -1838,15 +1838,13 @@ export class OdsCanvas extends LitElement {
 
   private onRotateHandlePointerDown(
     event: PointerEvent,
-    item: PrimitiveItem
+    item: StudioItem,
+    pivot: Position
   ): void {
     if (this.startsViewDrag(event) || this.startsMoveOfTouched(event)) return;
     event.stopPropagation();
     event.preventDefault();
     emit(this, "item-select", { itemId: item.id });
-    const box = this.measure(item);
-    if (item.locked || !box) return;
-    const { pivot } = this.seen.frameOf(item, box);
     this.beginRotate(event, item, this.screenPositionOf(pivot));
   }
 
@@ -1863,19 +1861,18 @@ export class OdsCanvas extends LitElement {
 
   /**
    * Turn an item by dragging the rotate handle: the item follows the pointer's angle
-   * about the pivot. Shift snaps to steps, Escape cancels, and the whole turn is one
-   * step of the history.
+   * about the pivot. Escape cancels, and the whole turn is one step of the history.
    */
   private beginRotate(
     event: PointerEvent,
-    item: PrimitiveItem,
+    item: StudioItem,
     pivot: Position
   ): void {
     this.stopGesture?.();
     const before = structuredClone(this.dashboard);
     const stopWatching = this.watchEscape(() => undefined, before);
     const grabbed = { x: event.clientX, y: event.clientY };
-    const startRotation = rotationOf(item);
+    const startRotation = ownRotation(item);
     const stopTracking = trackPointerGesture({
       origin: event,
       threshold: GESTURE_THRESHOLD,
@@ -1886,9 +1883,12 @@ export class OdsCanvas extends LitElement {
           pivot,
           grabbed,
           pointer,
-          move.shiftKey
+          this.turnSnap(item, move)
         );
-        emit(this, "items-transform", { items: [withRotation(item, degrees)] });
+        // Itself again at the start: an old record without an angle must not get one.
+        const turned =
+          degrees === startRotation ? item : withRotation(item, degrees);
+        emit(this, "items-transform", { items: [turned] });
       },
       onEnd: (_end, activated) => {
         stopWatching();
@@ -1900,6 +1900,14 @@ export class OdsCanvas extends LitElement {
       stopTracking();
       stopWatching();
     };
+  }
+
+  /** An Inklet and a container have quarter turns only, whatever is held. */
+  private turnSnap(item: StudioItem, move: PointerEvent): TurnSnap {
+    if (item.kind !== "primitive") return "quarters";
+    if (move.shiftKey) return "steps";
+    const isSnapping = this.snapEnabled && !move.ctrlKey && !move.metaKey;
+    return isSnapping ? "stops" : "free";
   }
 
   /** How far the pointer moved since the gesture began, in display pixels. */
@@ -2303,31 +2311,24 @@ export class OdsCanvas extends LitElement {
   /** Everything around a selected element that changes its size, its turn or its points. */
   private renderControls(
     placed: Placed,
-    box: ItemBounds
+    box: ItemBounds,
+    pivot: Position
   ): TemplateResult | typeof nothing {
     const { item, parent } = placed;
     if (parent && isAutomatic(parent)) return nothing;
     const hasSquares = this.showsHandle(item, "resize");
+    const isTurnable = this.showsHandle(item, "turn") && canTurn(item, parent);
     return html`
       ${hasSquares ? this.renderHandles(item, box) : nothing}
-      ${this.showsHandle(item, "turn") ? this.renderRotateHandle(item) : nothing}
+      ${isTurnable ? this.renderRotateHandle(item, pivot) : nothing}
       ${hasSquares ? this.renderPointHandles(placed, box) : nothing}
     `;
   }
 
-  /** A primitive the renderer turns, whose turn no expression drives. */
-  private isTurnableByHand(item: StudioItem): item is PrimitiveItem {
-    return (
-      item.kind === "primitive" &&
-      isTurnable(item.primitive) &&
-      item.expressions?.[ROTATION_KEY] === undefined
-    );
-  }
-
   private renderRotateHandle(
-    item: StudioItem
-  ): TemplateResult | typeof nothing {
-    if (!this.isTurnableByHand(item)) return nothing;
+    item: StudioItem,
+    pivot: Position
+  ): TemplateResult {
     return html`
       <button
         data-rotate-handle
@@ -2336,7 +2337,7 @@ export class OdsCanvas extends LitElement {
         aria-label=${strings.canvas.rotateHandle(item.name)}
         title=${strings.canvas.rotateHandle(item.name)}
         @pointerdown=${(event: PointerEvent) =>
-          this.onRotateHandlePointerDown(event, item)}
+          this.onRotateHandlePointerDown(event, item, pivot)}
       ></button>
     `;
   }
@@ -2625,7 +2626,7 @@ export class OdsCanvas extends LitElement {
         ${this.renderBadges(item)}
         ${selected && single ? this.renderSelectionSize(box, degrees) : nothing}
         ${this.showsGroupHint(item, selected) ? this.renderGroupHint() : nothing}
-        ${this.renderControls(placed, box)}
+        ${this.renderControls(placed, box, frame.pivot)}
       </div>
     `;
   }
@@ -2814,6 +2815,7 @@ export class OdsCanvas extends LitElement {
       policy: this.policy,
       alignTo: this.alignTo,
       matching: sizeMatching(this, this.selectedItemIds),
+      isTurnable: turnableIds(this.dashboard, this.selectedItemIds).length > 0,
     };
   }
 
@@ -2855,7 +2857,7 @@ export class OdsCanvas extends LitElement {
         <span class="separator"></span>
         ${this.renderArrangeGroup(DISTRIBUTE_COMMANDS)}
         <span class="separator"></span>
-        ${this.renderArrangeGroup(MATCH_COMMANDS)}
+        ${this.renderArrangeGroup([...MATCH_COMMANDS, "turn-right"])}
         <span class="separator"></span>
         ${this.renderAlignTargetButton(
           "selection",

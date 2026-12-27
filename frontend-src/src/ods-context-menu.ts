@@ -32,6 +32,9 @@ export class OdsContextMenu extends LitElement {
         width: 228px;
       }
       .menu {
+        /* The panel is as high as the window. 8 px stay free above and below. */
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
         padding: 5px;
         border: 1px solid var(--studio-border);
         border-radius: 8px;

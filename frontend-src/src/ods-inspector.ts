@@ -8,6 +8,8 @@ import {
   type GridKey,
 } from "./column-grid";
 import { rotationNotice } from "./automatic-children";
+import { ownRotation, QUARTER_TURNS, ROTATION_KEY } from "./rotation";
+import { canTurn } from "./turn-items";
 import { fieldEdit, type DesignPolicy } from "./design-policy";
 import {
   css,
@@ -107,6 +109,18 @@ const backgroundField = (): PrimitiveField => ({
   label: strings.fields.background,
   shape: "color",
   section: "appearance",
+});
+
+/** An Inklet and a container turn by quarters. */
+const rotationField = (): PrimitiveField => ({
+  key: ROTATION_KEY,
+  label: strings.inspector.rotation,
+  shape: "enum",
+  section: "layout",
+  options: [0, ...QUARTER_TURNS].map(String),
+  optionLabels: Object.fromEntries(
+    [0, ...QUARTER_TURNS].map((degrees) => [degrees, `${degrees}°`])
+  ),
 });
 
 const visibilityField = (): PrimitiveField => ({
@@ -1039,6 +1053,39 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onRotationChoice(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    emit(this, "rotation-change", { degrees: Number(event.detail.value) });
+  }
+
+  /** The angle of an Inklet or a container. A primitive has a number for it. */
+  private renderRotation(
+    item: StudioItem,
+    parent: ContainerItem | undefined
+  ): TemplateResult | typeof nothing {
+    if (item.kind === "primitive" || this.isBasic) return nothing;
+    const degrees = ownRotation(item);
+    const isPossible = canTurn(item, parent);
+    const help = degrees === 0 ? "" : strings.inspector.beforeTurning;
+    return html`
+      <ods-value-field
+        .field=${rotationField()}
+        .value=${String(degrees)}
+        .disabled=${!isPossible}
+        @primitive-field-change=${this.onRotationChoice}
+      ></ods-value-field>
+      ${this.renderHelp(isPossible ? "" : strings.commands.cannotTurn)}
+      ${this.renderHelp(help)}
+    `;
+  }
+
+  private renderHelp(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
+      <p class="field-help">${text}</p>
+    `;
+  }
+
   private onAlignChoice(event: OdsEvent<"anchor-change">): void {
     event.stopPropagation();
     emit(this, "align-in-parent", { place: event.detail.anchor });
@@ -1157,14 +1204,12 @@ export class OdsInspector extends LitElement {
       <div class="field-grid">
         ${grid.map((field) => this.renderLayoutField(field, item))}
       </div>
-      ${
+      ${this.renderHelp(
         this.policy.allows("size", [item.id])
-          ? nothing
-          : html`
-              <p class="field-help">${strings.inspector.automaticInGroup}</p>
-            `
-      }
-      ${this.renderFullSides(item, parent)}
+          ? ""
+          : strings.inspector.automaticInGroup
+      )}
+      ${this.renderFullSides(item, parent)} ${this.renderRotation(item, parent)}
       ${extra.map((field) => this.renderLayoutField(field, item))}
       ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
       ${this.renderCornerToggle(item)}

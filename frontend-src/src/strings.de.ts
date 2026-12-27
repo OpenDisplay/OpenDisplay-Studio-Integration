@@ -13,6 +13,7 @@ const listOf = (count: number): string =>
  */
 export const german: StringsOverride = {
   common: {
+    turnRight: "Um 90° nach rechts drehen",
     increase: "Erhöhen",
     decrease: "Verringern",
     cancel: "Abbrechen",
@@ -95,6 +96,8 @@ export const german: StringsOverride = {
     },
     selectAll: "Alles auswählen",
     matchSize: { width: "Gleiche Breite", height: "Gleiche Höhe" },
+    cannotTurn:
+      "Das lässt sich nicht drehen: Es ist gesperrt, in einer automatischen Anordnung, hat die ganze Breite oder Höhe, oder ein Ausdruck bestimmt die Drehung.",
     matchSizeOf: {
       width: (name: string): string => `So breit wie ${name}`,
       height: (name: string): string => `So hoch wie ${name}`,
@@ -1120,7 +1123,6 @@ export const german: StringsOverride = {
     create: "Dashboard erstellen",
     previewLabel: "Vorschau des Displays",
     turnLeft: "Um 90° nach links drehen",
-    turnRight: "Um 90° nach rechts drehen",
     creating: "Wird erstellt…",
   },
 
@@ -1696,6 +1698,8 @@ export const german: StringsOverride = {
       "Eine automatische Anordnung ist ausgewählt. Wähle ein einzelnes Element, um seine Anordnung zu ändern, oder nutze den Tab YAML.",
     fullWidth: "Ganze Breite",
     fullHeight: "Ganze Höhe",
+    rotation: "Drehung",
+    beforeTurning: "Position und Größe gelten vor dem Drehen.",
     fullSideHelp:
       "Passt sich an, wenn du das Display drehst oder ein anderes wählst. Der äußere Rand bleibt frei.",
     automaticInGroup:

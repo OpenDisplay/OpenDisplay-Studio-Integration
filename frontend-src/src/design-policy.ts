@@ -70,6 +70,8 @@ const independentOfGeometry = new Set<Operation>([
   // Who takes part is decided for each element (`match-size.ts`).
   "match-width",
   "match-height",
+  // The same for `turn-items.ts`.
+  "turn-right",
   "save",
   "toggle-code",
   "try-display",
@@ -114,7 +116,6 @@ const waitingItself = new Set<Operation>(["resize"]);
 
 /** The same for what is in something turned, at any depth. */
 const waitingInside = new Set<Operation>([
-  "turn",
   "resize",
   "drag",
   ...nudges,
