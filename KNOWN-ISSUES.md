@@ -1230,7 +1230,7 @@ Since: before 17.9
 
 The app sends to the display directly, and nothing tells Home Assistant. Until the next send Studio
 takes its own picture for the one that is there. So a tap would count for the touch areas of a picture
-that is gone.
+that is gone. The same is true for a picture that the app sends while Home Assistant is off.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1239,7 +1239,8 @@ Since: 21.2a
 
 Something else sends to several displays, one after the other. If Studio sends to one of them
 meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
-tells of it. If that is disabled, a tap still counts for the picture of Studio.
+tells of it. If that is disabled, a tap still counts for the picture of Studio. So it does after a
+restart, if something sends before Studio is loaded.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
@@ -1276,11 +1277,26 @@ Since: 22.1c
 ## Studio does not notice the start screen of a display
 
 After a power cut a display can draw its own start screen, unless it is set up without one. Nothing
-tells Studio, so a tap would count for the touch areas of the picture before. Send the dashboard
-again.
+tells Studio, so a tap would count for the touch areas of the picture before. That is so too if Home
+Assistant was off meanwhile. Send the dashboard again.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
+
+## Old touch areas can come back with an old file
+
+The file of the last sends has touch areas only while Home Assistant is off, so a backup that is made
+while it runs has none. A tap can count for the touch areas of an old picture in two cases:
+
+- somebody copies the file while Home Assistant is off, and puts it back after other pictures were
+  sent
+- the file cannot be written at the start, a new picture is sent, and Home Assistant crashes before
+  the file is written again
+
+The next send corrects it.
+
+Accepted: the file cannot tell that it is old. No step changes it yet.
+Since: 21.2b
 
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 

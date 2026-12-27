@@ -182,6 +182,7 @@
   "shown_areas.py",
   "source_slots.py",
   "starters.py",
+  "stored_areas.py",
   "stored_element.py",
   "stored_file.py",
   "stored_look.py",

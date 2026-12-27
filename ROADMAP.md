@@ -2904,12 +2904,12 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
   - [x] **21.1a** The mark is stored, and each picture knows where its areas are seen, also in
     something turned, and how far a finger reaches around them. Nothing uses it yet: the editor
     does not show areas, and no tap does anything.
-- [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
+- [x] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
   - [x] **21.2a** From a point on the glass to the touch area there, at every rotation and with
     margins, and only if it is certain which picture the display shows. Nothing uses it yet.
-  - [ ] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
+  - [x] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
