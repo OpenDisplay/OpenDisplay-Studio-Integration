@@ -99,6 +99,13 @@ const seenFrame = (
     around
   );
 
+/** The same without what is around it, in the coordinates of `box`. */
+export const ownFrame = (
+  item: StudioItem,
+  box: ItemBounds,
+  picture: PicturedTurns = NOT_PICTURED
+): TurnedFrame => seenFrame(item, box, NO_TURN, picture);
+
 const seenBoxAfter = (
   item: StudioItem,
   box: ItemBounds,

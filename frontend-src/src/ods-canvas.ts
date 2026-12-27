@@ -67,7 +67,7 @@ import {
   isZeroSized,
   moveTargets,
   placedBox,
-  resizeWithSnapping,
+  resizeAsSeen,
   snapTargetsFor,
   selectionBox,
 } from "./selection-gesture";
@@ -84,7 +84,7 @@ import {
   type Offset,
   type Placed,
 } from "./tree";
-import type { TurnedFrame } from "./turned-space";
+import { swapsSides, type TurnedFrame } from "./turned-space";
 import {
   gesturesEnded,
   isFinger,
@@ -101,7 +101,7 @@ import {
 import { hasZoomBar, roomForFit } from "./canvas-bars";
 import { displayBox, shownArea } from "./framed-picture";
 import type { Guide, SpacingMark, StickyState } from "./snapping";
-import { itemLocks } from "./locks";
+import { hasTurnedSquares, itemLocks } from "./locks";
 import { clamp } from "./math";
 import { canTurn, turnableIds } from "./turn-items";
 import { sizeMatching } from "./match-size";
@@ -534,10 +534,6 @@ export class OdsCanvas extends LitElement {
       .selection.container:hover {
         border-color: color-mix(in srgb, var(--overlay) 50%, transparent);
       }
-      /* A turned container has no handles that show that it is selected. */
-      .selection.container.selected.turned {
-        border-color: var(--overlay);
-      }
       .selection.holds-selection {
         --border: var(--line);
         border: var(--border) solid
@@ -876,6 +872,19 @@ export class OdsCanvas extends LitElement {
         top: 50%;
         transform: translate(-50%, -50%);
         cursor: ew-resize;
+      }
+      /* After a turn by 90 or 270 degrees they are pulled the other way. */
+      .across :is(.resize-n, .resize-s) {
+        cursor: ew-resize;
+      }
+      .across :is(.resize-e, .resize-w) {
+        cursor: ns-resize;
+      }
+      .across :is(.resize-nw, .resize-se) {
+        cursor: nesw-resize;
+      }
+      .across :is(.resize-ne, .resize-sw) {
+        cursor: nwse-resize;
       }
       .selection-size {
         position: absolute;
@@ -1788,13 +1797,15 @@ export class OdsCanvas extends LitElement {
     const original = structuredClone(item);
     const found = locate(this.dashboard.items, item.id);
     const measured = this.measure(item);
+    // Like the rest of the beginning, so that another angle in a later picture changes nothing.
+    const picture = this.preview;
     this.resizing = { original, measured };
     const targets = snapTargetsFor(
       this.dashboard,
       [item.id],
       item.id,
       this.measure,
-      this.preview
+      picture
     );
     const minSize = packageMinSize(item, this.widgets);
     const stopTracking = trackPointerGesture({
@@ -1804,7 +1815,7 @@ export class OdsCanvas extends LitElement {
         // Alt, like Ctrl or Cmd, turns off the grid and the alignment with other elements.
         const snapping =
           this.snapEnabled && !move.altKey && !move.ctrlKey && !move.metaKey;
-        const resized = resizeWithSnapping(
+        const resized = resizeAsSeen(
           original,
           handle,
           move.shiftKey,
@@ -1814,6 +1825,7 @@ export class OdsCanvas extends LitElement {
             snapEnabled: snapping,
             minSize,
             measured,
+            picture,
             definitions: this.primitives,
             offset: found?.offset,
           },
@@ -2238,8 +2250,10 @@ export class OdsCanvas extends LitElement {
   }
 
   private renderHandles(item: StudioItem, box: ItemBounds): TemplateResult[] {
-    // The handles are those of an upright box; a turned item is moved and turned.
-    if (drawnRotation(item, this.preview) !== 0) return [];
+    const degrees = drawnRotation(item, this.preview);
+    if (degrees !== 0 && !hasTurnedSquares(item, degrees, this.primitives)) {
+      return [];
+    }
     if (item.kind === "primitive" && !isResizable(item.primitive)) return [];
     // A line is shaped by its two ends, which have handles of their own.
     if (item.kind === "primitive" && item.primitive.type === "line") return [];
@@ -2590,6 +2604,7 @@ export class OdsCanvas extends LitElement {
       locked: item.locked || !this.policy.allows("drag", [item.id]),
       hidden: item.hidden,
       turned: degrees !== 0,
+      across: swapsSides(degrees),
     };
   }
 

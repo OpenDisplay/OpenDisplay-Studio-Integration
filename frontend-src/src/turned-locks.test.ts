@@ -73,7 +73,7 @@ const refusedFor = (items: StudioItem[], ids: string[]): Operation[] => {
 
 describe("what does not work yet with something turned", () => {
   it.each([
-    ["the turned element itself", ["inklet"], ["resize"]],
+    ["the turned element itself", ["inklet", "box"], []],
     ["an element in it", ["inside"], [...OF_ITS_PLACE, ...COPYING]],
     [
       "one in it and one beside it",
@@ -108,11 +108,10 @@ describe("what does not work yet with something turned", () => {
     const noticeOf = ({ items }: ReturnType<typeof board>, ...ids: string[]) =>
       rotationNotice(designPolicy(items), ids);
 
-    expect(noticeOf(board(), "inside")).toMatch(/in it\. Position and size/);
-    expect(noticeOf(rows, "inside")).toMatch(/in it\.$/);
-    expect(noticeOf(board(), "inside", "free")).toMatch(/^Some .* in it\.$/);
-    // Several elements have no squares anyway.
-    expect(noticeOf(board(), "inklet", "free")).toBe("");
+    expect(noticeOf(board(), "inside")).toMatch(/rotated\. Position and size/);
+    expect(noticeOf(rows, "inside")).toMatch(/rotated\.$/);
+    expect(noticeOf(board(), "inside", "free")).toMatch(/^Some .* rotated\.$/);
+    expect(noticeOf(board(), "inklet")).toBe("");
     expect(noticeOf(board(), "free")).toBe("");
   });
 });

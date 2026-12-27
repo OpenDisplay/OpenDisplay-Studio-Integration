@@ -317,6 +317,7 @@
     "src/structure-model.ts",
     "src/time-ago.ts",
     "src/tree.ts",
+    "src/turned-resize.ts",
     "src/turned-space.ts",
     "src/turn-items.ts",
     "src/canvas-bars.ts",

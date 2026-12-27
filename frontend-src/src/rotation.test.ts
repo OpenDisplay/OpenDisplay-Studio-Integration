@@ -259,6 +259,9 @@ describe("pivotOf", () => {
     const moved = { ...box, x: 130, y: 60 };
 
     expect(pivotOf(moved, reported)).toEqual({ x: 170, y: 86 });
+    // Of an arc or an icon that is twice as large, it is twice as far from the middle.
+    const larger = { ...box, width: 160, height: 80 };
+    expect(pivotOf(larger, reported)).toEqual({ x: 180, y: 102 });
   });
 });
 

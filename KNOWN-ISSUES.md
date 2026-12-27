@@ -925,3 +925,17 @@ with Snap turned off. A Text or another single element can have any angle.
 
 Accepted: their pictures stay sharp at quarter turns. 19.7 plans other angles, but has no step for it yet.
 Since: 19.7b
+
+## Limits of resizing something turned
+
+A turned Text, an element at any other angle than a quarter turn, and a turned one with a template for
+its place or its size have no squares. Neither do the points of a turned line or polygon have handles.
+Type the numbers in the properties, or set the rotation to 0 first.
+
+A turned arc or icon can move by a few pixels when the picture comes after resizing. So can a turned QR
+code that is resized before its first picture. Move it back with the arrow keys.
+
+Accepted: only the picture knows the middle of a Text, and a template cannot follow the new place. The
+ink of an arc or an icon does not grow exactly with its box, and moving it once more after the drag would
+be a second change. No step changes it yet.
+Since: 19.7c

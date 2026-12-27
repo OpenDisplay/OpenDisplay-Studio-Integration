@@ -1774,7 +1774,7 @@ export const german: StringsOverride = {
     notSingle: (label: string): string =>
       `Der Wert von ${label} ist kein einzelner Ausdruck.`,
     rotated: "Das geht noch nicht mit etwas Gedrehtem oder darin.",
-    partlyRotated: "Manches geht noch nicht mit etwas Gedrehtem oder darin.",
+    partlyRotated: "Manches geht noch nicht in etwas Gedrehtem.",
     numbersWork: "Position und Größe lassen sich in den Eigenschaften ändern.",
     groupFirst: "Gruppiere es zuerst.",
     groupOutside:
