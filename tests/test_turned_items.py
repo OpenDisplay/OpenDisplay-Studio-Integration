@@ -1,0 +1,293 @@
+"""A turned Inklet or container is the upright one, turned as a whole."""
+
+from __future__ import annotations
+
+from io import BytesIO
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from PIL import Image, ImageChops
+
+from custom_components.opendisplay_studio import delivery
+from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.delivery import (
+    async_render_dashboard,
+    preview_margin,
+)
+from custom_components.opendisplay_studio.margins import Margins, fit_between
+from custom_components.opendisplay_studio.outside_access import Access
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+    WidgetRegistry,
+)
+from scripts.widget_devkit.scenario import catalog_sizes
+from tests.test_automatic_layout import FLEX, automatic
+from tests.test_display_margins import BREAKS
+from tests.test_items import HEIGHT, WIDTH, container
+from tests.test_items import dashboard as dashboard_with
+from tests.test_primitive_rotation import black_box, black_picture_url
+from tests.test_widgets import HELLO_MANIFEST, package, widget_item
+from tests.turned_dashboards import turned_by_pillow, with_turns
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from homeassistant.core import HomeAssistant
+
+    from custom_components.opendisplay_studio import OpenDisplayStudioData
+    from custom_components.opendisplay_studio.delivery import RenderedDashboard
+
+type Item = dict[str, Any]
+
+pytestmark = pytest.mark.usefixtures("studio")
+
+WIDGETS = sorted(DEFAULT_REGISTRY.widget_types)
+
+
+def primitive(item_id: str, primitive_type: str, **fields: Any) -> Item:
+    element = {"type": primitive_type, **fields}
+    return {"id": item_id, "kind": "primitive", "primitive": element}
+
+
+ROW = automatic(
+    "row",
+    {**FLEX, "gap": 7},
+    [
+        primitive("one", "text", value="21", x=0, y=0, size=33),
+        primitive("two", "text", value="Hall", x=0, y=0, size=18),
+    ],
+    x=15,
+    y=130,
+    width=180,
+    height=51,
+)
+# All of it is in `inner` with its middle at (320, 190). That of `outer` is (350, 210).
+NESTED = container(
+    "outer",
+    [
+        container(
+            "inner",
+            [
+                primitive("text", "text", value="Kitchen 21", x=12, y=9, size=31),
+                primitive(
+                    "image",
+                    "dlimg",
+                    url=black_picture_url(20, 10),
+                    x=190,
+                    y=15,
+                    xsize=41,
+                    ysize=60,
+                ),
+                primitive(
+                    "line",
+                    "line",
+                    x_start=0,
+                    y_start=60,
+                    x_end=170,
+                    y_end=101,
+                    width=9,
+                ),
+                primitive(
+                    "arc",
+                    "arc",
+                    x=210,
+                    y=140,
+                    radius=40,
+                    start_angle=10,
+                    end_angle=130,
+                ),
+                ROW,
+            ],
+            x=40,
+            y=30,
+            width=261,
+            height=201,
+            background={"fill": "red", "outline": "black", "width": 3, "radius": 20},
+        )
+    ],
+    x=150,
+    y=60,
+    width=401,
+    height=301,
+)
+
+
+def checked(
+    items: list[Item],
+    registry: WidgetRegistry = DEFAULT_REGISTRY,
+    size: tuple[int, int] = (WIDTH, HEIGHT),
+) -> dict[str, Any]:
+    value = dashboard_with(items)
+    value["display"] |= {"width": size[0], "height": size[1], "palette": "bwr"}
+    return validate_dashboard(value, registry)
+
+
+def opened(rendered: RenderedDashboard) -> Image.Image:
+    return Image.open(BytesIO(rendered.picture.png)).convert("RGB")
+
+
+async def in_editor(
+    hass: HomeAssistant, value: dict[str, Any], access: Access = Access.FULL
+) -> Image.Image:
+    """Return the picture with its margin."""
+    rendered = await async_render_dashboard(
+        hass, value, for_device=False, with_margin=True, access=access
+    )
+    assert rendered.margin == preview_margin(value["display"])
+    return opened(rendered)
+
+
+async def on_display(hass: HomeAssistant, value: dict[str, Any]) -> Image.Image:
+    return opened(await async_render_dashboard(hass, value, for_device=True))
+
+
+def same(left: Image.Image, right: Image.Image) -> bool:
+    assert left.size == right.size
+    return ImageChops.difference(left, right).getbbox() is None
+
+
+def install(studio: OpenDisplayStudioData, folder: Path, renderer: str) -> None:
+    """Install an Inklet `told` of others."""
+    package(folder, "told", HELLO_MANIFEST.format(widget_id="told"), renderer)
+    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, folder)
+    assert studio.widgets.errors == []
+
+
+# One angle for each. All angles are compared below, for one dashboard.
+@pytest.mark.parametrize(
+    ("widget", "degrees"),
+    [(widget, (90, 180, 270)[index % 3]) for index, widget in enumerate(WIDGETS)],
+)
+async def test_each_built_in_inklet(
+    hass: HomeAssistant, widget: str, degrees: int
+) -> None:
+    width, height = catalog_sizes(DEFAULT_REGISTRY, widget)["default"]
+    x, y = (WIDTH - width) // 2 + 3, (HEIGHT - height) // 2 + 2
+    frame = {"x": x, "y": y, "width": width, "height": height}
+    value = checked([widget_item(widget, frame=frame)])
+    margin = preview_margin(value["display"])
+    # Without the home it shows the data of its example.
+    upright = await in_editor(hass, value, Access.NOTHING)
+    assert len(upright.getcolors() or [0, 0]) > 1
+
+    turned = await in_editor(hass, with_turns(value, {"w": degrees}), Access.NOTHING)
+
+    point = (x + width // 2 + margin, y + height // 2 + margin)
+    assert same(turned, turned_by_pillow(upright, point, degrees))
+
+
+@pytest.mark.parametrize(
+    ("item", "turns"),
+    [
+        (NESTED, [((350, 210), "outer", 90)]),
+        (NESTED, [((350, 210), "outer", 180)]),
+        (NESTED, [((350, 210), "outer", 270)]),
+        (NESTED, [((320, 190), "inner", 90), ((350, 210), "outer", 90)]),
+        (NESTED, [((320, 190), "inner", 90), ((350, 210), "outer", 270)]),
+        (ROW, [((105, 155), "row", 90)]),
+    ],
+    ids=["90", "180", "270", "90 in 90", "upright elsewhere", "an automatic one"],
+)
+async def test_a_container_with_all_in_it(
+    hass: HomeAssistant, item: Item, turns: list[tuple[tuple[int, int], str, int]]
+) -> None:
+    value = checked([item])
+    margin = preview_margin(value["display"])
+    expected = await in_editor(hass, value)
+    for (x, y), _, degrees in turns:
+        expected = turned_by_pillow(expected, (x + margin, y + margin), degrees)
+
+    turned = with_turns(value, {item_id: degrees for _, item_id, degrees in turns})
+
+    assert same(await in_editor(hass, turned), expected)
+
+
+async def test_a_thick_line_that_hangs_out_keeps_its_width(hass: HomeAssistant) -> None:
+    """Its places are in its middle, so it is wider than its box."""
+    line = primitive(
+        "line", "line", x_start=100, y_start=0, x_end=100, y_end=399, width=31
+    )
+    value = checked([container("c", [line], x=684, y=40, width=200, height=400)])
+    margin = preview_margin(value["display"])
+    point = (784 + margin, 240 + margin)
+    expected = turned_by_pillow(await in_editor(hass, value), point, 90)
+
+    assert same(await in_editor(hass, with_turns(value, {"c": 90})), expected)
+
+
+async def test_a_strip_that_is_longer_than_the_display_is_wide(
+    hass: HomeAssistant,
+) -> None:
+    strip = primitive("strip", "rectangle", **black_box(0, 0, 256, 60))
+    value = checked(
+        [container("c", [strip], x=-64, y=118, width=256, height=60)], size=(128, 296)
+    )
+    expected = Image.new("RGB", (128, 296), "white")
+    expected.paste("black", (34, 20, 94, 276))
+
+    turned = with_turns(value, {"c": 90})
+
+    assert same(await on_display(hass, turned), expected)
+
+
+async def test_it_stays_together_beside_the_frame_of_a_display(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fit = fit_between((WIDTH, HEIGHT), Margins(30, 21, 47, 80))
+    assert fit is not None
+    monkeypatch.setattr(delivery, "fit_on", lambda *_: fit)
+    value = checked([NESTED])
+    point = (fit.across(350), fit.down(210))
+    expected = turned_by_pillow(await on_display(hass, value), point, 90)
+
+    turned = await on_display(hass, with_turns(value, {"outer": 90}))
+
+    assert same(turned, expected)
+
+
+async def test_the_message_for_an_inklet_that_cannot_be_drawn(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    install(studio, tmp_path, BREAKS)
+    frame = {"x": 40, "y": 60, "width": 201, "height": 90}
+    failed = container("c", [widget_item("told", frame=frame)], width=400, height=300)
+    value = checked([failed], studio.widgets)
+    expected = turned_by_pillow(await on_display(hass, value), (300, 200), 90)
+
+    assert same(await on_display(hass, with_turns(value, {"c": 90})), expected)
+
+
+async def test_a_debug_grid_keeps_showing_the_places_of_the_display(
+    hass: HomeAssistant,
+) -> None:
+    value = checked([container("c", [primitive("grid", "debug_grid", spacing=50)])])
+    upright = await on_display(hass, value)
+
+    assert same(await on_display(hass, with_turns(value, {"c": 90})), upright)
+
+
+async def test_an_element_without_a_plain_place_or_with_an_angle_does_not_fail(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    plain = {"type": "text", "value": "Hall", "x": 130, "y": 80, "size": 20}
+    below = {key: value for key, value in plain.items() if key != "y"}
+    changes: list[dict[str, Any]] = [
+        {"rotation": 90},
+        {"rotation": 37, "pivot": ["50%", "50%"]},
+        {"mirror": "h", "pivot": "tl"},
+        {"x": 130.5},
+    ]
+    elements = [below, *({**plain, **change} for change in changes)]
+    install(studio, tmp_path, f"RENDERER = lambda context: {elements!r}\n")
+    frame = {"x": 0, "y": 0, "width": 200, "height": 100}
+    value = checked(
+        [container("c", [widget_item("told", frame=frame)])], studio.widgets
+    )
+
+    for turns in ({"c": 90}, {"c": 270, "w": 90}):
+        rendered = await async_render_dashboard(
+            hass, with_turns(value, turns), for_device=True
+        )
+
+        assert rendered.compiled.warnings == []

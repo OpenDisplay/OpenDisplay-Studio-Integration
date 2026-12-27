@@ -134,12 +134,13 @@ def _corner(element: dict[str, Any]) -> Point | None:
     """Return the whole pixel at which an element begins, if it says that plainly."""
     places = [(element.get(x_key), element.get(y_key)) for x_key, y_key in CORNER_KEYS]
     for x, y in chain(places, element.get("points", ())):
-        if _is_plain_number(x) and _is_plain_number(y):
+        if is_plain_number(x) and is_plain_number(y):
             return floor(x), floor(y)
     return None
 
 
-def _is_plain_number(value: object) -> TypeGuard[float]:
+def is_plain_number(value: object) -> TypeGuard[float]:
+    """Whether a value of an element is a finite number and nothing else."""
     return type(value) is int or (type(value) is float and isfinite(value))
 
 

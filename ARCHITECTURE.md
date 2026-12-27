@@ -126,9 +126,12 @@ steps:
    list with absolute ones;
 5. compile widgets and primitives into one ordered ODL element list, and load its pictures and
    recorded history;
-6. render the list with the pinned `odl-renderer` package, with a margin around the display that
-   only the preview keeps;
-7. check the size of the picture and publish the PNG under a short-lived token URL.
+6. bring each element to its place in the picture (`contained_drawing.py`): smaller for the frame
+   of the display, moved by the margin, and turned with its Inklet or container
+   (`turned_items.py`, `quarter_turn.py`). All steps before know only upright places;
+7. render the list with the pinned `odl-renderer` package, with a margin around the display that
+   only the preview keeps. It is larger if something turned does not fit in upright;
+8. check the size of the picture and publish the PNG under a short-lived token URL.
 
 Sending uses the same steps. `sending.py` draws a validated dashboard once, or once for each
 different frame and [mark of a low battery](#mark-of-a-low-battery), and uploads the picture to one

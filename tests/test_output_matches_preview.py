@@ -14,12 +14,14 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import (
     async_render_dashboard,
+    async_render_for_displays,
     preview_margin,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_items import dashboard as dashboard_with
+from .turned_dashboards import with_turns
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -170,6 +172,28 @@ async def test_the_display_receives_what_the_editor_shows(
     display = await received_by_the_display(hass, value)
 
     assert same_picture(editor, display)
+
+
+@pytest.mark.usefixtures("studio")
+async def test_a_turned_group_that_hangs_out_is_the_same_everywhere(
+    hass: HomeAssistant,
+) -> None:
+    """Not among the cases above, which are also drawn by releases without turns."""
+    frame = {"x": 90, "y": -40, "width": 330, "height": 201}
+    children = [agenda_item(), text_item(x=5, y=20)]
+    group = {"id": "group", "kind": "container", **frame, "children": children}
+    upright = dashboard([group], 90)
+    turned = with_turns(upright, {"group": 90})
+
+    editor = await shown_in_the_editor(hass, turned)
+    display = await received_by_the_display(hass, turned)
+    sent = await async_render_for_displays(hass, turned, device_ids=["hall"])
+
+    assert not same_picture(editor, await shown_in_the_editor(hass, upright))
+    assert same_picture(editor, display)
+    assert same_picture(
+        picture(sent["hall"].picture.png).rotate(90, expand=True), display
+    )
 
 
 async def test_only_the_editor_receives_the_text_of_the_code_view(

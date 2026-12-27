@@ -2782,8 +2782,8 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   - [ ] **19.7a** Quarter turns in the backend, in seven parts. Nobody can turn an Inklet or a
     container before the last one.
     - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
-    - [ ] **b** The arithmetic of a quarter turn.
-    - [ ] **c** Draw what is in a turned Inklet or container.
+    - [x] **b** The arithmetic of a quarter turn.
+    - [x] **c** Draw what is in a turned Inklet or container.
     - [ ] **d** Elements with an angle of their own inside something turned.
     - [ ] **e** The Code view of turned things.
     - [ ] **f** Converting an Inklet, and groups on a smaller display, keep the turn.

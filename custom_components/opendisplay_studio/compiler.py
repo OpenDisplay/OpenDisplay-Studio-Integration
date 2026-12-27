@@ -40,7 +40,7 @@ from .expressions import (
     has_expressions,
     without_values_of_home,
 )
-from .flatten import Placed, background_element, flatten_items
+from .flatten import Placed, background_element, flatten_items, frame_box
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .hanging_runs import HangingRunError, RunLimit
@@ -63,6 +63,7 @@ from .prepared_primitives import (
     prepare_primitives,
     with_exact_text,
 )
+from .quarter_turn import turn_of_frames
 from .raw_yaml import raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
 
     from .data_providers.resolver import DisplayData
     from .data_providers.shared_readings import SharedReadings
+    from .quarter_turn import FrameTurn
 
 # Runs a function with these arguments in a thread, and returns what it returns.
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
@@ -106,6 +108,7 @@ class CompiledDashboard:
     elements: list[dict[str, Any]]
     # The id of the item that each of `elements` belongs to.
     element_items: list[str]
+    # Where each item is before any turn.
     item_bounds: dict[str, dict[str, int]]
     warnings: list[RenderWarning]
     dependencies: Resolution
@@ -113,6 +116,8 @@ class CompiledDashboard:
     yaml: str
     data_ms: float
     compile_ms: float
+    # The turns of each item that is turned or in something turned, the outermost first.
+    turns: dict[str, tuple[FrameTurn, ...]] = field(default_factory=dict)
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
@@ -183,13 +188,13 @@ def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
     item = placed.item
     if item["kind"] == "primitive":
         return primitives[item["id"]].box
-    frame = item if item["kind"] == "container" else item["frame"]
-    box = Box(frame["x"], frame["y"], frame["width"], frame["height"])
-    return box.moved(placed.x, placed.y)
+    return frame_box(item, placed.x, placed.y)
 
 
-def _on_display(bounds: Box, display: DisplayContext) -> bool:
-    """Whether a nonempty absolute frame survives the device crop."""
+def _on_display(placed: Placed, display: DisplayContext) -> bool:
+    """Whether a nonempty frame survives the device crop, after its turns."""
+    upright = frame_box(placed.item, placed.x, placed.y)
+    bounds = turn_of_frames(placed.turns).box(upright)
     return (
         bounds.x < display.width
         and bounds.right > 0
@@ -1020,9 +1025,12 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             for item_id, drawn in widget_elements.items()
             if drawn
             and jobs[item_id].awaiting_source
-            and _on_display(Box(**item_bounds[item_id]), display)
+            and _on_display(jobs[item_id].placed, display)
         },
         item_bounds=item_bounds,
+        turns={
+            placed.item["id"]: placed.turns for placed in placed_items if placed.turns
+        },
         warnings=warnings,
         dependencies=resolution,
         yaml=(
@@ -1042,7 +1050,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 for item_id in widget_elements
                 # A picture or a plot that could not be read is left out by now.
                 if item_id in element_items
-                and _on_display(Box(**item_bounds[item_id]), display)
+                and _on_display(jobs[item_id].placed, display)
             ],
             resolver,
         ),

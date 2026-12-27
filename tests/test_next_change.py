@@ -55,6 +55,7 @@ from .test_widgets import (
     texts,
     widget_item,
 )
+from .turned_dashboards import with_turns
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -497,6 +498,35 @@ class TestInkletsThatDoNotCount:
 
         assert await next_change(hass, widget_item("news", frame=FAR_AWAY)) is None
         assert await next_change(hass, widget_item("news", frame=partly)) == IN_ONE_HOUR
+
+    @pytest.mark.parametrize(
+        ("size", "expected"),
+        [((40, 300), IN_ONE_HOUR), ((300, 40), None)],
+        ids=["turned onto the display", "turned away from it"],
+    )
+    async def test_a_turned_one_counts_where_it_is_seen(
+        self,
+        hass: HomeAssistant,
+        install: Install,
+        size: tuple[int, int],
+        expected: datetime | None,
+    ) -> None:
+        install(renderer=HOOK)
+        width, height = size
+        # The middle is 21 pixels to the left of the display.
+        frame = {"x": -21 - width // 2, "y": 10, "width": width, "height": height}
+        items = [
+            widget_item("news", frame=frame),
+            {**widget_item("agenda", item_id="prompt", frame=frame), "name": "Agenda"},
+        ]
+        registry = hass.data[DOMAIN].widgets
+        checked = validate_dashboard(dashboard(items), registry)
+        turned = with_turns(checked, {"w": 90, "prompt": 90})
+
+        result = await async_compile_dashboard(hass, turned, registry)
+
+        assert result.next_change_at == expected
+        assert result.source_prompts == ({"prompt": "Agenda"} if expected else {})
 
     async def test_those_that_fail(
         self, hass: HomeAssistant, install: Install, pages: dict[str, Any]
