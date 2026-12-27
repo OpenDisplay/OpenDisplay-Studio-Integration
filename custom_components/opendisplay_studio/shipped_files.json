@@ -107,6 +107,7 @@
   "media_source.py",
   "message_picture.py",
   "message_refresher.py",
+  "missing_colors.py",
   "native_colors.py",
   "next_change.py",
   "odl.py",

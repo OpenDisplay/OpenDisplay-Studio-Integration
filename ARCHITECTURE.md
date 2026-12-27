@@ -405,10 +405,13 @@ color: without a fitting `epaper-dithering` in memory, for a color scheme that S
 for a drive mode, or if the picture has another size than the display. `native_palette` in
 `devices.py` keeps the last palette of each display in memory for the time that it is not loaded,
 and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
-worked. Only then `sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of
-the dashboard. `panel_traits` is what a display is set up as. It is part of `picture_key`, and is
-compared before each upload with what it was when the picture was drawn. See the [color
-spec](docs/color-spec.md).
+worked. Before drawing, `missing_colors.py` replaces the colors that the display lacks in a copy of
+the elements, by the `colorUse` of the primitive definitions. Light fills keep theirs, and
+`native_colors.py` makes dots of them afterwards. If any of it fails, the picture is drawn again as
+it was designed. Only if it worked `sending.py` asks for `dither_mode: none`. Otherwise the upload
+has the method of the dashboard. `panel_traits` is what a display is set up as. It is part of
+`picture_key`, and is compared before each upload with what it was when the picture was drawn. See
+the [color spec](docs/color-spec.md).
 
 ### Pause
 

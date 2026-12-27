@@ -27,8 +27,8 @@ Turning first would give other dots than the preview shows.
 ### Native colors only
 
 - Each dashboard has the option **Use only native colors**, on by default.
-- **On:** each pixel outside a dithered part becomes the nearest native color. That includes the
-  soft edges of pictures, icons and SVG drawings.
+- **On:** each pixel outside a dithered part becomes a native color. That includes the soft edges of
+  pictures, icons and SVG drawings. [Below](#a-color-that-the-display-lacks) is which color.
 - **Off:** any color can be picked, and the whole picture is dithered.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
   and back loses nothing.
@@ -48,6 +48,32 @@ Turning first would give other dots than the preview shows.
 - The library chooses it. Studio has no color matching of its own.
 - It uses the measured colors of the linked display where OpenDisplay has them, and the ideal colors
   of its color set otherwise.
+
+### A color that the display lacks
+
+The nearest color is often white, and a red text would disappear on black and white. So Studio
+first replaces such a color by what it is used for:
+
+| Used for | Color | What the display shows |
+|---|---|---|
+| **Ink**: text, icons, lines, outlines, the marks of a QR code, lines of a plot | Has a close color on the display, at most 30 degrees away on the color wheel | That color, so orange becomes red |
+| | Nearly white, with a lightness above 0.9 | White |
+| | Any other, also each gray | Black |
+| **Fill**: the inside of a shape, both parts of a progress bar, the background of the dashboard | Gray | Dots of black and white |
+| | The display can mix it: a color of its own, or one between two that are at most 120 degrees apart | Dots of its colors, so orange is made of red and yellow |
+| | Another color, with a lightness below 0.5 | Black |
+| | Another light color | Dots of black and white, as light as the color |
+| **Paper**: the background of a QR code | Any | White, or black with a lightness below 0.5 |
+
+- Lightness is 0.299 red + 0.587 green + 0.114 blue, from 0 to 1.
+- Ink is always solid. On a dotted fill it stays solid too.
+- A color of the display never changes, and on a display with grays the nearest color is used.
+- `colorUse` in the primitive definitions says what a color is for. Without it a color is ink.
+- The pattern of the dots belongs to the display and not to the element. It has the method of the
+  dashboard. With the method `none` a fill becomes the nearest color.
+- `accent` counts as the color that the renderer draws for it.
+- Only the picture changes, never the stored dashboard, its code or an export.
+- The margin around the display has no dots.
 
 ### Shades made of dots
 
@@ -146,6 +172,7 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 - With only native colors, a sent picture has no other color, for every color set.
 - A second pass by the installed OpenDisplay integration changes nothing.
 - A photo is dithered while a chart next to it is not.
+- Each color of Studio has an answer on each color set, as ink and as fill.
 - Each of the four levels of the dithering setting overrides the one above it.
 - Moving a dashboard to another display and back gives the first picture again.
 - Without the library, or with an old one, Studio still sends a picture.

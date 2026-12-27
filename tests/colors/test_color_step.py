@@ -25,15 +25,15 @@ WINDOW = Box(13, 7, 86, 52)
 BURKES = NativeColors("bwr", "burkes")
 
 
-def chart(x: int, y: int) -> dict[str, Any]:
-    """Return a soft red area, which becomes solid red."""
+def chart(x: int, y: int, fill: str = "#e62828") -> dict[str, Any]:
+    """Return an area, which is of a soft red that the display makes of dots."""
     return {
         "type": "rectangle",
         "x_start": MARGIN + x,
         "y_start": MARGIN + y,
         "x_end": MARGIN + x + 29,
         "y_end": MARGIN + y + 29,
-        "fill": "#e62828",
+        "fill": fill,
         "width": 0,
     }
 
@@ -78,7 +78,7 @@ async def test_a_photo_has_dots_and_a_chart_beside_it_is_solid(
     method: str, photo_colors: set[Color]
 ) -> None:
     colors = NativeColors("bwr", method)
-    result = await render([chart(0, 0), photo(50, 10)], colors)
+    result = await render([chart(0, 0, "red"), photo(50, 10)], colors)
     picture = opened(result)
     assert result.has_native_colors
     assert colors_in(picture.crop((0, 0, 30, 30))) == {RED}

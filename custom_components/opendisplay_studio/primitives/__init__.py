@@ -66,6 +66,10 @@ SHAPES: Final = frozenset(
 # A field of these shapes can hold the id of an entity.
 ENTITY_SHAPES: Final = frozenset({"entity", "image"})
 SECTIONS: Final = frozenset({"layout", "appearance"})
+# What is drawn instead of a color that a display lacks depends on its `colorUse`.
+# Without one it is ink: text, icons and lines. Paper is what a code is printed on.
+FILL: Final = "fill"
+PAPER: Final = "paper"
 GEOMETRIES: Final = frozenset(
     {"point", "box", "line", "radial", "points", "pattern", "image", "canvas"}
 )
@@ -133,6 +137,10 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _malformed(f"{where}: a field of Studio must be optional and not nested")
     if "entityValue" in field and (nested or shape != "text"):
         _malformed(f"{where}: only a text that is not nested may show an entity")
+    if "colorUse" in field and (
+        shape != "color" or field["colorUse"] not in {FILL, PAPER}
+    ):
+        _malformed(f"{where}: colorUse must be {FILL} or {PAPER}, and only of a color")
     if "sharedAs" in field:
         if nested or field["section"] != "appearance":
             _malformed(f"{where}: only a field of the appearance may have sharedAs")

@@ -51,11 +51,13 @@ fields:
   - key: background
     label: Background
     shape: color
+    colorUse: fill
     default: white
     section: appearance
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
     default: accent
     section: appearance
   - key: outline
