@@ -91,7 +91,9 @@ dashboard ─▶ validate ─▶ expressions ─▶ widget data ─▶ absolute 
   short process of its own, within the same semaphore. It is ended after 2 seconds of drawing.
 - **Stored state (HA `Store`) is only** what [ARCHITECTURE.md](ARCHITECTURE.md) lists. Ask the user
   before storing anything else. `localStorage` is only for conveniences such as panel widths, in a
-  try/catch.
+  try/catch. A dashboard and its earlier versions may carry one mark: it was saved with changes of
+  an assistant. Whether assistants may use Studio is an option of the config entry. Their proposals
+  are only in memory.
 - **The Code view is clean, flat ODL**: valid fields and absolute coordinates, no editor metadata.
 - `custom_components/opendisplay_studio/frontend/` is build output. Never edit it by hand.
 

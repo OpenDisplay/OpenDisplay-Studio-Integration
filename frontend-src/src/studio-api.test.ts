@@ -241,9 +241,10 @@ describe("studio API", () => {
     const versions = [
       { updatedAt: "monday", name: "Hall", status: "ready", error: "" },
     ];
-    const { hass, messages } = fakeHass({ versions, imageUrl: "/picture" });
+    const answer = { versions, imageUrl: "/picture" };
+    const { hass, messages } = fakeHass(answer);
 
-    expect(await api.listVersions(hass, "hall")).toBe(versions);
+    expect((await api.listVersions(hass, "hall")).versions).toBe(versions);
     expect(await api.previewVersion(hass, "hall", "monday")).toBe("/picture");
     expect(messages).toEqual([
       { type: "opendisplay_studio/list_versions", dashboard_id: "hall" },

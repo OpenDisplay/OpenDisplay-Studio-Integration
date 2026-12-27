@@ -40,6 +40,7 @@
     "src/ods-confirm-dialog.ts",
     "src/ods-conflict-dialog.ts",
     "src/ods-versions-dialog.ts",
+    "src/assistant-save.ts",
     "src/save-conflict.ts",
     "src/proposal-changes.ts",
     "src/proposal-desk.ts",

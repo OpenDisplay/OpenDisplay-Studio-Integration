@@ -151,6 +151,8 @@ export class OdsVersionsDialog extends LitElement {
   @property({ type: Boolean }) public busy = false;
 
   @state() private versions?: DashboardVersion[];
+  /** Whether the version in use was saved with changes of an AI assistant. */
+  @state() private assistantChanges = false;
   @state() private loadError = "";
   @state() private pictures: ReadonlyMap<string, Picture> = new Map();
 
@@ -190,9 +192,10 @@ export class OdsVersionsDialog extends LitElement {
     this.reading += 1;
     const { reading } = this;
     try {
-      const versions = await api.listVersions(hass, dashboard.id);
+      const answer = await api.listVersions(hass, dashboard.id);
       if (reading !== this.reading) return;
-      this.versions = versions;
+      this.versions = answer.versions;
+      this.assistantChanges = answer.assistantChanges;
       this.loadError = "";
     } catch (error) {
       if (reading === this.reading) this.loadError = this.reasonFor(error);
@@ -279,6 +282,13 @@ export class OdsVersionsDialog extends LitElement {
     `;
   }
 
+  private renderMark(isMarked: boolean): TemplateResult | typeof nothing {
+    if (!isMarked) return nothing;
+    return html`
+      <span>${strings.versions.assistantChanges}</span>
+    `;
+  }
+
   private renderVersion(version: DashboardVersion): TemplateResult {
     const status = STATUS_LABELS()[version.status];
     const name = version.name || strings.gallery.broken.unnamed;
@@ -288,6 +298,7 @@ export class OdsVersionsDialog extends LitElement {
         <div class="copy">
           <strong>${versionTime(version, this.language)}</strong>
           <span>${status ? `${name} · ${status}` : name}</span>
+          ${this.renderMark(version.assistantChanges)}
           ${this.renderChoice(version)}
         </div>
       </li>
@@ -350,7 +361,10 @@ export class OdsVersionsDialog extends LitElement {
           </header>
           <div class="introduction">
             <p id="versions-hint">${strings.versions.hint}</p>
-            <p>${strings.versions.current(time)}</p>
+            <p>
+              ${strings.versions.current(time)}
+              ${this.renderMark(this.assistantChanges)}
+            </p>
             ${this.renderMessage()} ${this.renderPlaceholder()}
           </div>
           ${this.renderList()}
