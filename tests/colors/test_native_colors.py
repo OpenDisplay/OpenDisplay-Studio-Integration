@@ -49,6 +49,9 @@ def drawn(
 ) -> Image.Image:
     library = color_library()
     assert library is epaper_dithering
+    if photos is not None:
+        mask, photos = photos, image.copy()
+        photos.putalpha(mask)
     return in_native_colors(library, image, NativeColors(palette, method), photos)
 
 

@@ -2623,6 +2623,8 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.2a-1** The module that turns a picture into native colors, and finds a fitting library.
   - [x] **17.2a-2** The renderer can do it in the same job as drawing, with dots only in photos.
   - [x] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
+  - [x] **17.2a-3b** A color that the display lacks: text, icons and lines stay solid and readable,
+    fills become dots, or black if they are dark.
   - [ ] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
   - [ ] **17.2b** The option in the dashboard settings, free colors, and what the panel says.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
