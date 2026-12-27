@@ -51,6 +51,7 @@ from .send_action import async_register_send_action
 from .send_log import SendLog
 from .sent_pictures import SentPictures, async_watch_other_senders
 from .show_message import async_register_message_action
+from .shown_areas import ShownAreas
 from .svg_drawings import SvgDrawings
 from .thumbnails import Thumbnails
 from .update_problems import UpdateProblems
@@ -104,6 +105,11 @@ class OpenDisplayStudioData:
     def kept_pictures(self) -> KeptPictures:
         """The pictures of those sends, as long as there is room for them."""
         return self.delivery_times.kept_pictures
+
+    @property
+    def shown_areas(self) -> ShownAreas:
+        """What can be touched on each display now."""
+        return self.delivery_times.shown_areas
 
 
 type OpenDisplayStudioConfigEntry = ConfigEntry[None]

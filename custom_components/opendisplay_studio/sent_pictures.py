@@ -21,6 +21,10 @@ from homeassistant.const import (
     EVENT_CALL_SERVICE,
 )
 from homeassistant.core import callback
+from homeassistant.helpers.target import (
+    TargetSelection,
+    async_extract_referenced_entity_ids,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
@@ -163,7 +167,7 @@ class SentPictures:
         self._listeners: Listeners[Delivery, bool] = Listeners(
             "Could not tell of a sent picture"
         )
-        self._other_listeners: Listeners[()] = Listeners(
+        self._other_listeners = Listeners[list[str] | None](
             "Could not tell of another sender"
         )
         self._sender_listeners = Listeners[str]("Could not tell who sends to a display")
@@ -180,8 +184,14 @@ class SentPictures:
         return self._listeners.add(listener)
 
     @callback
-    def async_listen_to_others(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
-        """Call `listener` when something else sends to a display."""
+    def async_listen_to_others(
+        self, listener: Callable[[list[str] | None], None]
+    ) -> CALLBACK_TYPE:
+        """
+        Call `listener` with the displays to which something else sends, or None.
+
+        One that Studio had given up counts too: it can still get there.
+        """
         return self._other_listeners.add(listener)
 
     @callback
@@ -427,6 +437,7 @@ class SentPictures:
             loaded=loaded,
             digest=drawing.digest,
             display_data=drawing.display_data,
+            areas=drawing.areas,
         )
         upload = Upload(delivery)
         display.open_uploads.append(upload)
@@ -527,6 +538,7 @@ class SentPictures:
         elif news.has_arrived:
             # The picture of another sender, or one that Studio had given up.
             display.accepted = None
+            self._other_listeners.tell([device_id])
 
     def replay_news(self, device_id: str) -> None:
         """Look again at the news that came before an answer."""
@@ -565,8 +577,14 @@ class SentPictures:
             self._own_address = None
         return is_own
 
-    def note_other_sender(self, device_ids: list[str] | None) -> None:
-        """Note that something else sends to these displays; None may mean any."""
+    def note_other_sender(
+        self, device_ids: list[str] | None, meant: list[str] | None = None
+    ) -> None:
+        """
+        Note that something else sends to these displays; None may mean any.
+
+        `meant` are those of a room or a label, for the listeners only.
+        """
         now = monotonic()
         if device_ids is None:
             self._all_called_by_others_at = now
@@ -574,7 +592,7 @@ class SentPictures:
             self._change(device_id).called_by_others_at = now
         for device_id in device_ids or ():
             self._displays[device_id].changed_by_others_at = dt_util.utcnow()
-        self._other_listeners.tell()
+        self._other_listeners.tell(meant if device_ids is None else device_ids)
 
     def _change(self, device_id: str) -> _Display:
         """Stop relying on what a display showed."""
@@ -603,6 +621,19 @@ def _named_displays(data: dict[str, Any]) -> list[str] | None:
     return device_ids
 
 
+def _meant_devices(hass: HomeAssistant, data: dict[str, Any]) -> list[str] | None:
+    """Return all devices that a call means, or None if that cannot be told."""
+    try:
+        selection = TargetSelection(data)
+        found = async_extract_referenced_entity_ids(hass, selection)
+    except Exception:  # noqa: BLE001 - the call may hold anything
+        return None
+    missing = found.missing_areas | found.missing_floors | found.missing_labels
+    if missing or found.referenced or not selection.has_any_target:
+        return None
+    return list(found.referenced_devices)
+
+
 @callback
 def async_watch_other_senders(hass: HomeAssistant) -> None:
     """
@@ -622,6 +653,7 @@ def async_watch_other_senders(hass: HomeAssistant) -> None:
             return
         data = event.data[ATTR_SERVICE_DATA]
         if not sent_pictures.is_own_call(_picture_address(data)):
-            sent_pictures.note_other_sender(_named_displays(data))
+            meant = _meant_devices(hass, data)
+            sent_pictures.note_other_sender(_named_displays(data), meant)
 
     hass.bus.async_listen(EVENT_CALL_SERVICE, note_call)
