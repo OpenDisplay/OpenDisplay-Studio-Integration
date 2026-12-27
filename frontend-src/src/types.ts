@@ -1034,6 +1034,8 @@ export type ProposalChange =
 export type ProposalReview = {
   revision: number;
   note: string;
+  /** When the dashboard was saved last, `null` if it is new, gone or broken. */
+  savedAt: string | null;
   /** If not, both dashboards are as the assistant knew them, for a separate Draft. */
   canApply: boolean;
   changes: ProposalChange[];

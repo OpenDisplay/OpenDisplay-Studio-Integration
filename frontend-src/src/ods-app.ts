@@ -4029,7 +4029,7 @@ export class OdsApp extends LitElement {
     await this.proposals.decide(
       async (review) => {
         const { hass } = this;
-        if (!hass) return false;
+        if (!hass || (!asDraft && !this.proposals.isInEditor)) return false;
         const { design, report } = await api.readDashboardFile(
           hass,
           dashboardContent(review.dashboard),
@@ -4054,6 +4054,7 @@ export class OdsApp extends LitElement {
           };
           return false;
         }
+        if (!(await this.proposals.isConfirmed())) return false;
         if (asDraft) {
           await this.createImported(design);
         } else {
@@ -4105,7 +4106,8 @@ export class OdsApp extends LitElement {
   }
 
   private renderProposalDialog(): TemplateResult | typeof nothing {
-    const { shown, review, notice, error, isBusy } = this.proposals;
+    const { shown, review, notice, error } = this.proposals;
+    const { isBusy, isOver, isInEditor } = this.proposals;
     if (!shown) return nothing;
     const { widgets, primitives } = this;
     return html`
@@ -4118,6 +4120,8 @@ export class OdsApp extends LitElement {
         .notice=${notice}
         .error=${error}
         .busy=${isBusy}
+        .gone=${isOver}
+        .inEditor=${isInEditor}
         @proposal-apply=${this.applyProposal}
         @proposal-draft=${this.draftProposal}
         @proposal-discard=${this.discardProposal}
@@ -6172,11 +6176,13 @@ export class OdsApp extends LitElement {
     if (importing.into === "yaml" || importing.into === "proposal") {
       const { yaml, proposals } = strings;
       const { title } = importing.into === "yaml" ? yaml : proposals;
+      const isDraft = importing.into === "proposal" && importing.asDraft;
       return html`
         <ods-import-dialog
           .hass=${this.hass}
           .report=${importing.report}
           .addressesOf=${title}
+          .addressesConfirm=${isDraft ? proposals.draft : ""}
           @import-confirm=${this.onImportConfirm}
           @import-cancel=${this.cancelImport}
         ></ods-import-dialog>

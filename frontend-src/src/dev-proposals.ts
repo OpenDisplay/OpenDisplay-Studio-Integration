@@ -49,13 +49,15 @@ export class MockProposals {
     const proposal = this.proposals.find((waiting) => waiting.id === id);
     if (!proposal) throw refusal("proposal_unknown", "It does not wait");
     const { revision, note, dashboardId } = proposal;
-    const about = { revision, note, canApply: true, failed: [] };
+    const about = { revision, note, savedAt: null, canApply: true, failed: [] };
     if (dashboardId === null) {
       const dashboard = structuredClone(proposal.dashboard!);
       return { ...about, before: null, dashboard, changes: [] };
     }
-    const before = structuredClone(open ?? this.stored(dashboardId));
-    return { ...about, before, ...this.changed(before, proposal) };
+    const stored = this.stored(dashboardId);
+    const before = structuredClone(open ?? stored);
+    const savedAt = stored.updatedAt;
+    return { ...about, savedAt, before, ...this.changed(before, proposal) };
   }
 
   public discard(id: string, revision: number): void {

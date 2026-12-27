@@ -27,6 +27,7 @@ const review = (
   return {
     revision: 1,
     note: "",
+    savedAt: null,
     canApply: true,
     before: dashboardWith(items),
     dashboard: dashboardWith(items),

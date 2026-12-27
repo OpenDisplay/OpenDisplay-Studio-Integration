@@ -1620,3 +1620,18 @@ the words "No picture".
 
 Accepted: the list of changes is there, and opening the dialog again draws the picture again.
 Since: 22.2b
+
+## The same proposal can become two Drafts
+
+If two administrators open the same proposal as a Draft at the same moment, both get one.
+
+Accepted: nothing is lost, and one of them can be deleted.
+Since: 22.2b
+
+## A proposal for a dashboard that the open panel does not know yet
+
+If a dashboard was made in another window since Studio was opened, a proposal for it has no Apply.
+It can only be opened as a separate Draft.
+
+Accepted: after Studio is loaded again, the proposal can be applied.
+Since: 22.2b

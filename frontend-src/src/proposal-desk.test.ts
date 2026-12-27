@@ -16,7 +16,10 @@ const PROPOSAL = {
 
 /** A desk that shows a proposal for the dashboard in `work`, and what it asks for. */
 const deskFor = async (work: { open: Dashboard }) => {
-  const callWS = vi.fn(async () => ({ revision: 1 }));
+  const callWS = vi.fn(async (): Promise<object> => {
+    const { updatedAt } = work.open;
+    return { revision: 1, savedAt: updatedAt };
+  });
   const connection = {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -63,5 +66,54 @@ describe("ProposalDesk", () => {
     expect(second).not.toHaveBeenCalled();
     expect(desk.shown).toEqual(PROPOSAL);
     expect(desk.error).toBe("Error: no");
+  });
+
+  it("takes no answer to an earlier question", async () => {
+    const { desk, callWS } = await deskFor({ open: dashboardWith([]) });
+    const late = Promise.withResolvers<object>();
+    callWS.mockReturnValueOnce(late.promise);
+    desk.show(PROPOSAL);
+    desk.close();
+    desk.show(PROPOSAL);
+    await vi.waitFor(() => expect(desk.review).toBeDefined());
+
+    late.reject(new Error("late"));
+    await expect(late.promise).rejects.toThrow();
+
+    expect(desk.review).toBeDefined();
+    expect(desk.error).toBe("");
+  });
+
+  it("confirms only a review that is still the answer of the backend", async () => {
+    const { desk, callWS } = await deskFor({ open: dashboardWith([]) });
+    const decide = async (): Promise<boolean> => {
+      let isConfirmed = false;
+      await desk.decide(async () => {
+        isConfirmed = await desk.isConfirmed();
+        return isConfirmed;
+      }, String);
+      return isConfirmed;
+    };
+    const saved = { revision: 1, savedAt: "later" };
+    callWS.mockResolvedValueOnce(saved);
+
+    expect(await decide()).toBe(false);
+    expect(desk.review).toEqual(saved);
+    expect(desk.notice).toBe(strings.proposals.somethingChanged);
+
+    callWS.mockResolvedValueOnce(saved);
+    expect(await decide()).toBe(true);
+    expect(desk.shown).toBeUndefined();
+  });
+
+  it("has nothing to decide about a proposal that is gone", async () => {
+    const { desk, callWS } = await deskFor({ open: dashboardWith([]) });
+    callWS.mockRejectedValueOnce({ code: "proposal_unknown", message: "" });
+
+    await desk.decide(() => desk.isConfirmed(), String);
+
+    expect(desk.shown).toEqual(PROPOSAL);
+    expect(desk.review).toBeUndefined();
+    expect(desk.isOver).toBe(true);
   });
 });

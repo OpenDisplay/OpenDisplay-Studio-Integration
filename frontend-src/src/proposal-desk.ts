@@ -1,5 +1,6 @@
-import { messageFrom } from "./error-message";
+import { codeFrom, messageFrom } from "./error-message";
 import { LiveWatch, type WatchHost } from "./live-watch";
+import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import type {
@@ -16,12 +17,16 @@ export class ProposalDesk extends LiveWatch<ProposalsNews> {
   public notice = "";
   public error = "";
   public isBusy = false;
+  /** Whether the proposal does not wait any more, so nothing can be decided. */
+  public isOver = false;
   private readonly owner: WatchHost;
   private readonly workOn: (
     dashboardId: string | null
   ) => Dashboard | undefined;
   /** What the review is about: the dashboard as it was in the editor. */
   private reviewedWork?: Dashboard;
+  /** Counts the questions; the answer to an earlier one is void. */
+  private round = 0;
 
   /** `workOn` gives a dashboard as the editor has it now, if it is open there. */
   public constructor(host: WatchHost, workOn: ProposalDesk["workOn"]) {
@@ -42,8 +47,14 @@ export class ProposalDesk extends LiveWatch<ProposalsNews> {
   /** Closes the dialog, but not while a decision is carried out. */
   public close(): void {
     if (this.isBusy) return;
+    this.round += 1;
     this.shown = undefined;
     this.owner.requestUpdate();
+  }
+
+  /** Whether the review is about the dashboard in the editor, which alone can change. */
+  public get isInEditor(): boolean {
+    return this.reviewedWork !== undefined;
   }
 
   /** Whether the proposal or the work of the user is another one than in the review. */
@@ -63,11 +74,19 @@ export class ProposalDesk extends LiveWatch<ProposalsNews> {
     void this.ask(strings.proposals.somethingChanged);
   }
 
+  private nextRound(): () => boolean {
+    this.round += 1;
+    const { round } = this;
+    return () => round === this.round;
+  }
+
   /** Loads what the proposal would change now. */
   private async ask(notice = ""): Promise<void> {
     const { hass } = this.owner;
+    const isLatest = this.nextRound();
     const shown = this.waiting.find(({ id }) => id === this.shown?.id);
     this.review = undefined;
+    this.isOver = !shown;
     this.notice = shown ? notice : "";
     this.error = shown ? "" : strings.proposals.gone;
     this.owner.requestUpdate();
@@ -76,14 +95,42 @@ export class ProposalDesk extends LiveWatch<ProposalsNews> {
     const work = this.workOn(shown.dashboardId);
     try {
       const review = await api.reviewProposal(hass, shown.id, work);
-      if (this.shown !== shown) return;
+      if (!isLatest()) return;
       this.review = review;
       this.reviewedWork = work;
+      // Somebody else saved the dashboard after it was opened here.
+      if (work && work.updatedAt !== review.savedAt) {
+        this.notice = strings.proposals.somethingChanged;
+      }
     } catch (error) {
-      if (this.shown !== shown) return;
-      this.error = messageFrom(error, strings.proposals.loadFailed);
+      if (!isLatest()) return;
+      this.fail(error, messageFrom(error, strings.proposals.loadFailed));
     }
     this.owner.requestUpdate();
+  }
+
+  private fail(error: unknown, message: string): void {
+    this.error = message;
+    if (codeFrom(error) !== "proposal_unknown") return;
+    this.review = undefined;
+    this.isOver = true;
+  }
+
+  /**
+   * Asks the backend directly before a decision is carried out, because the list can be late
+   * and tells of no save. If the review is another one by now, the user gets that instead.
+   */
+  public async isConfirmed(): Promise<boolean> {
+    const { hass } = this.owner;
+    const { shown, review } = this;
+    if (!hass || !shown || !review) return false;
+    const isLatest = this.nextRound();
+    const newest = await api.reviewProposal(hass, shown.id, this.reviewedWork);
+    if (!isLatest() || this.isOutdated) return false;
+    if (sortedJson(newest) === sortedJson(review)) return true;
+    this.review = newest;
+    this.notice = strings.proposals.somethingChanged;
+    return false;
   }
 
   /**
@@ -103,7 +150,7 @@ export class ProposalDesk extends LiveWatch<ProposalsNews> {
     try {
       if (await carryOut(review)) this.shown = undefined;
     } catch (error) {
-      this.error = failure(error);
+      this.fail(error, failure(error));
     } finally {
       this.isBusy = false;
       this.owner.requestUpdate();

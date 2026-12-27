@@ -163,6 +163,12 @@ async def test_the_newest_work_of_the_user_stays_and_nothing_is_saved(
     assert of_saved["before"] == saved(reader, dashboard_id)
     assert of_saved["dashboard"] == waiting(reader)[0].draft.content
     assert of_unsaved["canApply"]
+    # Also if the work in the editor is on top of an older version.
+    unsaved["updatedAt"] = "2020-01-01T00:00:00+00:00"
+    of_older = await review(call, proposal, dashboard=unsaved)
+    saved_at = saved(reader, dashboard_id)["updatedAt"]
+    assert of_older["before"]["updatedAt"] != saved_at
+    assert {of_older["savedAt"], of_saved["savedAt"]} == {saved_at}
     assert of_unsaved["failed"] == [
         {"operation": "set", "name": element(of_saved["dashboard"], "b")["name"]}
     ]
@@ -290,7 +296,7 @@ async def test_without_the_dashboard_only_a_separate_draft_is_left(
     for inputs in ({}, {"dashboard": {**base, "name": "Mine"}}):
         reviewed = await review(call, proposal, **inputs)
 
-        assert not reviewed["canApply"]
+        assert (reviewed["canApply"], reviewed["savedAt"]) == (False, None)
         assert (reviewed["before"], reviewed["dashboard"]["name"]) == (base, "Evening")
 
 

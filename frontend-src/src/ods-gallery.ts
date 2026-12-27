@@ -8,7 +8,11 @@ import {
 } from "lit/decorators.js";
 import { needingAttention } from "./display-health";
 import { DisplayWatch } from "./display-watch";
-import { listDashboards, type DashboardSort } from "./dashboards";
+import {
+  dashboardTime,
+  listDashboards,
+  type DashboardSort,
+} from "./dashboards";
 import { focusOnce, focusWhenDrawn, inputValue } from "./dom";
 import {
   emit,
@@ -134,6 +138,10 @@ export class OdsGallery extends LitElement {
         gap: 10px;
         margin-top: 8px;
         overflow-wrap: anywhere;
+      }
+      .dashboard-proposals small {
+        display: block;
+        color: var(--studio-muted);
       }
       .dashboard-proposals ha-button {
         flex: none;
@@ -627,11 +635,16 @@ export class OdsGallery extends LitElement {
         <ul>
           ${this.proposals.map((proposal) => {
             const title = proposalTitle(proposal);
+            const { createdAt: updatedAt } = proposal;
+            const time = dashboardTime({ updatedAt }, this.language);
             return html`
               <li>
-                <span>${title}</span>
+                <span>
+                  ${title}
+                  <small>${time}</small>
+                </span>
                 <ha-button
-                  aria-label=${`${review}: ${title}`}
+                  aria-label=${`${review}: ${title}, ${time}`}
                   @click=${() => emit(this, "proposal-review", { proposal })}
                 >
                   ${review}

@@ -40,6 +40,11 @@ export class OdsProposalDialog extends LitElement {
       h2 {
         overflow-wrap: anywhere;
       }
+      /* A long name must leave room for the rest. */
+      header > div {
+        max-height: 30vh;
+        overflow: auto;
+      }
       .icon-button {
         flex: none;
       }
@@ -48,6 +53,9 @@ export class OdsProposalDialog extends LitElement {
         padding: 8px 12px;
         border-inline-start: 3px solid var(--studio-accent);
         background: var(--studio-accent-soft);
+      }
+      .dialog footer[hidden] {
+        display: none;
       }
       .words {
         white-space: pre-line;
@@ -74,6 +82,10 @@ export class OdsProposalDialog extends LitElement {
   /** Why there is no review, or why the decision did not work. */
   @property() public error = "";
   @property({ type: Boolean }) public busy = false;
+  /** Whether the proposal does not wait any more. */
+  @property({ type: Boolean }) public gone = false;
+  /** Whether the dashboard is open in the editor. Only there it can be applied. */
+  @property({ type: Boolean }) public inEditor = false;
 
   protected readonly modal = new modal.ModalDialog(this, () => this.close());
 
@@ -161,9 +173,9 @@ export class OdsProposalDialog extends LitElement {
   }
 
   private get canApply(): boolean {
-    const { review } = this;
+    const { review, inEditor } = this;
     return Boolean(
-      review?.canApply && review.before && review.changes.length > 0
+      inEditor && review?.canApply && review.before && review.changes.length > 0
     );
   }
 
@@ -187,7 +199,7 @@ export class OdsProposalDialog extends LitElement {
     return html`
       <ha-button
         appearance=${isUsual ? "filled" : "plain"}
-        .disabled=${this.busy}
+        .disabled=${this.busy || !this.review}
         @click=${() => emit(this, decision)}
       >
         ${label}
@@ -217,7 +229,7 @@ export class OdsProposalDialog extends LitElement {
             </button>
           </header>
           ${this.renderBody()}
-          <footer>
+          <footer ?hidden=${this.gone}>
             ${decisions.map((decision, index) =>
               this.renderDecision(
                 decision,

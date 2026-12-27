@@ -95,6 +95,8 @@ export class OdsImportDialog extends LitElement {
   @property({ type: Boolean }) public busy = false;
   /** What it asks about in place of a file, which can bring new web addresses. */
   @property() public addressesOf = "";
+  /** What happens with the addresses that are kept, if it is not Apply. */
+  @property() public addressesConfirm = "";
   /** It asks for the sources of a new dashboard that begins with a starter. */
   @property({ type: Boolean }) public forStarter = false;
   /** The group that it asks about, when one is added to the open dashboard. */
@@ -386,7 +388,9 @@ export class OdsImportDialog extends LitElement {
   }
 
   private get confirmLabel(): string {
-    if (this.addressesOf) return strings.common.apply;
+    if (this.addressesOf) {
+      return this.addressesConfirm || strings.common.apply;
+    }
     if (this.forStarter) return strings.newDashboard.create;
     if (this.group) return strings.groupFile.confirm;
     return strings.importDialog.confirm;

@@ -92,7 +92,12 @@ async def websocket_review_proposal(
     except DashboardValidationError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
-    about = {"revision": proposal.revision, "note": draft.note}
+    about = {
+        "revision": proposal.revision,
+        "note": draft.note,
+        # A later review has another one if somebody saved or deleted the dashboard.
+        "savedAt": saved and saved["updatedAt"],
+    }
     connection.send_result(msg["id"], {**about, **reviewed})
 
 
