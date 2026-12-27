@@ -1304,6 +1304,15 @@ Accepted: how long a drawing takes is only known when it is drawn. The limits of
 and its memory end it.
 Since: 17.10a
 
+## A few rare YAML texts are read differently for an assistant than in the editor
+
+The backend and the editor can disagree on a line break written as `\` before an empty line, on a
+block text (`|` or `>`) of only blanks, and on the last empty lines of a block text at the end. The
+backend also reads `-0` as `0`.
+
+Accepted: these are rare, the validators check the result, and the user reviews it.
+Since: 22.1d
+
 ## Some SVG drawings are not as sharp as they could be
 
 An Image that shows a whole drawing on a frame of more than 4 million pixels shows it smaller, in the
