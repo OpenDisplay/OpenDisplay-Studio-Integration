@@ -832,6 +832,20 @@ test("fits a phone in German, with the colors in German", async ({ page }) => {
   await reopenColorPicker(background);
   await picker.getByRole("button", { name: "Rosa" }).click();
   await expect(background).toContainText("Rosa");
+  await expect(background).toHaveAccessibleDescription("Rosa");
+  await expect(background).toHaveAttribute("aria-expanded", "false");
+  await dialog.getByRole("radio", { name: /Eigene Größe/ }).click();
+  await dialog
+    .getByRole("combobox", { name: "Palette" })
+    .selectOption("seven_color");
+  await reopenColorPicker(background);
+  await expect(background).toHaveAttribute("aria-expanded", "true");
+  const orange = picker.getByText("Dunkelorange", { exact: true });
+  await expect(orange).toBeVisible();
+  expect(
+    await orange.evaluate((name) => name.scrollWidth <= name.clientWidth)
+  ).toBe(true);
+  await page.keyboard.press("Escape");
   for (const tile of await dialog.getByRole("radio").all()) {
     await tile.click();
     await expect(tile).toBeChecked();

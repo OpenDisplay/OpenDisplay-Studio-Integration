@@ -81,6 +81,22 @@ describe("which settings are shared", () => {
       "color",
       "background",
     ]);
+    const bar = primitiveItem("progress_bar", "bar", {
+      show_percentage: false,
+    });
+    const sharedFill = () =>
+      fieldOf(dashboardWith([box, bar]), "fill").offersShades;
+    expect(sharedFill()).toBe(true);
+    bar.expressions = { show_percentage: "{{ true }}" };
+    expect(sharedFill()).toBe(false);
+    bar.expressions = { fill: "{{ color }}" };
+    bar.dithering = "on";
+    expect(sharedFill()).toBe(true);
+    delete bar.expressions;
+    expect(sharedFill()).toBe(false);
+    bar.locked = true;
+    expect(sharedFill()).toBe(true);
+
     // The spacing of its icons is not that of the lines of a text.
     const icons = primitiveItem("icon_sequence", "icons");
     expect(keysOf(textItem(), icons)).toEqual([

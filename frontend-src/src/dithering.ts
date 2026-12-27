@@ -1,5 +1,5 @@
 import { fullColorText } from "./color-settings";
-import { colorSituation } from "./display-choice";
+import { colorSituation, linkedDevice } from "./display-choice";
 import { definitionFor } from "./item-fields";
 import { strings } from "./strings";
 import { ancestors, findItem } from "./tree";
@@ -71,12 +71,33 @@ const fullColorReason = (
 export const displayOffersShades = (
   display: Display,
   context: ColorContext
-): boolean =>
-  display.nativeColors !== false && !fullColorReason(display, context);
+): boolean => {
+  const device = linkedDevice(display, context.devices);
+  return (
+    display.nativeColors !== false &&
+    (!device || device.palette === display.palette) &&
+    !fullColorReason(display, context)
+  );
+};
 
 export const offersShades = (item: StudioItem, scene: Scene): boolean =>
   displayOffersShades(scene.dashboard.display, scene) &&
   !isDithered(item, scene);
+
+export const offersFillShades = (
+  item: StudioItem,
+  field: PrimitiveField,
+  scene: Scene
+): boolean => {
+  if (field.colorUse !== "fill") return false;
+  if (item.kind === "primitive" && field.colorUseWith) {
+    const values: Record<string, unknown> = { ...item.primitive };
+    for (const key of Object.keys(field.colorUseWith)) {
+      if (values[key] || key in (item.expressions ?? {})) return false;
+    }
+  }
+  return offersShades(item, scene);
+};
 
 /** What the choice does, and for "same as" what that is now. */
 export const ditheringHelp = (item: StudioItem, scene: Scene): string => {

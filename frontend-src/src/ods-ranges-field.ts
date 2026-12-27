@@ -9,7 +9,6 @@ import {
   withoutRange,
   withRangeValues,
 } from "./ranges";
-import type { Shade } from "./shades";
 import { strings } from "./strings";
 import { baseStyles, fieldListStyles, fieldStyles } from "./studio-styles";
 import type {
@@ -73,7 +72,6 @@ export class OdsRangesField extends LitElement {
   @property({ attribute: false }) public palette: PaletteId = "bwr";
   /** Whether a color of any code can be picked. */
   @property({ type: Boolean }) public anyColor = false;
-  @property({ attribute: false }) public shades: Shade[] = [];
   @property({ type: Boolean }) public disabled = false;
 
   private get list(): WidgetRange[] {
@@ -124,7 +122,6 @@ export class OdsRangesField extends LitElement {
           .value=${range.color}
           .palette=${this.palette}
           .anyColor=${this.anyColor}
-          .shades=${this.shades}
           .disabled=${this.disabled}
           @primitive-field-change=${(
             event: OdsEvent<"primitive-field-change">

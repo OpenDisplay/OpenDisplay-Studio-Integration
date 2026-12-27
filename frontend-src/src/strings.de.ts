@@ -1343,7 +1343,7 @@ export const german: StringsOverride = {
     ditherMode: "Wie Punkte gesetzt werden",
     ditherModeHelp:
       "„Keine“ nimmt die nächstliegende Farbe, auch in Fotos. " +
-      "Füllfarben aus Punkten behalten ihr Muster.",
+      "Nur wo Dithering aus ist, behalten Füllfarben ihr Punktmuster.",
     ditherModes: { none: "Keine", ordered: "Geordnet" },
   },
 

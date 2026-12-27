@@ -1373,7 +1373,7 @@ export const strings = {
     ditherMode: "How dots are placed",
     ditherModeHelp:
       '"None" uses the nearest color, even in photos. ' +
-      'Shades from "Made of dots" keep their dots.',
+      "Shades keep their dots only where dithering is off.",
     ditherModes: {
       none: "None",
       burkes: "Burkes",

@@ -97,6 +97,11 @@ describe("the dithering of an element", () => {
     expect(offersShades(fill, { ...scene, hasColorLibrary: false })).toBe(
       false
     );
+    const linked = dashboardWith([box], { deviceId: "wall", palette: "bwr" });
+    const device = { ...otherSize, width: 400, height: 300 };
+    expect(
+      offersShades(fill, { ...scene, dashboard: linked, devices: [device] })
+    ).toBe(false);
     box.dithering = "on";
     expect(offersShades(fill, scene)).toBe(false);
     fill.dithering = "off";
@@ -114,7 +119,7 @@ describe("the dithering of an element", () => {
         hasColorLibrary,
       });
 
-    expect(helpFor({ ditherMode: "none" })).toContain("keep their dots");
+    expect(helpFor({ ditherMode: "none" })).toContain("dithering is off");
     expect(helpFor({ deviceId: "wall" })).toContain("OpenDisplay resizes");
     expect(helpFor({}, false)).toContain("OpenDisplay from HACS");
   });

@@ -56,7 +56,7 @@ import {
   ditheringField,
   ditheringHelp,
   ditheringOf,
-  offersShades,
+  offersFillShades,
 } from "./dithering";
 import { shades, type Shade } from "./shades";
 import { backgroundFields, backgroundFormData } from "./container-fields";
@@ -1782,13 +1782,9 @@ export class OdsInspector extends LitElement {
 
   private fillShades(
     item: StudioItem | undefined,
-    field: PrimitiveField,
-    values: Record<string, unknown> = {}
+    field: PrimitiveField
   ): Shade[] {
-    if (!item || field.colorUse !== "fill") return [];
-    const switches = Object.keys(field.colorUseWith ?? {});
-    if (switches.some((key) => values[key])) return [];
-    return offersShades(item, this)
+    return item && offersFillShades(item, field, this)
       ? shades(this.dashboard.display.palette)
       : [];
   }
@@ -1798,7 +1794,7 @@ export class OdsInspector extends LitElement {
     field: PrimitiveField
   ): TemplateResult {
     const values: Record<string, unknown> = { ...item.primitive };
-    const choices = this.fillShades(item, field, values);
+    const choices = this.fillShades(item, field);
     const control = html`
       <ods-value-field
         .hass=${this.hass}
@@ -2018,7 +2014,7 @@ export class OdsInspector extends LitElement {
           .value=${values[field.key]}
           .palette=${this.dashboard.display.palette}
           .anyColor=${this.offersAnyColor}
-          .shades=${this.fillShades(item, field, values)}
+          .shades=${this.fillShades(item, field)}
           .display=${this.dashboard.display}
           .disabled=${item.locked}
           @primitive-field-change=${(
@@ -2175,6 +2171,7 @@ export class OdsInspector extends LitElement {
           .field=${field}
           .value=${value}
           .mixed=${isMixed}
+          .shades=${shared.offersShades ? shades(this.dashboard.display.palette) : []}
           .palette=${this.dashboard.display.palette}
           .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}

@@ -140,6 +140,9 @@ export const hasSizeOf = (
   size: { width: number; height: number }
 ): boolean => hasSameCanvas(canvasSize(size, display.rotation), display);
 
+export const linkedDevice = (display: Display, devices: DisplayDevice[] = []) =>
+  devices.find(({ id }) => id === display.deviceId);
+
 /**
  * The device of a dashboard, when it is known and its size is another one. Somebody turned
  * it or gave it another configuration since.
@@ -148,7 +151,7 @@ export const misfitDevice = (
   display: Display,
   devices: DisplayDevice[]
 ): DisplayDevice | undefined => {
-  const device = devices.find(({ id }) => id === display.deviceId);
+  const device = linkedDevice(display, devices);
   return device && !hasSizeOf(display, device) ? device : undefined;
 };
 
@@ -159,8 +162,7 @@ export const colorSituation = (
   hasColorLibrary?: boolean
 ): ColorSituation => ({
   hasColorLibrary,
-  displayReason: devices.find(({ id }) => id === display.deviceId)
-    ?.fullColorReason,
+  displayReason: linkedDevice(display, devices)?.fullColorReason,
   isResized: misfitDevice(display, devices) !== undefined,
 });
 

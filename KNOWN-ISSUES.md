@@ -1572,12 +1572,10 @@ Since: 22.2a
 
 ## Some lists offer no custom color
 
-The lines of a plot and other lists in an element, and "Background" in Dashboard settings, are edited
-in a form of Home Assistant that offers only the colors of the display, and for the background the
-stored one. The YAML tab accepts any color there.
+The lines of a plot and other lists in an element use a form of Home Assistant that offers
+only the colors of the display. The YAML tab accepts any color there.
 
-Accepted: every other color field has "Custom color…", also the background in the properties of the
-dashboard, and few lines of a plot need one.
+Accepted: every other color field has "Custom color…", and few lines of a plot need one.
 Since: 17.2b-3
 
 ## An Inklet of others may not know a custom color

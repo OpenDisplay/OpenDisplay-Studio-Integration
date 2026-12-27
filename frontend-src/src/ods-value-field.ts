@@ -585,6 +585,8 @@ export class OdsValueField extends LitElement {
         tabindex="0"
         aria-label=${this.spokenLabel}
         aria-haspopup="dialog"
+        aria-describedby="color-name"
+        aria-expanded=${String(this.picker?.kind === "color")}
         data-value-field=${this.field.key}
         @click=${this.openColorPicker}
         @keydown=${this.onTriggerKey}
@@ -593,7 +595,9 @@ export class OdsValueField extends LitElement {
           class="swatch ${this.mixed ? "mixed" : ""} ${background || this.mixed ? "" : "none"}"
           style=${background ? `background:${background}` : ""}
         ></span>
-        <span class="value">${value ? this.colorName(shade) : empty}</span>
+        <span class="value" id="color-name">
+          ${value ? this.colorName(shade) : empty}
+        </span>
         ${
           clearable
             ? html`
@@ -735,7 +739,6 @@ export class OdsValueField extends LitElement {
   private renderRanges(): TemplateResult {
     return html`
       <ods-ranges-field
-        .shades=${this.shades}
         .hass=${this.hass}
         .field=${this.field}
         .value=${this.value}

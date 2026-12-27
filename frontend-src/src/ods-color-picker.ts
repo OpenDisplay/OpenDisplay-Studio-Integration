@@ -48,8 +48,8 @@ export class OdsColorPicker extends LitElement {
         align-items: center;
         gap: 7px;
         min-width: 0;
-        height: 30px;
-        padding: 0 8px;
+        min-height: 30px;
+        padding: 4px 8px;
         border: 1px solid var(--studio-border);
         border-radius: 7px;
         background: var(--studio-surface);
@@ -77,16 +77,6 @@ export class OdsColorPicker extends LitElement {
       .wide {
         grid-column: 1 / -1;
       }
-      .wide,
-      [data-color="none"] {
-        height: auto;
-        min-height: 30px;
-        padding: 4px 8px;
-      }
-      .wide .name,
-      [data-color="none"] .name {
-        white-space: normal;
-      }
       h3 {
         grid-column: 1 / -1;
         margin: 4px 0 0;
@@ -98,9 +88,8 @@ export class OdsColorPicker extends LitElement {
         min-height: 72px;
       }
       .name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
     `,
   ];
