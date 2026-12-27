@@ -2518,7 +2518,7 @@ the same display.
   goes back to what it should show.
   - [x] **15.12a** The picture of a message. Nothing uses it yet.
 
-- [ ] **15.13 Display health dashboard.** The tab `Displays` of the settings lists all displays
+- [x] **15.13 Display health dashboard.** The tab `Displays` of the settings lists all displays
   known to Studio, even those without a schedule. Flag low batteries (15.11) and failed deliveries.
   Show battery, signal, availability and last contact where Home Assistant reports them. Mark
   missing readings as unknown. Show firmware and capabilities in the display details when available.
@@ -2541,7 +2541,9 @@ the same display.
     one with everything about it. A single display is open at once. Studio asks before input that is
     not saved is lost. A running pause can be changed without ending it. That older pictures are
     gone is said once for the last sends.
-  - [ ] **15.13d** The condition in both, and a way in from the list of dashboards.
+  - [x] **15.13d** The condition in both, and a way in from the list of dashboards. Those that need
+    attention come first, with the reasons. The details begin with the last confirmed picture and
+    show what waits or failed apart from it.
 
 - [ ] **15.14 Display groups and mirroring.** On the tab `Displays`, name a group of displays
   of the same size and choose one member's schedule to share. Show which displays will change

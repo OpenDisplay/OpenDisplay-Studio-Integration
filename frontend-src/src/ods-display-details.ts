@@ -23,9 +23,10 @@ import { focusOnce, inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import type { GuideNews } from "./guide-session";
 import type { DisplaySave } from "./display-saves";
+import type { KeptPictures } from "./kept-pictures";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
-import { clockOf, momentText } from "./moment-text";
+import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
 import { LIST_LENGTH } from "./list-draft";
 import { renderAlert, renderAnswer, renderHelp } from "./page-parts";
@@ -34,12 +35,14 @@ import { strings } from "./strings";
 import * as api from "./studio-api";
 import {
   baseStyles,
+  factStyles,
   fieldStyles,
   settingsStyles,
   stateStyles,
 } from "./studio-styles";
 import type {
   Dashboard,
+  DisplayHealth,
   HomeAssistant,
   PrimitiveField,
   ScheduleChange,
@@ -47,6 +50,7 @@ import type {
   SendsNews,
 } from "./types";
 import "./ods-display-coming";
+import "./ods-display-condition";
 import "./ods-display-list";
 import "./ods-display-margins";
 import "./ods-display-pause";
@@ -63,6 +67,7 @@ const DEFAULT = "default";
 export class OdsDisplayDetails extends LitElement {
   static styles = [
     baseStyles,
+    factStyles,
     fieldStyles,
     settingsStyles,
     stateStyles,
@@ -83,9 +88,7 @@ export class OdsDisplayDetails extends LitElement {
         display: none;
       }
       h2,
-      p,
-      dl,
-      dd {
+      p {
         margin: 0;
       }
       h2 {
@@ -97,33 +100,6 @@ export class OdsDisplayDetails extends LitElement {
         margin-top: 3px;
         color: var(--studio-muted);
         font-size: 12px;
-      }
-      header .battery-low {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        color: var(--studio-text);
-        font-weight: 700;
-      }
-      .battery-low ha-icon {
-        --mdc-icon-size: 16px;
-        width: 16px;
-        height: 16px;
-        color: var(--warning-color);
-      }
-      dl {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-        gap: 8px 16px;
-        font-size: 12px;
-        line-height: 1.45;
-      }
-      dt {
-        color: var(--studio-muted);
-        font-size: 11px;
-      }
-      dd {
-        overflow-wrap: anywhere;
       }
       .more {
         display: grid;
@@ -158,6 +134,8 @@ export class OdsDisplayDetails extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
   /** They are of one display and never get another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
+  @property({ attribute: false }) public health?: DisplayHealth;
+  @property({ attribute: false }) public pictures!: KeptPictures;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
   @property() public failure = "";
@@ -296,19 +274,7 @@ export class OdsDisplayDetails extends LitElement {
       <header>
         <h2>${name}</h2>
         <p>${[...facts, strings.displays.power[power]].join(" · ")}</p>
-        ${this.renderLowBattery()}
       </header>
-    `;
-  }
-
-  private renderLowBattery(): TemplateResult | typeof nothing {
-    const { battery } = this.display;
-    if (!battery?.isLow) return nothing;
-    return html`
-      <p class="battery-low">
-        <ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>
-        ${strings.displays.battery.low(battery.level)}
-      </p>
     `;
   }
 
@@ -434,27 +400,16 @@ export class OdsDisplayDetails extends LitElement {
     `;
   }
 
-  private renderTimes(): TemplateResult {
-    const text = strings.displays;
+  private renderNextUpdate(): TemplateResult | typeof nothing {
     const clock = clockOf(this.hass);
-    const last = momentText(this.display.lastDeliveredAt, clock);
     const next = nextUpdateText(this.display, this.dashboards, clock);
+    if (!next) return nothing;
     return html`
       <dl>
-        <div class="last">
-          <dt>${text.lastUpdate}</dt>
-          <dd>${last || text.never}</dd>
+        <div class="next">
+          <dt>${strings.displays.next}</dt>
+          <dd>${next}</dd>
         </div>
-        ${
-          next
-            ? html`
-                <div class="next">
-                  <dt>${text.next}</dt>
-                  <dd>${next}</dd>
-                </div>
-              `
-            : nothing
-        }
       </dl>
     `;
   }
@@ -635,8 +590,14 @@ export class OdsDisplayDetails extends LitElement {
   protected render(): TemplateResult {
     return html`
       ${this.renderHeader()} ${this.renderAlerts()}
+      <ods-display-condition
+        .hass=${this.hass}
+        .display=${this.display}
+        .health=${this.health}
+        .pictures=${this.pictures}
+      ></ods-display-condition>
       ${usesList(this.display) ? nothing : this.renderDashboard()}
-      ${this.renderList()} ${this.renderAutomatic()} ${this.renderTimes()}
+      ${this.renderList()} ${this.renderAutomatic()} ${this.renderNextUpdate()}
       <ods-display-coming
         .hass=${this.hass}
         .display=${this.display}

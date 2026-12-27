@@ -31,7 +31,8 @@ const FULL = { level: 80, isLow: false, isMarkShown: true };
 const markSwitch = (page: Page, name = "Show when the battery is low") =>
   details(page).getByRole("switch", { name });
 const note = (page: Page) => page.locator("ods-inspector .battery-note");
-const headerOf = (page: Page) => details(page).locator("header").first();
+const condition = (page: Page) =>
+  details(page).locator("ods-display-condition");
 
 const openMore = async (page: Page, battery: object | null = LOW) => {
   await openDisplays(page);
@@ -131,21 +132,21 @@ test.describe("the details of a display", () => {
 
     await expect(details(page).getByText("Hidden by the frame")).toBeVisible();
     await expect(markSwitch(page)).toHaveCount(0);
-    await expect(headerOf(page)).not.toContainText("Battery low");
+    await expect(condition(page)).not.toContainText("Battery low");
   });
 
   test("says that the battery is low, with the percent if known", async ({
     page,
   }) => {
     await openMore(page);
-    await expect(headerOf(page)).toContainText("Battery low (12 %)");
+    await expect(condition(page)).toContainText("Battery low (12 %)");
     await changeDisplay(page, "hallway", { battery: { ...LOW, level: null } });
-    const low = headerOf(page).locator(".battery-low");
+    const low = condition(page).locator("dd.marked");
     await expect(low).toContainText("Battery low");
     await expect(low).not.toContainText("(");
     await changeDisplay(page, "hallway", { battery: FULL });
 
-    await expect(headerOf(page)).not.toContainText("Battery low");
+    await expect(condition(page)).not.toContainText("Battery low");
     await expect(markSwitch(page)).toBeChecked();
   });
 
@@ -212,7 +213,7 @@ test("the switch fits a phone in de", async ({ page }) => {
   await markSwitch(page, name).scrollIntoViewIfNeeded();
 
   await expect(markSwitch(page, name)).toBeInViewport({ ratio: 1 });
-  await expect(headerOf(page)).toContainText(low);
+  await expect(condition(page)).toContainText(low);
   const settingsPage = page.locator("ods-settings .settings");
   expect(
     await settingsPage.evaluate((part) => part.scrollWidth - part.clientWidth)

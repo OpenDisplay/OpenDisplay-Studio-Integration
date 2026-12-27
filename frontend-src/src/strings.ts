@@ -875,6 +875,44 @@ export const strings = {
         upload_stopped: "OpenDisplay was turned off or loaded again meanwhile",
       } satisfies Record<SendFailure, string>,
     },
+    /** What needs attention, and the condition of a display. */
+    health: {
+      title: "Condition",
+      needAttention: (count: number): string =>
+        count === 1 ? "1 needs attention" : `${count} need attention`,
+      failed: "The last update failed",
+      lastSent: (time: string): string => `Last sent: ${time} (not confirmed)`,
+      noPicture: "There is no picture of it.",
+      /** The time stands in brackets, because it can have a day. */
+      changedByOthers: (time: string): string =>
+        `Something else sent to this display since (${time}), so it may show another picture now.`,
+      neverReached: (names: string): string =>
+        `Set up, but never reached: ${names}`,
+      unknown: "Unknown",
+      bluetooth: "Bluetooth",
+      reachable: "Reachable",
+      unreachable: "Not reachable by Bluetooth",
+      signal: "Signal",
+      lastContact: "Last heard by Bluetooth",
+      firmware: "Firmware",
+      colors: "Colors",
+      has: "What it has",
+      noParts: "No buttons or other extras",
+      unknownParts: (names: string): string => `Unknown: ${names}`,
+      parts: {
+        /** `count` is null if nobody knows it. */
+        buttons: (count: number | null): string => {
+          if (count === null) return "buttons";
+          return `${count} ${count === 1 ? "button" : "buttons"}`;
+        },
+        touch: "touch",
+        light: "light",
+        buzzer: "buzzer",
+        nfc: "NFC",
+        wifi: "Wi-Fi",
+        climate: "temperature or humidity sensor",
+      },
+    },
     changeFailed: "Could not change the settings of the display",
     noAnswer:
       "No answer came, so Studio does not know whether this was saved. Once Home Assistant is back, what is stored shows in the settings, under Displays.",

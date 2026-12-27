@@ -46,6 +46,8 @@ import type { Viewport } from "./viewport";
 
 /** The tabs of the editor: visual, the whole dashboard as text, and its generated ODL. */
 export type EditorTab = "design" | "yaml" | "code";
+/** The parts of the settings that belong to the whole studio. */
+export type SettingsTab = "overview" | "displays" | "fonts" | "widgets";
 export type EditorView = "dashboards" | EditorTab | "settings";
 /** The two tabs of the basic editor: cut the screen into regions, then fill them. */
 export type BasicStep = "layout" | "widgets";
@@ -81,7 +83,7 @@ export interface OdsEventMap {
   "dashboard-new": undefined;
   /** Make a new dashboard from a file; `dashboard-import` is about the open one. */
   "dashboard-new-from-file": undefined;
-  "settings-open": undefined;
+  "settings-open": { tab: SettingsTab };
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };
   /** Which cards are on the screen now, in the order they are shown. */

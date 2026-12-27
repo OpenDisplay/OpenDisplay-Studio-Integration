@@ -459,6 +459,48 @@ export const settingsStyles = css`
   }
 `;
 
+/** Short facts beside each other, each below what it is about. */
+export const factStyles = css`
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 8px 16px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  dt {
+    color: var(--studio-muted);
+    font-size: 11px;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** What became of a send to a display. */
+export const sendStyles = css`
+  .what {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard {
+    min-width: 0;
+    font-weight: 600;
+  }
+  time {
+    flex: none;
+  }
+  time,
+  .note {
+    color: var(--studio-muted);
+    font-size: 11px;
+  }
+`;
+
 /** What is on a page inside the settings of a display. */
 export const pageStyles = css`
   :host {

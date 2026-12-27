@@ -924,6 +924,10 @@ from outside. Its `deviceId` says which display is open when the settings open; 
 does nothing. The other elements are `ods-update-offer` after a send and `ods-guide-updates` in the
 guide.
 
+`display-health.ts` decides which displays need attention, for the list and for the button in
+`ods-gallery`. Both listen to `subscribe_display_health` with a `HealthWatch`, only while they are
+shown. `KeptPictures` keeps the last pictures of the displays as long as the tab is open.
+
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,
 `display_size`, `dashboard_missing`, `dashboard_draft` or `dashboard_broken`.

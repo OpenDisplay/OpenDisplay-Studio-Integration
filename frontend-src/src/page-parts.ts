@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import type { SendRow } from "./last-sends";
 
 /** Parts that the pages in the settings of a display have in common. They draw no empty text. */
 
@@ -30,3 +31,25 @@ export const renderHelp = (text: string): TemplateResult | typeof nothing => {
     <p class="field-help">${text}</p>
   `;
 };
+
+/** What became of a send. `sendStyles` go with it. */
+export const renderSendRow = ({
+  at,
+  dashboard,
+  time,
+  sentence,
+  note,
+}: SendRow): TemplateResult => html`
+  <p class="what">
+    <span class="dashboard">${dashboard}</span>
+    <time datetime=${at}>${time}</time>
+  </p>
+  <p>${sentence}</p>
+  ${
+    note
+      ? html`
+          <p class="note">${note}</p>
+        `
+      : nothing
+  }
+`;
