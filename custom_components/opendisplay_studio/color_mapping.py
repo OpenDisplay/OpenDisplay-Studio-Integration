@@ -44,27 +44,29 @@ _MARKUP: Final = re.compile(
 _VALUE_BY_HEX: Final = {hex_: value for value, hex_ in HEX_BY_COLOR.items()}
 
 type Recolor = Callable[[str], str]
+# This also gets the definition of the field, and every color, such as the accent.
+type RecolorField = Callable[[str, dict[str, Any]], str]
 
 
 def _is_color(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and value not in EVERY_PALETTE
 
 
-def _walk_primitive_fields(
-    fields: list[dict[str, Any]], values: dict[str, Any], recolor: Recolor
+def walk_color_fields(
+    fields: list[dict[str, Any]], values: dict[str, Any], recolor: RecolorField
 ) -> None:
     """Recolor the color fields of a primitive or of an object nested in one."""
     for field in fields:
         value = values.get(field["key"])
         shape = field["shape"]
-        if shape == "color" and _is_color(value):
-            values[field["key"]] = recolor(value)
+        if shape == "color" and isinstance(value, str):
+            values[field["key"]] = recolor(value, field)
         elif shape == "object" and isinstance(value, dict):
-            _walk_primitive_fields(field["nested"], value, recolor)
+            walk_color_fields(field["nested"], value, recolor)
         elif shape == "objects" and isinstance(value, list):
             for entry in value:
                 if isinstance(entry, dict):
-                    _walk_primitive_fields(field["nested"], entry, recolor)
+                    walk_color_fields(field["nested"], entry, recolor)
 
 
 def _walk_color_selectors(
@@ -114,14 +116,33 @@ def _markup_color(name: str) -> str | None:
 def _recolored_markup(text: str, recolor: Recolor) -> str:
     """Recolor the colors written in a text; one that stays keeps its spelling."""
 
+    def renamed(name: str) -> str:
+        color = _markup_color(name)
+        target = color and recolor(color)
+        return name if target is None or target == color else target
+
+    return renamed_markup(text, renamed)
+
+
+def renamed_markup(text: str, rename: Recolor) -> str:
+    """Replace the names of the colors written in a text."""
+
     def replaced(match: re.Match[str]) -> str:
-        color = _markup_color(match[1])
-        if color is None:
-            return match[0]
-        target = recolor(color)
-        return match[0] if target == color else f"[{target}]{match[2]}[/{target}]"
+        name = rename(match[1])
+        return f"[{name}]{match[2]}[/{name}]"
 
     return _MARKUP.sub(replaced, text)
+
+
+def change_markup(values: dict[str, Any], change: Callable[[str], str]) -> None:
+    """Change each line of a text element that can have colors written in it."""
+    text = values.get("value")
+    if not values.get("parse_colors") or not isinstance(text, str):
+        return
+    # The renderer looks for markup in each line of a multiline text by itself.
+    delimiter = values.get("delimiter")
+    lines = text.split(delimiter) if delimiter else [text]
+    values["value"] = (delimiter or "").join(map(change, lines))
 
 
 def _shortest_name(color: str) -> str:
@@ -169,19 +190,11 @@ def _walk_color_rules(item: dict[str, Any], recolor: Recolor) -> None:
 def _walk_text(item: dict[str, Any], recolor: Recolor) -> None:
     """Recolor the markup of a text element, unless a template gives its text."""
     values = item["primitive"]
-    text = values.get("value")
-    if not values.get("parse_colors") or not isinstance(text, str):
-        return
     if (binding := item.get(BINDINGS, {}).get("value")) is not None:
-        _recolor_around_value(binding, recolor)
-        return
-    if "value" in item.get("expressions", {}):
-        return
-    # The renderer looks for markup in each line of a multiline text by itself.
-    delimiter = values.get("delimiter")
-    lines = text.split(delimiter) if delimiter else [text]
-    changed = [_recolored_markup(line, recolor) for line in lines]
-    values["value"] = (delimiter or "").join(changed)
+        if values.get("parse_colors") and isinstance(values.get("value"), str):
+            _recolor_around_value(binding, recolor)
+    elif "value" not in item.get("expressions", {}):
+        change_markup(values, lambda line: _recolored_markup(line, recolor))
 
 
 def _walk_background(background: object, recolor: Recolor) -> None:
@@ -198,10 +211,13 @@ def _walk_items(
     registry: WidgetRegistry,
     primitives: PrimitiveRegistry,
 ) -> None:
+    def recolored_field(color: str, _field: dict[str, Any]) -> str:
+        return recolor(color) if _is_color(color) else color
+
     for item in items:
         if item["kind"] == "primitive":
             definition = primitives.definition(item["primitive"]["type"])
-            _walk_primitive_fields(definition["fields"], item["primitive"], recolor)
+            walk_color_fields(definition["fields"], item["primitive"], recolored_field)
             _walk_color_rules(item, recolor)
             _walk_text(item, recolor)
         elif item["kind"] == "widget":

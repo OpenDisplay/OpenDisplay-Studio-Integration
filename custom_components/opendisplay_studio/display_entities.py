@@ -113,15 +113,16 @@ def async_add_to_displays(
     entry: OpenDisplayStudioConfigEntry,
     create: Callable[[HomeAssistant, str], Entity],
     async_add_entities: AddConfigEntryEntitiesCallback,
+    is_for: Callable[[str], bool] = lambda _: True,
 ) -> None:
-    """Add an entity to each display, now and whenever a new one comes."""
+    """Add an entity to each display that it is for, now and whenever one comes."""
     served: set[str] = set()
 
     @callback
     def look(device_ids: set[str]) -> None:
-        new = device_ids - served
-        served.clear()
-        served.update(device_ids)
+        served.intersection_update(device_ids)
+        new = {device_id for device_id in device_ids - served if is_for(device_id)}
+        served.update(new)
         if new:
             async_add_entities([create(hass, device_id) for device_id in sorted(new)])
 

@@ -1,11 +1,12 @@
 # Color and dithering
 
 Written 23 December 2026. Every picture of a dashboard has native colors, with dots only in its
-photos: the preview, the Media Source and a send. Not built yet: the options below, the measured
-colors, shades made of dots, and native colors in messages. This spec belongs to the color targets
-in the [feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
-colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
-The steps are in phase 17 of the [roadmap](../ROADMAP.md).
+photos and in fills of colors that the display lacks: the preview, the Media Source and a send. Not
+built yet: the options below, the measured colors, shades made of dots, and native colors in
+messages. This spec belongs to the color targets in the [feature targets](../FEATURES.md): photos in
+the preview, dithering only parts, native colors, and shades made of dots. It ranks below the
+[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
+[roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -27,8 +28,8 @@ Turning first would give other dots than the preview shows.
 ### Native colors only
 
 - Each dashboard has the option **Use only native colors**, on by default.
-- **On:** each pixel outside a dithered part becomes the nearest native color. That includes the
-  soft edges of pictures, icons and SVG drawings.
+- **On:** each pixel outside a dithered part becomes a native color. That includes the soft edges of
+  pictures, icons and SVG drawings. [Below](#a-color-that-the-display-lacks) is which color.
 - **Off:** any color can be picked, and the whole picture is dithered.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
   and back loses nothing.
@@ -39,15 +40,48 @@ Turning first would give other dots than the preview shows.
 - The closest setting wins: element, Inklet, container, dashboard.
 - Image elements start with dithering on, everything else with the setting of what it is in. The
   dashboard starts with it off.
+- On a display without any color, such as black and white, photos become gray before they are
+  dithered. Otherwise bright red and orange would count as white and vanish.
 - The method, such as Burkes or ordered, is set once per dashboard (ROADMAP 14.1).
 - Elements on top of a dithered part stay solid when they have native colors. In other colors they
   are dithered together with what is below them.
 
 ### Nearest color
 
-- The library chooses it. Studio has no color matching of its own.
+- The library chooses it for each pixel that still has another color after Studio has replaced
+  the [colors that the display lacks](#a-color-that-the-display-lacks).
 - It uses the measured colors of the linked display where OpenDisplay has them, and the ideal colors
   of its color set otherwise.
+
+### A color that the display lacks
+
+The nearest color is often white, and a red text would disappear on black and white. So Studio
+first replaces such a color by what it is used for:
+
+| Used for | Color | What the display shows |
+|---|---|---|
+| **Ink**: text, icons, lines, outlines, the marks of a QR code, lines of a plot | Has a close color on the display, at most 30 degrees away on the color wheel | That color, so orange becomes red |
+| | Nearly white, with a lightness above 0.9 | White |
+| | Any other, also each gray | Black |
+| **Fill**: the inside of a shape, both parts of a progress bar without a percentage, the background of the dashboard | Gray | Dots of black and white |
+| | The display can mix it: a color of its own, or one between two that are at most 120 degrees apart | Dots of its colors, so orange is made of red and yellow |
+| | Another color, with a lightness below 0.5 | Black |
+| | Another light color | Dots of black and white, as light as the color |
+| **Paper**: the background of a QR code, and of a progress bar with a percentage | Any | White under dark marks, black under light ones |
+
+- Lightness is 0.299 red + 0.587 green + 0.114 blue, from 0 to 1.
+- Ink is always solid. On a dotted fill it stays solid too.
+- A color of the display never changes, and on a display with grays the nearest color is used.
+- `colorUse` in the primitive definitions says what a color is for. Without it a color is ink.
+  `colorUseWith` has another use for while a switch is on: a progress bar that shows its percentage
+  writes it in the color of its fill or of its background, so the fill is ink then.
+- A rectangle that is at most 2 pixels wide or high is a line, and its fill is ink.
+- Where a photo has exactly the color of a dotted fill, it keeps its own dots.
+- The pattern of the dots belongs to the display and not to the element. It has the method of the
+  dashboard. With the method `none` a fill becomes the nearest color.
+- `accent` counts as the color that the renderer draws for it.
+- Only the picture changes, never the stored dashboard, its code or an export.
+- The margin around the display has no dots.
 
 ### Shades made of dots
 
@@ -135,7 +169,8 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 ## Speed
 
 - Dithering runs in the same job as drawing, under the same limit of two at a time.
-- Dots are made in one pass over the whole display. Of the photos alone it would take up to 58 ms
+- The dots of all photos are made in one pass over the whole display, and those of fills in one more
+  for each color. The last four of those are kept. Of the photos alone it would take up to 58 ms
   less on 1200×1600, but the dots of a photo would move when another photo appears.
 - Measure dithering alone and with drawing on available hardware (R 17.1). If it delays
   editing, dither the preview when editing pauses.
@@ -146,6 +181,7 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 - With only native colors, a sent picture has no other color, for every color set.
 - A second pass by the installed OpenDisplay integration changes nothing.
 - A photo is dithered while a chart next to it is not.
+- Each color of Studio has an answer on each color set, as ink and as fill.
 - Each of the four levels of the dithering setting overrides the one above it.
 - Moving a dashboard to another display and back gives the first picture again.
 - Without the library, or with an old one, Studio still sends a picture.

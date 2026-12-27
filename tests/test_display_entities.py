@@ -1384,7 +1384,7 @@ async def test_after_a_restart(
 
 def test_english_german_and_an_icon_for_each_of_them() -> None:
     folder = SERVICES_FILE.parent
-    keys = {(domain, key) for key, domain in ENTITIES.items()}
+    keys = {(domain, key) for key, domain in ENTITIES.items()} | {("event", "touch")}
     icons = json.loads((folder / "icons.json").read_text("utf-8"))["entity"]
     assert {(domain, key) for domain in icons for key in icons[domain]} == keys
     for language in ("en", "de"):

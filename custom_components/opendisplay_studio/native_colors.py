@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import re
 import sys
+from functools import lru_cache
 from itertools import chain
 from types import ModuleType
 from typing import Final, NamedTuple
 
-from PIL import Image
+from PIL import Image, ImageChops
 
-from .palette import palette_inks
+from .palette import Rgb, is_gray, palette_inks
 
 _LIBRARY: Final = "epaper_dithering"
 # From 7.1 on, below 8. What is no plain release does not count.
@@ -42,6 +43,13 @@ class NativeColors(NamedTuple):
     def makes_dots(self) -> bool:
         """Return whether a photo looks different from everything else."""
         return self.method != _WITHOUT_DOTS
+
+
+class Dots(NamedTuple):
+    """The color that dots imitate, and the palette that they are of."""
+
+    color: Rgb
+    palette: str
 
 
 def is_fitting_version(version: str) -> bool:
@@ -69,19 +77,68 @@ def in_native_colors(
     picture: Image.Image,
     colors: NativeColors,
     photos: Image.Image | None = None,
+    dots: dict[Rgb, Dots] | None = None,
 ) -> Image.Image:
     """
     Return a copy of the picture that has only colors of the display.
 
-    Each pixel gets the nearest one. Where the mask `photos` is not black the picture is
-    made of dots instead, but what has exactly a color of the display stays solid there
-    too. This takes a while for a large picture, so call it from a thread.
+    Each pixel gets the nearest one. Where `photos`, a picture of them alone, is not
+    clear, dots are made instead, but what has exactly a color of the display stays
+    solid there too. What has exactly one of the colors in `dots` becomes those, unless
+    a photo has it there. This takes a while for a large picture, so call it from a
+    thread.
     """
+    native = _with_photos(library, picture, colors, photos)
+    for color, imitated in (dots or {}).items():
+        where = _where(picture, color)
+        if photos is not None:
+            where = ImageChops.subtract(where, _where(photos, color))
+        if where.getbbox() is None:
+            continue
+        sheet = _sheet(library, picture.size, imitated, colors.method)
+        native.paste(sheet, mask=where)
+    return native
+
+
+# Each takes up to a sixth of a second and 6 MB, and the editor draws after each change.
+@lru_cache(maxsize=4)
+def _sheet(
+    library: ModuleType, size: tuple[int, int], dots: Dots, method: str
+) -> Image.Image:
+    """
+    Return a whole display of dots.
+
+    So they stay where they are when an element moves, and nothing beside it gets any.
+    """
+    return _in_inks(library, Image.new("RGB", size, dots.color), dots.palette, method)
+
+
+def _where(picture: Image.Image, color: Rgb) -> Image.Image:
+    """Return a mask of the pixels that have exactly this color."""
+    plain = Image.new("RGB", picture.size, color)
+    red, green, blue = ImageChops.difference(picture.convert("RGB"), plain).split()
+    furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    return furthest.point(lambda distance: 0 if distance else 255)
+
+
+def _with_photos(
+    library: ModuleType,
+    picture: Image.Image,
+    colors: NativeColors,
+    photos: Image.Image | None,
+) -> Image.Image:
+    """Return the nearest colors, with dots in the photos."""
     solid = _in_inks(library, picture, colors.palette, _WITHOUT_DOTS)
-    if photos is None or photos.getbbox() is None or not colors.makes_dots:
+    if photos is None or not colors.makes_dots:
         return solid
+    opacity = photos.getchannel("A")
+    if opacity.getbbox() is None:
+        return solid
+    if all(map(is_gray, palette_inks(colors.palette).values())):
+        # Bright red and orange would count as white.
+        picture = picture.convert("L")
     # A photo with a soft edge must not be mixed with the solid colors.
-    is_photo = photos.point(lambda opacity: 255 if opacity else 0)
+    is_photo = opacity.point(lambda value: 255 if value else 0)
     solid.paste(picture, mask=is_photo)
     # Of the whole display, or the dots of a photo would move with another photo.
     return _in_inks(library, solid, colors.palette, colors.method)

@@ -2623,6 +2623,8 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.2a-1** The module that turns a picture into native colors, and finds a fitting library.
   - [x] **17.2a-2** The renderer can do it in the same job as drawing, with dots only in photos.
   - [x] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
+  - [x] **17.2a-3b** A color that the display lacks: text, icons and lines stay solid and readable,
+    fills become dots, or black if they are dark.
   - [ ] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
   - [ ] **17.2b** The option in the dashboard settings, free colors, and what the panel says.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
@@ -2896,7 +2898,7 @@ tell from a built-in one, and `widget_devkit check` finds a text that is cut off
 
 ### Phase 21 — Touch and slideshow
 
-Touch needs an OpenDisplay integration that reports it; the one from HACS does since 4.3.0.
+Touch needs an OpenDisplay integration that reports it; the one from HACS does.
 
 - [ ] **21.1 Touch areas.** An element, Inklet or container can be marked as a touch area with a
   name. A tap on it can start a rule (15.2), and is an event for Home Assistant automations. Areas
@@ -2913,6 +2915,8 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
     after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
+  - [x] **21.3a** Each display with touch has an event entity in Home Assistant. It tells once of
+    each tap on a touch area, by its name, and of each swipe. The editor offers neither yet.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
   of a display in one go, in the order the user chooses. The display then moves through them by
   itself, with a button or on a timer. Starts when released firmware and OpenDisplay actions for it

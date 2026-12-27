@@ -6,7 +6,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageStat
 
 from custom_components.opendisplay_studio.native_colors import NativeColors
 from custom_components.opendisplay_studio.odl import Box
@@ -25,23 +25,25 @@ WINDOW = Box(13, 7, 86, 52)
 BURKES = NativeColors("bwr", "burkes")
 
 
-def chart(x: int, y: int) -> dict[str, Any]:
-    """Return a soft red area, which becomes solid red."""
+def chart(x: int, y: int, fill: str = "#e62828") -> dict[str, Any]:
+    """Return an area, which is of a soft red that the display makes of dots."""
     return {
         "type": "rectangle",
         "x_start": MARGIN + x,
         "y_start": MARGIN + y,
         "x_end": MARGIN + x + 29,
         "y_end": MARGIN + y + 29,
-        "fill": "#e62828",
+        "fill": fill,
         "width": 0,
     }
 
 
-def photo(x: int, y: int) -> dict[str, Any]:
+def photo(
+    x: int, y: int, color: tuple[int, int, int] = (150, 150, 150)
+) -> dict[str, Any]:
     content = BytesIO()
     # One gray, so that black and white in the result can only be dots.
-    Image.new("RGB", (60, 50), (150, 150, 150)).save(content, format="PNG")
+    Image.new("RGB", (60, 50), color).save(content, format="PNG")
     return {
         "type": "dlimg",
         "url": content.getvalue(),
@@ -78,12 +80,23 @@ async def test_a_photo_has_dots_and_a_chart_beside_it_is_solid(
     method: str, photo_colors: set[Color]
 ) -> None:
     colors = NativeColors("bwr", method)
-    result = await render([chart(0, 0), photo(50, 10)], colors)
+    result = await render([chart(0, 0, "red"), photo(50, 10)], colors)
     picture = opened(result)
     assert result.has_native_colors
     assert colors_in(picture.crop((0, 0, 30, 30))) == {RED}
     assert colors_in(picture.crop((50, 10, 110, 60))) == photo_colors
     assert colors_in(picture) == photo_colors | {WHITE, RED}
+
+
+@pytest.mark.parametrize("palette", ["bw", "grayscale4"])
+async def test_a_red_photo_does_not_vanish_without_colors(palette: str) -> None:
+    colors = NativeColors(palette, "burkes")
+    red = opened(await render([photo(50, 10, RED)], colors))
+    # The gray that is as light as red.
+    gray = opened(await render([photo(50, 10, (76, 76, 76))], colors))
+    assert red.tobytes() == gray.tobytes()
+    lightness = ImageStat.Stat(red.crop((50, 10, 110, 60)).convert("L")).mean[0]
+    assert 60 < lightness < 90
 
 
 @pytest.mark.parametrize("window", [None, WINDOW])

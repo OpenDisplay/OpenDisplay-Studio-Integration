@@ -51,11 +51,15 @@ fields:
   - key: background
     label: Background
     shape: color
+    colorUse: fill
+    colorUseWith: {show_percentage: paper}
     default: white
     section: appearance
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
+    colorUseWith: {show_percentage: ink}
     default: accent
     section: appearance
   - key: outline

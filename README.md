@@ -1180,6 +1180,27 @@ template sensor or another integration, though. One that follows **Last update**
 "Last seen" of the display, changes after each send. A dashboard that shows it is then refreshed
 again and again, as often as the shortest interval allows, which costs battery.
 
+### Swipe on a display
+
+A display with touch also has the entity **Touch**, if it is set up with OpenDisplay from HACS. It
+tells Home Assistant of each swipe to the left, to the right, up and down, as you see the dashboard.
+In an automation choose the trigger **Event received**, this entity and the swipe:
+
+```yaml
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.hallway_display_touch
+    options:
+      event_type:
+        - swipe_left
+```
+
+- Move the finger at least 2 cm, and mostly in one direction.
+- During an update, and while it sleeps, the display does not feel your finger.
+- The display tells of a touch over Bluetooth. If Home Assistant or a Bluetooth proxy is far away, a
+  swipe can get lost, or rarely count as something else. Do not open a door lock with it.
+
 ### Pause a display
 
 Do you want the picture on a display to stay for a while? In Studio's settings, under **Displays**,
