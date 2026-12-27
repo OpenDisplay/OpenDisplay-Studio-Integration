@@ -1,0 +1,1 @@
+"""Photo frame widget package."""

@@ -38,8 +38,15 @@ class ReadError(Exception):
 
     def log_source(self, log: FailureLog, provider_name: str, source_id: str) -> None:
         """Log that a provider could not read a source."""
-        what = f"read {source_id or 'the home'} with {provider_name}"
+        what = f"read {source_for_log(source_id)} with {provider_name}"
         self.log(log, ("source", provider_name, source_id), what)
+
+
+def source_for_log(source_id: str) -> str:
+    """Return what to call a source in the log. The path of a file can be private."""
+    if source_id.startswith("/"):
+        return "a file"
+    return source_id or "the home"
 
 
 def read_error(error: BaseException) -> ReadError:

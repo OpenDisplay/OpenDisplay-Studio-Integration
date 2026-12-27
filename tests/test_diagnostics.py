@@ -183,6 +183,9 @@ def advanced_dashboard() -> dict[str, Any]:
         "options": {"emptyText": marker(), "font": f"{MARKER}.ttf"},
         "sources": {"calendars": [{"id": f"calendar.{MARKER}", "label": marker()}]},
     }
+    frame = private_widget("photo-frame")
+    frame["widget"]["sources"] = {"folder": [{"id": f"/media/local/{MARKER}.png"}]}
+    items.append(frame)
     missing = private_widget(f"{MARKER}-missing")
     missing["widget"] |= {
         "options": {marker(): marker()},

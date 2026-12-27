@@ -1,0 +1,20 @@
+{
+  "name": "Photo frame",
+  "description": "Shows the pictures of a folder, one after another.",
+  "categories.General": "General",
+  "sources.folder": "Any picture in the folder",
+  "options.change": "Change",
+  "options.change.hour": "Every hour",
+  "options.change.6_hours": "Every 6 hours",
+  "options.change.day": "Every day",
+  "options.change.week": "Every week",
+  "options.order": "Order",
+  "options.order.name": "By name",
+  "options.order.mixed": "Mixed",
+  "options.fit": "Picture",
+  "options.fit.fill": "Fill the frame",
+  "options.fit.whole": "Show all of it",
+  "runtime.choose_picture": "Choose a picture",
+  "runtime.folder_missing": "Folder not available",
+  "runtime.no_pictures": "No pictures in this folder"
+}

@@ -1,7 +1,7 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
-import { imageKind, mediaReference } from "./image-source";
+import { imageKind, mediaAddress, mediaReference } from "./image-source";
 import { isKeptPicture } from "./kept-picture";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
@@ -52,14 +52,7 @@ export class OdsImagePicker extends LitElement {
     event: CustomEvent<{ value: Record<string, unknown> }>
   ): void {
     event.stopPropagation();
-    const chosen = event.detail.value.media;
-    const id =
-      typeof chosen === "object" &&
-      chosen !== null &&
-      "media_content_id" in chosen
-        ? String(chosen.media_content_id)
-        : String(chosen ?? "");
-    const path = mediaReference(id);
+    const path = mediaReference(mediaAddress(event.detail.value.media));
     if (path) this.choose(path);
   }
 

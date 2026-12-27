@@ -273,6 +273,10 @@ picker, and an entity picker for each series of a history plot. Sections show a 
 and a **reset** link puts it back in one step; rarely needed fields wait under
 **Advanced**.
 
+To show a different picture every day, add **Photo frame** and choose any picture in a folder
+in Home Assistant’s own media. Choose **By name** or **Mixed** and how often to change pictures.
+Turn on automatic updates for the display or schedule the dashboard to send the next picture.
+
 A photo of your own needs no detour. Choose **Upload a photo** above the picture of an Image element,
 or drop the file on that field, on an Image element or on the empty canvas. Studio saves it in the
 media of Home Assistant, in the folder `opendisplay_studio` under **My media**, and tells you so. It
@@ -299,9 +303,9 @@ but a template for the picture keeps what you set.
 
 ## Widgets
 
-Pick a device, entities, calendars, to-do lists or a weather source. Choose the options
+Pick a device, entities, calendars, to-do lists, a picture or a weather source. Choose the options
 and resize the frame. For Device card, use the device picker to select one device.
-The layout adapts to the size you give it. Every widget can be drawn without its
+The layout adapts to the size you give it. Most widgets can be drawn without a
 frame and background, or in white on black. [The widgets page](https://github.com/Misiu/OpenDisplay-Studio-Integration/blob/main/docs/widgets/README.md)
 lists each widget with its sources, options and pictures.
 
@@ -464,6 +468,13 @@ The widgets that come with Studio:
       <img src="docs/widgets/images/table-1.png" alt="Table" width="360"><br>
       <b>Table</b><br>
       One row for each room or thing, with up to four values side by side, column titles and a total.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/widgets/images/photo-frame-1.png" alt="Photo frame" width="360"><br>
+      <b>Photo frame</b><br>
+      Pictures from one media folder, by name or mixed, from hourly to weekly.
     </td>
   </tr>
 </table>

@@ -14,6 +14,7 @@ from custom_components.opendisplay_studio.contained_reading import (
     ReadError,
     async_read,
     read_error,
+    source_for_log,
 )
 from custom_components.opendisplay_studio.item_failures import error_text
 from custom_components.opendisplay_studio.next_change import ask_next_change
@@ -235,7 +236,7 @@ class DataResolver:
         def log_error(error: BaseException) -> None:
             self._log.write_once(
                 ("next_change", provider_name, source_id),
-                f"get the next change of {source_id or 'the home'}"
+                f"get the next change of {source_for_log(source_id)}"
                 f" from {provider_name}",
                 error_text(error),
                 error,

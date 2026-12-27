@@ -1,0 +1,91 @@
+# Original landscape drawing, embedded so the preview needs no files or network.
+picture: &picture
+  name: A picture that fills the frame
+  language: en
+  now: "2026-12-02T08:30:00+01:00"
+  options: {}
+  sources: {folder: [{id: &path /media/local/Family/lake.jpg}]}
+  data:
+    folder:
+      - id: *path
+        missing: false
+        until: "2026-12-02T23:00:00+00:00"
+        picture: "data:image/png;base64,\
+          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\
+          Q+H04jDgAAAABJRU5ErkJggg=="
+
+whole:
+  <<: *picture
+  name: All of a picture
+  options: {fit: whole}
+
+empty:
+  <<: *picture
+  name: A folder without pictures, in German
+  language: de
+  data:
+    folder: [{id: *path, missing: false, picture: null, until: null}]
+
+unreadable:
+  <<: *picture
+  name: A folder that cannot be read
+  data:
+    folder: [{id: *path, missing: true, picture: null, until: null}]
+
+missing-sources:
+  <<: *picture
+  name: No folder yet
+  sources: {folder: []}
+  data: {folder: []}

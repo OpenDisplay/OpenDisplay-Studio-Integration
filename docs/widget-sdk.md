@@ -103,6 +103,11 @@ The renderer receives the picks in `context.sources["calendars"]` (each with its
 `label`, `color`) and what the provider returned in `context.data["calendars"]`, one
 entry per pick in the same order.
 
+For pictures from a media folder, see [Photo frame](widgets/README.md#photo-frame).
+Use `data: media_folder` with `selector: { media: { accept: ["image/*"] } }`. The pick is a file.
+The provider gives you the current `picture` for a `dlimg` and reports when the next one is due.
+If `picture` is empty, `missing` tells you whether Studio could read the folder.
+
 One pick can hold more entities, so that a room has a temperature, a humidity and a battery. Give a
 field its own `data`:
 

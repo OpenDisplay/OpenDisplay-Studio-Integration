@@ -26,6 +26,7 @@ from .test_widgets import HELLO_MANIFEST, package, widget_item
 REQUIRED = sorted(
     widget_id
     for widget_id in DEFAULT_REGISTRY.widget_types
+    if widget_id != "photo-frame"  # Examples never load pictures.
     if any(
         source["required"]
         for source in DEFAULT_REGISTRY.package(widget_id).manifest["sources"]
@@ -76,13 +77,14 @@ async def test_agenda_preview_keeps_example_events_out_of_code_and_delivery(call
 @pytest.mark.parametrize(
     "item",
     [
+        widget_item("photo-frame"),
         widget_item("countdown"),
         widget_item("clock"),
         widget_item("sensor-card", sources={"entities": [{"id": "sensor.gone"}]}),
         {**widget_item("weather"), "hidden": True},
     ],
 )
-async def test_no_example_for_optional_picks_selected_entities_or_hidden_items(
+async def test_no_example_for_pictures_optional_picks_selected_entities_or_hidden_items(
     hass, item
 ):
     value = validate_dashboard(dashboard([item]), DEFAULT_REGISTRY)

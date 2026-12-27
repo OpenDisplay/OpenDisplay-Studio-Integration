@@ -653,6 +653,7 @@ that may change unnoticed. The default returns `value`.
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 | `home_energy` | none | The sources of the energy dashboard, their power sensors and their long-term statistics. It is for `homeData` |
+| `media_folder` | `change`: `hour`, `6_hours`, `day` or `week`; `order`: `name` or `mixed` | The names of the files in a folder of Home Assistant's media |
 | `display_status` | none | The battery sensor of the display, and its signal from Home Assistant's Bluetooth. It is for `displayData` |
 
 **`entity_state`** ([source][entity-state]):
@@ -860,6 +861,24 @@ pick. It never returns the names or ids of the meters:
 | `signal` | 0 to 4 bars, or `None` when Bluetooth has not heard the display for some minutes. A bar more from -90, -80, -70 and -60 dBm. Another number of bars alone sends no picture |
 
 Without a display, all but `drawn_at` are unknown.
+
+**`media_folder`** ([source][media-folder]) shows the pictures of a folder in turn. The source is the
+path of any picture in it, `/media/<source>/…`. That picture need not exist any more.
+
+| Key | Value | When the folder cannot be read |
+|---|---|---|
+| `id` | The source | same |
+| `missing` | `False` | `True` |
+| `picture` | The path of the picture for the `url` of a `dlimg`, or `None` if there is none | `None` |
+| `until` | When the next one is shown, in UTC. `None` with fewer than two pictures. It is the [next change](#when-it-changes) | `None` |
+
+- Pictures are files with the ending `jpg`, `jpeg`, `png`, `webp`, `gif` or `bmp`. Hidden files,
+  links and subfolders are left out, and so is everything after the first 5,000 by name.
+- Which one is shown depends only on the local time and the files. Nothing is stored, and all displays
+  show the same one. A day begins at midnight and a week on Monday.
+- With `mixed` each round is mixed anew, so two can have the same order by chance. Every picture
+  comes once in a round, and none twice in a row.
+- The log never has the path. A folder that cannot be read is `missing`, without a reason.
 
 #### Package providers
 
@@ -1687,6 +1706,9 @@ primitive, so both use the same controls:
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
+For `data: media_folder` use the selector `media: { accept: ["image/*"] }`. The panel stores the path of
+the picked file and names its folder below the picker. Clearing the field removes the pick.
+A file from another media source leaves the previous pick in place.
 Below the picker, each pick has an expandable row with its `perSource` fields. When exactly one pick
 is replaced by another in its place, the new one keeps those fields, except an attribute.
 
@@ -1869,6 +1891,7 @@ The generated [catalog page](widgets/README.md) has every option and pictures. I
 | [`hero-weather`][w-hero] | `weather`, 1 | 320 × 200 | 160 × 80 | `weather_forecast` | `decimals`, `accentColor` |
 | [`history-chart`][w-history] | `entities`, 1–4 | 400 × 200 | 200 × 100 | `entity_history` | `span` (`hours`, `4-weeks`, `3-months`, `12-months`, `5-years`), `hours`, `bars`, `low`, `high`, `showLegend`, `use24h` |
 | [`hourly-weather-chart`][w-hourly] | `weather`, 1 | 400 × 200 | 200 × 100 | `weather_forecast` | `hours`, `rain`, `use24h`, `accentColor` |
+| [`photo-frame`][w-photo] | `folder`, 1 | 320 × 240 | 160 × 80 | `media_folder` | `change`, `order`, `fit` |
 | [`room-status`][w-room] | `calendar`, 1 | 240 × 160 | 160 × 80 | `calendar_events` | `title`, `showTitles`, `busyColor`, `ignore` |
 | [`school-timetable`][w-school] | `calendars`, 1 | 800 × 480 | 360 × 200 | `calendar_events` | `days`, `weekend`, `aliases`, `stripText`, `highlightColor` |
 | [`section-title`][w-section] | none | 280 × 48 | 80 × 24 | none | `text`, `icon`, `align`, `showLine`, `size` |
@@ -2089,6 +2112,7 @@ _To be written._
 [docs-generator]: ../scripts/widget_docs.py
 [w-device]: ../custom_components/opendisplay_studio/widgets/device_card/widget.yml
 [device-entities]: ../custom_components/opendisplay_studio/data_providers/device_entities.py
+[media-folder]: ../custom_components/opendisplay_studio/data_providers/media_folder.py
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-attribute]: ../custom_components/opendisplay_studio/data_providers/entity_attribute.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py
@@ -2177,6 +2201,7 @@ _To be written._
 [w-countdown]: ../custom_components/opendisplay_studio/widgets/countdown
 [w-gauge]: ../custom_components/opendisplay_studio/widgets/gauge
 [w-hero]: ../custom_components/opendisplay_studio/widgets/hero_weather
+[w-photo]: ../custom_components/opendisplay_studio/widgets/photo_frame
 [w-hourly]: ../custom_components/opendisplay_studio/widgets/hourly_weather_chart
 [w-list]: ../custom_components/opendisplay_studio/widgets/sensor_list
 [w-room]: ../custom_components/opendisplay_studio/widgets/room_status

@@ -23,12 +23,15 @@ from custom_components.opendisplay_studio.delivery_news import async_watch_deliv
 from custom_components.opendisplay_studio.sent_pictures import async_watch_other_senders
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
+from . import test_media_folder
 from . import test_paced_sends as paced
 from .test_delivery_status import SleepingDisplays
+from .test_images import logged_by_studio, png
 from .test_items import text
 from .test_long_term_statistics import ENTITY as METER_ID
 from .test_long_term_statistics import METER, import_amounts
 from .test_paced_sends import at, by_hand, is_waiting
+from .test_preview_sending import as_picture
 from .test_send_dashboard import (
     SMALL,
     LatestWins,
@@ -43,6 +46,7 @@ from .test_widgets import widget_item
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+    from pathlib import Path
 
     from homeassistant.components.recorder import Recorder
     from homeassistant.core import Event, HomeAssistant
@@ -50,6 +54,7 @@ if TYPE_CHECKING:
     from .test_paced_sends import Call, Home
 
 home = paced.home
+media_folder = test_media_folder.folder
 call = paced.call
 
 TEMPERATURE = "sensor.temperature"
@@ -220,6 +225,38 @@ class TestWhenItIsDrawn:
 
         assert kept.drawn == ["Days", "Days"]
         await kept.hass.config.async_set_time_zone(zone)
+
+    async def test_the_next_photo_reaches_the_display_on_the_hour(
+        self,
+        kept: Kept,
+        uploads: Uploads,
+        media_folder: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        (media_folder / "private-a.png").write_bytes(png("black"))
+        (media_folder / "private-b.png").write_bytes(png("white"))
+        value = design(deviceId=kept.home.hall)
+        value["items"] = [
+            widget_item(
+                "photo-frame",
+                sources={"folder": [{"id": test_media_folder.CHOSEN}]},
+                options={"change": "hour"},
+            )
+        ]
+        dashboard = await kept.studio.dashboards.async_create(value)
+        await kept.show(dashboard, longestMinutes=A_DAY)
+        await kept.until(59.9)
+        assert len(uploads.calls) == 1
+        first = as_picture(uploads.pictures[kept.home.hall])
+        await kept.until(60.2)
+        second = as_picture(uploads.pictures[kept.home.hall])
+        assert {image.getpixel((100, 100)) for image in (first, second)} == {
+            (0, 0, 0),
+            (255, 255, 255),
+        }
+        logged = logged_by_studio(caplog)
+        for name in ("Family", "gone.jpg", "private-a.png", "private-b.png"):
+            assert name not in logged
 
     async def test_when_the_attribute_that_it_shows_changes(
         self, kept: Kept, uploads: Uploads

@@ -403,3 +403,37 @@ test("a delayed preview of another dashboard cannot show the last example", asyn
   await openDashboard(page, "Hallway overview");
   await expect(page.locator("ods-canvas img")).toHaveCount(0);
 });
+
+test("any picture chooses a media folder, but not one of another media source", async ({
+  page,
+}) => {
+  await libraryItem(page, "Photo frame").click();
+  const picture = page.getByLabel("Any picture in the folder");
+  const folder = page.getByText("Selected folder: “our family”");
+  const refusal = page.getByText(
+    "Choose a picture from Home Assistant's own media."
+  );
+
+  await picture.fill("media-source://media_source/local/our%20family/a.jpg");
+  await expect(folder).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+
+  await picture.fill("media-source://image_upload/0123abcd");
+  await expect(refusal).toBeVisible();
+  await expect(folder).toBeVisible();
+
+  const savedFolder = async () =>
+    (await savedWidgets(page)).find(({ type }) => type === "photo-frame")
+      ?.sources.folder;
+  expect(await savedFolder()).toEqual([
+    { id: "/media/local/our family/a.jpg" },
+  ]);
+
+  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
+  await page.getByRole("treeitem", { name: "photo-frame_1" }).click();
+  await expect(refusal).toHaveCount(0);
+  await page.locator(".widget-source button").click();
+  await expect(refusal).toHaveCount(0);
+  await expect(folder).toHaveCount(0);
+  expect(await savedFolder()).toEqual([]);
+});

@@ -2726,6 +2726,11 @@ export const german: StringsOverride = {
     empty: "Kein Bild",
   },
 
+  mediaFolder: {
+    shows: (folder) => `Gewählter Ordner: „${folder}“`,
+    ownMedia: "Wähle ein Bild aus den eigenen Medien von Home Assistant.",
+  },
+
   photoPart: {
     choose: "Sichtbaren Teil wählen",
     help: "Der helle Teil bleibt, der Rest wird abgeschnitten. Zieh irgendwo auf dem Foto, um ihn zu bewegen, oder nimm die Pfeiltasten.",

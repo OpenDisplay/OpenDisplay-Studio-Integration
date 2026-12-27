@@ -183,8 +183,8 @@ def test_a_hidden_option_changes_nothing(widget_id: str, state_id: str) -> None:
                 assert all(one == seen[0] for one in seen), f"{chosen} at {size}"
 
 
-def test_every_built_in_hides_something() -> None:
-    assert all(needed_options(widget_id) for widget_id in FIELDS)
+def test_only_the_photo_frame_always_shows_all_its_options() -> None:
+    assert {key for key in FIELDS if not needed_options(key)} == {"photo-frame"}
 
 
 @pytest.mark.parametrize(

@@ -56,13 +56,18 @@ import {
 } from "./dev-widget-versions";
 import { hasSameContent } from "./dashboards";
 import { createId } from "./ids";
+import { mediaAddress } from "./image-source";
 import { loadPrimitiveDefinitions } from "./primitive-definitions";
 import { primitiveBounds } from "./primitive-shape";
 import { hexFromRgb, rgbFromHex, type Rgb } from "./color-codes";
 import { createPrimitive } from "./primitives";
 import { allItems, findItem, isAutomatic, locate } from "./tree";
 import { mockConvertedWidget } from "./dev-conversion";
-import { optionDefaults, widgetsAwaitingSources } from "./widget-fields";
+import {
+  isRecord,
+  optionDefaults,
+  widgetsAwaitingSources,
+} from "./widget-fields";
 import { loadWidgetDefinitions } from "./widget-definitions";
 import { isContrastWarning } from "./warning-text";
 import type {
@@ -626,7 +631,7 @@ const defineForm = (): void => {
         else if (isColor) {
           input.value = current ? hexFromRgb(current as Rgb) : "";
         } else if (Array.isArray(current)) input.value = current.join(", ");
-        else input.value = String(current ?? "");
+        else input.value = mediaAddress(current);
         input.addEventListener(
           isBoolean || isColor ? "change" : "input",
           () => {
@@ -647,6 +652,12 @@ const defineForm = (): void => {
           }
         );
         label.append(input);
+        if (isRecord(selector.media) && selector.media.clearable && current) {
+          const clear = document.createElement("button");
+          clear.textContent = "×";
+          clear.onclick = () => this.updateValue(name, undefined);
+          label.append(clear);
+        }
         return label;
       }
       /** The picker for one entity; several are a text with commas here. */

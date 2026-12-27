@@ -2756,6 +2756,11 @@ export const strings = {
     empty: "No image",
   },
 
+  mediaFolder: {
+    shows: (folder: string): string => `Selected folder: “${folder}”`,
+    ownMedia: "Choose a picture from Home Assistant's own media.",
+  },
+
   photoPart: {
     choose: "Choose the visible part",
     help: "The bright part stays, the rest is cut off. Drag anywhere on the photo to move it, or use the arrow keys.",
