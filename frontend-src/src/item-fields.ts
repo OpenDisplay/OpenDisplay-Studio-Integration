@@ -4,6 +4,7 @@ import { isBoxPrimitive, primitiveBounds } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
 import { hasStoredLimits, MAX_WIDGET_PADDING } from "./stored-limits";
 import { strings } from "./strings";
+import { isBoxedText } from "./text-box";
 import type {
   Dashboard,
   HaFormSchema,
@@ -20,7 +21,8 @@ import type {
 export interface LayoutField {
   label: string;
   key: string;
-  value: number;
+  /** Nothing if the primitive leaves it unset. */
+  value: number | null;
   min: number;
   max: number;
   /** The field is one the primitive stores itself, so it can be an expression. */
@@ -51,7 +53,7 @@ export const definitionFor = (
 const layoutField = (
   label: string,
   key: string,
-  value: number,
+  value: number | null,
   min: number,
   max: number,
   stored = false,
@@ -122,10 +124,11 @@ const storedLayoutField = (
   const [first, last] = isStored
     ? positionRange(coordinateLimit)
     : [0, coordinateLimit];
+  const value = values[field.key] ?? null;
   return layoutField(
     field.label,
     field.key,
-    Number(values[field.key]),
+    value === null ? null : Number(value),
     isCoordinate ? first : resolveLimit(field.min, display, 0),
     isCoordinate ? last : resolveLimit(field.max, display, coordinateLimit),
     true,
@@ -146,6 +149,45 @@ const isNumeric = (field: PrimitiveField): boolean =>
 const isGridField = (field: PrimitiveField): boolean =>
   isNumeric(field) && !field.optional;
 
+/** The width of the box of a text that shrinks, or its wrap width without one. */
+const WIDTH_KEY = "max_width";
+const HEIGHT_KEY = "fit_height";
+
+/** The numbers of a text that shrinks to its box, whose names differ from those without one. */
+const boxNames = (): Array<[string, string]> => [
+  [WIDTH_KEY, strings.fields.boxWidth],
+  [HEIGHT_KEY, strings.fields.boxHeight],
+  ["size", strings.fields.largestSize],
+  ["min_size", strings.fields.smallestSize],
+];
+
+const gridFields = (
+  item: PrimitiveItem,
+  { fields }: PrimitiveDefinition
+): PrimitiveField[] => {
+  const numbers = fields.filter(
+    (field) => field.section === "layout" && isGridField(field)
+  );
+  if (!isBoxedText(item)) return numbers;
+  const box = boxNames().flatMap(([key, label]) => {
+    const field = fields.find((candidate) => candidate.key === key);
+    return field ? [{ ...field, label }] : [];
+  });
+  return [...numbers.filter(({ shape }) => shape === "coordinate"), ...box];
+};
+
+/** Whether an element can shrink to a box of its own. */
+export const canShrink = (
+  item: StudioItem,
+  definitions: PrimitiveDefinition[]
+): item is PrimitiveItem =>
+  item.kind === "primitive" &&
+  Boolean(
+    definitionFor(item, definitions)?.fields.some(
+      ({ key }) => key === HEIGHT_KEY
+    )
+  );
+
 /** The layout fields a primitive stores itself, straight from its definition. */
 const storedLayoutFields = (
   item: PrimitiveItem,
@@ -154,11 +196,9 @@ const storedLayoutFields = (
 ): LayoutFields => {
   const values: Record<string, unknown> = { ...item.primitive };
   const isStored = hasStoredLimits(dashboard.items, item);
-  const grid = definition.fields
-    .filter((field) => field.section === "layout" && isGridField(field))
-    .map((field) =>
-      storedLayoutField(field, values, dashboard.display, isStored)
-    );
+  const grid = gridFields(item, definition).map((field) =>
+    storedLayoutField(field, values, dashboard.display, isStored)
+  );
   return { grid, extra: [] };
 };
 
@@ -283,7 +323,8 @@ export const fieldFormSchema = (
  * The fields of a primitive the panel shows as controls of their own, from its definition.
  * Numbers in the layout section have inputs in the layout grid; anything else in that
  * section, such as the anchor, is listed with `layout`. Fields the backend fixes are left out,
- * and so are those that a dialog chooses, unless `withStudio` asks for them.
+ * and so are those that a dialog chooses, unless `withStudio` asks for them. The width of the box
+ * of a text is with its layout.
  */
 export const primitiveFields = (
   item: PrimitiveItem,
@@ -295,6 +336,7 @@ export const primitiveFields = (
     (field) =>
       (field.visible !== false || (withStudio && field.studio)) &&
       field.section === section &&
+      !(field.key === WIDTH_KEY && isBoxedText(item)) &&
       (section === "appearance" || !isGridField(field))
   );
 

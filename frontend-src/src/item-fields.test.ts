@@ -195,6 +195,23 @@ describe("primitiveFields", () => {
     ]);
   });
 
+  it("puts the size and the box of a text that shrinks into the layout", () => {
+    const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
+    const { grid } = layoutFields(text, dashboard, primitiveDefinitions);
+
+    expect(grid.map(({ key, label, value }) => [key, label, value])).toEqual([
+      ["x", "X", 0],
+      ["y", "Y", 0],
+      ["max_width", "Box width", 101],
+      ["fit_height", "Box height", 41],
+      ["size", "Largest size", 32],
+      ["min_size", "Smallest size", null],
+    ]);
+    // "Reset" and the settings of several elements would take away the width of the box.
+    expect(names(text, "appearance")).not.toContain("max_width");
+    expect(names(text, "layout")).toEqual(["anchor", "rotation"]);
+  });
+
   it("lists what is not a number in the layout section with the layout, the anchor first", () => {
     expect(names(textItem(), "layout")).toEqual(["anchor", "rotation"]);
     expect(names(circleItem(), "layout")).toEqual(["rotation"]);

@@ -35,3 +35,27 @@ export const withDrawnBox = (
     fit_height: height === undefined ? primitive.fit_height : drawn.height,
   };
 };
+
+/** The smallest size at first: smaller letters are hard to read on such displays. */
+const READABLE_SIZE = 12;
+
+/** What a text stores that begins to shrink: a box in which it stays as it is `drawn` now. */
+export const boxAround = (
+  { primitive, expressions }: PrimitiveItem,
+  drawn: ItemBounds,
+  displayWidth: number
+): Partial<TextPrimitive> | undefined => {
+  if (primitive.type !== "text") return undefined;
+  const { size, stroke_width: stroke = 0 } = primitive;
+  const letters = expressions?.size === undefined ? size : drawn.height;
+  // The backend also counts the space after the last letter, which is not in `drawn`.
+  const width = Math.ceil(drawn.width + letters / 8 + 2 + 2 * stroke);
+  return {
+    max_width: primitive.max_width ?? Math.min(width, displayWidth),
+    fit_height: Math.ceil(drawn.height),
+    min_size: Math.min(size, READABLE_SIZE),
+  };
+};
+
+/** What a text no longer has that stops shrinking. The width stays, as its wrap width. */
+export const NO_BOX = { fit_height: null, min_size: null };

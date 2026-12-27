@@ -34,6 +34,7 @@ import {
 import { hasColors } from "./palettes";
 import { strings } from "./strings";
 import {
+  canShrink,
   hasCornerFields,
   layoutFields,
   primitiveFields,
@@ -41,6 +42,8 @@ import {
 } from "./item-fields";
 import { isYamlOnly, layoutChoiceOf } from "./layout-controls";
 import { VISIBLE_KEY } from "./expressions";
+import { itemBounds } from "./item-box";
+import { boxAround, isBoxedText, NO_BOX } from "./text-box";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
@@ -126,6 +129,14 @@ const rotationField = (): PrimitiveField => ({
 const visibilityField = (): PrimitiveField => ({
   key: VISIBLE_KEY,
   label: strings.expression.visibleLabel,
+  shape: "boolean",
+  section: "layout",
+});
+
+/** Whether a text gets smaller until it fits into a box of its own. */
+const shrinkField = (): PrimitiveField => ({
+  key: "shrink",
+  label: strings.inspector.shrink,
   shape: "boolean",
   section: "layout",
 });
@@ -816,6 +827,7 @@ export class OdsInspector extends LitElement {
         .label=${field.label}
         .fieldKey=${field.key}
         .unit=${field.unit}
+        placeholder="—"
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}
@@ -1053,6 +1065,38 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onShrinkChoice(
+    event: OdsEvent<"primitive-field-change">,
+    item: PrimitiveItem
+  ): void {
+    event.stopPropagation();
+    if (event.detail.value !== true) {
+      emit(this, "primitive-fields-reset", { values: NO_BOX });
+      return;
+    }
+    const measured = measuredBox(this, item);
+    const drawn = itemBounds(item, measured);
+    const box = boxAround(item, drawn, this.dashboard.display.width);
+    if (box) emit(this, "primitive-change", { value: { ...box } });
+  }
+
+  /** Lets a text get smaller until it fits into its box. */
+  private renderShrinkSwitch(
+    item: StudioItem
+  ): TemplateResult | typeof nothing {
+    if (!canShrink(item, this.primitives)) return nothing;
+    return html`
+      <ods-value-field
+        .field=${shrinkField()}
+        .value=${isBoxedText(item)}
+        .disabled=${item.locked}
+        @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
+          this.onShrinkChoice(event, item)}
+      ></ods-value-field>
+      ${this.renderHelp(strings.inspector.shrinkHelp)}
+    `;
+  }
+
   private onRotationChoice(event: OdsEvent<"primitive-field-change">): void {
     event.stopPropagation();
     emit(this, "rotation-change", { degrees: Number(event.detail.value) });
@@ -1178,6 +1222,7 @@ export class OdsInspector extends LitElement {
             `
           : nothing
       }
+      ${this.renderShrinkSwitch(item)}
       ${item.kind === "primitive" ? this.renderValueFields(item, "layout", isEditable) : nothing}
     `;
   }
@@ -1211,6 +1256,7 @@ export class OdsInspector extends LitElement {
       )}
       ${this.renderFullSides(item, parent)} ${this.renderRotation(item, parent)}
       ${extra.map((field) => this.renderLayoutField(field, item))}
+      ${this.renderShrinkSwitch(item)}
       ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
       ${this.renderCornerToggle(item)}
       ${
