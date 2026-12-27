@@ -1,7 +1,7 @@
-import type { nothing } from "lit";
-import { css, html, LitElement, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { STUDIO_INTEGRATION_PAGE } from "./integrations-page";
 import { dashboardStats, type WidgetUse } from "./settings-stats";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
@@ -67,6 +67,14 @@ export class OdsSettingsOverview extends LitElement {
         color: var(--studio-muted);
         font-size: 12px;
       }
+      .assistants {
+        margin: 24px 0 0;
+        font-size: 13px;
+      }
+      .assistants a {
+        color: var(--studio-accent);
+        font-weight: 500;
+      }
       .none {
         color: var(--studio-muted);
         font-size: 13px;
@@ -77,6 +85,8 @@ export class OdsSettingsOverview extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ type: Number }) public fontCount = 0;
+  /** Whether AI assistants may use Studio, if that is known. */
+  @property({ attribute: false }) public assistantsOn?: boolean;
 
   private renderTile(label: string, value: number): TemplateResult {
     return html`
@@ -114,7 +124,19 @@ export class OdsSettingsOverview extends LitElement {
     `;
   }
 
-  protected render(): TemplateResult | typeof nothing {
+  private renderAssistants(): TemplateResult | typeof nothing {
+    if (this.assistantsOn === undefined) return nothing;
+    const { assistantsOn, assistantsOff, changeAssistants } =
+      strings.settings.overview;
+    return html`
+      <p class="assistants">
+        ${this.assistantsOn ? assistantsOn : assistantsOff}.
+        <a href=${STUDIO_INTEGRATION_PAGE}>${changeAssistants}</a>
+      </p>
+    `;
+  }
+
+  protected render(): TemplateResult {
     const stats = dashboardStats(this.dashboards, this.widgets);
     const overview = strings.settings.overview;
     return html`
@@ -125,7 +147,7 @@ export class OdsSettingsOverview extends LitElement {
         ${this.renderTile(overview.fontsInstalled, this.fontCount)}
       </ul>
       <h2>${overview.mostUsed}</h2>
-      ${this.renderWidgetUse(stats.widgetUse)}
+      ${this.renderWidgetUse(stats.widgetUse)} ${this.renderAssistants()}
     `;
   }
 }

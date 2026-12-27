@@ -444,6 +444,9 @@ test("a new element is turned with the container it is let go in", async ({
   // Its size is known at once; a Text is measured only after it is let go.
   await libraryItem(page, "Rectangle").hover();
   await page.mouse.down();
+  // In the box as it is seen, but below it as it is stored.
+  await pointAt(page, 200, 190);
+  await expect(outline(page, "box")).toHaveClass(/drop-target/);
   await pointAt(page, 200, 150);
   await page.mouse.up();
 

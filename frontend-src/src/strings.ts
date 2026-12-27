@@ -2208,6 +2208,9 @@ export const strings = {
       mostUsed: "Widgets in your dashboards",
       noneUsed: "No widget is on a dashboard yet.",
       times: (count: number): string => `${count}×`,
+      assistantsOn: "AI assistants: on",
+      assistantsOff: "AI assistants: off",
+      changeAssistants: "Change this in Home Assistant",
     },
     fonts: {
       install: "Install font",
