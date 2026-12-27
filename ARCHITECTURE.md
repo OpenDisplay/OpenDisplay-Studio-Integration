@@ -414,6 +414,18 @@ change makes a display due that Studio keeps up to date, but only if its battery
 battery sensor of the linked display is among the `dependencies`, unless the mark is turned off, so
 that an open editor follows it.
 
+### Native colors of a display
+
+`PictureTraits.colors` has the palette of the display and the dithering method, or None for full
+color: without a fitting `epaper-dithering` in memory, for a color scheme that Studio does not know,
+for a drive mode, or if the picture has another size than the display. `native_palette` in
+`devices.py` keeps the last palette of each display in memory for the time that it is not loaded,
+and else takes that of the dashboard. `OdlRenderResult.has_native_colors` says whether the step
+worked. Only then `sending.py` asks for `dither_mode: none`. Otherwise the upload has the method of
+the dashboard. `panel_traits` is what a display is set up as. It is part of `picture_key`, and is
+compared before each upload with what it was when the picture was drawn. See the [color
+spec](docs/color-spec.md).
+
 ### Pause
 
 `pauses.py` (`Pauses`) keeps which displays are paused in `opendisplay_studio.pauses`:
@@ -1413,14 +1425,28 @@ of its MCP Server, so off means not registered. Until the switch is on, neither 
 nor anything of `helpers.llm` is loaded. The overview in the settings only tells the state of the
 switch (`assistant_access`).
 
-- Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
-  went off. Only an active administrator gets an answer. A voice device names no user, and the users
-  of Home Assistant itself, such as that of the Supervisor, are no persons.
+- Each call of a tool asks `async_refusal` before the work and once more before the answer goes out,
+  because a chat keeps its tools after the switch went off, also while one of them works. Only an
+  active administrator gets an answer. A voice device names no user, and the users of Home Assistant
+  itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`.
-  They only read, and an answer goes to the provider of the assistant. So a list has only ids,
-  names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- The tools only read, and an answer goes to the provider of the assistant. In `assistant_tools.py`
+  are `list_displays`, `list_dashboards` and `read_dashboard`. Both lists have only ids, names,
+  sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- `assistant_elements.py` has `list_elements` and `describe_elements`. They read the loaded packages
+  and the definitions of the primitives at each call and have no list of their own, so a new package
+  or field is in the next answer. A broken package is in neither, nor is one whose type is not plain
+  or longer than a dashboard can store. The 8 types that one call may describe fit 32 KB, whichever
+  of Studio they are. An answer that is larger is refused.
+- With the type `format`, `describe_elements` tells what all dashboards have in common
+  (`assistant_format.py`): the frame, containers, the grid of a Basic dashboard, palettes, layout
+  rules, limits and one example. Each number and each choice is a constant or a definition that the
+  validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
+  a new limit needs an entry there. Only the sentences are written by hand.
+- An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
+  through the same rule as a dashboard, with no entity taken as shared, because its maker can write
+  anything there. The texts of Studio are given as they are.
 - `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
   A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
   still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken
@@ -1431,11 +1457,12 @@ switch (`assistant_access`).
 - An entity is shown if it exists here and is shared under "Voice assistants".
 - Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
   signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
-  digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
-  breaks and without them and the blanks around them. The color marks of the renderer, such as
-  `[red]`, are taken out before that. The names in both lists follow the same rule, and the lists
-  are sorted by what is shown. Known icons, the fonts of Studio and the random id of an element are
-  shown too.
+  digits, unless it is a number, a time, a day or an abbreviation. With a letter directly before it,
+  a number counts as a part of an id, such as `esp32.123`. It has to pass with its line breaks and
+  without them and the blanks around them. The color marks of the renderer, such as `[red]`, are
+  taken out before that. The names in both lists follow the same rule, and the lists are sorted by
+  what is shown. Known icons, units (`_UNITS`), the fonts of Studio and the random id of an element
+  are shown too.
 - A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
   numbers that are plain on their own and together, and functions in `_READING` that begin with the
   written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
@@ -1445,9 +1472,18 @@ switch (`assistant_access`).
   of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
   if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
   One with a hidden entity loses the texts, attributes and states that may tell of it.
-- Hiding reads the state of no entity. Asking whether an entity is shared is not free of effects:
-  Home Assistant stores its own default for one that it was never asked about, and may look at its
-  device class for that. Studio asks only about entities that the dashboard names.
+- Hiding reads the state of no entity. `is_shared` only reads the choice that Home Assistant has
+  stored. It does not use `async_should_expose`, which stores the default of Home Assistant for an
+  entity without a choice. Such an entity counts as not shared, and the page "Expose" does not list
+  it either. There are few: Assist (`conversation`) stores a choice for each entity when Home
+  Assistant starts and when a new one appears.
+- `find_entities` (`assistant_entities.py`) asks first what is shared and then searches only the
+  texts that the answer shows, so it finds nothing by a hidden name or area. `more` counts only what
+  was found, the order is that of the shown names, and each answer has the same sentence on how to
+  share more. Of a state it reads the name, the unit and the device class. A unit is shown if it
+  is one of `_UNITS` or plain. Those are the units of all device classes, and the prices for energy
+  or a volume in the currencies of Home Assistant. An unknown source is refused by its definition
+  alone, and so is one that filters by something that is not plain.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
@@ -1552,7 +1588,16 @@ place.
 
 A pasted SVG drawing is turned into a PNG by `resvg-py`, in a short process of its own
 (`svg_drawings.py` starts `svg_helper.py`). Studio never imports that library, because it would hold
-up all of Home Assistant. The process takes one of the two render places, and no Image uses it yet.
+up all of Home Assistant. The process takes one of the two render places.
+
+`svg_pictures.py` exchanges each Image whose address holds an SVG (`data:image/svg+xml`) for the same
+Image with a PNG, before the pictures are loaded. From there on it is treated as a photo. The PNG has
+the size that the frame needs, with 4 million pixels at most, so its edges stay sharp. The drawing is
+cleaned again each time, because a file or a template can bring one that was never cleaned. One that
+is refused or fails becomes a gray box with a warning, which never quotes it, and the rest is drawn.
+The Code view has the PNG too, because ODL knows no SVG.
+
+About the process:
 
 - It gets no environment, and after it has loaded the library it can open no file and no connection.
   It has 256 MB of memory. A system that refuses one of these limits draws no SVG at all.

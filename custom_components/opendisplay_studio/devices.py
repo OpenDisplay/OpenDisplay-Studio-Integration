@@ -89,6 +89,9 @@ class _Panel(NamedTuple):
     color_scheme: Any
     # In degrees, None for a version of the library that does not know it.
     rotation: Any
+    # What OpenDisplay from HACS draws in for each upload, None for the ordinary way. A
+    # drive mode can have other colors than the panel.
+    drive_mode: Any
 
     @property
     def size(self) -> tuple[int, int]:
@@ -110,7 +113,13 @@ def _read_panel(runtime: Any) -> _Panel:
     color_scheme = panel.color_scheme_enum
     # Its name is needed later.
     getattr(color_scheme, "name", None)
-    return _Panel(width, height, color_scheme, getattr(panel, "rotation_enum", None))
+    return _Panel(
+        width,
+        height,
+        color_scheme,
+        getattr(panel, "rotation_enum", None),
+        getattr(runtime, "drive_mode", None),
+    )
 
 
 def _read_pixels_per_mm(runtime: Any) -> float | None:
@@ -389,6 +398,27 @@ def display_size(hass: HomeAssistant, device_id: str) -> tuple[int, int] | None:
     return None if panel is None else panel.size
 
 
+def native_palette(
+    hass: HomeAssistant, device_id: str | None, designed_for: str
+) -> str | None:
+    """
+    Return the palette of what a display can show, None if Studio does not know it.
+
+    It does not know the colors of a drive mode.
+
+    While the display is not loaded that is the last one seen. For one that was never
+    loaded it is the palette that the dashboard is designed for.
+    """
+    if device_id is None:
+        return designed_for
+    palettes: dict[str, str | None] = hass.data[DOMAIN].display_palettes
+    panel = _own_panel(hass, device_id)
+    if panel is not None:
+        has_mode = panel.drive_mode is not None
+        palettes[device_id] = None if has_mode else known_palette(panel.color_scheme)
+    return palettes.get(device_id, designed_for)
+
+
 def panel_setup(hass: HomeAssistant, device_id: str) -> PanelSetup | None:
     """Return how OpenDisplay has a panel set up, None if it is not loaded."""
     panel = _own_panel(hass, device_id)
@@ -438,18 +468,27 @@ def png_digest(png: bytes) -> str:
     return sha256(png).hexdigest()
 
 
+def panel_traits(hass: HomeAssistant, device_id: str) -> tuple[Any, ...]:
+    """
+    Return the size, colors, rotation and drive mode, empty if it is not loaded.
+
+    After one of them changes, for example turns the display round, the same picture
+    looks different there and has to be sent again.
+    """
+    panel = _own_panel(hass, device_id)
+    if panel is None:
+        return ()
+    palette = known_palette(panel.color_scheme)
+    return (*panel.size, palette, panel.rotation, panel.drive_mode)
+
+
 def picture_key(hass: HomeAssistant, device_id: str, drawing: Drawing) -> str:
     """
     Return what tells a picture on a display from another.
 
-    That is its digest, how it is uploaded, and the display's own size, colours and
-    rotation: after its configuration turns it round, the same picture has to be sent
-    again.
+    That is its digest, how it is uploaded and the `panel_traits`.
     """
-    panel = _own_panel(hass, device_id)
-    traits: list[Any] = []
-    if panel is not None:
-        traits = [*panel.size, _palette(panel.color_scheme), panel.rotation]
+    traits = panel_traits(hass, device_id)
     settings = {**UPLOAD_SETTINGS, **drawing.settings}
     return json.dumps([drawing.digest, settings, traits], sort_keys=True, default=str)
 

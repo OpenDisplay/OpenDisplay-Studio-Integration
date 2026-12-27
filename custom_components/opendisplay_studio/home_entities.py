@@ -20,7 +20,7 @@ from homeassistant.helpers.selector import EntitySelector
 from .devices import entry_ids
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Iterable
 
     from homeassistant.core import HomeAssistant, State
     from homeassistant.helpers.selector import EntitySelectorConfig
@@ -72,10 +72,13 @@ def checked_config(config: dict[str, Any]) -> dict[str, Any] | None:
 class HomeEntities:
     """What exists here at the moment; without Home Assistant, nothing does."""
 
-    def __init__(self, hass: HomeAssistant | None = None) -> None:
-        """Look at the entities that have a state."""
+    def __init__(
+        self, hass: HomeAssistant | None = None, states: Iterable[State] | None = None
+    ) -> None:
+        """Look at the entities that have a state, or only at some of them."""
         self._hass = hass
-        states = hass.states.async_all() if hass else []
+        if states is None:
+            states = hass.states.async_all() if hass else []
         self._states = {state.entity_id: state for state in states}
         self._offered: dict[str, frozenset[str] | None] = {}
 
@@ -102,11 +105,11 @@ class HomeEntities:
         """
         key = json.dumps(config, sort_keys=True, default=str)
         if key not in self._offered:
-            self._offered[key] = self._find_offered(config)
+            self._offered[key] = self.fitting(checked_config(config))
         return self._offered[key]
 
-    def _find_offered(self, config: dict[str, Any]) -> frozenset[str] | None:
-        checked = checked_config(config)
+    def fitting(self, checked: dict[str, Any] | None) -> frozenset[str] | None:
+        """Return the same as `offered`, for what `checked_config` returned."""
         if checked is None or not checked.keys() <= {*_FILTER_KEYS, *_OTHER_KEYS}:
             return None
         included = checked.get("include_entities")
