@@ -1587,3 +1587,11 @@ as `#12ab34` can then give another picture than expected, or a message in its pl
 
 Accepted: the contract for Inklets says which codes to expect. All built-in Inklets take them.
 Since: 17.2b-3
+
+## A new order can be told of the wrong element
+
+If an assistant proposes to move A behind B, the list of changes can say that B got a new place. The
+list compares only the order before and after, and both say the same.
+
+Accepted: the result that the user sees and applies is the right one.
+Since: 22.2a
