@@ -470,14 +470,18 @@ After a restart the text is lost, and nobody can draw the message again. All it 
 the display until its end, or until Studio sends anything else there. Then it is over for good:
 
 - When Studio begins, unless `_is_there_for_sure`: the newest of the last sends is of this message,
-  Studio sent it, it was delivered or nobody can tell, no older picture arrived after it, and the
-  time of the last delivery is not before it. In doubt the display gets a picture too many.
+  Studio sent it, no older picture arrived after it, and it surely counted (`_has_counted`). An
+  unconfirmed send did if the last delivery is not before it and cannot be that of another send at
+  the same time. In doubt the display gets a picture too many.
 - When the upload of the next picture begins, whoever sends that. If it fails, nobody knows what the
   display shows.
 
 If a message is over by then, or the log shows one last that is not wanted, what should be there
-goes out as a return, unless something else was sent after its start. The send of a message, and the
-one that takes its place, are written to the file after 1 second, also without rules.
+goes out as a return, unless something else was sent after its start and counted. One that still
+runs under a rule is no reason for that, so the rule keeps its pace. Until another picture has
+arrived, the record of a message that a return has to replace stays in the file (`_left`), or the
+next restart would lose the reason. It does not run any more and is not told. The send of a message,
+and the one that takes its place, are written to the file after 1 second, also without rules.
 
 `running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`: `{"displays":
 {<owner>: {"running": [...], "checkedAt": <time>, "place": {...}}}}`. The owner is the device ID so

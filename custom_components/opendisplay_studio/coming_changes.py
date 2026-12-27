@@ -36,7 +36,6 @@ from .what_runs import (
     Target,
     end_of,
     ends_at,
-    is_message_id,
     nobody_wants,
     source_of,
     still_running,
@@ -330,9 +329,9 @@ class _Day:
     def _shown(self) -> str | None:
         """Return the dashboard that should be there. The normal one may be a Draft."""
         target = self._target()
-        if target is None or not self._can_show(target.dashboard_id):
-            return None
-        return target.dashboard_id
+        if target and (target.is_message or self._can_show(target.dashboard_id)):
+            return target.dashboard_id
+        return None
 
     @property
     def sent_after_pause(self) -> str | None:
@@ -343,7 +342,8 @@ class _Day:
     @property
     def _is_refreshed(self) -> bool:
         """Whether what should be there is sent again. A message goes out only once."""
-        return self._is_automatic and not is_message_id(self._shown() or "")
+        target = self._target()
+        return self._is_automatic and not (target and target.is_message)
 
     def _told(self) -> str | None:
         """Return the dashboard that should be there. None if another picture stays."""

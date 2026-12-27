@@ -139,11 +139,12 @@ def test_a_message_is_stored_without_its_text() -> None:
     running = replace(running, more={"step": 3})
 
     stored = running.as_dict()
-    restored = restored_running(stored)
+    restored = restored_running({**stored, "text": "Pizza"})
 
     assert stored == {**STORED_MESSAGE, "step": 3}
-    assert "Pizza" not in repr(running)
     assert restored is not None
+    assert restored.as_dict() == stored
+    assert "Pizza" not in repr(running)
     assert restored.has_lost_text
     assert end_of(restored, {}.get, UTC) == at(10)
     # The clock went back by an hour. It does not last longer than it was meant to.
@@ -227,6 +228,8 @@ def test_messages_run_in_the_order_of_all_starts() -> None:
         return target and target.dashboard_id
 
     assert [shown(minute) for minute in (3, 7, 21, 60)] == ["L", "M", "K", "N"]
+    # A rule can have any ID.
+    assert len(with_started(running, Running("K", at(4)), rules.get)) == 5
 
 
 def _newest(

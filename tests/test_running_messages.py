@@ -8,12 +8,14 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 import pytest
+from homeassistant.core import Context
 from PIL import Image
 
 from custom_components.opendisplay_studio import sending
 from custom_components.opendisplay_studio.delivery_record import Delivery
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.devices import Drawing, png_digest
+from custom_components.opendisplay_studio.display_refresher import _origin_of
 from custom_components.opendisplay_studio.running_rules import TooManyMessagesError
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.schedule_copies import (
@@ -68,9 +70,11 @@ class Messages:
         self.hall = wall.hall
         self.rules = wall.studio.running_rules
 
-    def begin(self, minutes: int) -> None:
+    def begin(
+        self, minutes: int, text: str = WORDS, context: Context | None = None
+    ) -> None:
         end = self.wall.studio.running_rules.show_message(
-            self.hall, WORDS, timedelta(minutes=minutes)
+            self.hall, text, timedelta(minutes=minutes), context
         )
         assert end == at(self.wall.minute + minutes)
 
@@ -85,7 +89,8 @@ class Messages:
         assert target is not None
         assert change is not None
         cause = cause or change.cause
-        request = sending.SendRequest("switch", force=False, context=None, cause=cause)
+        origin = _origin_of(change)
+        request = sending.SendRequest(origin, force=False, context=None, cause=cause)
         number = self.wall.studio.sent_pictures.number_request()
         running.note_drawing(self.hall, change)
         drawing = Drawing(
@@ -94,7 +99,7 @@ class Messages:
             {},
             target.dashboard_id,
             request=number,
-            origin="switch",
+            origin=origin,
         )
         with sending._logged(hass, [self.hall], request, target.dashboard_id) as sends:
             send = sends[self.hall]
@@ -131,7 +136,11 @@ async def begin(wall: Wall, *, automatic: bool = False, **changes: Any) -> None:
 
 
 class TestItRuns:
-    @pytest.mark.parametrize("automatic", [True, False])
+    @pytest.mark.parametrize(
+        ("both", "automatic"),
+        [(Uploads, True), (rules.HacsUploads, False)],
+        indirect=["both"],
+    )
     async def test_the_usual_dashboard_comes_back(  # noqa: PLR0913, PLR0917 - the fixtures
         self,
         wall: Wall,
@@ -151,9 +160,15 @@ class TestItRuns:
             entry = hass_storage[DELIVERIES_KEY]["data"]["displays"][wall.hall]
             return str(entry["sends"][-1]["cause"])
 
-        await messages.show(10)
-
+        context = Context()
+        messages.begin(10, context=context)
         running = wall.studio.running_rules
+        change = running.change(wall.hall)
+        assert change is not None
+        assert (change.pace, change.has_fired) == ("at_once", True)
+        assert (change.cause, change.context) == (Cause("message"), context)
+        await messages.send()
+
         told = {"kind": "message", "endsAt": at(11).isoformat()}
         assert running.describe(wall.hall) == told
         assert both.pictures[wall.hall] == PICTURE
@@ -294,7 +309,8 @@ class TestItRuns:
         await wall.add("L", 5, id="messages")
         for minute in range(1, 13):
             await wall.until(minute)
-            await messages.show(1)
+            # The calls count, and not what is drawn.
+            messages.begin(1)
         # The limit of a rule is another one, whatever its ID is.
         assert await wall.start("L")
         wall.studio.auto_refresh.stop()
@@ -318,13 +334,22 @@ class TestItRuns:
         await begin(wall)
         await wall.until(1)
         await messages.show(10)
-        messages.begin(5)
+        messages.begin(5, "Another one")
         await wall.until(2)
+
+        def kept() -> list[tuple[str, str | None]]:
+            running = wall.studio.running_rules.still_running(wall.hall)
+            return [(one.rule_id, one.message.text) for one in running if one.message]
+
+        ran = kept()
+        assert [text for _, text in ran] == [WORDS, "Another one"]
         wall.studio.auto_refresh.stop()
         wall.studio.auto_refresh.start()
+        assert kept() == ran
         await messages.send()
         assert len(await log.sends()) == 3
         await wall.until(6)
+        assert kept() == ran[:1]
         await messages.send()
         wall.studio.auto_refresh.stop()
         wall.studio.auto_refresh.start()
@@ -350,9 +375,12 @@ RESTARTS = {
     "it arrived": Restart(PROVEN, "there"),
     "the integration never confirms": Restart(("core", *PROVEN), "there"),
     "it arrived with the second try": Restart(("fails", "works", "retry"), "there"),
-    "it never went out": Restart((), "return"),
     "it failed": Restart(("fails",), "return"),
     "its upload was only stopped": Restart(("stopped",), "return"),
+    "an older picture arrived while it was stopped": Restart(
+        ("stopped", "older meanwhile"), "return"
+    ),
+    "what a person sent was stopped": Restart((*PROVEN, "person stopped"), "return"),
     "something failed after it": Restart((*PROVEN, "person fails"), "return"),
     "an older picture arrived after it": Restart((*PROVEN, "older"), "return"),
     "a person sent it again": Restart((*PROVEN, "resent"), "nothing"),
@@ -373,7 +401,8 @@ class TestARestart:
         wall, log = messages.wall, messages.wall.studio.send_log
         if step in ("fails", "person fails"):
             uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
-        if step == "stopped":
+        status = uploads.status
+        if step in ("stopped", "person stopped"):
             uploads.status = "superseded"
         if step in ("message", "fails", "stopped"):
             await messages.send()
@@ -381,7 +410,7 @@ class TestARestart:
             uploads.errors.clear()
         elif step == "retry":
             await messages.send(Cause("retry"))
-        elif step in ("person", "person fails"):
+        elif step.startswith("person"):
             await wall.send("X")
         elif step == "rule":
             await wall.start("K")
@@ -392,11 +421,16 @@ class TestARestart:
         elif step == "older":
             # It had waited for the display.
             log.sends(wall.hall)[1].ended_at = at(2.5)
+        elif step == "older meanwhile":
+            newest, older = log.sends(wall.hall)
+            older.ended_at = wall.studio.delivery_times._times[wall.hall] = at(1.2)
+            newest.ended_at = at(1.3)
         elif step == "not running":
             wall.studio.running_rules._running.clear()
         elif step == "not logged":
             log.restore(wall.hall, log.sends(wall.hall)[:0:-1])
         uploads.errors.clear()
+        uploads.status = status
 
     @pytest.mark.parametrize("name", RESTARTS)
     async def test_it_stays_only_if_it_is_there_for_sure(
@@ -431,6 +465,60 @@ class TestARestart:
             "rule": [(5, "K"), (21, "N")],
         }
         assert messages.sent[len(before) :] == news[story.then]
+
+    @pytest.mark.parametrize(
+        "steps", [("message", "not logged"), ("fails", "over"), ("fails", "chosen")]
+    )
+    async def test_the_return_outlives_another_restart(
+        self,
+        wall: Wall,
+        messages: Messages,
+        uploads: Uploads,
+        problems: Problems,
+        steps: tuple[str, ...],
+    ) -> None:
+        """Only the file of what runs knows of the message, and a pause holds."""
+        await begin(wall)
+        await wall.until(1)
+        messages.begin(1 if "over" in steps else 10)
+        for step in steps:
+            await self.do(step, messages, uploads)
+        await wall.pause(HOUR)
+        # It is over before Home Assistant is off, or somebody ends it.
+        await wall.until(2.5)
+        if "chosen" in steps:
+            await wall.choose("X")
+        await be_off(wall, problems, 3, 5)
+        wall.studio.auto_refresh.stop()
+        wall.studio.auto_refresh.start()
+        await be_off(wall, problems, 6, 7)
+        assert wall.studio.running_rules.describe(wall.hall) is None
+        assert messages.sent == []
+        await wall.resume()
+        # The end of a pause passes nothing, so the shortest interval holds.
+        await wall.until(20)
+
+        shown = "X" if "chosen" in steps else "N"
+        assert [name for _, name in messages.sent] == [shown]
+        # Nothing is left of it.
+        assert rules.what_ran(wall.studio.running_rules._data()) == {}
+
+    @pytest.mark.usefixtures("uploads")
+    async def test_a_rule_still_waits_over_it(
+        self, wall: Wall, messages: Messages, problems: Problems, log: Log
+    ) -> None:
+        """It is in no hurry, and the message is not over."""
+        await begin(wall)
+        await wall.add("G")
+        await wall.until(1)
+        await messages.show(30)
+        await wall.until(2)
+        await wall.start("G")
+        await be_off(wall, problems, 3, 5)
+        await wall.until(HOUR)
+
+        assert messages.sent == [(16, "G")]
+        assert (await log.causes())[0] == ("rule", "G")
 
     @pytest.mark.parametrize(
         ("then", "expected"),
@@ -517,3 +605,20 @@ class TestARestart:
 
         assert listener.lines == [(20, "Laundry", "Laundry"), (25, "N", "rule_ended")]
         assert messages.sent == [(20, "Laundry"), (25, "N")]
+
+
+@pytest.mark.usefixtures("uploads")
+async def test_a_first_picture_without_an_id_is_stored_soon(
+    wall: Wall, hass_storage: dict[str, Any]
+) -> None:
+    """Nothing changes for a display with rules that never had a message."""
+    await wall.show_normal(automatic=False)
+    await wall.add("L", 5)
+    unsaved = {key: one for key, one in wall.dashboards["L"].items() if key != "id"}
+    person = sending.SendRequest("person", force=False, context=None)
+    await sending.async_send_dashboard(wall.hass, unsaved, [wall.hall], person)
+    await wall.until(wall.minute + 0.1)
+
+    assert DELIVERIES_KEY in hass_storage
+    entry = hass_storage[DELIVERIES_KEY]["data"]["displays"][wall.hall]
+    assert [send["cause"] for send in entry["sends"]] == ["person"]

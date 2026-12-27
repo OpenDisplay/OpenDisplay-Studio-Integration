@@ -11,7 +11,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.opendisplay_studio import refresh_rules
+from custom_components.opendisplay_studio import coming_today, refresh_rules
 from custom_components.opendisplay_studio.coming_today import ComingToday
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 
@@ -380,13 +380,12 @@ async def test_one_display_fails(
     """The log says it once, until it works again."""
     attic = add_display(wall.hass, "Attic")
     coming = ComingToday(wall.hass, lambda: None)
-    running_rules = wall.studio.running_rules
-    can_show = running_rules.can_show
+    find = coming_today.dashboard_problem
 
-    def fail(device_id: str, dashboard_id: str) -> bool:
+    def fail(hass: Any, dashboard_id: str, device_id: str) -> str | None:
         if device_id == attic:
             raise ValueError("nonsense")
-        return can_show(device_id, dashboard_id)
+        return find(hass, dashboard_id, device_id)
 
     await wall.show_normal()
     await async_change_schedule(
@@ -394,7 +393,7 @@ async def test_one_display_fails(
     )
     for _ in range(2):
         with monkeypatch.context() as patch:
-            patch.setattr(running_rules, "can_show", fail)
+            patch.setattr(coming_today, "dashboard_problem", fail)
             for _ in range(2):
                 assert coming.describe(attic) == {}
                 assert coming.describe(wall.hall)["coming"]["items"] == []
@@ -404,7 +403,7 @@ async def test_one_display_fails(
     assert caplog.text.count(text) == 2
 
     # Nothing is left of a display that was removed.
-    monkeypatch.setattr(running_rules, "can_show", fail)
+    monkeypatch.setattr(coming_today, "dashboard_problem", fail)
     coming.describe(attic)
     coming.forget_others({wall.hall})
     coming.describe(attic)

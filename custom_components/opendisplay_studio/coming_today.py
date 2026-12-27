@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
@@ -12,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .coming_changes import Coming, Display, Plan, coming_changes, next_midnight
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .send_checks import dashboard_problem
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -104,7 +104,7 @@ class ComingToday:
         )
         latest = studio.sent_pictures.latest(device_id)
         display = Display(
-            partial(studio.running_rules.can_show, device_id),
+            lambda one: dashboard_problem(self._hass, one, device_id) is None,
             studio.pauses.current(device_id),
             studio.running_rules.shown_dashboard(device_id),
             studio.delivery_times.last_known(device_id),

@@ -24,7 +24,7 @@ type Kind = Literal["rule", "message"]
 # A rule whose dashboard is shown and that fires again so soon only lasts longer.
 AGAIN_TIME: Final = timedelta(hours=1)
 RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt", "shownSince"})
-MESSAGE_KEYS: Final = frozenset({"kind", "id", "startedAt", "endsAt"})
+MESSAGE_KEYS: Final = frozenset({"kind", "id", "startedAt", "endsAt", "text"})
 MESSAGE_PREFIX: Final = "message-"
 SHORTEST_MESSAGE: Final = timedelta(minutes=1)
 LONGEST_MESSAGE: Final = timedelta(days=7)
@@ -72,6 +72,8 @@ class Running:
     # Its end counts from here.
     started_at: datetime
     message: Message | None = None
+    # Whether a message is over before its time, see `without_lost_messages`.
+    is_over: bool = False
     # When it began, if it was started again since and only lasts longer.
     began_at: datetime | None = None
     # The number of the start, see `SentPictures.number_request`. It is not stored:
@@ -130,6 +132,11 @@ class Target(NamedTuple):
     rule: Rule | Message | None = None
 
     @property
+    def is_message(self) -> bool:
+        """Whether it is a message, which can always be shown."""
+        return isinstance(self.rule, Message)
+
+    @property
     def is_from_list(self) -> bool:
         """Whether the next turn of a list changes it: no rule names a dashboard."""
         return self.rule is None or self.rule.dashboard_id is None
@@ -170,8 +177,8 @@ def without_lost_messages(
 ) -> tuple[Running, ...]:
     """Return the same, but messages without a text are over, except for one."""
     return tuple(
-        replace(one, message=replace(one.message, duration=timedelta()))
-        if one.message and one.has_lost_text and one.rule_id != but_id
+        replace(one, is_over=True)
+        if one.has_lost_text and one.rule_id != but_id
         else one
         for one in running
     )
@@ -229,7 +236,7 @@ def still_running(
     left = []
     for one in running:
         source = source_of(one, find_rule)
-        if source is None or source.move is not None:
+        if source is None or source.move is not None or one.is_over:
             continue
         known = one if one.started_at <= now else replace(one, started_at=now)
         end = end_of(known, find_rule, zone)
@@ -247,7 +254,8 @@ def with_started(
     It runs only once. If it has no end, the earlier ones without an end are gone,
     because nobody could get back to them.
     """
-    started = [one for one in running if one.rule_id != new.rule_id]
+    same = (new.kind, new.rule_id)
+    started = [one for one in running if (one.kind, one.rule_id) != same]
     # A start that was missed may be older than what runs. After the clock went back,
     # several may have started at the same moment, but their order stays.
     moment = (new.started_at, new.asked)
@@ -304,6 +312,8 @@ def what_should_show(
         if source is None:
             continue
         dashboard_id = source.dashboard_id or normal_id
-        if dashboard_id is not None and can_show(dashboard_id):
+        if dashboard_id is None:
+            continue
+        if one.message is not None or can_show(dashboard_id):
             return Target(dashboard_id, dashboard_id == normal_id, one, source)
     return None if normal_id is None else Target(normal_id, is_normal=True)
