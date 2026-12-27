@@ -521,22 +521,41 @@ clock can jump. Those looks tell something only if `coming` is another one.
 In the panel, `ods-display-rules` lists the rules in the details of a display and turns them off,
 deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems and
 the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has one
-`DisplaySaves` for each rule. A switch sends the rule as it was told last, with only `enabled`
-changed. A time that is over disappears without news. A `problem` or a kind of `show` that the panel
-does not know gets a neutral sentence. All times there are on the clock of Home Assistant, as
+`DisplaySaves` for each rule. A switch has a command of its own that changes only `enabled`. A
+time that is over disappears without news. A `problem` or a kind of `show` that the panel does not
+know gets a neutral sentence. All times there are on the clock of Home Assistant, as
 `until` is (`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard
 that can be shown, a sentence takes the place of the button that ends what runs.
 
-`ods-rule-page` edits one rule, inside `ods-settings-page`: the frame of a page below the details of
-a display, with the way back, a title and one Save button. `ods-settings-displays` opens and closes
-the page, asks before input is lost, and has the Escape key and the focus. The details stay behind
-the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and holds only what
-the user changed, with what the rule had before. A save sends the rule as it was told last with
-these changes, so what the page was told of somebody else stays, and it says so if it would replace
-some of it, with the stored value beside that of the user. A choice that no longer counts, because
-the rule has an end now or cannot have one, stays there too and is told. A refusal about the
-dashboard is known by its code (`DisplaySave.code`). Without an answer the page stays open until the
-display has the rule as it was sent.
+`ods-rule-page` makes or edits one rule, inside `ods-settings-page`: the frame of a page below the
+details of a display, with the way back, a title and one Save button. `ods-settings-displays` opens
+and closes the page, asks before input is lost, and has the Escape key and the focus. The details
+stay behind the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and
+holds only what the user changed, with what the rule had before. A save sends the rule as it was
+told last with these changes, so what the page was told of somebody else stays, and it says so if it
+would replace some of it, with the stored value beside that of the user. Of triggers it only says
+that they were changed. A choice that no longer counts, because the rule has an end now or cannot
+have one, stays there too and is told. A refusal about the dashboard is known by its code
+(`DisplaySave.code`). One about the triggers stands at the picker with the words of Home Assistant
+(`DisplaySave.words`, at most 300 characters) until the user changes them, saves again or leaves.
+Without an answer the page stays open until the display has the rule as it was sent.
+
+A new rule is a blank one (`newRule`) that has its ID from the start. Until the display has a rule
+with that ID, the page sends `based_on: null`, so a second press never makes two. Its name follows
+the chosen dashboard until the user writes one (`withSuggestedName`). The suggestion is no part of
+what was typed or stored.
+
+`ods-trigger-picker` shows Home Assistant's own `ha-selector` for triggers. That loads
+`ha-selector-trigger` itself, but not its texts, which are those of the page `config`
+(`hass.loadFragmentTranslation`). After 10 seconds without it the element says so, and still works
+if it comes later. The picker gets the same objects as long as the triggers are the same, because
+new ones would close what is open in it. They are copies, because it changes old triggers in place
+to how they are written today. As long as a trigger is the same object there, nobody edited it, and
+it is reported as it was given. It reports triggers that are not complete, and only a save checks
+them. YAML that it cannot use it keeps to itself: it stops the event of the field (`value-changed`
+with `isValid`). The element listens while that event goes in, and tells `triggers-unread` unless
+the picker reports at once. Until it does or the field is gone, the page cannot save and asks before
+it is left. `rule-triggers.ts` is pure and has the limits of the backend, except for the exact size.
 
 ### Lists of dashboards
 

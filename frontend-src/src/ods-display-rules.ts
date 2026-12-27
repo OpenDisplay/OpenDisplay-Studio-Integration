@@ -17,6 +17,7 @@ import {
 import { focusOnce } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
+import { hasUsual } from "./rule-draft";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles, stateStyles } from "./studio-styles";
@@ -33,6 +34,8 @@ import "./ods-value-field";
 
 /** It looks at the clock again at least this often. A much longer timer would run at once. */
 const LONGEST_WAIT_MS = 24 * 60 * 60 * 1000;
+/** As in the backend, damaged ones included. */
+const MOST_RULES = 20;
 
 /** The rules of a display, what is wrong with them, and what the running one shows. */
 @customElement("ods-display-rules")
@@ -107,6 +110,9 @@ export class OdsDisplayRules extends LitElement {
         padding: 6px 0;
         cursor: pointer;
       }
+      #add {
+        justify-self: start;
+      }
       .text-button[aria-disabled="true"] {
         opacity: 0.5;
         cursor: default;
@@ -124,7 +130,8 @@ export class OdsDisplayRules extends LitElement {
 
   /** The rule that is deleted if the user agrees. */
   @state() private askedId = "";
-  @query("h3") private heading?: HTMLElement;
+  @query("h3") private heading!: HTMLElement;
+  @query("#add") private addButton!: HTMLElement | null;
 
   private timer?: ReturnType<typeof setTimeout>;
   /** What had the focus before the rules became others. */
@@ -141,14 +148,18 @@ export class OdsDisplayRules extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** Puts the focus where a rule is edited. Says whether the rule is still there. */
-  public async focusEdit(ruleId: string): Promise<boolean> {
+  /**
+   * Puts the focus where a rule is edited, or where it was added if it was not stored. Says
+   * whether that is still there.
+   */
+  public async focusEdit(ruleId: string, isNew: boolean): Promise<boolean> {
     await this.updateComplete;
     const buttons =
       this.renderRoot.querySelectorAll<HTMLElement>("[data-edit]");
-    const button = [...buttons].find(({ dataset }) => dataset.edit === ruleId);
+    const edit = [...buttons].find(({ dataset }) => dataset.edit === ruleId);
+    const button = edit ?? (isNew ? this.addButton : null);
     button?.focus();
-    return button !== undefined;
+    return Boolean(button);
   }
 
   protected willUpdate(): void {
@@ -178,8 +189,7 @@ export class OdsDisplayRules extends LitElement {
   private keepFocus(): void {
     const isGone = this.lastFocus && !this.lastFocus.isConnected;
     if (!isGone || this.shadowRoot?.activeElement) return;
-    if (this.heading) focusOnce(this.heading);
-    else emit(this, "rules-gone");
+    focusOnce(this.heading);
   }
 
   private onTurn(
@@ -191,6 +201,14 @@ export class OdsDisplayRules extends LitElement {
     const name = ruleName(rule);
     const { id } = rule;
     emit(this, "rule-change", { change: { type: "turn", id, name, enabled } });
+  }
+
+  private get isFull(): boolean {
+    return this.display.rules.length >= MOST_RULES;
+  }
+
+  private add(): void {
+    if (!this.isFull) emit(this, "rule-add");
   }
 
   private edit(rule: StoredRule): void {
@@ -360,6 +378,33 @@ export class OdsDisplayRules extends LitElement {
     `;
   }
 
+  private renderAdd(): TemplateResult {
+    const { add, example, failures } = strings.displays.rules;
+    if (!hasUsual(this.display)) {
+      return html`
+        <p class="field-help">${failures.no_normal_dashboard}</p>
+      `;
+    }
+    const { isFull } = this;
+    return html`
+      ${this.renderHelp(this.display.rules.length === 0 ? example : "")}
+      <button
+        type="button"
+        id="add"
+        class="change"
+        aria-disabled=${isFull ? "true" : "false"}
+        aria-describedby=${isFull ? "full" : nothing}
+        @click=${this.add}
+      >
+        <ha-icon icon="mdi:plus"></ha-icon>
+        ${add}
+      </button>
+      <p id="full" class="field-help" ?hidden=${!isFull}>
+        ${failures.too_many_rules}
+      </p>
+    `;
+  }
+
   private renderFailure(failure: string): TemplateResult {
     return html`
       <ha-alert alert-type="error">${failure}</ha-alert>
@@ -382,10 +427,9 @@ export class OdsDisplayRules extends LitElement {
     `;
   }
 
-  protected render(): TemplateResult | typeof nothing {
-    const { rules, running } = this.display;
+  protected render(): TemplateResult {
+    const { rules } = this.display;
     const { failures } = this.save;
-    if (rules.length === 0 && !running && failures.length === 0) return nothing;
     const clock = serverClockOf(this.hass);
     return html`
       <section aria-labelledby="rules-title">
@@ -399,7 +443,7 @@ export class OdsDisplayRules extends LitElement {
             (rule) => this.renderRule(rule, clock)
           )}
         </ul>
-        ${this.renderTimesHelp(clock)}
+        ${this.renderTimesHelp(clock)} ${this.renderAdd()}
       </section>
       ${this.renderQuestion()}
     `;

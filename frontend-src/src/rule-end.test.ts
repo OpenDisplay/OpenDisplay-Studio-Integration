@@ -57,7 +57,7 @@ describe("what is said about a new end", () => {
   const text = (
     end: RuleEnd,
     rule: typeof at,
-    now: { runs?: "this" | "other"; isEdited?: boolean }
+    now: { runs?: "this" | "other"; isEdited?: boolean; isStartNew?: boolean }
   ) => endHelp(end, rule, { isEdited: true, ...now }).join(" ");
 
   it("tells what becomes of the rule that runs", () => {
@@ -73,6 +73,10 @@ describe("what is said about a new end", () => {
     const starts = "the rule starts as soon as you save";
     expect(text(UNTIL, at, {})).toContain(starts);
     expect(text(UNTIL, at, { isEdited: false })).not.toContain(starts);
+    // Another start counts like another end, but the end of a rule behind is as before.
+    const start = { isEdited: false, isStartNew: true, runs: "other" } as const;
+    expect(text(UNTIL, at, start)).toContain(starts);
+    expect(text(UNTIL, at, start)).not.toContain("behind the one");
     expect(text(UNTIL, { ...at, enabled: false }, {})).not.toContain(starts);
     const both = { trigger: "time", at: ["input_datetime.up", "07:00:30"] };
     expect(text(UNTIL, { ...at, triggers: [both] }, {})).toContain(starts);

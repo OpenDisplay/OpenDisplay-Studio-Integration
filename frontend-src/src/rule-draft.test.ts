@@ -3,8 +3,10 @@ import { choicesHelp } from "./display-schedules";
 import {
   editedRule,
   hasEndAnyway,
+  isComplete,
   isEdited,
   isEndLost,
+  newRule,
   replacedKeys,
   replacesChange,
   rebased,
@@ -13,6 +15,8 @@ import {
   typedEnd,
   withEdit,
   withEnd,
+  withSuggestedName,
+  type RuleDraft,
 } from "./rule-draft";
 import { dashboardWith } from "./test-support";
 import type {
@@ -179,6 +183,70 @@ describe("a rule with what the user changed", () => {
     const other = { ...RULE, name: "Washer" };
     const draft = withEdit(named("Laund"), other, "name", "Laundry");
     expect(replacesChange(other, draft)).toBe(true);
+  });
+});
+
+describe("what starts a rule", () => {
+  const time = { trigger: "time", at: "18:00" };
+
+  it("is merged like everything else, whatever the order of its keys", () => {
+    const [trigger] = RULE.triggers;
+    const turned = Object.fromEntries(Object.entries(trigger).reverse());
+    expect(withEdit({}, RULE, "triggers", [turned])).toEqual({});
+    const draft = withEdit({}, RULE, "triggers", [time]);
+    expect(isEdited(RULE, draft)).toBe(true);
+    const other = { ...RULE, name: "Washer", triggers: [{ trigger: "sun" }] };
+    expect(editedRule(other, draft)).toEqual({ ...other, triggers: [time] });
+    expect(replacedKeys(other, draft)).toEqual(["triggers"]);
+    expect(replacesChange(other, rebased(draft, other))).toBe(false);
+  });
+
+  it("is checked only if it was changed, because the backend takes the rest", () => {
+    const off = [{ ...time, enabled: false }];
+    const stored = { ...RULE, triggers: off };
+    expect(isComplete(stored, withEdit({}, stored, "name", "Old"))).toBe(true);
+    expect(isComplete(RULE, withEdit({}, RULE, "triggers", off))).toBe(false);
+    expect(isComplete(RULE, withEdit({}, RULE, "triggers", []))).toBe(false);
+  });
+});
+
+describe("a new rule", () => {
+  const all = [dashboard("weather"), dashboard("laundry")];
+
+  it("needs only what starts it, and is named after what it shows", () => {
+    const blank = newRule("new", hall(), all);
+    // The usual one is shown anyway.
+    expect(blank.show).toEqual({ dashboardId: "laundry" });
+    const filled = (draft: RuleDraft) =>
+      withSuggestedName(blank, draft, hall(), all);
+    const nameWith = (draft: RuleDraft) =>
+      editedRule(blank, filled(draft)).name;
+    expect(nameWith({})).toBe("The laundry");
+    const usual = withEdit({}, blank, "show", { dashboardId: null });
+    expect(nameWith(usual)).toBe("The usual dashboard");
+
+    expect(isEdited(blank, {})).toBe(false);
+    expect(isComplete(blank, filled({}))).toBe(false);
+    const sun = withEdit({}, blank, "triggers", [{ trigger: "sun" }]);
+    expect(isComplete(blank, filled(sun))).toBe(true);
+  });
+
+  it("does not show the dashboard of a list whose turn it is, if another fits", () => {
+    const now = dashboard("weather");
+    const usual = { id: now.id, name: now.name, state: "ready" } as const;
+    const list = [{ id: "1", dashboardId: now.id, minutes: 5 }];
+    const schedule: DisplaySchedule = { ...NO_SCHEDULE, list };
+    const display = hall({ schedule, dashboard: usual });
+    const start = (all: Dashboard[]) => newRule("new", display, all).show;
+    expect(start([now, dashboard("laundry")])).toEqual({
+      dashboardId: "laundry",
+    });
+    expect(start([now])).toEqual({ dashboardId: null });
+  });
+
+  it("shows the usual dashboard if there is no other", () => {
+    const { show } = newRule("new", hall(), [dashboard("weather")]);
+    expect(show).toEqual({ dashboardId: null });
   });
 });
 

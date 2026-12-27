@@ -299,9 +299,6 @@ not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
 
-## What starts a rule cannot be changed in the panel
-The page of a rule changes everything else, and says that this stays.
-Planned: 15.2d3
 ## Two rules at the same time of the day may start in another order than Studio foresees
 Home Assistant waits a random part of a second before each. Studio says that the one that is later in the
 list of rules wins. It can be the other one, and then a display shows that.
@@ -384,3 +381,16 @@ If the connection is lost while a rule is saved, and you change it further befor
 the next save says that the rule was changed meanwhile. That was your own save. Look at it and save again.
 Accepted: Nothing is lost, and Studio cannot tell who stored it.
 Since: 15.2d2
+
+## The title of a time in the picker of a rule can be another time
+Beside a time that starts a rule, Home Assistant writes a title such as "When the time is equal to
+1:00 AM". If the browser is in another time zone than Home Assistant, that title is converted and
+the field is not. The field counts, in the time of Home Assistant.
+Accepted: Home Assistant writes the title. Its automations have the same.
+Since: 15.2d3
+
+## If two people change what starts a rule, the page does not show what the other one chose
+It says that this was changed elsewhere, that saving replaces it, and that leaving without saving
+keeps it. To see the other choice, leave the page and open the rule again.
+Accepted: Triggers have no short text, and Studio does not show raw YAML.
+Since: 15.2d3

@@ -82,16 +82,21 @@ const isFixedTime = (one: Record<string, unknown>): boolean => {
 export const endHelp = (
   { kind }: RuleEnd,
   rule: Pick<DisplayRule, "triggers" | "enabled">,
-  { runs, isEdited }: { runs?: "this" | "other"; isEdited: boolean }
+  {
+    runs,
+    isEdited,
+    isStartNew = false,
+  }: { runs?: "this" | "other"; isEdited: boolean; isStartNew?: boolean }
 ): string[] => {
   if (kind === "stays") return [];
   const text = strings.displays.rules.page;
-  const isNew = isEdited && rule.enabled && runs !== "this";
+  const isIdle = rule.enabled && runs !== "this";
+  const mayStart = isIdle && (isEdited || isStartNew);
   return [
     ...(kind === "for" ? [text.countsFromStart] : []),
     ...(runs === "this" ? [text.runsNow] : []),
     // The display only tells which rule is shown, and not which others go on.
-    ...(isNew && runs === "other" ? [text.mayRun] : []),
-    ...(isNew && rule.triggers.some(isFixedTime) ? [text.startsNow] : []),
+    ...(isIdle && isEdited && runs === "other" ? [text.mayRun] : []),
+    ...(mayStart && rule.triggers.some(isFixedTime) ? [text.startsNow] : []),
   ];
 };
