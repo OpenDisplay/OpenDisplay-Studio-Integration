@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import LOGGER
 from .listeners import Listeners
+from .private_errors import traceback_without_addresses
 from .send_history import LoggedSend, SendHistory
 
 if TYPE_CHECKING:
@@ -38,8 +39,11 @@ def harmless[**Arguments](
     def run(*args: Arguments.args, **kwargs: Arguments.kwargs) -> None:
         try:
             method(*args, **kwargs)
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Could not note what was sent to a display")
+        except Exception as err:  # noqa: BLE001
+            LOGGER.error(
+                "Could not note what was sent to a display:\n%s",
+                traceback_without_addresses(err),
+            )
 
     return run
 

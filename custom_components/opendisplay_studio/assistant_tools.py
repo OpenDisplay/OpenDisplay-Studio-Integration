@@ -18,7 +18,7 @@ from homeassistant.helpers import llm
 from .assistant_access import Refusal, async_refusal
 from .const import DOMAIN, LOGGER
 from .devices import list_display_devices, list_known_displays
-from .sending import hide_addresses, traceback_without_addresses
+from .private_errors import hide_addresses, traceback_without_addresses
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

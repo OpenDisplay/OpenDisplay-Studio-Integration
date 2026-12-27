@@ -115,6 +115,10 @@ a time. The browser never loads the address itself, because it can be a camera o
 So no answer and no log repeats an address: a warning names it without password and query, a message
 of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
 becomes a fixed sentence, and an unexpected error is logged with its type and place only.
+`private_errors.py` takes web and Bluetooth addresses out of the errors of sending, of a dashboard
+that cannot be drawn at all, and of what Studio reads of a display, for the user and the log. The
+error of a single item or source keeps its text and traceback (`item_failures.py`), because the
+author of an Inklet needs them.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:
@@ -415,8 +419,8 @@ else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
 a rule changes, a config entry is loaded, or an entity comes, goes or gets another ID. A check that
-takes longer than 30 seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing
-is noticed from Home Assistant 2026.8 on.
+takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger whose helper is missing has
+the problem `trigger_missing`.
 
 **The triggers.** `armed_rules.py` (`ArmedRules`) has the triggers of each rule that is on, with the
 helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fires calls
@@ -424,9 +428,9 @@ helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fi
 `variables` of a trigger are left out.
 
 - They begin before the event of the start of Home Assistant, so that a trigger can hear that.
-  Before 2026.8 they begin after it, as those of automations did. They end when Studio is unloaded,
-  and for one rule when it is changed, deleted or turned off, or its display is removed. A rule is
-  armed anew only if its triggers change, because a "for 5 minutes" begins again then.
+  They end when Studio is unloaded, and for one rule when it is changed, deleted or turned off, or
+  its display is removed. A rule is armed anew only if its triggers change, because a "for 5
+  minutes" begins again then.
 - Home Assistant plans a `time` and a `time_pattern` trigger ahead, and does not do so again in
   another time zone. When the zone is changed in the settings, Studio ends these at once and arms
   them like new ones, also those in a list. If one is refused then, the panel says so and it is
@@ -1307,16 +1311,17 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
 - A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
-  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
+  `ai_task`). Resolving another one can already send its address. A text to be spoken is never
+  resolved, wherever its address comes from: `images.py` refuses `media-source://tts/`.
 
 ### AI assistants
 
 One switch, `assistants` in the options of the config entry, off by default. `config_flow.py` has its
 page. `assistant_access.py` follows it without a reload: it registers the API `opendisplay_studio`
 with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
-entry begins, also one that then fails. Home Assistant may offer each registered API to all clients of its MCP Server, so off means
-not registered. Until the switch is on, neither `assistant_api.py` nor anything of `helpers.llm` is
-loaded.
+entry begins, also one that then fails. Home Assistant may offer each registered API to all clients
+of its MCP Server, so off means not registered. Until the switch is on, neither `assistant_api.py`
+nor anything of `helpers.llm` is loaded.
 
 - Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
   went off. Only an active administrator gets an answer. A voice device names no user, and the users

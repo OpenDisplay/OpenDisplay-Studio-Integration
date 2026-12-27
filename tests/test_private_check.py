@@ -976,7 +976,8 @@ class TestPictures:
             review = await draw(hass, studio, picture(url), access=Access.WITHOUT_WEB)
             assert resolve.await_count == loads
             await draw(hass, studio, picture(url), access=Access.FULL)
-            assert resolve.await_count == loads + 1
+            # A text to speak is never resolved, not even for a preview.
+            assert resolve.await_count == loads + ("://tts/" not in url)
 
         named = () if loads else (UnloadedPicture("picture", url),)
         assert review.compiled.unchecked.pictures == named

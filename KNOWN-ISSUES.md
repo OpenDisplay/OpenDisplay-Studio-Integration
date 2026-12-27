@@ -981,17 +981,6 @@ side by up to its own width. Leave that much room around the box.
 Accepted: a text that fits is drawn exactly as without a box, and so is its outline.
 Since: 19.8
 
-## A text does not shrink to its box in an automatic layout
-
-In a row, a grid or a masonry a Text with a box is drawn in its largest size and wraps, as one
-without a box. When the layout is taken away it shrinks again, and Studio says that it looks
-different. Put the text into a plain container in the layout, and it shrinks there. With an angle of
-its own its frame can be drawn some pixels beside it in the layout: the text turns about its letters
-there, and the editor goes by the middle of the frame.
-
-Accepted for now: step 19.8b decides it.
-Since: 19.8
-
 ## Colored words in a box stand a little higher or lower
 
 One line with color markup that shrinks to its box is not at the same height in it as the same line
@@ -1061,3 +1050,20 @@ removed. Deselect it there first, or do it afterwards and save.
 Accepted: off has to mean that no assistant can know of Studio, and the page with the switch says it.
 No step changes it yet.
 Since: 22.1b
+## A new Text lands a little beside the pointer
+
+A new Text that is dropped from the Library lands some pixels beside the pointer (2 to 4 in a test),
+in upright containers too. Its size is only estimated until the first picture after the drop.
+
+Accepted: the backend measures a text, so its real size is known only after the drop.
+Since: before 19.7c
+
+## Texts beside each other can get different letter sizes
+
+Each Text with a box looks for the largest size that fits its own box or its own place in a row, a
+column, a grid or a masonry. So a short text beside a long one can have larger letters. By the top or
+the bottom of their places, their lines can also stand some pixels higher or lower than each other.
+Give all of them a `size` that also fits the longest one.
+
+Accepted: each text is as large as it can be. No step changes it yet.
+Since: 19.8

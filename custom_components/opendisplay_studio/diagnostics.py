@@ -26,6 +26,7 @@ from .dashboards import DashboardStore, validate_dashboard
 from .devices import OPENDISPLAY_DOMAIN, display_device, known_palette
 from .margins import NO_MARGINS
 from .primitives import DEFAULT_PRIMITIVES
+from .private_errors import traceback_without_addresses
 from .rules import Rule
 from .safe_values import (
     SHIPPED_INKLETS,
@@ -133,7 +134,10 @@ def _contained(part: Callable[[], Any]) -> Any:
     try:
         return part()
     except Exception as err:  # noqa: BLE001 - the other parts must still be there
-        LOGGER.exception("A part of the problem report could not be made")
+        LOGGER.error(
+            "A part of the problem report could not be made:\n%s",
+            traceback_without_addresses(err),
+        )
         return {"error": describe_error(err).as_dict()}
 
 

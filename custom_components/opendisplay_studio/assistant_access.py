@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.importlib import async_import_module
 
 from .const import CONF_ASSISTANTS, DOMAIN, LOGGER
-from .sending import traceback_without_addresses
+from .private_errors import traceback_without_addresses
 
 if TYPE_CHECKING:
     from collections.abc import Callable

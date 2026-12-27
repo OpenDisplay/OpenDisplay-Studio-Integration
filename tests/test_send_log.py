@@ -769,7 +769,7 @@ class TestTheList:
         uploads = Uploads(hass)
 
         def fail(*_arguments: Any) -> None:
-            raise ValueError("broken")
+            raise ValueError("broken C4:DE:E2:01:02:AF")
 
         for name in ("add", "tidy", "remove"):
             monkeypatch.setattr(send_log.SendHistory, name, fail)
@@ -779,6 +779,8 @@ class TestTheList:
         assert answer["results"][home.hall] == {"status": "unconfirmed"}
         assert uploads.displays == [home.hall]
         assert "Could not note what was sent" in caplog.text
+        assert "ValueError: broken <address>" in caplog.text
+        assert "01:02" not in caplog.text
 
 
 class TestTheCommand:

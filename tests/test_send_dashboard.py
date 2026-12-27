@@ -34,6 +34,7 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
+from custom_components.opendisplay_studio.private_errors import without_addresses
 from custom_components.opendisplay_studio.rendering import OdlRenderError
 from custom_components.opendisplay_studio.send_action import SERVICES_FILE
 from custom_components.opendisplay_studio.validation import DashboardValidationError
@@ -640,7 +641,15 @@ class TestADisplayWithAProblem:
     ],
 )
 def test_only_whole_bluetooth_addresses_are_taken_out(said: str, kept: str) -> None:
-    assert sending.without_addresses(ValueError(said)) == kept
+    assert without_addresses(ValueError(said)) == kept
+
+
+def test_an_error_whose_text_cannot_be_read_is_told_by_its_type() -> None:
+    class UnreadableError(Exception):
+        def __str__(self) -> str:
+            raise ValueError
+
+    assert without_addresses(UnreadableError()) == "UnreadableError"
 
 
 def stopped(display: str) -> str:

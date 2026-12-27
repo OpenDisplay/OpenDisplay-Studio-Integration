@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-import re
 from contextlib import ExitStack, contextmanager
 from copy import copy
 from dataclasses import dataclass
 from functools import cache
-from traceback import format_exception
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, cast
 
 from homeassistant.exceptions import HomeAssistantError
@@ -26,7 +24,13 @@ from .devices import (
     picture_key,
     png_digest,
 )
+from .item_failures import text_of
 from .kept_pictures import KeptPicture
+from .private_errors import (
+    ADDRESS,
+    traceback_without_addresses,
+    without_addresses,
+)
 from .send_history import REASONS, Cause
 from .send_log import harmless
 from .send_rules import (
@@ -52,40 +56,6 @@ if TYPE_CHECKING:
     from .send_history import LoggedSend
     from .send_rules import Origin
     from .sent_pictures import SentPictures, Upload
-
-# A web address, or the signed path of a picture without its server.
-ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
-# The Bluetooth address of a display, also as a part of a longer name such as
-# `dev_C4_DE_E2_01_02_AF`. A longer row of hexadecimal numbers, such as a digest or a
-# time, is found as a whole, so that no part of it is taken for an address.
-BLUETOOTH_ADDRESS: Final = re.compile(
-    r"""
-    (?<![0-9A-F])
-    (?P<address> [0-9A-F]{2} ([:_-]) (?:[0-9A-F]{2}\2){4} [0-9A-F]{2} )
-    (?! [0-9A-F] | \2[0-9A-F]+(?![^\W_]) )
-    |
-    (?<![^\W_]) [0-9A-F]+ ([:_-]) (?:[0-9A-F]+\3){4,} [0-9A-F]+
-    """,
-    re.IGNORECASE | re.VERBOSE,
-)
-
-
-def hide_addresses(text: str) -> str:
-    """Return a text without web addresses and Bluetooth addresses."""
-    return BLUETOOTH_ADDRESS.sub(
-        lambda found: "<address>" if found["address"] else found[0],
-        ADDRESS.sub("<address>", text),
-    )
-
-
-def without_addresses(error: Exception) -> str:
-    """Return the text of an error without web addresses and Bluetooth addresses."""
-    return hide_addresses(str(error))
-
-
-def traceback_without_addresses(error: Exception) -> str:
-    """Return the details of an error for the log, without addresses."""
-    return hide_addresses("".join(format_exception(error)))
 
 
 class Shutdown:
@@ -867,7 +837,7 @@ def _failure(error: Exception, display: str) -> UploadFailure:
     """
     key = error.translation_key if isinstance(error, HomeAssistantError) else None
     is_download = key == "media_download_error"
-    if key and not is_download and not ADDRESS.search(str(error)):
+    if key and not is_download and not ADDRESS.search(text_of(error) or ""):
         return UploadFailure("display_failed", without_addresses(error))
     LOGGER.error(
         "Could not send to %s:\n%s", display, traceback_without_addresses(error)

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.components.media_source import async_resolve_media
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EntityCategory
 from homeassistant.core import Context, CoreState
 from homeassistant.exceptions import HomeAssistantError
@@ -39,14 +40,14 @@ from . import test_update_problems as failing
 from .test_delivery_status import SleepingDisplays
 from .test_display_entities import AUTOMATION, PERSON
 from .test_paced_sends import at, is_waiting
-from .test_send_dashboard import HacsUploadError, Uploads, add_display
+from .test_send_dashboard import HacsUploadError, Uploads, add_display, media_picture
 from .test_send_log import Log
 from .test_unchanged_pictures import media, outside
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -113,6 +114,18 @@ class Quiet:
     @property
     def drawn(self) -> list[str]:
         return self.kept.drawn
+
+
+class ResolvingUploads(Uploads):
+    """Gets the picture of any Media Source from Home Assistant, as OpenDisplay does."""
+
+    async def _upload(self, call: ServiceCall) -> ServiceResponse:
+        response = await super()._upload(call)
+        address = call.data["image"]["media_content_id"]
+        played = await async_resolve_media(call.hass, address, None)
+        token = played.url.rpartition("/")[2].removesuffix(".png")
+        self.pictures[call.data["device_id"]] = call.hass.data[DOMAIN].cache.get(token)
+        return response
 
 
 @pytest.fixture
@@ -416,25 +429,35 @@ class TestAnAutomation:
         assert len(uploads.displays) == 1
         assert await log.results() == [("cancelled", None), ("unconfirmed", None)]
 
-    async def test_the_action_of_opendisplay_itself(
-        self, quiet: Quiet, uploads: Uploads
-    ) -> None:
+    async def test_the_action_of_opendisplay_itself(self, quiet: Quiet) -> None:
+        """The same dashboard goes out through it, and through Studio it does not."""
+        assert await async_setup_component(quiet.hass, "media_source", {})
+        uploads = ResolvingUploads(quiet.hass)
         await quiet.show_normal()
         await quiet.until(5)
         await quiet.pause()
+        old = uploads.pictures[quiet.hall]
         quiet.kept.measure(21)
-        await quiet.until(20)
+        # An interval that began here would still run when the pause ends.
+        await quiet.until(58)
 
-        image = media(f"{DOMAIN}/{quiet.normal['id']}.png")
+        answer = await quiet.home.ask(quiet.normal, force=True)
+        assert is_paused(answer, quiet.hall) == at(65)
+        assert uploads.pictures == {quiet.hall: old}
+        image = media(f"{DOMAIN}/{quiet.normal['id']}")
         await outside(quiet.hass, "upload_image", device_id=quiet.hall, image=image)
 
+        new = await media_picture(quiet.hass, quiet.normal["id"])
+        assert new != old
+        assert uploads.pictures == {quiet.hall: new}
         assert len(uploads.displays) == 2
         assert quiet.end == Paused(at(65))
         await quiet.kept.settle()
         assert quiet.kept.waits() == ("paused", at(65))
         await quiet.until(64.9)
-        assert quiet.drawn == ["N"]
+        assert len(uploads.displays) == 2
         await quiet.until(65)
+        assert len(uploads.displays) == 3
         assert quiet.drawn == ["N", "N"]
 
     async def test_each_display_has_its_own_pause(
