@@ -1706,6 +1706,8 @@ primitive, so both use the same controls:
 | Anything else | Home Assistant's `ha-form` |
 
 An unset `optional` field shows "Auto". Sources always use `ha-form` with the manifest's selector.
+For `data: media_folder` use the selector `media: { accept: ["image/*"] }`. The panel stores the path of
+the picked file, names its folder below the picker, and refuses a file of another media source.
 Below the picker, each pick has an expandable row with its `perSource` fields. When exactly one pick
 is replaced by another in its place, the new one keeps those fields, except an attribute.
 

@@ -403,3 +403,33 @@ test("a delayed preview of another dashboard cannot show the last example", asyn
   await openDashboard(page, "Hallway overview");
   await expect(page.locator("ods-canvas img")).toHaveCount(0);
 });
+
+test("any picture chooses a media folder, but not one of another media source", async ({
+  page,
+}) => {
+  await page.evaluate(() => window.__ODS_E2E__.installPackage("photos"));
+  await page.getByRole("button", { name: "Reload widgets" }).click();
+  await libraryItem(page, "Photos").click();
+  const picture = page.getByLabel("Any picture in the folder");
+  const folder = page.getByText(
+    'Shows all pictures of the folder "our family".'
+  );
+  const refusal = page.getByText(
+    "Choose a picture from Home Assistant's own media."
+  );
+
+  await picture.fill("media-source://media_source/local/our%20family/a.jpg");
+  await expect(folder).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+
+  await picture.fill("media-source://image_upload/0123abcd");
+  await expect(refusal).toBeVisible();
+  await expect(folder).toBeVisible();
+
+  const widget = (await savedWidgets(page)).find(
+    ({ type }) => type === "photos"
+  );
+  expect(widget?.sources.folder).toEqual([
+    { id: "/media/local/our family/a.jpg" },
+  ]);
+});

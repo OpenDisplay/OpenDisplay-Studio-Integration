@@ -48,6 +48,7 @@ import { boxAround, isBoxedText, NO_BOX } from "./text-box";
 import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
+import { mediaAddress, mediaFolder, mediaReference } from "./image-source";
 import { itemLocks } from "./locks";
 import { makesColors, usesNativeColors } from "./color-settings";
 import {
@@ -122,6 +123,8 @@ import { WhenShown } from "./when-shown";
 /** The sheet of a narrow Studio shows the tree or the properties; the wide editor has both. */
 export type InspectorPart = "all" | "elements" | "properties";
 
+/** The data provider whose source is any picture in a folder of Home Assistant's media. */
+const MEDIA_FOLDER = "media_folder";
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 560;
 /** The dashboard's background, edited like any other color of a primitive. */
@@ -516,6 +519,8 @@ export class OdsInspector extends LitElement {
 
   /** A box or line shows its four stored corners instead of left, top and size. */
   @state() private showCorners = false;
+  /** The Inklet for which a picture of no folder was picked just now. */
+  @state() private refusedFor?: WidgetItem;
 
   @query(".properties") private propertiesPanel?: HTMLElement;
   @query("ods-layout-rules") private layoutRules?: OdsLayoutRules;
@@ -622,7 +627,13 @@ export class OdsInspector extends LitElement {
     item: WidgetItem
   ): void {
     const previous = item.widget.sources[source.key] ?? [];
-    const chosen = event.detail.value[source.key];
+    let chosen = event.detail.value[source.key];
+    if (source.data === MEDIA_FOLDER) {
+      const path = mediaReference(mediaAddress(chosen)) ?? "";
+      this.refusedFor = mediaFolder(path) === undefined ? item : undefined;
+      if (this.refusedFor) return;
+      chosen = path;
+    }
     emit(this, "widget-picks-change", {
       sourceKey: source.key,
       picks: picksFromIds(source, previous, chosen),
@@ -1552,21 +1563,45 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** Names the folder: Home Assistant's media field chooses only files. */
+  private renderFolder(
+    item: WidgetItem,
+    source: WidgetSourceDefinition
+  ): TemplateResult | typeof nothing {
+    if (source.data !== MEDIA_FOLDER) return nothing;
+    const folder = mediaFolder(item.widget.sources[source.key]?.[0]?.id ?? "");
+    const text = strings.mediaFolder;
+    return html`
+      ${this.renderHelp(folder === undefined ? "" : text.shows(folder))}
+      ${
+        this.refusedFor === item
+          ? html`
+              <ha-alert alert-type="warning">${text.ownMedia}</ha-alert>
+            `
+          : nothing
+      }
+    `;
+  }
+
   private renderSource(
     item: WidgetItem,
     source: WidgetSourceDefinition
   ): TemplateResult {
     const picks = item.widget.sources[source.key] ?? [];
+    const ids = idsFromPicks(source, picks);
+    const isFolder = source.data === MEDIA_FOLDER && ids !== "";
+    const value = isFolder ? { media_content_id: ids } : ids;
     return html`
       <div class="widget-source" data-source=${source.key}>
         <ha-form
           .hass=${this.hass}
-          .data=${{ [source.key]: idsFromPicks(source, picks) }}
+          .data=${{ [source.key]: value }}
           .schema=${[this.formSchema(source, source.required)]}
           .computeLabel=${formFieldLabel}
           @value-changed=${(event: OdsEvent<"widget-options-change">) =>
             this.onPicksChange(event, source, item)}
         ></ha-form>
+        ${this.renderFolder(item, source)}
         ${
           source.perSource.length > 0
             ? picks.map((pick, index) =>

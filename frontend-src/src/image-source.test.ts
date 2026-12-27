@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { imageKind, mediaReference } from "./image-source";
+import {
+  imageKind,
+  mediaAddress,
+  mediaFolder,
+  mediaReference,
+} from "./image-source";
 
 describe("imageKind", () => {
   it("tells the sources the backend can read from the rest", () => {
@@ -11,6 +16,28 @@ describe("imageKind", () => {
     expect(imageKind("media-source://image_upload/abc")).toBe("file");
     expect(imageKind("sensor.temperature")).toBe("other");
     expect(imageKind("logo.png")).toBe("other");
+  });
+});
+
+describe("mediaFolder", () => {
+  it("names the folder of a file of Home Assistant's own media", () => {
+    expect(mediaFolder("/media/local/a.jpg")).toBe("local");
+    expect(mediaFolder("/media/local/our family/a.jpg")).toBe("our family");
+  });
+
+  it("knows no folder of anything else", () => {
+    expect(mediaFolder("media-source://image_upload/abc")).toBeUndefined();
+    expect(mediaFolder("/local/logo.png")).toBeUndefined();
+    expect(mediaFolder("/media/a.jpg")).toBeUndefined();
+    expect(mediaFolder("")).toBeUndefined();
+  });
+});
+
+describe("mediaAddress", () => {
+  it("reads what the media field reports, and nothing from an empty one", () => {
+    const id = "media-source://media_source/local/a.jpg";
+    expect(mediaAddress({ media_content_id: id, metadata: {} })).toBe(id);
+    expect(mediaAddress(undefined)).toBe("");
   });
 });
 
