@@ -11,7 +11,8 @@ from homeassistant.util import dt as dt_util
 
 from .battery_mark import battery_mark
 from .const import DOMAIN
-from .devices import list_display_devices, png_digest, sent_picture_size
+from .delivery import colors_of_display
+from .devices import listed_display, png_digest, sent_picture_size
 from .display_settings import fit_on, needs_battery_mark
 from .exact_text import TextFitter
 from .fit_elements import fitted
@@ -23,6 +24,7 @@ from .odl import Box
 from .palette import accent_color_for_palette
 from .rendering import OdlRenderError
 from .send_checks import known_name, refusal
+from .upload_settings import settings_of_picture
 from .validation import fail, string
 
 if TYPE_CHECKING:
@@ -186,8 +188,7 @@ async def async_draw_message(
 
     Nothing that comes out of here says anything of the text, because errors are logged.
     """
-    devices = {device["id"]: device for device in list_display_devices(hass)}
-    device = devices.get(device_id)
+    device = listed_display(hass, device_id)
     if device is None:
         raise refusal("display_unavailable", display=known_name(hass, device_id))
     try:
@@ -225,6 +226,8 @@ async def _async_draw(
         background="white",
         accent_color=accent_color,
         rotation=rotation,
+        colors=colors_of_display(hass, device_id, device["palette"]),
     )
     digest = png_digest(result.png)
-    return KeptPicture(result.png, digest, {}, size, rotation, begun_at)
+    settings = settings_of_picture(result)
+    return KeptPicture(result.png, digest, settings, size, rotation, begun_at)

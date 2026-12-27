@@ -13,7 +13,8 @@ from scripts.performance.dashboards import dashboards_to_measure
 
 
 def drawing(total: float) -> dict[str, float]:
-    parts = {"data": 1, "compile": 2, "queue": 0, "draw": 3, "encode": 4, "other": 5}
+    parts = {"data": 1, "compile": 2, "queue": 0, "draw": 3, "colors": 6}
+    parts |= {"encode": 4, "other": 5}
     return {**parts, "total": total}
 
 
@@ -57,5 +58,5 @@ def test_the_table_has_a_row_for_each_dashboard() -> None:
     assert len(lines) == 3
     assert lines[2] == (
         "| `full/800x480` | 90.0 (90.0 to 90.0) | 10.0 (10.0 to 10.0) | 10.0 "
-        "| 1.0 / 2.0 / 3.0 / 4.0 / 5.0 | 300 / 350 |"
+        "| 1.0 / 2.0 / 3.0 / 6.0 / 4.0 / 5.0 | 300 / 350 |"
     )

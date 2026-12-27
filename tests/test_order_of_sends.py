@@ -196,7 +196,7 @@ def home(
         await value.begin_drawing(stored["name"])
         return await draw_dashboard(hass, stored, **options)
 
-    async def card(*arguments: Any) -> bytes:
+    async def card(*arguments: Any) -> Any:
         await value.begin_drawing("card")
         return await draw_card(*arguments)
 

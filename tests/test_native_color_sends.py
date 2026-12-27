@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context
 from PIL import Image
 
 from custom_components.opendisplay_studio import sending
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
+from custom_components.opendisplay_studio.message_picture import async_draw_message
 
 from .test_color_library import NAME, library
+from .test_preview_sending import as_picture
 from .test_send_dashboard import (
     LANDSCAPE,
     PORTRAIT,
@@ -96,6 +100,75 @@ async def test_each_display_is_told_what_was_done_for_it(
     assert modes(uploads) == {hall: "none", new: "atkinson"}
     assert {call.data["refresh_mode"] for call in uploads.calls} == {"fast"}
     assert uploads.pictures[hall] == uploads.pictures[new]
+
+
+@pytest.mark.parametrize("command", ["message", "card"])
+@pytest.mark.parametrize("dither_mode", ["none", None])
+async def test_a_message_and_the_card_have_the_colors_of_the_display(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    uploads: Uploads,
+    color_library_of_opendisplay: Mock,
+    command: str,
+    dither_mode: str | None,
+) -> None:
+    hall = add_display(hass, "Hall")
+    if dither_mode is None:
+        color_library_of_opendisplay.side_effect = ValueError
+
+    if command == "card":
+        await call("send_orientation_card", device_id=hall)
+    else:
+        draw = partial(async_draw_message, hass, hall, "Dinner")
+        request = sending.SendRequest("person", force=True, context=Context())
+        await sending.async_send_picture(hass, hall, draw, request)
+
+    assert modes(uploads) == {hall: dither_mode}
+    # This library makes everything black.
+    is_black = as_picture(uploads.pictures[hall]).getbbox() is None
+    assert is_black == (dither_mode == "none")
+
+
+@pytest.mark.parametrize("command", ["message", "card"])
+@pytest.mark.parametrize("change", ["mode", "scheme", "size"])
+async def test_a_display_that_changes_during_the_drawing_is_drawn_for_again(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    call: Call,
+    uploads: Uploads,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    change: str,
+) -> None:
+    hall = add_display(hass, "Hall")
+    draw = studio.renderer.async_render
+    sizes = []
+
+    async def draw_and_change(**options: Any) -> Any:
+        sizes.append((options["width"], options["height"]))
+        drawn = await draw(**options)
+        if len(sizes) == 1:
+            [panel] = runtime_of(hass, "Hall").device_config.displays
+            if change == "mode":
+                runtime_of(hass, "Hall").drive_mode = "colour16"
+            elif change == "scheme":
+                panel.color_scheme_enum = 250
+            else:
+                panel.pixel_width, panel.pixel_height = 400, 300
+        return drawn
+
+    monkeypatch.setattr(studio.renderer, "async_render", draw_and_change)
+    if command == "card":
+        assert (await call("send_orientation_card", device_id=hall))["success"]
+    else:
+        message = partial(async_draw_message, hass, hall, "Dinner")
+        request = sending.SendRequest("person", force=True, context=Context())
+        await sending.async_send_picture(hass, hall, message, request)
+
+    is_smaller = change == "size"
+    assert sizes == [LANDSCAPE, (400, 300) if is_smaller else LANDSCAPE]
+    assert modes(uploads) == {hall: "none" if is_smaller else None}
 
 
 @pytest.mark.parametrize("trouble", ["old", "fails"])

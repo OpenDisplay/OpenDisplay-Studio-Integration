@@ -1383,6 +1383,13 @@ with a warning is shown.
 Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c
 
+## An SVG drawing can have red dots at its edges
+
+On a display with red and without grays, the soft edge of a black drawing can get a few red dots.
+
+Accepted: a drawing counts as a photo, and its grays become dots of all colors of the display.
+Since: 17.2a-4
+
 ## The touch settings do not know your displays
 
 The section "Touch" says what touch needs, but not if one of your displays lacks it or sleeps. The
@@ -1451,6 +1458,23 @@ Since: 17.10e
 Accepted: this is the same for photos. Its edges are slightly softer there.
 Since: 17.10e
 
+## A color can match its background on a display with grays
+
+A color becomes the gray that is as dark as it looks. So red cannot be seen on dark gray, and two colors
+that are as dark look the same. A color with transparency and the soft edge of a photo or drawing still
+become the nearest gray, so a half transparent red can be too light.
+
+Accepted: every color has to become one of the grays.
+Since: 17.2a-4
+
+## A color inside a text can cost some letters on a display with grays
+
+`[r]Hot[/r]` is drawn as `[#555]Hot[/#555]` there. The renderer breaks and cuts a text with these names
+in it, so a text with a maximum width can lose more letters than before.
+
+Accepted: the renderer has no short name for these grays.
+Since: 17.2a-4
+
 ## Renaming a touch area does not look for its rules
 
 The help text at a touch area always says that a new name has to be changed in its rules too. It
@@ -1489,3 +1513,11 @@ anything.
 Accepted: only someone who disables that entity by hand gets there.
 
 Since: 21.3b
+
+## An older picture is sent again in the colors that the display had then
+
+"Send again" sends a picture as it was drawn. If the display has other colors or another display mode
+since then, colors that it lacks become the nearest ones, without dots.
+
+Accepted: only its size is checked, and a picture of long ago cannot be drawn again.
+Since: 17.2a-4

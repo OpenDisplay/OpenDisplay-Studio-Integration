@@ -11,13 +11,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import LOGGER
-from .devices import list_display_devices, png_digest
+from .delivery import colors_of_display
+from .devices import listed_display, png_digest
 from .kept_pictures import KeptPicture
 from .orientation_card import async_draw_orientation_card
 from .private_errors import without_addresses
 from .rendering import OdlRenderError
+from .send_checks import known_name, refusal
 from .send_history import Cause
 from .sending import SendRequest, async_send_picture
+from .upload_settings import settings_of_picture
 
 
 @websocket_api.websocket_command(
@@ -40,17 +43,20 @@ async def websocket_send_orientation_card(
     turned has its width and height swapped.
     """
     device_id = msg["device_id"]
-    devices = {device["id"]: device for device in list_display_devices(hass)}
-    device = devices.get(device_id)
-    if device is None:
+    if listed_display(hass, device_id) is None:
         connection.send_error(msg["id"], "no_device", "The display is not available")
         return
-    size = (device["width"], device["height"])
 
     async def draw() -> KeptPicture:
         begun_at = dt_util.utcnow()
-        png = await async_draw_orientation_card(hass, *size)
-        return KeptPicture(png, png_digest(png), {}, size, rotation=0, at=begun_at)
+        device = listed_display(hass, device_id)
+        if device is None:
+            raise refusal("display_unavailable", display=known_name(hass, device_id))
+        size = (device["width"], device["height"])
+        colors = colors_of_display(hass, device_id, device["palette"])
+        card = await async_draw_orientation_card(hass, *size, colors)
+        digest, settings = png_digest(card.png), settings_of_picture(card)
+        return KeptPicture(card.png, digest, settings, size, rotation=0, at=begun_at)
 
     request = SendRequest(
         "person",

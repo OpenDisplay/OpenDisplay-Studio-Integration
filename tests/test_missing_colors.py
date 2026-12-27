@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from odl_renderer.colors import ColorResolver
@@ -13,8 +13,12 @@ from custom_components.opendisplay_studio.native_colors import Dots
 from custom_components.opendisplay_studio.palette import (
     HEX_BY_COLOR,
     PALETTE_COLORS,
+    is_gray,
     palette_inks,
 )
+
+if TYPE_CHECKING:
+    from custom_components.opendisplay_studio.palette import Rgb
 
 BLACK, WHITE, RED, YELLOW = "b", "w", "r", "y"
 ORANGE = (255, 128, 0)
@@ -37,6 +41,9 @@ def replaced(element: dict[str, Any], palette: str) -> tuple[dict[str, Any], Any
         ("bw", "#eeeeee", WHITE),
         ("spectra6", "#cccccc", BLACK),
         ("bwr", "blue", BLACK),
+        # The gray that is as dark as the color looks.
+        ("grayscale4", "red", "#555"),
+        ("grayscale16", "red", "#444"),
     ],
 )
 def test_ink_is_always_solid(palette: str, color: str, expected: str) -> None:
@@ -59,7 +66,9 @@ def test_ink_is_always_solid(palette: str, color: str, expected: str) -> None:
         ("bw", "red", BLACK, None),
         ("bw", "yellow", None, Dots((226, 226, 226), "bw")),
         ("bwr", "red", "red", None),
-        ("grayscale4", "#ff8000", None, None),
+        ("grayscale4", "red", "#555", None),
+        ("grayscale16", "yellow", "#ddd", None),
+        ("grayscale4", "#888888", None, None),
     ],
 )
 def test_a_fill_is_made_of_dots_or_black(
@@ -81,8 +90,13 @@ def test_every_color_of_studio_has_an_answer_on_every_display(palette: str) -> N
     for color, hex_color in HEX_BY_COLOR.items():
         area = {"type": "rectangle", "fill": color, "outline": color}
         drawn, dots = replaced(area, palette)
-        if tuple(bytes.fromhex(hex_color[1:])) in own or "gray" in palette:
+        rgb = cast("Rgb", tuple(bytes.fromhex(hex_color[1:])))
+        if rgb in own or ("gray" in palette and is_gray(rgb)):
             assert drawn is area
+            assert not dots
+        elif "gray" in palette:
+            assert ColorResolver().resolve(drawn["fill"])[:3] in own, color
+            assert drawn["outline"] == drawn["fill"]
             assert not dots
         else:
             assert ColorResolver().resolve(drawn["outline"])[:3] in own, color
@@ -97,6 +111,26 @@ def test_the_percentage_of_a_progress_bar_is_solid() -> None:
     drawn, dots = replaced({**bar, "show_percentage": False}, "bw")
     assert drawn["fill"] == "#cccccc"
     assert len(dots) == 2
+
+
+@pytest.mark.parametrize(
+    ("marks", "paper", "expected"),
+    [
+        ("blue", "black", WHITE),
+        ("yellow", "white", BLACK),
+        ("red", "#555555", WHITE),
+        ("red", "#aaaaaa", "#aaaaaa"),
+        # Somebody wants to see nothing.
+        ("black", "black", "black"),
+    ],
+)
+def test_marks_stay_visible_on_grays(marks: str, paper: str, expected: str) -> None:
+    code, _ = replaced(
+        {"type": "qrcode", "data": "x", "color": marks, "bgcolor": paper}, "grayscale4"
+    )
+    bar = {"type": "progress_bar", "fill": marks, "background": paper}
+    percentage, _ = replaced({**bar, "show_percentage": True}, "grayscale4")
+    assert code["bgcolor"] == percentage["background"] == expected
 
 
 @pytest.mark.parametrize(("thickness", "is_solid"), [(1, True), (2, True), (3, False)])

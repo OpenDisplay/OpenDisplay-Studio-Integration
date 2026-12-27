@@ -468,6 +468,12 @@ def png_digest(png: bytes) -> str:
     return sha256(png).hexdigest()
 
 
+def listed_display(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
+    """Return the entry of a display in `list_display_devices`, None without one."""
+    devices = list_display_devices(hass)
+    return next((device for device in devices if device["id"] == device_id), None)
+
+
 def panel_traits(hass: HomeAssistant, device_id: str) -> tuple[Any, ...]:
     """
     Return the size, colors, rotation and drive mode, empty if it is not loaded.
