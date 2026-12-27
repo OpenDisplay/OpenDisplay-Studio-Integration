@@ -18,6 +18,7 @@ from .compat import library_problem  # noqa: F401
 
 # isort: split
 from .armed_rules import ArmedRules
+from .assistant_access import async_follow_assistant_switch
 from .auto_refresh import AutoRefresh
 from .cache import RenderCache
 from .const import (
@@ -183,6 +184,7 @@ async def async_setup_entry(
     studio.auto_refresh.start()
     async_remove_lost_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_follow_assistant_switch(hass, entry)
     return True
 
 
