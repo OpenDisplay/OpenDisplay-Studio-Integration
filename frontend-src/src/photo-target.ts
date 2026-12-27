@@ -1,4 +1,8 @@
 import type { PasteTarget } from "./clipboard";
+import { definitionFor } from "./item-fields";
+import { measuredBox, type PicturedDashboard } from "./measured-box";
+import { isCutToFrame } from "./photo-part";
+import { displayBox } from "./selection-gesture";
 import { roomLeft } from "./stored-limits";
 import { strings } from "./strings";
 import {
@@ -12,6 +16,7 @@ import type {
   Dashboard,
   DlimgPrimitive,
   ItemBounds,
+  PrimitiveItem,
   StudioItem,
 } from "./types";
 
@@ -44,6 +49,56 @@ export const replaceablePicture = (
   item: StudioItem | undefined
 ): string | undefined =>
   item && !photoRefusal(item) ? imageOf(item)?.url : undefined;
+
+/** What the dialog has to know of a photo to show it as it is drawn. */
+const SHOWN_BY_DIALOG = [PICTURE_KEY, "resize_method", "rotate"];
+
+/** A photo in whose element the user can choose the part that stays. */
+export interface PhotoToCut {
+  image: DlimgPrimitive;
+  /** The size that the element is drawn with, also in an automatic layout. */
+  frame: ItemBounds;
+}
+
+/** Why no part can be chosen: what a template gives is only known to the backend. */
+const cutRefusal = (
+  item: PrimitiveItem,
+  { primitives }: PicturedDashboard
+): string | undefined => {
+  const { partFromTemplate, fromTemplate } = strings.photoPart;
+  const { expressions = {} } = item;
+  if ("focus_x" in expressions || "focus_y" in expressions) {
+    return partFromTemplate;
+  }
+  const field = definitionFor(item, primitives)?.fields.find(
+    ({ key }) => SHOWN_BY_DIALOG.includes(key) && key in expressions
+  );
+  return field && fromTemplate(field.label);
+};
+
+/**
+ * The photo of an element that is cut to fill its frame, or why its part cannot be chosen now.
+ * Undefined for any other element.
+ */
+export const photoToCut = (
+  scene: PicturedDashboard,
+  itemId: string
+): PhotoToCut | string | undefined => {
+  const item = findItem(scene.dashboard.items, itemId);
+  const image = imageOf(item);
+  if (item?.kind !== "primitive" || !image || !isCutToFrame(image)) {
+    return undefined;
+  }
+  const refusal = cutRefusal(item, scene);
+  if (refusal) return refusal;
+  const frame = displayBox(scene.dashboard, itemId, (measured, arranged) =>
+    measuredBox(scene, measured, arranged)
+  );
+  if (!frame || frame.width < 1 || frame.height < 1) {
+    return strings.photoPart.noFrame;
+  }
+  return { image, frame };
+};
 
 /** The place in a dashboard where a photo was let go, for the element that it becomes there. */
 export class PhotoSpot {

@@ -31,6 +31,7 @@ import { strings } from "./strings";
 import {
   hasCornerFields,
   layoutFields,
+  lookFields,
   primitiveFields,
   type LayoutField,
 } from "./item-fields";
@@ -45,17 +46,18 @@ import { selectionBox } from "./selection-gesture";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
+import { photoToCut } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
   ColumnGrid,
-  ComposePreviewResponse,
   Dashboard,
   HaFormSchema,
   HomeAssistant,
   ContainerItem,
   PrimitiveDefinition,
   PrimitiveField,
+  PreviewState,
   RenderWarning,
   PrimitiveItem,
   StudioItem,
@@ -337,6 +339,10 @@ export class OdsInspector extends LitElement {
       .section-body > .text-button {
         margin-top: 10px;
       }
+      .text-button:disabled {
+        color: var(--studio-muted);
+        opacity: 0.6;
+      }
       .field-grid + .field-grid,
       .section-body > .field-grid + ods-value-field,
       .section-body > ods-value-field + .field-grid,
@@ -413,7 +419,7 @@ export class OdsInspector extends LitElement {
   @property({ attribute: false })
   public widgetDefinition?: WidgetDefinition;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
-  @property({ attribute: false }) public preview?: ComposePreviewResponse;
+  @property({ attribute: false }) public preview?: PreviewState;
   /** The name of the display that the picture was drawn for, if it is known. */
   @property() public displayName = "";
   @property() public selectedItemId = "";
@@ -585,7 +591,7 @@ export class OdsInspector extends LitElement {
   /** The mark is in the picture and nowhere in the dashboard, so nothing can select it. */
   private renderBatteryNote({
     batteryMark,
-  }: ComposePreviewResponse): TemplateResult | typeof nothing {
+  }: PreviewState): TemplateResult | typeof nothing {
     if (!batteryMark) return nothing;
     return html`
       <p class="field-help battery-note">
@@ -1539,12 +1545,43 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private openPhotoPart(): void {
+    emit(this, "photo-part-open");
+  }
+
+  /** Opens the dialog for the part of a photo that stays, or says why there is no choice. */
+  private renderPhotoPart(
+    item: PrimitiveItem
+  ): TemplateResult | typeof nothing {
+    const { dashboard, preview, primitives } = this;
+    const photo = photoToCut({ dashboard, preview, primitives }, item.id);
+    if (!photo) return nothing;
+    const refusal = typeof photo === "string" ? photo : "";
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        aria-haspopup="dialog"
+        aria-describedby="photo-part-refusal"
+        .disabled=${item.locked || refusal !== ""}
+        @click=${this.openPhotoPart}
+      >
+        ${strings.photoPart.choose}
+      </button>
+      ${
+        refusal
+          ? html`
+              <p id="photo-part-refusal" class="field-help">${refusal}</p>
+            `
+          : nothing
+      }
+    `;
+  }
+
   private renderAppearance(item: PrimitiveItem): TemplateResult {
-    const resettable = primitiveFields(
-      item,
-      this.primitives,
-      "appearance"
-    ).filter((field) => !field.required || field.default !== undefined);
+    const resettable = lookFields(item, this.primitives).filter(
+      (field) => !field.required || field.default !== undefined
+    );
     const changed = changedFields(
       resettable,
       { ...item.primitive },
@@ -1562,7 +1599,7 @@ export class OdsInspector extends LitElement {
         )}
         <div class="section-body">
           ${this.renderValueFields(item, "appearance")}
-          ${this.renderAdvancedFields(item)}
+          ${this.renderPhotoPart(item)} ${this.renderAdvancedFields(item)}
         </div>
       </details>
     `;

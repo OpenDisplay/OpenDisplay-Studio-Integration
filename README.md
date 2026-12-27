@@ -269,6 +269,10 @@ takes JPEG, PNG, WebP, GIF and BMP files up to 16 MB. An iPhone may convert a ph
 to JPEG. If Studio cannot read it, save it as JPEG first. Studio never deletes an uploaded photo, so remove
 what you do not need any more in the media browser of Home Assistant.
 
+A photo that fills its frame, with **cover** or **crop** under **Resize**, keeps its middle. Press **Choose
+the visible part** below it if a head is cut off. You see the whole photo; drag the bright part to where it
+belongs, or move it with the arrow keys, and press **Use this part**. **Center** goes back to the middle.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
 </p>

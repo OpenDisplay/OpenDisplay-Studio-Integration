@@ -37,6 +37,8 @@ import { pointsOf } from "./polygon-points";
 import { PALETTE_COLORS } from "./palettes";
 import { clamp } from "./math";
 import { definitionFor, primitiveValuesFromForm } from "./item-fields";
+import { MIDDLE_PART, storePart, type PhotoPart } from "./photo-part";
+import { PICTURE_KEY } from "./photo-target";
 import {
   isBoxPrimitive,
   reanchored,
@@ -456,6 +458,11 @@ const dropDriven = (
   if (Object.keys(driven).length === 0) delete item[name];
 };
 
+/** The part that was chosen in one photo means nothing in another one. */
+const centerPhoto = ({ primitive }: PrimitiveItem): void => {
+  if (primitive.type === "dlimg") storePart(primitive, MIDDLE_PART);
+};
+
 /**
  * Sets fields of a primitive, each within its limits. A new text replaces the entity that was
  * shown instead of it. A new color is the one without a rule that fits, so the rules stay.
@@ -480,6 +487,7 @@ const setValues = (
     (key) => item.bindings?.[key]?.kind === "entity"
   );
   dropDriven(item, "bindings", replaced);
+  if (changed.includes(PICTURE_KEY)) centerPhoto(item);
   // The values are typed loosely; the definition already decided what they may hold.
   item.primitive = { ...item.primitive, ...limited } as Primitive;
   keepCornersApart(item, Object.keys(values), display);
@@ -529,10 +537,23 @@ export const resetPrimitiveFields = (
   if (item?.kind !== "primitive" || item.locked) return;
   // The values are the defaults of the definition, which decided what a field may hold.
   item.primitive = { ...item.primitive, ...values } as Primitive;
+  // Without a value it would not be the same as before a part was chosen.
+  if ("focus_x" in values || "focus_y" in values) centerPhoto(item);
   dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
   dropDriven(item, "expressions", Object.keys(values));
   keepCornersApart(item, Object.keys(values), dashboard.display);
+};
+
+/** Chooses which part of a photo stays when it is cut to its frame. */
+export const setPhotoPart = (
+  dashboard: Dashboard,
+  itemId: string,
+  part: PhotoPart
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (item?.kind !== "primitive" || item.locked) return;
+  if (item.primitive.type === "dlimg") storePart(item.primitive, part);
 };
 
 export const updatePrimitiveFields = (

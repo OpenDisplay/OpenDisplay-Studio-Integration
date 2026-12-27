@@ -311,6 +311,16 @@ export const primitiveFields = (
       (section === "appearance" || !isGridField(field))
   );
 
+/** What the look of a primitive consists of: its controls, and what a dialog chooses. */
+export const lookFields = (
+  item: PrimitiveItem,
+  definitions: PrimitiveDefinition[]
+): PrimitiveField[] =>
+  (definitionFor(item, definitions)?.fields ?? []).filter(
+    ({ section, visible, studio }) =>
+      section === "appearance" && (visible !== false || studio)
+  );
+
 /** Turn what the appearance form reports back into primitive values. */
 export const primitiveValuesFromForm = (
   values: Record<string, unknown>,

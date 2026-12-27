@@ -602,7 +602,22 @@ warnings.
 A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
 with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
 without a value the middle stays. The photo counts as it stands after the EXIF mark and **Rotate**.
-The choice holds at any size of the frame. The properties have no control for it yet (R 17.7b).
+The choice holds at any size of the frame.
+
+**Choose the visible part** in the properties of such an element opens a dialog with the whole photo.
+
+- The backend loads the photo and makes it small (`image_preview`). The browser never loads its
+  address. If that fails, the dialog says why and offers to try again. Of a camera or image entity it
+  shows the picture of now.
+- The bright part has the shape that the element is drawn with, also in an automatic layout. It is
+  dragged, or moved with the arrow keys by 1 %, with Shift by 10 %. Escape takes back a drag. Where
+  the photo is no longer than its frame, there is nothing to choose, and what is stored stays.
+- **Use this part** stores the choice in one undo step, with one decimal. The middle is never stored.
+- Another photo, also an uploaded one, and the reset of the section remove the choice.
+- The button is off, with the reason, while a template decides the picture, **Resize**, **Rotate** or
+  the part itself, and while the size of the element is not known.
+- If the element gets another photo, is locked or deleted while the dialog is open, it closes, says
+  so and changes nothing.
 
 A photo can be uploaded with **Upload a photo** at the picture of an Image element, or by dropping a
 file on that field, on an Image element of the canvas or beside those on the display.

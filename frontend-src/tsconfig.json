@@ -299,6 +299,8 @@
     "src/hint-place.ts",
     "src/ods-panel-sheet.ts",
     "src/ods-photo-progress.ts",
+    "src/ods-photo-part.ts",
+    "src/photo-part.ts",
     "src/photo-file.ts",
     "src/photo-target.ts",
     "src/photo-upload.ts",

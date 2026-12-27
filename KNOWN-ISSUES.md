@@ -490,3 +490,9 @@ another browser since the page was opened. A way around: reload the page, and lo
 dashboards, which names broken ones.
 Accepted: Lists cannot be made in the panel yet. No step removes it yet.
 Since: 15.7c
+
+## A transparent picture looks white in the dialog for its visible part
+"Choose the visible part" shows white where a PNG or WebP is transparent. The display shows what is
+behind the element there. The part itself is right. A way around: none is needed.
+Accepted: The small picture for the dialog is a JPEG, which has no transparency. No step removes it.
+Since: 17.7b

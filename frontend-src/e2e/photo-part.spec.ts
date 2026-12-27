@@ -1,0 +1,296 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { storedDashboard } from "./helpers";
+import { callCount, openDashboard, openWithDashboards } from "./helpers";
+import { board, button, container, items, outline } from "./layout-helpers";
+import { boxOf, middleOf, PHONE, tab } from "./narrow-helpers";
+import { fingersOn, moveFingers } from "./touch-helpers";
+import { findItem } from "../src/tree";
+import type { DlimgPrimitive, PrimitiveItem, StudioItem } from "../src/types";
+
+/** Choosing which part of a photo stays. The photo has 1200 × 800 pixels. */
+
+const image = (
+  id: string,
+  look: Partial<DlimgPrimitive> = {},
+  changes: Partial<PrimitiveItem> = {}
+): StudioItem => ({
+  id,
+  name: `Photo ${id}`,
+  kind: "primitive",
+  locked: false,
+  hidden: false,
+  primitive: {
+    type: "dlimg",
+    url: `/local/${id}.png`,
+    x: 20,
+    y: 20,
+    xsize: 100,
+    ysize: 80,
+    resize_method: "cover",
+    rotate: 0,
+    ...look,
+  },
+  ...changes,
+});
+
+const open = async (page: Page, content: StudioItem[]) => {
+  await openWithDashboards(page, [board("Photos", content)] as unknown as Array<
+    ReturnType<typeof storedDashboard>
+  >);
+  await openDashboard(page, "Photos");
+  await expect(page.locator("ods-canvas .canvas img")).toBeVisible();
+};
+
+const CHOOSE = "Choose the visible part";
+const dialog = (page: Page) => page.locator("ods-photo-part dialog");
+const part = (page: Page) => page.getByRole("slider", { name: "Visible part" });
+const photo = (page: Page) => page.locator("ods-photo-part .photo");
+const hints = (page: Page) => page.locator("ods-app .hints");
+const previews = (page: Page) =>
+  callCount(page, "opendisplay_studio/image_preview");
+
+const openDialog = async (page: Page, id: string) => {
+  await outline(page, id).click();
+  await button(page, CHOOSE).click();
+  await expect(part(page)).toBeFocused();
+};
+
+const storedOf = async (page: Page, id: string) => {
+  const item = findItem(await items(page), id);
+  if (item?.kind !== "primitive" || item.primitive.type !== "dlimg") {
+    throw new Error(`No image ${id}`);
+  }
+  const { focus_x, focus_y } = item.primitive;
+  return { focus_x, focus_y };
+};
+
+/** Where the bright part is in the photo: left, top, width and height in percent. */
+const placeOf = async (page: Page) => {
+  const inside = await boxOf(page.locator("ods-photo-part .part"));
+  const whole = await boxOf(photo(page));
+  return [
+    (inside.x - whole.x) / whole.width,
+    (inside.y - whole.y) / whole.height,
+    inside.width / whole.width,
+    inside.height / whole.height,
+  ].map((share) => Math.round(share * 100));
+};
+
+const pressOnPart = async (page: Page) => {
+  const start = middleOf(await boxOf(part(page)));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  return start;
+};
+
+test("the part of a photo is dragged, and stored only when it is confirmed", async ({
+  page,
+}) => {
+  await open(page, [image("one")]);
+  await openDialog(page, "one");
+  expect(await placeOf(page)).toEqual([8, 0, 83, 100]);
+
+  await test.step("a drag that ends far beside the dialog reaches the edge", async () => {
+    const start = await pressOnPart(page);
+    await page.mouse.move(start.x + 30, start.y, { steps: 3 });
+    await page.mouse.move(1430, start.y, { steps: 3 });
+    await page.mouse.up();
+    await expect(part(page)).toHaveAttribute(
+      "aria-valuetext",
+      "100 % from left to right"
+    );
+    expect(await placeOf(page)).toEqual([17, 0, 83, 100]);
+  });
+
+  await test.step("Escape takes back a drag, and then closes without a change", async () => {
+    const start = await pressOnPart(page);
+    await page.mouse.move(start.x - 40, start.y, { steps: 3 });
+    await expect(part(page)).not.toHaveAttribute("aria-valuenow", "100");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(start.x - 60, start.y);
+    await expect(part(page)).toHaveAttribute("aria-valuenow", "100");
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(button(page, "Undo")).toBeDisabled();
+    await expect(button(page, CHOOSE)).toBeFocused();
+  });
+
+  await button(page, CHOOSE).click();
+  await expect(part(page)).toHaveAttribute("aria-valuenow", "50");
+  const start = await pressOnPart(page);
+  const { width } = await boxOf(photo(page));
+  await page.mouse.move(start.x - width / 24, start.y, { steps: 3 });
+  await page.mouse.up();
+  await button(page, "Use this part").click();
+  await expect(dialog(page)).toHaveCount(0);
+  const { focus_x, focus_y } = await storedOf(page, "one");
+  expect(focus_x).toBeCloseTo(25, 0);
+  expect(focus_y).toBeUndefined();
+
+  await button(page, "Undo").click();
+  await expect(button(page, "Undo")).toBeDisabled();
+  expect(await storedOf(page, "one")).toEqual({});
+});
+
+test("with the keyboard, in a layout, turned and cut in its own size", async ({
+  page,
+}) => {
+  const look = { rotate: 90, focus_y: 20, resize_method: "crop" } as const;
+  await open(page, [
+    container("row", "Row", 100, { display: "flex", gap: 5 }, [
+      image("one", look, { layoutRules: { w: 200, h: 60 } }),
+    ]),
+  ]);
+  await openDialog(page, "one");
+  // 200 × 60 of a turned photo of 800 × 1200, and not the stored 100 × 80.
+  expect(await placeOf(page)).toEqual([38, 19, 25, 5]);
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect(part(page)).toHaveAttribute(
+    "aria-valuetext",
+    "51 % from left to right, 10 % from top to bottom"
+  );
+  await button(page, "Use this part").press("Enter");
+  expect(await storedOf(page, "one")).toEqual({ focus_x: 51, focus_y: 10 });
+
+  await button(page, CHOOSE).press("Enter");
+  await expect(part(page)).toBeFocused();
+  await button(page, "Center").press("Enter");
+  await button(page, "Use this part").press("Enter");
+  expect(await storedOf(page, "one")).toEqual({});
+
+  await button(page, "Undo").click();
+  expect(await storedOf(page, "one")).toEqual({ focus_x: 51, focus_y: 10 });
+  await page.getByTitle("Reset Appearance").click();
+  expect(await storedOf(page, "one")).toEqual({});
+});
+
+test("the button is only there for a photo that is cut, and says why it is off", async ({
+  page,
+}) => {
+  await open(page, [
+    image("stretched", { resize_method: "stretch" }),
+    image("template", { x: 140 }, { expressions: { url: "{{ 'a' }}" } }),
+    image("camera", { x: 260, url: "camera.door" }),
+  ]);
+
+  await outline(page, "stretched").click();
+  await expect(page.locator("ods-image-field")).toBeVisible();
+  await expect(button(page, CHOOSE)).toHaveCount(0);
+
+  await outline(page, "template").click();
+  await expect(button(page, CHOOSE)).toBeDisabled();
+  await expect(button(page, CHOOSE)).toHaveAccessibleDescription(
+    "A template decides about “Image”. Remove it to choose the visible part."
+  );
+
+  await openDialog(page, "camera");
+  await expect(dialog(page)).toContainText("that “camera.door” has now");
+});
+
+test("a photo that cannot be loaded says why, and can be tried again", async ({
+  page,
+}) => {
+  await open(page, [image("one")]);
+  await page.evaluate(() => {
+    window.__ODS_E2E__.photos.previewFailure = "the server answered 404";
+    window.__ODS_E2E__.photos.holdPreviews();
+  });
+  await outline(page, "one").click();
+  await button(page, CHOOSE).click();
+  await expect(dialog(page)).toContainText("Loading the photo…");
+  await expect(button(page, "Use this part")).toBeDisabled();
+
+  // The backend is still busy with the first question when the dialog opens again.
+  await page.keyboard.press("Escape");
+  await button(page, CHOOSE).click();
+  await page.evaluate(() => window.__ODS_E2E__.photos.releasePreviews());
+  await expect(dialog(page).getByRole("alert")).toHaveText(
+    "The photo cannot be loaded: the server answered 404"
+  );
+  expect(await previews(page)).toBe(1);
+
+  await page.evaluate(() => {
+    window.__ODS_E2E__.photos.previewFailure = "";
+  });
+  await button(page, "Try again").press("Enter");
+  await expect(part(page)).toBeFocused();
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("the dialog closes when the element gets another photo meanwhile", async ({
+  page,
+}) => {
+  await open(page, [image("one", { focus_x: 10 })]);
+  await outline(page, "one").click();
+  await page.evaluate(() => window.__ODS_E2E__.photos.hold());
+  const chooser = page.waitForEvent("filechooser");
+  await button(page, "Upload a photo").click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "image.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAHElEQVR4nGM8YaPBQA3ARBVTRg0aNWjUoB" +
+        "FsEACk4wFMBkltPgAAAABJRU5ErkJggg==",
+      "base64"
+    ),
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.__ODS_E2E__.photos.waitingUploads()))
+    .toBe(1);
+  await openDialog(page, "one");
+
+  await page.evaluate(() => window.__ODS_E2E__.photos.release());
+
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(hints(page)).toContainText("was changed meanwhile");
+  expect(await storedOf(page, "one")).toEqual({});
+});
+
+test("on a phone the dialog fits in German, and a second finger takes back a drag", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openWithDashboards(
+    page,
+    [
+      board("Photos", [image("one", { url: "camera.door" })]),
+    ] as unknown as Array<ReturnType<typeof storedDashboard>>,
+    { address: "/?lang=de" }
+  );
+  await page.locator(".dashboard-card").first().click();
+  await expect(page.locator("ods-canvas .canvas img")).toBeVisible();
+  await outline(page, "one").click();
+  await tab(page, "Eigenschaften").click();
+  await button(page, "Sichtbaren Teil wählen").click();
+  const visible = page.getByRole("slider", { name: "Sichtbarer Teil" });
+  await expect(visible).toBeVisible();
+
+  for (const name of ["Zur Mitte", "Abbrechen", "Diesen Teil verwenden"]) {
+    const { x, y, width, height } = await boxOf(button(page, name));
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(PHONE.width);
+    expect(y + height).toBeLessThanOrEqual(PHONE.height);
+  }
+
+  const start = middleOf(await boxOf(visible));
+  const touch = await fingersOn(page);
+  await touch("touchStart", start);
+  await moveFingers(touch, [start], [{ x: start.x - 8, y: start.y }]);
+  await expect(visible).not.toHaveAttribute("aria-valuenow", "50");
+  await touch("touchStart", start, { x: 20, y: 700 });
+  await expect(visible).toHaveAttribute("aria-valuenow", "50");
+  await touch("touchEnd");
+
+  await touch("touchStart", start);
+  await moveFingers(touch, [start], [{ x: start.x - 90, y: start.y }]);
+  await touch("touchEnd");
+  await expect(visible).toHaveAttribute(
+    "aria-valuetext",
+    "0 % von links nach rechts"
+  );
+});

@@ -1,5 +1,5 @@
 import { refusal } from "./dev-refusal";
-import type { Dashboard } from "./types";
+import type { Dashboard, SmallPicture } from "./types";
 
 const UPLOAD_ADDRESS = "/api/media_source/local_source/upload";
 const LOCAL_MEDIA = "media-source://media_source";
@@ -13,12 +13,32 @@ const asAddress = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
+/** A picture of that size with lines at every tenth, so that one sees which part is shown. */
+const linedPicture = (width: number, height: number): string => {
+  const lines = Array.from({ length: 9 }, (_, index) => {
+    const x = ((index + 1) * width) / 10;
+    const y = ((index + 1) * height) / 10;
+    return `<path d="M${x} 0V${height}M0 ${y}H${width}"/>`;
+  });
+  const sun = `<circle cx="${width / 4}" cy="${height / 3}" r="${height / 6}" fill="gold"/>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+    `<rect width="100%" height="100%" fill="skyblue"/>${sun}` +
+    `<rect y="70%" width="100%" height="30%" fill="seagreen"/>` +
+    `<g stroke="white" stroke-width="4">${lines.join("")}</g></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
 /** Home Assistant's local media: it keeps one file for each name, as the real one does. */
 export class MockPhotos {
   /** The names of the media folders in `configuration.yaml`. */
   public folders = ["local"];
   /** With another status than 200 every upload fails with it. */
   public status = 200;
+  /** Why no photo can be loaded for the dialog that chooses its part. */
+  public previewFailure = "";
+  public previewSize = { width: 1200, height: 800 };
+  private heldPreviews?: Array<() => void>;
   private readonly files = new Map<string, string>();
   private readonly waiting: Array<() => void> = [];
   private isHeld = false;
@@ -36,6 +56,26 @@ export class MockPhotos {
   public readonly waitingUploads = (): number => this.waiting.length;
 
   public readonly saved = (): string[] => [...this.files.keys()];
+
+  /** The photos for the dialog wait until they are released. */
+  public readonly holdPreviews = (): void => {
+    this.heldPreviews = [];
+  };
+
+  public readonly releasePreviews = (): void => {
+    for (const goOn of this.heldPreviews ?? []) goOn();
+    this.heldPreviews = undefined;
+  };
+
+  public async preview(): Promise<SmallPicture> {
+    const { heldPreviews } = this;
+    if (heldPreviews) {
+      await new Promise<void>((resolve) => heldPreviews.push(resolve));
+    }
+    if (this.previewFailure) throw refusal("image_failed", this.previewFailure);
+    const { width, height } = this.previewSize;
+    return { picture: linedPicture(width, height), width, height };
+  }
 
   public browse(mediaContentId: unknown): object {
     if (mediaContentId !== LOCAL_MEDIA) {
