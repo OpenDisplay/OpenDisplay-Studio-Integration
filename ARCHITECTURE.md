@@ -1544,6 +1544,12 @@ switch (`assistant_access`).
   `positions` has the bounds before anything is turned. What is not laid out has none, such as a
   hidden child of an automatic container. `not_checked` has the fields with a template or a binding,
   and `picture` for each element with a picture that a gray box stood for in the drawing.
+- `assistant_changes.py` applies the operations of an assistant to a copy of a design, one after the
+  other and all or none: `set`, `add`, `remove` and `dashboard`. No tool uses it yet. It finds what
+  an operation itself can get wrong, such as an unknown id, and names the operation by its number.
+  The result is not validated there, because an operation in between may leave something invalid, as
+  when two Inklets of a Basic dashboard swap their regions. A moved element keeps its `x` and `y`,
+  which then count from its new container.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

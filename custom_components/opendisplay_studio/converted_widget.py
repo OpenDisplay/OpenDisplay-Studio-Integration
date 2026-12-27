@@ -23,7 +23,14 @@ from odl_renderer.measure import (  # type: ignore[import-untyped]
 from .automatic_layout import Arrangement, arrange
 from .bindings import BINDINGS
 from .flatten import translate_elements
-from .items import MAX_DEPTH, MAX_ITEMS, MAX_NAME_LENGTH, TOUCH, every_item
+from .items import (
+    MAX_DEPTH,
+    MAX_ITEMS,
+    MAX_NAME_LENGTH,
+    TOUCH,
+    every_item,
+    path_to,
+)
 from .layout_rules import LAYOUT_RULES, layout_mode
 from .odl import Box, DisplayContext
 from .primitives import DEFAULT_PRIMITIVES
@@ -88,7 +95,7 @@ def converted_widget(
     files and draws: run it as a render job.
     """
     item = widget.item
-    path = _path_to(widget.items, item["id"])
+    path = path_to(widget.items, item["id"])
     if len(path) > MAX_DEPTH:
         message = f"containers can be nested at most {MAX_DEPTH} levels"
         raise ConversionError(
@@ -118,16 +125,6 @@ def converted_widget(
     if parent is not None and layout_mode(parent) is not None:
         return _in_layout(parent, group, widget, registry, display)
     return group
-
-
-def _path_to(items: list[_Item], item_id: str) -> list[_Item]:
-    """Return the containers around an item, the outermost first, and the item."""
-    for item in items:
-        if item["id"] == item_id:
-            return [item]
-        if path := _path_to(item.get("children", []), item_id):
-            return [item, *path]
-    return []
 
 
 def check_template(item: _Item) -> None:
