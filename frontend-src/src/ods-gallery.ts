@@ -19,9 +19,15 @@ import {
   type SettingsTab,
 } from "./events";
 import { HealthWatch } from "./health-watch";
+import { proposalTitle } from "./proposal-changes";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
-import type { BrokenDashboard, Dashboard, HomeAssistant } from "./types";
+import type {
+  BrokenDashboard,
+  Dashboard,
+  HomeAssistant,
+  WaitingProposal,
+} from "./types";
 import type { OdsBrokenCard } from "./ods-broken-card";
 import type { OdsDashboardCard } from "./ods-dashboard-card";
 import "./ods-broken-card";
@@ -48,6 +54,7 @@ export class OdsGallery extends LitElement {
       }
       .dashboard-library-header,
       .dashboard-library-tools,
+      .dashboard-proposals,
       .dashboard-grid,
       .dashboard-library > ha-alert {
         width: min(1180px, 100%);
@@ -103,6 +110,33 @@ export class OdsGallery extends LitElement {
         color: var(--studio-text);
         font-size: 11px;
         font-weight: 700;
+      }
+      .dashboard-proposals {
+        margin-bottom: 18px;
+        padding: 12px 16px;
+        border: 1px solid var(--studio-border);
+        border-radius: 10px;
+        background: var(--studio-surface);
+      }
+      .dashboard-proposals h2 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .dashboard-proposals ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .dashboard-proposals li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 8px;
+        overflow-wrap: anywhere;
+      }
+      .dashboard-proposals ha-button {
+        flex: none;
       }
       .dashboard-library-tools {
         display: grid;
@@ -245,6 +279,8 @@ export class OdsGallery extends LitElement {
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   @property({ attribute: false }) public brokenDashboards: BrokenDashboard[] =
     [];
+  /** What AI assistants propose and the user has not decided yet. */
+  @property({ attribute: false }) public proposals: WaitingProposal[] = [];
   /** The address of the picture of each dashboard that has one, by id. */
   @property({ attribute: false }) public pictures: ReadonlyMap<string, string> =
     new Map();
@@ -581,6 +617,33 @@ export class OdsGallery extends LitElement {
     `;
   }
 
+  /** What AI assistants propose, only while something waits for the user. */
+  private renderProposals(): TemplateResult | typeof nothing {
+    if (this.proposals.length === 0) return nothing;
+    const { listTitle, review } = strings.proposals;
+    return html`
+      <section class="dashboard-proposals" aria-labelledby="proposals-title">
+        <h2 id="proposals-title">${listTitle}</h2>
+        <ul>
+          ${this.proposals.map((proposal) => {
+            const title = proposalTitle(proposal);
+            return html`
+              <li>
+                <span>${title}</span>
+                <ha-button
+                  aria-label=${`${review}: ${title}`}
+                  @click=${() => emit(this, "proposal-review", { proposal })}
+                >
+                  ${review}
+                </ha-button>
+              </li>
+            `;
+          })}
+        </ul>
+      </section>
+    `;
+  }
+
   private renderDisplaysButton(): TemplateResult {
     const count = needingAttention(
       this.displays.news?.displays ?? [],
@@ -674,6 +737,7 @@ export class OdsGallery extends LitElement {
           </div>
         </header>
         ${this.renderError(this.error)} ${this.renderError(this.failureOnPage)}
+        ${this.renderProposals()}
         <section
           class="dashboard-library-tools"
           aria-label=${strings.gallery.filters}

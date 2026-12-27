@@ -41,6 +41,7 @@ import type {
   Rotation,
   Starter,
   StudioItem,
+  WaitingProposal,
   WidgetPick,
 } from "./types";
 import type { Offset } from "./tree";
@@ -89,6 +90,7 @@ export interface OdsEventMap {
   "settings-open": { tab: SettingsTab; area?: AreaStart };
   "settings-close": undefined;
   "dashboard-open": { dashboard: Dashboard };
+  "proposal-review": { proposal: WaitingProposal };
   /** Which cards are on the screen now, in the order they are shown. */
   "dashboards-seen": { dashboardIds: string[] };
   "dashboard-menu-toggle": { dashboardId: string };

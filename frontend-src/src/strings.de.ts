@@ -1011,6 +1011,14 @@ export const german: StringsOverride = {
   },
 
   proposals: {
+    listTitle: "Vorschläge von KI-Assistenten",
+    review: "Prüfen",
+    hint: "Ein KI-Assistent schlägt Änderungen an diesem Dashboard vor.",
+    somethingChanged:
+      "Etwas hat sich geändert. Prüfe den Vorschlag noch einmal.",
+    gone: "Dieser Vorschlag wartet nicht mehr.",
+    loadFailed: "Der Vorschlag konnte nicht geladen werden",
+    discardFailed: "Der Vorschlag konnte nicht verworfen werden",
     eyebrow: "Vorschlag eines KI-Assistenten",
     changesTo: (name: string): string => `Änderungen an „${name}“`,
     newOne: (name: string): string => `Neues Dashboard „${name}“`,

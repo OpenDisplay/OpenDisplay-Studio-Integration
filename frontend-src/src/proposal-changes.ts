@@ -10,6 +10,7 @@ import type {
   ProposalChange,
   ProposalReview,
   StudioItem,
+  WaitingProposal,
   WidgetDefinition,
 } from "./types";
 import { visibleText } from "./visible-text";
@@ -145,6 +146,16 @@ export const changeTexts = (
     .map((change) => changeText(change, review, definitions));
   const more = review.changes.length - MAX_LISTED;
   return more > 0 ? [...texts, strings.proposals.more(more)] : texts;
+};
+
+/** The dashboard that a proposal changes or makes. */
+export const proposalTitle = ({
+  dashboardId,
+  name,
+}: WaitingProposal): string => {
+  const { changesTo, newOne } = strings.proposals;
+  const title = dashboardId === null ? newOne : changesTo;
+  return title(visibleText(name).text);
 };
 
 /** What was left out because it is not possible any more. */

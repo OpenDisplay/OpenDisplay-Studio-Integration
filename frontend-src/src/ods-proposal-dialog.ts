@@ -9,11 +9,16 @@ import { customElement, property } from "lit/decorators.js";
 import { dashboardTime } from "./dashboards";
 import { emit } from "./events";
 import * as modal from "./modal-dialog";
-import { changeTexts, failedNote, type Definitions } from "./proposal-changes";
+import {
+  changeTexts,
+  failedNote,
+  proposalTitle,
+  type Definitions,
+} from "./proposal-changes";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type { HomeAssistant, ProposalReview, WaitingProposal } from "./types";
-import { visibleLines, visibleText } from "./visible-text";
+import { visibleLines } from "./visible-text";
 import "./ods-note";
 import "./ods-proposal-pictures";
 
@@ -185,19 +190,16 @@ export class OdsProposalDialog extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const { name, dashboardId, createdAt } = this.proposal;
-    const { eyebrow, changesTo, newOne } = strings.proposals;
-    const heading = dashboardId === null ? newOne : changesTo;
     const { decisions } = this;
     return html`
       <dialog class="scrim" tabindex="-1" aria-labelledby="proposal-title">
         <section class="dialog">
           <header>
             <div>
-              <span class="eyebrow">${eyebrow}</span>
-              <h2 id="proposal-title">${heading(visibleText(name).text)}</h2>
+              <span class="eyebrow">${strings.proposals.eyebrow}</span>
+              <h2 id="proposal-title">${proposalTitle(this.proposal)}</h2>
               <span class="note">
-                ${dashboardTime({ updatedAt: createdAt }, this.language)}
+                ${dashboardTime({ updatedAt: this.proposal.createdAt }, this.language)}
               </span>
             </div>
             <button

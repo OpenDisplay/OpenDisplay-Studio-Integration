@@ -290,6 +290,7 @@ import {
   templateReview,
   templateStandIn,
 } from "./group-templates";
+import { ProposalDesk } from "./proposal-desk";
 import { TemplateLibrary, type TemplateQuestion } from "./template-library";
 import "./ods-template-dialog";
 import { strings } from "./strings";
@@ -353,6 +354,7 @@ import type {
   GroupTemplate,
   ImportPlan,
   ImportReport,
+  WaitingProposal,
   WebAddress,
   GridLayout,
   ItemBounds,
@@ -432,6 +434,7 @@ import {
 import { shownArea } from "./framed-picture";
 import { hintPlace, type CanvasRoom, type HintPlace } from "./hint-place";
 import "./ods-new-dashboard-dialog";
+import "./ods-proposal-dialog";
 
 const ancestorIds = (dashboard: Dashboard, id: string): string[] =>
   ancestors(dashboard.items, id).map((container) => container.id);
@@ -888,6 +891,11 @@ export class OdsApp extends LitElement {
   @state() private viewport: Viewport = DEFAULT_VIEWPORT;
   private readonly focusSource = new FocusSource(this);
   private readonly templates = new TemplateLibrary(this);
+  private readonly proposals = new ProposalDesk(this, (dashboardId) =>
+    dashboardId !== null && this.isBeingEdited(dashboardId)
+      ? this.current
+      : undefined
+  );
   private readonly activity = new UserActivity(this);
   /** Reloads that this panel asked for and that are not answered yet, also by a package. */
   private reloadsAsked = 0;
@@ -3969,6 +3977,81 @@ export class OdsApp extends LitElement {
     `;
   }
 
+  // --- proposals of AI assistants --------------------------------------------
+
+  /** Shows a proposal over the dashboard it is about, so that it takes the work in there. */
+  private onProposalReview(event: OdsEvent<"proposal-review">): void {
+    this.reviewProposal(event.detail.proposal);
+  }
+
+  private reviewProposal(proposal: WaitingProposal): void {
+    const dashboard = this.dashboards.find(
+      ({ id }) => id === proposal.dashboardId
+    );
+    this.leaveYaml(() => {
+      if (dashboard && !this.openDashboard(dashboard)) return;
+      this.proposals.show(proposal);
+    });
+  }
+
+  private closeProposal(): void {
+    this.proposals.close();
+    void this.focusLostPage();
+  }
+
+  private async discardProposal(): Promise<void> {
+    await this.proposals.decide(
+      async () => {
+        await this.proposals.discard();
+        return true;
+      },
+      (error) => messageFrom(error, strings.proposals.discardFailed)
+    );
+    void this.focusLostPage();
+  }
+
+  /** The button that opened a dialog can be gone when it closes. */
+  private async focusLostPage(): Promise<void> {
+    await this.updateComplete;
+    if (focusedElement() === document.body) void this.focusPage();
+  }
+
+  private renderProposalDialog(): TemplateResult | typeof nothing {
+    const { shown, review, notice, error, isBusy } = this.proposals;
+    if (!shown) return nothing;
+    const { widgets, primitives } = this;
+    return html`
+      <ods-proposal-dialog
+        .hass=${this.hass}
+        .proposal=${shown}
+        .review=${review}
+        .definitions=${{ widgets, primitives }}
+        .language=${this.language}
+        .notice=${notice}
+        .error=${error}
+        .busy=${isBusy}
+        @proposal-discard=${this.discardProposal}
+        @proposal-close=${this.closeProposal}
+      ></ods-proposal-dialog>
+    `;
+  }
+
+  /** Says in the editor that changes to the open dashboard wait. */
+  private renderProposalHint(): TemplateResult | typeof nothing {
+    const proposal = this.proposals.waiting.find(
+      ({ dashboardId }) => dashboardId === this.current?.id
+    );
+    if (!proposal) return nothing;
+    return html`
+      <ha-alert alert-type="info" class="hint">
+        ${strings.proposals.hint}
+        <ha-button slot="action" @click=${() => this.reviewProposal(proposal)}>
+          ${strings.proposals.review}
+        </ha-button>
+      </ha-alert>
+    `;
+  }
+
   // --- photos ------------------------------------------------------------------
 
   private onPhotoPick(event: OdsEvent<"photo-pick">): void {
@@ -6125,6 +6208,7 @@ export class OdsApp extends LitElement {
         .dashboards=${this.dashboards}
         .brokenDashboards=${this.brokenDashboards}
         .pictures=${this.pictures.shown}
+        .proposals=${this.proposals.waiting}
         .hass=${this.hass}
         .error=${this.newDashboardOpen || this.importing ? "" : this.error}
         .failure=${this.galleryFailure}
@@ -6137,6 +6221,7 @@ export class OdsApp extends LitElement {
         @dashboard-new-from-file=${this.importNewDashboard}
         @settings-open=${this.openSettings}
         @dashboard-open=${this.onDashboardOpen}
+        @proposal-review=${this.onProposalReview}
         @dashboards-seen=${this.onDashboardsSeen}
         @dashboard-menu-action=${this.onDashboardMenuAction}
         @dashboard-rename-input=${this.onRenameInput}
@@ -6745,8 +6830,8 @@ export class OdsApp extends LitElement {
         ></ods-photo-progress>
         ${this.renderDeliveryLines()} ${this.renderUpdateOffer()}
         ${this.guideNews.map((news) => this.renderGuideHint(news))}
-        ${this.renderRefusal()} ${this.renderLayoutNote()}
-        ${this.renderNarrowWarning()}
+        ${this.renderProposalHint()} ${this.renderRefusal()}
+        ${this.renderLayoutNote()} ${this.renderNarrowWarning()}
       </div>
     `;
   }
@@ -6813,6 +6898,7 @@ export class OdsApp extends LitElement {
   protected render(): TemplateResult {
     return html`
       ${this.renderView()} ${this.renderConflictDialog()}
+      ${this.renderProposalDialog()}
     `;
   }
 

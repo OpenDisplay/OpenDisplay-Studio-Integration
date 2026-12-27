@@ -1041,6 +1041,13 @@ export const strings = {
 
   /** What AI assistants propose, for the user to review. */
   proposals: {
+    listTitle: "Proposals of AI assistants",
+    review: "Review",
+    hint: "An AI assistant proposes changes to this dashboard.",
+    somethingChanged: "Something changed. Check the proposal again.",
+    gone: "This proposal does not wait any more.",
+    loadFailed: "Could not load the proposal",
+    discardFailed: "Could not discard the proposal",
     eyebrow: "Proposal of an AI assistant",
     changesTo: (name: string): string => `Changes to “${name}”`,
     newOne: (name: string): string => `New dashboard “${name}”`,

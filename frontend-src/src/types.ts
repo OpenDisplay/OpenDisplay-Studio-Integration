@@ -1003,6 +1003,10 @@ export interface WaitingProposal {
   name: string;
 }
 
+export interface ProposalsNews {
+  proposals: WaitingProposal[];
+}
+
 /** One difference that a proposal makes. Without `id` it is about the dashboard itself. */
 export type ProposalChange =
   /** `reordered` is a new place among the elements of the same container. */
