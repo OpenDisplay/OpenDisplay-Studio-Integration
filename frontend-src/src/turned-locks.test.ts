@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   insertionRefusal,
   moveRefusal,
-  refusalText,
   rotationNotice,
   type TreeMove,
 } from "./automatic-children";
-import { pasteTarget, targetOfNew, targetOfTemplate } from "./clipboard";
+import { pasteTarget, targetOfTemplate } from "./clipboard";
 import { designPolicy } from "./design-policy";
 import { dropPlaceAt } from "./drop-place";
 import {
@@ -134,15 +133,12 @@ describe("a turned container", () => {
   const reasonFor = (move: TreeMove): string | undefined =>
     moveRefusal(board(), move, definitions)?.reason;
 
-  it("lets nothing new in", () => {
+  it("takes something new", () => {
     for (const goal of ["box", "inner"]) {
-      const refusal = insertionRefusal(
-        board(),
-        [textItem("new")],
-        goal,
-        definitions
-      );
-      expect(refusal && refusalText(refusal)).toMatch(/something rotated/);
+      const added = [textItem("new")];
+      expect(
+        insertionRefusal(board(), added, goal, definitions)
+      ).toBeUndefined();
     }
     const scene = {
       dashboard: board(),
@@ -151,38 +147,29 @@ describe("a turned container", () => {
       edge: 0,
     };
     const center = { x: 150, y: 150 };
-    expect(dropPlaceAt(scene, textItem("new"), center).kind).toBe("refused");
+    const place = { kind: "absolute", containerId: "inner" };
+    expect(dropPlaceAt(scene, textItem("new"), center)).toEqual(place);
     // A template stands as it is drawn in the library.
-    expect(dropPlaceAt(scene, containerItem("new"), center, true)).toEqual({
-      kind: "absolute",
-      containerId: "inner",
-    });
+    expect(dropPlaceAt(scene, containerItem("new"), center, true)).toEqual(
+      place
+    );
   });
 
-  it("still changes its order, moves itself and gets a copy in it", () => {
+  it("still changes its order and moves itself", () => {
     expect(
       reasonFor({ itemId: "inside", targetId: "inner", edge: "after" })
     ).toBeUndefined();
     expect(
       reasonFor({ itemId: "box", targetId: "upright", edge: "inside" })
     ).toBeUndefined();
-    expect(
-      insertionRefusal(board(), [textItem("inside")], "box", definitions, {
-        isFitted: true,
-      })
-    ).toBeUndefined();
   });
 
-  it("gets a paste in it, and what is new beside it", () => {
+  it("gets a paste in it, and a template where that fits", () => {
     expect(pasteTarget(board(), ["box"])).toEqual({ parentId: "box" });
     expect(pasteTarget(board(), ["deep"])).toEqual({
       parentId: "inner",
       afterId: "deep",
     });
-    for (const id of ["box", "inside", "deep"]) {
-      expect(targetOfNew(board(), [id]), id).toEqual({ afterId: "box" });
-    }
-    expect(targetOfNew(board(), ["upright"])).toEqual({ parentId: "upright" });
 
     // A template is asked for with the row selected, and goes in if it is turned alike.
     const row = board({ layoutRules: { display: "flex" } });

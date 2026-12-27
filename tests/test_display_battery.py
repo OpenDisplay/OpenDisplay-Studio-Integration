@@ -52,7 +52,8 @@ class Unusable:
     """A configuration of which nothing can be read."""
 
     def __getattr__(self, name: str) -> Any:
-        raise ValueError(name)
+        message = f"no {name} of C4:DE:E2:01:02:AF"
+        raise ValueError(message)
 
 
 def feed_with(hass: HomeAssistant, device_id: str, mode: str) -> None:

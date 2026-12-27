@@ -773,13 +773,36 @@ class TestAPictureThatWaits:
         hall: str,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def fail(*_arguments: Any) -> None:
-            raise ValueError("odd")
+        # Only once, because pytest writes the error too when this test fails.
+        mistakes = [ValueError()]
 
-        hass.data[DOMAIN].sent_pictures.async_listen(fail)
+        class UnwritableError(Exception):
+            @property
+            def __cause__(self) -> BaseException | None:
+                if mistakes:
+                    raise mistakes.pop()
+                return None
+
+        def fail(*_arguments: Any) -> None:
+            raise ValueError("odd C4:DE:E2:01:02:AF")
+
+        def fail_without_details(*_arguments: Any) -> None:
+            raise UnwritableError("C4:DE:E2:01:02:AF")
+
+        heard: list[str] = []
+        for listener in (
+            fail,
+            fail_without_details,
+            lambda delivery, _: heard.append(delivery.status),
+        ):
+            hass.data[DOMAIN].sent_pictures.async_listen(listener)
 
         assert await status(hass, await save(hass, "X", hall)) == "delivered"
         assert "Could not tell of a sent picture" in caplog.text
+        assert "ValueError: odd <address>" in caplog.text
+        assert f"UnwritableError in {__file__}, line " in caplog.text
+        assert heard == ["sending", "delivered"]
+        assert "01:02" not in caplog.text
         assert displays.uploads == [hall]
 
 

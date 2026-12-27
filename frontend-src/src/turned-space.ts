@@ -14,7 +14,7 @@ import {
   wrapDegrees,
   type Position,
 } from "./rotation";
-import { hasTextBox } from "./text-box";
+import { isBoxedText } from "./text-box";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -116,7 +116,7 @@ export const seenStep = (around: Turn | undefined, step: Position): Position =>
 
 /** Whether an item turns about the middle of its frame, and not about that of its ink. */
 export const turnsAboutFrame = (item: StudioItem): boolean =>
-  item.kind !== "primitive" || hasTextBox(item.primitive);
+  item.kind !== "primitive" || isBoxedText(item);
 
 /**
  * The point that something with a frame turns about. It is whole for odd sides too, so four

@@ -43,6 +43,7 @@ ENTITY_PATTERN: Final = re.compile(r"^(camera|image)\.[a-z0-9_]+$")
 LOCAL_PREFIX: Final = "/local/"
 MEDIA_PREFIX: Final = "/media/"
 MEDIA_SOURCE_PREFIX: Final = "media-source://"
+SPEECH_PREFIX: Final = f"{MEDIA_SOURCE_PREFIX}tts/"
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
 MAX_WEB_IMAGE_BYTES: Final = 32 * 1024 * 1024
 CHUNK_BYTES: Final = 64 * 1024
@@ -63,6 +64,7 @@ NOT_A_PICTURE: Final = "this is not a picture Studio can read"
 NO_CAMERA_PICTURE: Final = "the camera gives no picture"
 NO_ENTITY_PICTURE: Final = "the image entity gives no picture"
 NO_MEDIA_PICTURE: Final = "the media source gives no picture"
+NO_SPOKEN_PICTURE: Final = "text to speech gives no picture"
 # The longest side of the picture in which the panel lets the user choose a part.
 SMALL_PICTURE_SIDE: Final = 640
 # How well a picture inside a dashboard is kept, from the best to the smallest file.
@@ -653,6 +655,9 @@ async def _async_media_source_path(hass: HomeAssistant, uri: str) -> Path:
     Only a source that is a file on this machine can be drawn: a stream or a
     service on the internet has nothing the renderer can read.
     """
+    # Resolving one already hands its text, perhaps a state, to a speech service.
+    if uri.startswith(SPEECH_PREFIX):
+        raise ImageSourceError(NO_SPOKEN_PICTURE)
     # Imported here: a dashboard without images never needs the media source component.
     from homeassistant.components import media_source  # noqa: PLC0415
 

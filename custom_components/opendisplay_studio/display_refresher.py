@@ -13,6 +13,7 @@ from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
 from .delivery_record import Delivery
 from .devices import display_name
+from .private_errors import traceback_without_addresses, without_addresses
 from .refresh_entities import ShownEntities
 from .refresh_rules import BEGINNINGS, Due, RefreshState
 from .rendering import OdlRenderError
@@ -24,8 +25,6 @@ from .sending import (
     SendRequest,
     async_send_dashboard,
     decision_for,
-    traceback_without_addresses,
-    without_addresses,
 )
 
 if TYPE_CHECKING:

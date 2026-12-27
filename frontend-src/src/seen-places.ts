@@ -9,6 +9,7 @@ import { canvasFrames, entryFor } from "./canvas-frames";
 import { itemBounds } from "./item-box";
 import { pivotOf, ROTATION_KEY, type Position } from "./rotation";
 import {
+  after,
   boundsOf,
   framePoint,
   isQuarterTurn,
@@ -22,7 +23,7 @@ import {
   type Turn,
   type TurnedFrame,
 } from "./turned-space";
-import { isDebugGrid, locate, outermost } from "./tree";
+import { displayOrigin, isDebugGrid, locate, outermost } from "./tree";
 import type { ComposePreviewResponse, ItemBounds, StudioItem } from "./types";
 
 /** What the last picture says about turns. */
@@ -90,6 +91,17 @@ export const turnAround = (
   picture?: PicturedTurns
 ): Turn | undefined => {
   return turnInside(items, locate(items, id)?.parent?.id, picture);
+};
+
+/** The way from the places that are stored in a container to where they are on the display. */
+export const wayOut = (
+  items: StudioItem[],
+  containerId: string | undefined,
+  picture: PicturedTurns
+): Turn => {
+  const origin = displayOrigin(items, containerId, picture.itemBounds);
+  const turn = turnInside(items, containerId, picture) ?? NO_TURN;
+  return after(turn, { ...origin, degrees: 0 });
 };
 
 const pivotIn = (

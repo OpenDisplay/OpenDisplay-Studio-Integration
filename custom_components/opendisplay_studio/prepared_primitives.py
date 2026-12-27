@@ -107,16 +107,17 @@ def _prepare(
     if has_box(element):
         fitted = fitter.fit_to_own_box(element)
         decided = _BOX_FIELDS & fitted.element.keys()
-        return _prepared_text(item, fitted, decided)
+        return prepared_text(item, fitted, decided)
     element = without_box(element)
     if not needs_exact_text(element):
         return PreparedPrimitive(element, primitive_box(element, display), [])
-    return _prepared_text(item, fitter.fit(element))
+    return prepared_text(item, fitter.fit(element))
 
 
-def _prepared_text(
+def prepared_text(
     item: dict[str, Any], fitted: FittedText, decided: frozenset[str] = frozenset()
 ) -> PreparedPrimitive:
+    """Return a fitted text, with a warning for each axis without enough room."""
     warnings = [
         item_warning(item, WarningCode.TEXT_OVERFLOW, shortage)
         for shortage in fitted.shortages

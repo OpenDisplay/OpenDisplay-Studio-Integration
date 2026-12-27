@@ -27,7 +27,7 @@ type FailureKey = tuple[str | None, ...]
 type ErrorInfo = tuple[type[BaseException], BaseException, TracebackType | None]
 
 
-def _type_name(error: BaseException) -> str:
+def type_name(error: BaseException) -> str:
     """Return the name of the type of an error, also of a class that hides it."""
     name: str = type.__dict__["__name__"].__get__(type(error))
     return name
@@ -41,13 +41,18 @@ def _traceback_of(error: BaseException) -> TracebackType | None:
     return traceback
 
 
-def message_of(error: BaseException) -> str:
-    """Return the message of an error in one line, or nothing if it cannot be read."""
+def text_of(error: BaseException) -> str | None:
+    """Return the whole message of an error, or None if it cannot be read."""
     try:
-        message = str(error)
+        return str(error)
     # An Inklet can define an error that cannot be read, or that exits when it is.
     except BaseException:  # noqa: BLE001
-        message = ""
+        return None
+
+
+def message_of(error: BaseException) -> str:
+    """Return the message of an error in one line, or nothing if it cannot be read."""
+    message = text_of(error) or ""
     # Half of a surrogate pair could not be sent to the panel.
     text = message[:MAX_MESSAGE_READ].encode("utf-8", "replace").decode()
     return shown_text(without_picture_data(text), MAX_MESSAGE_LENGTH)
@@ -55,32 +60,37 @@ def message_of(error: BaseException) -> str:
 
 def error_text(error: BaseException) -> str:
     """Return the type and message of an error, even of one that cannot be read."""
-    kind = _type_name(error)
+    kind = type_name(error)
     message = message_of(error)
     return f"{kind}: {message}" if message else kind
 
 
-def _kind_of(error: BaseException) -> FailureKind:
+def kind_of(error: BaseException) -> FailureKind:
     """Return the type of an error and where it was raised, but not its message."""
     file, line = "", 0
     for frame, number in walk_tb(_traceback_of(error)):
         file, line = frame.f_code.co_filename, number
-    return _type_name(error), file, line
+    return type_name(error), file, line
+
+
+def written_out(error: BaseException) -> str | None:
+    """
+    Return an error with its traceback as text, or None if it cannot be written.
+
+    Writing it reads the causes and notes of the error, and an Inklet can define one
+    that raises then, even a `SystemExit`.
+    """
+    try:
+        return "".join(format_exception(type(error), error, _traceback_of(error)))
+    except BaseException:  # noqa: BLE001
+        return None
 
 
 def _loggable(error: BaseException) -> ErrorInfo | None:
-    """
-    Return what the log needs to write an error with its traceback, or None.
-
-    Writing it reads the causes and notes of the error, and an Inklet can define one
-    that raises then, even a `SystemExit`. So this tries it before the log does.
-    """
-    info = (type(error), error, _traceback_of(error))
-    try:
-        format_exception(*info)
-    except BaseException:  # noqa: BLE001
+    """Return what the log needs for an error, or None if it cannot write it."""
+    if written_out(error) is None:
         return None
-    return info
+    return type(error), error, _traceback_of(error)
 
 
 def _name_for_log(dashboard_id: str | None, item: dict[str, Any]) -> str:
@@ -140,7 +150,7 @@ class FailureLog:
         if key not in self._known and len(self._known) >= MAX_ITEMS:
             self._known.clear()
         known = self._known.setdefault(key, set())
-        kind = _kind_of(error)
+        kind = kind_of(error)
         # An Inklet can make up a new type of error each time.
         if kind in known or len(known) >= MAX_KINDS:
             return False
@@ -187,7 +197,7 @@ class ItemFailures:
             if item["kind"] == "widget"
             else WarningCode.ELEMENT_FAILED
         )
-        told = message if self.tells_messages else _type_name(error)
+        told = message if self.tells_messages else type_name(error)
         self.warnings.append(item_warning(item, code, message=told))
 
     def report_hanging(self, item: dict[str, Any], error: HangingRunError) -> None:
