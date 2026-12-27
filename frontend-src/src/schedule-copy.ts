@@ -58,6 +58,9 @@ export interface CopyNote {
   ruleName?: string | null;
   /** How many entries of the list are damaged. */
   count?: number;
+  /** Entity IDs of buttons, or numbers of minutes. */
+  from?: string | number;
+  to?: string | number;
 }
 
 /** What a copy would change. The IDs in `after` are those of the source. */
@@ -85,10 +88,12 @@ export const whyNotTo = (
 /** Changes with everything of both displays that a review tells. */
 export const basisOf = (displays: ScheduledDisplay[]): string | undefined =>
   sortedJson(
-    displays.map(({ name, schedule, rules }) => [
-      name,
-      schedule,
-      rules.map((rule) => (isUsable(rule) ? storableRule(rule) : rule)),
+    displays.map((display) => [
+      display.name,
+      [display.width, display.height],
+      display.schedule,
+      intervalsOf(display),
+      display.rules.map((rule) => (isUsable(rule) ? storableRule(rule) : rule)),
     ])
   );
 
@@ -96,8 +101,6 @@ export const basisOf = (displays: ScheduledDisplay[]): string | undefined =>
 interface Line {
   text: string;
   value: unknown;
-  /** Only for a rule: what starts it. */
-  triggers?: unknown;
 }
 
 type Setting = [label: string, lines: Line[]];
@@ -148,7 +151,7 @@ const ruleLine = (
     urgent ? rules.page.atOnce : "",
     enabled ? "" : copy.off,
   ];
-  return { text: parts.filter(Boolean).join(" · "), value, triggers };
+  return { text: parts.filter(Boolean).join(" · "), value };
 };
 
 const settingsOf = (
@@ -188,17 +191,20 @@ const isSame = (one: unknown, other: unknown): boolean =>
   sortedJson([one]) === sortedJson([other]);
 
 /** The lines after a copy. One that reads as it does now but is another one says so. */
-const linesAfter = (before: Line[], after: Line[]): string[] =>
-  after.map(({ text, value, triggers }, place) => {
-    const readsAlike = (other: Line): boolean => other.text === text;
-    // The second of two that read alike belongs to the second one of now.
-    const { length } = after.slice(0, place).filter(readsAlike);
-    const old = before.filter(readsAlike).at(length);
-    if (!old || isSame(old.value, value)) return text;
-    const { startsOtherwise, differs } = strings.displays.copy;
-    const why = isSame(old.triggers, triggers) ? differs : startsOtherwise;
-    return `${text} · ${why}`;
-  });
+const linesAfter = (before: Line[], after: Line[]): string[] => {
+  const left = [...before];
+  // Each line of now belongs to one line at most.
+  const take = (isWanted: (line: Line) => boolean): boolean => {
+    const place = left.findIndex(isWanted);
+    return place >= 0 && left.splice(place, 1).length > 0;
+  };
+  const areKept = after.map((line) => take((old) => isSame(old, line)));
+  return after.map(({ text }, place) =>
+    !areKept[place] && take((old) => old.text === text)
+      ? `${text} · ${strings.displays.copy.differs}`
+      : text
+  );
+};
 
 /** A setting that a copy changes. */
 export interface CopyRow {
@@ -228,7 +234,10 @@ export const changedRows = (
     const [, now] = old[place];
     if (isSame(valuesOf(now), valuesOf(lines))) return [];
     const before = now.map(({ text }) => text);
-    return { label, before, after: linesAfter(now, lines) };
+    const after = linesAfter(now, lines);
+    const isOnlyMoved = isSame(before, after);
+    const order = isOnlyMoved ? [strings.displays.copy.otherOrder] : [];
+    return { label, before, after: [...after, ...order] };
   });
 };
 
@@ -270,20 +279,32 @@ export const problemTexts = (
   });
 };
 
-/** Two buttons of one rule are one note. Two rules can have the same name. */
+/** What is said twice about one rule is one note. Two rules can have the same name. */
 export const noteTexts = (
   { notes }: CopyReview,
   source: ScheduledDisplay,
-  target: ScheduledDisplay
+  target: ScheduledDisplay,
+  language: string
 ): string[] => {
-  const texts = notes.map(({ code, ruleId, ruleName: name, count }) => {
-    const note = strings.displays.copy.notes[code];
-    const words =
-      typeof note === "string" ? note : note(source.name, target.name);
-    const text = count === undefined ? words : `${words}: ${count}`;
-    const line = ruleId === undefined ? text : aboutRule(name, text);
-    return [`${code} ${ruleId}`, line] as const;
-  });
+  const named = (
+    value: string | number,
+    { name, buttons }: ScheduledDisplay
+  ) => {
+    if (typeof value === "number") return durationText(value, language);
+    const button = buttons?.find(({ entityId }) => entityId === value);
+    return `${button?.name ?? value} (${name})`;
+  };
+  const texts = notes.map(
+    ({ code, ruleId, ruleName: name, count, from, to }) => {
+      const note = strings.displays.copy.notes[code];
+      const old = from === undefined ? source.name : named(from, source);
+      const words =
+        typeof note === "string" ? note : note(old, named(to ?? "", target));
+      const text = count === undefined ? words : `${words}: ${count}`;
+      const line = ruleId === undefined ? text : aboutRule(name, text);
+      return [`${ruleId} ${line}`, line] as const;
+    }
+  );
   return [...new Map(texts).values()];
 };
 

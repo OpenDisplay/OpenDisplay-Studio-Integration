@@ -237,7 +237,7 @@ test("a schedule that changed meanwhile and a lost answer lead to a new review",
   await choose(page);
   await replace(page).click();
 
-  await expect(status(page)).toContainText("nothing was copied");
+  await expect(status(page)).toContainText("changed meanwhile");
   await expect(dialog(page)).toContainText("2 hours");
   // Nobody confirms with a second Enter what was not seen yet.
   await expect(replace(page)).not.toBeFocused();
@@ -277,6 +277,28 @@ test("the review follows the news about the display that was chosen", async ({
   await changeDisplay(page, "hallway", {});
   await expect(status(page)).toContainText("does not know this display");
   await expect(dialog(page).locator("ha-button")).toHaveText("Close");
+});
+
+test("another size asks for a new review, and a lost answer is told also when the display is gone", async ({
+  page,
+}) => {
+  await start(page, {
+    [REVIEW]: [FITTING, { ...FITTING, token: "second" }],
+    [COPY]: [{ held: true, code: 3 }],
+  });
+  await choose(page);
+  await expect(replace(page)).toBeVisible();
+  await changeDisplay(page, "kitchen", { width: 296, height: 128 });
+  await expect(status(page)).toContainText("changed meanwhile");
+  await replace(page).click();
+  await page.evaluate(() => window.__ODS_E2E__.setDevices(["hallway"], []));
+  await changeDisplay(page, "hallway", {});
+  await letGo(page);
+
+  await expect(status(page)).toContainText(
+    /whether the schedule was copied.*does not know this display/
+  );
+  expect(await calls(page, COPY)).toMatchObject([{ token: "second" }]);
 });
 
 test("an answer that comes late is not for the dialog that was opened again", async ({
@@ -339,12 +361,18 @@ test("turns that are too short for the other display need its agreement", async 
     minimumMinutes: 15,
   };
   const allowed = {
-    schedule: { ...schedule, minimumMinutes: 10 },
+    schedule: { ...schedule, minimumMinutes: 5 },
     rules: [],
   };
   await start(page, {
     [REVIEW]: [
       { ...FITTING, after: { schedule, rules: [] }, problems: [problem] },
+      // Another turn became too short meanwhile.
+      {
+        ...FITTING,
+        after: { schedule, rules: [] },
+        problems: [{ ...problem, minutes: 5 }],
+      },
       { ...FITTING, after: allowed, token: "second" },
     ],
     [COPY]: [{ stored: allowed }],
@@ -354,6 +382,9 @@ test("turns that are too short for the other display need its agreement", async 
   await expect(replace(page)).toHaveCount(0);
   await expect(dialog(page)).toContainText("empties the battery sooner");
   await button(page, "Allow updates every 10 minutes").click();
+  await expect(button(page, "Allow updates every 5 minutes")).toBeVisible();
+  await expect(replace(page)).toHaveCount(0);
+  await button(page, "Allow updates every 5 minutes").click();
 
   await expect(
     dialog(page).getByRole("heading", { name: "Shortest interval" })
@@ -362,8 +393,8 @@ test("turns that are too short for the other display need its agreement", async 
   await replace(page).click();
   await expect(status(page)).toContainText(`${KITCHEN} has the schedule`);
   const [asked, stored] = [await calls(page, REVIEW), await calls(page, COPY)];
-  expect(asked.at(-1)).toMatchObject({ minimum_minutes: 10 });
-  expect(stored).toMatchObject([{ minimum_minutes: 10, token: "second" }]);
+  expect(asked.at(-1)).toMatchObject({ minimum_minutes: 5 });
+  expect(stored).toMatchObject([{ minimum_minutes: 5, token: "second" }]);
 });
 
 test("the review fits a phone in German", async ({ page }) => {

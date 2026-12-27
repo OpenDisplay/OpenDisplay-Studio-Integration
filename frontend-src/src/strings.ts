@@ -791,9 +791,9 @@ export const strings = {
       off: "Off",
       none: "None",
       notInUse: "not in use now",
-      /** Both stand after a rule or a turn that otherwise reads as it does now. */
-      startsOtherwise: "started by something else than now",
+      /** After a rule or a turn that otherwise reads as it does now. */
       differs: "differs in details",
+      otherOrder: "in another order",
       inList: (dashboard: string, place: number): string =>
         `${dashboard}, number ${place} in the list`,
       sizes: (picture: string, display: string): string =>
@@ -806,14 +806,16 @@ export const strings = {
         target_damaged: "The settings that the display has now cannot be used.",
         turns_left_out: "Damaged entries of the list are left out",
         rule_left_out: "Studio cannot use this rule, so it is left out.",
-        longest_raised:
-          "The longest interval gets longer, because it cannot be below the shortest one.",
-        button_replaced: (source: string, target: string): string =>
-          `The same button of ${target} starts it, not that of ${source}.`,
+        longest_raised: (from: string, to: string): string =>
+          `In the copy, the longest interval becomes ${to} instead of ${from}, ` +
+          "because it cannot be below the shortest one.",
+        button_replaced: (from: string, to: string): string =>
+          `${to} starts it, not ${from}.`,
         source_named: (source: string): string =>
           `What starts it still belongs to ${source}. Check that after copying.`,
       },
-      changed: "Something was changed meanwhile, so nothing was copied.",
+      changed:
+        "Something was changed meanwhile. Nothing has been copied, so look at this again.",
       unsure: "Studio does not know whether the schedule was copied.",
       same: (target: string): string =>
         `Copying would change nothing on ${target}.`,

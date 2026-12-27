@@ -761,8 +761,8 @@ export const german: StringsOverride = {
       off: "Aus",
       none: "Keine",
       notInUse: "gerade nicht verwendet",
-      startsOtherwise: "startet durch etwas anderes als jetzt",
       differs: "in Einzelheiten anders",
+      otherOrder: "in anderer Reihenfolge",
       inList: (dashboard: string, place: number): string =>
         `${dashboard}, Nummer ${place} in der Liste`,
       sizes: (picture: string, display: string): string =>
@@ -777,14 +777,16 @@ export const german: StringsOverride = {
         turns_left_out: "Beschädigte Einträge der Liste fallen weg",
         rule_left_out:
           "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
-        longest_raised:
-          "Der längste Abstand wird länger, weil er nicht unter dem kürzesten liegen kann.",
-        button_replaced: (source: string, target: string): string =>
-          `Dieselbe Taste von ${target} startet sie, nicht die von ${source}.`,
+        longest_raised: (from: string, to: string): string =>
+          `In der Kopie wird der längste Abstand ${to} statt ${from}, ` +
+          "weil er nicht unter dem kürzesten liegen kann.",
+        button_replaced: (from: string, to: string): string =>
+          `${to} startet sie, nicht ${from}.`,
         source_named: (source: string): string =>
           `Was sie startet, gehört noch zu ${source}. Prüfe das nach dem Kopieren.`,
       },
-      changed: "Inzwischen wurde etwas geändert. Deshalb wurde nichts kopiert.",
+      changed:
+        "Inzwischen wurde etwas geändert. Es wurde nichts kopiert. Sieh dir das deshalb noch einmal an.",
       unsure: "Studio weiß nicht, ob der Zeitplan kopiert wurde.",
       same: (target: string): string =>
         `Das Kopieren würde auf ${target} nichts ändern.`,

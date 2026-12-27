@@ -153,7 +153,9 @@ export class OdsScheduleCopy extends LitElement {
   private async load(chosen: Step): Promise<void> {
     const target = this.currentOf(chosen.target);
     if (!target) {
-      const news = strings.displays.failures.display_unknown;
+      const { unsure } = strings.displays.copy;
+      const gone = strings.displays.failures.display_unknown;
+      const news = chosen.news === unsure ? `${unsure} ${gone}` : gone;
       this.step = { target: chosen.target, news, isDone: true };
       return;
     }
@@ -241,7 +243,7 @@ export class OdsScheduleCopy extends LitElement {
     const warning = shortest
       ? batteryWarning(withShortest(target, shortest), language)
       : "";
-    const notes = noteTexts(review, this.display, target);
+    const notes = noteTexts(review, this.display, target, language);
     return html`
       <ul ?hidden=${problems.length === 0}>
         ${problems.map(

@@ -206,8 +206,31 @@ describe("what a copy changes", () => {
     ]);
     expect(linesOf({ before, after }, "Rules")?.after).toEqual([
       words,
-      `${words} · started by something else than now`,
+      `${words} · differs in details`,
       "New · Goes to the next dashboard · Started by: 07:00",
+    ]);
+
+    // What stays is found wherever it is, so only what is another one is marked.
+    const ruleRow = (now: string[], next: string[]) =>
+      linesOf(
+        {
+          before: copied({}, now.map(door)),
+          after: copied({}, next.map(door)),
+        },
+        "Rules"
+      )?.after;
+    const [front, back, side] = ["a.front", "a.back", "a.side"];
+    const cases = [
+      ruleRow([front, back], [back]),
+      ruleRow([front], [front, back]),
+      ruleRow([front, back], [back, side]),
+      ruleRow([front, back], [back, front]),
+    ];
+    expect(cases).toEqual([
+      [words],
+      [words, words],
+      [words, `${words} · differs in details`],
+      [words, words, "in another order"],
     ]);
 
     // Two dashboards have the same name.
@@ -271,7 +294,13 @@ describe("what a copy changes", () => {
     const basis = basisOf([HALL, KITCHEN]);
     const pause = { until: null } as ScheduledDisplay["pause"];
     expect(basisOf([HALL, { ...KITCHEN, pause }])).toBe(basis);
-    for (const change of [{ name: "Bed" }, { rules: [RULE] }]) {
+    const changes: Array<Partial<ScheduledDisplay>> = [
+      { name: "Bed" },
+      { rules: [RULE] },
+      { width: 296, height: 128 },
+      { defaults: { minimumMinutes: 1, longestMinutes: 60 } },
+    ];
+    for (const change of changes) {
       expect(basisOf([HALL, { ...KITCHEN, ...change }])).not.toBe(basis);
     }
   });
@@ -349,25 +378,45 @@ describe("what is in the way of a copy", () => {
 });
 
 it("says once for each rule what is not simply copied", () => {
-  const replaced = (ruleId: string) =>
-    ({ code: "button_replaced", ruleId, ruleName: "Next" }) as const;
+  const replaced = (ruleId: string, button: number) =>
+    ({
+      code: "button_replaced",
+      ruleId,
+      ruleName: "Next",
+      from: `event.hall_${button}`,
+      to: `event.kitchen_${button}`,
+    }) as const;
+  const withButtons = (one: ScheduledDisplay): ScheduledDisplay => ({
+    ...one,
+    buttons: [1, 2].map((button) => ({
+      entityId: `event.${one.deviceId}_${button}`,
+      name: `Button ${button}`,
+      pressType: "pressed",
+    })),
+  });
   const notes = [
     { code: "turns_left_out", count: 2 } as const,
-    { code: "longest_raised" } as const,
-    // Two buttons of one rule, and another rule with the same name.
-    replaced("a"),
-    replaced("a"),
-    replaced("b"),
+    { code: "longest_raised", from: 5, to: 15 } as const,
+    // One button twice and another one in a rule, and another rule with the same name.
+    replaced("a", 1),
+    replaced("a", 1),
+    replaced("a", 2),
+    replaced("b", 1),
+    replaced("b", 3),
     { code: "rule_left_out", ruleId: "c", ruleName: "" } as const,
   ];
-  const next =
-    "Rule “Next”: The same button of Kitchen starts it, not that of Hall.";
+  const next = (from: string, to: string) =>
+    `Rule “Next”: ${to} (Kitchen) starts it, not ${from} (Hall).`;
+  const [source, target] = [HALL, KITCHEN].map(withButtons);
 
-  expect(noteTexts(review({ notes }), HALL, KITCHEN)).toEqual([
+  expect(noteTexts(review({ notes }), source, target, "en")).toEqual([
     "Damaged entries of the list are left out: 2",
-    "The longest interval gets longer, because it cannot be below the shortest one.",
-    next,
-    next,
+    "In the copy, the longest interval becomes 15 minutes instead of 5 minutes, because it cannot be below the shortest one.",
+    next("Button 1", "Button 1"),
+    next("Button 2", "Button 2"),
+    next("Button 1", "Button 1"),
+    // One that is not known here.
+    next("event.hall_3", "event.kitchen_3"),
     "Rule “Unnamed rule”: Studio cannot use this rule, so it is left out.",
   ]);
 });
@@ -386,8 +435,8 @@ it("says why there is no review, and what became of a copy", () => {
   for (const error of [lost, { code: "save_unconfirmed" }]) {
     expect(copyNews(error)).toContain("does not know whether");
   }
-  expect(copyNews({ code: "schedule_changed" })).toContain(
-    "nothing was copied"
+  expect(copyNews({ code: "schedule_changed" })).toBe(
+    "Something was changed meanwhile. Nothing has been copied, so look at this again."
   );
   // Another refusal has a text of its own.
   expect(copyNews({ code: "unauthorized" })).toBe("");

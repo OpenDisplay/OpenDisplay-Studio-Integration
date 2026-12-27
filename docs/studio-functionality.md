@@ -1228,13 +1228,14 @@ stored before **Replace the schedule of …**.
   in a rule that is off. Nothing can be copied then.
 - The other display keeps its own shortest interval. If the list has a shorter time, **Allow updates
   every … minutes** changes the interval with the copy, with the warning about the battery.
-- A rule that a button starts uses the same button of the other display. Whatever else of the first
+- A rule that a button starts uses the same button of the other display, and the dialog names both.
+  Whatever else of the first
   display starts a rule stays as it is, and the dialog asks to check it.
 - A list that is only kept is shown with its entries too, and that it is not in use now. A rule or a
-  turn that reads as it does now but is another one says so, such as "started by something else than
-  now".
-- If either display gets another name, schedule or rules meanwhile, the dialog shows the new state. If
-  the other display is gone, it says that. If no answer comes to a copy, it says that Studio does not
+  turn that reads as it does now but is another one has "differs in details", and if only the order is
+  another, that is said.
+- If either display gets another name, size, schedule or rules meanwhile, the dialog shows the new
+  state. If the other display is gone, it says that. If no answer comes to a copy, it says that Studio does not
   know whether it was made, and shows what would still change.
 - The pause, the last sends and the settings for the frame and the battery mark are not copied.
 

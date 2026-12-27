@@ -973,8 +973,8 @@ var e = {
 	}
 	let o = S(e, a.measured), s = Xn(i), c = x(Zn(o.x + n, i, a.snapEnabled), ...er(s.x, s.width, o.width)), l = x(Zn(o.y + r, i, a.snapEnabled), ...er(s.y, s.height, o.height));
 	C(e, c - o.x, l - o.y);
-}, dr = "{\n  \"bw\": {\n    \"schemes\": [\n      \"MONO\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  },\n  \"bwr\": {\n    \"schemes\": [\n      \"BWR\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      }\n    ]\n  },\n  \"bwy\": {\n    \"schemes\": [\n      \"BWY\"\n    ],\n    \"accent\": \"yellow\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      }\n    ]\n  },\n  \"bwry\": {\n    \"schemes\": [\n      \"BWRY\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      }\n    ]\n  },\n  \"spectra6\": {\n    \"schemes\": [\n      \"BWGBRY\",\n      \"BWGBRY_SPLIT\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      },\n      {\n        \"id\": \"blue\",\n        \"value\": \"blue\",\n        \"hex\": \"#0000ff\"\n      },\n      {\n        \"id\": \"green\",\n        \"value\": \"green\",\n        \"hex\": \"#00ff00\"\n      }\n    ]\n  },\n  \"seven_color\": {\n    \"schemes\": [\n      \"SEVEN_COLOR\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      },\n      {\n        \"id\": \"blue\",\n        \"value\": \"blue\",\n        \"hex\": \"#0000ff\"\n      },\n      {\n        \"id\": \"green\",\n        \"value\": \"green\",\n        \"hex\": \"#00ff00\"\n      },\n      {\n        \"id\": \"orange\",\n        \"value\": \"#ff8000\",\n        \"hex\": \"#ff8000\"\n      }\n    ]\n  },\n  \"grayscale4\": {\n    \"schemes\": [\n      \"GRAYSCALE_4\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"gray1\",\n        \"value\": \"#555555\",\n        \"hex\": \"#555555\"\n      },\n      {\n        \"id\": \"gray2\",\n        \"value\": \"#aaaaaa\",\n        \"hex\": \"#aaaaaa\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  },\n  \"grayscale16\": {\n    \"schemes\": [\n      \"GRAYSCALE_16\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"gray1\",\n        \"value\": \"#111111\",\n        \"hex\": \"#111111\"\n      },\n      {\n        \"id\": \"gray2\",\n        \"value\": \"#222222\",\n        \"hex\": \"#222222\"\n      },\n      {\n        \"id\": \"gray3\",\n        \"value\": \"#333333\",\n        \"hex\": \"#333333\"\n      },\n      {\n        \"id\": \"gray4\",\n        \"value\": \"#444444\",\n        \"hex\": \"#444444\"\n      },\n      {\n        \"id\": \"gray5\",\n        \"value\": \"#555555\",\n        \"hex\": \"#555555\"\n      },\n      {\n        \"id\": \"gray6\",\n        \"value\": \"#666666\",\n        \"hex\": \"#666666\"\n      },\n      {\n        \"id\": \"gray7\",\n        \"value\": \"#777777\",\n        \"hex\": \"#777777\"\n      },\n      {\n        \"id\": \"gray8\",\n        \"value\": \"#888888\",\n        \"hex\": \"#888888\"\n      },\n      {\n        \"id\": \"gray9\",\n        \"value\": \"#999999\",\n        \"hex\": \"#999999\"\n      },\n      {\n        \"id\": \"gray10\",\n        \"value\": \"#aaaaaa\",\n        \"hex\": \"#aaaaaa\"\n      },\n      {\n        \"id\": \"gray11\",\n        \"value\": \"#bbbbbb\",\n        \"hex\": \"#bbbbbb\"\n      },\n      {\n        \"id\": \"gray12\",\n        \"value\": \"#cccccc\",\n        \"hex\": \"#cccccc\"\n      },\n      {\n        \"id\": \"gray13\",\n        \"value\": \"#dddddd\",\n        \"hex\": \"#dddddd\"\n      },\n      {\n        \"id\": \"gray14\",\n        \"value\": \"#eeeeee\",\n        \"hex\": \"#eeeeee\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  }\n}\n", fr = Symbol.for("yaml.alias"), pr = Symbol.for("yaml.document"), mr = Symbol.for("yaml.map"), hr = Symbol.for("yaml.pair"), gr = Symbol.for("yaml.scalar"), _r = Symbol.for("yaml.seq"), vr = Symbol.for("yaml.node.type"), yr = (e) => !!e && typeof e == "object" && e[vr] === fr, br = (e) => !!e && typeof e == "object" && e[vr] === pr, xr = (e) => !!e && typeof e == "object" && e[vr] === mr, w = (e) => !!e && typeof e == "object" && e[vr] === hr, T = (e) => !!e && typeof e == "object" && e[vr] === gr, Sr = (e) => !!e && typeof e == "object" && e[vr] === _r;
-function Cr(e) {
+}, dr = "{\n  \"bw\": {\n    \"schemes\": [\n      \"MONO\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  },\n  \"bwr\": {\n    \"schemes\": [\n      \"BWR\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      }\n    ]\n  },\n  \"bwy\": {\n    \"schemes\": [\n      \"BWY\"\n    ],\n    \"accent\": \"yellow\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      }\n    ]\n  },\n  \"bwry\": {\n    \"schemes\": [\n      \"BWRY\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      }\n    ]\n  },\n  \"spectra6\": {\n    \"schemes\": [\n      \"BWGBRY\",\n      \"BWGBRY_SPLIT\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      },\n      {\n        \"id\": \"blue\",\n        \"value\": \"blue\",\n        \"hex\": \"#0000ff\"\n      },\n      {\n        \"id\": \"green\",\n        \"value\": \"green\",\n        \"hex\": \"#00ff00\"\n      }\n    ]\n  },\n  \"seven_color\": {\n    \"schemes\": [\n      \"SEVEN_COLOR\"\n    ],\n    \"accent\": \"red\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      },\n      {\n        \"id\": \"red\",\n        \"value\": \"red\",\n        \"hex\": \"#ff0000\"\n      },\n      {\n        \"id\": \"yellow\",\n        \"value\": \"yellow\",\n        \"hex\": \"#ffff00\"\n      },\n      {\n        \"id\": \"blue\",\n        \"value\": \"blue\",\n        \"hex\": \"#0000ff\"\n      },\n      {\n        \"id\": \"green\",\n        \"value\": \"green\",\n        \"hex\": \"#00ff00\"\n      },\n      {\n        \"id\": \"orange\",\n        \"value\": \"#ff8000\",\n        \"hex\": \"#ff8000\"\n      }\n    ]\n  },\n  \"grayscale4\": {\n    \"schemes\": [\n      \"GRAYSCALE_4\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"gray1\",\n        \"value\": \"#555555\",\n        \"hex\": \"#555555\"\n      },\n      {\n        \"id\": \"gray2\",\n        \"value\": \"#aaaaaa\",\n        \"hex\": \"#aaaaaa\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  },\n  \"grayscale16\": {\n    \"schemes\": [\n      \"GRAYSCALE_16\"\n    ],\n    \"accent\": \"black\",\n    \"colors\": [\n      {\n        \"id\": \"black\",\n        \"value\": \"black\",\n        \"hex\": \"#000000\"\n      },\n      {\n        \"id\": \"gray1\",\n        \"value\": \"#111111\",\n        \"hex\": \"#111111\"\n      },\n      {\n        \"id\": \"gray2\",\n        \"value\": \"#222222\",\n        \"hex\": \"#222222\"\n      },\n      {\n        \"id\": \"gray3\",\n        \"value\": \"#333333\",\n        \"hex\": \"#333333\"\n      },\n      {\n        \"id\": \"gray4\",\n        \"value\": \"#444444\",\n        \"hex\": \"#444444\"\n      },\n      {\n        \"id\": \"gray5\",\n        \"value\": \"#555555\",\n        \"hex\": \"#555555\"\n      },\n      {\n        \"id\": \"gray6\",\n        \"value\": \"#666666\",\n        \"hex\": \"#666666\"\n      },\n      {\n        \"id\": \"gray7\",\n        \"value\": \"#777777\",\n        \"hex\": \"#777777\"\n      },\n      {\n        \"id\": \"gray8\",\n        \"value\": \"#888888\",\n        \"hex\": \"#888888\"\n      },\n      {\n        \"id\": \"gray9\",\n        \"value\": \"#999999\",\n        \"hex\": \"#999999\"\n      },\n      {\n        \"id\": \"gray10\",\n        \"value\": \"#aaaaaa\",\n        \"hex\": \"#aaaaaa\"\n      },\n      {\n        \"id\": \"gray11\",\n        \"value\": \"#bbbbbb\",\n        \"hex\": \"#bbbbbb\"\n      },\n      {\n        \"id\": \"gray12\",\n        \"value\": \"#cccccc\",\n        \"hex\": \"#cccccc\"\n      },\n      {\n        \"id\": \"gray13\",\n        \"value\": \"#dddddd\",\n        \"hex\": \"#dddddd\"\n      },\n      {\n        \"id\": \"gray14\",\n        \"value\": \"#eeeeee\",\n        \"hex\": \"#eeeeee\"\n      },\n      {\n        \"id\": \"white\",\n        \"value\": \"white\",\n        \"hex\": \"#ffffff\"\n      }\n    ]\n  }\n}\n", fr = Symbol.for("yaml.alias"), pr = Symbol.for("yaml.document"), mr = Symbol.for("yaml.map"), hr = Symbol.for("yaml.pair"), gr = Symbol.for("yaml.scalar"), _r = Symbol.for("yaml.seq"), vr = Symbol.for("yaml.node.type"), yr = (e) => !!e && typeof e == "object" && e[vr] === fr, br = (e) => !!e && typeof e == "object" && e[vr] === pr, xr = (e) => !!e && typeof e == "object" && e[vr] === mr, Sr = (e) => !!e && typeof e == "object" && e[vr] === hr, w = (e) => !!e && typeof e == "object" && e[vr] === gr, Cr = (e) => !!e && typeof e == "object" && e[vr] === _r;
+function T(e) {
 	if (e && typeof e == "object") switch (e[vr]) {
 		case mr:
 		case _r: return !0;
@@ -990,7 +990,7 @@ function E(e) {
 	}
 	return !1;
 }
-var wr = (e) => (T(e) || Cr(e)) && !!e.anchor, Tr = Symbol("break visit"), Er = Symbol("skip children"), Dr = Symbol("remove node");
+var wr = (e) => (w(e) || T(e)) && !!e.anchor, Tr = Symbol("break visit"), Er = Symbol("skip children"), Dr = Symbol("remove node");
 function Or(e, t) {
 	let n = Ar(t);
 	br(e) ? kr(null, e.contents, n, Object.freeze([e])) === Dr && (e.contents = null) : kr(null, e, n, Object.freeze([]));
@@ -998,9 +998,9 @@ function Or(e, t) {
 Or.BREAK = Tr, Or.SKIP = Er, Or.REMOVE = Dr;
 function kr(e, t, n, r) {
 	let i = jr(e, t, n, r);
-	if (E(i) || w(i)) return Mr(e, r, i), kr(e, i, n, r);
+	if (E(i) || Sr(i)) return Mr(e, r, i), kr(e, i, n, r);
 	if (typeof i != "symbol") {
-		if (Cr(t)) {
+		if (T(t)) {
 			r = Object.freeze(r.concat(t));
 			for (let e = 0; e < t.items.length; ++e) {
 				let i = kr(e, t.items[e], n, r);
@@ -1008,7 +1008,7 @@ function kr(e, t, n, r) {
 				else if (i === Tr) return Tr;
 				else i === Dr && (t.items.splice(e, 1), --e);
 			}
-		} else if (w(t)) {
+		} else if (Sr(t)) {
 			r = Object.freeze(r.concat(t));
 			let e = kr("key", t.key, n, r);
 			if (e === Tr) return Tr;
@@ -1038,15 +1038,15 @@ function Ar(e) {
 function jr(e, t, n, r) {
 	if (typeof n == "function") return n(e, t, r);
 	if (xr(t)) return n.Map?.(e, t, r);
-	if (Sr(t)) return n.Seq?.(e, t, r);
-	if (w(t)) return n.Pair?.(e, t, r);
-	if (T(t)) return n.Scalar?.(e, t, r);
+	if (Cr(t)) return n.Seq?.(e, t, r);
+	if (Sr(t)) return n.Pair?.(e, t, r);
+	if (w(t)) return n.Scalar?.(e, t, r);
 	if (yr(t)) return n.Alias?.(e, t, r);
 }
 function Mr(e, t, n) {
 	let r = t[t.length - 1];
-	if (Cr(r)) r.items[e] = n;
-	else if (w(r)) e === "key" ? r.key = n : r.value = n;
+	if (T(r)) r.items[e] = n;
+	else if (Sr(r)) e === "key" ? r.key = n : r.value = n;
 	else if (br(r)) r.contents = n;
 	else {
 		let e = yr(r) ? "alias" : "scalar";
@@ -1176,7 +1176,7 @@ function zr(e, t) {
 		setAnchors: () => {
 			for (let e of n) {
 				let t = r.get(e);
-				if (typeof t == "object" && t.anchor && (T(t.node) || Cr(t.node))) t.node.anchor = t.anchor;
+				if (typeof t == "object" && t.anchor && (w(t.node) || T(t.node))) t.node.anchor = t.anchor;
 				else {
 					let t = /* @__PURE__ */ Error("Failed to resolve repeated object (this should not happen)");
 					throw t.source = e, t;
@@ -1302,7 +1302,7 @@ function Wr(e, t, n) {
 		let r = t.resolve(e), i = n && r && n.get(r);
 		return i ? i.count * i.aliasCount : 0;
 	}
-	if (Cr(t)) {
+	if (T(t)) {
 		let r = 0;
 		for (let i of t.items) {
 			let t = Wr(e, i, n);
@@ -1310,7 +1310,7 @@ function Wr(e, t, n) {
 		}
 		return r;
 	}
-	if (w(t)) {
+	if (Sr(t)) {
 		let r = Wr(e, t.key, n), i = Wr(e, t.value, n);
 		return Math.max(r, i);
 	}
@@ -1343,7 +1343,7 @@ function qr(e, t, n) {
 }
 function Jr(e, t, n) {
 	if (br(e) && (e = e.contents), E(e)) return e;
-	if (w(e)) {
+	if (Sr(e)) {
 		let t = n.schema[mr].createNode?.(n.schema, null, n);
 		return t.items.push(e), t;
 	}
@@ -1401,13 +1401,13 @@ var Xr = (e) => e == null || typeof e == "object" && !!e[Symbol.iterator]().next
 	}
 	clone(e) {
 		let t = Object.create(Object.getPrototypeOf(this), Object.getOwnPropertyDescriptors(this));
-		return e && (t.schema = e), t.items = t.items.map((t) => E(t) || w(t) ? t.clone(e) : t), this.range && (t.range = this.range.slice()), t;
+		return e && (t.schema = e), t.items = t.items.map((t) => E(t) || Sr(t) ? t.clone(e) : t), this.range && (t.range = this.range.slice()), t;
 	}
 	addIn(e, t) {
 		if (Xr(e)) this.add(t);
 		else {
 			let [n, ...r] = e, i = this.get(n, !0);
-			if (Cr(i)) i.addIn(r, t);
+			if (T(i)) i.addIn(r, t);
 			else if (i === void 0 && this.schema) this.set(n, Yr(this.schema, r, t));
 			else throw Error(`Expected YAML collection at ${n}. Remaining path: ${r}`);
 		}
@@ -1416,32 +1416,32 @@ var Xr = (e) => e == null || typeof e == "object" && !!e[Symbol.iterator]().next
 		let [t, ...n] = e;
 		if (n.length === 0) return this.delete(t);
 		let r = this.get(t, !0);
-		if (Cr(r)) return r.deleteIn(n);
+		if (T(r)) return r.deleteIn(n);
 		throw Error(`Expected YAML collection at ${t}. Remaining path: ${n}`);
 	}
 	getIn(e, t) {
 		let [n, ...r] = e, i = this.get(n, !0);
-		return r.length === 0 ? !t && T(i) ? i.value : i : Cr(i) ? i.getIn(r, t) : void 0;
+		return r.length === 0 ? !t && w(i) ? i.value : i : T(i) ? i.getIn(r, t) : void 0;
 	}
 	hasAllNullValues(e) {
 		return this.items.every((t) => {
-			if (!w(t)) return !1;
+			if (!Sr(t)) return !1;
 			let n = t.value;
-			return n == null || e && T(n) && n.value == null && !n.commentBefore && !n.comment && !n.tag;
+			return n == null || e && w(n) && n.value == null && !n.commentBefore && !n.comment && !n.tag;
 		});
 	}
 	hasIn(e) {
 		let [t, ...n] = e;
 		if (n.length === 0) return this.has(t);
 		let r = this.get(t, !0);
-		return Cr(r) ? r.hasIn(n) : !1;
+		return T(r) ? r.hasIn(n) : !1;
 	}
 	setIn(e, t) {
 		let [n, ...r] = e;
 		if (r.length === 0) this.set(n, t);
 		else {
 			let e = this.get(n, !0);
-			if (Cr(e)) e.setIn(r, t);
+			if (T(e)) e.setIn(r, t);
 			else if (e === void 0 && this.schema) this.set(n, Yr(this.schema, r, t));
 			else throw Error(`Expected YAML collection at ${n}. Remaining path: ${r}`);
 		}
@@ -1716,7 +1716,7 @@ function _i(e, t) {
 		if (n.length > 0) return n.find((e) => e.format === t.format) ?? n[0];
 	}
 	let n, r;
-	if (T(t)) {
+	if (w(t)) {
 		r = t.value;
 		let i = e.filter((e) => e.identify?.(r));
 		if (i.length > 1) {
@@ -1733,13 +1733,13 @@ function _i(e, t) {
 }
 function vi(e, t, { anchors: n, doc: r }) {
 	if (!r.directives) return "";
-	let i = [], a = (T(e) || Cr(e)) && e.anchor;
+	let i = [], a = (w(e) || T(e)) && e.anchor;
 	a && Ir(a) && (n.add(a), i.push(`&${a}`));
 	let o = e.tag ?? (t.default ? null : t.tag);
 	return o && i.push(r.directives.tagString(o)), i.join(" ");
 }
 function yi(e, t, n, r) {
-	if (w(e)) return e.toString(t, n, r);
+	if (Sr(e)) return e.toString(t, n, r);
 	if (yr(e)) {
 		if (t.doc.directives) return e.toString(t);
 		if (t.resolvedAliases?.has(e)) throw TypeError("Cannot stringify circular structure without alias nodes");
@@ -1749,8 +1749,8 @@ function yi(e, t, n, r) {
 	i ??= _i(t.doc.schema.tags, a);
 	let o = vi(a, i, t);
 	o.length > 0 && (t.indentAtStart = (t.indentAtStart ?? 0) + o.length + 1);
-	let s = typeof i.stringify == "function" ? i.stringify(a, t, n, r) : T(a) ? hi(a, t, n, r) : a.toString(t, n, r);
-	return o ? T(a) || s[0] === "{" || s[0] === "[" ? `${o} ${s}` : `${o}\n${t.indent}${s}` : s;
+	let s = typeof i.stringify == "function" ? i.stringify(a, t, n, r) : w(a) ? hi(a, t, n, r) : a.toString(t, n, r);
+	return o ? w(a) || s[0] === "{" || s[0] === "[" ? `${o} ${s}` : `${o}\n${t.indent}${s}` : s;
 }
 //#endregion
 //#region node_modules/yaml/browser/dist/stringify/stringifyPair.js
@@ -1758,9 +1758,9 @@ function bi({ key: e, value: t }, n, r, i) {
 	let { allNullValues: a, doc: o, indent: s, indentStep: c, options: { commentString: l, indentSeq: u, simpleKeys: d } } = n, f = E(e) && e.comment || null;
 	if (d) {
 		if (f) throw Error("With simple keys, key nodes cannot have comments");
-		if (Cr(e) || !E(e) && typeof e == "object") throw Error("With simple keys, collection cannot be used as a key value");
+		if (T(e) || !E(e) && typeof e == "object") throw Error("With simple keys, collection cannot be used as a key value");
 	}
-	let p = !d && (!e || f && t == null && !n.inFlow || Cr(e) || (T(e) ? e.type === D.BLOCK_FOLDED || e.type === D.BLOCK_LITERAL : typeof e == "object"));
+	let p = !d && (!e || f && t == null && !n.inFlow || T(e) || (w(e) ? e.type === D.BLOCK_FOLDED || e.type === D.BLOCK_LITERAL : typeof e == "object"));
 	n = Object.assign({}, n, {
 		allNullValues: !1,
 		implicitKey: !p && (d || !a),
@@ -1776,7 +1776,7 @@ function bi({ key: e, value: t }, n, r, i) {
 	} else if (a && !d || t == null && p) return g = `? ${g}`, f && !m ? g += ei(g, n.indent, l(f)) : h && i && i(), g;
 	m && (f = null), p ? (f && (g += ei(g, n.indent, l(f))), g = `? ${g}\n${s}:`) : (g = `${g}:`, f && (g += ei(g, n.indent, l(f))));
 	let _, v, y;
-	E(t) ? (_ = !!t.spaceBefore, v = t.commentBefore, y = t.comment) : (_ = !1, v = null, y = null, t && typeof t == "object" && (t = o.createNode(t))), n.implicitKey = !1, !p && !f && T(t) && (n.indentAtStart = g.length + 1), h = !1, !u && c.length >= 2 && !n.inFlow && !p && Sr(t) && !t.flow && !t.tag && !t.anchor && (n.indent = n.indent.substring(2));
+	E(t) ? (_ = !!t.spaceBefore, v = t.commentBefore, y = t.comment) : (_ = !1, v = null, y = null, t && typeof t == "object" && (t = o.createNode(t))), n.implicitKey = !1, !p && !f && w(t) && (n.indentAtStart = g.length + 1), h = !1, !u && c.length >= 2 && !n.inFlow && !p && Cr(t) && !t.flow && !t.tag && !t.anchor && (n.indent = n.indent.substring(2));
 	let ee = !1, te = yi(t, n, () => ee = !0, () => h = !0), b = " ";
 	if (f || _ || v) {
 		if (b = _ ? "\n" : "", v) {
@@ -1784,7 +1784,7 @@ function bi({ key: e, value: t }, n, r, i) {
 			b += `\n${$r(e, n.indent)}`;
 		}
 		te === "" && !n.inFlow ? b === "\n" && y && (b = "\n\n") : b += `\n${n.indent}`;
-	} else if (!p && Cr(t)) {
+	} else if (!p && T(t)) {
 		let e = te[0], r = te.indexOf("\n"), i = r !== -1, a = n.inFlow ?? t.flow ?? t.items.length === 0;
 		if (i || !a) {
 			let t = !1;
@@ -1811,10 +1811,10 @@ var Si = "<<", Ci = {
 	test: /^<<$/,
 	resolve: () => Object.assign(new D(Symbol(Si)), { addToJSMap: Ti }),
 	stringify: () => Si
-}, wi = (e, t) => (Ci.identify(t) || T(t) && (!t.type || t.type === D.PLAIN) && Ci.identify(t.value)) && e?.doc.schema.tags.some((e) => e.tag === Ci.tag && e.default);
+}, wi = (e, t) => (Ci.identify(t) || w(t) && (!t.type || t.type === D.PLAIN) && Ci.identify(t.value)) && e?.doc.schema.tags.some((e) => e.tag === Ci.tag && e.default);
 function Ti(e, t, n) {
 	let r = Di(e, n);
-	if (Sr(r)) for (let n of r.items) Ei(e, t, n);
+	if (Cr(r)) for (let n of r.items) Ei(e, t, n);
 	else if (Array.isArray(r)) for (let n of r) Ei(e, t, n);
 	else Ei(e, t, r);
 }
@@ -1904,7 +1904,7 @@ function Ni({ comment: e, items: t }, n, { blockItemPrefix: r, flowChars: i, ite
 	for (let e = 0; e < t.length; ++e) {
 		let i = t[e], o = null;
 		if (E(i)) !d && i.spaceBefore && f.push(""), Fi(n, f, i.commentBefore, d), i.comment && (o = i.comment);
-		else if (w(i)) {
+		else if (Sr(i)) {
 			let e = E(i.key) ? i.key : null;
 			e && (!d && e.spaceBefore && f.push(""), Fi(n, f, e.commentBefore, d));
 		}
@@ -1934,7 +1934,7 @@ function Pi({ items: e }, t, { flowChars: n, itemIndent: r }) {
 	for (let n = 0; n < e.length; ++n) {
 		let i = e[n], a = null;
 		if (E(i)) i.spaceBefore && d.push(""), Fi(t, d, i.commentBefore, !1), i.comment && (a = i.comment);
-		else if (w(i)) {
+		else if (Sr(i)) {
 			let e = E(i.key) ? i.key : null;
 			e && (e.spaceBefore && d.push(""), Fi(t, d, e.commentBefore, !1), e.comment && (l = !0));
 			let n = E(i.value) ? i.value : null;
@@ -1966,8 +1966,8 @@ function Fi({ indent: e, options: { commentString: t } }, n, r, i) {
 //#endregion
 //#region node_modules/yaml/browser/dist/nodes/YAMLMap.js
 function Ii(e, t) {
-	let n = T(t) ? t.value : t;
-	for (let r of e) if (w(r) && (r.key === t || r.key === n || T(r.key) && r.key.value === n)) return r;
+	let n = w(t) ? t.value : t;
+	for (let r of e) if (Sr(r) && (r.key === t || r.key === n || w(r.key) && r.key.value === n)) return r;
 }
 var Li = class extends Zr {
 	static get tagName() {
@@ -1988,11 +1988,11 @@ var Li = class extends Zr {
 	}
 	add(e, t) {
 		let n;
-		n = w(e) ? e : !e || typeof e != "object" || !("key" in e) ? new ji(e, e?.value) : new ji(e.key, e.value);
+		n = Sr(e) ? e : !e || typeof e != "object" || !("key" in e) ? new ji(e, e?.value) : new ji(e.key, e.value);
 		let r = Ii(this.items, n.key), i = this.schema?.sortMapEntries;
 		if (r) {
 			if (!t) throw Error(`Key ${n.key} already set`);
-			T(r.value) && Gr(n.value) ? r.value.value = n.value : r.value = n.value;
+			w(r.value) && Gr(n.value) ? r.value.value = n.value : r.value = n.value;
 		} else if (i) {
 			let e = this.items.findIndex((e) => i(n, e) < 0);
 			e === -1 ? this.items.push(n) : this.items.splice(e, 0, n);
@@ -2004,7 +2004,7 @@ var Li = class extends Zr {
 	}
 	get(e, t) {
 		let n = Ii(this.items, e)?.value;
-		return (!t && T(n) ? n.value : n) ?? void 0;
+		return (!t && w(n) ? n.value : n) ?? void 0;
 	}
 	has(e) {
 		return !!Ii(this.items, e);
@@ -2020,7 +2020,7 @@ var Li = class extends Zr {
 	}
 	toString(e, t, n) {
 		if (!e) return JSON.stringify(this);
-		for (let e of this.items) if (!w(e)) throw Error(`Map items must all be pairs; found ${JSON.stringify(e)} instead`);
+		for (let e of this.items) if (!Sr(e)) throw Error(`Map items must all be pairs; found ${JSON.stringify(e)} instead`);
 		return !e.allNullValues && this.hasAllNullValues(!1) && (e = Object.assign({}, e, { allNullValues: !0 })), Mi(this, e, {
 			blockItemPrefix: "",
 			flowChars: {
@@ -2059,7 +2059,7 @@ var Li = class extends Zr {
 		let n = Bi(e);
 		if (typeof n != "number") return;
 		let r = this.items[n];
-		return !t && T(r) ? r.value : r;
+		return !t && w(r) ? r.value : r;
 	}
 	has(e) {
 		let t = Bi(e);
@@ -2069,7 +2069,7 @@ var Li = class extends Zr {
 		let n = Bi(e);
 		if (typeof n != "number") throw Error(`Expected a valid index, not ${e}.`);
 		let r = this.items[n];
-		T(r) && Gr(t) ? r.value = t : this.items[n] = t;
+		w(r) && Gr(t) ? r.value = t : this.items[n] = t;
 	}
 	toJSON(e, t) {
 		let n = [];
@@ -2106,7 +2106,7 @@ var Li = class extends Zr {
 	}
 };
 function Bi(e) {
-	let t = T(e) ? e.value : e;
+	let t = w(e) ? e.value : e;
 	return t && typeof t == "string" && (t = Number(t)), typeof t == "number" && Number.isInteger(t) && t >= 0 ? t : null;
 }
 //#endregion
@@ -2117,7 +2117,7 @@ var Vi = {
 	nodeClass: zi,
 	tag: "tag:yaml.org,2002:seq",
 	resolve(e, t) {
-		return Sr(e) || t("Expected a sequence for this tag"), e;
+		return Cr(e) || t("Expected a sequence for this tag"), e;
 	},
 	createNode: (e, t, n) => zi.from(e, t, n)
 }, Hi = {
@@ -2320,9 +2320,9 @@ var ra = ({ value: e }) => JSON.stringify(e), ia = [
 //#endregion
 //#region node_modules/yaml/browser/dist/schema/yaml-1.1/pairs.js
 function sa(e, t) {
-	if (Sr(e)) for (let n = 0; n < e.items.length; ++n) {
+	if (Cr(e)) for (let n = 0; n < e.items.length; ++n) {
 		let r = e.items[n];
-		if (!w(r)) {
+		if (!Sr(r)) {
 			if (xr(r)) {
 				r.items.length > 1 && t("Each pair must have its own sequence indicator");
 				let e = r.items[0] || new ji(new D(null));
@@ -2332,7 +2332,7 @@ function sa(e, t) {
 				}
 				r = e;
 			}
-			e.items[n] = w(r) ? r : new ji(r);
+			e.items[n] = Sr(r) ? r : new ji(r);
 		}
 	}
 	else t("Expected a sequence for this tag");
@@ -2373,7 +2373,7 @@ var la = {
 		t?.onCreate && t.onCreate(n);
 		for (let e of this.items) {
 			let r, i;
-			if (w(e) ? (r = Vr(e.key, "", t), i = Vr(e.value, r, t)) : r = Vr(e, "", t), n.has(r)) throw Error("Ordered maps must not include duplicate keys");
+			if (Sr(e) ? (r = Vr(e.key, "", t), i = Vr(e.value, r, t)) : r = Vr(e, "", t), n.has(r)) throw Error("Ordered maps must not include duplicate keys");
 			n.set(r, i);
 		}
 		return n;
@@ -2392,7 +2392,7 @@ var da = {
 	tag: "tag:yaml.org,2002:omap",
 	resolve(e, t) {
 		let n = sa(e, t), r = [];
-		for (let { key: e } of n.items) T(e) && (r.includes(e.value) ? t(`Ordered maps must not include duplicate keys: ${e.value}`) : r.push(e.value));
+		for (let { key: e } of n.items) w(e) && (r.includes(e.value) ? t(`Ordered maps must not include duplicate keys: ${e.value}`) : r.push(e.value));
 		return Object.assign(new ua(), n);
 	},
 	createNode: (e, t, n) => ua.from(e, t, n)
@@ -2512,11 +2512,11 @@ var xa = {
 	}
 	add(e) {
 		let t;
-		t = w(e) ? e : e && typeof e == "object" && "key" in e && "value" in e && e.value === null ? new ji(e.key, null) : new ji(e, null), Ii(this.items, t.key) || this.items.push(t);
+		t = Sr(e) ? e : e && typeof e == "object" && "key" in e && "value" in e && e.value === null ? new ji(e.key, null) : new ji(e, null), Ii(this.items, t.key) || this.items.push(t);
 	}
 	get(e, t) {
 		let n = Ii(this.items, e);
-		return !t && w(n) ? T(n.key) ? n.key.value : n.key : n;
+		return !t && Sr(n) ? w(n.key) ? n.key.value : n.key : n;
 	}
 	set(e, t) {
 		if (typeof t != "boolean") throw Error(`Expected boolean value for set(key, value) in a YAML set, not ${typeof t}`);
@@ -2784,7 +2784,7 @@ var Ba = class e {
 			schema: this.schema,
 			sourceObjects: f
 		}, m = Jr(e, l, p);
-		return o && Cr(m) && (m.flow = !0), d(), m;
+		return o && T(m) && (m.flow = !0), d(), m;
 	}
 	createPair(e, t, n = {}) {
 		return new ji(this.createNode(e, null, n), this.createNode(t, null, n));
@@ -2796,16 +2796,16 @@ var Ba = class e {
 		return Xr(e) ? this.contents != null && (this.contents = null, !0) : Va(this.contents) ? this.contents.deleteIn(e) : !1;
 	}
 	get(e, t) {
-		return Cr(this.contents) ? this.contents.get(e, t) : void 0;
+		return T(this.contents) ? this.contents.get(e, t) : void 0;
 	}
 	getIn(e, t) {
-		return Xr(e) ? !t && T(this.contents) ? this.contents.value : this.contents : Cr(this.contents) ? this.contents.getIn(e, t) : void 0;
+		return Xr(e) ? !t && w(this.contents) ? this.contents.value : this.contents : T(this.contents) ? this.contents.getIn(e, t) : void 0;
 	}
 	has(e) {
-		return Cr(this.contents) ? this.contents.has(e) : !1;
+		return T(this.contents) ? this.contents.has(e) : !1;
 	}
 	hasIn(e) {
-		return Xr(e) ? this.contents !== void 0 : Cr(this.contents) ? this.contents.hasIn(e) : !1;
+		return Xr(e) ? this.contents !== void 0 : T(this.contents) ? this.contents.hasIn(e) : !1;
 	}
 	set(e, t) {
 		this.contents == null ? this.contents = Yr(this.schema, [e], t) : Va(this.contents) && this.contents.set(e, t);
@@ -2872,7 +2872,7 @@ var Ba = class e {
 	}
 };
 function Va(e) {
-	if (Cr(e)) return !0;
+	if (T(e)) return !0;
 	throw Error("Expected a YAML collection as document contents");
 }
 //#endregion
@@ -2995,7 +2995,7 @@ function Ja(e, t, n) {
 function Ya(e, t, n) {
 	let { uniqueKeys: r } = e.options;
 	if (r === !1) return !1;
-	let i = typeof r == "function" ? r : (e, t) => e === t || T(e) && T(t) && e.value === t.value;
+	let i = typeof r == "function" ? r : (e, t) => e === t || w(e) && w(t) && e.value === t.value;
 	return t.some((e) => i(e.key, n));
 }
 //#endregion
@@ -3151,7 +3151,7 @@ function no({ composeNode: e, composeEmptyNode: t }, n, r, i, a) {
 			}
 			if (e) {
 				let t = c.items[c.items.length - 1];
-				w(t) && (t = t.value ?? t.key), t.comment ? t.comment += "\n" + e : t.comment = e, h.comment = h.comment.substring(e.length + 1);
+				Sr(t) && (t = t.value ?? t.key), t.comment ? t.comment += "\n" + e : t.comment = e, h.comment = h.comment.substring(e.length + 1);
 			}
 		}
 		if (!o && !p && !h.found) {
@@ -3523,7 +3523,7 @@ function _o(e, t, n, r) {
 	let u;
 	try {
 		let a = l.resolve(i, (e) => r(n ?? t, "TAG_RESOLVE_FAILED", e), e.options);
-		u = T(a) ? a : new D(a);
+		u = w(a) ? a : new D(a);
 	} catch (e) {
 		let a = e instanceof Error ? e.message : String(e);
 		r(n ?? t, "TAG_RESOLVE_FAILED", a), u = new D(i);
@@ -3601,7 +3601,7 @@ function So(e, t, n, r) {
 			break;
 		default: r(t, "UNEXPECTED_TOKEN", t.type === "error" ? t.message : `Unsupported token (type: ${t.type})`), u = !1;
 	}
-	return l ??= Co(e, t.offset, void 0, null, n, r), s && l.anchor === "" && r(s, "BAD_ALIAS", "Anchor cannot be an empty string"), i && e.options.stringKeys && (!T(l) || typeof l.value != "string" || l.tag && l.tag !== "tag:yaml.org,2002:str") && r(c ?? t, "NON_STRING_KEY", "With stringKeys, all keys must be strings"), a && (l.spaceBefore = !0), o && (t.type === "scalar" && t.source === "" ? l.comment = o : l.commentBefore = o), e.options.keepSourceTokens && u && (l.srcToken = t), l;
+	return l ??= Co(e, t.offset, void 0, null, n, r), s && l.anchor === "" && r(s, "BAD_ALIAS", "Anchor cannot be an empty string"), i && e.options.stringKeys && (!w(l) || typeof l.value != "string" || l.tag && l.tag !== "tag:yaml.org,2002:str") && r(c ?? t, "NON_STRING_KEY", "With stringKeys, all keys must be strings"), a && (l.spaceBefore = !0), o && (t.type === "scalar" && t.source === "" ? l.comment = o : l.commentBefore = o), e.options.keepSourceTokens && u && (l.srcToken = t), l;
 }
 function Co(e, t, n, r, { spaceBefore: i, comment: a, anchor: o, tag: s, end: c }, l) {
 	let u = _o(e, {
@@ -3687,9 +3687,9 @@ var Oo = class {
 			let i = e.contents;
 			if (t) e.comment = e.comment ? `${e.comment}\n${n}` : n;
 			else if (r || e.directives.docStart || !i) e.commentBefore = n;
-			else if (Cr(i) && !i.flow && i.items.length > 0) {
+			else if (T(i) && !i.flow && i.items.length > 0) {
 				let e = i.items[0];
-				w(e) && (e = e.key);
+				Sr(e) && (e = e.key);
 				let t = e.commentBefore;
 				e.commentBefore = t ? `${n}\n${t}` : n;
 			} else {
@@ -5430,8 +5430,8 @@ var es = 60, ts = 3600, ns = (e, t) => {
 			off: "Off",
 			none: "None",
 			notInUse: "not in use now",
-			startsOtherwise: "started by something else than now",
 			differs: "differs in details",
+			otherOrder: "in another order",
 			inList: (e, t) => `${e}, number ${t} in the list`,
 			sizes: (e, t) => `${e} instead of ${t}`,
 			refused: (e) => `Nothing can be copied to ${e} yet:`,
@@ -5440,11 +5440,11 @@ var es = 60, ts = 3600, ns = (e, t) => {
 				target_damaged: "The settings that the display has now cannot be used.",
 				turns_left_out: "Damaged entries of the list are left out",
 				rule_left_out: "Studio cannot use this rule, so it is left out.",
-				longest_raised: "The longest interval gets longer, because it cannot be below the shortest one.",
-				button_replaced: (e, t) => `The same button of ${t} starts it, not that of ${e}.`,
+				longest_raised: (e, t) => `In the copy, the longest interval becomes ${t} instead of ${e}, because it cannot be below the shortest one.`,
+				button_replaced: (e, t) => `${t} starts it, not ${e}.`,
 				source_named: (e) => `What starts it still belongs to ${e}. Check that after copying.`
 			},
-			changed: "Something was changed meanwhile, so nothing was copied.",
+			changed: "Something was changed meanwhile. Nothing has been copied, so look at this again.",
 			unsure: "Studio does not know whether the schedule was copied.",
 			same: (e) => `Copying would change nothing on ${e}.`,
 			confirm: (e) => `Replace the schedule of ${e}`,
@@ -9375,8 +9375,8 @@ var es = 60, ts = 3600, ns = (e, t) => {
 			off: "Aus",
 			none: "Keine",
 			notInUse: "gerade nicht verwendet",
-			startsOtherwise: "startet durch etwas anderes als jetzt",
 			differs: "in Einzelheiten anders",
+			otherOrder: "in anderer Reihenfolge",
 			inList: (e, t) => `${e}, Nummer ${t} in der Liste`,
 			sizes: (e, t) => `${e} statt ${t}`,
 			refused: (e) => `Auf ${e} lässt sich noch nichts kopieren:`,
@@ -9385,11 +9385,11 @@ var es = 60, ts = 3600, ns = (e, t) => {
 				target_damaged: "Die jetzigen Einstellungen des Displays sind unbrauchbar.",
 				turns_left_out: "Beschädigte Einträge der Liste fallen weg",
 				rule_left_out: "Studio kann diese Regel nicht verwenden. Deshalb fällt sie weg.",
-				longest_raised: "Der längste Abstand wird länger, weil er nicht unter dem kürzesten liegen kann.",
-				button_replaced: (e, t) => `Dieselbe Taste von ${t} startet sie, nicht die von ${e}.`,
+				longest_raised: (e, t) => `In der Kopie wird der längste Abstand ${t} statt ${e}, weil er nicht unter dem kürzesten liegen kann.`,
+				button_replaced: (e, t) => `${t} startet sie, nicht ${e}.`,
 				source_named: (e) => `Was sie startet, gehört noch zu ${e}. Prüfe das nach dem Kopieren.`
 			},
-			changed: "Inzwischen wurde etwas geändert. Deshalb wurde nichts kopiert.",
+			changed: "Inzwischen wurde etwas geändert. Es wurde nichts kopiert. Sieh dir das deshalb noch einmal an.",
 			unsure: "Studio weiß nicht, ob der Zeitplan kopiert wurde.",
 			same: (e) => `Das Kopieren würde auf ${e} nichts ändern.`,
 			confirm: (e) => `Zeitplan von ${e} ersetzen`,
@@ -14455,12 +14455,12 @@ var ay = {
 }, _x = (e, t) => {
 	let n = /* @__PURE__ */ new Map();
 	for (let { key: r, value: i } of e.items) {
-		let a = vx(r, t), o = T(r) ? r : e;
+		let a = vx(r, t), o = w(r) ? r : e;
 		if (typeof a != "string") return t(O.yamlFile.keyIsNotText, o);
 		n.has(a) && t(O.yamlFile.repeatedKey, o), n.set(a, vx(i, t));
 	}
 	return Object.fromEntries(n);
-}, vx = (e, t) => yr(e) ? t(O.yamlFile.reference, e) : E(e) && e.tag ? t(O.yamlFile.tag, e) : xr(e) ? _x(e, t) : Sr(e) ? e.items.map((e) => vx(e, t)) : T(e) ? e.value : null, yx = (e) => {
+}, vx = (e, t) => yr(e) ? t(O.yamlFile.reference, e) : E(e) && e.tag ? t(O.yamlFile.tag, e) : xr(e) ? _x(e, t) : Cr(e) ? e.items.map((e) => vx(e, t)) : w(e) ? e.value : null, yx = (e) => {
 	let t = 0, n = "";
 	for (let r of new Vo().lex(e)) {
 		if (t += 1, t > sx) throw Error(O.yamlFile.tooManyValues);
@@ -33219,10 +33219,12 @@ var gz = {
 	dashboard_broken: "broken",
 	display_size: "other_size",
 	turn_too_short: "ready"
-}, _z = (e, t) => t.width === null ? O.displays.sizeUnknown : e.width === null || e.width === t.width && e.height === t.height ? "" : O.displays.copy.otherSize, vz = (e) => TA(e.map(({ name: e, schedule: t, rules: n }) => [
-	e,
-	t,
-	n.map((e) => pF(e) ? hF(e) : e)
+}, _z = (e, t) => t.width === null ? O.displays.sizeUnknown : e.width === null || e.width === t.width && e.height === t.height ? "" : O.displays.copy.otherSize, vz = (e) => TA(e.map((e) => [
+	e.name,
+	[e.width, e.height],
+	e.schedule,
+	mD(e),
+	e.rules.map((e) => pF(e) ? hF(e) : e)
 ])), yz = (e, t, n) => {
 	let { copy: r, list: i, noUsual: a, rules: o } = O.displays, { dashboardId: s, list: c = [] } = W(e), l = (n) => kD(n, e, t) ?? o.runningDashboard, u = i.count(c.length), d = c.map(({ dashboardId: e, minutes: t }) => {
 		let r = t === null ? i.stays : xD(t, n);
@@ -33261,8 +33263,7 @@ var gz = {
 			c ? o.page.atOnce : "",
 			l ? "" : a.off
 		].filter(Boolean).join(" · "),
-		value: i,
-		triggers: s
+		value: i
 	};
 }, xz = (e, t, n) => {
 	let { copy: r, rules: i, ...a } = O.displays, { language: o } = n, { automatic: s, minimumMinutes: c, longestMinutes: l, quietHours: u } = W(e), { shortest: d, longest: f } = mD(e), p = (e, t) => {
@@ -33289,12 +33290,13 @@ var gz = {
 		} : m]],
 		[i.title, _.length > 0 ? _ : [m]]
 	];
-}, Sz = (e, t) => TA([e]) === TA([t]), Cz = (e, t) => t.map(({ text: n, value: r, triggers: i }, a) => {
-	let o = (e) => e.text === n, { length: s } = t.slice(0, a).filter(o), c = e.filter(o).at(s);
-	if (!c || Sz(c.value, r)) return n;
-	let { startsOtherwise: l, differs: u } = O.displays.copy;
-	return `${n} · ${Sz(c.triggers, i) ? u : l}`;
-}), wz = (e, t, n, r, i) => {
+}, Sz = (e, t) => TA([e]) === TA([t]), Cz = (e, t) => {
+	let n = [...e], r = (e) => {
+		let t = n.findIndex(e);
+		return t >= 0 && n.splice(t, 1).length > 0;
+	}, i = t.map((e) => r((t) => Sz(t, e)));
+	return t.map(({ text: e }, t) => !i[t] && r((t) => t.text === e) ? `${e} · ${O.displays.copy.differs}` : e);
+}, wz = (e, t, n, r, i) => {
 	let a = [n, t].flatMap(({ dashboard: e }) => e?.name ? [{
 		id: e.id,
 		name: e.name
@@ -33308,10 +33310,12 @@ var gz = {
 	}), c = (e) => e.map(({ value: e }) => e);
 	return s.flatMap(([e, t], n) => {
 		let [, r] = o[n];
-		return Sz(c(r), c(t)) ? [] : {
+		if (Sz(c(r), c(t))) return [];
+		let i = r.map(({ text: e }) => e), a = Cz(r, t), s = Sz(i, a) ? [O.displays.copy.otherOrder] : [];
+		return {
 			label: e,
-			before: r.map(({ text: e }) => e),
-			after: Cz(r, t)
+			before: i,
+			after: [...a, ...s]
 		};
 	});
 }, Tz = ({ before: e, after: t }) => [e, t].some((e) => e?.schedule?.quietHours || e?.rules.some(MF)), Ez = (e, t) => {
@@ -33332,12 +33336,12 @@ var gz = {
 		let { minutes: m, minimumMinutes: h } = e;
 		return i.page.tooShort(p, o(m), o(h));
 	});
-}, Oz = ({ notes: e }, t, n) => {
-	let r = e.map(({ code: e, ruleId: r, ruleName: i, count: a }) => {
-		let o = O.displays.copy.notes[e], s = typeof o == "string" ? o : o(t.name, n.name), c = a === void 0 ? s : `${s}: ${a}`, l = r === void 0 ? c : Ez(i, c);
-		return [`${e} ${r}`, l];
+}, Oz = ({ notes: e }, t, n, r) => {
+	let i = (e, { name: t, buttons: n }) => typeof e == "number" ? xD(e, r) : `${n?.find(({ entityId: t }) => t === e)?.name ?? e} (${t})`, a = e.map(({ code: e, ruleId: r, ruleName: a, count: o, from: s, to: c }) => {
+		let l = O.displays.copy.notes[e], u = s === void 0 ? t.name : i(s, t), d = typeof l == "string" ? l : l(u, i(c ?? "", n)), f = o === void 0 ? d : `${d}: ${o}`, p = r === void 0 ? f : Ez(a, f);
+		return [`${r} ${p}`, p];
 	});
-	return [...new Map(r).values()];
+	return [...new Map(a).values()];
 }, kz = ({ problems: e }, t) => {
 	let n = Math.min(...e.map(({ minutes: e = 0 }) => e));
 	if (e.length !== 0 && n !== 0) return CD(t, n);
@@ -33419,10 +33423,10 @@ var gz = {
 	async load(e) {
 		let t = this.currentOf(e.target);
 		if (!t) {
-			let t = O.displays.failures.display_unknown;
+			let { unsure: t } = O.displays.copy, n = O.displays.failures.display_unknown, r = e.news === t ? `${t} ${n}` : n;
 			this.step = {
 				target: e.target,
-				news: t,
+				news: r,
 				isDone: !0
 			};
 			return;
@@ -33495,7 +33499,7 @@ var gz = {
 		return Z(U(t, e) === U(t, H(this.hass)) ? "" : O.displays.rules.serverTimes);
 	}
 	renderReview({ target: e, minutes: t }, n, r) {
-		let { language: i } = this.hass, { allowUpdates: a } = O.displays.list, o = Dz(n, i), s = kz(n, e), c = s ?? t, l = c ? gD(vD(e, c), i) : "", u = Oz(n, this.display, e);
+		let { language: i } = this.hass, { allowUpdates: a } = O.displays.list, o = Dz(n, i), s = kz(n, e), c = s ?? t, l = c ? gD(vD(e, c), i) : "", u = Oz(n, this.display, e, i);
 		return j`
       <ul ?hidden=${o.length === 0}>
         ${o.map((e) => j`
