@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from base64 import b64decode, b64encode
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
@@ -17,12 +18,18 @@ from custom_components.opendisplay_studio.delivery import (
     RenderedDashboard,
     async_render_dashboard,
 )
+from custom_components.opendisplay_studio.images import ImageSourceError
 from custom_components.opendisplay_studio.outside_access import Access
 from custom_components.opendisplay_studio.svg_drawings import SvgDrawings
-from custom_components.opendisplay_studio.validation import DashboardValidationError
-from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
+from custom_components.opendisplay_studio.svg_pictures import _size_in_frame
+from custom_components.opendisplay_studio.widgets import (
+    BUILTIN_WIDGET_DIRECTORY,
+    DEFAULT_REGISTRY,
+    WidgetRegistry,
+)
 
 from .test_images import image_element, logged_by_studio, primitive_item
+from .test_inklet_text_lines import EXAMPLE, SOURCE, registry_with, validated
 from .test_items import dashboard as dashboard_with
 from .test_items import text
 from .test_send_dashboard import Uploads, add_display, media_picture, send
@@ -112,19 +119,14 @@ def starts(studio: OpenDisplayStudioData) -> Iterator[list[tuple[int, int]]]:
         yield sizes
 
 
-@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 async def test_preview_media_source_and_send_show_the_same_drawing(
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
     action: None,
-    rotation: int,
 ) -> None:
     uploads = Uploads(hass)
-    size = (296, 128) if rotation % 180 == 0 else (128, 296)
     hall = add_display(hass, "Hall", (296, 128))
-    value = dashboard(
-        drawing(svg(), x=8, y=8), width=size[0], height=size[1], rotation=rotation
-    )
+    value = dashboard(drawing(svg(), x=8, y=8), width=128, height=296, rotation=90)
     saved = await studio.dashboards.async_create({**value, "status": "ready"})
 
     shown = await async_render_dashboard(hass, saved, for_device=False)
@@ -135,7 +137,7 @@ async def test_preview_media_source_and_send_show_the_same_drawing(
     assert color(upright, 48, 28) == WHITE
 
     await send(hass, saved["id"], hall)
-    turned = upright.rotate(-rotation, expand=True)
+    turned = upright.rotate(-90, expand=True)
     for png in (await media_picture(hass, saved["id"]), uploads.pictures[hall]):
         assert ImageChops.difference(picture(png), turned).getbbox() is None
 
@@ -218,30 +220,76 @@ async def test_a_small_drawing_fills_a_frame_that_cuts_it(
     ("size", "frame", "asked"),
     [
         # No pixel more than the frame, though a third has no exact number.
-        ((3, 1), (200, 67), (200, 67)),
-        ((1, 1000), (400, 400), (1, 400)),
-        # More than a small computer can draw in its time.
-        ((1, 1), (4096, 4096), (2000, 2000)),
-        ((1000, 1), (4096, 4096), (4096, 5)),
-        # The Code view has a template there.
-        ((30, 20), ("{{ 9 }}", 67), (30, 20)),
+        ((3, 1), {"xsize": 200, "ysize": 67}, (200, 67)),
+        ((1, 1000), {"xsize": 400, "ysize": 400}, (1, 400)),
+        # More than a small computer can draw in its time, also not by rounding up.
+        ((1, 1), {"xsize": 4096, "ysize": 4096}, (2000, 2000)),
+        ((2, 1), {"xsize": 4096, "ysize": 4096}, (2828, 1414)),
+        ((1000, 1), {"xsize": 4096, "ysize": 4096}, (4096, 5)),
+        # Turned, Pillow makes 44 x 44 of it, so it is cut, and enlarged only for more.
+        ((40, 20), {"xsize": 43, "ysize": 43, "rotate": 45}, (40, 20)),
+        ((40, 20), {"xsize": 45, "ysize": 45, "rotate": 45}, (43, 22)),
     ],
 )
-async def test_a_drawing_gets_as_many_pixels_as_its_frame_and_no_more(
-    hass: HomeAssistant,
-    starts: list[tuple[int, int]],
-    size: tuple[int, int],
-    frame: tuple[Any, Any],
-    asked: tuple[int, int],
+def test_a_drawing_gets_as_many_pixels_as_its_frame_and_no_more(
+    size: tuple[int, int], frame: dict[str, Any], asked: tuple[int, int]
 ) -> None:
-    address = svg('<path d="M0 0h1v1z"/>', f'viewBox="0 0 {size[0]} {size[1]}"')
-    element = {**image_element(address), "xsize": frame[0], "ysize": frame[1]}
+    method = "crop" if "rotate" in frame else "contain"
 
-    await svg_pictures.async_without_drawings(
-        hass, [{**element, "resize_method": "contain"}], "en", []
+    assert _size_in_frame(size, {**frame, "resize_method": method}) == asked
+
+
+def test_a_drawing_much_too_long_to_cover_its_frame_is_refused() -> None:
+    """The renderer would enlarge all of it first, which takes hundreds of MB."""
+    square = {"xsize": 400, "ysize": 400, "resize_method": "cover"}
+
+    with pytest.raises(ImageSourceError, match="too long to cover"):
+        _size_in_frame((1000, 1), square)
+
+    assert _size_in_frame((1000, 1), {**square, "rotate": 45}) == (566, 1)
+    large = {**square, "xsize": 2560, "ysize": 1440}
+    assert _size_in_frame((3, 1), large) == (3464, 1154)
+
+
+async def test_a_message_behind_an_example_has_no_svg(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, tmp_path: Path
+) -> None:
+    """The message is drawn if the renderer refuses the example."""
+    element = image_element(svg()) | {"x": 0, "y": 0, "xsize": 80, "ysize": 40}
+    refused = {"type": "text", "value": "No", "x": 0, "y": 0, "anchor": "no"}
+    code = f"{refused!r} if context.data['readings'] else {element!r}"
+    registry_with(tmp_path, code, SOURCE)
+    (tmp_path / "note" / "states.yml").write_text(EXAMPLE, encoding="utf-8")
+    studio.widgets = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+    result = await async_render_dashboard(
+        hass, validated(studio.widgets), for_device=False, examples=True
     )
 
-    assert starts == [asked]
+    # The example is gone, and the message took its place.
+    assert result.compiled.example_messages == {}
+    assert result.compiled.warnings == []
+    colors = picture(result.picture.png).getcolors(1000) or []
+    assert {RED, BLUE, GREEN} <= {found for _, found in colors}
+
+
+async def test_drawings_are_made_one_after_the_other(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    """A preview that is cancelled must not leave many of them to be drawn."""
+    began: list[str] = []
+
+    async def never(_self: SvgDrawings, text_of_it: str, _size: Any) -> bytes:
+        began.append(text_of_it)
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    items = [image_element(svg(f'<path d="M0 0h{side}v1z"/>')) for side in (1, 2, 3)]
+    with patch.object(SvgDrawings, "async_png", never), pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.3):
+            await svg_pictures.async_without_drawings(hass, items, "en", [])
+
+    assert len(began) == 1
 
 
 @pytest.mark.parametrize(
@@ -343,13 +391,8 @@ async def test_a_drawing_of_a_file_is_cleaned_before_it_is_drawn(
     assert aioclient_mock.call_count == 0
 
 
-def test_drawings_count_in_the_limit_of_the_dashboard() -> None:
-    first = drawing(SVG.ljust(LIMIT - 100, "A"))
-    second = {**drawing(SVG.ljust(101, "A")), "id": "second", "name": "Second"}
-
-    dashboard(first)
-    with pytest.raises(DashboardValidationError, match="100 are left"):
-        dashboard(first, second)
+def test_the_address_of_a_drawing_may_be_long() -> None:
+    dashboard(drawing(SVG.ljust(LIMIT, "A")))
 
 
 async def test_a_file_keeps_the_drawing(

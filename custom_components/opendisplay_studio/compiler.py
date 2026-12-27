@@ -958,7 +958,10 @@ async def _async_load_contents(  # noqa: PLR0913, PLR0917
 
 
 async def _async_passed_messages(
-    gate: PictureGate, messages: dict[str, list[dict[str, Any]]]
+    hass: HomeAssistant,
+    language: str,
+    gate: PictureGate,
+    messages: dict[str, list[dict[str, Any]]],
 ) -> dict[str, list[dict[str, Any]]]:
     """
     Return the messages behind the examples without pictures that may not be loaded.
@@ -968,6 +971,8 @@ async def _async_passed_messages(
     passed = {}
     for item_id, message in messages.items():
         elements = await gate.async_pass(_marked(item_id, message))
+        # Hardly ever is one drawn, so a drawing that fails in it is no warning.
+        elements = await async_without_drawings(hass, elements, language, [])
         passed[item_id], _ = _without_marks(elements)
     return passed
 
@@ -1101,7 +1106,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     compiled = CompiledDashboard(
         elements=elements,
         element_items=element_items,
-        example_messages=await _async_passed_messages(gate, example_messages),
+        example_messages=await _async_passed_messages(
+            hass, dashboard["language"], gate, example_messages
+        ),
         source_prompts={
             item_id: jobs[item_id].placed.item["name"]
             for item_id, drawn in widget_elements.items()

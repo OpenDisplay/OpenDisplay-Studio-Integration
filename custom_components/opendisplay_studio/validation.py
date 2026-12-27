@@ -19,9 +19,11 @@ DATA_ADDRESS = re.compile(r"\s*data:", re.IGNORECASE)
 LONG_ADDRESS = re.compile(
     r"\s*data:image/(?:png|jpeg|webp|gif|svg\+xml);base64,", re.IGNORECASE
 )
-# The same address anywhere in a text, up to a quotation mark or a web address.
+# The same address anywhere in a text, up to a quotation mark or a web address. An SVG
+# can hold those itself, or a template can put it together, so nothing after it stays.
 DATA_IN_TEXT = re.compile(
-    r"(data:[\w/+.-]{0,40})(?:[^'\"{}:]|:(?!//)){0,200}?;base64,"
+    r"(data:image/svg\+xml)(?s:.*)"
+    r"|(data:[\w/+.-]{0,40})(?:[^'\"{}:]|:(?!//)){0,200}?;base64,"
     r"(?:[^'\"{}:]|:(?!//))*",
     re.IGNORECASE,
 )
@@ -179,7 +181,7 @@ def is_data_address(value: str) -> bool:
 
 def without_picture_data(text: str) -> str:
     """Return a text to show, in which only the kind of each picture is left."""
-    return DATA_IN_TEXT.sub(r"\1…", text)
+    return DATA_IN_TEXT.sub(r"\1\2…", text)
 
 
 def boolean(value: object, name: str) -> bool:

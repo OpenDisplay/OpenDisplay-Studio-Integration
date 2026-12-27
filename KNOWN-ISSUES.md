@@ -1284,8 +1284,22 @@ Since: 17.10c
 
 ## Several costly SVG drawings hold up a picture
 
-Each may take 2 seconds, and only two are drawn at once. After a failure it is not tried again for
+Each may take 2 seconds, and they are drawn one after the other. After a failure it is not tried again for
 10 minutes.
 
 Accepted: a dashboard with many such drawings can only come from a file or from YAML.
+Since: 17.10c
+
+## The Code view keeps an SVG that a template holds
+
+Accepted: a template is shown and exported as it was written, and ODL knows no SVG. So the text of the
+Code view does not draw this Image elsewhere. The display itself shows it.
+Since: 17.10c
+
+## An SVG drawing that is much too long does not cover its frame
+
+If covering the frame takes more than 25 million pixels, such as 1000 to 1 in a square, a gray box
+with a warning is shown.
+
+Accepted: the renderer enlarges the whole drawing before it cuts it.
 Since: 17.10c

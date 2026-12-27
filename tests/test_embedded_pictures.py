@@ -76,7 +76,12 @@ def test_the_pictures_of_a_dashboard_have_one_limit_together() -> None:
 
 @pytest.mark.parametrize(
     "kind",
-    ["data:image/PNG;base64,", "DATA:image/webp;BASE64,", "data:image/bmp;base64,"],
+    [
+        "data:image/PNG;base64,",
+        "DATA:image/webp;BASE64,",
+        "data:image/bmp;base64,",
+        "data:image/svg+xml;base64,",
+    ],
 )
 def test_every_picture_that_studio_reads_counts(kind: str) -> None:
     items = [
@@ -204,3 +209,29 @@ async def test_a_template_that_fails_does_not_show_the_picture_it_gives(
     # The loader reads these too.
     for start in ("DATA:image/png;base64,", "data:image/png;a=b c;BASE64,+ ."):
         assert "QUJD" not in error("{{ '" + start + "QUJD' }}", "visible")
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{{ gone ~ '" + WEBP + "SECRET' }}",
+        "{{ gone ~ 'data:image/svg+xml;base64,SECRET' }}",
+        """{{ gone ~ 'data:image/svg+xml,<svg xmlns="http://a/"><g id="SECRET"/>' }}""",
+        "{{ gone ~ 'data:image/svg+xml;base64,' ~ ('<!--SECRET' | base64_encode) }}",
+        "{{ gone.more ~ 'data:image/svg+xml,<g id=\"SECRET\"/>' }}",
+    ],
+)
+async def test_a_variable_that_does_not_exist_logs_no_picture(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture, template: str
+) -> None:
+    answer = evaluate_template(
+        hass, template, "url", "dlimg", (800, 480), relative=False
+    )
+
+    assert "'gone' is undefined" in caplog.text
+    assert "SECRET" not in f"{caplog.text}{answer.get('error')}"
+    # Any other template is logged in full by Home Assistant itself.
+    evaluate_template(
+        hass, "{{ gone ~ 'all' }}", "value", "text", (800, 480), relative=False
+    )
+    assert "{{ gone ~ 'all' }}" in caplog.text
