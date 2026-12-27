@@ -717,8 +717,8 @@ async def _async_entity_image(hass: HomeAssistant, entity_id: str) -> bytes:
         raise ImageSourceError(_message(err, instead)) from err
 
 
-def _read_local(hass: HomeAssistant, url: str) -> bytes:
-    """Read `/local/...` or `/media/<source>/...`, if Home Assistant may serve it."""
+def local_path(hass: HomeAssistant, url: str) -> Path:
+    """Return the file of `/local/…` or `/media/<source>/…`, if it may be served."""
     if url.startswith(LOCAL_PREFIX):
         root = Path(hass.config.path("www"))
         relative = url.removeprefix(LOCAL_PREFIX)
@@ -740,12 +740,25 @@ def _read_local(hass: HomeAssistant, url: str) -> bytes:
         raise ImageSourceError("this cannot be a file name") from err
     if not path.is_relative_to(root.resolve()):
         raise ImageSourceError(OUTSIDE)
-    return _read_allowed(hass, path)
+    _check_allowed(hass, path)
+    return path
+
+
+def _check_allowed(hass: HomeAssistant, path: Path) -> None:
+    if not hass.config.is_allowed_path(str(path)):
+        raise ImageSourceError(OUTSIDE)
+
+
+def _read_local(hass: HomeAssistant, url: str) -> bytes:
+    return _read_file(local_path(hass, url))
 
 
 def _read_allowed(hass: HomeAssistant, path: Path) -> bytes:
-    if not hass.config.is_allowed_path(str(path)):
-        raise ImageSourceError(OUTSIDE)
+    _check_allowed(hass, path)
+    return _read_file(path)
+
+
+def _read_file(path: Path) -> bytes:
     try:
         if path.stat().st_size > MAX_IMAGE_BYTES:
             raise ImageSourceError("the file is larger than 16 MB")

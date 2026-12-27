@@ -653,6 +653,7 @@ that may change unnoticed. The default returns `value`.
 | `todo_items` | `completed`, default `false` | The state object and the action `todo.get_items` |
 | `weather_forecast` | `type`, default `daily`; `optional`, default `false` | The state object and the action `weather.get_forecasts` |
 | `home_energy` | none | The sources of the energy dashboard, their power sensors and their long-term statistics. It is for `homeData` |
+| `media_folder` | `change`: `hour`, `6_hours`, `day` or `week`; `order`: `name` or `mixed` | The names of the files in a folder of Home Assistant's media |
 | `display_status` | none | The battery sensor of the display, and its signal from Home Assistant's Bluetooth. It is for `displayData` |
 
 **`entity_state`** ([source][entity-state]):
@@ -860,6 +861,24 @@ pick. It never returns the names or ids of the meters:
 | `signal` | 0 to 4 bars, or `None` when Bluetooth has not heard the display for some minutes. A bar more from -90, -80, -70 and -60 dBm. Another number of bars alone sends no picture |
 
 Without a display, all but `drawn_at` are unknown.
+
+**`media_folder`** ([source][media-folder]) shows the pictures of a folder in turn. The source is the
+path of any picture in it, `/media/<source>/…`. That picture need not exist any more.
+
+| Key | Value | When the folder cannot be read |
+|---|---|---|
+| `id` | The source | same |
+| `missing` | `False` | `True` |
+| `picture` | The path of the picture for the `url` of a `dlimg`, or `None` if there is none | `None` |
+| `until` | When the next one is shown, in UTC. `None` with fewer than two pictures. It is the [next change](#when-it-changes) | `None` |
+
+- Pictures are files with the ending `jpg`, `jpeg`, `png`, `webp`, `gif` or `bmp`. Hidden files,
+  links and subfolders are left out, and so is everything after the first 5,000 by name.
+- Which one is shown depends only on the local time and the files. Nothing is stored, and all displays
+  show the same one. A day begins at midnight and a week on Monday.
+- With `mixed` each round has another order. Every picture comes once in a round, and none twice in a
+  row.
+- The log never has the path. A folder that cannot be read is `missing`, without a reason.
 
 #### Package providers
 
@@ -2089,6 +2108,7 @@ _To be written._
 [docs-generator]: ../scripts/widget_docs.py
 [w-device]: ../custom_components/opendisplay_studio/widgets/device_card/widget.yml
 [device-entities]: ../custom_components/opendisplay_studio/data_providers/device_entities.py
+[media-folder]: ../custom_components/opendisplay_studio/data_providers/media_folder.py
 [entity-history]: ../custom_components/opendisplay_studio/data_providers/entity_history.py
 [entity-attribute]: ../custom_components/opendisplay_studio/data_providers/entity_attribute.py
 [entity-state]: ../custom_components/opendisplay_studio/data_providers/entity_state.py

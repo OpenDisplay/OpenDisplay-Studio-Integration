@@ -152,6 +152,7 @@ def built_in_providers() -> dict[str, DataProvider]:
     from .entity_state import EntityStateProvider  # noqa: PLC0415
     from .entity_status import EntityStatusProvider  # noqa: PLC0415
     from .home_energy import HomeEnergyProvider  # noqa: PLC0415
+    from .media_folder import MediaFolderProvider  # noqa: PLC0415
     from .todo_items import TodoItemsProvider  # noqa: PLC0415
     from .weather_forecast import WeatherForecastProvider  # noqa: PLC0415
 
@@ -163,6 +164,7 @@ def built_in_providers() -> dict[str, DataProvider]:
         CalendarEventsProvider(),
         TodoItemsProvider(),
         HomeEnergyProvider(),
+        MediaFolderProvider(),
         DisplayStatusProvider(),
         WeatherForecastProvider(),
     ]

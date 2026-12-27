@@ -1734,3 +1734,26 @@ the right way up.
 
 Accepted: choosing the picture again shows it as it is sent.
 Since: 17.13-3
+
+## A photo frame can change its picture when its folder changes
+
+The place in the order is counted from the date and the number of pictures. When a picture is added
+or removed, another one can be shown at the next drawing.
+
+Accepted: nothing has to be stored, and all displays show the same picture.
+Since: 17.11-1
+
+## A photo frame leaves out some files of its folder
+
+Pictures in subfolders, links to pictures and everything after the first 5,000 files are not shown.
+
+Accepted: a link can lead out of the folders that Home Assistant serves, and 5,000 are enough.
+Since: 17.11-1
+
+## A photo frame that changes every hour, when the clock is changed
+
+In the hour that comes twice, the picture stays for two hours. In the hour that is left out, one
+picture is left out too.
+
+Accepted: this happens once a year each, and days still begin at midnight.
+Since: 17.11-1
