@@ -2200,12 +2200,30 @@ export const strings = {
 
   /** A color or the visibility that depends on an entity. */
   entityRules: {
-    color: (entity: string): string =>
-      `Depends on ${entity}. If no rule fits, it is this color.`,
+    startColor: "Change with an entity",
+    startVisible: "Show only when …",
+    normalColor: "If no rule fits, it is this color.",
     visible: (entity: string): string =>
       `Only shown in some states of ${entity}`,
+    comparison: "Comparison",
+    comparisons: {
+      above: "is above",
+      below: "is below",
+      equal: "is",
+      not_equal: "is not",
+    },
+    value: "Value",
+    ruleColor: "Color of the rule",
+    rule: (number: number): string => `Rule ${number}`,
+    add: "Add rule",
+    removeRule: (number: number): string => `Remove rule ${number}`,
+    order: "The first rule that fits counts.",
+    unfinished: "The rule counts once you have set a value.",
+    replacing: "Until you set a value, the rule from before applies.",
+    emptyState: "Without a value, it stands for an empty state.",
     remove: "Remove rules",
-    removeFrom: (field: string): string => `Remove rules: ${field}`,
+    /** A button that is there for several fields, for those who only hear it. */
+    named: (action: string, field: string): string => `${action}: ${field}`,
   },
 
   entityValue: {

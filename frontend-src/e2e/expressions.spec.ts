@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { defineLater, lastCall, openDashboard, openGallery } from "./helpers";
+import {
+  defineLater,
+  lastCall,
+  libraryItem,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * Any field can hold an expression beside its literal. The `{}` toggle switches a field
@@ -243,22 +249,36 @@ test.describe("the value of an entity", () => {
     });
 
     await test.step("a late choice does not reach another text", async () => {
-      const late = await page.locator("ha-entity-picker").elementHandle();
-      await page.locator(".layer-row", { hasText: "Reading" }).focus();
+      const pickerElement = () =>
+        page.locator("ha-entity-picker").elementHandle();
+      const choose = (late: Awaited<ReturnType<typeof pickerElement>>) =>
+        late?.evaluate((element) =>
+          element.dispatchEvent(
+            new CustomEvent("value-changed", {
+              detail: { value: "sensor.kitchen_power" },
+            })
+          )
+        );
+      const reading = page.locator(".layer-row", { hasText: "Reading" });
+      const first = await pickerElement();
+      await reading.focus();
       await page.keyboard.press("Control+d");
       await expect(page.locator(".layer-row.active")).not.toContainText(
         "Reading"
       );
-      await late?.evaluate((element) =>
-        element.dispatchEvent(
-          new CustomEvent("value-changed", {
-            detail: { value: "sensor.kitchen_power" },
-          })
-        )
-      );
+      await choose(first);
       await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
       await undo(page).click();
-      await page.locator(".layer-row", { hasText: "Reading" }).click();
+
+      await reading.click();
+      const second = await pickerElement();
+      await libraryItem(page, "Text").click();
+      const show = page.getByRole("button", { name: "Show an entity" });
+      await expect(show).toBeVisible();
+      await choose(second);
+      await expect(show).toBeVisible();
+      await undo(page).click();
+      await reading.click();
       await expect(picker(page)).toHaveText("sensor.kitchen_temperature");
     });
 
@@ -358,6 +378,210 @@ test.describe("the value of an entity", () => {
 
 const KITCHEN = "sensor.kitchen_temperature";
 
+/** The numbers in the rules of a color or of the visibility. */
+const limits = (page: Page) =>
+  page.locator("ods-rules-field").getByRole("spinbutton", { name: "Value" });
+/** An element on the canvas, where a press does not take the focus from a field. */
+const otherElement = (page: Page) =>
+  page.locator('.selection[data-item-id="chip"]');
+const bindingsOf = async (page: Page) =>
+  (await save(page)).dashboard.items[0].bindings as
+    Record<string, unknown> | undefined;
+
+test.describe("rules", () => {
+  const field = (page: Page, name: string) =>
+    page.locator("ods-rules-field").filter({
+      has: page.getByRole("button", { name: `: ${name}` }),
+    });
+  const start = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
+
+  test("turn a value red above 25 without a template", async ({ page }) => {
+    const rule = (is: string, value: number, color: string) => ({
+      is,
+      value,
+      color,
+    });
+    await page.getByRole("button", { name: "Show an entity" }).click();
+    await page.getByRole("option", { name: KITCHEN, exact: true }).click();
+    await start(page, "Change with an entity: Color").click();
+
+    await test.step("the entity is there, and a rule needs only its number", async () => {
+      await expect(
+        field(page, "Color").getByRole("button", {
+          name: "is above",
+          exact: true,
+        })
+      ).toBeFocused();
+      expect(await bindingsOf(page)).not.toHaveProperty("color");
+      await limits(page).fill("25");
+      await limits(page).press("Enter");
+      expect(await bindingsOf(page)).toMatchObject({
+        color: {
+          kind: "rules",
+          entity: KITCHEN,
+          rules: [rule("above", 25, "red")],
+        },
+      });
+    });
+
+    await test.step("a higher limit goes first and keeps the focus", async () => {
+      await page.getByRole("button", { name: "Add rule" }).click();
+      await limits(page).last().fill("30");
+      await limits(page).last().press("Enter");
+      await expect(limits(page).first()).toHaveValue("30");
+      await expect(limits(page).first()).toBeFocused();
+      expect(await bindingsOf(page)).toMatchObject({
+        color: {
+          rules: [rule("above", 30, "yellow"), rule("above", 25, "red")],
+        },
+      });
+    });
+
+    await test.step("the normal color can change, and a rule can go", async () => {
+      await page
+        .locator('ods-expression-field [data-value-field="color"]')
+        .click();
+      await page.getByRole("button", { name: "Blue", exact: true }).click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await expect(
+        page.getByRole("button", { name: "Add rule" })
+      ).toBeFocused();
+      expect((await save(page)).dashboard.items[0]).toMatchObject({
+        primitive: { color: "blue" },
+        bindings: { color: { rules: [rule("above", 25, "red")] } },
+      });
+      await undo(page).click();
+      await expect(limits(page)).toHaveCount(2);
+    });
+
+    await test.step("an unfinished rule belongs to its entity", async () => {
+      const add = page.getByRole("button", { name: "Add rule" });
+      await add.click();
+      await field(page, "Color")
+        .getByRole("button", { name: "Entity" })
+        .click();
+      await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+      await expect(limits(page)).toHaveCount(3);
+      await undo(page).click();
+      await expect(limits(page)).toHaveCount(2);
+
+      await add.click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await expect(limits(page)).toHaveValue("");
+      expect(await bindingsOf(page)).not.toHaveProperty("color");
+      await undo(page).click();
+      await undo(page).click();
+      await expect(limits(page)).toHaveCount(2);
+    });
+
+    await test.step("the last rule takes the entity with it", async () => {
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await page.getByRole("button", { name: "Remove rule 1" }).click();
+      await expect(start(page, "Change with an entity: Color")).toBeFocused();
+      expect(await bindingsOf(page)).not.toHaveProperty("color");
+    });
+  });
+
+  test("a number that is typed counts when something else is clicked", async ({
+    page,
+  }) => {
+    await start(page, "Change with an entity: Color").click();
+    await page.getByRole("option", { name: KITCHEN, exact: true }).click();
+    await limits(page).fill("25");
+    await otherElement(page).click();
+
+    await expect(limits(page)).toHaveCount(0);
+    expect(await bindingsOf(page)).toHaveProperty("color");
+
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+    await page.locator('[data-field="x"]').fill("77");
+    await otherElement(page).click();
+    await expect(page.locator('[data-field="x"]')).not.toHaveValue("77");
+    expect((await save(page)).dashboard.items[0]).toMatchObject({
+      primitive: { x: 77 },
+    });
+  });
+
+  test("show an element only in one state", async ({ page }) => {
+    const rules = field(page, "Visible");
+    const word = rules.getByLabel("Value", { exact: true });
+    await start(page, "Show only when …: Visible").click();
+    await page.getByRole("option", { name: "climate.hall" }).click();
+
+    await expect(word).toHaveAttribute("data-entity", "climate.hall");
+    await expect(rules.getByText("The rule counts once")).toBeVisible();
+    // A word is never above anything.
+    await expect(
+      rules.getByRole("button", { name: "is above", exact: true })
+    ).toHaveCount(0);
+    await expect(undo(page)).toBeDisabled();
+
+    await word.fill("heat");
+    await rules.getByRole("button", { name: "is not", exact: true }).click();
+    expect(await bindingsOf(page)).toEqual({
+      visible: {
+        kind: "condition",
+        entity: "climate.hall",
+        when: { is: "not_equal", value: "heat" },
+      },
+    });
+
+    await start(page, "Remove rules: Visible").click();
+    await expect(page.getByText("Always shown")).toBeVisible();
+  });
+
+  test("fit a phone and work with the keyboard: de", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/?lang=de");
+    await page
+      .locator(".dashboard-card", { hasText: "Hallway overview" })
+      .locator(".dashboard-card-open")
+      .click();
+    await page.getByRole("tab", { name: "Elemente" }).click();
+    await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+    await page.getByRole("tab", { name: "Eigenschaften" }).click();
+    const rules = page.locator("ods-rules-field").filter({
+      has: page.getByRole("button", { name: ": Color" }),
+    });
+    const button = (name: string) =>
+      rules.getByRole("button", { name, exact: true });
+
+    await button("Mit einer Entität ändern: Color").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("kitchen_temperature");
+    await page.keyboard.press("Enter");
+    await expect(button("Entität")).toBeFocused();
+    for (const name of ["ist über", "ist unter", "ist", "ist nicht"]) {
+      await page.keyboard.press("Tab");
+      await expect(button(name)).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("25");
+    for (const name of ["Farbe der Regel", "Regel 1 entfernen"]) {
+      await page.keyboard.press("Tab");
+      await expect(button(name)).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(button("ist über").last()).toBeFocused();
+
+    const isCutOff = await page
+      .locator("ods-inspector .properties")
+      .evaluate((panel) => panel.scrollWidth > panel.clientWidth);
+    expect(isCutOff).toBe(false);
+    const names = await rules
+      .locator(".segmented button")
+      .evaluateAll(
+        (buttons) =>
+          buttons.filter((one) => one.scrollWidth > one.clientWidth).length
+      );
+    expect(names).toBe(0);
+  });
+});
+
 /** Pastes a copy of the reading whose fields depend on an entity, as the YAML can say. */
 const pasteWithBindings = async (page: Page, bindings: object) => {
   await page.keyboard.press("Control+c");
@@ -380,7 +604,11 @@ test("a color and a visibility with rules say so, and go back one by one", async
     color: {
       kind: "rules",
       entity: KITCHEN,
-      rules: [{ is: "above", value: 25, color: "red" }],
+      // The second never counts. It is for the user to say so, not for the editor.
+      rules: [
+        { is: "above", value: 20, color: "yellow" },
+        { is: "above", value: 25, color: "red" },
+      ],
     },
     visible: {
       kind: "condition",
@@ -393,9 +621,8 @@ test("a color and a visibility with rules say so, and go back one by one", async
   await expect(
     page.getByText("Only shown in some states of Kitchen temperature")
   ).toBeVisible();
-  await expect(
-    page.getByText("Depends on Kitchen temperature. If no rule fits")
-  ).toBeVisible();
+  await expect(limits(page)).toHaveCount(2);
+  await expect(limits(page).last()).toHaveValue("25");
   const { items } = (await save(page)).dashboard;
   expect(items).toContainEqual(expect.objectContaining({ bindings }));
 
@@ -403,7 +630,9 @@ test("a color and a visibility with rules say so, and go back one by one", async
   await expect(page.getByText("Always shown")).toBeVisible();
   await toggle(page, "color").click();
   await expect(editor(page, "color")).toHaveValue(
-    `{{ 'red' if is_number(states('${KITCHEN}')) and ` +
+    `{{ 'yellow' if is_number(states('${KITCHEN}')) and ` +
+      `states('${KITCHEN}') | float > 20 else ` +
+      `'red' if is_number(states('${KITCHEN}')) and ` +
       `states('${KITCHEN}') | float > 25 else 'black' }}`
   );
   await expect(

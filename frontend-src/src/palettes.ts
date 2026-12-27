@@ -75,6 +75,22 @@ export const colorHex = (
   )?.hex;
 };
 
+/**
+ * The first color of a display that nothing in `used` has: one of `preferred` if it can, else
+ * any other, and with all of them in use the first one.
+ */
+export const unusedColor = (
+  palette: PaletteId,
+  preferred: string[],
+  used: unknown[]
+): string => {
+  const available = PALETTE_COLORS[palette];
+  const taken = used.map((color) => colorHex(String(color), palette));
+  const isFree = (color: string): boolean =>
+    available.includes(color) && !taken.includes(colorHex(color, palette));
+  return [...preferred, ...available].find(isFree) ?? available[0] ?? "black";
+};
+
 /** What to call a color: `Red`, `Gray 3`. */
 export const colorLabel = (id: string): string => {
   if (id === ACCENT) return strings.colors.accent;

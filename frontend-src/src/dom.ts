@@ -271,12 +271,14 @@ export const hasTypedSince = (before: FieldInUse | undefined): boolean => {
 };
 
 /**
- * Takes the focus from a row of a tree. A press on the canvas leaves the focus where it was, but
+ * Takes the focus from a field and from a row of a tree. A press on the canvas leaves the focus
+ * where it was. What was typed has to reach its element before another one is selected, and
  * the arrow keys that follow are meant for what was pressed and not for the tree.
  */
-export const leaveTree = (): void => {
+export const leaveForCanvas = (): void => {
   const focused = focusedElement();
   const row = "[role='treeitem']";
   // A press on the eye or the lock of a row leaves the focus there.
-  if (focused?.matches(`${row}, ${row} button`)) focused.blur();
+  const isInTree = focused?.matches(`${row}, ${row} button`);
+  if (isInTree || isTextField(focused)) focused?.blur();
 };

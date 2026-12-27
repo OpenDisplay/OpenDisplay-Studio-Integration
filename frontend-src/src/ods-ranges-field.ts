@@ -10,7 +10,7 @@ import {
   withRangeValues,
 } from "./ranges";
 import { strings } from "./strings";
-import { baseStyles, fieldStyles } from "./studio-styles";
+import { baseStyles, fieldListStyles, fieldStyles } from "./studio-styles";
 import type {
   HomeAssistant,
   PaletteId,
@@ -46,46 +46,17 @@ export class OdsRangesField extends LitElement {
   static styles = [
     baseStyles,
     fieldStyles,
+    fieldListStyles,
     css`
       :host {
         display: block;
         min-width: 0;
       }
       .range {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
-        align-items: center;
-        gap: 6px;
         margin-bottom: 6px;
       }
       .range.idle {
         opacity: 0.55;
-      }
-      .range button,
-      .add {
-        display: grid;
-        place-items: center;
-        height: 28px;
-        padding: 0;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--studio-muted);
-      }
-      .range button:hover:not(:disabled),
-      .add:hover:not(:disabled) {
-        background: var(--studio-accent-soft);
-        color: var(--studio-text);
-      }
-      button:disabled {
-        opacity: 0.4;
-      }
-      .add {
-        grid-auto-flow: column;
-        gap: 4px;
-        width: 100%;
-        border: 1px dashed var(--studio-border);
-        font-size: 11px;
       }
       .hint {
         margin: 0 0 6px;
@@ -130,7 +101,7 @@ export class OdsRangesField extends LitElement {
     const label = strings.rangesField.remove(index + 1);
     return html`
       <div
-        class=${isIdle(this.list, index) ? "range idle" : "range"}
+        class="field-row range ${isIdle(this.list, index) ? "idle" : ""}"
         data-range=${index}
       >
         <ods-value-field
@@ -154,6 +125,7 @@ export class OdsRangesField extends LitElement {
         ></ods-value-field>
         <button
           type="button"
+          class="remove"
           title=${label}
           aria-label=${label}
           .disabled=${this.disabled}

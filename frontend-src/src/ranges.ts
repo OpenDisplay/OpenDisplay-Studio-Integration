@@ -1,5 +1,5 @@
 import type { PaletteId, PrimitiveField, WidgetRange } from "./types";
-import { PALETTE_COLORS } from "./palettes";
+import { unusedColor } from "./palettes";
 
 /** The most ranges a field takes when its selector gives no limit; the backend's too. */
 const DEFAULT_MAX_RANGES = 12;
@@ -26,15 +26,12 @@ export const rangesOf = (value: unknown): WidgetRange[] =>
  * The color for a range added to `list`: the first of a scale from green to red that the
  * palette has and no range uses yet, else the first color it has that none uses, white included.
  */
-export const nextColor = (palette: PaletteId, list: WidgetRange[]): string => {
-  const available = PALETTE_COLORS[palette];
-  const used = new Set(list.map((range) => range.color));
-  const fresh = (color: string): boolean =>
-    available.includes(color) && !used.has(color);
-  const preferred = SCALE_COLORS.find(fresh);
-  if (preferred) return preferred;
-  return available.find((color) => !used.has(color)) ?? available[0] ?? "black";
-};
+export const nextColor = (palette: PaletteId, list: WidgetRange[]): string =>
+  unusedColor(
+    palette,
+    SCALE_COLORS,
+    list.map(({ color }) => color)
+  );
 
 /**
  * A range added to the list. The first one starts at the lowest value; the others wait

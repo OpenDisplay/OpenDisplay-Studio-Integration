@@ -26,7 +26,7 @@ import {
   hasFiles,
   isAdditiveClick,
   isMacPlatform,
-  leaveTree,
+  leaveForCanvas,
   usesSpace,
 } from "./dom";
 import { dropPlaceAt, isPictured, type DropPlace } from "./drop-place";
@@ -1019,7 +1019,7 @@ export class OdsCanvas extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     // The elements stop the press, so it is caught on its way to them.
-    this.addEventListener("pointerdown", leaveTree, true);
+    this.addEventListener("pointerdown", leaveForCanvas, true);
     window.addEventListener("keydown", this.onSpaceDown);
     window.addEventListener("keyup", this.onSpaceUp);
     window.addEventListener("blur", this.releaseSpace);
@@ -1047,7 +1047,7 @@ export class OdsCanvas extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("pointerdown", leaveTree, true);
+    this.removeEventListener("pointerdown", leaveForCanvas, true);
     window.removeEventListener("keydown", this.onSpaceDown);
     window.removeEventListener("keyup", this.onSpaceUp);
     window.removeEventListener("blur", this.releaseSpace);

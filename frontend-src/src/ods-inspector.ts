@@ -82,6 +82,7 @@ import "./ods-anchor-picker";
 import "./ods-child-rules";
 import "./ods-layout-rules";
 import "./ods-property-field";
+import "./ods-rules-field";
 import "./ods-value-field";
 import type { OdsLayoutRules } from "./ods-layout-rules";
 import type { OdsStructure } from "./ods-structure";
@@ -99,6 +100,13 @@ const backgroundField = (): PrimitiveField => ({
   label: strings.fields.background,
   shape: "color",
   section: "appearance",
+});
+
+const visibilityField = (): PrimitiveField => ({
+  key: VISIBLE_KEY,
+  label: strings.expression.visibleLabel,
+  shape: "boolean",
+  section: "layout",
 });
 
 /** What elements snap to: pixels, unless the dashboard has a column grid. */
@@ -807,43 +815,45 @@ export class OdsInspector extends LitElement {
       >
         ${control}
       </ods-expression-field>
-      ${this.renderRulesNote(item, key, label)}
     `;
   }
 
-  /** The name of the entity that decides a color or the visibility without a template. */
-  private rulesEntityName(item: StudioItem, key: string): string | undefined {
-    const binding = item.bindings?.[key];
-    if (!binding || binding.kind === "entity") return undefined;
-    const { entity } = binding;
-    const name = this.hass?.states?.[entity]?.attributes?.friendly_name;
-    return typeof name === "string" && name ? name : entity;
-  }
-
-  /** Says that a color depends on an entity, and takes a field back to its literal. */
-  private renderRulesNote(
+  /**
+   * The rules that change a color, or whether an element is shown, with an entity. A template
+   * takes their place.
+   */
+  private renderRules(
     item: StudioItem,
-    key: string,
-    label: string
+    field: PrimitiveField,
+    normalColor?: unknown
   ): TemplateResult | typeof nothing {
-    const name = this.rulesEntityName(item, key);
-    if (name === undefined) return nothing;
-    const text = strings.entityRules;
-    const note = html`
-      <p class="field-help">${text.color(name)}</p>
-    `;
+    if (item.expressions?.[field.key] !== undefined) return nothing;
+    const binding = item.bindings?.[field.key];
+    const shown = Object.values(item.bindings ?? {}).find(
+      ({ kind }) => kind === "entity"
+    );
     return html`
-      ${key === VISIBLE_KEY ? nothing : note}
-      <button
-        type="button"
-        class="text-button"
-        aria-label=${text.removeFrom(label)}
+      <ods-rules-field
+        .hass=${this.hass}
+        .itemId=${item.id}
+        .field=${field}
+        .normalColor=${normalColor}
+        .palette=${this.dashboard.display.palette}
+        .binding=${binding?.kind === "entity" ? undefined : binding}
+        .suggestedEntity=${shown?.entity ?? ""}
         .disabled=${item.locked}
-        @click=${() => emit(this, "binding-change", { key, binding: null })}
-      >
-        ${text.remove}
-      </button>
+      ></ods-rules-field>
     `;
+  }
+
+  /** What the visibility of an element depends on, if an entity decides without a template. */
+  private conditionText(item: StudioItem): string | undefined {
+    const entity = item.bindings?.[VISIBLE_KEY]?.entity;
+    if (entity === undefined) return undefined;
+    const name = this.hass?.states?.[entity]?.attributes?.friendly_name;
+    return strings.entityRules.visible(
+      typeof name === "string" && name ? name : entity
+    );
   }
 
   /** The same, with the way to show the value of an entity as well. */
@@ -869,35 +879,48 @@ export class OdsInspector extends LitElement {
   }
 
   private renderVisibility(item: StudioItem): TemplateResult {
-    const name = this.rulesEntityName(item, VISIBLE_KEY);
-    const state =
-      name === undefined
-        ? strings.expression.alwaysVisible
-        : strings.entityRules.visible(name);
-    return this.renderExpressible(
-      item,
-      VISIBLE_KEY,
-      strings.expression.visibleLabel,
-      html`
-        <span class="field-help">${state}</span>
-      `
-    );
+    const field = visibilityField();
+    const state = this.conditionText(item) ?? strings.expression.alwaysVisible;
+    return html`
+      ${this.renderExpressible(
+        item,
+        field.key,
+        field.label,
+        html`
+          <span class="field-help">${state}</span>
+        `
+      )}
+      ${this.renderRules(item, field)}
+    `;
   }
 
-  /** Basic has no field for the visibility, but says why an Inklet comes and goes. */
+  /** Basic offers no condition, but says why an Inklet comes and goes, and can remove it. */
   private renderConditionNote(
     item: StudioItem
   ): TemplateResult | typeof nothing {
-    const name = this.rulesEntityName(item, VISIBLE_KEY);
-    if (name === undefined) return nothing;
+    const state = this.conditionText(item);
+    if (state === undefined) return nothing;
+    const { named, remove } = strings.entityRules;
     return html`
       <section class="inspector-section">
         <div class="section-body">
-          <p class="field-help">${strings.entityRules.visible(name)}</p>
-          ${this.renderRulesNote(item, VISIBLE_KEY, strings.expression.visibleLabel)}
+          <p class="field-help">${state}</p>
+          <button
+            type="button"
+            class="text-button"
+            aria-label=${named(remove, strings.expression.visibleLabel)}
+            .disabled=${item.locked}
+            @click=${this.showAlways}
+          >
+            ${remove}
+          </button>
         </div>
       </section>
     `;
+  }
+
+  private showAlways(): void {
+    emit(this, "binding-change", { key: VISIBLE_KEY, binding: null });
   }
 
   private renderCornerToggle(
@@ -1467,6 +1490,11 @@ export class OdsInspector extends LitElement {
           field.entityValue
             ? this.renderEntityField(item, field, control)
             : this.renderExpressible(item, field.key, field.label, control)
+        }
+        ${
+          field.shape === "color"
+            ? this.renderRules(item, field, values[field.key])
+            : nothing
         }
       </div>
     `;
