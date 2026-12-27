@@ -16,6 +16,7 @@ from .fit_elements import fitted
 from .flatten import flatten_items, translate_elements
 from .item_failures import ItemFailures, error_text
 from .odl import Box
+from .pivots import async_sharp
 from .placeholders import failed_widget_elements
 from .render_warnings import RenderWarning, WarningCode
 from .rendering import OdlElementError, OdlRenderResult
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
     from .compiler import CompiledDashboard, RunJob
     from .margins import Fit
+    from .pivots import MeasureInk
     from .widgets import WidgetRegistry
 
 # An element and the id of the item that it belongs to.
@@ -63,6 +65,7 @@ class ContainedDrawing:
         margin: int,
         run_job: RunJob,
         *,
+        measure: MeasureInk,
         fit: Fit | None = None,
         mark: Iterable[dict[str, Any]] = (),
         is_check: bool = False,
@@ -70,7 +73,8 @@ class ContainedDrawing:
         """
         Prepare the elements for a picture with a margin around the display.
 
-        `run_job` runs the drawing of a placeholder. With a `fit` the elements are made
+        `run_job` runs the drawing of a placeholder, and `measure` finds the ink of an
+        element in the picture with its margin. With a `fit` the elements are made
         smaller for the frame of the display. The elements of a `mark` lie above
         everything else and belong to no item. With `is_check` the warnings tell nothing
         about the home.
@@ -88,6 +92,7 @@ class ContainedDrawing:
         self._registry = registry
         self._margin = margin
         self._run_job = run_job
+        self._measure = measure
         self._fit = fit
         self._replaced: set[str] = set()
         self._compiled_parts = [
@@ -126,8 +131,9 @@ class ContainedDrawing:
         if self._fit is not None:
             elements = await self._run_job(fitted, elements, self._fit)
         moved = translate_elements(elements, self._margin, self._margin)
+        # The renderer turns what it draws of an element now, so it is measured last.
         return [
-            (item_id, element)
+            (item_id, await async_sharp(element, self._measure))
             for (item_id, _), element in zip(explicit, moved, strict=True)
         ]
 

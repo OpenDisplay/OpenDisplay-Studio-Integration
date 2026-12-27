@@ -773,3 +773,39 @@ change of that state does the same.
 Accepted: Home Assistant names what is only counted separately, and Studio does not read that. No
 step changes it yet.
 Since: 19.5
+
+## An Image or a Plot at a quarter turn can be a little soft
+Elements at 90 or 270 degrees are sharp, but an Image or a Plot can still have mixed colors at its
+edges and lines. The same goes for an element of an Inklet that is mirrored, or for a text of an
+Inklet that gives no `y`. To avoid it, change the width or the height by one pixel.
+Accepted: the pixels of an Image or a Plot are only known once it is loaded, and the others cannot be
+measured alone. No step changes it yet.
+Since: 19.7a
+
+## A turned element with a template can be soft with `drawcustom`
+When a template gives the angle, the place or the content of an element at a quarter turn, the Code
+view shows no `pivot`. Home Assistant can then draw it a little soft from the copied text, while
+Studio draws it sharp.
+Accepted: the point would be wrong as soon as the template changes. No step changes it yet.
+Since: 19.7a
+
+## A turned element that hangs out of the display can be soft with `drawcustom`
+The `pivot` in the Code view is right for the picture of the editor, which has a margin around the
+display and is not made smaller for a frame that hides some pixels. `drawcustom` draws no margin. So
+an element at a quarter turn that hangs out of the display can be a little soft there. In Studio it
+is sharp.
+Accepted: the text is that of the dashboard, not of one display. No step changes it yet.
+Since: 19.7a
+
+## An Inklet with a turned element can look softer in the devkit than in Studio
+The devkit draws an Inklet with `odl-renderer` alone, without the point that Studio adds. So an element
+at a quarter turn can have mixed colors there. On the canvas and on the display it is sharp.
+Accepted: none of the Inklets of Studio turns an element. No step changes it yet.
+Since: 19.7a
+
+## Many elements at a quarter turn take a little longer the first time
+Studio measures each element at 90 or 270 degrees before it draws it, about 0.001 s for each on a fast
+computer and more on a small one. The result is kept until Home Assistant restarts, so only new or
+changed elements take time, such as a turned clock.
+Accepted: few dashboards turn more than a handful. No step changes it yet.
+Since: 19.7a

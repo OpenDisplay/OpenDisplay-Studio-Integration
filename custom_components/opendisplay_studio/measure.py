@@ -61,6 +61,11 @@ _FONTS: Final[dict[str, _FontFiles]] = {"files": _FontFiles([])}
 _FONT_DIRECTORIES: Final[list[str]] = []
 
 
+def font_version(name: str, directories: list[str]) -> FontVersion:
+    """Return which version of a font the renderer finds in these folders now."""
+    return _FontFiles(directories).version(name)
+
+
 def use_font_directories(directories: list[str]) -> None:
     """Search `directories` for fonts by name."""
     _FONT_DIRECTORIES[:] = directories

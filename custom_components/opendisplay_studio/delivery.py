@@ -17,7 +17,7 @@ from .display_settings import fit_on, needs_battery_mark
 from .items import every_item
 from .outside_access import Access
 from .palette import accent_color_for_palette
-from .pivots import async_find_pivots
+from .pivots import async_find_pivots, async_sharp
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
 
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
     from .data_providers.resolver import DisplayData
     from .margins import Fit
+    from .pivots import MeasureInk
     from .widgets import WidgetRegistry
 
 PREVIEW_MARGIN_LIMIT: Final = 256
@@ -279,6 +280,17 @@ async def async_render_for_displays(
     return {device_id: rendered[its] for device_id, its in traits.items()}
 
 
+def _measure_ink(hass: HomeAssistant, display: dict[str, Any]) -> MeasureInk:
+    """Return what finds the ink of an element in a picture with its margin."""
+    margin = preview_margin(display)
+    return partial(
+        hass.data[DOMAIN].renderer.async_ink_box,
+        width=display["width"] + 2 * margin,
+        height=display["height"] + 2 * margin,
+        accent_color=accent_color_for_palette(display["palette"]),
+    )
+
+
 async def _async_compile(  # noqa: PLR0913
     hass: HomeAssistant,
     dashboard: dict[str, Any],
@@ -291,11 +303,17 @@ async def _async_compile(  # noqa: PLR0913
     access: Access = Access.FULL,
 ) -> CompiledDashboard:
     data = hass.data[DOMAIN]
+    display = dashboard["display"]
     return await async_compile_dashboard(
         hass,
         dashboard,
         data.widgets,
         with_code=with_code,
+        sharp=partial(
+            async_sharp,
+            measure=_measure_ink(hass, display),
+            margin=preview_margin(display),
+        ),
         examples=examples,
         run_job=data.renderer.async_run_job,
         run_limited=data.renderer.async_run_limited,
@@ -328,27 +346,20 @@ async def _async_draw(  # noqa: PLR0913
         if traits.has_battery_mark
         else []
     )
+    measure = _measure_ink(hass, display)
     drawing = ContainedDrawing(
         dashboard,
         compiled,
         data.widgets,
         margin,
         data.renderer.async_run_job,
+        measure=measure,
         fit=fit,
         mark=mark,
         is_check=not access.reads_home,
     )
     pivots = (
-        await async_find_pivots(
-            data.renderer,
-            compiled.turned,
-            width=display["width"],
-            height=display["height"],
-            margin=margin,
-            accent_color=accent_color,
-        )
-        if with_margin
-        else {}
+        await async_find_pivots(compiled.turned, measure, margin) if with_margin else {}
     )
     picture = await drawing.async_draw(
         partial(

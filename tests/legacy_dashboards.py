@@ -123,6 +123,16 @@ def _turned_icons() -> list[dict[str, Any]]:
     ]
 
 
+def _turned_texts() -> list[dict[str, Any]]:
+    """Return texts that are sharp at a quarter turn only since 19.7a, and others."""
+    texts = (("blurred", "Kitchen", 60), ("sharp", "Hall", 260))
+    return [
+        item(f"{name}{turn}", "text", value=value, x=x, y=y, size=32, rotation=turn)
+        for name, value, x in texts
+        for y, turn in ((100, 90), (300, -90))
+    ]
+
+
 def _icon_sequences() -> list[dict[str, Any]]:
     shared = {"icons": ["home", "thermometer", "star"], "size": 40}
     return [
@@ -261,6 +271,7 @@ def legacy_dashboards() -> dict[str, dict[str, Any]]:
         "icons/anchors": dashboard(_icons_by_anchor()),
         "icons/colors-and-strokes": on_display(_icons_in_color(), palette="spectra6"),
         "icons/turned": dashboard(_turned_icons()),
+        "texts/turned": dashboard(_turned_texts()),
         "icons/sequences": dashboard(_icon_sequences()),
         "icons/names-drawn-as-another-icon": dashboard(_misnamed_icons()),
     }

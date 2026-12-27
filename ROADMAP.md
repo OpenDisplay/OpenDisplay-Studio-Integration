@@ -358,7 +358,7 @@ pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
 
 Out of scope (decided): `diagram`, `mirror`/`pivot`, percentages as coordinates, the flow
 cursor (omitted `y`). Every created element has explicit coordinates. `rotation` was
-added afterwards.
+added afterwards, and Studio sends a `pivot` where that keeps a quarter turn sharp (19.7a).
 
 **Accepted when:** all 16 types can be added from the Library, every documented
 field is editable and expression-capable, and each renders in preview and Media Source
@@ -1303,6 +1303,11 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Baseline `f0c69bf` applies the count and that example to `76e9089` with released
     libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
     `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
+  - **Step 19.7a, part a.** The maintainer approved changes to two legacy fixtures on
+    2026-12-27, both because elements at a quarter turn are sharp now: `icons/turned` and
+    `fields/lines-and-curves`. Baseline `743384c` makes them sharp in `f0c69bf` with released
+    libraries. On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio
+    `8b41260` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -2776,8 +2781,18 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     neighboring limits when one of them changes. Basic can only show and remove a condition.
 - [ ] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor. A
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
-  Quarter turns come first. The renderer turns each element around its own center today, so other
-  angles probably need an addition to `odl-renderer`; find that out first.
+  Quarter turns come first. The renderer turns each element about the center of its own ink, or
+  about a `pivot` that it is given. Other angles probably need an addition to `odl-renderer`; find
+  that out first.
+  - [ ] **19.7a** Quarter turns in the backend, in seven parts. Nobody can turn an Inklet or a
+    container before the last one.
+    - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
+    - [x] **b** The arithmetic of a quarter turn.
+    - [ ] **c** Draw what is in a turned Inklet or container.
+    - [ ] **d** Elements with an angle of their own inside something turned.
+    - [ ] **e** The Code view of turned things.
+    - [ ] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
+    - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
   - [ ] **19.7b** Button, handle and snapping.
     - [x] **b1** The arithmetic of turned places in the panel.
     - [ ] **b2** Show turned things where they are.

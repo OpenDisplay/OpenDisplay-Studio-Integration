@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from hashlib import sha256
 from io import BytesIO
 from time import monotonic
 from typing import Any, Final
@@ -17,14 +17,18 @@ from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
 from odl_renderer.types import DataProvider  # type: ignore[import-untyped]
 from PIL import Image, ImageChops, ImageDraw
 
+from .fonts import DEFAULT_FONT
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
 from .late_notice import with_late_notice
+from .measure import font_version
 from .odl import Box
 
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
 
-INK_BOX_CACHE_LIMIT = 256
+# Each one takes a few hundred bytes.
+INK_BOX_CACHE_LIMIT = 4096
+SEE_THROUGH: Final = "#00000000"
 OPAQUE_WHITE: Final = (255, 255, 255, 255)
 
 # How the renderer names the element it cannot draw, counted from 1.
@@ -171,7 +175,7 @@ class OdlRenderService:
         self._font_dirs = font_dirs or []
         self._semaphore = asyncio.Semaphore(concurrency)
         self._hanging = HangingRuns()
-        self._ink_boxes: dict[str, InkBox | None] = {}
+        self._ink_boxes: dict[bytes, InkBox | None] = {}
 
     async def _async_in_slot[Result](
         self,
@@ -356,56 +360,46 @@ class OdlRenderService:
         """
         Return where one element leaves ink, or None when it draws nothing.
 
-        The renderer turns an element about the middle of what it drew, so the editor
-        needs that very box. It is drawn on white and on black, because ink of the
-        color of one background is plain on the other. Results are kept, because turning
+        The renderer turns an element about the middle of what it drew, so a sharp
+        quarter turn and the editor need that very box. Like the renderer, this draws on
+        nothing, where only what can be seen counts. Results are kept, because turning
         an element changes neither its ink nor this box.
         """
-        key = json.dumps([width, height, accent_color, element], sort_keys=True)
+        picture = {"width": width, "height": height, "accent_color": accent_color}
+        key = await asyncio.to_thread(self._ink_key, element, picture)
         if key in self._ink_boxes:
             return self._ink_boxes[key]
-        boxes = [
-            await self._ink_box_on(background, width, height, element, accent_color)
-            for background in ("white", "black")
-        ]
-        found = [box for box in boxes if box is not None]
-        ink = (
-            (
-                min(box[0] for box in found),
-                min(box[1] for box in found),
-                max(box[2] for box in found),
-                max(box[3] for box in found),
-            )
-            if found
-            else None
-        )
+
+        async def measure() -> InkBox | None:
+            try:
+                image = await generate_image(
+                    elements=[element],
+                    background=SEE_THROUGH,
+                    session=self._session,
+                    font_dirs=self._font_dirs,
+                    **picture,
+                )
+            except TypeError, ValueError, OSError:
+                return None
+            box: InkBox | None = image.getbbox()
+            return box
+
+        ink = await self._async_in_slot(measure)
         if len(self._ink_boxes) >= INK_BOX_CACHE_LIMIT:
             self._ink_boxes.clear()
         self._ink_boxes[key] = ink
         return ink
 
-    async def _ink_box_on(
-        self,
-        background: str,
-        width: int,
-        height: int,
-        element: dict[str, Any],
-        accent_color: str,
-    ) -> InkBox | None:
-        async with self._semaphore:
-            try:
-                image = await generate_image(
-                    width,
-                    height,
-                    [element],
-                    background=background,
-                    accent_color=accent_color,
-                    session=self._session,
-                    font_dirs=self._font_dirs,
-                )
-            except TypeError, ValueError, OSError:
-                return None
-            rgb = image.convert("RGB")
-            return ImageChops.difference(
-                rgb, Image.new("RGB", rgb.size, background)
-            ).getbbox()
+    def _ink_key(self, element: dict[str, Any], picture: dict[str, Any]) -> bytes:
+        """
+        Return what tells apart the ink of elements, also after a font was replaced.
+
+        An Inklet can put values of any size into an element, so only a digest is kept.
+        This looks at the font file: call it from a thread.
+        """
+        try:
+            name = element.get("font", DEFAULT_FONT)
+            font = font_version(name, self._font_dirs)
+        except TypeError, ValueError, OSError:
+            font = None  # The renderer cannot draw a text in it either.
+        return sha256(repr((picture, element, font)).encode()).digest()
