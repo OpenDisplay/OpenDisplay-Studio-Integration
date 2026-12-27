@@ -119,6 +119,7 @@ import {
   startingExpression,
   toggleItemState,
   resetPrimitiveFields,
+  setPhotoPart,
   setPrimitiveField,
   updatePrimitiveFields,
 } from "./dashboard-ops";
@@ -234,10 +235,14 @@ import {
   PHOTO_ENTRY,
   photoRefusal,
   PhotoSpot,
+  photoToCut,
+  type PhotoToCut,
   PICTURE_KEY,
   replaceablePicture,
   showsPicture,
 } from "./photo-target";
+import { isSamePart, storedPart, type PhotoPart } from "./photo-part";
+import type { PicturedDashboard } from "./measured-box";
 import { PhotoUpload } from "./photo-upload";
 import { gesturesEnded } from "./pointer-gesture";
 import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
@@ -387,6 +392,7 @@ import type { OdsLibrary } from "./ods-library";
 import "./ods-library";
 import type { OdsPanelSheet } from "./ods-panel-sheet";
 import "./ods-panel-sheet";
+import "./ods-photo-part";
 import "./ods-photo-progress";
 import type { OdsSelectionBar } from "./ods-selection-bar";
 import "./ods-selection-bar";
@@ -534,6 +540,13 @@ interface GroupMoment {
   openingRound: number;
   restoreRound: number;
   typedBefore: ReturnType<typeof fieldInUse>;
+}
+
+interface PhotoInDialog {
+  dashboardId: string;
+  itemId: string;
+  address: string;
+  part: PhotoPart;
 }
 
 /** The dialog with the settings of the open dashboard; another object after every answer. */
@@ -962,6 +975,8 @@ export class OdsApp extends LitElement {
   private readonly deliveries = new DisplayDeliveries(() =>
     this.requestUpdate()
   );
+  /** The photo whose visible part is being chosen. It must stay the same until then. */
+  @state() private photoInDialog?: PhotoInDialog;
   private readonly photo = new PhotoUpload({
     hass: () => this.hass,
     warn: (text) => {
@@ -1025,6 +1040,7 @@ export class OdsApp extends LitElement {
       void this.convertWidgets();
     }
     this.pictures.update(this.dashboards);
+    if (this.photoInDialog && !this.cutPhoto) void this.dropPhotoPart();
     this.followDeliveries();
     this.hadSelectionBar =
       Boolean(this.selectionBar) && focusedElement() !== document.body;
@@ -3944,6 +3960,66 @@ export class OdsApp extends LitElement {
     });
   }
 
+  private openPhotoPart(): void {
+    const { current, selectedItemId: itemId } = this;
+    const photo = current && photoToCut(this.pictured(current), itemId);
+    if (!photo || typeof photo === "string") return;
+    const { url: address } = photo.image;
+    const part = storedPart(photo.image);
+    this.photoInDialog = { dashboardId: current.id, itemId, address, part };
+  }
+
+  private pictured(dashboard: Dashboard): PicturedDashboard {
+    const { preview, primitives } = this;
+    return { dashboard, preview, primitives };
+  }
+
+  /** What the dialog shows, as long as the element has the photo and part of before. */
+  private get cutPhoto(): PhotoToCut | undefined {
+    const { photoInDialog: asked, current } = this;
+    const isOpen = this.view === "design" && current?.id === asked?.dashboardId;
+    if (!asked || !current || !isOpen) return undefined;
+    const photo = photoToCut(this.pictured(current), asked.itemId);
+    if (!photo || typeof photo === "string") return undefined;
+    const isSame =
+      photo.image.url === asked.address &&
+      isSamePart(storedPart(photo.image), asked.part);
+    return isSame ? photo : undefined;
+  }
+
+  private closePhotoPart(): void {
+    this.photoInDialog = undefined;
+  }
+
+  /** Closes the dialog, because its photo is gone, and the button that opened it can be too. */
+  private async dropPhotoPart(): Promise<void> {
+    this.closePhotoPart();
+    this.refusal = strings.photoPart.changed;
+    await this.updateComplete;
+    if (focusedElement() === document.body) void this.focusPage();
+  }
+
+  private onPhotoPartChoose(event: OdsEvent<"photo-part-choose">): void {
+    const { photoInDialog: asked } = this;
+    if (!asked || !this.cutPhoto) return;
+    this.mutate((next) => setPhotoPart(next, asked.itemId, event.detail.part));
+    this.closePhotoPart();
+  }
+
+  private renderPhotoPart(): TemplateResult | typeof nothing {
+    const photo = this.cutPhoto;
+    if (!photo) return nothing;
+    return html`
+      <ods-photo-part
+        .hass=${this.hass}
+        .image=${photo.image}
+        .frame=${photo.frame}
+        @photo-part-choose=${this.onPhotoPartChoose}
+        @photo-part-close=${this.closePhotoPart}
+      ></ods-photo-part>
+    `;
+  }
+
   private framesOf({ items }: Dashboard): Record<string, ItemBounds> {
     return canvasFrames(items, this.preview?.itemBounds ?? {});
   }
@@ -4998,7 +5074,9 @@ export class OdsApp extends LitElement {
     if (!item) return false;
     const appearance =
       item.kind === "primitive"
-        ? primitiveFields(item, this.primitives, "appearance")
+        ? primitiveFields(item, this.primitives, "appearance", {
+            withStudio: true,
+          })
         : [];
     return keys.every(
       (key) =>
@@ -5969,6 +6047,7 @@ export class OdsApp extends LitElement {
         @primitive-field-change=${this.onPrimitiveFieldChange}
         @primitive-fields-reset=${this.onPrimitiveFieldsReset}
         @photo-pick=${this.onPhotoPick}
+        @photo-part-open=${this.openPhotoPart}
         @align-in-parent=${this.onAlignInParent}
         @full-side-change=${this.onFullSideChange}
         @container-background-change=${this.onContainerBackgroundChange}
@@ -6028,7 +6107,7 @@ export class OdsApp extends LitElement {
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
       ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
       ${this.renderConversionQuestion()} ${this.renderTemplateDialog()}
-      ${this.renderMenu()}
+      ${this.renderPhotoPart()} ${this.renderMenu()}
     `;
   }
 

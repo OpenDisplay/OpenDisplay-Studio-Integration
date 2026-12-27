@@ -2604,11 +2604,11 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.6a** Photos stand upright, whichever way the camera was held (EXIF), from every source
     and in dashboards that already exist.
   - [x] **17.6b** Uploading, by button and by dropping.
-- [ ] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
+- [x] **17.7 Cropping.** For a photo that fills its frame, the user drags to choose which part
   stays. The choice holds when the frame changes size.
   - [x] **17.7a** The chosen part is stored and drawn, and the backend gives the dialog a small
     picture. Without a choice every picture stays as it is.
-  - [ ] **17.7b** The dialog in which the user chooses the part.
+  - [x] **17.7b** The dialog in which the user chooses the part.
 - [ ] **17.8 Adjusting.** Brightness, contrast and color strength for each Image element.
 - [ ] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address

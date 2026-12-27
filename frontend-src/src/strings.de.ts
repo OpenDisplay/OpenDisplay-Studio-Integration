@@ -2353,6 +2353,34 @@ export const german: StringsOverride = {
     empty: "Kein Bild",
   },
 
+  photoPart: {
+    choose: "Sichtbaren Teil wählen",
+    help: "Der helle Teil bleibt, der Rest wird abgeschnitten. Zieh irgendwo auf dem Foto, um ihn zu bewegen, oder nimm die Pfeiltasten.",
+    fits: "Das ganze Foto passt in seinen Rahmen. Es wird nichts abgeschnitten, also gibt es nichts zu wählen.",
+    changing: (entity) =>
+      `Das ist das Bild, das „${entity}“ jetzt hat. In jedem späteren bleibt dieselbe Stelle.`,
+    frame: "Sichtbarer Teil",
+    place: (across, down) =>
+      `${across} % von links nach rechts, ${down} % von oben nach unten`,
+    across: (across) => `${across} % von links nach rechts`,
+    down: (down) => `${down} % von oben nach unten`,
+    loading: "Das Foto wird geladen…",
+    failed: (reason) => `Das Foto lässt sich nicht laden: ${reason}`,
+    noAnswer: "Home Assistant antwortet nicht",
+    tryAgain: "Erneut versuchen",
+    center: "Zur Mitte",
+    use: "Diesen Teil verwenden",
+    locked:
+      "Das Element ist gesperrt. Entsperre es, um den sichtbaren Teil zu wählen.",
+    fromTemplate: (field) =>
+      `Eine Vorlage bestimmt „${field}“. Entferne sie, um den sichtbaren Teil zu wählen.`,
+    partFromTemplate:
+      "Eine Vorlage bestimmt, welcher Teil sichtbar ist. Entferne sie im Tab YAML, um ihn hier zu wählen.",
+    noFrame:
+      "Die Größe des Elements ist nicht bekannt: Es ist ausgeblendet, hat keinen Platz oder ist noch nicht gezeichnet.",
+    changed:
+      "Das Foto oder sein Element wurde inzwischen geändert, deshalb wurde kein Teil gewählt.",
+  },
   photo: {
     upload: "Foto hochladen",
     uploading: "Das Foto wird hochgeladen",

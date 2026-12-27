@@ -15,6 +15,7 @@ import type { ContainerLayout } from "./layout-controls";
 import type { RuleEnd } from "./rule-end";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { PackageReference } from "./package-work";
+import type { PhotoPart } from "./photo-part";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
 import type {
   Binding,
@@ -184,6 +185,11 @@ export interface OdsEventMap {
     clientY: number;
   };
   "photo-cancel": undefined;
+  /** The dialog for the visible part of the selected photo is opened, or closed again. */
+  "photo-part-open": undefined;
+  "photo-part-close": undefined;
+  /** Without a part, the choice is removed. */
+  "photo-part-choose": { part?: PhotoPart };
   "photo-news-close": undefined;
   "align-in-parent": { place: string };
   "anchor-change": { anchor: string };

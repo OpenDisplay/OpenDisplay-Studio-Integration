@@ -2375,6 +2375,33 @@ export const strings = {
     empty: "No image",
   },
 
+  photoPart: {
+    choose: "Choose the visible part",
+    help: "The bright part stays, the rest is cut off. Drag anywhere on the photo to move it, or use the arrow keys.",
+    fits: "The whole photo fits in its frame. Nothing is cut off, so there is nothing to choose.",
+    changing: (entity: string): string =>
+      `This is the picture that “${entity}” has now. The same place stays in every later one.`,
+    frame: "Visible part",
+    place: (across: string, down: string): string =>
+      `${across} % from left to right, ${down} % from top to bottom`,
+    across: (across: string): string => `${across} % from left to right`,
+    down: (down: string): string => `${down} % from top to bottom`,
+    loading: "Loading the photo…",
+    failed: (reason: string): string => `The photo cannot be loaded: ${reason}`,
+    noAnswer: "Home Assistant does not answer",
+    tryAgain: "Try again",
+    center: "Center",
+    use: "Use this part",
+    locked: "The element is locked. Unlock it to choose the visible part.",
+    fromTemplate: (field: string): string =>
+      `A template decides about “${field}”. Remove it to choose the visible part.`,
+    partFromTemplate:
+      "A template decides which part is visible. Remove it in the YAML tab to choose the part here.",
+    noFrame:
+      "The size of the element is not known: it is hidden, has no room or is not drawn yet.",
+    changed:
+      "The photo or its element was changed meanwhile, so no part was chosen.",
+  },
   photo: {
     upload: "Upload a photo",
     uploading: "The photo is uploaded",

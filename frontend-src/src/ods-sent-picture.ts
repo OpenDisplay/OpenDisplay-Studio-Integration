@@ -15,7 +15,12 @@ import { shownInTurn } from "./display-schedules";
 import { emit } from "./events";
 import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
-import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
+import {
+  dialogStyles,
+  ModalDialog,
+  modalStyles,
+  pictureDialogStyles,
+} from "./modal-dialog";
 import { clockOf, momentText } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
 import {
@@ -64,20 +69,10 @@ export class OdsSentPicture extends LitElement {
     chromeStyles,
     modalStyles,
     dialogStyles,
+    pictureDialogStyles,
     css`
-      /* The button and what became of the picture stay in view on a phone. */
-      .dialog {
-        display: flex;
-        flex-direction: column;
-        width: min(620px, 100%);
-        overflow: hidden;
-      }
       .dialog h2 {
         overflow-wrap: anywhere;
-      }
-      .dialog header {
-        align-items: start;
-        gap: 10px;
       }
       header p {
         margin: 4px 0 0;
@@ -86,25 +81,6 @@ export class OdsSentPicture extends LitElement {
       }
       .icon-button {
         flex: none;
-      }
-      .body {
-        flex: 0 1 auto;
-        min-height: 0;
-        overflow: auto;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-        padding: 6px 20px 16px;
-        font-size: 13px;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
-      }
-      .body p {
-        margin: 0;
-      }
-      .note {
-        color: var(--studio-muted);
-        font-size: 12px;
       }
       svg {
         display: block;
@@ -115,9 +91,7 @@ export class OdsSentPicture extends LitElement {
         border: 1px solid var(--studio-border);
         border-radius: 6px;
       }
-      header,
-      .outcome,
-      footer {
+      .outcome {
         flex: none;
       }
       .outcome ha-alert {
@@ -125,23 +99,6 @@ export class OdsSentPicture extends LitElement {
         margin: 0 20px 14px;
         font-size: 13px;
         overflow-wrap: anywhere;
-      }
-      .place {
-        display: grid;
-        place-items: center;
-        min-height: 160px;
-        color: var(--studio-muted);
-      }
-      @media (max-width: 600px) {
-        .scrim {
-          padding: 10px;
-        }
-      }
-      @media (max-height: 520px) {
-        .dialog {
-          display: block;
-          overflow: auto;
-        }
       }
     `,
   ];
