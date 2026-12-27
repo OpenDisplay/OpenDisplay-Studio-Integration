@@ -222,7 +222,9 @@ async def test_a_basic_dashboard_keeps_its_rules_and_a_new_grid_touches_all(
     assert refused[1]["message"] == (
         "w-b.region: b has a widget already, and holds only one"
     )
-    assert refused[2]["message"] == "the layout has no region x"
+    assert refused[2]["message"] == (
+        "w-c.region: it needs a region of the layout, not x"
+    )
     assert len(waiting(reader)) == 2
 
 

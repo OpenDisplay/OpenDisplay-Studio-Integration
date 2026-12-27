@@ -230,11 +230,7 @@ def _clear(
     only: frozenset[str] | None = None,
     sealed: tuple[str, ...] = (),
 ) -> None:
-    """
-    Remove fields. A dot leads into an object: `expressions.value`.
-
-    Whether there is one below `sealed` is not told.
-    """
+    """Remove fields, such as `expressions.value`. What is in `sealed` is not told."""
     if not isinstance(names, list):
         fail("clear must be a list")
     for name in map(str, names):
