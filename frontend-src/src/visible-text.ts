@@ -28,13 +28,20 @@ const writtenOut = (blanks: string): string =>
       });
 
 /** A text from someone else's file as it really is: what cannot be seen is written out. */
-export const visibleText = (text: string): VisibleText => {
+export const visibleText = (
+  text: string,
+  maxShown = MAX_SHOWN
+): VisibleText => {
   const characters = [...text.replace(BLANKS, writtenOut)];
   return {
-    text: characters.slice(0, MAX_SHOWN).join(""),
-    hidden: Math.max(0, characters.length - MAX_SHOWN),
+    text: characters.slice(0, maxShown).join(""),
+    hidden: Math.max(0, characters.length - maxShown),
   };
 };
+
+/** Text of several lines, where only the characters that turn it around are written out. */
+export const visibleLines = (text: string): string =>
+  text.replace(/\p{Bidi_Control}+/gu, writtenOut);
 
 /** Several names from someone else's file, one after the other. */
 export const visibleNames = (names: string[]): string =>

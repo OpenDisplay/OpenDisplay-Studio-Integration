@@ -2970,9 +2970,10 @@ works without it.
     keep proposals in memory for the user, apart from the dashboards. A tool for a new dashboard is
     ready, but it is not offered yet, so an assistant cannot propose anything.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
-  Applying creates an unsaved Draft or edits the working copy in one undo step. If the
-  working copy or saved version changed since the proposal, preserve both and require a
-  fresh review against the latest edits. Offer a separate Draft to avoid overwriting work.
+  Applying edits the working copy in one undo step and saves nothing. If the working copy or
+  saved version changed since the proposal, preserve both and require a fresh review against
+  the latest edits. Offer a separate Draft to avoid overwriting work. A separate Draft and a
+  new dashboard are stored as a Draft at once, like an import.
   - Only an explicit user save publishes edits to a Ready dashboard. Before saving, name
     affected schedules and explain that the Media Source will change. Check for conflicts
     (13.7) and mark saved assistant changes in version history (13.8).

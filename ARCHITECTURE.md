@@ -1576,6 +1576,14 @@ switch (`assistant_access`).
   line without any work. The backend sends paths and values, and the sentences are for the panel.
 - `preview_sending` with `without_web` draws with `Access.WITHOUT_WEB`, for the picture of a proposal
   whose web addresses the user has not allowed yet.
+- In the panel, `ProposalDesk` (`proposal-desk.ts`) knows what waits and the open review. The dialog
+  lies over the editor, so a review is always about the work in there, or over the gallery if the
+  dashboard is new, gone, broken or not known to the panel. Then there is no Apply. If the proposal
+  or that work changes, it asks for the review again. It also does so directly before Apply or a
+  Draft, because no subscription tells of a save somewhere else. `savedAt` in the review is the
+  version that is stored. If the answer is another one, the user gets that and decides again. Apply
+  takes the way of the YAML tab: the same question about web addresses, one undo step and no save. A
+  separate Draft and a new dashboard take the way of an import.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

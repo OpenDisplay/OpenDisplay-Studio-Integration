@@ -1604,3 +1604,34 @@ list compares only the order before and after, and both say the same.
 
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
+
+## A proposal can still wait after it was applied
+
+If the connection breaks right after Apply or after a Draft was made, the proposal stays in the
+list. Its dialog then says that the dashboard already has all of it. A new one can be made twice.
+
+Accepted: nothing is lost, and Discard removes it.
+Since: 22.2b
+
+## A broken picture in the dialog of a proposal
+
+If the address of a drawn picture does not load, the browser shows a broken picture and not
+the words "No picture".
+
+Accepted: the list of changes is there, and opening the dialog again draws the picture again.
+Since: 22.2b
+
+## The same proposal can become two Drafts
+
+If two administrators open the same proposal as a Draft at the same moment, both get one.
+
+Accepted: nothing is lost, and one of them can be deleted.
+Since: 22.2b
+
+## A proposal for a dashboard that the open panel does not know yet
+
+If a dashboard was made in another window since Studio was opened, a proposal for it has no Apply.
+It can only be opened as a separate Draft.
+
+Accepted: after Studio is loaded again, the proposal can be applied.
+Since: 22.2b

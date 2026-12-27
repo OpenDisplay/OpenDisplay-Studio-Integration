@@ -1003,6 +1003,10 @@ export interface WaitingProposal {
   name: string;
 }
 
+export interface ProposalsNews {
+  proposals: WaitingProposal[];
+}
+
 /** One difference that a proposal makes. Without `id` it is about the dashboard itself. */
 export type ProposalChange =
   /** `reordered` is a new place among the elements of the same container. */
@@ -1030,6 +1034,8 @@ export type ProposalChange =
 export type ProposalReview = {
   revision: number;
   note: string;
+  /** When the dashboard was saved last, `null` if it is new, gone or broken. */
+  savedAt: string | null;
   /** If not, both dashboards are as the assistant knew them, for a separate Draft. */
   canApply: boolean;
   changes: ProposalChange[];
