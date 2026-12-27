@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from functools import partial
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
@@ -13,12 +14,14 @@ from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import floor_registry as fr
+from homeassistant.helpers import label_registry as lr
 from homeassistant.util import dt as dt_util
 from opendisplay.device import _rotate_source_image
 from opendisplay.models.enums import Rotation
 from PIL import Image, ImageChops
 
-from custom_components.opendisplay_studio import sending
+from custom_components.opendisplay_studio import sending, shown_areas
 from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_for_displays
@@ -204,7 +207,7 @@ def finger(hass: HomeAssistant, displays: SleepingDisplays, hall: str) -> Finger
     return Finger(hass, displays, hall)
 
 
-async def call_of_others(hass: HomeAssistant, **target: str) -> None:
+async def call_of_others(hass: HomeAssistant, **target: Any) -> None:
     """Announce a call as Home Assistant does, before anything of it happens."""
     call = {"domain": "opendisplay", "service": "drawcustom", "service_data": target}
     hass.bus.async_fire(EVENT_CALL_SERVICE, call)
@@ -409,21 +412,97 @@ class TestWhichAreasCount:
         assert finger.touch() is None
 
     @pytest.mark.parametrize("has_image_entity", [True, False])
-    async def test_a_call_for_a_room_counts_unless_the_image_entity_can_tell(
+    @pytest.mark.parametrize(
+        ("target", "is_meant"),
+        [
+            ("area_id", True),
+            ("floor_id", True),
+            ("label_id", True),
+            ("other_area_id", False),
+            ("nobody_knows", True),
+        ],
+    )
+    async def test_a_call_for_a_room_counts_for_the_displays_in_it(
         self,
         hass: HomeAssistant,
         finger: Finger,
+        target: str,
+        is_meant: bool,  # noqa: FBT001
         has_image_entity: bool,  # noqa: FBT001
     ) -> None:
+        """The image entity says nothing if such an upload breaks off halfway."""
         if not has_image_entity:
             finger.displays.remove_entity(finger.hall, "image")
+        floor = fr.async_get(hass).async_create("Downstairs")
+        areas = ar.async_get(hass)
+        room = areas.async_create("Kitchen", floor_id=floor.floor_id)
+        other = areas.async_create("Office")
+        label = lr.async_get(hass).async_create("Displays")
+        dr.async_get(hass).async_update_device(
+            finger.hall, area_id=room.id, labels={label.label_id}
+        )
         await finger.show("Lamp")
 
-        room = ar.async_get(hass).async_create("Kitchen")
-        # Nothing of this display is in that room, but Studio does not look for that.
-        await call_of_others(hass, area_id=room.id)
+        targets = {
+            "area_id": {"area_id": room.id},
+            "floor_id": {"floor_id": [floor.floor_id]},
+            "label_id": {"label_id": label.label_id},
+            "other_area_id": {"area_id": [other.id]},
+            "nobody_knows": {"area_id": "attic"},
+        }
+        await call_of_others(hass, **targets[target])
 
-        assert finger.touch() == ("Lamp" if has_image_entity else None)
+        assert finger.touch() == (None if is_meant else "Lamp")
+
+    async def test_a_call_for_another_room_during_an_upload_changes_nothing(
+        self, hass: HomeAssistant, finger: Finger
+    ) -> None:
+        other = ar.async_get(hass).async_create("Office")
+        lamp = await finger.save("Lamp")
+        finger.displays.gate = asyncio.Event()
+        sender = hass.async_create_task(send(hass, lamp))
+        await finger.displays.started.get()
+
+        await call_of_others(hass, area_id=other.id)
+        finger.displays.gate.set()
+        await sender
+
+        finger.displays.clock.tick(A_MOMENT)
+        assert finger.touch() == "Lamp"
+
+    @pytest.mark.parametrize(
+        ("reads", "fails_at"),
+        [("panel_setup", "sending"), ("image_states", "delivered")],
+    )
+    async def test_a_failure_leaves_no_old_areas(
+        self,
+        finger: Finger,
+        monkeypatch: pytest.MonkeyPatch,
+        reads: str,
+        fails_at: str,
+    ) -> None:
+        await finger.show("Lamp")
+        note = shown_areas.ShownAreas.note_change
+
+        def fail(*_arguments: Any, **_options: Any) -> Any:
+            raise RuntimeError
+
+        def note_with_a_failure(areas: Any, delivery: Any, *more: Any) -> None:
+            with monkeypatch.context() as patch:
+                if delivery.status == fails_at:
+                    finger.displays.clock.tick(A_MOMENT)
+                    patch.setattr(shown_areas, reads, fail)
+                note(areas, delivery, *more)
+
+        listeners = finger.hass.data[DOMAIN].sent_pictures._listeners
+        areas = finger.hass.data[DOMAIN].shown_areas
+        listeners._listeners.remove(areas.note_change)
+        listeners.add(partial(note_with_a_failure, areas))
+        await finger.show("Door", 100)
+
+        assert finger.touch() != "Lamp"
+        # The finger came down before the end of the upload.
+        assert finger.touch(began_before=1.5 * A_MOMENT) is None
 
     async def test_a_new_name_counts_although_the_picture_is_the_same(
         self, finger: Finger

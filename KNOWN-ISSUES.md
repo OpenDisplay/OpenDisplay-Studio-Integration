@@ -1193,11 +1193,11 @@ that is gone.
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a
 
-## A picture for a whole room that fails can leave touch areas that are gone
+## A picture of another sender that arrives late can go unnoticed
 
-If something else sends to a room or a label, only the image entity of OpenDisplay tells which
-displays got the picture. It says nothing if that upload breaks off halfway. The display can show a
-part of another picture then, and a tap still counts for the one before.
+Something else sends to several displays, one after the other. If Studio sends to one of them
+meanwhile, the other picture can arrive there after that of Studio. The image entity of OpenDisplay
+tells of it. If that is disabled, a tap still counts for the picture of Studio.
 
 Accepted: nothing tells of it. No step changes it yet.
 Since: 21.2a

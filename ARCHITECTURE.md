@@ -343,9 +343,11 @@ then that of the dashboard, then the margins, with the rounding of `Fit`.
 - During an upload, and while any picture waits for the display, there are none. A touch that began
   before the end of the upload does not count.
 - There are none after something else sent to the display, or after OpenDisplay delivered a picture
-  that Studio had given up. The first is heard from its call or seen at the image entity of
-  OpenDisplay. If that entity could tell when the picture arrived, it has to say the same now. After
-  a reload of OpenDisplay it knows of no picture, so there are no areas until the next one.
+  that Studio had given up. The first is heard from its call. Home Assistant tells which devices a
+  room, a floor or a label means. If it cannot, no display has areas any more.
+- If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
+  After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
+  that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
 - There are none once the size or the rotation in the configuration of the display is another one.
 - A send of the same picture uploads nothing, but its areas count from then on, unless it was asked
   for before the last one. They can have other names, so a touch that began before does not count.

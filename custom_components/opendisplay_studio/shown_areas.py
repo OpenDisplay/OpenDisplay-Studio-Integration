@@ -94,8 +94,7 @@ class ShownAreas:
             or panel_setup(self._hass, device_id) != picture.panel
         ):
             return None
-        # An entity that could tell must still say the same. After a reload of
-        # OpenDisplay it knows of no picture.
+        # An entity that could tell must still say the same.
         states = picture.image_states
         is_same = not states or states == image_states(self._hass, device_id)
         return picture.areas if is_same else None
@@ -127,17 +126,20 @@ class ShownAreas:
         """
         device_id = delivery.device_id
         if delivery.status == "sending":
+            # First of all, so that an error does not leave it there.
+            self.forget(device_id)
             panel = panel_setup(self._hass, device_id)
             self._pictures[device_id] = _Picture(delivery.areas, panel)
             return
         picture = self._pictures.get(device_id)
         if picture is None:
             return
-        # An older one that ends late may have replaced the newest.
-        is_newest = self._sent_pictures.is_newest(delivery)
-        picture.has_arrived = is_newest and delivery.status == "delivered"
-        picture.image_states = image_states(self._hass, device_id, even_if_pending=True)
+        picture.has_arrived = False
         picture.changed_at = dt_util.utcnow()
+        picture.image_states = image_states(self._hass, device_id, even_if_pending=True)
+        # An older one that ends late may have replaced the newest.
+        is_newest = self._sent_pictures.latest(device_id) is delivery
+        picture.has_arrived = is_newest and delivery.status == "delivered"
 
     @callback
     def note_same_picture(self, device_id: str, drawing: Drawing) -> None:
@@ -153,19 +155,8 @@ class ShownAreas:
 
     @callback
     def note_other_sender(self, device_ids: list[str] | None) -> None:
-        """
-        Forget what is on displays to which something else sends.
-
-        None may mean any. Then the image entity tells which one it was, if there is
-        one.
-        """
-        if device_ids is None:
-            device_ids = [
-                device_id
-                for device_id, picture in self._pictures.items()
-                if not picture.image_states
-            ]
-        for device_id in device_ids:
+        """Forget what is on displays to which something else sends, None for any."""
+        for device_id in list(self._pictures) if device_ids is None else device_ids:
             self.forget(device_id)
 
     def forget(self, device_id: str) -> None:
