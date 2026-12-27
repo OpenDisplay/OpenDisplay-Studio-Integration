@@ -5,6 +5,7 @@ import {
   translateItem,
   workingArea,
 } from "./geometry";
+import { ownSeenBox, type PicturedTurns } from "./seen-places";
 import { locate } from "./tree";
 import type { Dashboard, ItemBounds, PrimitiveDefinition } from "./types";
 
@@ -29,19 +30,21 @@ const parentBox = (
 /**
  * Move an element to a place of its parent: a container, or the working area of the
  * display. `measured` is what the backend measured, which text and QR codes need to know
- * their size. A locked element stays where it is.
+ * their size, and `picture` says how it is turned. A locked element stays where it is.
  */
 export const alignInParent = (
   dashboard: Dashboard,
   itemId: string,
   place: string,
   definitions: PrimitiveDefinition[],
-  measured?: ItemBounds
+  measured?: ItemBounds,
+  picture?: PicturedTurns
 ): void => {
   const found = locate(dashboard.items, itemId);
   const parent = parentBox(dashboard, itemId);
   if (!found || !parent || found.item.locked) return;
-  const bounds = itemBounds(found.item, measured);
+  const upright = itemBounds(found.item, measured);
+  const bounds = ownSeenBox(found.item, upright, picture);
   const fraction = anchorFraction(place, "lt");
   const targetX = parent.x + (parent.width - bounds.width) * fraction.x;
   const targetY = parent.y + (parent.height - bounds.height) * fraction.y;

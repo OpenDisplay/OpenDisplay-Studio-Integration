@@ -2,7 +2,15 @@ import { clamp } from "./math";
 import { pointsOf } from "./polygon-points";
 import { isBoxPrimitive } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
-import { allItems, isContainer, type Offset } from "./tree";
+import { ROTATION_KEY } from "./rotation";
+import {
+  allItems,
+  ancestors,
+  isAutomatic,
+  isContainer,
+  type Offset,
+} from "./tree";
+import { isQuarterTurn, isTurned, ownRotation } from "./turned-space";
 import type {
   Dashboard,
   PrimitiveDefinition,
@@ -64,6 +72,23 @@ export const isNameTooLong = (name: string): boolean =>
 
 export const isTemplateTooLong = (template: string): boolean =>
   Array.from(template).length > MAX_EXPRESSION_LENGTH;
+
+/**
+ * Whether the numbers of an element go as far as it can be stored. Its upright box says nothing
+ * about what is seen of something at a quarter turn, or in it. The place of an automatic
+ * container can be one that another layout ignores. Nobody knows here what a template gives
+ * for an angle, so with one it is taken as a quarter turn.
+ */
+export const hasStoredLimits = (
+  items: StudioItem[],
+  item: StudioItem
+): boolean =>
+  isAutomatic(item) ||
+  [item, ...ancestors(items, item.id)].some(
+    (one) =>
+      one.expressions?.[ROTATION_KEY] !== undefined ||
+      (isTurned(one) && isQuarterTurn(ownRotation(one)))
+  );
 
 /** The coordinates that an element stores along one side, not those of what is in it. */
 const storedCoordinates = (

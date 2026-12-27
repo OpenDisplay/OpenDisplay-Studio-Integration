@@ -441,6 +441,7 @@ async def websocket_compose_preview(
             "itemBounds": compiled.item_bounds,
             "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
+            "itemRotations": compiled.template_rotations,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
             "dependencies": compiled.dependencies.as_dependencies(
                 _followed_battery(hass, dashboard)

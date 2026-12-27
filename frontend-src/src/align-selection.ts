@@ -6,6 +6,7 @@ import {
   translateItem,
   workingArea,
 } from "./geometry";
+import { ownSeenBox, type PicturedTurns } from "./seen-places";
 import { absoluteBox, locate } from "./tree";
 import type {
   Dashboard,
@@ -37,6 +38,8 @@ export interface ArrangeOptions {
   target: AlignTarget;
   /** What the backend measured for an item; text and QR codes need it to know their size. */
   measure: Measure;
+  /** The last picture, which says what a template turns, and about which point. */
+  picture?: PicturedTurns;
   /** Whether an item may be moved: not pinned by an expression. */
   movable: (item: StudioItem) => boolean;
 }
@@ -49,7 +52,7 @@ export interface Move {
 
 type Axis = "x" | "y";
 
-/** An item that takes part, with its box on the display and the box it lives in. */
+/** An item that takes part, with its box as it is seen on the display and the box it lives in. */
 interface Participant {
   id: string;
   box: ItemBounds;
@@ -119,7 +122,7 @@ export const participants = (
   dashboard: Dashboard,
   ids: string[],
   axis: Axis,
-  options: Pick<ArrangeOptions, "measure" | "movable">
+  options: Pick<ArrangeOptions, "measure" | "movable" | "picture">
 ): Participant[] => {
   const chosen = new Set(ids);
   return [...chosen].flatMap((id) => {
@@ -127,7 +130,8 @@ export const participants = (
     if (!found || found.item.locked || !options.movable(found.item)) return [];
     if (isFull(found.item, axis)) return [];
     if (hasChosenAncestor(dashboard, id, chosen)) return [];
-    const local = itemBounds(found.item, options.measure(found.item));
+    const upright = itemBounds(found.item, options.measure(found.item));
+    const local = ownSeenBox(found.item, upright, options.picture);
     return [
       {
         id,

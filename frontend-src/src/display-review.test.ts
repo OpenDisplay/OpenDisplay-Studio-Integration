@@ -99,6 +99,21 @@ describe("what a smaller display leaves outside", () => {
     expect(outside([text], bounds, [text], pivots)).toEqual([]);
   });
 
+  it("goes by the place of what is in something turned", () => {
+    // About (100, 50): it is seen between (75, 0) and (125, 100), and fits.
+    const around = {
+      ...containerItem("box", [textItem("in")], box(50, 25, 100, 50)),
+      rotation: 90,
+    };
+    const bounds = { box: box(50, 25, 100, 50), in: box(60, 110, 40, 20) };
+
+    // Upright the first one would be cut, and the second one would fit.
+    expect(outside([around], bounds)).toEqual([]);
+    expect(outside([around], { ...bounds, in: box(160, 40, 40, 20) })).toEqual([
+      "in",
+    ]);
+  });
+
   it("does not name a debug grid, which covers every display", () => {
     const item = primitiveItem("debug_grid", "a");
 
@@ -379,6 +394,31 @@ describe("settledChange", () => {
       });
       return { review: result?.review, drawings };
     };
+
+    // At 90 degrees it is seen between (210, 40) and (290, 240).
+    const turned = {
+      ...containerItem("full", [textItem("in")], box(150, 100, 200, 80)),
+      rotation: 90,
+    };
+
+    it.each([
+      ["shorter", { width: 128 }, [150, 100, 128, 80], [150, 30], ["in"]],
+      ["moved", { x: 200 }, [200, 100, 200, 80], [210, 160], ["full"]],
+    ])(
+      "goes by the new picture for a turned container that is %s",
+      async (_what, change, full, [x, y], lost) => {
+        const before = { full: [150, 100, 200, 80], in: [160, 110, 40, 20] };
+        const { review, drawings } = await reviewed(
+          turned,
+          { ...turned, ...change },
+          [drawnAt(before), drawnAt({ full, in: [x, y, 40, 20] })],
+          { width: 296, height: 250 }
+        );
+
+        expect(drawings).toHaveLength(2);
+        expect(review?.outside).toEqual(lost);
+      }
+    );
 
     it.each(arrangedAnew)("names what is lost in $case", async (one) => {
       const item = arrangedBy(one);

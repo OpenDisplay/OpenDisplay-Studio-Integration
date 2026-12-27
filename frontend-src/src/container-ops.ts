@@ -1,6 +1,7 @@
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
+import { ownSeenBox, type PicturedTurns } from "./seen-places";
 import {
   allItems,
   ancestors,
@@ -84,15 +85,17 @@ export const canUngroup = (dashboard: Dashboard, id: string): boolean => {
 };
 
 /**
- * Makes a group. Several items of one parent are wrapped in a new group the size of
- * their bounding box, placed where the topmost of them was; each keeps its place on
- * screen. A single plain container becomes a group and ungrouping makes it a container again.
+ * Makes a group. Several items of one parent are wrapped in a new group the size of the
+ * box around them as they are seen, placed where the topmost of them was; each keeps its
+ * place on screen. A single plain container becomes a group and ungrouping makes it a
+ * container again.
  * Returns the id of the group, or undefined when nothing could be grouped.
  */
 export const groupItems = (
   dashboard: Dashboard,
   ids: string[],
-  measure: Measure = () => undefined
+  measure: Measure = () => undefined,
+  picture?: PicturedTurns
 ): string | undefined => {
   if (!canGroup(dashboard, ids)) return undefined;
   const [only] = ids;
@@ -108,7 +111,9 @@ export const groupItems = (
     (id) => locate(dashboard.items, id)?.item ?? []
   );
   const box = boundingBox(
-    members.map((item) => itemBounds(item, measure(item)))
+    members.map((item) =>
+      ownSeenBox(item, itemBounds(item, measure(item)), picture)
+    )
   );
   const first = locate(dashboard.items, ordered[0] ?? "");
   const last = locate(dashboard.items, ordered[ordered.length - 1] ?? "");

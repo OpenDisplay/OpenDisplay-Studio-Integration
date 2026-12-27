@@ -33,6 +33,7 @@ import {
   keepSize,
   refusedElement,
 } from "./becoming-automatic";
+import type { PicturedTurns } from "./seen-places";
 import { createId } from "./ids";
 import { pointsOf } from "./polygon-points";
 import { PALETTE_COLORS } from "./palettes";
@@ -62,6 +63,7 @@ import {
 } from "./primitives";
 import {
   furthest,
+  hasStoredLimits,
   isStorable,
   isTemplateTooLong,
   keepCornersApart,
@@ -86,6 +88,32 @@ import type {
   WidgetItem,
 } from "./types";
 
+/**
+ * Where a coordinate may lie along each side, for an element that is `size` long and begins
+ * `before` pixels after that coordinate.
+ */
+type PlaceLimits = Record<
+  "x" | "y",
+  (size: number, before?: number) => [number, number]
+>;
+
+/** An element can leave the display, but goes no farther. */
+const besideDisplay = (dashboard: Dashboard): PlaceLimits => {
+  const { x, y, width, height } = workingArea(dashboard);
+  return {
+    x: (size, before = 0) => outwardRange(x - before, width, size),
+    y: (size, before = 0) => outwardRange(y - before, height, size),
+  };
+};
+
+const storedPlaces = ({
+  width,
+  height,
+}: Dashboard["display"]): PlaceLimits => ({
+  x: () => positionRange(width),
+  y: () => positionRange(height),
+});
+
 /** A number that the definition of its field accepts. */
 const withinLimits = (
   field: PrimitiveField,
@@ -99,14 +127,14 @@ const withinLimits = (
   );
 
 /**
- * Edit one numeric field a primitive stores itself: a coordinate keeps the whole
- * element inside the working area, any other field stays within its definition's limits.
+ * Edit one numeric field a primitive stores itself: a coordinate stays within `places`,
+ * any other field within its definition's limits.
  */
 const setStoredField = (
   item: PrimitiveItem,
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"],
   definition: PrimitiveDefinition | undefined
 ): void => {
@@ -116,15 +144,11 @@ const setStoredField = (
     const bounds = itemBounds(item);
     const stored = { ...primitive };
     const current = Number(Reflect.get(stored, key));
-    const horizontal = field.axis === "x";
-    const offset = (horizontal ? bounds.x : bounds.y) - current;
-    const start = horizontal ? area.x : area.y;
-    const extent = horizontal ? area.width : area.height;
-    const size = horizontal ? bounds.width : bounds.height;
-    const [lowest, highest] = outwardRange(start, extent, size);
-    Object.assign(primitive, {
-      [key]: clamp(value, lowest - offset, highest - offset),
-    });
+    const range =
+      field.axis === "x"
+        ? places.x(bounds.width, bounds.x - current)
+        : places.y(bounds.height, bounds.y - current);
+    Object.assign(primitive, { [key]: clamp(value, ...range) });
     return;
   }
   if (field?.shape === "number" && field.section === "layout") {
@@ -137,14 +161,14 @@ const setBoxField = (
   box: { x: number; y: number; width: number; height: number },
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"]
 ): void => {
   if (key === "x") {
-    box.x = clamp(value, ...outwardRange(area.x, area.width, box.width));
+    box.x = clamp(value, ...places.x(box.width));
   }
   if (key === "y") {
-    box.y = clamp(value, ...outwardRange(area.y, area.height, box.height));
+    box.y = clamp(value, ...places.y(box.height));
   }
   if (key === "width") box.width = clamp(value, 1, sizeLimit(display.width));
   if (key === "height") box.height = clamp(value, 1, sizeLimit(display.height));
@@ -154,23 +178,17 @@ const setBoxPrimitiveField = (
   primitive: CornerPrimitive,
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"]
 ): void => {
   if (key === "x") {
     const width = primitive.x_end - primitive.x_start;
-    primitive.x_start = clamp(
-      value,
-      ...outwardRange(area.x, area.width, width + 1)
-    );
+    primitive.x_start = clamp(value, ...places.x(width + 1));
     primitive.x_end = primitive.x_start + width;
   }
   if (key === "y") {
     const height = primitive.y_end - primitive.y_start;
-    primitive.y_start = clamp(
-      value,
-      ...outwardRange(area.y, area.height, height + 1)
-    );
+    primitive.y_start = clamp(value, ...places.y(height + 1));
     primitive.y_end = primitive.y_start + height;
   }
   if (key === "width") {
@@ -223,35 +241,35 @@ const applyNumber = (
   item: StudioItem,
   key: string,
   value: number,
-  dashboard: Dashboard,
+  { display }: Dashboard,
+  places: PlaceLimits,
   definitions: PrimitiveDefinition[]
 ): void => {
-  const area = workingArea(dashboard);
   if (item.kind === "widget") {
     if (key === "padding") {
       item.layout.padding = clamp(value, 0, MAX_WIDGET_PADDING);
     }
-    setBoxField(item.frame, key, value, area, dashboard.display);
+    setBoxField(item.frame, key, value, places, display);
     return;
   }
   if (item.kind === "container") {
     if (item.grouped && (key === "width" || key === "height")) {
-      setGroupSize(item, key, value, dashboard.display, definitions);
+      setGroupSize(item, key, value, display, definitions);
     } else {
-      setBoxField(item, key, value, area, dashboard.display);
+      setBoxField(item, key, value, places, display);
     }
     return;
   }
   const primitive = item.primitive;
   if (isBoxPrimitive(primitive)) {
-    setBoxPrimitiveField(primitive, key, value, area, dashboard.display);
+    setBoxPrimitiveField(primitive, key, value, places, display);
   } else {
     setStoredField(
       item,
       key,
       value,
-      area,
-      dashboard.display,
+      places,
+      display,
       definitionFor(item, definitions)
     );
   }
@@ -260,8 +278,8 @@ const applyNumber = (
 /**
  * Edit one numeric layout field of an item, keeping it inside the working area. Inside
  * a container the item stores relative coordinates, so the edit is made where the item
- * really is on the display and converted back. The place of an automatic container is
- * stored as it was typed, within what the backend accepts.
+ * really is on the display and converted back. With `hasStoredLimits` the place is stored as
+ * it was typed, within what the backend accepts.
  */
 export const setItemNumber = (
   dashboard: Dashboard,
@@ -273,20 +291,17 @@ export const setItemNumber = (
   const found = locate(dashboard.items, itemId);
   if (!found || found.item.locked) return;
   const { item } = found;
-  if (isContainer(item) && isAutomatic(item) && (key === "x" || key === "y")) {
-    // The offset of the containers around it may be one that an automatic layout ignores.
-    item[key] = value;
-    keepInReach(item, dashboard.display, definitions);
-    return;
-  }
+  const isStored = hasStoredLimits(dashboard.items, item);
   // Only a place is limited where it is on the display. A size has the limits of what is stored.
-  const offset = fieldEdit(key) === "place" ? found.offset : { x: 0, y: 0 };
+  const isOnDisplay = fieldEdit(key) === "place" && !isStored;
+  const offset = isOnDisplay ? found.offset : { x: 0, y: 0 };
   translateItem(item, offset.x, offset.y);
   applyNumber(
     item,
     key,
     displayValue(key, value, offset),
     dashboard,
+    isStored ? storedPlaces(dashboard.display) : besideDisplay(dashboard),
     definitions
   );
   translateItem(item, -offset.x, -offset.y);
@@ -308,7 +323,8 @@ export const setDisplayNumber = (
   dashboard: Dashboard,
   key: "padding" | "snapSize",
   value: number,
-  definitions: PrimitiveDefinition[]
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): void => {
   const whole = Math.round(value);
   if (key === "padding") {
@@ -325,7 +341,7 @@ export const setDisplayNumber = (
   const policy = designPolicy(dashboard.items);
   for (const item of dashboard.items) {
     if (!policy.isAbsolute(item.id)) continue;
-    constrainItem(item, dashboard);
+    constrainItem(item, dashboard, picture);
     keepInReach(item, dashboard.display, definitions);
   }
 };

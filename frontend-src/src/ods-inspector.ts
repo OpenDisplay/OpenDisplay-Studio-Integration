@@ -7,6 +7,7 @@ import {
   withGridNumber,
   type GridKey,
 } from "./column-grid";
+import { rotationNotice } from "./automatic-children";
 import { fieldEdit, type DesignPolicy } from "./design-policy";
 import {
   css,
@@ -48,6 +49,7 @@ import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
+import { measuredBox } from "./measured-box";
 import { photoToCut } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
@@ -1061,16 +1063,20 @@ export class OdsInspector extends LitElement {
   /** Why an element, or a selection, cannot be moved: an automatic layout decides. */
   private renderLayoutNotice(text: string, ids: string[]): TemplateResult {
     return html`
+      ${this.renderNotice(text)} ${this.renderUnplacedNotice(ids)}
+    `;
+  }
+
+  private renderNotice(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
       <div class="locked-notice">${text}</div>
-      ${this.renderUnplacedNotice(ids)}
     `;
   }
 
   private renderUnplacedNotice(ids: string[]): TemplateResult | typeof nothing {
-    if (!ids.some(this.policy.withoutFrame)) return nothing;
-    return html`
-      <div class="locked-notice">${strings.inspector.unplaced}</div>
-    `;
+    const isUnplaced = ids.some(this.policy.withoutFrame);
+    return this.renderNotice(isUnplaced ? strings.inspector.unplaced : "");
   }
 
   /** How a container arranges its elements, if it does. A group scales them instead. */
@@ -1175,6 +1181,7 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
+          ${this.renderNotice(rotationNotice(this.policy, [item.id], item.locked))}
           ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
         </div>
@@ -1751,7 +1758,8 @@ export class OdsInspector extends LitElement {
     const box = selectionBox(
       this.dashboard,
       this.selectedItemIds,
-      (item) => this.preview?.itemBounds[item.id]
+      (item, arranged) => measuredBox(this, item, arranged),
+      this.preview
     );
     return html`
       ${this.renderHeader(
@@ -1760,6 +1768,7 @@ export class OdsInspector extends LitElement {
         "mdi:select-multiple"
       )}
       ${this.renderSelectionWarnings()}
+      ${this.renderNotice(rotationNotice(this.policy, this.selectedItemIds))}
       ${
         this.selectedItemIds.every(this.policy.isAbsolute)
           ? nothing

@@ -1,5 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
-import { libraryItem, openKitchen } from "./helpers";
+import {
+  libraryItem,
+  openDashboard,
+  openGallery,
+  openKitchen,
+} from "./helpers";
+import {
+  board,
+  container,
+  inklet,
+  outline,
+  placeOf,
+  pointAt,
+  row,
+  text,
+} from "./layout-helpers";
 
 /**
  * A primitive is turned by dragging the round handle above its frame, or by typing the
@@ -46,6 +61,12 @@ const dragRotateHandle = async (page: Page, { degrees, shift }: Turn) => {
     { steps: 12 }
   );
   if (shift) await page.keyboard.up("Shift");
+  await page.mouse.up();
+};
+
+/** A click where the pointer is. */
+const press = async (page: Page) => {
+  await page.mouse.down();
   await page.mouse.up();
 };
 
@@ -154,4 +175,125 @@ test("a container has no rotate handle", async ({ page }) => {
 
   await expect(selection(page)).toBeVisible();
   await expect(rotateHandle(page)).toHaveCount(0);
+});
+
+test("a turned Inklet in a turned container is selected where it is seen", async ({
+  page,
+}) => {
+  const frame = { x: 10, y: 30, width: 60, height: 24 };
+  const title = { ...inklet("title", "Title"), frame, rotation: 90 };
+  // It turns about (200, 110). Upright the Inklet has its middle at (140, 102).
+  const box = {
+    ...container("box", "Box", 60, undefined, [title], { x: 100, width: 200 }),
+    height: 100,
+    rotation: 90,
+  };
+  const squeezed = inklet("squeezed", "Squeezed");
+  const column = {
+    ...container("column", "Column", 200, { display: "flex" }, [squeezed]),
+    rotation: 90,
+  };
+  const placed = {
+    ...text("placed", "Placed"),
+    expressions: { x: "{{ 300 }}" },
+  };
+  await page.addInitScript(
+    (promo) => {
+      window.__ODS_PROMO__ = promo;
+    },
+    {
+      dashboards: [board("Turned", [box, column, placed])],
+      // The template and the layout have put them there.
+      bounds: {
+        placed: { x: 300, y: 5, width: 60, height: 20 },
+        column: { x: 40, y: 200, width: 300, height: 60 },
+        squeezed: { x: 40, y: 200, width: 300, height: 0 },
+      },
+    }
+  );
+  await openGallery(page);
+  await openDashboard(page, "Turned");
+
+  await pointAt(page, 208, 50);
+  await press(page);
+
+  await expect(outline(page, "title")).toHaveClass(/selected/);
+  expect(await placeOf(outline(page, "title"))).toEqual([178, 38, 60, 24]);
+  expect(await placeOf(outline(page, "box"))).toEqual([150, 10, 100, 200]);
+
+  await pointAt(page, 140, 102);
+  await press(page);
+
+  await expect(selection(page)).toHaveCount(0);
+
+  await row(page, "squeezed").click();
+  const [, , width, height] = await placeOf(
+    outline(page, "squeezed").locator(".selection-size")
+  );
+  expect(width).toBeGreaterThan(height);
+
+  await row(page, "title").click();
+  await row(page, "placed").click({ modifiers: ["Shift"] });
+  const properties = page.locator("ods-inspector .field-grid");
+  await expect(page.locator(".multi-selection")).toContainText("182 × 57");
+  await expect(properties.getByLabel("Width")).toHaveValue("182");
+});
+
+test("a turned container does not take a new element yet, and says so", async ({
+  page,
+}) => {
+  const box = {
+    ...container("box", "Box", 60, undefined, [text("title", "Title")], {
+      x: 100,
+      width: 200,
+    }),
+    height: 100,
+    rotation: 90,
+  };
+  await page.addInitScript(
+    (dashboards) => {
+      window.__ODS_PROMO__ = { dashboards };
+    },
+    [
+      board("Turned", [
+        box,
+        text("free", "Free"),
+        { ...inklet("clock", "Clock"), rotation: 90 },
+      ]),
+    ]
+  );
+  await openGallery(page);
+  await openDashboard(page, "Turned");
+
+  await libraryItem(page, "Text").hover();
+  await page.mouse.down();
+  await pointAt(page, 200, 150);
+  await page.mouse.up();
+
+  const refusal = page
+    .getByRole("alert")
+    .filter({ hasText: "This does not work yet with something rotated or in" });
+  await expect(refusal).toBeVisible();
+  await expect(page.locator(".layer-row")).toHaveCount(4);
+
+  const reason = "Some things do not work yet with something rotated or in it.";
+  await row(page, "title").click();
+  await expect(outline(page, "title").locator(".turned-lock")).toHaveAttribute(
+    "title",
+    new RegExp(reason)
+  );
+  await expect(page.locator("ods-inspector .locked-notice")).toContainText(
+    `${reason} Position and size can be changed in the properties.`
+  );
+  await expect(rotateHandle(page)).toHaveCount(0);
+
+  await page.keyboard.press("Control+d");
+  await expect(page.locator(".layer-row")).toHaveCount(5);
+
+  // Together with others nothing is off for a turned Inklet.
+  await row(page, "clock").click();
+  await expect(page.locator(".turned-lock")).toHaveCount(1);
+  await row(page, "free").click({ modifiers: ["Shift"] });
+  await expect(selection(page)).toHaveCount(2);
+  await expect(page.locator(".turned-lock")).toHaveCount(0);
 });

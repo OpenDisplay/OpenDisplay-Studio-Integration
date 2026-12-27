@@ -138,6 +138,27 @@ describe("the size of the element that was selected first", () => {
   });
 });
 
+describe("something turned", () => {
+  const turned = { ...clock, ...{ rotation: 90 } };
+
+  it("gives the size that is seen", () => {
+    expect(matched("width", [turned, box("a", [0, 0, 9, 9])])).toMatchObject({
+      a: { width: 80, height: 9 },
+    });
+  });
+
+  it("keeps its own, and so does what is in it", () => {
+    const around = {
+      ...containerItem("around", [box("in", [0, 0, 9, 9])]),
+      ...{ rotation: 270 },
+    };
+    const first = box("first", [0, 0, 50, 50]);
+
+    expect(matched("width", [first, turned, around])).toEqual({});
+    expect(matched("width", [first, around], {}, ["first", "in"])).toEqual({});
+  });
+});
+
 describe("an element that keeps its proportions", () => {
   it("gets them from the side that is matched", () => {
     const icon = primitiveItem("icon", "icon", { x: 5, y: 6, size: 24 });

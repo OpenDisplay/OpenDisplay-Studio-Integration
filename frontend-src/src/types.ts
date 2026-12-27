@@ -1043,6 +1043,8 @@ export interface ComposePreviewResponse {
   itemBounds: Record<string, ItemBounds>;
   /** Where the renderer turns each rotated primitive; one not listed turns about its middle. */
   itemPivots?: Record<string, { x: number; y: number }>;
+  /** The angle of each shown primitive that gets it from a template, 0 too. */
+  itemRotations?: Record<string, number>;
   warnings: RenderWarning[];
   /** What the preview's expressions read; a change in any of it makes the preview stale. */
   dependencies: PreviewDependencies;

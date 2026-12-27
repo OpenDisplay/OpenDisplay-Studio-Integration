@@ -109,6 +109,7 @@ describe("the switches", () => {
     expect(canFill(box)).toBe(true);
     expect(canFill(box, containerItem("around"))).toBe(false);
     expect(canFill({ ...box, grouped: true })).toBe(false);
+    expect(canFill({ ...box, ...{ rotation: 90 } })).toBe(false);
     expect(canFill(rectangleItem())).toBe(false);
   });
 

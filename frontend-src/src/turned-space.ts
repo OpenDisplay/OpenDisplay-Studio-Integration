@@ -6,10 +6,12 @@
  * results are those of `quarter_turn.py`. `y` goes down, and degrees are clockwise.
  */
 
-import { boundsFor, keptPerPicture } from "./canvas-frames";
-import { rotationOf, wrapDegrees, type Position } from "./rotation";
+import { entryFor, keptPerPicture } from "./canvas-frames";
+import { ownRotation, wrapDegrees, type Position } from "./rotation";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
+
+export { isTurned, ownRotation } from "./rotation";
 
 /**
  * Some quarter turns about (0, 0), and then a move by `x` and `y`. That can say every
@@ -21,16 +23,10 @@ export interface Turn extends Position {
 }
 
 /** An upright box, and by how much it is turned about which point. */
-interface TurnedFrame {
+export interface TurnedFrame {
   box: ItemBounds;
   pivot: Position;
   degrees: number;
-}
-
-/** The document types get this field when the backend stores it (19.7a). */
-interface Rotated {
-  kind: StudioItem["kind"];
-  rotation?: number;
 }
 
 const QUARTER = 90;
@@ -41,6 +37,13 @@ export const NO_TURN: Turn = { degrees: 0, x: 0, y: 0 };
 /** An angle from 0 up to 359 degrees; `%` alone keeps a negative one negative. */
 const positive = (degrees: number): number =>
   ((degrees % FULL_TURN) + FULL_TURN) % FULL_TURN;
+
+export const isQuarterTurn = (degrees: number): boolean =>
+  degrees % QUARTER === 0;
+
+/** Whether an angle makes the width of an element its height on the display. */
+export const swapsSides = (degrees: number): boolean =>
+  Math.abs(degrees % (2 * QUARTER)) === QUARTER;
 
 /** A move of the upright space as it is seen on the display. */
 export const turnVector = ({ degrees }: Turn, vector: Position): Position => {
@@ -101,13 +104,6 @@ export const framePoint = (box: ItemBounds): Position => ({
   y: box.y + Math.floor(box.height / 2),
 });
 
-/** The stored angle of an item, without those of the containers around it. */
-export const ownRotation = (item: StudioItem): number => {
-  if (item.kind === "primitive") return rotationOf(item);
-  const { rotation }: Rotated = item;
-  return rotation ?? 0;
-};
-
 const findTurns = (
   items: StudioItem[],
   frames: Record<string, ItemBounds>
@@ -121,7 +117,7 @@ const findTurns = (
     if (!isContainer(item)) continue;
     const degrees = ownRotation(item);
     const frame = arranged
-      ? boundsFor(frames, item.id)
+      ? entryFor(frames, item.id)
       : absoluteBox(item, offset);
     if (degrees === 0) inside.set(item.id, around);
     else if (frame) {
@@ -155,7 +151,7 @@ export const turnedFrame = (own: TurnedFrame, around: Turn): TurnedFrame => {
 
 /** The upright box around a turned one. For quarter turns there is no rounding error. */
 export const boundsOf = ({ box, pivot, degrees }: TurnedFrame): ItemBounds => {
-  if (degrees % QUARTER === 0) return turnBox(turnAbout(pivot, degrees), box);
+  if (isQuarterTurn(degrees)) return turnBox(turnAbout(pivot, degrees), box);
   const radians = (degrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
   const corners = [box.x, box.x + box.width].flatMap((left) =>

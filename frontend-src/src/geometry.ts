@@ -6,14 +6,12 @@ import {
   resizePrimitive,
   type ResizeConstraints,
 } from "./primitive-resize";
-import {
-  isMeasured,
-  primitiveBounds,
-  translatePrimitive,
-} from "./primitive-shape";
+import { itemBounds, translateItem } from "./item-box";
 import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
+import { ownSeenBox, seenBoxOf, type PicturedTurns } from "./seen-places";
 import { furthest, isStorable, wayBack } from "./stored-limits";
+import { ownRotation, swapsSides } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -22,26 +20,7 @@ import type {
   WidgetDefinition,
 } from "./types";
 
-/**
- * Where an item is drawn. Text and QR codes take their size from `measured`, what the
- * backend reports for the last render; until there is one, or for shapes whose size
- * follows from their fields, the panel works it out itself.
- */
-export const itemBounds = (
-  item: StudioItem,
-  measured?: ItemBounds
-): ItemBounds => {
-  if (item.kind === "widget") {
-    return item.frame;
-  }
-  if (item.kind === "container") {
-    return { x: item.x, y: item.y, width: item.width, height: item.height };
-  }
-  return primitiveBounds(
-    item.primitive,
-    isMeasured(item.primitive) ? measured : undefined
-  );
-};
+export { itemBounds, translateItem };
 
 /** The editable area: the display minus its padding on every side. */
 export const workingArea = (
@@ -65,53 +44,35 @@ export const snapToGrid = (
     ? snap(value, dashboard.display.snapSize, dashboard.display.padding)
     : Math.round(value);
 
-export const translateItem = (
-  item: StudioItem,
-  dx: number,
-  dy: number
-): void => {
-  if (item.kind === "widget") {
-    item.frame.x += dx;
-    item.frame.y += dy;
-    return;
-  }
-  if (item.kind === "container") {
-    item.x += dx;
-    item.y += dy;
-    return;
-  }
-  translatePrimitive(item.primitive, dx, dy);
+/** Makes an Inklet or a container no larger than the working area, as it is seen. */
+const shrinkInto = (area: ItemBounds, item: StudioItem): void => {
+  if (item.kind === "primitive") return;
+  const box = item.kind === "widget" ? item.frame : item;
+  const isAcross = swapsSides(ownRotation(item));
+  box.width = Math.min(box.width, isAcross ? area.height : area.width);
+  box.height = Math.min(box.height, isAcross ? area.width : area.height);
 };
 
-/** Move an item back inside the working area; widgets larger than it are shrunk. */
+/**
+ * Move an item back inside the working area as it is seen; Inklets and containers larger than
+ * it are shrunk, and begin where they did.
+ */
 export const constrainItem = (
   item: StudioItem,
   dashboard: Dashboard,
-  measured?: ItemBounds
+  picture?: PicturedTurns
 ): void => {
   const area = workingArea(dashboard);
-  const bounds = itemBounds(item, measured);
+  const { x, y } = seenBoxOf(item, picture);
+  shrinkInto(area, item);
+  const bounds = seenBoxOf(item, picture);
   const dx =
-    clamp(
-      bounds.x,
-      area.x,
-      Math.max(area.x, area.x + area.width - bounds.width)
-    ) - bounds.x;
+    clamp(x, area.x, Math.max(area.x, area.x + area.width - bounds.width)) -
+    bounds.x;
   const dy =
-    clamp(
-      bounds.y,
-      area.y,
-      Math.max(area.y, area.y + area.height - bounds.height)
-    ) - bounds.y;
+    clamp(y, area.y, Math.max(area.y, area.y + area.height - bounds.height)) -
+    bounds.y;
   translateItem(item, dx, dy);
-  if (item.kind === "widget") {
-    item.frame.width = Math.min(item.frame.width, area.width);
-    item.frame.height = Math.min(item.frame.height, area.height);
-  }
-  if (item.kind === "container") {
-    item.width = Math.min(item.width, area.width);
-    item.height = Math.min(item.height, area.height);
-  }
 };
 
 /** Moves an element back to where the backend accepts it, as far as it has to. */
@@ -162,6 +123,8 @@ export interface ResizeItemOptions {
   snapEnabled: boolean;
   /** What the backend measured for this item, if it has rendered it. */
   measured?: ItemBounds;
+  /** What the last picture says about turns, for a move. */
+  picture?: PicturedTurns;
   /** The primitive definitions, which say how each field scales inside a group. */
   definitions?: PrimitiveDefinition[];
   /** Smallest size a widget may take; comes from its definition. */
@@ -371,7 +334,9 @@ const applyGesture = (
     );
     return;
   }
-  const before = itemBounds(item, options.measured);
+  const upright = itemBounds(item, options.measured);
+  // The step is a whole number, and the same for the upright box.
+  const before = ownSeenBox(item, upright, options.picture);
   const area = workingArea(dashboard);
   const nextX = clamp(
     snapToGrid(before.x + dx, dashboard, options.snapEnabled),
