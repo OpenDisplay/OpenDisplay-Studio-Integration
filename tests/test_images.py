@@ -84,6 +84,15 @@ def image_element(url: str) -> dict[str, Any]:
     }
 
 
+def logged_by_studio(caplog: pytest.LogCaptureFixture) -> str:
+    """Return the log without what the tests of Home Assistant write into it."""
+    return "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("custom_components.")
+    )
+
+
 async def load(
     hass: HomeAssistant, url: str
 ) -> tuple[list[dict[str, Any]], list[RenderWarning]]:

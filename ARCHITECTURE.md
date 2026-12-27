@@ -115,6 +115,19 @@ So no answer and no log repeats an address: a warning names it without password 
 of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
 becomes a fixed sentence, and an unexpected error is logged with its type and place only.
 
+A picture can be inside the dashboard: the `url` of an image is then a `data:` address with a PNG,
+JPEG, WebP or GIF in base64. It may be longer than any other address, but all of them together
+have at most 400,000 characters in one dashboard (`MAX_EMBEDDED_LENGTH`, counted in `items.py`).
+So all ten versions stay below the 5 MB of `versions.py`: measured, their file has 4.0 MB. The
+error names the element and how many characters are left. A picture in an option of an Inklet is
+not counted and keeps the limit of that option. `embed_image {url, width, height}`
+(`websocket_images.py`, administrators only) makes such an address with the loader of
+`image_preview` and stores nothing. The picture is upright, whole and just large enough to cover a
+frame of that size, as WebP with quality 80, 70 or 60: the first that has at most 400,000
+characters by itself. The command does not know the dashboard, so the sum is only checked with it.
+No warning and no log shows the data of such an address, only its type. The Code view shows it
+whole.
+
 For both preview and Media Source resolution, the backend performs the same
 steps:
 

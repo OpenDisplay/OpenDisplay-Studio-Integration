@@ -2633,6 +2633,8 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
 - [ ] **17.9 Pictures inside a dashboard.** A bitmap can be embedded. Studio shrinks it to the size
   it is shown at and stores it with the dashboard. It travels in the file, and is a `data:` address
   in the Code view. There is a limit for one dashboard, set after measuring how it affects saving.
+  - [x] **17.9a** Stored, drawn and limited, and the backend gives the shrunk picture.
+  - [ ] **17.9b** The button in the editor, with what is left of the limit.
 - [ ] **17.10 SVG drawings.** Pasted as an element and drawn in the backend, within the
   [SVG limits](FEATURES.md#svg-limits). Compare the libraries against those limits. If none
   keeps the limits, ask the maintainers before going on.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -22,6 +23,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 _NUMERIC_SHAPES = frozenset({"number", "coordinate"})
+# What a `data:` address holds, which can be a whole picture.
+_ADDRESS_WITH_DATA = re.compile(r"(data:[\w/+.-]{0,40})[;,][^\s'\"]*")
 _TEXT_SHAPES = frozenset({"string", "text", "font", "flags"})
 
 
@@ -50,6 +53,10 @@ class Resolution:
 
 class _Failed(Exception):  # noqa: N818
     """One expression did not produce a usable value."""
+
+    def __init__(self, message: str) -> None:
+        """Keep the reason without the data of an address in it."""
+        super().__init__(_ADDRESS_WITH_DATA.sub(r"\1…", message))
 
 
 def _expression_warning(item: dict[str, Any], key: str, message: str) -> RenderWarning:

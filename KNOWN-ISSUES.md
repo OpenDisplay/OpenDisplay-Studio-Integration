@@ -1033,3 +1033,13 @@ helps. A paste by a step keeps the place.
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
+- **A picture inside a dashboard that was made for a small frame looks soft in a larger one.**
+  Studio shrinks it to the size it has when it is kept, and does not enlarge it again. Way around:
+  keep the picture again from its source at the new size.
+- **"Crop" shows more of a picture after it was shrunk into the dashboard.** "Crop" does not
+  scale, so the part depends on the size of the picture. With "Cover", "Contain" and "Stretch" the
+  same part stays. Way around: use "Cover". The editor part (17.9b) has to say so or handle it.
+- **The dashboards list loads every picture inside the dashboards.** Opening the panel sends all
+  dashboards whole, so many of them with 400 KB of pictures each take long on a slow connection.
+- **Pictures in the options of Inklets do not count for the limit of 400,000 characters.** They
+  keep the limit of their option, at most 4,096 characters for a text.

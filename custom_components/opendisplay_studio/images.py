@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -32,6 +32,7 @@ from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
 from .private_attributes import may_name_a_login
 from .render_warnings import RenderWarning, WarningCode
+from .validation import MAX_EMBEDDED_LENGTH
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -65,6 +66,8 @@ NO_ENTITY_PICTURE: Final = "the image entity gives no picture"
 NO_MEDIA_PICTURE: Final = "the media source gives no picture"
 # The longest side of the picture in which the panel lets the user choose a part.
 SMALL_PICTURE_SIDE: Final = 640
+# How well a picture inside a dashboard is kept, from the best to the smallest file.
+EMBEDDED_QUALITIES: Final = (80, 70, 60)
 # The renderer refuses to enlarge a picture for these, and draws nothing at all then.
 FILLING_METHODS: Final = ("cover", "crop")
 
@@ -128,12 +131,32 @@ async def async_small_picture(hass: HomeAssistant, url: str) -> SmallPicture:
 
     It is loaded and checked as for drawing. Raises `ImageSourceError`.
     """
+    return await _async_for_panel(hass, url, _small_picture)
+
+
+async def async_embedded_picture(
+    hass: HomeAssistant, url: str, frame: tuple[int, int]
+) -> str:
+    """
+    Return an address that holds the picture itself, for the size it is shown at.
+
+    It is loaded and checked as for drawing. Raises `ImageSourceError`.
+    """
+    return await _async_for_panel(hass, url, partial(_embedded_picture, frame=frame))
+
+
+async def _async_for_panel[Result](
+    hass: HomeAssistant, url: str, make: Callable[[_Source], Result]
+) -> Result:
+    """Return what `make` makes of a picture, one picture at a time."""
     async with hass.data.setdefault(PREVIEWING, asyncio.Lock()):
         source = await _async_source(hass, url)
         if isinstance(source, ImageSourceError):
             raise source
         try:
-            return await _async_decode(hass, partial(_small_picture, source))
+            return await _async_decode(hass, partial(make, source))
+        except ImageSourceError:
+            raise
         except Exception as err:  # noqa: BLE001 - Pillow can raise anything
             raise _unexpected(err) from None
 
@@ -366,10 +389,40 @@ def _small_picture(source: _Source) -> SmallPicture:
     paper.alpha_composite(colors)
     output = BytesIO()
     paper.convert("RGB").save(output, format="JPEG", quality=85)
+    return SmallPicture(output.getvalue(), *_upright_size(source))
+
+
+def _upright_size(source: _Source) -> tuple[int, int]:
     width, height = source.size
-    if source.turn % 180:
-        width, height = height, width
-    return SmallPicture(output.getvalue(), width, height)
+    return (height, width) if source.turn % 180 else (width, height)
+
+
+def _embedded_picture(source: _Source, frame: tuple[int, int]) -> str:
+    """Return the whole picture, upright and just large enough to cover a frame."""
+    size = _covering_size(_upright_size(source), frame)
+    stored = Image.open(BytesIO(source.content))
+    # A large JPEG is decoded smaller at once. It can still lie on its side here.
+    stored.draft(stored.mode, (max(size), max(size)))
+    picture = stored.convert("RGBA" if stored.has_transparency_data else "RGB")
+    if source.turn:
+        picture = picture.rotate(-source.turn, expand=True)
+    picture = picture.resize(size, Image.Resampling.LANCZOS)
+    for quality in EMBEDDED_QUALITIES:
+        output = BytesIO()
+        picture.save(output, format="WEBP", quality=quality)
+        address = f"data:image/webp;base64,{b64encode(output.getvalue()).decode()}"
+        if len(address) <= MAX_EMBEDDED_LENGTH:
+            return address
+    raise ImageSourceError("the picture is too large to be kept in a dashboard")
+
+
+def _covering_size(size: tuple[int, int], frame: tuple[int, int]) -> tuple[int, int]:
+    """Return the smallest size of a picture that covers a frame; never a larger one."""
+    # A fraction, so that no side is a pixel too long.
+    scale = max(Fraction(frame[0], size[0]), Fraction(frame[1], size[1]))
+    if scale >= 1:
+        return size
+    return ceil(size[0] * scale), ceil(size[1] * scale)
 
 
 def _with_alpha(picture: Image.Image) -> Image.Image:

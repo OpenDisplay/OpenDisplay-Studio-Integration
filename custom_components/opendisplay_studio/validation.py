@@ -10,6 +10,10 @@ from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS
 
 MAX_TEXT_LENGTH = 4096
 MAX_EXPRESSION_LENGTH = 2048
+# The characters of all pictures inside one dashboard. Ten versions with so many of them
+# still fit into the limit of `versions.py`.
+MAX_EMBEDDED_LENGTH = 400_000
+EMBEDDED_PICTURE = re.compile(r"\s*data:image/(?:png|jpeg|webp|gif);base64,")
 # Home Assistant cannot store or send JSON nested more than 254 levels deep, and one
 # such dashboard would keep all the others from being stored.
 MAX_NESTING = 200
@@ -155,6 +159,11 @@ def string(value: object, name: str, maximum: int = MAX_TEXT_LENGTH) -> str:
     if not result or len(result) > maximum:
         fail(f"{name} must contain 1-{maximum} characters")
     return result
+
+
+def is_embedded_picture(value: object) -> bool:
+    """Return whether a value is the address of a picture that it holds itself."""
+    return isinstance(value, str) and EMBEDDED_PICTURE.match(value) is not None
 
 
 def boolean(value: object, name: str) -> bool:

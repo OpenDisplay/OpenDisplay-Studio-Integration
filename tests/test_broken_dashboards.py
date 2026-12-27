@@ -24,6 +24,7 @@ from custom_components.opendisplay_studio.widget_reload import (
     async_reload_widgets,
 )
 
+from .test_images import image_element, logged_by_studio, primitive_item
 from .test_items import container, text
 from .test_items import dashboard as dashboard_with
 from .test_widgets import HELLO_MANIFEST, HELLO_RENDERER, package, widget_item
@@ -179,6 +180,28 @@ async def test_a_removed_option_keeps_the_dashboard_until_the_option_returns(
     assert names == ["Hall", "Kitchen 2", "Tree"]
     assert broken == []
     assert await media_names(hass) == ["Hall", "Kitchen 2"]
+    assert json.dumps(stored_records(storage)[0]) == before
+
+
+async def test_a_dashboard_with_too_many_pictures_inside_is_kept_as_it_is(
+    hass: HomeAssistant,
+    call: Call,
+    storage: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    address = "data:image/webp;base64,".ljust(400_001, "A")
+    original = stored("hall", [primitive_item(image_element(address))])
+    before = json.dumps(original)
+    store_records(storage, original)
+    await restart(hass)
+
+    await call("create_dashboard", dashboard=dashboard_with([]))
+
+    _, [broken] = await library(call)
+    assert broken["id"] == "hall"
+    assert "400000 are left" in broken["error"]
+    assert "AAAA" not in broken["error"]
+    assert "AAAA" not in logged_by_studio(caplog)
     assert json.dumps(stored_records(storage)[0]) == before
 
 
