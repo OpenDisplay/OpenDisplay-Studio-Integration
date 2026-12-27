@@ -4764,6 +4764,12 @@ export class OdsApp extends LitElement {
     this.show("settings");
   }
 
+  private async closeSettings(): Promise<void> {
+    this.showGallery();
+    await this.updateComplete;
+    void this.gallery?.focusWayIn(this.settingsTab);
+  }
+
   private onNameChange(event: OdsEvent<"dashboard-name-change">): void {
     this.mutate((next) => {
       next.name = event.detail.name;
@@ -5928,7 +5934,7 @@ export class OdsApp extends LitElement {
         .widgets=${this.widgets}
         .widgetErrors=${this.widgetErrors}
         .packages=${this.packages.state}
-        @settings-close=${this.showGallery}
+        @settings-close=${this.closeSettings}
         @widgets-reload=${this.reloadWidgets}
         @package-add=${this.onPackageAdd}
         @package-remove=${this.onPackageRemove}

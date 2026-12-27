@@ -191,6 +191,8 @@ export class OdsSettings extends LitElement {
   @query("ods-settings-displays")
   private displays?: HTMLElementTagNameMap["ods-settings-displays"];
 
+  @query("nav [aria-selected=true]") private openTab?: HTMLElement;
+
   @state() private fontCount = 0;
 
   connectedCallback(): void {
@@ -200,6 +202,11 @@ export class OdsSettings extends LitElement {
 
   protected willUpdate(): void {
     if (!this.hasUpdated) this.firstDeviceId = this.deviceId;
+  }
+
+  /** The button that led here is gone. */
+  protected firstUpdated(): void {
+    this.openTab?.focus({ preventScroll: true });
   }
 
   private async countFonts(): Promise<void> {

@@ -849,39 +849,24 @@ export const german: StringsOverride = {
         count === 1
           ? "1 braucht Aufmerksamkeit"
           : `${count} brauchen Aufmerksamkeit`,
-      dashboards: {
-        deleted: "Das Dashboard wurde gelöscht",
-        draft: "Das Dashboard ist ein Entwurf",
-        broken: "Das Dashboard ist defekt",
-        other_size: "Das Dashboard hat eine andere Größe",
-      },
-      notArrived: "Das letzte Bild kam nicht an",
+      failed: "Die letzte Aktualisierung ist fehlgeschlagen",
       lastSent: (time: string): string =>
         `Zuletzt gesendet: ${time} (nicht bestätigt)`,
-      confirmedPicture: "Letztes bestätigtes Bild",
-      sentPicture: "Zuletzt gesendetes Bild",
+      noPicture: "Davon gibt es kein Bild.",
       changedByOthers: (time: string): string =>
         `Etwas anderes hat seitdem an dieses Display gesendet (${time}). ` +
         "Vielleicht zeigt es jetzt ein anderes Bild.",
       neverReached: (names: string): string =>
         `Eingerichtet, aber nie erreicht: ${names}`,
-      openDevice: "In Home Assistant öffnen",
       unknown: "Unbekannt",
       bluetooth: "Bluetooth",
       reachable: "Erreichbar",
+      unreachable: "Über Bluetooth nicht erreichbar",
       signal: "Signal",
-      signals: {
-        strong: "Stark",
-        good: "Gut",
-        weak: "Schwach",
-        veryWeak: "Sehr schwach",
-      },
       lastContact: "Zuletzt über Bluetooth gehört",
-      model: "Modell",
       firmware: "Firmware",
       colors: "Farben",
       has: "Ausstattung",
-      hasOnceReached: "Bekannt, sobald Home Assistant das Display erreicht",
       noParts: "Keine Tasten oder anderen Extras",
       unknownParts: (names: string): string => `Unbekannt: ${names}`,
       parts: {

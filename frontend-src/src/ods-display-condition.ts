@@ -2,22 +2,23 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
   conditionFacts,
-  lastUpdateText,
+  lastUpdateOf,
   problemOf,
   type Fact,
 } from "./display-health";
+import type { KeptPictures } from "./kept-pictures";
 import { dashboardOf, sendRow } from "./last-sends";
 import { clockOf, momentText, type Clock } from "./moment-text";
+import "./ods-kept-picture";
+import { renderSendRow } from "./page-parts";
 import { strings } from "./strings";
-import { baseStyles, factStyles } from "./studio-styles";
+import { baseStyles, factStyles, sendStyles } from "./studio-styles";
 import type {
   DisplayHealth,
   HomeAssistant,
-  LastPicture,
   LastSend,
   ScheduledDisplay,
 } from "./types";
-import "./ods-kept-picture";
 
 /** What a display got last, what did not get there, and how it is. */
 @customElement("ods-display-condition")
@@ -25,30 +26,22 @@ export class OdsDisplayCondition extends LitElement {
   static styles = [
     baseStyles,
     factStyles,
+    sendStyles,
     css`
       :host {
         display: grid;
         gap: 10px;
         min-width: 0;
+        overflow-wrap: anywhere;
         font-size: 12px;
         line-height: 1.45;
       }
       h3,
-      p,
-      figure {
+      p {
         margin: 0;
-        overflow-wrap: anywhere;
       }
-      h3 {
-        font-size: 13px;
-      }
-      figure,
       .send {
         display: grid;
-        gap: 4px;
-        min-width: 0;
-      }
-      .send {
         grid-template-columns: auto minmax(0, 1fr);
         gap: 0 8px;
       }
@@ -56,30 +49,20 @@ export class OdsDisplayCondition extends LitElement {
         --mdc-icon-size: 16px;
         width: 16px;
         height: 16px;
-        color: var(--studio-muted);
-      }
-      .problem ha-icon,
-      dd ha-icon {
         color: var(--warning-color);
+      }
+      ha-icon[icon="mdi:clock-outline"] {
+        color: var(--studio-muted);
       }
       /* Short ones, so that two fit beside each other on a phone. */
       dl {
         grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
-      }
-      .note {
-        color: var(--studio-muted);
-        font-size: 11px;
       }
       dd.marked {
         display: flex;
         align-items: center;
         gap: 4px;
         font-weight: 700;
-      }
-      a {
-        justify-self: start;
-        color: var(--studio-accent);
-        font-weight: 500;
       }
     `,
   ];
@@ -88,46 +71,34 @@ export class OdsDisplayCondition extends LitElement {
   @property({ attribute: false }) public display!: ScheduledDisplay;
   /** Unknown until Home Assistant told of it. */
   @property({ attribute: false }) public health?: DisplayHealth;
+  @property({ attribute: false }) public pictures!: KeptPictures;
 
-  private renderPicture(
-    title: string,
-    picture: LastPicture | null | undefined,
-    clock: Clock
-  ): TemplateResult | typeof nothing {
-    if (!picture) return nothing;
-    const { sends, health } = strings.displays;
-    const others = momentText(picture.changedByOthersAt, clock);
-    const isConfirmed = picture === this.health?.lastConfirmed;
-    return html`
-      <figure>
-        <ods-kept-picture
-          .hass=${this.hass}
-          .deviceId=${this.display.deviceId}
-          .picture=${picture}
-        ></ods-kept-picture>
-        <figcaption>
-          <p class="note">${title}</p>
-          <p>${momentText(picture.at, clock)} · ${dashboardOf(picture)}</p>
-          <p class="note">${isConfirmed ? "" : sends.unconfirmed}</p>
-          <p class="note">${others && health.changedByOthers(others)}</p>
-        </figcaption>
-      </figure>
-    `;
-  }
-
-  /** Without a picture, what is known of the last update. */
-  private renderPictures(clock: Clock): TemplateResult {
-    const { display, health } = this;
-    const { health: text, lastUpdate, never } = strings.displays;
-    if (!health?.lastConfirmed && !health?.lastHandedOver) {
-      const last = lastUpdateText(display, health, clock);
+  private renderLastUpdate(clock: Clock): TemplateResult {
+    const { lastUpdate, never, health } = strings.displays;
+    const { picture, text, newer } = lastUpdateOf(
+      this.display,
+      this.health,
+      clock
+    );
+    const told = text || `${lastUpdate}: ${never}`;
+    if (!picture) {
       return html`
-        <p>${last || `${lastUpdate}: ${never}`}</p>
+        <p>${told}</p>
       `;
     }
+    const others = momentText(picture.changedByOthersAt, clock);
     return html`
-      ${this.renderPicture(text.sentPicture, health.lastHandedOver, clock)}
-      ${this.renderPicture(text.confirmedPicture, health.lastConfirmed, clock)}
+      <ods-kept-picture
+        .hass=${this.hass}
+        .deviceId=${this.display.deviceId}
+        .pictures=${this.pictures}
+        .picture=${picture}
+      ></ods-kept-picture>
+      <div>
+        <p>${told} · ${dashboardOf(picture)}</p>
+        <p>${newer}</p>
+        <p class="note">${others && health.changedByOthers(others)}</p>
+      </div>
     `;
   }
 
@@ -138,46 +109,33 @@ export class OdsDisplayCondition extends LitElement {
     clock: Clock
   ): TemplateResult | typeof nothing {
     if (!send) return nothing;
-    const row = sendRow(send, this.hass.states, clock);
-    const isProblem = send !== this.health?.waiting;
     return html`
-      <div class="send ${isProblem ? "problem" : ""}">
+      <div class="send">
         <ha-icon icon=${icon}></ha-icon>
-        <div>
-          <p>${row.time} · ${row.dashboard}</p>
-          <p>${row.sentence}</p>
-          <p class="note">${row.note}</p>
-        </div>
+        <div>${renderSendRow(sendRow(send, this.hass.states, clock))}</div>
       </div>
     `;
   }
 
   private renderFact({ label, value, icon }: Fact): TemplateResult {
+    const mark = html`
+      <ha-icon icon=${icon}></ha-icon>
+    `;
     return html`
       <div>
         <dt>${label}</dt>
-        <dd class=${icon ? "marked" : ""}>
-          ${
-            icon
-              ? html`
-                  <ha-icon icon=${icon}></ha-icon>
-                `
-              : nothing
-          }
-          ${value}
-        </dd>
+        <dd class=${icon ? "marked" : ""}>${icon ? mark : nothing} ${value}</dd>
       </div>
     `;
   }
 
   protected render(): TemplateResult {
     const { display, health } = this;
-    const { title, openDevice } = strings.displays.health;
     const clock = clockOf(this.hass);
     const problem = problemOf(display, health);
     return html`
-      <h3>${title}</h3>
-      ${this.renderPictures(clock)}
+      <h3>${strings.displays.health.title}</h3>
+      ${this.renderLastUpdate(clock)}
       ${this.renderSend(health?.waiting, "mdi:clock-outline", clock)}
       ${this.renderSend(problem, "mdi:image-broken-variant", clock)}
       <dl>
@@ -185,7 +143,6 @@ export class OdsDisplayCondition extends LitElement {
           this.renderFact(fact)
         )}
       </dl>
-      <a href="/config/devices/device/${display.deviceId}">${openDevice}</a>
     `;
   }
 }

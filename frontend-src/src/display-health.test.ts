@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { UNKNOWN_HEALTH } from "./dev-health";
 import {
-  attentionFirst,
   attentionOf,
   conditionFacts,
-  lastUpdateText,
+  lastUpdateOf,
+  needingAttention,
 } from "./display-health";
 import type { Clock } from "./moment-text";
 import type {
@@ -34,18 +35,8 @@ const display = (changes: Partial<ScheduledDisplay> = {}): ScheduledDisplay =>
   }) as ScheduledDisplay;
 
 const health = (changes: Partial<DisplayHealth> = {}): DisplayHealth => ({
+  ...UNKNOWN_HEALTH,
   deviceId: "hallway",
-  battery: null,
-  isReachable: null,
-  signal: null,
-  lastContactAt: null,
-  firmware: null,
-  model: null,
-  capabilities: null,
-  lastConfirmed: null,
-  lastHandedOver: null,
-  lastProblem: null,
-  waiting: null,
   ...changes,
 });
 
@@ -68,8 +59,8 @@ describe("what needs attention", () => {
     expect(reasons(wrong, health({ isReachable: false, lastProblem }))).toEqual(
       [
         "Some settings cannot be used",
-        "The dashboard is a draft",
-        "The last picture did not arrive",
+        "My day (draft)",
+        "The last update failed",
         "Battery low (12 %)",
         "Not reachable now",
       ]
@@ -87,47 +78,80 @@ describe("what needs attention", () => {
     expect(reasons(quiet, undefined)).toEqual([]);
   });
 
-  it("names a deleted dashboard once, although its send failed too", () => {
+  it("hides a failure only if it is about what is wrong now", () => {
     const deleted = display({ dashboard: { ...DAY, state: "deleted" } });
     const lastProblem = send({ reason: "dashboard_unknown" });
     const other = { ...lastProblem, dashboardId: "weather" };
+    const earlier = send({ reason: "dashboard_draft" });
 
     expect(reasons(deleted, health({ lastProblem }))).toHaveLength(1);
     expect(reasons(deleted, health({ lastProblem: other }))).toHaveLength(2);
+    expect(reasons(deleted, health({ lastProblem: earlier }))).toHaveLength(2);
   });
 
-  it("puts its displays first and keeps the order otherwise", () => {
-    const rows = ["attic", "hall", "kitchen", "office"].map((deviceId) =>
-      display({ deviceId, isLoaded: !["hall", "office"].includes(deviceId) })
+  it("tells a display that is not loaded from one out of reach", () => {
+    const [near, far] = [true, false].map((isReachable) =>
+      health({ isReachable })
     );
 
-    expect(attentionFirst(rows, undefined)).toEqual([
-      "hall",
-      "office",
-      "attic",
-      "kitchen",
+    expect(reasons(display(), far)).toEqual(["Not reachable by Bluetooth"]);
+    // OpenDisplay reaches one with a damaged configuration too.
+    expect(reasons(display({ isLoaded: false }), near)).toEqual([
+      "Not reachable now",
     ]);
+  });
+
+  it("is found by what is told of the display and of its health", () => {
+    const rows = ["attic", "hall", "kitchen"].map((deviceId) =>
+      display({ deviceId, isLoaded: deviceId !== "hall" })
+    );
+    const readings = new Map([["kitchen", health({ isReachable: false })]]);
+
+    const found = needingAttention(rows, readings);
+    expect(found.map(({ deviceId }) => deviceId)).toEqual(["hall", "kitchen"]);
   });
 });
 
 describe("the last update", () => {
-  const got = (sendId: string) => ({ sendId }) as LastPicture;
-  const updated = display({ lastDeliveredAt: "2026-12-24T18:10:00Z" });
+  const got = (sendId: string, at: string) => ({ sendId, at }) as LastPicture;
+  const arrived = got("a", "2026-12-24T18:10:00.5Z");
+  const handedOver = got("b", "2026-12-24T18:15:00.5Z");
+  const SENT = "Last sent: 18:15 (not confirmed)";
 
   it.each([
-    ["confirmed", health({ lastConfirmed: got("a") }), "Last update: 18:10"],
+    [
+      "confirmed",
+      health({ lastConfirmed: arrived }),
+      "2026-12-24T18:10:00.4Z",
+      { picture: arrived, text: "Last update: 18:10", newer: "" },
+    ],
     [
       "handed over after a confirmed one",
-      health({ lastConfirmed: got("a"), lastHandedOver: got("b") }),
-      "Last sent: 18:10 (not confirmed)",
+      health({ lastConfirmed: arrived, lastHandedOver: handedOver }),
+      handedOver.at,
+      { picture: arrived, text: "Last update: 18:10", newer: SENT },
     ],
     [
-      "handed over before a restart",
-      health(),
-      "Last sent: 18:10 (not confirmed)",
+      "handed over, then Home Assistant restarted",
+      health({ lastConfirmed: arrived }),
+      handedOver.at,
+      { picture: arrived, text: "Last update: 18:10", newer: SENT },
     ],
-  ])("is told as what it was: %s", (_what, known, text) => {
-    expect(lastUpdateText(updated, known, CLOCK)).toBe(text);
+    [
+      "only handed over",
+      health({ lastHandedOver: handedOver }),
+      handedOver.at,
+      { picture: handedOver, text: SENT, newer: "" },
+    ],
+    [
+      "told without a word about its health",
+      undefined,
+      handedOver.at,
+      { picture: undefined, text: SENT, newer: "" },
+    ],
+  ])("is told as what it was: %s", (_what, known, lastDeliveredAt, told) => {
+    const shown = display({ lastDeliveredAt });
+    expect(lastUpdateOf(shown, known, CLOCK)).toEqual(told);
   });
 });
 
@@ -141,14 +165,14 @@ describe("the condition", () => {
     );
 
   it("says unknown instead of a guess", () => {
-    expect(facts(display(), health())).toEqual({
+    expect(facts(display({ isLoaded: false }), health())).toEqual({
       Battery: "Unknown",
       Bluetooth: "Unknown",
       Signal: "Unknown",
       "Last heard by Bluetooth": "Unknown",
-      Model: "Unknown",
       Firmware: "Unknown",
-      "What it has": "Known once Home Assistant reaches the display",
+      Colors: "Unknown",
+      "What it has": "Unknown",
     });
   });
 
@@ -171,29 +195,37 @@ describe("the condition", () => {
       signal: -67,
       lastContactAt: "2026-12-24T18:19:00Z",
       firmware: "1.8",
-      model: "EP75",
       capabilities,
     });
 
     // One on a cable has no battery to tell of.
     expect(facts(display({ power: "external" }), known)).toEqual({
       Bluetooth: "Reachable",
-      Signal: "Good (−67 dBm)",
+      Signal: "-67 dBm",
       "Last heard by Bluetooth": "18:19",
-      Model: "EP75",
       Firmware: "1.8",
       Colors: "Black / white / red",
       "What it has": "2 buttons, light. Unknown: NFC, Wi-Fi",
     });
   });
 
-  it.each([
-    [-60, "Strong"],
-    [-75, "Good"],
-    [-90, "Weak"],
-    [-91, "Very weak"],
-  ])("calls %i dBm by its strength", (signal, word) => {
-    const { Signal } = facts(display(), health({ signal }));
-    expect(Signal).toBe(`${word} (−${-signal} dBm)`);
+  it("denies extras only if nothing is unknown", () => {
+    const none = {
+      buttons: 0,
+      hasTouch: false,
+      hasLight: false,
+      hasBuzzer: false,
+      hasNfc: false,
+      hasWifi: false,
+      hasClimateSensor: false,
+    };
+    const extras = (changes: Partial<DisplayCapabilities>) => {
+      const capabilities = { colors: [], ...none, ...changes };
+      const known = { capabilities } as Partial<DisplayHealth>;
+      return facts(display(), health(known))["What it has"];
+    };
+
+    expect(extras({})).toBe("No buttons or other extras");
+    expect(extras({ hasNfc: null })).toBe("Unknown: NFC");
   });
 });

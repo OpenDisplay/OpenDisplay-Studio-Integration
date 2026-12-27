@@ -861,14 +861,16 @@ In the panel, `display-watch.ts` follows the first command for every element tha
 `display-schedules.ts` is pure and says what the settings offer and which change is stored.
 `schedule-changes.ts` shows a change before its answer. If one fails after its place in the panel is
 gone, the page says so. `ods-settings-displays` shows a list of `ods-display-overview`, or
-`ods-display-details` for the display that is open. `display-health.ts` decides which displays need
-attention, for the list and for the button in `ods-gallery`. Both listen to
-`subscribe_display_health` with a `HealthWatch`, only while they are shown. It moves the focus between them and goes back to
+`ods-display-details` for the display that is open. It moves the focus between them and goes back to
 the list if the open display goes away. A section with input that is not saved tells it with
 `unsaved-input`, and the tab asks before the user leaves. `ods-settings` takes the `tab` to open
 from outside. Its `deviceId` says which display is open when the settings open; a later change of it
 does nothing. The other elements are `ods-update-offer` after a send and `ods-guide-updates` in the
 guide.
+
+`display-health.ts` decides which displays need attention, for the list and for the button in
+`ods-gallery`. Both listen to `subscribe_display_health` with a `HealthWatch`, only while they are
+shown. `KeptPictures` keeps the last pictures of the displays as long as the tab is open.
 
 The `reason` is one of `minimum_interval`, `uploading`, `queued_picture`, `automation`,
 `quiet_hours`, `paused`, `other_display`, `retry`, `starting`, `display_unavailable`,

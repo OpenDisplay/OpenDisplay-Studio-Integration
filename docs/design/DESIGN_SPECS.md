@@ -95,18 +95,19 @@ A button beside `Settings` in the gallery leads to `Displays` and counts those t
 `Displays` has two levels. The first is a list with one row for each display: a small copy of its
 last picture, its name, its usual dashboard and its last update, and below that, with an icon and
 words, why it needs attention, or a pause. Those that need attention come first, but no row moves
-while the user looks at the list. The whole row opens the details of its display, and `All displays` or
-Escape leads back. The focus goes to the name of the display on the way in and to its row on the
+while the user looks at the list. The whole row opens the details of its display, and `All displays`
+or Escape leads back. The focus goes to the name of the display on the way in and to its row on the
 way back. A single display is open at once, without a list.
 
 The details have everything about one display. They begin with its condition: the last confirmed
 picture, apart from it what waits or did not arrive, and short facts such as the battery and the
-signal. Then come the usual dashboard, what comes next, a pause, the last sends and the settings for the updates. Rarely needed ones stay folded
-under `More`. A change is stored at once, without a save button. Only the pixels that the frame
-hides have one, because the four numbers belong together. They stand around a drawing of the
-display, which can be turned until it hangs like the real one. Whoever leaves the details before a
-change is stored, also for another tab or the list of dashboards, is asked first. See [Keeping
-displays up to date](../studio-functionality.md#keeping-displays-up-to-date).
+signal. Then come the usual dashboard, what comes next, a pause, the last sends and the settings for
+the updates. Rarely needed ones stay folded under `More`. A change is stored at once, without a save
+button. Only the pixels that the frame hides have one, because the four numbers belong together.
+They stand around a drawing of the display, which can be turned until it hangs like the real one.
+Whoever leaves the details before a change is stored, also for another tab or the list of
+dashboards, is asked first. See [Keeping displays up to
+date](../studio-functionality.md#keeping-displays-up-to-date).
 
 ## 5. New Dashboard
 

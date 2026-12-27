@@ -4,7 +4,8 @@ import { comingMoments, nextChangeText } from "./coming-changes";
 import { pausedText } from "./display-pause";
 import { shownText } from "./display-lists";
 import { emit } from "./events";
-import { attentionOf, lastUpdateText, type Attention } from "./display-health";
+import { attentionOf, lastUpdateOf, type Attention } from "./display-health";
+import type { KeptPictures } from "./kept-pictures";
 import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
 import { baseStyles } from "./studio-styles";
@@ -96,6 +97,7 @@ export class OdsDisplayOverview extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public health?: DisplayHealth;
+  @property({ attribute: false }) public pictures!: KeptPictures;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
 
   @query("button") private button?: HTMLElement;
@@ -126,12 +128,11 @@ export class OdsDisplayOverview extends LitElement {
     `;
   }
 
-  private renderStates(): TemplateResult {
-    const { display, health } = this;
-    const paused = pausedText(display, clockOf(this.hass));
+  private renderStates(reasons: Attention[]): TemplateResult {
+    const paused = pausedText(this.display, clockOf(this.hass));
     return html`
       <span class="states">
-        ${attentionOf(display, health).map((one) => this.renderState(one, true))}
+        ${reasons.map((reason) => this.renderState(reason, true))}
         ${this.renderState({ text: paused, icon: "mdi:pause" })}
       </span>
     `;
@@ -140,11 +141,13 @@ export class OdsDisplayOverview extends LitElement {
   protected render(): TemplateResult {
     const { display, dashboards } = this;
     const clock = clockOf(this.hass);
-    const last = lastUpdateText(display, this.health, clock);
+    const last = lastUpdateOf(display, this.health, clock);
+    const reasons = attentionOf(display, this.health);
     const name = shownText(display, dashboards, clock);
     const next = nextChangeText(display, dashboards, clock);
-    const { lastHandedOver, lastConfirmed } = this.health ?? {};
-    const shown = [...(name ? [name] : []), ...(last ? [last] : [])];
+    // Not again if a reason has the same words, such as "Weather (draft)".
+    const isTold = reasons.some(({ text }) => text === name);
+    const shown = [isTold ? "" : name, last.text, last.newer].filter(Boolean);
     return html`
       <button type="button" @click=${this.open}>
         <ods-kept-picture
@@ -152,7 +155,8 @@ export class OdsDisplayOverview extends LitElement {
           aria-hidden="true"
           .hass=${this.hass}
           .deviceId=${display.deviceId}
-          .picture=${lastHandedOver ?? lastConfirmed ?? undefined}
+          .pictures=${this.pictures}
+          .picture=${last.picture}
         ></ods-kept-picture>
         <span class="text">
           <span class="name">${display.name}</span>
@@ -164,7 +168,7 @@ export class OdsDisplayOverview extends LitElement {
                 `
               : nothing
           }
-          ${this.renderStates()}
+          ${this.renderStates(reasons)}
         </span>
         <ha-icon class="open" icon="mdi:chevron-right"></ha-icon>
       </button>

@@ -374,7 +374,7 @@ test.describe("when something is wrong", () => {
       pending: { reason: "display_unavailable", dashboardId: "day" },
     });
 
-    await expect(details(page)).toContainText("Not reachable now");
+    await expect(details(page)).toContainText("Not reachable now · Battery");
     await expect(chosen(dashboardField(page))).toHaveText("My day");
     await expect(next(page)).toContainText(
       "Home Assistant cannot reach the display."

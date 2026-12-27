@@ -6,15 +6,12 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { KeptPictures } from "./kept-pictures";
 import { goneText, loadProblem } from "./sent-picture";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
 import type { HomeAssistant, LastPicture } from "./types";
-import {
-  loadSentPicture,
-  renderUpright,
-  type LoadedPicture,
-} from "./upright-picture";
+import { renderUpright, type LoadedPicture } from "./upright-picture";
 
 /** The last picture that got to a display. Its place stays as large without the picture. */
 @customElement("ods-kept-picture")
@@ -23,33 +20,24 @@ export class OdsKeptPicture extends LitElement {
     baseStyles,
     css`
       :host {
+        --height: 180px;
         display: grid;
         place-items: center start;
-        width: 100%;
-        height: 180px;
+        height: var(--height);
       }
       :host([small]) {
+        --height: 54px;
         place-items: center;
         width: 72px;
-        height: 54px;
-      }
-      svg {
-        width: auto;
-        max-width: 100%;
-        height: auto;
-        max-height: 100%;
-        border: 1px solid var(--studio-border);
-        border-radius: 6px;
       }
       /* As high as fits, and no wider than its shape allows then. */
-      :host(:not([small])) svg {
-        max-width: min(100%, 180px * var(--shape));
-      }
-      :host([small]) svg {
-        width: min(72px, 54px * var(--shape));
+      svg {
+        width: min(100%, var(--height) * var(--shape));
+        height: auto;
+        border: 1px solid var(--studio-border);
         border-radius: 3px;
       }
-      .none {
+      p {
         display: grid;
         place-content: center;
         justify-items: center;
@@ -57,16 +45,12 @@ export class OdsKeptPicture extends LitElement {
         width: 100%;
         height: 100%;
         margin: 0;
-        padding: 0 12px;
         border: 1px dashed var(--studio-border);
         border-radius: 6px;
         color: var(--studio-muted);
         text-align: center;
       }
-      :host([small]) .none {
-        padding: 0;
-      }
-      .none ha-icon {
+      ha-icon {
         --mdc-icon-size: 20px;
         width: 20px;
         height: 20px;
@@ -76,7 +60,8 @@ export class OdsKeptPicture extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ attribute: false }) public deviceId!: string;
-  /** None if nothing arrived yet. Then, and in a list, no words stand in its place. */
+  @property({ attribute: false }) public pictures!: KeptPictures;
+  /** None if nothing arrived yet. */
   @property({ attribute: false }) public picture?: LastPicture;
   /** For a list, where the words beside it say what it is. */
   @property({ type: Boolean, reflect: true }) public small = false;
@@ -84,30 +69,29 @@ export class OdsKeptPicture extends LitElement {
   @state() private shown?: LoadedPicture;
   /** Why there is none. */
   @state() private problem = "";
-  /** The send whose picture is shown or on its way. */
-  private askedFor = "";
+  private asked?: Promise<LoadedPicture>;
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("picture")) void this.follow();
   }
 
-  /** Asks only for another picture, or once more with the next news after it failed. */
   private async follow(): Promise<void> {
     const { hass, deviceId, picture, small } = this;
-    const isKept = picture?.picture === "kept";
-    const sendId = isKept ? picture.sendId : "";
-    if (sendId && sendId === this.askedFor) return;
-    this.askedFor = sendId;
+    const asked = this.pictures.get(hass, deviceId, picture, small);
+    if (asked && asked === this.asked) return;
+    this.asked = asked;
     this.shown = undefined;
-    this.problem = picture ? goneText(picture.picture) : "";
-    if (!sendId) return;
+    this.problem = "";
+    if (!asked) {
+      const { noPicture } = strings.displays.health;
+      this.problem = goneText(picture?.picture ?? null) || noPicture;
+      return;
+    }
     try {
-      const shown = await loadSentPicture(hass, deviceId, sendId, small);
-      if (this.askedFor === sendId) this.shown = shown;
+      const shown = await asked;
+      if (this.asked === asked) this.shown = shown;
     } catch (error) {
-      if (this.askedFor !== sendId) return;
-      this.askedFor = "";
-      this.problem = loadProblem(error).text;
+      if (this.asked === asked) this.problem = loadProblem(error).text;
     }
   }
 
@@ -116,11 +100,10 @@ export class OdsKeptPicture extends LitElement {
     if (shown) {
       return renderUpright(shown, strings.displays.sentPicture.picture);
     }
-    const isLoading = this.askedFor !== "";
     return html`
-      <p class="none">
+      <p>
         <ha-icon
-          icon=${isLoading ? "mdi:image-outline" : "mdi:image-off-outline"}
+          icon=${problem ? "mdi:image-off-outline" : "mdi:image-outline"}
         ></ha-icon>
         ${small ? "" : problem}
       </p>

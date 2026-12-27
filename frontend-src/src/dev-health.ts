@@ -9,7 +9,7 @@ import type {
 type Tell = (news: DisplayHealthNews) => void;
 
 /** Nothing is known of a display until a test says so. */
-const UNKNOWN: Omit<DisplayHealth, "deviceId"> = {
+export const UNKNOWN_HEALTH: Omit<DisplayHealth, "deviceId"> = {
   battery: null,
   isReachable: null,
   signal: null,
@@ -67,7 +67,7 @@ export class MockHealth {
 
   private news(): DisplayHealthNews {
     const displays = this.devices().map(({ id }) => ({
-      ...UNKNOWN,
+      ...UNKNOWN_HEALTH,
       ...this.known.get(id),
       deviceId: id,
     }));

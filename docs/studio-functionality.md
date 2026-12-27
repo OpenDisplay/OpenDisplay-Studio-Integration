@@ -1180,21 +1180,23 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 The tab **Displays** of the settings lists every display that Home Assistant has reached at least
 once. A row has the name, the usual dashboard and the last update. While a rule runs, it has the
 dashboard of the rule and until when instead, and in a pause the one that got there last, if Studio
-knows it. A small copy of the last picture stands beside it, if Studio still has it. If OpenDisplay
-did not say that this one arrived, the row says "not confirmed".
+knows it. A small copy of the last picture that arrived stands beside it, if Studio still has it. If
+OpenDisplay took a newer one without saying whether it arrived, the row says when and "not
+confirmed". If none is known to have arrived, the picture is the one that OpenDisplay took last.
 
 A display needs attention for one of these reasons, and its row names each with an icon: settings
 that cannot be used, a dashboard that was deleted, is a Draft, is broken or has another size, a last
-picture that did not arrive, a low battery, or no contact. A pause is named too, but is no reason.
-Neither is a display that sleeps, a picture that waits, or anything that is unknown. Those that need
-attention come first, then the others by name. The order is made when the tab opens and when a
-display comes or goes, so that no row moves away while you look. Displays that are set up but were
-never reached are named below. **Displays** in the list of dashboards opens this tab and counts the
-displays that need attention.
+update that failed, a low battery, or no contact, which can be only that by Bluetooth. A pause is
+named too, but is no reason. Neither is a display that sleeps, a picture that waits, or anything
+that is unknown. Those that need attention come first, then the others by name. The order is made
+when the tab opens and when a display comes or goes, so that no row moves away while you look.
+Displays that are set up but were never reached are named below. **Displays** in the list of
+dashboards opens this tab and counts the displays that need attention.
 
-A row opens the details, and **All displays** or Escape leads back
-to the row. Escape first closes what is open inside. A single display is open at once, without a
-list. If the open display is removed, the list comes back and says so.
+A row opens the details, and **All displays** or Escape leads back to the row. If Home Assistant
+stops telling about the displays, the tab says so, because what it shows may be old then. Escape
+first closes what is open inside. A single display is open at once, without a list. If the open
+display is removed, the list comes back and says so.
 
 A change is stored at once, except the pixels under **Hidden by the frame**. If that fails, the
 details show the stored value again and say why, or the page does if they were left meanwhile.
@@ -1203,8 +1205,8 @@ dashboards. The list and the details follow every change, whoever makes it.
 
 | In the details | What it says or does |
 |---|---|
-| **Condition** | The last picture that is known to have arrived, with its time and dashboard. It is the picture that was sent, never one that is drawn again. If it is gone, its place says why. **Last sent picture** stands above it if OpenDisplay took a newer one without saying whether it arrived. If something else sent to the display since, it says so, as far as Home Assistant knows. Below, apart from it: what waits, and the last send that did not arrive, until the next one does |
-| **Battery**, **Bluetooth**, **Signal** and more (Condition) | The battery in percent, or that it is low, from 15 % down until 20 % again. There is none with a cable. Whether the display can be reached, its signal, when it was last heard, its model and firmware, its colors and what it has, such as buttons. The signal is strong down to −60 dBm, good to −75 and weak to −90. What nobody knows is **Unknown**. **Open in Home Assistant** leads to the device |
+| **Condition** | The last picture that is known to have arrived, with its time and dashboard. It is the picture that was sent, never one that is drawn again. If it is gone, its place says why. If OpenDisplay took a newer one without saying whether it arrived, a line below says when. Only if none is known to have arrived is the picture the one that OpenDisplay took last, marked as not confirmed. If something else sent to the display since, it says so, as far as Home Assistant knows. Below, apart from it: what waits, and the last send that failed. It stays until the display gets a picture, OpenDisplay takes one, or the display already has the right one |
+| **Battery**, **Bluetooth**, **Signal** and more (Condition) | The battery in percent, or that it is low, from 15 % down until 20 % again. There is none with a cable. Whether Bluetooth reaches the display, its signal in dBm, when it was last heard, its firmware, its colors and what it has, such as buttons. What nobody knows is **Unknown** |
 | **Pause updates** | Asks for how long: 1 hour, 4 hours, 1 day, 1 week or until resumed. While the display is paused, it says until when, with the day if that is not today, and has **Resume** and **Change** instead. **Change** gives the pause another length, counted from now, and nothing is sent in between. While a picture waits for the display, it says that this one may still arrive. It follows a pause that the switch in Home Assistant began or ended. The button is not there if the file with the pauses cannot be read |
 | **Usual dashboard** | The dashboard that Studio keeps on the display. It offers Ready dashboards of the size of the display. A chosen one that was deleted, is a Draft, is broken or has another size stays named as such |
 | **Keep up to date** | Turned on when a dashboard is chosen for the first time. Off, the dashboard stays chosen |

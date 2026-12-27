@@ -6,16 +6,17 @@ import {
   queryAll,
   state,
 } from "lit/decorators.js";
-import { attentionCount } from "./display-health";
+import { needingAttention } from "./display-health";
 import { DisplayWatch } from "./display-watch";
 import { listDashboards, type DashboardSort } from "./dashboards";
-import { focusOnce, inputValue } from "./dom";
+import { focusOnce, focusWhenDrawn, inputValue } from "./dom";
 import {
   emit,
   type DashboardDialog,
   type DashboardReference,
   type GalleryFailure,
   type OdsEvent,
+  type SettingsTab,
 } from "./events";
 import { HealthWatch } from "./health-watch";
 import { strings } from "./strings";
@@ -376,6 +377,17 @@ export class OdsGallery extends LitElement {
     card?.focus({ preventScroll: true });
   }
 
+  /** Puts the focus back on the button that opened the settings. */
+  public async focusWayIn(tab: SettingsTab): Promise<void> {
+    await this.updateComplete;
+    const button = this.renderRoot.querySelector<HTMLElement>(
+      tab === "displays"
+        ? ".dashboard-displays-button"
+        : ".dashboard-settings-button"
+    );
+    if (button) void focusWhenDrawn(button);
+  }
+
   private openSettings(): void {
     emit(this, "settings-open", { tab: "overview" });
   }
@@ -570,10 +582,10 @@ export class OdsGallery extends LitElement {
   }
 
   private renderDisplaysButton(): TemplateResult {
-    const count = attentionCount(
-      this.displays.news?.displays,
-      this.health.news?.displays
-    );
+    const count = needingAttention(
+      this.displays.news?.displays ?? [],
+      this.health.readings
+    ).length;
     const { tabs } = strings.settings;
     const { needAttention } = strings.displays.health;
     const name =

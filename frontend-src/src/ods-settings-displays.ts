@@ -3,7 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BatteryMarkSaves } from "./battery-mark-saves";
-import { attentionCount, attentionFirst } from "./display-health";
+import { needingAttention } from "./display-health";
 import { DisplayWatch } from "./display-watch";
 import { focusedElement, focusOnce } from "./dom";
 import type { OdsEvent } from "./events";
@@ -12,6 +12,7 @@ import type { GuideNews } from "./guide-session";
 import { HealthWatch } from "./health-watch";
 import { createId } from "./ids";
 import { INTEGRATIONS_PAGE } from "./integrations-page";
+import { KeptPictures } from "./kept-pictures";
 import { MarginSaves } from "./margin-saves";
 import "./ods-display-details";
 import "./ods-display-overview";
@@ -76,6 +77,7 @@ export class OdsSettingsDisplays extends LitElement {
         margin: 0;
         color: var(--studio-muted);
         font-size: 13px;
+        overflow-wrap: anywhere;
       }
       ha-alert p {
         margin-bottom: 8px;
@@ -128,6 +130,7 @@ export class OdsSettingsDisplays extends LitElement {
 
   private readonly watch = new DisplayWatch(this);
   private readonly health = new HealthWatch(this);
+  private readonly pictures = new KeptPictures();
   /** The IDs as they stand in the list. New news mark a row, but do not move it. */
   private order: string[] = [];
   private readonly changes = new ScheduleChanges(() => this.requestUpdate());
@@ -154,20 +157,19 @@ export class OdsSettingsDisplays extends LitElement {
     this.hadFocus = Boolean(this.shadowRoot?.activeElement);
   }
 
-  /** Whether the condition is known, or will not be told soon. */
-  private get canOrder(): boolean {
-    return this.health.news !== undefined || this.health.isRefused;
-  }
-
   /** Only when the tab opens and when a display comes or goes. */
   private noteOrder(): void {
     const { displays } = this.watch.news ?? {};
-    if (!displays || !this.canOrder) return;
+    const { readings, isRefused } = this.health;
+    const isKnown = displays?.every(({ deviceId }) => readings.has(deviceId));
+    if (!displays || !(isKnown || isRefused)) return;
     const isSame =
       displays.length === this.order.length &&
       displays.every(({ deviceId }) => this.order.includes(deviceId));
     if (isSame) return;
-    this.order = attentionFirst(displays, this.health.news?.displays);
+    const first = needingAttention(displays, readings);
+    const ordered = new Set([...first, ...displays]);
+    this.order = [...ordered].map(({ deviceId }) => deviceId);
   }
 
   /** Each news once. Old ones say nothing about a command that failed after them. */
@@ -475,7 +477,10 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private renderRefused(): TemplateResult | typeof nothing {
-    if (!this.watch.isRefused) return nothing;
+    const isOld = [this.watch, this.health].some(
+      ({ news, isCurrent, isRefused }) => isRefused || (news && !isCurrent)
+    );
+    if (!isOld) return nothing;
     return html`
       <ha-alert alert-type="warning">${strings.displays.loadFailed}</ha-alert>
     `;
@@ -518,7 +523,8 @@ export class OdsSettingsDisplays extends LitElement {
         <ods-display-overview
           .hass=${this.hass}
           .display=${this.asShown(display)}
-          .health=${this.health.find(display.deviceId)}
+          .health=${this.health.readings.get(display.deviceId)}
+          .pictures=${this.pictures}
           .dashboards=${this.dashboards}
           @display-open=${this.onOpen}
         ></ods-display-overview>
@@ -535,7 +541,8 @@ export class OdsSettingsDisplays extends LitElement {
         data-display=${display.deviceId}
         .hass=${this.hass}
         .display=${this.asShown(display)}
-        .health=${this.health.find(display.deviceId)}
+        .health=${this.health.readings.get(display.deviceId)}
+        .pictures=${this.pictures}
         .dashboards=${this.dashboards}
         .tell=${this.tell}
         .failure=${this.changes.failureOf(display.deviceId)}
@@ -636,7 +643,11 @@ export class OdsSettingsDisplays extends LitElement {
         <ha-alert alert-type="error">${strings.displays.unreadable}</ha-alert>
       `;
     }
-    if (news.displays.length === 0) return this.renderNone();
+    if (news.displays.length === 0) {
+      // The line about those that were never reached says it better.
+      const isNone = !this.health.news?.neverReached.length;
+      return isNone ? this.renderNone() : html``;
+    }
     const opened = news.displays.find(
       ({ deviceId }) => deviceId === this.openedId
     );
@@ -645,25 +656,15 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private renderList(displays: ScheduledDisplay[]): TemplateResult {
-    if (!this.canOrder) {
+    if (this.order.length === 0) {
       return html`
         <p role="status">${strings.displays.loading}</p>
       `;
     }
-    const count = attentionCount(displays, this.health.news?.displays);
     const rows = this.order.flatMap(
       (id) => displays.find(({ deviceId }) => deviceId === id) ?? []
     );
     return html`
-      ${
-        count > 0
-          ? html`
-              <p class="attention">
-                ${strings.displays.health.needAttention(count)}
-              </p>
-            `
-          : nothing
-      }
       <ul class="list">
         ${repeat(
           rows,

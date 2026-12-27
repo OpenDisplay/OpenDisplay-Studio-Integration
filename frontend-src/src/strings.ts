@@ -11,7 +11,6 @@ import type {
   ScheduleErrorCode,
   SendCause,
   SendFailure,
-  UsualDashboard,
   WaitingReason,
 } from "./types";
 
@@ -881,38 +880,23 @@ export const strings = {
       title: "Condition",
       needAttention: (count: number): string =>
         count === 1 ? "1 needs attention" : `${count} need attention`,
-      dashboards: {
-        deleted: "The dashboard was deleted",
-        draft: "The dashboard is a draft",
-        broken: "The dashboard is broken",
-        other_size: "The dashboard has another size",
-      } satisfies Record<Exclude<UsualDashboard["state"], "ready">, string>,
-      notArrived: "The last picture did not arrive",
+      failed: "The last update failed",
       lastSent: (time: string): string => `Last sent: ${time} (not confirmed)`,
-      confirmedPicture: "Last confirmed picture",
-      sentPicture: "Last sent picture",
+      noPicture: "There is no picture of it.",
       /** The time stands in brackets, because it can have a day. */
       changedByOthers: (time: string): string =>
         `Something else sent to this display since (${time}), so it may show another picture now.`,
       neverReached: (names: string): string =>
         `Set up, but never reached: ${names}`,
-      openDevice: "Open in Home Assistant",
       unknown: "Unknown",
       bluetooth: "Bluetooth",
       reachable: "Reachable",
+      unreachable: "Not reachable by Bluetooth",
       signal: "Signal",
-      signals: {
-        strong: "Strong",
-        good: "Good",
-        weak: "Weak",
-        veryWeak: "Very weak",
-      },
       lastContact: "Last heard by Bluetooth",
-      model: "Model",
       firmware: "Firmware",
       colors: "Colors",
       has: "What it has",
-      hasOnceReached: "Known once Home Assistant reaches the display",
       noParts: "No buttons or other extras",
       unknownParts: (names: string): string => `Unknown: ${names}`,
       parts: {

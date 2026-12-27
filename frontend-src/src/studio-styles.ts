@@ -479,6 +479,28 @@ export const factStyles = css`
   }
 `;
 
+/** What became of a send to a display. */
+export const sendStyles = css`
+  .what {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard {
+    min-width: 0;
+    font-weight: 600;
+  }
+  time {
+    flex: none;
+  }
+  time,
+  .note {
+    color: var(--studio-muted);
+    font-size: 11px;
+  }
+`;
+
 /** What is on a page inside the settings of a display. */
 export const pageStyles = css`
   :host {

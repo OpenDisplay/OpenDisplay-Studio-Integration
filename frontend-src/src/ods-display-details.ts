@@ -23,6 +23,7 @@ import { focusOnce, inputValue } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import type { GuideNews } from "./guide-session";
 import type { DisplaySave } from "./display-saves";
+import type { KeptPictures } from "./kept-pictures";
 import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf } from "./moment-text";
@@ -134,6 +135,7 @@ export class OdsDisplayDetails extends LitElement {
   /** They are of one display and never get another one. */
   @property({ attribute: false }) public display!: ScheduledDisplay;
   @property({ attribute: false }) public health?: DisplayHealth;
+  @property({ attribute: false }) public pictures!: KeptPictures;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
   /** Why the last change was not stored. */
   @property() public failure = "";
@@ -267,7 +269,7 @@ export class OdsDisplayDetails extends LitElement {
     const facts =
       isLoaded && width !== null && height !== null
         ? [strings.common.sizeInPixels(width, height)]
-        : [];
+        : [strings.displays.unreachable];
     return html`
       <header>
         <h2>${name}</h2>
@@ -592,6 +594,7 @@ export class OdsDisplayDetails extends LitElement {
         .hass=${this.hass}
         .display=${this.display}
         .health=${this.health}
+        .pictures=${this.pictures}
       ></ods-display-condition>
       ${usesList(this.display) ? nothing : this.renderDashboard()}
       ${this.renderList()} ${this.renderAutomatic()} ${this.renderNextUpdate()}

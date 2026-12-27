@@ -140,12 +140,12 @@
   file. "Last sends" also keeps the last update that is known to have reached the display, however
   many failed since.
 - See at a glance which displays need your attention. The list of displays puts them first and says
-  why, such as a deleted dashboard, a picture that did not arrive or a low battery, beside a small
-  copy of the last picture. In the list of dashboards the new button "Displays" leads there and
+  why, such as a deleted dashboard, an update that failed or a low battery, beside a small copy
+  of the last picture. In the list of dashboards the new button "Displays" leads there and
   counts them. Displays that are set up but were never reached are named too.
 - Check the condition of a display. Its details begin with the last picture that is known to have
   arrived, when that was, and apart from it what waits or did not get there. Below that they say how
-  full the battery is, whether the display can be reached, its signal and last contact, its model and
+  full the battery is, whether Bluetooth reaches the display, its signal and last contact, its
   firmware, and what it has. What nobody knows is called unknown.
 - See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
   right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
