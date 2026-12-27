@@ -49,7 +49,13 @@ import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
 import { itemLocks } from "./locks";
-import { usesNativeColors } from "./color-settings";
+import { makesColors, usesNativeColors } from "./color-settings";
+import {
+  DITHERING_CHOICES,
+  ditheringField,
+  ditheringHelp,
+  ditheringOf,
+} from "./dithering";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
 import { sharedSettings, type SharedField } from "./shared-fields";
@@ -1893,7 +1899,40 @@ export class OdsInspector extends LitElement {
         <div class="section-body">
           ${this.renderValueFields(item, "appearance")}
           ${this.renderPhotoPart(item)} ${this.renderAdvancedFields(item)}
+          ${this.renderDithering(item)}
         </div>
+      </details>
+    `;
+  }
+
+  private onDitheringChoice(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    const choice = DITHERING_CHOICES.find((known) => known === value);
+    if (choice) emit(this, "dithering-change", { choice });
+  }
+
+  private renderDithering(item: StudioItem): TemplateResult {
+    return html`
+      <div class="value-fields">
+        <ods-value-field
+          class="value-field wide"
+          .field=${ditheringField()}
+          .value=${ditheringOf(item, this)}
+          .disabled=${item.locked || !makesColors(this.hasColorLibrary)}
+          @primitive-field-change=${this.onDitheringChoice}
+        ></ods-value-field>
+      </div>
+      ${this.renderHelp(ditheringHelp(item, this))}
+    `;
+  }
+
+  /** For what has no section with colors of its own. */
+  private renderColors(item: StudioItem): TemplateResult {
+    return html`
+      <details class="inspector-section" open>
+        <summary>${strings.colorSettings.title}</summary>
+        <div class="section-body">${this.renderDithering(item)}</div>
       </details>
     `;
   }
@@ -1938,7 +1977,7 @@ export class OdsInspector extends LitElement {
   private renderContainerBackground(
     item: ContainerItem
   ): TemplateResult | typeof nothing {
-    if (item.grouped) return nothing;
+    if (item.grouped) return this.renderColors(item);
     return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.background}</summary>
@@ -1948,6 +1987,7 @@ export class OdsInspector extends LitElement {
               this.renderBackgroundField(item, field)
             )}
           </div>
+          ${this.renderDithering(item)}
         </div>
       </details>
     `;
@@ -1963,6 +2003,7 @@ export class OdsInspector extends LitElement {
             : this.renderLayoutSection(item)
         }
         ${this.renderTouch(item)} ${this.renderWidgetSettings(item)}
+        ${this.isBasic ? nothing : this.renderColors(item)}
       `;
     }
     if (item.kind === "container") {

@@ -2630,12 +2630,12 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
   - [x] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
   - [x] **17.2b** The option in the dashboard settings, free colors, and what the panel says. Another
     display keeps the colors of a dashboard.
-- [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
+- [x] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
   container. The closest setting wins, and Image elements start with it on, also with an SVG
   drawing. "Off" is the normal look: text, icons and lines are solid, light areas can have dots. The
   properties show the setting only in Advanced; the YAML tab takes it in both.
   - [x] **17.3-1** The setting in the backend and in the YAML tab.
-  - [ ] **17.3-2** The setting in the properties.
+  - [x] **17.3-2** The setting in the properties.
 - [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
   handling and changes only the view.
 - [ ] **17.5 Shades made of dots.** The color picker offers them for fills, for the display of the

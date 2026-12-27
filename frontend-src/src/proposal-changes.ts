@@ -36,6 +36,7 @@ const ownLabels = (): Record<string, string | undefined> => {
     "layout.padding": fields.innerPadding,
     visible: expression.visibleLabel,
     rotation: inspector.rotation,
+    dithering: strings.dithering.label,
     background: fields.background,
     language: fields.language,
     timeFormat: fields.timeFormat,

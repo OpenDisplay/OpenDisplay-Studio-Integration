@@ -1649,3 +1649,10 @@ It can only be opened as a separate Draft.
 
 Accepted: after Studio is loaded again, the proposal can be applied.
 Since: 22.2b
+
+## Dithering is not among the settings that several elements share
+
+With several elements selected, the properties have no Dithering, and a template cannot decide it.
+
+Accepted: a container or group around them sets it for all, except for an Image, which has its own.
+Since: 17.3-2

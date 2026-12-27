@@ -475,6 +475,7 @@ After validation `options` holds every declared option, not only these two.
 | `frame.x`, `frame.y` | Integers from minus one to two times the display's size along that side |
 | `frame.width`, `frame.height` | Integers from 1 to twice the display's size. Below `minSize` the editor shows a warning |
 | `rotation` | 90, 180 or 270: degrees clockwise about the middle of `frame`, which stays the upright one. Not there when upright. Not in a basic dashboard, and not directly in an automatic container |
+| `dithering` | `on`, `off` or `inherit`: whether the Inklet is made of dots. It counts for all it draws. Without it the photos of the Inklet are dithered, and the rest is like what the Inklet is in |
 | `layout.padding` | 0 to 128, default 0. Shrinks the box the renderer gets |
 | `expressions.visible` | A Home Assistant template. The only expression an Inklet can have |
 | `region` | Basic dashboards only |

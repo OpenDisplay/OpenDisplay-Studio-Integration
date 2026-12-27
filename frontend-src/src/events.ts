@@ -28,6 +28,7 @@ import type {
   DashboardMode,
   DashboardVersion,
   Display,
+  DitheringChoice,
   ScheduleChange,
   ScheduledDisplay,
   GridLayout,
@@ -344,6 +345,7 @@ export interface OdsEventMap {
   "inspector-resize": { width: number };
   "item-number-change": { key: string; value: number };
   "rotation-change": { degrees: number };
+  "dithering-change": { choice: DitheringChoice };
   "full-side-change": { side: FullSide; isFull: boolean };
   "display-number-change": {
     key: "padding" | "snapSize";

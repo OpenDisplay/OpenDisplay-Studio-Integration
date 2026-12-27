@@ -231,6 +231,7 @@ import {
   type Direction,
 } from "./region-splits";
 import { withRotation } from "./rotation";
+import { setDithering } from "./dithering";
 import { turnableIds, turnRight } from "./turn-items";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
 import {
@@ -5967,6 +5968,13 @@ export class OdsApp extends LitElement {
     this.mutate((next) => replaceItem(next, withRotation(item, degrees)));
   }
 
+  private onDitheringChange(event: OdsEvent<"dithering-change">): void {
+    const { selectedItemId: id, primitives } = this;
+    this.mutate((dashboard) =>
+      setDithering({ dashboard, primitives }, id, event.detail.choice)
+    );
+  }
+
   private onContainerBackgroundChange(
     event: OdsEvent<"container-background-change">
   ): void {
@@ -6507,6 +6515,7 @@ export class OdsApp extends LitElement {
         @settings-open=${this.openSettings}
         @full-side-change=${this.onFullSideChange}
         @rotation-change=${this.onRotationChange}
+        @dithering-change=${this.onDitheringChange}
         @container-background-change=${this.onContainerBackgroundChange}
         @expression-change=${this.onExpressionChange}
         @binding-change=${this.onBindingChange}
