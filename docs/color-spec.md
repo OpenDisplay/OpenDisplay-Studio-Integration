@@ -1,7 +1,8 @@
 # Color and dithering
 
-Written 23 December 2026. **Nothing here is built yet.** This spec belongs to the color targets in
-the [feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
+Written 23 December 2026. **No picture uses it yet.** Only the module that talks to the library is
+built, `native_colors.py`. This spec belongs to the color targets in the
+[feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
 colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
 The steps are in phase 17 of the [roadmap](../ROADMAP.md).
 
@@ -92,7 +93,9 @@ only one copy of a package, and the two OpenDisplay integrations need different 
 - With version 7.1 or newer installed, everything in this spec works.
 - With an older version or none, Studio sends full color as it does today, and says in the display
   settings that these options need OpenDisplay from HACS.
-- Only one module of Studio talks to the library.
+- Only one module of Studio talks to the library. It uses the copy that OpenDisplay has loaded and
+  never loads one itself. Home Assistant may still exchange the package when it sets up OpenDisplay,
+  and the copy that was loaded first stays in memory for both integrations.
 - The measured colors come from `py-opendisplay`. The function for them, `get_palette_for_display`,
   is not part of its public interface yet, so that has to change there first.
 
