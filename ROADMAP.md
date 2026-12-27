@@ -2952,7 +2952,8 @@ works without it.
     assistants. It cannot recognize everything: what a plain sentence says is sent. It can also
     ask which Inklets and primitives there are and what each can be set to, and find the entities
     that are shared with assistants, without their values. It is told how a dashboard is written,
-    with the limits of the validators. It cannot propose anything yet.
+    with the limits of the validators. It cannot propose anything yet: the backend can read the YAML
+    of a proposal as the editor does, but no tool uses that.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a
