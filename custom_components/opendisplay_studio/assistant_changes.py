@@ -25,6 +25,7 @@ _BESIDE: Final = {
     "remove": set[str](),
     "dashboard": {"clear"},
 }
+OPERATIONS: Final = _BESIDE.keys()
 # Only another operation changes them, or nothing does.
 _FIXED: Final = frozenset({"id", "kind", "children"})
 _OF_DASHBOARD: Final = frozenset({"name", "language", "timeFormat", "layout"})
@@ -176,6 +177,31 @@ def changed_design(design: Element, operations: object) -> Changes:
             message = f"Operation {number}: {err}"
             raise DashboardValidationError(message) from None
     return changes
+
+
+def applicable_changes(
+    design: Element, operations: list[Element]
+) -> tuple[Element, list[Element]]:
+    """
+    Return a copy of a newer design with the operations that are still possible.
+
+    The others are returned too. One that needs what such a one would add is one more.
+    """
+    possible = operations
+    while True:
+        changes = Changes(deepcopy(design))
+        for operation in possible:
+            try:
+                changes.apply(deepcopy(operation))
+            except DashboardValidationError:
+                # It may be half done, so begin again without it.
+                possible = [one for one in possible if one is not operation]
+                break
+        else:
+            failed = [
+                one for one in operations if not any(one is it for it in possible)
+            ]
+            return changes.design, failed
 
 
 def _new_ids(item: object) -> list[str]:

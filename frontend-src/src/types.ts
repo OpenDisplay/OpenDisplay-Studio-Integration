@@ -990,6 +990,35 @@ export interface Note {
   names: string[];
 }
 
+/** What an AI assistant proposes and the user has not reviewed yet. */
+export interface WaitingProposal {
+  id: string;
+  /** Another one after each correction of the assistant. */
+  revision: number;
+  createdAt: string;
+  /** The integration of Home Assistant that the assistant came through. */
+  client: string;
+  /** `null` for a new dashboard. */
+  dashboardId: string | null;
+  name: string;
+}
+
+/** What a proposal does to the newest work of the user. */
+export interface ProposalReview {
+  revision: number;
+  note: string;
+  /** If not, both dashboards are as the assistant knew them, for a separate Draft. */
+  canApply: boolean;
+  /** `null` for a new dashboard. */
+  before: Dashboard | null;
+  dashboard: Dashboard;
+  /** What is not possible any more and was left out, with the name of the element if known. */
+  failed: Array<{
+    operation: "set" | "add" | "remove" | "dashboard";
+    name: string | null;
+  }>;
+}
+
 /** What the backend makes of a dashboard for another display. */
 export interface DisplayChange {
   content: Pick<Dashboard, "items">;

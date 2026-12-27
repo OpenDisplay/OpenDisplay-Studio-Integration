@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from homeassistant.util.dt import utcnow
 
+from .listeners import Listeners
 from .validation import RefusedError
 
 if TYPE_CHECKING:
@@ -68,8 +69,9 @@ class Proposal:
 class Proposals:
     """The proposals that wait. One leaves when it is old, never for another one."""
 
-    def __init__(self) -> None:
-        """Begin without any."""
+    def __init__(self, listeners: Listeners[()] | None = None) -> None:
+        """Begin without any, with the listeners of the proposals before."""
+        self.listeners = listeners or Listeners[()]("Could not tell of the proposals")
         self._waiting: dict[str, Proposal] = {}
 
     def waiting(self) -> list[Proposal]:
@@ -106,4 +108,19 @@ class Proposals:
             draft,
         )
         self._waiting[proposal.proposal_id] = proposal
+        self.listeners.tell()
         return proposal
+
+    def get(self, proposal_id: str) -> Proposal:
+        """Return a proposal that waits."""
+        for proposal in self.waiting():
+            if proposal.proposal_id == proposal_id:
+                return proposal
+        raise RefusedError("proposal_unknown", "This proposal does not wait any more")
+
+    def discard(self, proposal_id: str, revision: int) -> None:
+        """Forget a proposal, unless it was corrected after this revision."""
+        proposal = self._waiting.get(proposal_id)
+        if proposal is not None and proposal.revision == revision:
+            del self._waiting[proposal_id]
+            self.listeners.tell()

@@ -1561,3 +1561,11 @@ none either while the display is not loaded, for its colors, its "Display mode" 
 
 Accepted: a failure is in the log, and the reason is there again once the display is loaded.
 Since: 17.2b-2
+
+## An open list of proposals can show one that is too old
+
+A proposal of an assistant is gone after 7 days. A list that is open at that moment shows it until
+the next proposal comes or goes. A review of it then says that it does not wait any more.
+
+Accepted: a timer for this would be more code than the case is worth.
+Since: 22.2a

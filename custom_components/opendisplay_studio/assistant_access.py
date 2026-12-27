@@ -112,7 +112,9 @@ class _Offer:
 
     def _withdraw(self) -> None:
         # Another object, so that a call that has begun before does not add to it.
-        self._hass.data[DOMAIN].proposals = Proposals()
+        listeners = self._hass.data[DOMAIN].proposals.listeners
+        self._hass.data[DOMAIN].proposals = Proposals(listeners)
+        listeners.tell()
         unregister, self._unregister = self._unregister, None
         if unregister is not None:
             unregister()
