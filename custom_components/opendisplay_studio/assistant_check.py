@@ -9,9 +9,13 @@ a value of the home. The picture itself is thrown away.
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final
 
+from homeassistant.helpers.json import json_bytes
+
 from .assistant_hiding import without_secrets
+from .assistant_tools import MAX_ANSWER
 from .const import DOMAIN
 from .delivery import DashboardCheckError, async_render_dashboard
 from .outside_access import Access
@@ -36,6 +40,13 @@ UNFINISHED: Final = {
 }
 
 
+SHORTENED: Final = {
+    "code": "check_shortened",
+    "elements": [],
+    "message": "Much does not fit, so a part of the check is left out here.",
+}
+
+
 async def async_told_of_check(
     hass: HomeAssistant, dashboard: Dashboard, warnings: Warnings
 ) -> dict[str, Any]:
@@ -48,7 +59,11 @@ async def async_told_of_check(
         # One for all assistants, so that they leave a render place for the displays.
         async with asyncio.timeout(CHECK_SECONDS), hass.data[DOMAIN].proposal_check:
             drawn = await async_render_dashboard(
-                hass, dashboard, for_device=False, access=Access.NOTHING
+                # An Inklet can change what it gets, but not what the user reviews.
+                hass,
+                deepcopy(dashboard),
+                for_device=False,
+                access=Access.NOTHING,
             )
     except TimeoutError:
         return {"warnings": [*warnings, UNFINISHED]}
@@ -56,6 +71,20 @@ async def async_told_of_check(
         failed = {"code": "check_failed", "elements": [], "message": str(err)}
         return {"warnings": [*warnings, failed]}
     return _told(drawn.compiled, warnings)
+
+
+def shortened(
+    answer: dict[str, Any], told: dict[str, Any], own_warnings: Warnings
+) -> dict[str, Any]:
+    """Add as much of the check as an answer can have, at least the own warnings."""
+    for part in (
+        told,
+        {"warnings": [*told["warnings"], SHORTENED]},
+        {"warnings": [*own_warnings, SHORTENED]},
+    ):
+        if len(json_bytes({**answer, **part})) <= MAX_ANSWER:
+            return {**answer, **part}
+    return {**answer, "warnings": own_warnings}
 
 
 def _told(compiled: CompiledDashboard, warnings: Warnings) -> dict[str, Any]:
@@ -68,10 +97,11 @@ def _told(compiled: CompiledDashboard, warnings: Warnings) -> dict[str, Any]:
 
 def _told_warning(warning: RenderWarning) -> dict[str, Any]:
     """Return a warning with the id of its element, because a name can be private."""
-    told = without_secrets(warning.as_dict())
+    told = warning.as_dict()
     told.pop("itemName", None)
     item_id = told.pop("itemId", None)
-    return {"elements": [] if item_id is None else [item_id], **told}
+    elements = [] if item_id is None else [item_id]
+    return {"elements": elements, **without_secrets(told)}
 
 
 def _left_out(unchecked: Unchecked) -> dict[str, list[str]]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock
 
@@ -307,11 +308,56 @@ async def test_what_cannot_be_drawn_is_kept_with_a_warning(
     assert len(waiting(reader)) == 1
 
 
+async def test_the_check_cannot_change_what_is_kept(
+    reader: Assistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draw = delivery.async_render_dashboard
+
+    async def draw_and_change(
+        hass: HomeAssistant, content: Item, **options: Any
+    ) -> Any:
+        content["items"][0]["primitive"]["value"] = "Changed"
+        return await draw(hass, content, **options)
+
+    monkeypatch.setattr(assistant_check, "async_render_dashboard", draw_and_change)
+
+    await propose(reader, write_yaml({"items": [text("Mine")]}))
+
+    [proposal] = waiting(reader)
+    assert proposal.draft.content["items"][0]["primitive"]["value"] == "Mine"
+
+
+@pytest.mark.parametrize(
+    ("count", "codes"),
+    [
+        (60, {"web_address", "below_minimum_size", "elements_dropped"}),
+        (90, {"web_address"}),
+    ],
+    ids=["without positions", "without warnings of the check"],
+)
+async def test_a_proposal_with_a_long_answer_is_kept_and_told_shorter(
+    reader: Assistant, count: int, codes: set[str]
+) -> None:
+    small = widget("sensor-card", {"entities": [{"id": SHARED}]})
+    small["frame"] = {"x": 0, "y": 0, "width": 20, "height": 20}
+    many = [{**small, "id": f"{number}-{'a' * 60}"} for number in range(count)]
+
+    answer = await propose(reader, json.dumps({"items": [image(), *many]}))
+
+    told = {one["code"] for one in answer["warnings"]}
+    assert told == {*codes, "check_shortened"}
+    assert not answer.keys() & {"positions", "not_checked"}
+    assert len(json.dumps(answer, separators=(",", ":"))) <= 32 * 1024
+    assert len(waiting(reader)) == 1
+
+
 async def test_the_check_tells_what_does_not_fit_but_no_value_of_the_home(
     hass: HomeAssistant, reader: Assistant
 ) -> None:
     template = {"x": f"{{{{ states('{SHARED}') }}}}"}
     small = {**widget("sensor-card", {"entities": [{"id": SHARED}]}), "name": "s3cret"}
+    # As long as a token.
+    small["id"] = "ab12" * 8
     small["frame"] = {"x": 0, "y": 50, "width": 20, "height": 20}
     moved = text(expressions=template)
     # A warning quotes the font, and this one looks like a token.
@@ -330,7 +376,8 @@ async def test_the_check_tells_what_does_not_fit_but_no_value_of_the_home(
     assert first["not_checked"] == {"t": ["x"], "image": ["picture"]}
     sizes = [one for one in first["warnings"] if "excess" in one]
     assert sizes
-    assert all(one["elements"] == ["card"] for one in sizes)
+    assert all(one["elements"] == [small["id"]] for one in sizes)
+    assert small["id"] in first["positions"]
     assert not [one for one in ("4711", "s3cret") if one in str(first)]
 
 

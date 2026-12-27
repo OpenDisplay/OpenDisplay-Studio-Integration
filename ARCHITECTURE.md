@@ -1538,10 +1538,14 @@ switch (`assistant_access`).
   names elements by their ids and does not repeat the address.
 - Before a proposal is kept, `assistant_check.py` draws it with `Access.NOTHING`
   ([What a picture may read](#what-a-picture-may-read)) and throws the picture away. The answer has
-  the warnings, `positions` (the bounds of each element by its id) and `not_checked` (the fields
-  with a template or a binding, and `picture`). It has no name of an element. All assistants together
-  have one check at a time, so a render place stays free for the displays. With waiting it takes at
-  most 40 seconds. If it does not finish or fails, the proposal is kept with a warning.
+  the warnings, `positions` and `not_checked`, with the ids of the elements but not their names.
+  `positions` has the bounds before anything is turned. What is not laid out has none, such as a
+  hidden child of an automatic container. `not_checked` has the fields with a template or a binding,
+  and `picture` for each element with a picture that a gray box stood for in the drawing.
+- All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
+  stopped, the old drawing can hold its render place until it ends. If a check does not finish or
+  fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first
+  `positions` and `not_checked`, then also the warnings of the check, and says so.
 - `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
   that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.

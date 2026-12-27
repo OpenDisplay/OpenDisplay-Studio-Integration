@@ -16,7 +16,7 @@ import voluptuous as vol
 from homeassistant.helpers import llm
 
 from .assistant_access import Refusal, async_refusal
-from .assistant_check import async_told_of_check
+from .assistant_check import async_told_of_check, shortened
 from .assistant_hiding import HIDDEN, is_shared, without_secret
 from .assistant_proposals import KEPT_FOR, Draft, Proposals
 from .assistant_tools import (
@@ -103,8 +103,8 @@ class ProposingTool(StudioTool):
             checked = await self.async_checked(hass, inputs)
             told = await async_told_of_check(hass, checked.content, checked.warnings)
             # The id counts for the limit before there is one.
-            answer = {"proposal_id": NO_ID, "status": STATUS, **told}
-            answer = within_limit(answer, TOO_LARGE)
+            answer = {"proposal_id": NO_ID, "status": STATUS}
+            answer = within_limit(shortened(answer, told, checked.warnings), TOO_LARGE)
             refusal = await async_refusal(hass, llm_context.context)
             if refusal is None and hass.data[DOMAIN].proposals is not proposals:
                 refusal = FORGOTTEN
