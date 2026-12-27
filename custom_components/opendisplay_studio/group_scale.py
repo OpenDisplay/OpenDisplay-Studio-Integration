@@ -18,10 +18,14 @@ from math import floor
 from typing import Any, Final
 
 from .basic_layout import working_area
+from .flatten import frame_box
 from .item_fit import CORNERS
 from .items import element_label
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES
+from .odl import Box
 from .primitives import PrimitiveRegistry, resolve_limit
+from .quarter_turn import turn_of_frames
+from .validation import size_limit
 
 # The sizes of what can be cut off when it does not get small enough. A thin line that
 # stays one pixel wide does no harm.
@@ -47,11 +51,11 @@ class GroupScale:
         if item["kind"] == "primitive":
             self._scale_primitive(scaled)
         elif item["kind"] == "widget":
-            _scale_box(scaled["frame"], self.factor)
+            _scale_frame(scaled, self.factor)
             padding = item["layout"]["padding"]
             scaled["layout"]["padding"] = _rounded(padding * self.factor)
         else:
-            _scale_box(scaled, self.factor)
+            _scale_frame(scaled, self.factor)
             for look in filter(None, map(scaled.get, BACKGROUNDS)):
                 for key in ("width", "radius"):
                     look[key] = _scaled_length(look[key], self.factor)
@@ -121,21 +125,50 @@ def group_on_display(
     """
     Return a validated group for a display that is not the one it was made for.
 
-    On one that is as large or larger it stays as it is, even if it hangs out.
+    On one that is as large or larger it stays as it is, even if it hangs out. A turned
+    group has to fit as it is seen, but its frame is stored upright.
     """
     sides = ("width", "height")
     if all(display[side] >= made_for[side] for side in sides):
         return PlacedGroup(group)
     area = working_area(display["width"], display["height"], display["padding"])
-    factor = min(1, area.width / group["width"], area.height / group["height"])
+    seen = _turned_box(group)
+    factor = min(
+        1,
+        area.width / seen.width,
+        area.height / seen.height,
+        # Only a turned group can fit and still be too long for its upright frame.
+        *(size_limit(display[side]) / group[side] for side in sides),
+    )
     scale = GroupScale(factor, display, primitives)
     scaled = group if factor == 1 else scale.of(group)
-    placed = {
-        **scaled,
-        "x": _within(group["x"], area.x, area.x + area.width - scaled["width"]),
-        "y": _within(group["y"], area.y, area.y + area.height - scaled["height"]),
-    }
+    placed = {**scaled}
+    small = _turned_box(placed)
+    _put(
+        placed,
+        _within(seen.x, area.x, area.right - small.width),
+        _within(seen.y, area.y, area.bottom - small.height),
+    )
     return PlacedGroup(placed, scale.templated, scale.minimum)
+
+
+def _turned_box(item: dict[str, Any]) -> Box:
+    """Return the box that a container or an Inklet fills after its own turn."""
+    frame = frame_box(item, 0, 0)
+    return turn_of_frames([(frame, item.get("rotation", 0))]).box(frame)
+
+
+def _put(item: dict[str, Any], x: int, y: int) -> None:
+    """Move a container or an Inklet so that its turned box begins here."""
+    box = _turned_box(item)
+    frame = _frame(item)
+    frame["x"] += x - box.x
+    frame["y"] += y - box.y
+
+
+def _frame(item: dict[str, Any]) -> dict[str, Any]:
+    frame: dict[str, Any] = item if item["kind"] == "container" else item["frame"]
+    return frame
 
 
 def _within(value: int, first: int, last: int) -> int:
@@ -152,9 +185,13 @@ def _scaled_length(value: float, factor: float) -> int:
     return max(1, _rounded(value * factor)) if value > 0 else 0
 
 
-def _scale_box(box: dict[str, Any], factor: float) -> None:
-    box.update({key: _rounded(box[key] * factor) for key in ("x", "y")})
-    box.update({key: _scaled_length(box[key], factor) for key in ("width", "height")})
+def _scale_frame(item: dict[str, Any], factor: float) -> None:
+    """Scale a frame as it is seen, so that rounding keeps turned things together."""
+    seen = _turned_box(item)
+    frame = _frame(item)
+    for key in ("width", "height"):
+        frame[key] = _scaled_length(frame[key], factor)
+    _put(item, _rounded(seen.x * factor), _rounded(seen.y * factor))
 
 
 def _is_measure(entry: dict[str, Any]) -> bool:

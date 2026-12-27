@@ -40,7 +40,7 @@ from .expressions import (
     has_expressions,
     without_values_of_home,
 )
-from .flatten import Placed, background_element, flatten_items
+from .flatten import Placed, background_element, flatten_items, frame_box
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .hanging_runs import HangingRunError, RunLimit
@@ -63,7 +63,8 @@ from .prepared_primitives import (
     prepare_primitives,
     with_exact_text,
 )
-from .raw_yaml import raw_elements
+from .quarter_turn import turn_of_frames
+from .raw_yaml import TurnedCode, async_raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
 from .validation import is_expression
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
 
     from .data_providers.resolver import DisplayData
     from .data_providers.shared_readings import SharedReadings
+    from .quarter_turn import FrameTurn
 
 # Runs a function with these arguments in a thread, and returns what it returns.
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
@@ -85,8 +87,15 @@ type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
 # Returns an element of the Code view with what keeps it sharp after a quarter turn.
 type MakeSharp = Callable[[dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]]
+# Returns what turns the Inklets and containers of the Code view.
+type MakeTurned = Callable[[CompiledDashboard], TurnedCode]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
+# How far beside the display something may be for each of its turns, and still count. Made
+# smaller for the frame of a display it can get nearer: its point and its places are
+# rounded down, by less than two pixels together, at half the size or more. One picture
+# too many is better than a clock that stands still.
+TURNED_REACH: Final = 4
 # How long an Inklet may draw until it counts as one that never ends.
 LATE_SECONDS: Final = 30
 
@@ -106,6 +115,7 @@ class CompiledDashboard:
     elements: list[dict[str, Any]]
     # The id of the item that each of `elements` belongs to.
     element_items: list[str]
+    # Where each item is before any turn.
     item_bounds: dict[str, dict[str, int]]
     warnings: list[RenderWarning]
     dependencies: Resolution
@@ -113,11 +123,13 @@ class CompiledDashboard:
     yaml: str
     data_ms: float
     compile_ms: float
+    # The turns of each item that is turned or in something turned, the outermost first.
+    turns: dict[str, tuple[FrameTurn, ...]] = field(default_factory=dict)
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
     # Turned primitives by item id, to find what they turn about.
-    turned: dict[str, dict[str, Any]] = field(default_factory=dict)
+    turned_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
     unchecked: Unchecked = field(default_factory=Unchecked)
@@ -183,18 +195,19 @@ def _bounds(placed: Placed, primitives: dict[str, PreparedPrimitive]) -> Box:
     item = placed.item
     if item["kind"] == "primitive":
         return primitives[item["id"]].box
-    frame = item if item["kind"] == "container" else item["frame"]
-    box = Box(frame["x"], frame["y"], frame["width"], frame["height"])
-    return box.moved(placed.x, placed.y)
+    return frame_box(item, placed.x, placed.y)
 
 
-def _on_display(bounds: Box, display: DisplayContext) -> bool:
-    """Whether a nonempty absolute frame survives the device crop."""
+def _on_display(placed: Placed, display: DisplayContext) -> bool:
+    """Whether a nonempty frame survives the device crop, after its turns."""
+    upright = frame_box(placed.item, placed.x, placed.y)
+    bounds = turn_of_frames(placed.turns).box(upright)
+    reach = TURNED_REACH * len(placed.turns)
     return (
-        bounds.x < display.width
-        and bounds.right > 0
-        and bounds.y < display.height
-        and bounds.bottom > 0
+        bounds.x < display.width + reach
+        and bounds.right > -reach
+        and bounds.y < display.height + reach
+        and bounds.bottom > -reach
     )
 
 
@@ -320,15 +333,6 @@ def _without_marks(
         for element in elements
     ]
     return plain, items
-
-
-def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
-    """Return the ids of the texts drawn with the renderer's exact text layout."""
-    return {
-        item_id
-        for item_id, primitive in primitives.items()
-        if primitive.element is not None and primitive.element.get("exact_layout")
-    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -603,19 +607,21 @@ def _render_widget(
     return visible, warnings
 
 
-async def _async_code(
+async def _async_code(  # noqa: PLR0913, PLR0917
     written: list[dict[str, Any]],
     widget_elements: dict[str, list[dict[str, Any]]],
     primitives: dict[str, PreparedPrimitive],
     arrangement: Arrangement,
     sharp: MakeSharp | None,
+    turned: TurnedCode | None,
 ) -> str:
     """Return the text of the Code view."""
-    elements = raw_elements(
+    elements = await async_raw_elements(
         flatten_items(arrangement.place(written)),
         widget_elements,
-        _exact_texts(primitives),
-        arrangement.primitives,
+        primitives,
+        arrangement.primitives.keys(),
+        turned,
     )
     if sharp is not None:
         elements = [
@@ -905,6 +911,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     *,
     with_code: bool = True,
     sharp: MakeSharp | None = None,
+    turned: MakeTurned | None = None,
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
     run_limited: RunLimited = _async_run_unlimited,
@@ -918,10 +925,12 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
     quarter of the time of a picture, and only the editor shows it. `sharp` gives its
-    turned elements the point that they turn about in the picture. `run_job` runs each
-    calculation in a thread, one job for the layouts and one for the primitives.
-    `run_limited` does it for each Inklet, which is code that may never return. So other
-    pictures get their turn between the Inklets of this one.
+    turned elements the point that they turn about in the picture. Without `turned`
+    it shows turned Inklets and containers upright.
+
+    `run_job` runs each calculation in a thread, one job for the layouts and one for the
+    primitives. `run_limited` does it for each Inklet, which is code that may never
+    return. So other pictures get their turn between the Inklets of this one.
 
     `displayData` is about the display `device_id`, or else about the linked one. With
     `shared` the picture shows the same time and data as others of the same dashboard.
@@ -962,8 +971,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     resolution.entities |= resolver.source_ids
     data_done = monotonic()
     # Only widgets lay text out by font name; most dashboards never need the folder.
-    font_dirs = font_directories(hass) if jobs else ()
-    display = _display_context(dashboard["display"], font_dirs)
+    display = _display_context(
+        dashboard["display"], font_directories(hass) if jobs else ()
+    )
     arrangement = await _async_arrange(items, registry, display, run_job)
     warnings.extend(arrangement.warnings)
     placed_items = _place_items(items, arrangement, jobs)
@@ -1011,7 +1021,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     )
     elements, element_items = _without_marks(elements)
     compiled_done = monotonic()
-    return CompiledDashboard(
+    compiled = CompiledDashboard(
         elements=elements,
         element_items=element_items,
         example_messages=await _async_passed_messages(gate, example_messages),
@@ -1020,29 +1030,26 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
             for item_id, drawn in widget_elements.items()
             if drawn
             and jobs[item_id].awaiting_source
-            and _on_display(Box(**item_bounds[item_id]), display)
+            and _on_display(jobs[item_id].placed, display)
         },
         item_bounds=item_bounds,
+        turns={
+            placed.item["id"]: placed.turns for placed in placed_items if placed.turns
+        },
         warnings=warnings,
         dependencies=resolution,
-        yaml=(
-            await _async_code(
-                inputs.written, widget_elements, primitives, arrangement, sharp
-            )
-            if with_code
-            else ""
-        ),
+        yaml="",
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned=_turned_primitives(placed_items, primitives),
+        turned_primitives=_turned_primitives(placed_items, primitives),
         next_changes=_next_changes(
             [
                 jobs[item_id]
                 for item_id in widget_elements
                 # A picture or a plot that could not be read is left out by now.
                 if item_id in element_items
-                and _on_display(Box(**item_bounds[item_id]), display)
+                and _on_display(jobs[item_id].placed, display)
             ],
             resolver,
         ),
@@ -1050,4 +1057,19 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         # Only what is drawn for a display that it is sent to has readings to share.
         display_data={} if shared is None else _display_data(jobs, resolver),
         is_settled=any(job.settled for job in jobs.values()),
+    )
+    return (
+        replace(
+            compiled,
+            yaml=await _async_code(
+                inputs.written,
+                widget_elements,
+                primitives,
+                arrangement,
+                sharp,
+                turned(compiled) if turned and compiled.turns else None,
+            ),
+        )
+        if with_code
+        else compiled
     )

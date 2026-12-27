@@ -12,7 +12,9 @@ from homeassistant.util import dt as dt_util
 from PIL import ImageChops
 
 from custom_components.opendisplay_studio import history, stored_look
+from custom_components.opendisplay_studio.compiler import async_free_container
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.delivery import async_render_dashboard
 
 from .test_automatic_layout import (
     COLUMN,
@@ -23,11 +25,13 @@ from .test_automatic_layout import (
     automatic,
     draw,
     inklet,
+    opened,
     primitive,
     same,
 )
 from .test_frame_primitives import PRIMITIVES
 from .test_items import container, dashboard
+from .turned_dashboards import with_turns
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -631,3 +635,24 @@ async def test_templates_stay_and_their_value_decides_the_place(call: Call) -> N
     [placed] = result["container"]["children"]
     assert placed["expressions"] == {"value": template}
     assert placed["primitive"]["max_width"] >= 80
+
+
+async def test_a_turned_container_stays_turned(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, draw: Studio
+) -> None:
+    row = automatic("auto", FLEX, [text("21", "one"), text("Hall", "two")])
+    value = with_turns(draw.checked([row]), {"auto": 90})
+    [turned] = value["items"]
+
+    result = await async_free_container(
+        hass, value, turned, studio.widgets, studio.renderer.async_run_job
+    )
+
+    assert result.changed == []
+    assert result.container["rotation"] == 90
+    without_layout = {**value, "items": [without_rules(result.container)]}
+    before, after = [
+        opened((await async_render_dashboard(hass, one, for_device=True)).picture.png)
+        for one in (value, without_layout)
+    ]
+    assert same(before, after)

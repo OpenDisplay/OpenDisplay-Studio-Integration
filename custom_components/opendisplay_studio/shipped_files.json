@@ -179,6 +179,7 @@
   "switch.py",
   "template_entities.py",
   "thumbnails.py",
+  "turned_items.py",
   "turns.py",
   "unknown_settings.py",
   "update_problems.py",

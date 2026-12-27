@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from .odl import Box
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .validation import single_expression_body
+
+if TYPE_CHECKING:
+    from .quarter_turn import FrameTurn
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +23,9 @@ class Placed:
     hidden: bool
     # `visible` templates of the containers above, each the inside of a `{{ }}`.
     conditions: tuple[str, ...] = ()
+    # Its own turn and those of the containers above, the outermost first. All places
+    # are still the upright ones.
+    turns: tuple[FrameTurn, ...] = ()
 
 
 def flatten_items(items: list[dict[str, Any]]) -> list[Placed]:
@@ -33,15 +40,25 @@ def flatten_items(items: list[dict[str, Any]]) -> list[Placed]:
     return placed
 
 
+def frame_box(item: dict[str, Any], x: int, y: int) -> Box:
+    """Return where a container or an Inklet is, inside of containers at `x` and `y`."""
+    frame = item if item["kind"] == "container" else item["frame"]
+    return Box(x + frame["x"], y + frame["y"], frame["width"], frame["height"])
+
+
 def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> None:
     """Place `items` inside `parent`, which supplies the offset and inherited state."""
     for item in items:
+        turns = parent.turns
+        if degrees := item.get("rotation"):
+            turns = (*turns, (frame_box(item, parent.x, parent.y), degrees))
         placed = Placed(
             item,
             parent.x,
             parent.y,
             parent.hidden or item.get("hidden", False),
             parent.conditions,
+            turns,
         )
         into.append(placed)
         if item["kind"] == "container":
@@ -53,6 +70,7 @@ def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> N
                 parent.y + item["y"],
                 placed.hidden,
                 (*parent.conditions, body) if body else parent.conditions,
+                turns,
             )
             _place(item["children"], inside, into)
 

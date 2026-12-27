@@ -34,7 +34,9 @@ HALF: Final = 180
 CORNER_KEYS: Final = (("x", "y"), ("x_start", "y_start"))
 
 
-def _about_origin(point: Point, degrees: int) -> Point:
+def _about_origin[Number: (int, float)](
+    point: tuple[Number, Number], degrees: int
+) -> tuple[Number, Number]:
     x, y = point
     for _ in range(degrees // QUARTER):
         x, y = -y, x
@@ -55,18 +57,25 @@ class Turn:
     move_y: int
 
     @classmethod
-    def about(cls, point: Point, degrees: int) -> Turn:
-        """Return the turn that leaves `point` where it is."""
+    def about(cls, point: tuple[float, float], degrees: int) -> Turn:
+        """
+        Return the turn that leaves `point` where it is.
+
+        That is exact for a whole point, and for the middle of a pixel. Another one is
+        rounded down.
+        """
         degrees %= 360
         x, y = _about_origin(point, degrees)
-        return cls(degrees, point[0] - x, point[1] - y)
+        return cls(degrees, floor(point[0] - x), floor(point[1] - y))
 
     def after(self, inner: Turn) -> Turn:
         """Return `inner` and then this one, as one turn."""
         moved_x, moved_y = self.point((inner.move_x, inner.move_y))
         return Turn((self.degrees + inner.degrees) % 360, moved_x, moved_y)
 
-    def point(self, point: Point) -> Point:
+    def point[Number: (int, float)](
+        self, point: tuple[Number, Number]
+    ) -> tuple[Number, Number]:
         """Return where a place lands."""
         x, y = _about_origin(point, self.degrees)
         return x + self.move_x, y + self.move_y
@@ -134,12 +143,13 @@ def _corner(element: dict[str, Any]) -> Point | None:
     """Return the whole pixel at which an element begins, if it says that plainly."""
     places = [(element.get(x_key), element.get(y_key)) for x_key, y_key in CORNER_KEYS]
     for x, y in chain(places, element.get("points", ())):
-        if _is_plain_number(x) and _is_plain_number(y):
+        if is_plain_number(x) and is_plain_number(y):
             return floor(x), floor(y)
     return None
 
 
-def _is_plain_number(value: object) -> TypeGuard[float]:
+def is_plain_number(value: object) -> TypeGuard[float]:
+    """Whether a value of an element is a finite number and nothing else."""
     return type(value) is int or (type(value) is float and isfinite(value))
 
 
@@ -156,8 +166,8 @@ def _move_before(turn: Turn, corner: Point, bounds: Box, picture_size: Size) -> 
     landed_x, landed_y = turn.point(corner)
     move_x, move_y = landed_x - corner[0], landed_y - corner[1]
     moved = bounds.moved(move_x, move_y)
-    move_x += _way_inside(moved.x, moved.right, width)
-    move_y += _way_inside(moved.y, moved.bottom, height)
+    into_x, into_y = way_inside(moved, picture_size)
+    move_x, move_y = move_x + into_x, move_y + into_y
 
     # The pivot has to be whole, so it may take one pixel more, where the least is lost.
     picture = Box(0, 0, width, height)
@@ -189,8 +199,13 @@ def _overlap(one: Box, other: Box) -> Box:
     return Box(x, y, max(0, right - x), max(0, bottom - y))
 
 
-def _way_inside(start: int, end: int, size: int) -> int:
+def way_inside(box: Box, picture_size: Size) -> Point:
     """Return the shortest move into the picture, or to the middle of a small one."""
+    width, height = picture_size
+    return _way_along(box.x, box.right, width), _way_along(box.y, box.bottom, height)
+
+
+def _way_along(start: int, end: int, size: int) -> int:
     if end - start > size:
         return (size - start - end) // 2
     return max(0, -start) - max(0, end - size)

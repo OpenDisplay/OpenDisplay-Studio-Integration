@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
-from .debug_grid import expand_debug_grids
+from .debug_grid import DEBUG_GRID, expand_debug_grids
 from .fit_elements import fitted
 from .flatten import flatten_items, translate_elements
 from .item_failures import ItemFailures, error_text
@@ -20,6 +20,7 @@ from .pivots import async_sharp
 from .placeholders import failed_widget_elements
 from .render_warnings import RenderWarning, WarningCode
 from .rendering import OdlElementError, OdlRenderResult
+from .turned_items import TurnedItems
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -79,7 +80,8 @@ class ContainedDrawing:
         everything else and belong to no item. With `is_check` the warnings tell nothing
         about the home.
         """
-        self._display = dashboard["display"]
+        display = dashboard["display"]
+        self._size = (display["width"], display["height"])
         self._language = dashboard["language"]
         self._items = {
             placed.item["id"]: placed.item
@@ -94,6 +96,7 @@ class ContainedDrawing:
         self._run_job = run_job
         self._measure = measure
         self._fit = fit
+        self.turned = TurnedItems(compiled, self._size, margin, fit, measure)
         self._replaced: set[str] = set()
         self._compiled_parts = [
             *zip(compiled.element_items, compiled.elements, strict=True),
@@ -121,20 +124,25 @@ class ContainedDrawing:
 
     async def _async_placed(self, parts: list[Part]) -> list[Part]:
         """Return the elements as they are drawn, in the coordinates of the picture."""
-        size = (self._display["width"], self._display["height"])
+        # A debug grid shows places of the display, so it is not turned with its item.
         explicit = [
-            (item_id, drawn)
+            (item_id, element["type"] != DEBUG_GRID, drawn)
             for item_id, element in parts
-            for drawn in expand_debug_grids([element], *size)
+            for drawn in expand_debug_grids([element], *self._size)
         ]
-        elements = [element for _, element in explicit]
+        elements = [element for _, _, element in explicit]
         if self._fit is not None:
             elements = await self._run_job(fitted, elements, self._fit)
         moved = translate_elements(elements, self._margin, self._margin)
         # The renderer turns what it draws of an element now, so it is measured last.
         return [
-            (item_id, await async_sharp(element, self._measure))
-            for (item_id, _), element in zip(explicit, moved, strict=True)
+            (
+                item_id,
+                await self.turned.async_turned(item_id, element)
+                if can_turn and item_id in self.turned
+                else await async_sharp(element, self._measure),
+            )
+            for (item_id, can_turn, _), element in zip(explicit, moved, strict=True)
         ]
 
     async def _async_contain(self, item_id: str, error: BaseException) -> None:

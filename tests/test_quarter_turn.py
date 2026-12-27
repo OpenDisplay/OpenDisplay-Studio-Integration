@@ -18,6 +18,7 @@ from custom_components.opendisplay_studio.quarter_turn import (
     turn_of_frames,
     turned_element,
 )
+from tests.turned_dashboards import turned_by_pillow
 
 if TYPE_CHECKING:
     from custom_components.opendisplay_studio.quarter_turn import FrameTurn, Point, Size
@@ -32,12 +33,6 @@ SHARED = json.loads(
 PICTURE: Size = (800, 480)
 OUTER = Box(200, 100, 400, 280)
 INNER = Box(300, 150, 203, 181)
-
-CLOCKWISE = {
-    90: Image.Transpose.ROTATE_270,
-    180: Image.Transpose.ROTATE_180,
-    270: Image.Transpose.ROTATE_90,
-}
 
 # One of each way to give a place, all near the middle of the picture.
 ELEMENTS: list[dict[str, Any]] = [
@@ -81,16 +76,6 @@ async def drawn(elements: list[dict[str, Any]], size: Size) -> Image.Image:
     return picture.convert("RGB")
 
 
-def turned_by_pillow(picture: Image.Image, frame: Box, degrees: int) -> Image.Image:
-    """Turn the largest square around the middle of the frame that is in the picture."""
-    x, y = frame.x + frame.width // 2, frame.y + frame.height // 2
-    reach = min(x, y, picture.width - x, picture.height - y)
-    square = picture.crop((x - reach, y - reach, x + reach, y + reach))
-    turned = Image.new("RGB", picture.size, "white")
-    turned.paste(square.transpose(CLOCKWISE[degrees]), (x - reach, y - reach))
-    return turned
-
-
 @pytest.mark.parametrize("case", SHARED, ids=lambda case: case["case"])
 def test_the_corners_of_a_turned_frame_land_where_the_panel_expects_them(
     case: dict[str, Any],
@@ -131,7 +116,7 @@ def test_the_corners_of_a_turned_frame_land_where_the_panel_expects_them(
 async def test_turned_elements_are_the_turned_picture(frames: list[FrameTurn]) -> None:
     expected = await drawn(ELEMENTS, PICTURE)
     for frame, degrees in reversed(frames):
-        expected = turned_by_pillow(expected, frame, degrees)
+        expected = turned_by_pillow(expected, frame_point(frame), degrees)
     turn = turn_of_frames(frames)
 
     def bounds(element: dict[str, Any]) -> Box:
