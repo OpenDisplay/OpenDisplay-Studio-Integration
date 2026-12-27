@@ -3,7 +3,12 @@ Keep only what is known to be harmless of an SVG drawing that somebody pasted.
 
 What is not on the lists here is left out, with everything in it. A drawing is cleaned
 when it is pasted and again before it is drawn, because it can also come from a file.
-The second time changes nothing. How long it takes to draw is still unknown.
+The second time changes nothing.
+
+How long it takes to draw is still unknown. The shapes are counted as often as the
+elements refer to them. What a rule in `<style>` refers to, a marker at each corner,
+opacity and dashes are not counted. There, the drawing itself is limited in its time and
+its memory.
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ from xml.parsers import expat
 from xml.sax.saxutils import escape, quoteattr
 
 from .svg_styles import (
+    INNER_LINK,
     LOOK,
     Ignored,
     checked_declarations,
@@ -31,11 +37,12 @@ FEATURES: Final = "http://www.w3.org/TR/SVG11/feature#"
 
 # In bytes, before and after the cleaning.
 MAX_LENGTH: Final = 100_000
-# With those that `use` repeats, and as deep as `use` makes them.
+# With those that an element refers to, and as deep as that makes them.
 MAX_SHAPES: Final = 2000
 MAX_DEPTH: Final = 32
 MAX_EFFECTS: Final = 50
 # How long a side may be, and how many times as long as the other one.
+MIN_SIDE: Final = 0.001
 MAX_SIDE: Final = 1_000_000
 MAX_PROPORTION: Final = 1000
 
@@ -158,7 +165,7 @@ def cleaned_svg(text: str) -> CleanSvg:
 
 
 class _Extent(NamedTuple):
-    """What an element holds, with what `use` repeats."""
+    """What an element holds, with what it refers to."""
 
     shapes: int
     depth: int
@@ -173,7 +180,8 @@ class _Node:
     tag: str
     # Where its start is in what is written.
     position: int
-    link: str = ""
+    # The names of what it refers to.
+    links: list[str]
     children: list[_Node] = field(default_factory=list)
     extent: _Extent | None = None
 
@@ -208,11 +216,8 @@ class _Cleaning:
             raise SvgRefusedError(Refusal.BROKEN) from None
         if self._root is None:
             raise SvgRefusedError(Refusal.BROKEN)
-        extent = self._measured(self._root, 1)
-        if not extent.is_drawn:
+        if not self._measured(self._root, 1).is_drawn:
             raise SvgRefusedError(Refusal.NOTHING_TO_DRAW)
-        if extent.shapes > MAX_SHAPES:
-            raise SvgRefusedError(Refusal.TOO_MANY_SHAPES)
 
     def _on_document_type(
         self, _name: str, _system: str | None, _public: str | None, has_own: int
@@ -232,10 +237,10 @@ class _Cleaning:
             self._left_out += 1
             return
         kept = self._checked_attributes(attributes)
-        # A link around a part of the drawing.
-        node = _Node("g" if tag == "a" else tag, len(self.written))
-        if node.tag == "use":
-            node.link = kept.get("href", "").removeprefix("#")
+        links = [name for _, name in INNER_LINK.findall(" ".join(kept.values()))]
+        links.append(kept.get("href", "").removeprefix("#"))
+        # An `a` is a link around a part of the drawing.
+        node = _Node("g" if tag == "a" else tag, len(self.written), links)
         self._add(node, kept)
         if node.tag == "style":
             kept = {}
@@ -244,7 +249,10 @@ class _Cleaning:
 
     def _stays(self, namespace: str, tag: str, attributes: dict[str, str]) -> bool:
         if namespace != self._namespace:
-            return False  # The notes of an editor.
+            # Mostly the notes of an editor.
+            if tag == "script":
+                self.ignored.add(Ignored.SCRIPTS)
+            return False
         if tag == "style" and attributes.get("media", "all") not in {"all", "screen"}:
             self.ignored.add(Ignored.RULES)
             return False
@@ -262,9 +270,10 @@ class _Cleaning:
         for name, value in attributes.items():
             key = "href" if name == OLD_LINK and "href" not in attributes else name
             if key == "href":
-                if value.startswith("#"):
-                    kept[key] = value
-                elif value.strip():
+                link = value.strip()
+                if link.startswith("#"):
+                    kept[key] = link
+                elif link:
                     self.ignored.add(Ignored.LINKS)
             elif key in NAMES:
                 kept[key] = value
@@ -347,21 +356,26 @@ class _Cleaning:
         if depth > MAX_DEPTH:
             raise SvgRefusedError(Refusal.TOO_DEEP)
         if node.extent is None:
-            repeated = self._by_id.get(node.link)
-            inner = [*node.children, repeated] if repeated else node.children
-            extents = [self._measured(child, depth + 1) for child in inner]
+            children = [(c, self._measured(c, depth + 1)) for c in node.children]
+            named = [self._by_id[name] for name in node.links if name in self._by_id]
+            others = [(other, self._measured(other, depth + 1)) for other in named]
             is_shape = node.tag in SHAPES
+            # What is only defined here counts where something refers to it.
+            seen = [
+                extent for child, extent in children if child.tag not in DEFINITIONS
+            ]
+            repeated = [
+                extent
+                for other, extent in others
+                if node.tag == "use" and other.tag not in DEFINITIONS - {"symbol"}
+            ]
             node.extent = _Extent(
-                sum(extent.shapes for extent in extents) + is_shape,
-                1 + max((extent.depth for extent in extents), default=0),
-                is_shape
-                or any(
-                    extent.is_drawn
-                    for child, extent in zip(inner, extents, strict=True)
-                    if child.tag not in DEFINITIONS
-                    or (child is repeated and child.tag == "symbol")
-                ),
+                is_shape + sum(e.shapes for e in [*seen, *(e for _, e in others)]),
+                1 + max((e.depth for _, e in [*children, *others]), default=0),
+                is_shape or any(extent.is_drawn for extent in [*seen, *repeated]),
             )
+        if node.extent.shapes > MAX_SHAPES:
+            raise SvgRefusedError(Refusal.TOO_MANY_SHAPES)
         if depth - 1 + node.extent.depth > MAX_DEPTH:
             raise SvgRefusedError(Refusal.TOO_DEEP)
         return node.extent
@@ -384,6 +398,6 @@ def _numbers(view_box: str) -> list[float]:
 
 
 def _is_drawable(width: float, height: float) -> bool:
-    """Whether a size is no endless one, and no line."""
+    """Whether a size is neither endless nor nearly nothing, and no line."""
     shorter, longer = sorted((width, height))
-    return shorter > 0 and longer <= min(MAX_SIDE, shorter * MAX_PROPORTION)
+    return shorter >= MIN_SIDE and longer <= min(MAX_SIDE, shorter * MAX_PROPORTION)

@@ -48,6 +48,7 @@ def names(text: str) -> list[str]:
         ('<path fill="url(https://secret/#a) red"/>', "links"),
         ("<path fill=\"URL(  'https://secret/#a')\"/>", "links"),
         ("<path fill=\"'https://secret/'\"/>", "rules"),
+        ('<path style="background:url(https://secret/)"/>', "links"),
         ('<path style="fill:image(/secret/a.png)"/>', "rules"),
         ('<path style="fill:u/**/rl(https://secret/#a)"/>', "rules"),
         ('<path style="FILL:\\75rl(https://secret/#a)"/>', "rules"),
@@ -129,6 +130,20 @@ def test_the_look_of_the_usual_editors_stays() -> None:
     assert clean.ignored == ()
 
 
+def test_a_script_of_another_language_is_named_too() -> None:
+    script = '<other:script xmlns:other="other">alert(1)</other:script>'
+    clean = cleaned_svg(drawing(script + RECT))
+    assert names(clean.text) == ["svg", "rect"]
+    assert clean.ignored == ("scripts",)
+
+
+def test_a_rule_within_a_rule_is_left_out_and_named() -> None:
+    rules = "<style>g{fill:red;rect{fill:blue}}</style>"
+    clean = cleaned_svg(drawing(rules + RECT))
+    assert "<style>g{fill:red}</style>" in clean.text
+    assert clean.ignored == ("rules",)
+
+
 def test_rules_for_other_media_are_not_used_for_the_picture() -> None:
     clean = cleaned_svg(
         drawing(
@@ -167,6 +182,7 @@ def test_rules_for_other_media_are_not_used_for_the_picture() -> None:
         (drawing(RECT, 'viewBox="0 0 NaN 9"'), "no_size"),
         (drawing(RECT, 'viewBox="0 0 -9 9"'), "no_size"),
         (drawing(RECT, 'viewBox="0 0 1000000 1"'), "no_size"),
+        (drawing(RECT, 'viewBox="0 0 0.0009 0.0009"'), "no_size"),
     ],
 )
 def test_what_cannot_be_drawn_is_refused_with_its_reason(
@@ -219,6 +235,56 @@ def test_shapes_count_as_often_as_use_repeats_them() -> None:
     assert refusal(drawing(hidden)) == "too_many_shapes"
 
 
+def test_a_space_around_a_name_hides_nothing() -> None:
+    levels = "".join(
+        f'<g id="a{level}">' + f'<use href=" #a{level - 1} "/>' * 8 + "</g>"
+        for level in range(1, 6)
+    )
+    assert refusal(drawing(f'<path id="a0"/>{levels}')) == "too_many_shapes"
+    assert refusal(drawing(f'{RECT}<g id="a"><use href="#a "/></g>')) == "too_deep"
+
+
+@pytest.mark.parametrize(
+    ("tag", "reference"),
+    [
+        ("pattern", 'fill="url(#{})"'),
+        ("pattern", "style=\"stroke:url( '#{}' ) red\""),
+        ("clipPath", 'clip-path="url(#{})"'),
+        ("mask", 'style="opacity:1;mask:url(#{})"'),
+        ("marker", 'marker-mid="url(#{})"'),
+    ],
+)
+def test_what_a_shape_refers_to_counts_each_time(tag: str, reference: str) -> None:
+    def levels(count: int, shapes: int) -> str:
+        return "".join(
+            f'<{tag} id="a{level}">'
+            + f"<path {reference.format(f'a{level - 1}')}/>" * shapes
+            + f"</{tag}>"
+            for level in range(1, count + 1)
+        )
+
+    assert cleaned_svg(drawing(levels(2, 8) + RECT)).text
+    assert refusal(drawing(levels(5, 8) + RECT)) == "too_many_shapes"
+    assert refusal(drawing(levels(20, 1) + RECT)) == "too_deep"
+    itself = f'<{tag} id="a"><path {reference.format("a")}/></{tag}>'
+    assert refusal(drawing(itself + RECT)) == "too_deep"
+
+
+def test_a_mask_only_counts_where_it_is_used() -> None:
+    # Such as a QR code from an editor, whose dots are the shapes of a mask.
+    mask = f'<mask id="a">{RECT * (MAX_SHAPES - 1)}</mask>'
+    used = '<rect mask="url(#a)"/>'
+    assert cleaned_svg(drawing(mask + used)).text
+    assert refusal(drawing(mask + used * 2)) == "too_many_shapes"
+
+
+def test_a_pattern_and_a_filter_that_never_end_are_refused() -> None:
+    pattern = '<pattern id="a" href="#b"/><pattern id="b" href="#a"/>'
+    assert refusal(drawing(pattern + RECT)) == "too_deep"
+    effect = '<filter id="a"><feFlood filter="url(#a)"/></filter>'
+    assert refusal(drawing(effect + RECT)) == "too_deep"
+
+
 def test_references_that_go_too_deep_or_never_end_are_refused() -> None:
     circle = '<g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g>'
     assert refusal(drawing(RECT + circle)) == "too_deep"
@@ -251,7 +317,8 @@ def test_cleaning_twice_changes_nothing() -> None:
     # A drawing is cleaned when it is pasted, and again each time before it is drawn.
     once = cleaned_svg(
         drawing(
-            "<style>@media print{} g &gt; .b{fill:red}g > rect{fill:url( #a )}</style>"
+            "<style>@media print{} g &gt; .c,&#13;.d{fill:&#13;red}"
+            ".b{fill:red}g > rect{fill:url( #a )}</style>"
             f"<g id='&lt;\"&#10;&amp;'>{RECT}</g><g/><g></g>",
             'width="33mm" viewBox="1e0 0.1 7.3 3.1"',
         )

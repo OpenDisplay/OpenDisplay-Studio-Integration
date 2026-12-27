@@ -46,8 +46,10 @@ FUNCTIONS: Final = words(
     opacity saturate sepia
     """
 )
-# Something else in the same drawing.
-INNER_LINK: Final = re.compile(r"url\(\s*(['\"]?)#[^'\"()\s\\]+\1\s*\)", re.IGNORECASE)
+# Something else in the same drawing, with its name.
+INNER_LINK: Final = re.compile(
+    r"url\(\s*(['\"]?)#([^'\"()\s\\]+)\1\s*\)", re.IGNORECASE
+)
 ANY_LINK: Final = re.compile(r"url\(", re.IGNORECASE)
 # Newer copies from Figma name a color, with the color itself behind the name. That can
 # have brackets once.
@@ -82,7 +84,10 @@ def checked_declarations(css: str, ignored: set[Ignored]) -> str:
     for declaration in _without_comments(css).split(";"):
         name, _, value = declaration.partition(":")
         look = name.strip().lower()
-        if look in LOOK and (checked := checked_value(value, ignored)):
+        if look not in LOOK:
+            if ANY_LINK.search(value):
+                ignored.add(Ignored.LINKS)
+        elif checked := checked_value(value, ignored):
             kept.append(f"{look}:{checked}")
     return ";".join(kept)
 
@@ -90,7 +95,9 @@ def checked_declarations(css: str, ignored: set[Ignored]) -> str:
 def checked_rules(css: str, ignored: set[Ignored]) -> str:
     """Return the rules of a `<style>` that can be used for a picture, written anew."""
     kept = []
-    css = _without_comments(css).replace("<!--", " ").replace("-->", " ")
+    # A reader of XML turns a carriage return into a new line the next time.
+    css = _without_comments(css.replace("\r", " "))
+    css = css.replace("<!--", " ").replace("-->", " ")
     depth = 0
     selector = ""
     start = 0
@@ -120,6 +127,8 @@ def _checked_rule(selector: str, body: str, ignored: set[Ignored]) -> list[str]:
     if not SELECTOR.fullmatch(selector):
         ignored.add(Ignored.RULES)
         return []
+    if "{" in body:
+        ignored.add(Ignored.RULES)  # A rule within this one.
     declarations = checked_declarations(body, ignored)
     return [f"{selector}{{{declarations}}}"] if declarations else []
 
