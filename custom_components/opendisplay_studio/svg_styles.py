@@ -1,9 +1,7 @@
 """
-What may decide about the look of a pasted SVG drawing.
+What may decide about the look of a pasted SVG drawing, in attributes and in CSS.
 
-Both attributes and CSS do. Each value is checked against what a color, a number or a
-turn can look like, so no address, escape or comment gets through. The rules of a
-`<style>` are taken apart and written anew.
+Each value has to look like a color, a number or a turn, so no address gets through.
 """
 
 from __future__ import annotations
@@ -51,8 +49,11 @@ FUNCTIONS: Final = words(
 # Something else in the same drawing.
 INNER_LINK: Final = re.compile(r"url\(\s*(['\"]?)#[^'\"()\s\\]+\1\s*\)", re.IGNORECASE)
 ANY_LINK: Final = re.compile(r"url\(", re.IGNORECASE)
-# Newer copies from Figma name a color, with the color itself behind the name.
-NAMED_VALUE: Final = re.compile(r"var\(\s*--[\w-]+\s*,([^()]*)\)", re.IGNORECASE)
+# Newer copies from Figma name a color, with the color itself behind the name. That can
+# have brackets once.
+NAMED_VALUE: Final = re.compile(
+    r"var\(\s*--[\w-]+\s*,((?:[^()]|\([^()]*\))*)\)", re.IGNORECASE
+)
 PLAIN: Final = re.compile(r"[\w\s.,%+#()/!-]*", re.ASCII)
 # From the start of a word on, or a long word would be read again for each letter.
 FUNCTION: Final = re.compile(r"(?<![\w-])([\w-]*)\(", re.ASCII)

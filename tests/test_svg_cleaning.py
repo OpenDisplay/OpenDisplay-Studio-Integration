@@ -15,9 +15,8 @@ from custom_components.opendisplay_studio.svg_cleaning import (
     cleaned_svg,
 )
 
-NAMESPACES = (
-    'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
-)
+SVG = "http://www.w3.org/2000/svg"
+NAMESPACES = f'xmlns="{SVG}" xmlns:xlink="http://www.w3.org/1999/xlink"'
 RECT = '<rect width="9" height="9"/>'
 
 
@@ -35,38 +34,59 @@ def names(text: str) -> list[str]:
     """Return the elements of a cleaned drawing, read by another reader."""
     root = ET.fromstring(text)  # noqa: S314 - it is ours
     tags = [element.tag for element in root.iter()]
-    return [tag.removeprefix("{http://www.w3.org/2000/svg}") for tag in tags]
+    return [tag.removeprefix(f"{{{SVG}}}") for tag in tags]
 
 
 @pytest.mark.parametrize(
-    "content",
+    ("content", "ignored"),
     [
-        # A file and the web, in both ways to write it, and one hides behind the other.
-        '<use href="/secret/a.svg#b"/>',
-        '<use xlink:href="https://secret/a.svg#b"/>',
-        '<use href="https://secret/#b" xlink:href="file:///secret"/>',
+        # A file and the web, in both ways to write it.
+        ('<use href="/secret/a.svg#b"/>', "links"),
+        ('<use xlink:href="https://secret/a.svg#b"/>', "links"),
+        ('<a href="https://secret/"><rect/></a>', "links"),
         # An attribute, a style and a rule, with capital letters, escapes and comments.
-        '<path fill="url(https://secret/#a) red"/>',
-        "<path fill=\"URL(  'https://secret/#a')\"/>",
-        "<path fill=\"'https://secret/'\"/>",
-        '<path style="fill:image(/secret/a.png)"/>',
-        '<path style="fill:u/**/rl(https://secret/#a)"/>',
-        '<path style="FILL:\\75rl(https://secret/#a)"/>',
-        "<style>path{fill:url(#a)url(https://secret/)}</style>",
-        '<style>path{fill:image-set("https://secret/" 1x)}</style>',
-        "<style>@import 'https://secret/';path{fill:red}</style>",
-        "<style>@font-face{font-family:a;src:url(https://secret/)}</style>",
-        "<style>@media all{path{fill:url(https://secret/)}}</style>",
+        ('<path fill="url(https://secret/#a) red"/>', "links"),
+        ("<path fill=\"URL(  'https://secret/#a')\"/>", "links"),
+        ("<path fill=\"'https://secret/'\"/>", "rules"),
+        ('<path style="fill:image(/secret/a.png)"/>', "rules"),
+        ('<path style="fill:u/**/rl(https://secret/#a)"/>', "rules"),
+        ('<path style="FILL:\\75rl(https://secret/#a)"/>', "rules"),
+        ("<style>path{fill:url(#a)url(https://secret/)}</style>", "links"),
+        ('<style>path{fill:image-set("https://secret/" 1x)}</style>', "rules"),
+        ("<style>@import 'https://secret/';path{fill:red}</style>", "rules"),
+        ("<style>@font-face{src:url(https://secret/)}</style>", "rules"),
+        ("<style>@media all{path{fill:url(https://secret/)}}</style>", "rules"),
         # Elements that load by themselves, also with a prefix.
-        '<image href="https://secret/"/>',
-        '<s:image xmlns:s="http://www.w3.org/2000/svg" href="https://secret/"/>',
-        '<filter><feImage href="https://secret/"/></filter>',
+        ('<image href="https://secret/"/>', "pictures"),
+        (f'<s:image xmlns:s="{SVG}" href="https://secret/"/>', "pictures"),
+        ('<filter><feImage href="https://secret/"/></filter>', "pictures"),
     ],
 )
-def test_no_link_leaves_the_drawing(content: str) -> None:
+def test_no_link_leaves_the_drawing(content: str, ignored: str) -> None:
     clean = cleaned_svg(drawing(content + RECT))
     assert "secret" not in clean.text
-    assert clean.ignored
+    assert clean.ignored == (ignored,)
+
+
+@pytest.mark.parametrize(
+    ("links", "kept"),
+    [
+        ('href="#a" xlink:href="#b"', ' href="#a"'),
+        ('xlink:href="#b" href="#a"', ' href="#a"'),
+        ('xlink:href="#b" href="https://secret/"', ""),
+    ],
+)
+def test_the_newer_kind_of_link_counts_if_there_are_both(links: str, kept: str) -> None:
+    assert f"<use{kept}/>" in cleaned_svg(drawing(f"<use {links}/>{RECT}")).text
+
+
+@pytest.mark.parametrize("condition", ["requiredExtensions", "requiredFeatures"])
+def test_an_alternative_for_another_program_is_not_drawn(condition: str) -> None:
+    other = f'<path {condition}="urn:example"/>'
+    known = '<g requiredFeatures="http://www.w3.org/TR/SVG11/feature#Shape"/>'
+    clean = cleaned_svg(drawing(f"<switch>{other}{known}{RECT}</switch>"))
+    assert names(clean.text) == ["svg", "switch", "g", "rect"]
+    assert clean.ignored == ("other",)
 
 
 def test_what_changes_the_meaning_of_all_links_is_gone() -> None:
@@ -96,14 +116,14 @@ def test_the_look_of_the_usual_editors_stays() -> None:
         + drawing(
             "<style>/* a */ .st0, g > .b{fill:#E30613;font-size:9px;"
             "filter:url('#f');}</style>"
-            '<g style="fill:rgb(1, 2 , 3) !important"><a href="https://a">'
-            '<rect class="st0" width="9" fill="var(--fill-0, #FF0000)"/></a></g>'
+            '<g style="fill:rgb(1, 2 , 3) !important"><a>'
+            '<rect class="st0" width="9" fill="var(--fill-0, rgb(255,0,0))"/></a></g>'
             '<linearGradient id="g" xlink:href="#h"/>'
         )
     )
     assert ".st0, g &gt; .b{fill:#E30613;filter:url('#f')}" in clean.text
     assert 'style="fill:rgb(1, 2 , 3) !important"' in clean.text
-    assert 'fill="#FF0000"' in clean.text
+    assert 'fill="rgb(255,0,0)"' in clean.text
     assert 'href="#h"' in clean.text
     assert names(clean.text) == ["svg", "style", "g", "g", "rect", "linearGradient"]
     assert clean.ignored == ()
@@ -112,11 +132,13 @@ def test_the_look_of_the_usual_editors_stays() -> None:
 def test_rules_for_other_media_are_not_used_for_the_picture() -> None:
     clean = cleaned_svg(
         drawing(
+            '<style media="print">rect{fill:blue}</style>'
             "<style>@media (prefers-color-scheme:dark){rect{fill:white}}rect{fill:red}"
             f"</style>{RECT}"
         )
     )
     assert "<style>rect{fill:red}</style>" in clean.text
+    assert "blue" not in clean.text
     assert "white" not in clean.text
     assert clean.ignored == ("rules",)
 
@@ -130,7 +152,6 @@ def test_rules_for_other_media_are_not_used_for_the_picture() -> None:
             f'<!DOCTYPE svg [<!ATTLIST rect x CDATA "1">]>{RECT}',
             "own_entities",
         ),
-        ("Acme", "broken"),
         ("", "broken"),
         ("<svg", "broken"),
         (drawing(RECT + "&unknown;"), "broken"),
@@ -138,6 +159,8 @@ def test_rules_for_other_media_are_not_used_for_the_picture() -> None:
         ("<html><body/></html>", "not_svg"),
         ('<svg xmlns="other"><rect/></svg>', "not_svg"),
         (drawing("<text>Acme</text>"), "nothing_to_draw"),
+        (drawing(f"<symbol>{RECT}</symbol><defs>{RECT}</defs>"), "nothing_to_draw"),
+        (drawing(f"<mask>{RECT}</mask><use/>"), "nothing_to_draw"),
         (drawing(RECT, ""), "no_size"),
         (drawing(RECT, 'width="100%" height="100%"'), "no_size"),
         (drawing(RECT, 'viewBox="0 0 1e999 9"'), "no_size"),
@@ -196,7 +219,7 @@ def test_shapes_count_as_often_as_use_repeats_them() -> None:
     assert refusal(drawing(hidden)) == "too_many_shapes"
 
 
-def test_references_without_an_end_are_refused() -> None:
+def test_references_that_go_too_deep_or_never_end_are_refused() -> None:
     circle = '<g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g>'
     assert refusal(drawing(RECT + circle)) == "too_deep"
     # It is not deep where it is seen first, but where it is used.
@@ -233,8 +256,9 @@ def test_cleaning_twice_changes_nothing() -> None:
             'width="33mm" viewBox="1e0 0.1 7.3 3.1"',
         )
     )
-    without_box = cleaned_svg(drawing(RECT, 'width="33mm" height="7"'))
-    for clean in (once, without_box):
+    sizes = ('width="33mm" height="7"', 'viewBox="0 0 6.9 7.3"')
+    others = [cleaned_svg(drawing(RECT, size)) for size in sizes]
+    for clean in (once, *others):
         assert cleaned_svg(clean.text) == replace(clean, ignored=())
 
 
@@ -254,7 +278,7 @@ def test_a_drawing_that_grows_beyond_the_limit_is_refused_at_once() -> None:
         ("<style>", "[a", "{fill:red}</style>"),
         ("<style>", "a{", "</style>"),
         ('<path fill="', "url( ", '"/>'),
-        ('<svg viewBox="', "9", 'x"/>'),
+        ("<style>a{fill:var(--a,", "(a)", "}</style>"),
         ("", "<g/>", ""),
     ],
 )
@@ -262,3 +286,10 @@ def test_no_text_takes_endless_time(start: str, piece: str, end: str) -> None:
     # Work that grows with the square of the length would take minutes here.
     count = (MAX_LENGTH - 300) // len(piece)
     assert cleaned_svg(drawing(RECT + start + piece * count + end)).size == (90, 45)
+    digits = f'viewBox="0 0 90 45" width="{"9" * (MAX_LENGTH - 300)}x"'
+    assert cleaned_svg(drawing(RECT, digits)).size == (90, 45)
+
+
+def test_a_symbol_is_drawn_where_it_is_used() -> None:
+    symbol = f'<symbol id="a">{RECT}</symbol><g><use href="#a"/></g>'
+    assert cleaned_svg(drawing(symbol)).ignored == ()

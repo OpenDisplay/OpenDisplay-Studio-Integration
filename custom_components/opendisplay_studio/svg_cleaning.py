@@ -1,13 +1,9 @@
 """
 Keep only what is known to be harmless of an SVG drawing that somebody pasted.
 
-The drawing is read with the XML reader of Python and written anew. What is not on the
-lists here is left out, with everything in it. So nothing can load a file or an address,
-run or define entities, and there are limits for what is left. How long it takes to draw
-is still unknown: `resvg` does that in a process that can be ended.
-
-A drawing is cleaned when it is pasted and again before it is drawn, because it can also
-come from a file. The second time changes nothing.
+What is not on the lists here is left out, with everything in it. A drawing is cleaned
+when it is pasted and again before it is drawn, because it can also come from a file.
+The second time changes nothing. How long it takes to draw is still unknown.
 """
 
 from __future__ import annotations
@@ -15,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Final
+from typing import Final, NamedTuple
 from xml.parsers import expat
 from xml.sax.saxutils import escape, quoteattr
 
@@ -29,7 +25,9 @@ from .svg_styles import (
 )
 
 SVG: Final = "http://www.w3.org/2000/svg"
-XLINK: Final = "http://www.w3.org/1999/xlink"
+OLD_LINK: Final = "http://www.w3.org/1999/xlink href"
+# The conditions for an alternative that a drawing program can fulfil.
+FEATURES: Final = "http://www.w3.org/TR/SVG11/feature#"
 
 # In bytes, before and after the cleaning.
 MAX_LENGTH: Final = 100_000
@@ -56,6 +54,8 @@ ELEMENTS: Final = (
         """
     )
 )
+# What is in them is only drawn where something refers to it.
+DEFINITIONS: Final = EFFECTS | words("defs symbol")
 # What a drawing says about itself. Nobody misses it in the picture.
 UNSEEN: Final = words("title desc metadata")
 LEFT_OUT: Final = (
@@ -157,6 +157,15 @@ def cleaned_svg(text: str) -> CleanSvg:
     return CleanSvg(clean, cleaning.size, ignored)
 
 
+class _Extent(NamedTuple):
+    """What an element holds, with what `use` repeats."""
+
+    shapes: int
+    depth: int
+    # Whether one of the shapes is seen, and not only defined.
+    is_drawn: bool
+
+
 @dataclass(slots=True)
 class _Node:
     """An element that stays, as far as it is needed for counting."""
@@ -166,8 +175,7 @@ class _Node:
     position: int
     link: str = ""
     children: list[_Node] = field(default_factory=list)
-    # The shapes in it and how deep it is, once that is known.
-    extent: tuple[int, int] | None = None
+    extent: _Extent | None = None
 
 
 class _Cleaning:
@@ -200,10 +208,10 @@ class _Cleaning:
             raise SvgRefusedError(Refusal.BROKEN) from None
         if self._root is None:
             raise SvgRefusedError(Refusal.BROKEN)
-        shapes, _ = self._measured(self._root, 1)
-        if not shapes:
+        extent = self._measured(self._root, 1)
+        if not extent.is_drawn:
             raise SvgRefusedError(Refusal.NOTHING_TO_DRAW)
-        if shapes > MAX_SHAPES:
+        if extent.shapes > MAX_SHAPES:
             raise SvgRefusedError(Refusal.TOO_MANY_SHAPES)
 
     def _on_document_type(
@@ -220,10 +228,10 @@ class _Cleaning:
             if tag != "svg" or namespace not in {SVG, ""}:
                 raise SvgRefusedError(Refusal.NOT_SVG)
             self._namespace = namespace
-        if self._left_out or not self._stays(namespace, tag):
+        if self._left_out or not self._stays(namespace, tag, attributes):
             self._left_out += 1
             return
-        kept = self._checked_attributes(tag, attributes)
+        kept = self._checked_attributes(attributes)
         # A link around a part of the drawing.
         node = _Node("g" if tag == "a" else tag, len(self.written))
         if node.tag == "use":
@@ -234,28 +242,30 @@ class _Cleaning:
         shown = "".join(f" {key}={quoteattr(value)}" for key, value in kept.items())
         self.written.append(f"<{node.tag}{shown}>")
 
-    def _stays(self, namespace: str, tag: str) -> bool:
+    def _stays(self, namespace: str, tag: str, attributes: dict[str, str]) -> bool:
         if namespace != self._namespace:
             return False  # The notes of an editor.
-        if tag in ELEMENTS or tag == "a":
+        if tag == "style" and attributes.get("media", "all") not in {"all", "screen"}:
+            self.ignored.add(Ignored.RULES)
+            return False
+        is_for_all = "requiredExtensions" not in attributes and attributes.get(
+            "requiredFeatures", FEATURES
+        ).startswith(FEATURES)
+        if is_for_all and (tag in ELEMENTS or tag == "a"):
             return True
         if tag not in UNSEEN:
             self.ignored.add(LEFT_OUT.get(tag, Ignored.OTHER))
         return False
 
-    def _checked_attributes(
-        self, tag: str, attributes: dict[str, str]
-    ) -> dict[str, str]:
+    def _checked_attributes(self, attributes: dict[str, str]) -> dict[str, str]:
         kept = {}
         for name, value in attributes.items():
-            namespace, _, key = name.rpartition(" ")
-            if key == "href" and namespace in {"", XLINK}:
+            key = "href" if name == OLD_LINK and "href" not in attributes else name
+            if key == "href":
                 if value.startswith("#"):
                     kept[key] = value
-                elif value.strip() and tag != "a":
+                elif value.strip():
                     self.ignored.add(Ignored.LINKS)
-            elif namespace:
-                continue
             elif key in NAMES:
                 kept[key] = value
             elif key == "style":
@@ -299,6 +309,8 @@ class _Cleaning:
         across, down = box[2:]
         # The height always follows from the width, so that it stays the same next time.
         for wanted in (width, height and height * across / down):
+            if wanted == across:
+                break  # Dividing and multiplying could change the last digit.
             if wanted and _is_drawable(wanted, wanted * down / across):
                 across, down = wanted, wanted * down / across
                 break
@@ -326,11 +338,11 @@ class _Cleaning:
         if not self._left_out and self._open and self._open[-1].tag == "style":
             self._rules.append(text)
 
-    def _measured(self, node: _Node, depth: int) -> tuple[int, int]:
+    def _measured(self, node: _Node, depth: int) -> _Extent:
         """
-        Return the shapes in an element and how deep it is, with what `use` repeats.
+        Return what an element holds. One that repeats itself gets too deep.
 
-        Each element is only looked at once. One that repeats itself gets too deep.
+        Each element is only looked at once.
         """
         if depth > MAX_DEPTH:
             raise SvgRefusedError(Refusal.TOO_DEEP)
@@ -338,9 +350,19 @@ class _Cleaning:
             repeated = self._by_id.get(node.link)
             inner = [*node.children, repeated] if repeated else node.children
             extents = [self._measured(child, depth + 1) for child in inner]
-            shapes = sum(count for count, _ in extents) + (node.tag in SHAPES)
-            node.extent = shapes, 1 + max((deep for _, deep in extents), default=0)
-        if depth - 1 + node.extent[1] > MAX_DEPTH:
+            is_shape = node.tag in SHAPES
+            node.extent = _Extent(
+                sum(extent.shapes for extent in extents) + is_shape,
+                1 + max((extent.depth for extent in extents), default=0),
+                is_shape
+                or any(
+                    extent.is_drawn
+                    for child, extent in zip(inner, extents, strict=True)
+                    if child.tag not in DEFINITIONS
+                    or (child is repeated and child.tag == "symbol")
+                ),
+            )
+        if depth - 1 + node.extent.depth > MAX_DEPTH:
             raise SvgRefusedError(Refusal.TOO_DEEP)
         return node.extent
 
