@@ -548,3 +548,8 @@ color strength of photos are not among the shared settings.
 A way around: set them one element at a time, or set them once and duplicate the element.
 Accepted: A place and a size belong to one element, and a slider cannot show different values. No step adds them yet.
 Since: 19.2
+## In the hour that comes twice in autumn, "Later today" shows the same time twice
+When the clock goes back, a rule at 02:30 starts twice that night. Both lines say 02:30, and nothing tells
+which one is meant.
+Accepted: The order is right, and it is one hour a year. No step removes it yet.
+Since: 15.8c

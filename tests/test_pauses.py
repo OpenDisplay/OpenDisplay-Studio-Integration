@@ -999,12 +999,11 @@ class TestThePanel:
         [hall] = await panel.newest()
         assert hall["pause"] == {"until": at(HOUR).isoformat()}
         resumes = {"at": at(HOUR).isoformat(), "cause": "pause_ended"}
-        assert hall["coming"] == {"items": [{**resumes, "dashboardId": None}]}
+        assert hall["coming"]["items"] == [{**resumes, "dashboardId": None}]
         await quiet.show_normal()
         [hall] = await panel.newest()
-        assert hall["coming"] == {
-            "items": [{**resumes, "dashboardId": quiet.normal["id"]}]
-        }
+        [told] = hall["coming"]["items"]
+        assert told == {**resumes, "dashboardId": quiet.normal["id"]}
         assert hall["pending"] == {
             "reason": "paused",
             "dashboardId": quiet.normal["id"],
@@ -1015,7 +1014,7 @@ class TestThePanel:
         assert answer["result"] == {"pause": {"until": None}}
         [hall] = await panel.newest()
         assert hall["pause"] == {"until": None}
-        assert hall["coming"] == {"items": []}
+        assert hall["coming"]["items"] == []
         assert "sendAt" not in hall["pending"]
         answer = await call("resume_display", device_id=quiet.hall)
         assert answer["result"] == {"pause": None}

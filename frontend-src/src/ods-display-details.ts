@@ -46,6 +46,7 @@ import type {
   ScheduledDisplay,
   SendsNews,
 } from "./types";
+import "./ods-display-coming";
 import "./ods-display-list";
 import "./ods-display-margins";
 import "./ods-display-pause";
@@ -636,6 +637,11 @@ export class OdsDisplayDetails extends LitElement {
       ${this.renderHeader()} ${this.renderAlerts()}
       ${usesList(this.display) ? nothing : this.renderDashboard()}
       ${this.renderList()} ${this.renderAutomatic()} ${this.renderTimes()}
+      <ods-display-coming
+        .hass=${this.hass}
+        .display=${this.display}
+        .dashboards=${this.dashboards}
+      ></ods-display-coming>
       ${this.renderRules()} ${this.renderPause()} ${this.renderLastSends()}
       ${this.renderMore()}
     `;

@@ -821,6 +821,21 @@ The details of the display list its rules, say what starts each and which one ru
 rule off, edit or delete it, and **Show the usual dashboard** ends the one that runs. The list of
 displays also names the dashboard of the rule that runs, and until when.
 
+**Later today** in the details lists what the display will show until midnight, for example "18:00
+Evening (rule Evening)" and "20:00 back to Weather". **Show all** gives you more than the next three
+lines, and the list of displays names the next change.
+
+- Turns of a list say "about", because the time of each dashboard counts from when it arrives. What a
+  rule for the next or previous dashboard shows after that is only "probably" right.
+- Of many turns in a row, only the first three are listed, and until when the dashboards go on in
+  turn. A dashboard that then stays is listed too.
+- Only what Studio sends is listed. If "Keep up to date" is off, a picture that you sent stays when a
+  rule or a [pause](#pause-a-display) ends, until another rule begins.
+- Rules that wait for something other than a fixed time are not listed, because nobody knows when that
+  happens.
+
+How rules behave:
+
 - **The newest rule wins.** When a rule with an end is over, the display goes back to an earlier rule
   that still runs, or to the usual dashboard.
 - **A rule with an end is on time**, also during quiet hours and within the shortest interval. Only a

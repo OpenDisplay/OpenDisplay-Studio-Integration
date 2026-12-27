@@ -546,6 +546,26 @@ export const strings = {
       save_unconfirmed:
         "Studio could not check that this was saved. Reload the page to see what is stored.",
     } satisfies Record<ScheduleErrorCode, string>,
+    /** What changes until midnight, as far as that is known. */
+    coming: {
+      title: "Later today",
+      /** In the list of displays. */
+      next: (change: string): string => `Next: ${change}`,
+      about: (time: string): string => `about ${time}`,
+      probably: (what: string): string => `probably ${what}`,
+      backTo: (dashboard: string): string => `back to ${dashboard}`,
+      byRule: (rule: string): string => `(rule ${rule})`,
+      afterPause: "(after the pause)",
+      pauseEnds: "the pause ends",
+      /** `time` is empty at midnight. */
+      inTurn: (time: string): string =>
+        time ? `in turn until ${time}` : "in turn for the rest of the day",
+      afterThat: (what: string): string => `· after that, ${what}`,
+      nothing: "Nothing more today.",
+      untilResumed: "Nothing until you resume.",
+      othersNotListed: "Rules that wait for something else are not listed.",
+      mayBeMore: "There may be more today.",
+    },
     /** What a display shows when something happens. */
     rules: {
       title: "Rules",
