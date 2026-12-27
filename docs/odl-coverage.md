@@ -53,21 +53,35 @@ in the Layout section). Left empty, it is not sent to the renderer, so a dashboa
 before the field existed is drawn exactly as it was.
 
 The renderer draws the element upright on a transparent layer the size of the canvas and
-turns that layer about the middle of what was drawn, so the pivot is the middle of the ink,
-not of the box the editor measures: a line of text has room above and below its letters,
+turns that layer about its `pivot`. Without one that is the middle of what was drawn, so of the
+ink, not of the box the editor measures: a line of text has room above and below its letters,
 and an arc has empty room in the quarter it does not cover. The backend therefore draws
 each turned primitive upright, finds its ink, and reports that point as `itemPivots` in
-`compose_preview` for the editor's frame to turn about. `dlimg` and `plot` are not measured
-this way (their ink depends on a download or on recorded history), so their frame turns
-about the middle of the box. `dlimg` also keeps its own `rotate`, which turns the picture
-inside its frame, not the element.
+`compose_preview` for the editor's frame to turn about.
+
+**Quarter turns are sharp.** At 90 or 270 degrees the renderer mixes colors if exactly one side
+of the ink is an odd number of pixels, because the middle then lies half a pixel off. For these
+elements Studio sends the middle rounded down to whole pixels as `pivot` (`pivots.py`). It
+measures the ink in the picture that is drawn, after the element was made smaller for the frame of
+a display. Everything that is sharp without a `pivot` gets none. This holds for every
+primitive and for the elements of Inklets, but not for one with a `mirror` or a `pivot` of its
+own, or one without `y` that lies below the element before it. The Code view shows the `pivot`
+too, unless a template can change more than whether the element is shown.
+
+`dlimg` and `plot` are not measured (their ink depends on a download or on recorded history).
+Their frame turns about the middle of the box, and a quarter turn can be a little soft. `dlimg`
+also keeps its own `rotate`, which turns the picture inside its frame, not the element.
+
+An Inklet can give an element a `pivot`. Two numbers are a point on the display, like `x` and `y`,
+and move with the margin of the picture.
 
 A turned element is drawn clipped by the display like any other, so one that is turned
 partly out of the picture shows only what is in view.
 
 ### Not in the editor
 
-- `diagram`, `mirror` and `pivot`: out of scope (ROADMAP phase 4).
+- `diagram` and `mirror`: out of scope (ROADMAP phase 4). `pivot` is not a field either: Studio
+  sets it by itself, see [Rotation](#rotation).
 - Percentage coordinates (`"50%"`): positions and sizes of an element are whole pixels, and the
   validator rejects percentages, also from a template or an Inklet. The ODL tab always shows pixels.
   For shares of the display, put the elements in a Row, Column or Grid as large as the display

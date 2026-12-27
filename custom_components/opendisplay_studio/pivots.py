@@ -1,52 +1,104 @@
-"""Where the renderer turns each rotated primitive about, for the editor's frame."""
+"""Find what the renderer turns an element about, and keep quarter turns sharp."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from collections.abc import Awaitable, Callable
+from typing import Any, Final
 
-from .flatten import translate_elements
+from .flatten import translate_elements, without_turn
+from .rendering import InkBox
 
-if TYPE_CHECKING:
-    from .rendering import OdlRenderService
+type Element = dict[str, Any]
+# Returns where the `element` leaves ink in a picture, or None if it draws nothing.
+type MeasureInk = Callable[..., Awaitable[InkBox | None]]
 
 # Their ink depends on a download or on recorded history, which is not worth fetching
-# only to place a frame; the editor turns these about the middle of their box.
-UNMEASURED_TYPES: Final = frozenset({"dlimg", "plot"})
+# only for this; the editor turns these about the middle of their box. A diagram always
+# lies below the element before it.
+UNMEASURED_TYPES: Final = frozenset({"dlimg", "plot", "diagram"})
+# So does an element with none of these, and then nobody knows its place here.
+PLACE_KEYS: Final = frozenset({"y", "y_start", "points"})
 
 
-async def async_find_pivots(  # noqa: PLR0913
-    renderer: OdlRenderService,
-    turned: dict[str, dict[str, Any]],
-    *,
-    width: int,
-    height: int,
-    margin: int,
-    accent_color: str,
+def whole_pivot(ink: InkBox) -> tuple[int, int] | None:
+    """
+    Return the whole pixel that keeps a quarter turn sharp, or None without a need.
+
+    The renderer turns about the middle of the ink. With one odd side that is half a
+    pixel off in just one direction, so all turned pixels lie between two others. The
+    renderer mixes these, which is soft on a display.
+    """
+    if sum(ink) % 2 == 0:
+        return None
+    left, top, right, bottom = ink
+    return (left + right) // 2, (top + bottom) // 2
+
+
+async def async_sharp(
+    element: Element, measure: MeasureInk, margin: int = 0
+) -> Element:
+    """
+    Return the element, with a pivot if a quarter turn would make it soft.
+
+    The picture that `measure` draws has a `margin` that is not in the coordinates of
+    the element.
+    """
+    if not _is_quarter_turn(element) or not _can_get_pivot(element):
+        return element
+    ink = await _async_ink(element, measure, margin)
+    pivot = ink and whole_pivot(ink)
+    if pivot is None:
+        return element
+    return {**element, "pivot": [pivot[0] - margin, pivot[1] - margin]}
+
+
+def _is_quarter_turn(element: Element) -> bool:
+    """Whether an element is turned by 90 or 270 degrees, in either direction."""
+    try:
+        return float(element.get("rotation") or 0) % 180 == 90
+    except TypeError, ValueError:
+        return False  # The renderer says what is wrong with it.
+
+
+def _can_get_pivot(element: Element) -> bool:
+    """Whether an element has no pivot, and its ink shows where that has to be."""
+    return (
+        element.get("pivot") is None
+        # It would be mirrored about the pivot too.
+        and not element.get("mirror")
+        and element["type"] not in UNMEASURED_TYPES
+        and not PLACE_KEYS.isdisjoint(element)
+    )
+
+
+async def _async_ink(
+    element: Element, measure: MeasureInk, margin: int
+) -> InkBox | None:
+    [upright] = translate_elements([without_turn(element)], margin, margin)
+    return await measure(element=upright)
+
+
+async def async_find_pivots(
+    turned: dict[str, Element], measure: MeasureInk, margin: int
 ) -> dict[str, dict[str, float]]:
     """
-    Return the middle of the ink of each turned primitive, in display coordinates.
+    Return what each turned primitive turns about, in display coordinates.
 
-    The renderer turns an element about the middle of what it drew, which is not the
-    middle of the box the editor measures: a line of text has room above and below its
-    letters. The picture has the preview's margin, so what hangs out of the display
-    counts the way it does in the editor.
+    That is the middle of its ink, which is not the middle of the box the editor
+    measures: a line of text has room above and below its letters. `measure` draws with
+    the preview's margin, so what hangs out of the display counts the way it does in
+    the editor.
     """
     pivots: dict[str, dict[str, float]] = {}
     for item_id, element in turned.items():
         if element["type"] in UNMEASURED_TYPES:
             continue
-        (shifted,) = translate_elements([element], margin, margin)
-        ink = await renderer.async_ink_box(
-            width=width + 2 * margin,
-            height=height + 2 * margin,
-            element=shifted,
-            accent_color=accent_color,
-        )
+        ink = await _async_ink(element, measure, margin)
         if ink is None:
             continue
         left, top, right, bottom = ink
-        pivots[item_id] = {
-            "x": (left + right) / 2 - margin,
-            "y": (top + bottom) / 2 - margin,
-        }
+        middle = ((left + right) / 2, (top + bottom) / 2)
+        whole = whole_pivot(ink) if _is_quarter_turn(element) else None
+        x, y = whole or middle
+        pivots[item_id] = {"x": x - margin, "y": y - margin}
     return pivots

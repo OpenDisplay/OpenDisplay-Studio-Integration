@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
@@ -356,12 +355,13 @@ class OdlRenderService:
         """
         Return where one element leaves ink, or None when it draws nothing.
 
-        The renderer turns an element about the middle of what it drew, so the editor
-        needs that very box. It is drawn on white and on black, because ink of the
-        color of one background is plain on the other. Results are kept, because turning
-        an element changes neither its ink nor this box.
+        The renderer turns an element about the middle of what it drew, so a sharp
+        quarter turn and the editor need that very box. It is drawn on white and on
+        black, because ink of the color of one background is plain on the other. Results
+        are kept, because turning an element changes neither its ink nor this box.
         """
-        key = json.dumps([width, height, accent_color, element], sort_keys=True)
+        # An Inklet can put values into an element that JSON does not know.
+        key = repr((width, height, accent_color, element))
         if key in self._ink_boxes:
             return self._ink_boxes[key]
         boxes = [

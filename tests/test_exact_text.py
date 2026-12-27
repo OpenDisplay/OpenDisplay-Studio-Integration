@@ -135,7 +135,7 @@ async def test_a_turned_text_turns_about_the_middle_of_its_ink(
         )
 
     upright = await rendered()
-    turned = await rendered(rotation=90)
+    turned = await rendered(rotation=45)
 
     left, top, right, bottom = ink_box(picture(upright.picture.png))
     assert turned.item_pivots["label"] == {

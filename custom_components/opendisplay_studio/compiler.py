@@ -40,12 +40,7 @@ from .expressions import (
     has_expressions,
     without_values_of_home,
 )
-from .flatten import (
-    Placed,
-    background_element,
-    flatten_items,
-    without_turn,
-)
+from .flatten import Placed, background_element, flatten_items
 from .font_fallback import InstalledFonts, with_installed_fonts
 from .fonts import font_directories
 from .hanging_runs import HangingRunError, RunLimit
@@ -71,6 +66,7 @@ from .prepared_primitives import (
 from .raw_yaml import raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
+from .validation import is_expression
 from .widget_fit import fit_warnings, inside
 from .widgets import WidgetPackage, WidgetPackageError, WidgetRegistry
 from .widgets.examples import example_elements, simulated_context
@@ -87,6 +83,8 @@ if TYPE_CHECKING:
 type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 # The same for a function that may never return, with its `RunLimit` as first argument.
 type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
+# Returns an element of the Code view with what keeps it sharp after a quarter turn.
+type MakeSharp = Callable[[dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
 # How long an Inklet may draw until it counts as one that never ends.
@@ -118,7 +116,7 @@ class CompiledDashboard:
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
-    # Turned primitives as drawn upright, by item id, to find what they turn about.
+    # Turned primitives by item id, to find what they turn about.
     turned: dict[str, dict[str, Any]] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
     next_changes: dict[str, datetime] = field(default_factory=dict)
@@ -297,10 +295,10 @@ def _display_context(
 def _turned_primitives(
     placed_items: list[Placed], primitives: dict[str, PreparedPrimitive]
 ) -> dict[str, dict[str, Any]]:
-    """Return the shown primitives that are turned, as they are drawn upright."""
+    """Return the shown primitives that are turned."""
     shown = {placed.item["id"] for placed in placed_items if not placed.hidden}
     return {
-        item_id: without_turn(primitive.element)
+        item_id: primitive.element
         for item_id, primitive in primitives.items()
         if item_id in shown
         and primitive.element is not None
@@ -605,11 +603,12 @@ def _render_widget(
     return visible, warnings
 
 
-def _code(
+async def _async_code(
     written: list[dict[str, Any]],
     widget_elements: dict[str, list[dict[str, Any]]],
     primitives: dict[str, PreparedPrimitive],
     arrangement: Arrangement,
+    sharp: MakeSharp | None,
 ) -> str:
     """Return the text of the Code view."""
     elements = raw_elements(
@@ -618,10 +617,20 @@ def _code(
         _exact_texts(primitives),
         arrangement.primitives,
     )
+    if sharp is not None:
+        elements = [
+            element if _is_changing(element) else await sharp(element)
+            for element in elements
+        ]
     text_of_elements: str = yaml.safe_dump(
         elements, sort_keys=False, allow_unicode=True
     )
     return text_of_elements
+
+
+def _is_changing(element: dict[str, Any]) -> bool:
+    """Whether a template decides more than whether an element is shown."""
+    return any(is_expression(element[key]) for key in element.keys() - {"visible"})
 
 
 async def _async_arrange(
@@ -895,6 +904,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     registry: WidgetRegistry,
     *,
     with_code: bool = True,
+    sharp: MakeSharp | None = None,
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
     run_limited: RunLimited = _async_run_unlimited,
@@ -907,7 +917,8 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     Resolve declared data once, then compile every item in z-order.
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
-    quarter of the time of a picture, and only the editor shows it. `run_job` runs each
+    quarter of the time of a picture, and only the editor shows it. `sharp` gives its
+    turned elements the point that they turn about in the picture. `run_job` runs each
     calculation in a thread, one job for the layouts and one for the primitives.
     `run_limited` does it for each Inklet, which is code that may never return. So other
     pictures get their turn between the Inklets of this one.
@@ -1015,7 +1026,9 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         warnings=warnings,
         dependencies=resolution,
         yaml=(
-            _code(inputs.written, widget_elements, primitives, arrangement)
+            await _async_code(
+                inputs.written, widget_elements, primitives, arrangement, sharp
+            )
             if with_code
             else ""
         ),

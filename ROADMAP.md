@@ -358,7 +358,7 @@ pixel sampling, e2e add-and-edit test, row in `docs/odl-coverage.md`.
 
 Out of scope (decided): `diagram`, `mirror`/`pivot`, percentages as coordinates, the flow
 cursor (omitted `y`). Every created element has explicit coordinates. `rotation` was
-added afterwards.
+added afterwards, and Studio sends a `pivot` where that keeps a quarter turn sharp (19.7a).
 
 **Accepted when:** all 16 types can be added from the Library, every documented
 field is editable and expression-capable, and each renders in preview and Media Source
@@ -2776,8 +2776,18 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     neighboring limits when one of them changes. Basic can only show and remove a condition.
 - [ ] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor. A
   button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
-  Quarter turns come first. The renderer turns each element around its own center today, so other
-  angles probably need an addition to `odl-renderer`; find that out first.
+  Quarter turns come first. The renderer turns each element about the center of its own ink, or
+  about a `pivot` that it is given. Other angles probably need an addition to `odl-renderer`; find
+  that out first.
+  - [ ] **19.7a** Quarter turns in the backend, in seven parts. Nobody can turn an Inklet or a
+    container before the last one.
+    - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
+    - [ ] **b** The arithmetic of a quarter turn.
+    - [ ] **c** Draw what is in a turned Inklet or container.
+    - [ ] **d** Elements with an angle of their own inside something turned.
+    - [ ] **e** The Code view of turned things.
+    - [ ] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
+    - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
 - [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other

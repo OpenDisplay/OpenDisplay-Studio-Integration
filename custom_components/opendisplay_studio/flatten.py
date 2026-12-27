@@ -105,8 +105,20 @@ def translate_elements(
                 copy[key] += offset_y
         if "points" in copy:
             copy["points"] = [[x + offset_x, y + offset_y] for x, y in copy["points"]]
+        if _is_point(copy.get("pivot")):
+            x, y = copy["pivot"]
+            copy["pivot"] = [x + offset_x, y + offset_y]
         moved.append(copy)
     return moved
+
+
+def _is_point(pivot: Any) -> bool:
+    """Whether an element turns about a place in pixels, not in percent or a corner."""
+    return (
+        isinstance(pivot, list | tuple)
+        and len(pivot) == 2
+        and all(type(value) in {int, float} for value in pivot)
+    )
 
 
 def background_element(container: dict[str, Any], x: int, y: int) -> dict[str, Any]:
