@@ -1375,11 +1375,37 @@ switch (`assistant_access`).
   of Home Assistant itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
-  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode,
-  the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
-  for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
-  without that, such as `nas.local/a.png`, stays in the name.
+- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`.
+  They only read, and an answer goes to the provider of the assistant. So a list has only ids,
+  names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
+  A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
+  still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken
+  dashboard the reason is not told, because it can quote a value.
+- `assistant_hiding.py` puts `(hidden)` in place of what it recognizes as private and of what it
+  does not understand. It cannot recognize everything, such as the meaning of a sentence. The answer
+  lists these places. A key that is not plain is left out, and only the place around it is listed.
+- An entity is shown if it exists here and is shared under "Voice assistants".
+- Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
+  signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
+  digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
+  breaks and without them and the blanks around them. The color marks of the renderer, such as
+  `[red]`, are taken out before that. The names in both lists follow the same rule, and the lists
+  are sorted by what is shown. Known icons, the fonts of Studio and the random id of an element are
+  shown too.
+- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
+  numbers that are plain on their own and together, and functions in `_READING` that begin with the
+  written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
+  stored beside it.
+- Of an Inklet of Studio, only selectors in `SAME_IN_EVERY_HOME` (`entity_places.py`) and entities
+  are shown. Of any other Inklet, only `VALUE_SELECTORS` and entities, because its texts can be ids
+  of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
+  if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
+  One with a hidden entity loses the texts, attributes and states that may tell of it.
+- Hiding reads the state of no entity. Asking whether an entity is shared is not free of effects:
+  Home Assistant stores its own default for one that it was never asked about, and may look at its
+  device class for that. Studio asks only about entities that the dashboard names.
+- An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 

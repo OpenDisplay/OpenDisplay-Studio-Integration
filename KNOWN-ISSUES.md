@@ -1139,6 +1139,28 @@ Give all of them a `size` that also fits the longest one.
 Accepted: each text is as large as it can be. No step changes it yet.
 Since: 19.8
 
+## An assistant can read what your own texts say about something private
+
+Studio hides from an assistant what it recognizes as private, but it cannot know what a text or a
+name means. "Anna is at the doctor" or a label such as "Alarm code 1234" goes to the assistant when
+it reads the dashboard. So does an address that is split over several elements, because each of them
+is looked at by itself.
+
+Accepted: texts and names are what an assistant is asked to work with, and the page with the switch
+says that they are sent. No step changes it yet.
+Since: 22.1c
+
+## An assistant finds harmless texts hidden
+
+Studio also hides what it does not understand, for example "km/h" and "Open 7.30/8.30" with a slash,
+an emoji, a number with seven digits or more, a sentence that ends right before a new line, and
+templates with variables, loops, square brackets or `format`. Of Inklets that are not from Studio it
+hides all texts, and of an Inklet with an entity that is not shared as well. Share the entity in
+Home Assistant under "Voice assistants" if the assistant should see it.
+
+Accepted: a text too much is better hidden than a private one sent. No step changes it yet.
+Since: 22.1c
+
 ## A copy of a picture inside a dashboard can go over the limit
 
 Pasting or duplicating an Image does not check the room for pictures. If the 400,000 characters are
