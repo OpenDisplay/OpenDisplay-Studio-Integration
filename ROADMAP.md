@@ -2736,7 +2736,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
 
 - [x] **19.1 Select all and same size** (`match-size.ts`). `Ctrl+A` selects all, and several elements
   can get the same width or height as the first one.
-- [ ] **19.2 Shared settings.** With several elements selected, the properties show the settings
+- [x] **19.2 Shared settings** (`shared-fields.ts`). With several elements selected, the properties show the settings
   they share, such as color or font. Different values show as mixed. A change is one undo step.
 - [x] **19.3 The value of an entity in a text.** In a Text element the user picks an entity, its
   decimals and its unit, with text before and after, and writes no template.

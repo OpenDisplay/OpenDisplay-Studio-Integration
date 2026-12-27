@@ -2,7 +2,7 @@ import { designPolicy, fieldEdit } from "./design-policy";
 import { conditionTemplate, rulesTemplate } from "./entity-rules";
 import { entityTemplate } from "./entity-value";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
-import { optionDefaults } from "./widget-fields";
+import { isWidgetValue, optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
 import { defaultItemName } from "./item-names";
 import {
@@ -17,6 +17,7 @@ import {
   removeFromTree,
 } from "./tree";
 import { sameValue } from "./section-defaults";
+import type { FieldTarget } from "./shared-fields";
 import { canFill, type FullSide } from "./display-fill";
 import {
   constrainItem,
@@ -534,6 +535,29 @@ export const setPrimitiveField = (
     return;
   }
   setValues(item, { [key]: value }, dashboard.display, definitions);
+};
+
+/**
+ * Gives several elements one value for a setting that they share, each under its own key. Without
+ * a value each goes back to its own default.
+ */
+export const setSharedField = (
+  dashboard: Dashboard,
+  targets: FieldTarget[],
+  value: unknown,
+  definitions: PrimitiveDefinition[]
+): void => {
+  for (const { itemId, key, ownDefault } of targets) {
+    const item = findItem(dashboard.items, itemId);
+    const next = value === undefined ? ownDefault : value;
+    if (!item || item.locked || next === undefined) continue;
+    if (item.kind === "primitive") {
+      setValues(item, { [key]: next }, dashboard.display, definitions);
+    }
+    if (item.kind === "widget" && (next === null || isWidgetValue(next))) {
+      item.widget.options = { ...item.widget.options, [key]: next };
+    }
+  }
 };
 
 /**

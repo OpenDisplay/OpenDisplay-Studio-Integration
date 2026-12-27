@@ -27,7 +27,7 @@ options:
         selector: { boolean: {} }
         showWhen: { showTime: true }
       - key: showBattery
-        label: Show the battery
+        label: Show the battery of the display
         default: true
         selector: { boolean: {} }
       - key: showSignal

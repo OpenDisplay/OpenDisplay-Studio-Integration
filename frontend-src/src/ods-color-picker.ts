@@ -66,10 +66,13 @@ export class OdsColorPicker extends LitElement {
   ];
 
   @property() public palette: PaletteId = "bw";
-  /** The stored value of the field, or an empty string for none. */
-  @property() public value = "";
+  /** The stored value of the field, or an empty string for none; `undefined` marks nothing. */
+  @property() public value?: string = "";
   /** Whether the field may be left without a color. */
   @property({ type: Boolean }) public nullable = false;
+
+  /** What an empty field is called. */
+  @property() public emptyLabel = strings.colors.none;
 
   private choose(color: string | null): void {
     emit(this, "color-change", { color });
@@ -98,7 +101,7 @@ export class OdsColorPicker extends LitElement {
     if (!this.nullable) return nothing;
     return this.renderChoice(
       null,
-      strings.colors.none,
+      this.emptyLabel,
       html`
         <span class="swatch none"></span>
       `

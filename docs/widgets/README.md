@@ -611,7 +611,7 @@ None. There is nothing to pick for this widget.
 | Show the energy of today | `showToday` | on / off | on |
 | Show solar | `showSolar` | on / off | on |
 | Show the grid | `showGrid` | on / off | on |
-| Show the battery | `showBattery` | on / off | on |
+| Show the home battery | `showBattery` | on / off | on |
 | Show the home | `showHome` | on / off | on |
 | Decimals | `decimals` | one of `0`, `1`, `2` | `1` |
 
@@ -1461,7 +1461,7 @@ None. There is nothing to pick for this widget.
 |---|---|---|---|---|
 | Show the time of the last update | `showTime` | on / off | on |  |
 | 24 h clock | `use24h` | on / off | on | `showTime` is on |
-| Show the battery | `showBattery` | on / off | on |  |
+| Show the battery of the display | `showBattery` | on / off | on |  |
 | Show the signal | `showSignal` | on / off | on |  |
 
 ### Examples

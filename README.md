@@ -1267,6 +1267,11 @@ click (the second click takes an element out again), or drag a box around them.
 | Same width, Same height | 2 elements | The others get the size of the element that was selected first. Their top left corner stays |
 | Bring to front, Move up, Move down, Send to back | 1 element | Change the drawing order |
 
+To change more than their place, look at **Shared settings** in the properties, below the box of the
+selection. It has what all selected elements have, such as the color of texts and icons. Where they
+differ it says "Mixed". Choose a color there, and all of them get it. Locked elements and those with a
+template or a rule for the color stay as they are.
+
 Two buttons beside them choose what the others measure against. **Align to the selection**
 is the default. **Align to the container or the working area** puts each element against the
 box it lives in, so one element is enough to align, and two are enough to space out: the first

@@ -130,6 +130,11 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _malformed(f"{where}: a field of Studio must be optional and not nested")
     if "entityValue" in field and (nested or shape != "text"):
         _malformed(f"{where}: only a text that is not nested may show an entity")
+    if "sharedAs" in field:
+        if nested or field["section"] != "appearance":
+            _malformed(f"{where}: only a field of the appearance may have sharedAs")
+        if not _require_text(field, "sharedAs", where).strip():
+            _malformed(f"{where}: sharedAs must not be blank")
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:
@@ -189,6 +194,13 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
     keys = [_check_field(field, where)["key"] for field in fields]
     if len(keys) != len(set(keys)):
         _malformed(f"{where}: field keys must be unique")
+    shared = [
+        field.get("sharedAs", field["key"])
+        for field in fields
+        if field["section"] == "appearance"
+    ]
+    if len(shared) != len(set(shared)):
+        _malformed(f"{where}: two fields are shared under one name")
     if raw["geometry"] in BOXED_GEOMETRIES and not isinstance(raw.get("extent"), dict):
         _malformed(f"{where}: box and line need an extent")
     return raw

@@ -89,6 +89,13 @@ shell keeps the upload and decides about the answer when it comes, because the f
 can be gone by then. Only then does the dashboard change. The element stores the path under `/media`
 that `images.py` reads, and nothing else is stored.
 
+With several elements selected, `shared-fields.ts` finds the settings they have in common. Fields
+of primitives and options of Inklets count as the same under one name: the key, or `sharedAs` in the
+definition of a primitive where another type has the same thing under another key (`fill` of an icon
+is `sharedAs: color`) or something else under the same key (`width` of a line is not the outline
+of a box). It is only for the section `appearance`, and no two fields of a type may have one name.
+Nothing of it is stored.
+
 `focus_x` and `focus_y` of an image say which part stays when it fills its frame. `studio: true` in
 `dlimg.yml` marks them: they are stored only when set, `PrimitiveRegistry.without_studio_fields`
 takes them out of the Code view and, in `images.py`, of images before the renderer gets them, and `visible: false` keeps them out

@@ -9,6 +9,7 @@ import type { AskedSize } from "./layout-resize";
 import type { CellRectangle } from "./grid-layout";
 import type { GuideAction } from "./guide";
 import type { CanvasRoom } from "./hint-place";
+import type { FieldTarget } from "./shared-fields";
 import type { SendTarget } from "./send-targets";
 import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
@@ -197,6 +198,8 @@ export interface OdsEventMap {
   "anchor-change": { anchor: string };
   "color-change": { color: string | null };
   "primitive-field-change": { key: string; value: unknown };
+  /** A setting that the selected elements share has a new value, which is one step. */
+  "shared-field-change": { targets: FieldTarget[]; value: unknown };
   /** A section was reset: these fields go back to their defaults, in one step. */
   "primitive-fields-reset": { values: Record<string, unknown> };
   "send-to-device": undefined;

@@ -121,6 +121,7 @@ import {
   resetPrimitiveFields,
   setPhotoPart,
   setPrimitiveField,
+  setSharedField,
   updatePrimitiveFields,
 } from "./dashboard-ops";
 import {
@@ -2957,11 +2958,13 @@ export class OdsApp extends LitElement {
     return this.selectedItems.at(-1);
   }
 
+  private readonly definitionOf = (
+    widget: WidgetConfig
+  ): WidgetDefinition | undefined => this.widgetVersions.definitionOf(widget);
+
   private get selectedDefinition(): WidgetDefinition | undefined {
     const item = this.selectedItem;
-    return item?.kind === "widget"
-      ? this.widgetVersions.definitionOf(item.widget)
-      : undefined;
+    return item?.kind === "widget" ? this.definitionOf(item.widget) : undefined;
   }
 
   private runCommand(id: CommandId, item?: StudioItem): void {
@@ -5592,6 +5595,13 @@ export class OdsApp extends LitElement {
     );
   }
 
+  private onSharedFieldChange(event: OdsEvent<"shared-field-change">): void {
+    const { targets, value } = event.detail;
+    this.mutate((next) =>
+      setSharedField(next, targets, value, this.primitives)
+    );
+  }
+
   private onPrimitiveFieldsReset(
     event: OdsEvent<"primitive-fields-reset">
   ): void {
@@ -6019,6 +6029,7 @@ export class OdsApp extends LitElement {
         .dashboard=${dashboard}
         .widgets=${this.widgets}
         .widgetDefinition=${this.selectedDefinition}
+        .definitionOf=${this.definitionOf}
         .primitives=${this.primitives}
         .preview=${this.preview}
         .displayName=${this.pictureDeviceName}
@@ -6045,6 +6056,7 @@ export class OdsApp extends LitElement {
         @widgets-reload=${this.reloadWidgets}
         @primitive-change=${this.onPrimitiveChange}
         @primitive-field-change=${this.onPrimitiveFieldChange}
+        @shared-field-change=${this.onSharedFieldChange}
         @primitive-fields-reset=${this.onPrimitiveFieldsReset}
         @photo-pick=${this.onPhotoPick}
         @photo-part-open=${this.openPhotoPart}

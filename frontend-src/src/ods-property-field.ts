@@ -87,6 +87,9 @@ export class OdsPropertyField extends LitElement {
   /** Shows a value that something else decides. It can still be focused and copied. */
   @property({ type: Boolean }) public fixed = false;
 
+  /** Several elements have different values, so there is none to step from. */
+  @property({ type: Boolean }) public mixed = false;
+
   @query("input") private input?: HTMLInputElement;
 
   private get shownValue(): string {
@@ -124,6 +127,10 @@ export class OdsPropertyField extends LitElement {
   /** The browser would count an empty field from zero. */
   private onKeyDown(event: KeyboardEvent): void {
     const isArrow = event.key === "ArrowUp" || event.key === "ArrowDown";
+    if (isArrow && this.mixed && !this.input?.value) {
+      event.preventDefault();
+      return;
+    }
     if (!isArrow || this.fixed || this.input?.value || !this.placeholder) {
       return;
     }
@@ -132,7 +139,7 @@ export class OdsPropertyField extends LitElement {
   }
 
   private renderSteppers(): TemplateResult | typeof nothing {
-    if (this.disabled || this.fixed) return nothing;
+    if (this.disabled || this.fixed || this.mixed) return nothing;
     return html`
       <span class="steppers">
         <button
@@ -164,6 +171,7 @@ export class OdsPropertyField extends LitElement {
   }
 
   protected render(): TemplateResult {
+    const { label, mixed } = this;
     return html`
       <label
         class="box ${this.disabled ? "disabled" : ""} ${this.fixed ? "fixed" : ""}"
@@ -172,7 +180,7 @@ export class OdsPropertyField extends LitElement {
         <input
           class="mono"
           data-field=${this.fieldKey}
-          aria-label=${this.label}
+          aria-label=${mixed ? strings.inspector.mixedField(label) : label}
           type="number"
           placeholder=${this.placeholder}
           .value=${this.shownValue}

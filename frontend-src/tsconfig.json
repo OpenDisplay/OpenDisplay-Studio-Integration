@@ -320,6 +320,7 @@
     "src/viewport.ts",
     "src/widget-definitions.ts",
     "src/widget-fields.ts",
+    "src/shared-fields.ts",
     "src/widget-conversion.ts",
     "src/widget-conversion.test.ts",
     "src/dev.ts",

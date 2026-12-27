@@ -50,6 +50,7 @@ fields:
   - key: bgcolor
     label: Background
     shape: color
+    sharedAs: background
     default: white
     section: appearance
   - key: rotation

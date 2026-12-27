@@ -37,6 +37,7 @@ fields:
   - key: fill
     label: Color
     shape: color
+    sharedAs: color
     default: black
     section: appearance
   - key: anchor

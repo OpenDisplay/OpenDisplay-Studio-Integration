@@ -542,6 +542,13 @@ differently, so fine lines can look a little different after a slider leaves 0.
 Accepted: Without adjustments every photo has to stay exactly as it was. No step removes it yet.
 Since: 17.8
 
+## Some settings cannot be changed for several elements at once
+With several elements selected, the size of texts and icons, the turn, and the brightness, contrast and
+color strength of photos are not among the shared settings.
+A way around: set them one element at a time, or set them once and duplicate the element.
+Accepted: A place and a size belong to one element, and a slider cannot show different values. No step adds them yet.
+Since: 19.2
+
 ## In the hour that comes twice in autumn, "Later today" shows the same time twice
 When the clock goes back, a rule at 02:30 starts twice that night. Both lines say 02:30, and nothing tells
 which one is meant.

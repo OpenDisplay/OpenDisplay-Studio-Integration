@@ -1548,6 +1548,19 @@ export const german: StringsOverride = {
     selectionHint:
       "Gemeinsam verschieben, ausblenden, sperren oder löschen. Gruppieren Sie sie, damit sie ein Element bleiben.",
     boundingBox: "Begrenzungsrahmen",
+    sharedSettings: "Gemeinsame Einstellungen",
+    mixed: "Verschieden",
+    mixedField: (field: string): string => `${field}: verschieden`,
+    setTo: (field: string, value: string): string =>
+      `${field} auf „${value}“ setzen`,
+    lockedElements: (count: number): string =>
+      count === 1
+        ? "1 Element ist gesperrt und bleibt, wie es ist."
+        : `${count} Elemente sind gesperrt und bleiben, wie sie sind.`,
+    drivenElements: (count: number): string =>
+      count === 1
+        ? "1 Element bleibt, wie es ist: Hier entscheidet eine Vorlage oder eine Regel."
+        : `${count} Elemente bleiben, wie sie sind: Hier entscheidet eine Vorlage oder eine Regel.`,
     advanced: "Erweitert",
     reset: "zurücksetzen",
     resetSlider: (field: string): string => `${field} auf 0 zurücksetzen`,
