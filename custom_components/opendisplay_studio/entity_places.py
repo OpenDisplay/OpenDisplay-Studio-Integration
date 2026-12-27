@@ -25,33 +25,32 @@ type VisitEntity = Callable[[str, dict[str, Any], Element], str]
 # Gets a template and its element, and returns the template the element has then.
 type VisitTemplate = Callable[[str, Element], str]
 
+# Selectors whose value is checked to be a number, a color, a day or a switch.
+VALUE_SELECTORS: Final = frozenset(
+    ["boolean", "date", "number", "opendisplay_color", RANGES_SELECTOR]
+)
+# Selectors for a text that can say anything, also about the entity beside it.
+OPEN_SELECTORS: Final = frozenset(["attribute", "icon", "state", "text"])
 # Selectors for a value that is the same in every home. What any other one chooses, such
 # as a device or an area, may be something only the home of the maker has. An option of
 # the kind `text` can hold anything; it is taken for a text to show.
-_SAME_IN_EVERY_HOME: Final = frozenset(
+SAME_IN_EVERY_HOME: Final = frozenset(
     [
-        "attribute",
+        *VALUE_SELECTORS,
+        *OPEN_SELECTORS,
         "automation_behavior",
-        "boolean",
         "color_rgb",
         "color_temp",
         "constant",
         "country",
-        "date",
         "datetime",
         "device_class",
         "duration",
-        "icon",
         "language",
-        "number",
-        "opendisplay_color",
         FONT_SELECTOR,
-        RANGES_SELECTOR,
         "qr_code",
         "select",
-        "state",
         "state_class",
-        "text",
         "time",
         "unit_of_measurement",
     ]
@@ -96,28 +95,33 @@ class EntityPlaces:
                 fields = self._primitives.definition(primitive["type"])["fields"]
                 _visit_fields(fields, primitive, item, visit_entity)
             elif item["kind"] == "widget":
-                for fields, values in self._settings(item["widget"]):
+                for fields, values in self.settings(item["widget"]):
                     _visit_selectors(fields, values, item, visit_entity)
 
     def uses_other_things(self, item: Element) -> bool:
         """Return whether an Inklet may use a device, an area or the like of a home."""
         return item["kind"] == "widget" and any(
             values.get(field["key"])
-            and not field["selector"].keys() <= {ENTITY_SELECTOR, *_SAME_IN_EVERY_HOME}
-            for fields, values in self._settings(item["widget"])
+            and not field["selector"].keys() <= {ENTITY_SELECTOR, *SAME_IN_EVERY_HOME}
+            for fields, values in self.settings(item["widget"])
             for field in fields
         )
 
-    def _settings(
+    def settings(
         self, widget: dict[str, Any]
     ) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
-        """Yield the options and each pick of an Inklet, with the fields they have."""
+        """
+        Yield the options and then each pick of an Inklet, with the fields they have.
+
+        One that is not installed has none that are known.
+        """
         if widget["type"] not in self._registry.widget_types:
             return
         definition = self._registry.definition(widget["type"])
         yield list(option_fields(definition).values()), widget["options"]
         for source in definition["sources"]:
-            fields = [{"key": "id", "selector": source["selector"]}]
+            data = source.get("data")
+            fields = [{"key": "id", "selector": source["selector"], "data": data}]
             fields += source["perSource"]
             for pick in widget["sources"][source["key"]]:
                 yield fields, pick
