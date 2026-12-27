@@ -1621,6 +1621,7 @@ native colors. They cannot always know how the highlight looks on the display:
 
 Accepted: the colors offered for the display work with native colors, and another color helps.
 Since: the repair of the two Inklets, 2026-12-27
+
 ## Something without dithering can have dots, and the other way round
 
 Studio compares the finished picture with one of all that is off, and does not know what lies on
