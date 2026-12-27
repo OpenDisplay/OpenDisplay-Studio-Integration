@@ -5953,6 +5953,47 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 			notKept: (e, t) => `Studio does not keep ${e} up to date with this dashboard yet. ${t}`
 		}
 	},
+	proposals: {
+		eyebrow: "Proposal of an AI assistant",
+		changesTo: (e) => `Changes to “${e}”`,
+		newOne: (e) => `New dashboard “${e}”`,
+		note: "The assistant says:",
+		loading: "Loading the proposal…",
+		current: "Now",
+		proposed: "Proposed",
+		withoutWeb: "The proposed picture leaves out pictures from the internet until you allow them.",
+		listLabel: "Changes",
+		nothingNew: "Your dashboard already has all of this.",
+		doesNotFit: "This no longer fits your dashboard. You can open it as a separate Draft.",
+		notSaved: "Applying does not save. Displays keep their picture until you save.",
+		discard: "Discard",
+		separate: "Open as separate Draft",
+		draft: "Open as Draft",
+		quoted: (e) => `“${e}”`,
+		of: (e, t) => `${e}, ${t}`,
+		now: (e, t, n) => `${e}: ${t} (before: ${n})`,
+		changed: (e) => `${e}: changed`,
+		template: (e) => `${e} (template)`,
+		added: (e) => `Added: ${e}`,
+		removed: (e) => `Removed: ${e}`,
+		reordered: "new place in the order",
+		isIn: "Container",
+		noContainer: "none",
+		yes: "yes",
+		no: "no",
+		notSet: "not set",
+		settings: {
+			name: "Name",
+			locked: "Locked",
+			hidden: "Hidden",
+			region: "Region"
+		},
+		more: (e) => `and ${e} more`,
+		failed: {
+			title: "Some of it is not possible any more",
+			help: "Your dashboard has changed since the assistant read it. Changes to these elements are left out:"
+		}
+	},
 	versions: {
 		title: "Earlier versions",
 		hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",
@@ -10551,6 +10592,47 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 			mayReplace: (e) => `Wenn ${e} ein anderes übliches Dashboard oder eine Liste von Dashboards hat, tritt dieses hier an deren Stelle. Eine Liste bleibt erhalten.`,
 			kept: (e) => `Studio hält ${e} mit diesem Dashboard aktuell. Ändern kannst du das in den Einstellungen unter Displays.`,
 			notKept: (e, t) => `Studio hält ${e} noch nicht mit diesem Dashboard aktuell. ${t}`
+		}
+	},
+	proposals: {
+		eyebrow: "Vorschlag eines KI-Assistenten",
+		changesTo: (e) => `Änderungen an „${e}“`,
+		newOne: (e) => `Neues Dashboard „${e}“`,
+		note: "Der Assistent schreibt:",
+		loading: "Vorschlag wird geladen…",
+		current: "Jetzt",
+		proposed: "Vorschlag",
+		withoutWeb: "Im vorgeschlagenen Bild fehlen Bilder aus dem Internet, bis du sie erlaubst.",
+		listLabel: "Änderungen",
+		nothingNew: "Dein Dashboard hat das alles schon.",
+		doesNotFit: "Das passt nicht mehr zu deinem Dashboard. Du kannst es als eigenen Entwurf öffnen.",
+		notSaved: "Übernehmen speichert nicht. Anzeigen behalten ihr Bild, bis du speicherst.",
+		discard: "Verwerfen",
+		separate: "Als eigenen Entwurf öffnen",
+		draft: "Als Entwurf öffnen",
+		quoted: (e) => `„${e}“`,
+		of: (e, t) => `${e}, ${t}`,
+		now: (e, t, n) => `${e}: ${t} (vorher: ${n})`,
+		changed: (e) => `${e}: geändert`,
+		template: (e) => `${e} (Vorlage)`,
+		added: (e) => `Hinzugefügt: ${e}`,
+		removed: (e) => `Entfernt: ${e}`,
+		reordered: "neuer Platz in der Reihenfolge",
+		isIn: "Container",
+		noContainer: "keiner",
+		yes: "ja",
+		no: "nein",
+		notSet: "nicht gesetzt",
+		settings: {
+			name: "Name",
+			locked: "Gesperrt",
+			hidden: "Ausgeblendet",
+			region: "Bereich"
+		},
+		more: (e) => `und ${e} weitere`,
+		failed: {
+			title: "Ein Teil ist nicht mehr möglich",
+			help: "Dein Dashboard hat sich geändert, seit der Assistent es gelesen hat. Änderungen an diesen Elementen fallen weg:"
 		}
 	},
 	versions: {
@@ -15606,9 +15688,10 @@ var jx = {
 }, rT = (e, t) => e.callWS({
 	type: "opendisplay_studio/compose_preview",
 	dashboard: structuredClone(t)
-}), iT = (e, t) => e.callWS({
+}), iT = (e, t, n = !1) => e.callWS({
 	type: "opendisplay_studio/preview_sending",
-	dashboard: structuredClone(t)
+	dashboard: structuredClone(t),
+	...n ? { without_web: !0 } : {}
 }), aT = (e) => e.callWS({ type: "opendisplay_studio/list_devices" }), oT = async (e, t) => {
 	await e.callWS({
 		type: "opendisplay_studio/send_orientation_card",
