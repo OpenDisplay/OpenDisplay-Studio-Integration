@@ -76,29 +76,38 @@ def color_library() -> ModuleType | None:
     return library if has_all else None
 
 
-def in_native_colors(
+def in_native_colors(  # noqa: PLR0913
     library: ModuleType,
     picture: Image.Image,
     colors: NativeColors,
     photos: Image.Image | None = None,
     dots: dict[Rgb, Dots] | None = None,
+    *,
+    solid: Image.Image | None = None,
 ) -> Image.Image:
     """
     Return a copy of the picture that has only colors of the display.
 
-    Each pixel gets the nearest one. Where `photos`, a picture of them alone, is not
-    clear, dots are made instead, but what has exactly a color of the display stays
-    solid there too. With `dithers_all` that is so everywhere. What has exactly one of
-    the colors in `dots` becomes those, unless a photo has it there. This takes a while
-    for a large picture, so call it from a thread.
+    Each pixel gets the nearest one. Where `photos`, a picture of all that is dithered
+    alone, is not clear, dots are made instead, but what has exactly a color of the
+    display stays solid there too. With `dithers_all` that is so everywhere. Neither
+    counts where `solid`, a picture of what is not dithered alone, is on top. What has
+    exactly one of the colors in `dots` becomes those, unless it is dithered. This
+    takes a while for a large picture, so call it from a thread.
     """
-    if colors.dithers_all:
+    if colors.dithers_all and solid is None:
         return _all_in_dots(library, picture, colors)
-    native = _with_photos(library, picture, colors, photos)
+    if colors.dithers_all:
+        photos = picture.convert("RGBA")
+    dithered = _dithered_part(picture, photos, solid)
+    native = _in_two_ways(library, picture, colors, dithered, solid)
     for color, imitated in (dots or {}).items():
         where = _where(picture, color)
-        if photos is not None:
-            where = ImageChops.subtract(where, _where(photos, color))
+        if dithered is not None:
+            own = dithered
+            if photos is not None:
+                own = ImageChops.darker(own, _where(photos, color))
+            where = ImageChops.subtract(where, own)
         if where.getbbox() is None:
             continue
         sheet = _sheet(library, picture.size, imitated, colors.method)
@@ -121,32 +130,59 @@ def _sheet(
 
 def _where(picture: Image.Image, color: Rgb) -> Image.Image:
     """Return a mask of the pixels that have exactly this color."""
-    plain = Image.new("RGB", picture.size, color)
-    red, green, blue = ImageChops.difference(picture.convert("RGB"), plain).split()
+    return _where_same(picture, Image.new("RGB", picture.size, color))
+
+
+def _where_same(picture: Image.Image, other: Image.Image) -> Image.Image:
+    """Return a mask of the pixels that have the same color in both."""
+    distances = ImageChops.difference(picture.convert("RGB"), other.convert("RGB"))
+    red, green, blue = distances.split()
     furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
     return furthest.point(lambda distance: 0 if distance else 255)
 
 
-def _with_photos(
+def _covered(part: Image.Image) -> Image.Image:
+    """Return a mask of the pixels in which a part, drawn alone, has anything."""
+    return part.getchannel("A").point(lambda value: 255 if value else 0)
+
+
+def _dithered_part(
+    picture: Image.Image, photos: Image.Image | None, solid: Image.Image | None
+) -> Image.Image | None:
+    """Return a mask of the pixels that are made of dots, None without any."""
+    if photos is None:
+        return None
+    # A photo with a soft edge must not be mixed with the solid colors.
+    dithered = _covered(photos)
+    if solid is not None:
+        # What covers it has other colors, and a soft edge a mixture of both.
+        is_whole = solid.getchannel("A").point(lambda value: 255 * (value == 255))
+        on_top = ImageChops.darker(is_whole, _where_same(picture, solid))
+        dithered = ImageChops.subtract(dithered, on_top)
+    return dithered if dithered.getbbox() else None
+
+
+def _in_two_ways(
     library: ModuleType,
     picture: Image.Image,
     colors: NativeColors,
-    photos: Image.Image | None,
+    dithered: Image.Image | None,
+    solid: Image.Image | None,
 ) -> Image.Image:
-    """Return the nearest colors, with dots in the photos."""
-    drawn = picture if has_grays(colors.palette) else _without_grays(picture)
-    solid = _in_inks(library, drawn, colors.palette, _WITHOUT_DOTS)
-    if photos is None or not colors.makes_dots:
-        return solid
-    opacity = photos.getchannel("A")
-    if opacity.getbbox() is None:
-        return solid
-    picture = _as_dark(picture, colors.palette)
-    # A photo with a soft edge must not be mixed with the solid colors.
-    is_photo = opacity.point(lambda value: 255 if value else 0)
-    solid.paste(picture, mask=is_photo)
+    """Return the nearest colors, with dots in the part that is dithered."""
+    drawn = picture.convert("RGB")
+    dark = _as_dark(picture, colors.palette).convert("RGB")
+    if solid is not None:
+        # Red would count as white in a photo without dots.
+        drawn.paste(dark, mask=_covered(solid))
+    if not has_grays(colors.palette):
+        drawn = _without_grays(drawn)
+    native = _in_inks(library, drawn, colors.palette, _WITHOUT_DOTS)
+    if dithered is None or not colors.makes_dots:
+        return native
+    native.paste(dark, mask=dithered)
     # Of the whole display, or the dots of a photo would move with another photo.
-    return _in_inks(library, solid, colors.palette, colors.method)
+    return _in_inks(library, native, colors.palette, colors.method)
 
 
 def _all_in_dots(

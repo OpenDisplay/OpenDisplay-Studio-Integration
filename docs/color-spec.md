@@ -47,13 +47,18 @@ Turning first would give other dots than the preview shows.
 
 - Each element, Inklet and container has **Dithering**: on, off, or the same as what it is in.
 - The closest setting wins: element, Inklet, container, dashboard.
-- Image elements start with dithering on, everything else with the setting of what it is in. The
+- Off is the [normal look](#a-color-that-the-display-lacks): text, icons and lines are solid, and
+  light fills can still have dots. A photo that is off gets the nearest colors, without any dots.
+- The setting of an Inklet counts for all it draws. Without one its photos are dithered, and the
+  rest is like what the Inklet is in.
+- Image elements start with dithering on, also with an SVG drawing: without dots a light blue logo
+  would vanish on most displays. Everything else starts with the setting of what it is in. The
   dashboard starts with it off.
 - On a display without any color, such as black and white, photos become gray before they are
   dithered. Otherwise bright red and orange would count as white and vanish.
 - The method, such as Burkes or ordered, is set once per dashboard (ROADMAP 14.1).
-- Elements on top of a dithered part stay solid when they have native colors. In other colors they
-  are dithered together with what is below them.
+- Elements on top of a dithered part that are not off stay solid when they have native colors. In
+  other colors they are dithered together with what is below them.
 
 ### Nearest color
 

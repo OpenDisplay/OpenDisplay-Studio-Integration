@@ -97,6 +97,10 @@ RULES: Final[dict[str, str]] = {
     "their own id, row, column, rowSpan and columnSpan. row and column begin with 0. "
     "The regions cover each cell once. Each element is a widget with region, the id of "
     "a region of its own, and needs no frame.",
+    "dithering": "on makes an element, and what is in it, of dots of the colors of the "
+    "display. off keeps text and lines solid. inherit is the same as what it is in. "
+    "The closest one counts. Leave it out unless asked: an image starts with on, the "
+    "rest with inherit.",
     "color": "accent, a color of a palette or a code such as '#12ab34' in quotes. What "
     "the display lacks is replaced, or made of dots with nativeColors false. null is "
     "none where nullable is true.",

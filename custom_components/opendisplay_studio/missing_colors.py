@@ -57,13 +57,25 @@ class Replaced(NamedTuple):
 
 
 def replace_missing(
-    elements: list[dict[str, Any]], background: str, accent_color: str, palette: str
+    elements: list[dict[str, Any]],
+    background: str,
+    accent_color: str,
+    palette: str,
+    dithering: list[bool],
 ) -> Replaced:
-    """Return the elements without the colors that a palette lacks."""
+    """
+    Return the elements without the colors that a palette lacks.
+
+    One that has `dithering` keeps its colors, because it is made of dots of them.
+    """
     inks = [*palette_inks(palette).values()]
     replacing = _Replacing(palette, inks, ColorResolver(accent_color))
     background = replacing.color(background, FILL)
-    return Replaced([*map(replacing.element, elements)], background, replacing.dots)
+    replaced = [
+        element if is_dithered else replacing.element(element)
+        for element, is_dithered in zip(elements, dithering, strict=True)
+    ]
+    return Replaced(replaced, background, replacing.dots)
 
 
 def _hue(color: Rgb) -> float:

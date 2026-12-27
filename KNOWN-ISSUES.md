@@ -1604,3 +1604,12 @@ list compares only the order before and after, and both say the same.
 
 Accepted: the result that the user sees and applies is the right one.
 Since: 22.2a
+
+## The soft edges of a part without dithering can have dots
+
+A text or a photo with "off" can lie on a part that is dithered. The pixels at its soft edges are a
+mixture of both, and become dots with what is below. And where something dithered covers it in exactly
+its color, those pixels stay without dots.
+
+Accepted: it is a pixel at the edge, and the colors are those of the display in both cases.
+Since: 17.3-1

@@ -82,6 +82,8 @@ export interface ItemState {
   layoutRules?: LayoutChildRules;
   /** Makes the item a touch area. Areas with the same name do the same. */
   touch?: { name: string };
+  /** Whether it is made of dots, and what is in it too; absent for how its kind starts. */
+  dithering?: "on" | "off" | "inherit";
 }
 
 /** What an item stores for its widget, in the form that `version` of the package has. */

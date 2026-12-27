@@ -54,6 +54,10 @@ OPTIONAL_DISPLAY_CHOICES: Final = {
 # The display setting that shows only colors of the display. Off, everything that the
 # display lacks becomes dots. A dashboard without it counts as on.
 NATIVE_COLORS: Final = "nativeColors"
+# Whether an item is made of dots, and what is in it too. It is only stored if it is
+# chosen: a photo starts with "on", and everything else is like what it is in.
+DITHERING: Final = "dithering"
+DITHERING_CHOICES: Final = ("on", "off", "inherit")
 
 # The option of the config entry that lets AI assistants use Studio.
 CONF_ASSISTANTS: Final = "assistants"

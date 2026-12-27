@@ -8,6 +8,7 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
+from itertools import compress
 from time import monotonic
 from types import ModuleType
 from typing import Any, Final, NamedTuple
@@ -28,7 +29,7 @@ from .missing_colors import replace_missing
 from .native_colors import Dots, NativeColors, color_library, in_native_colors
 from .odl import Box
 from .palette import Rgb
-from .primitives import DEFAULT_PRIMITIVES
+from .primitives import is_photo
 
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
@@ -167,6 +168,7 @@ def _paint(  # noqa: PLR0913
     cut: _Cut,
     *,
     dots: dict[Rgb, Dots],
+    solid: Image.Image | None,
     show_margin: bool,
 ) -> Image.Image:
     """
@@ -175,13 +177,24 @@ def _paint(  # noqa: PLR0913
     Only that part is converted, because dots depend on what is beside them, and the
     editor has to show those of the display. Without `show_margin` the rest is cut off.
     """
-    if photos is not None:
-        # Around the window there is no photo.
-        photos = cut._replace(background=(0, 0, 0, 0)).of(photos)
-    shown = in_native_colors(library, cut.of(image), colors, photos, dots)
+    # Around the window there is no photo.
+    clear = cut._replace(background=(0, 0, 0, 0))
+    photos, solid = (part and clear.of(part) for part in (photos, solid))
+    shown = in_native_colors(library, cut.of(image), colors, photos, dots, solid=solid)
     if not show_margin:
         return shown
     cut.put_back(image, shown)
+    return image
+
+
+async def _async_alone(
+    elements: list[dict[str, Any]], picture: dict[str, Any], chosen: list[bool]
+) -> Image.Image:
+    """Return a picture of the chosen elements alone, see-through elsewhere."""
+    # Pictures are loaded already, and must not be loaded again.
+    alone = {**picture, "background": SEE_THROUGH, "session": NO_WEB}
+    shown = [*compress(elements, chosen)]
+    image: Image.Image = await generate_image(elements=shown, **alone)
     return image
 
 
@@ -337,6 +350,7 @@ class OdlRenderService:
         window: Box | None = None,
         uses_web: bool = True,
         colors: NativeColors | None = None,
+        dithering: list[bool | None] | None = None,
     ) -> OdlRenderResult:
         """
         Render ODL, check the size, then turn the picture clockwise by `rotation`.
@@ -346,7 +360,8 @@ class OdlRenderService:
         only the `window` of the display is drawn, if one is given. Pictures are loaded
         before; without `uses_web` the renderer cannot do it by itself either.
 
-        With `colors` the display gets only those, with dots in its photos. Without a
+        With `colors` the display gets only those, with dots in its photos. `dithering`
+        can say for each element whether it has dots; for None, `colors` do. Without a
         library for that, or if it fails, the picture has full color. The result says
         which one it is.
         """
@@ -366,7 +381,13 @@ class OdlRenderService:
             painted = None
             if colors is not None:
                 painted = await self._async_painted(
-                    elements, picture, colors, margin, window, show_margin=show_margin
+                    elements,
+                    picture,
+                    colors,
+                    margin,
+                    window,
+                    dithering=dithering,
+                    show_margin=show_margin,
                 )
             if painted is None:
                 image = await self._async_drawn(elements, picture)
@@ -420,6 +441,7 @@ class OdlRenderService:
         margin: int,
         window: Box | None,
         *,
+        dithering: list[bool | None] | None,
         show_margin: bool,
     ) -> tuple[Image.Image, float] | None:
         """
@@ -431,30 +453,36 @@ class OdlRenderService:
             library = color_library()
             if library is None:
                 return None
+            chosen = dithering or [is_photo(element) or None for element in elements]
+            has_dots = [
+                colors.dithers_all if choice is None else choice for choice in chosen
+            ]
             dots: dict[Rgb, Dots] = {}
-            if not colors.dithers_all:
+            if not colors.dithers_all or not all(has_dots):
                 elements, background, dots = await asyncio.to_thread(
                     replace_missing,
                     elements,
                     picture["background"],
                     picture["accent_color"],
                     colors.palette,
+                    has_dots,
                 )
-                picture = {**picture, "background": background}
+                if not colors.dithers_all:
+                    picture = {**picture, "background": background}
             image = await self._async_drawn(elements, picture)
             drawn_at = monotonic()
-            photo_elements = [
-                element
-                for element in elements
-                if colors.makes_dots
-                and not colors.dithers_all
-                and element.get("type") in DEFAULT_PRIMITIVES.dithered_types
+            photos = solid = None
+            # What just has the look of the dashboard needs no picture of its own.
+            is_solid = [
+                not is_dithered and (choice is False or is_photo(element))
+                for element, is_dithered, choice in zip(
+                    elements, has_dots, chosen, strict=True
+                )
             ]
-            photos = None
-            if photo_elements:
-                # Pictures are loaded already, and must not be loaded again.
-                alone = {**picture, "background": SEE_THROUGH, "session": NO_WEB}
-                photos = await generate_image(elements=photo_elements, **alone)
+            if any(is_solid):
+                solid = await _async_alone(elements, picture, is_solid)
+            if colors.makes_dots and not colors.dithers_all and any(has_dots):
+                photos = await _async_alone(elements, picture, has_dots)
             painted = await asyncio.to_thread(
                 _paint,
                 library,
@@ -463,6 +491,7 @@ class OdlRenderService:
                 colors,
                 _Cut.within(picture, margin, window),
                 dots=dots,
+                solid=solid,
                 show_margin=show_margin,
             )
             return painted, (monotonic() - drawn_at) * 1000

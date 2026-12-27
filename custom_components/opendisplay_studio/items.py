@@ -17,6 +17,7 @@ from .bindings import (
     bindable_fields,
     validate_bindings,
 )
+from .const import DITHERING, DITHERING_CHOICES
 from .display_fill import FULL_SIDES
 from .layout_rules import LAYOUT_RULES, layout_mode, validate_layout_rules
 from .primitives import PrimitiveRegistry
@@ -217,6 +218,10 @@ def _item_state(
         )
     if TOUCH in value:
         state[TOUCH] = _touch(value[TOUCH], walk)
+    if DITHERING in value:
+        if value[DITHERING] not in DITHERING_CHOICES:
+            fail(f"{DITHERING} must be one of {', '.join(DITHERING_CHOICES)}")
+        state[DITHERING] = value[DITHERING]
     return state
 
 
