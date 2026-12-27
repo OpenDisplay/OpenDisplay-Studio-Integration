@@ -14,7 +14,8 @@ sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot
 also stores the [group templates](#group-templates) of the Library. The text of a message is never
 stored. For rules it keeps until when their triggers were checked, and for a [list of
 dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
-(ROADMAP 19.9).
+(ROADMAP 19.9). The options of the config entry keep only whether [AI assistants](#ai-assistants)
+may use Studio.
 
 A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
 one widget in each, and the backend sets the frames.
@@ -1307,6 +1308,23 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
 - A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
   `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
+
+### AI assistants
+
+One switch, `assistants` in the options of the config entry, off by default. `config_flow.py` has its
+page. `assistant_access.py` follows it without a reload: it registers the API `opendisplay_studio`
+with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or the entry is
+unloaded. Home Assistant may offer each registered API to all clients of its MCP Server, so off means
+not registered. Until the switch is on, neither `assistant_api.py` nor anything of `helpers.llm` is
+loaded.
+
+- Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
+  went off. Only an active administrator gets an answer. A voice device names no user.
+- The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
+  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode
+  and the status, and `hide_addresses` takes addresses out of the names.
+- A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
+- No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 
 ### Deliveries
 

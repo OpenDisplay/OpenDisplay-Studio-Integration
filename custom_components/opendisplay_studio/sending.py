@@ -70,7 +70,8 @@ BLUETOOTH_ADDRESS: Final = re.compile(
 )
 
 
-def _hide_addresses(text: str) -> str:
+def hide_addresses(text: str) -> str:
+    """Return a text without web addresses and Bluetooth addresses."""
     return BLUETOOTH_ADDRESS.sub(
         lambda found: "<address>" if found["address"] else found[0],
         ADDRESS.sub("<address>", text),
@@ -79,12 +80,12 @@ def _hide_addresses(text: str) -> str:
 
 def without_addresses(error: Exception) -> str:
     """Return the text of an error without web addresses and Bluetooth addresses."""
-    return _hide_addresses(str(error))
+    return hide_addresses(str(error))
 
 
 def traceback_without_addresses(error: Exception) -> str:
     """Return the details of an error for the log, without addresses."""
-    return _hide_addresses("".join(format_exception(error)))
+    return hide_addresses("".join(format_exception(error)))
 
 
 class Shutdown:

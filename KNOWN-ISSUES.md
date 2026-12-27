@@ -1033,3 +1033,21 @@ helps. A paste by a step keeps the place.
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
+
+## An assistant gets the names of all displays and dashboards
+
+While AI assistants may use Studio, the names go to them as they are, also those of displays and
+dashboards that show something you did not share with assistants. Only web addresses that begin like
+`https://` and Bluetooth addresses are taken out. Give them names that tell nothing private, or leave
+the switch off.
+
+Accepted: a name is what the user and the assistant call a dashboard by. No step changes it yet.
+Since: 22.1b
+
+## An assistant does not learn of a broken dashboard
+
+A dashboard that Studio cannot use is not in the list that an assistant gets. The list of dashboards
+in Studio shows it and says what is wrong.
+
+Accepted: an assistant could do nothing with it. No step changes it yet.
+Since: 22.1b

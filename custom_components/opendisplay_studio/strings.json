@@ -11,6 +11,20 @@
       "single_instance_allowed": "OpenDisplay Studio is already configured"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI assistants",
+        "description": "Assistants that you connect to Home Assistant can read from Studio while this is on. They cannot change, save, send or delete a dashboard. Only administrators who are signed in can use this, so a voice speaker cannot.\n\nWhat an assistant reads goes to its provider, which may be a cloud service. This can include names, texts and settings of your dashboards, names and sizes of your displays, and names and areas of the entities that you share with assistants. Studio does not send current values of entities.\n\nAfter you turn this on, choose \"OpenDisplay Studio\" in the settings of your assistant. The MCP Server of Home Assistant may offer it to all its clients at once.",
+        "data": {
+          "assistants": "Let AI assistants use OpenDisplay Studio"
+        },
+        "data_description": {
+          "assistants": "Off unless you turn it on. You can turn it off again at any time."
+        }
+      }
+    }
+  },
   "entity": {
     "button": {
       "send_now": {

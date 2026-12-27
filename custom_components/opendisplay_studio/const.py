@@ -51,6 +51,9 @@ OPTIONAL_DISPLAY_CHOICES: Final = {
     "refreshMode": REFRESH_MODES,
 }
 
+# The option of the config entry that lets AI assistants use Studio.
+CONF_ASSISTANTS: Final = "assistants"
+
 LOGGER = logging.getLogger(__package__)
 
 # Media Source identifiers of the form `sent-<token>` name a picture the editor sent.

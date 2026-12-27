@@ -2914,6 +2914,10 @@ works without it.
     told about. In the review, a camera or image entity of Home Assistant may still fetch its
     picture from the web by itself. Nothing uses either of them yet, so there is nothing to see in
     Studio.
+  - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
+    default. While it is on, signed-in administrators can ask an assistant which displays and
+    dashboards there are. It cannot read what is on a dashboard yet: that comes with the hiding of
+    entities that are not shared with assistants.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a
