@@ -1310,6 +1310,14 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     `fields/lines-and-curves`. Baseline `743384c` makes them sharp in `f0c69bf` with released
     libraries. On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio
     `8b41260` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
+  - **Text on the colors of two Inklets.** The maintainer approved changes to 23 legacy
+    fixtures on 2026-12-27, all because this text can be read now. School timetable:
+    `school-week`, `school-week-english` and `substitution` at three sizes in `bw`, and
+    documentation 4. Waste collection: `due-soon` at three sizes in both palettes, and
+    documentation 1, 3 to 5, 8, 11 and 12. Baseline `b257031` changes only that text in
+    `743384c` with released libraries. On Linux with Home Assistant 2026.10.4 all 665
+    fixtures matched Studio `9b46ee0` exactly with layout `619cd17`, Taffy `01e4f08` and
+    renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
