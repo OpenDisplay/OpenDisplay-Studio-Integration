@@ -1395,6 +1395,7 @@ Since: 21.1b
 While an element is dragged, its dotted frame stays where the last picture had it.
 Accepted: Only the backend knows where a tap counts, so the frame comes with the next picture.
 Since: 21.1b
+
 ## An assistant can see a value in the name of a shared entity
 
 Home Assistant can give an entity a name from a template, such as "Kitchen 21.5 °C". An assistant
