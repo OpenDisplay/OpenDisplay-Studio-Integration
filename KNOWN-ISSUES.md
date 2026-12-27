@@ -1514,6 +1514,17 @@ Accepted: only someone who disables that entity by hand gets there.
 
 Since: 21.3b
 
+## An Inklet that is slow in a proposal can hold a render place for a while
+
+Studio stops the check of a proposal after 40 seconds, but it cannot stop an Inklet that is just
+drawing. Its render place is free again when it ends, after 30 seconds at most. A next check can
+begin before that, and pictures for displays wait then. The same happens when a check is stopped for
+another reason. An Inklet that hangs in a check counts as hanging for the displays too, as it does
+after a preview.
+
+Accepted: only an Inklet that hangs takes that long, and it is not drawn again before it ends.
+Since: 22.1d
+
 ## An older picture is sent again in the colors that the display had then
 
 "Send again" sends a picture as it was drawn. If the display has other colors or another display mode
