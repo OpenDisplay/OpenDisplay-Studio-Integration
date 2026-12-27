@@ -8471,7 +8471,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 	ditherMode: e.ditherMode ?? "default"
 }), Dp = (e = "") => Object.hasOwn(M.colorSettings.ditherModes, e), Op = (e, { nativeColors: t, ditherMode: n }) => {
 	let r = { ...e };
-	return delete r.nativeColors, delete r.ditherMode, t || (r.nativeColors = !1), Dp(n) && (r.ditherMode = n), r;
+	return delete r.nativeColors, delete r.ditherMode, t ? e.nativeColors && (r.nativeColors = !0) : r.nativeColors = !1, Dp(n) && (r.ditherMode = n), r;
 }, kp = (e, t, n = !0) => {
 	let r = M.colorSettings;
 	return [{
@@ -44921,7 +44921,7 @@ var wK = (e, t) => E(e.items, t).map((e) => e.id), TK = "opendisplay_studio.clip
 		try {
 			t = await $w(this.hass);
 		} catch {}
-		e < this.devicesShown || (this.devicesShown = e, this.displayDevices = t?.devices ?? [], this.unavailableDisplays = t?.unavailable ?? [], this.uploadSettings = t?.uploadSettings, this.hasColorLibrary = t?.hasColorLibrary, t && (this.knownDisplays = t));
+		e < this.devicesShown || (this.devicesShown = e, this.displayDevices = t?.devices ?? [], this.unavailableDisplays = t?.unavailable ?? [], this.uploadSettings = t?.uploadSettings, t && (this.knownDisplays = t, this.hasColorLibrary = t.hasColorLibrary));
 	}
 	onDashboardCreate() {
 		this.newStarter ? this.askForSources(this.newStarter) : this.createDashboard();

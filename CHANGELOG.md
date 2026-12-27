@@ -305,9 +305,11 @@
 - For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
   `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
   `next_hour`, and `widget_devkit check` tests the result.
-- Choose for each dashboard how OpenDisplay dithers its picture and how the display refreshes,
-  under Sending in Dashboard settings or in the YAML tab. Without them the defaults of OpenDisplay
-  apply, as before.
+- Choose for each dashboard how its colors are made and how the display refreshes, in Dashboard
+  settings or in the YAML tab. Under "Colors", turn off "Use only native colors", and everything the
+  display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
+  OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
+  "Sending". Without them the defaults apply.
 - Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
   step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
   field, and asks about new web addresses first. The Code view is now called ODL.
@@ -469,10 +471,6 @@
   disappears on black and white. Fills in such a color become dots, or black if they are dark. On a
   display with grays a color becomes the gray that is as dark as it looks. Short messages have the
   colors of the display too. With the OpenDisplay that comes with Home Assistant nothing changes.
-- Choose in the new section "Colors" of Dashboard settings whether a dashboard uses only native colors.
-  Turn that off, and everything the display lacks is made of dots, also text and lines. "Dithering"
-  has moved there from "Sending" and is called "How dots are placed". If OpenDisplay makes the colors
-  instead of Studio, the section says why.
 - Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
   and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
   it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas

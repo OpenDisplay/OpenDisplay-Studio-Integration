@@ -1194,12 +1194,13 @@ test.describe("how the dashboard is sent", () => {
     const dialog = await openSettings(page);
     await expect(dithering(dialog)).toBeHidden();
     await openSections(dialog);
-    await expect(dithering(dialog)).toBeVisible();
     return dialog;
   };
 
   const openSections = async (dialog: Locator) => {
     await dialog.getByText("Colors", { exact: true }).click();
+    await expect(dithering(dialog)).toBeVisible();
+    await expect(refresh(dialog)).toBeHidden();
     await dialog.getByText("Sending", { exact: true }).click();
   };
 
@@ -1299,6 +1300,8 @@ test.describe("how the dashboard is sent", () => {
       yaml.replace(/^( +)mediaAsDesigned: false$/m, "$&\n$1nativeColors: false")
     );
     await button(page, "Apply").click();
+    // The last answer about OpenDisplay counts.
+    await onCommand(page, DEVICES, "refuse");
     const dialog = await openSending(page);
     await expect(nativeColors(dialog)).toBeDisabled();
     await expect(nativeColors(dialog)).toBeChecked();

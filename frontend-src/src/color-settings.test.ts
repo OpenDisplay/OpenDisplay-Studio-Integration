@@ -28,6 +28,14 @@ describe("the colors of a dashboard", () => {
     ).toBeUndefined();
   });
 
+  it("keeps a switch that was written as on", () => {
+    const written = dashboardWith([], { nativeColors: true });
+
+    const renamed = dashboardFromForm(written, { name: "Other" });
+
+    expect(renamed.display.nativeColors).toBe(true);
+  });
+
   it("turning it on again removes the key", () => {
     const before = dashboardWith([], { ditherMode: "atkinson" });
     expect(dashboardFormData(before).nativeColors).toBe(true);

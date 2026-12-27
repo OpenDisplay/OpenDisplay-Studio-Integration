@@ -10,7 +10,7 @@ import type {
 
 /** Whether a dashboard uses only native colors, and how its dots are placed. */
 
-/** The fields of the form; a method that is none means the default. */
+/** The fields of the form; a method that is not set is shown as the default. */
 export interface ColorFormData {
   nativeColors: boolean;
   ditherMode?: string;
@@ -24,7 +24,10 @@ export const colorFormData = (display: Display): ColorFormData => ({
 const isDitherMode = (value = ""): value is DitherMode =>
   Object.hasOwn(strings.colorSettings.ditherModes, value);
 
-/** The display with the settings of the form; what is the default is not there at all. */
+/**
+ * The display with the settings of the form. A method left to OpenDisplay is not there at all,
+ * and neither is a switch that was turned on again. One that was written as on stays.
+ */
 export const withColorSettings = (
   display: Display,
   { nativeColors, ditherMode }: ColorFormData
@@ -33,6 +36,7 @@ export const withColorSettings = (
   delete next.nativeColors;
   delete next.ditherMode;
   if (!nativeColors) next.nativeColors = false;
+  else if (display.nativeColors) next.nativeColors = true;
   if (isDitherMode(ditherMode)) next.ditherMode = ditherMode;
   return next;
 };

@@ -1544,8 +1544,8 @@ Since: 17.2b-1
 
 ## Dashboard settings do not always say that OpenDisplay makes the colors
 
-The section "Colors" gives no reason if the color library fails while a picture is drawn, or while
-the display is not loaded.
+The section "Colors" gives no reason if the color library fails while a picture is drawn. It gives
+none either while the display is not loaded, for its colors, its "Display mode" or a mismatch in size.
 
 Accepted: a failure is in the log, and the reason is there again once the display is loaded.
 Since: 17.2b-2

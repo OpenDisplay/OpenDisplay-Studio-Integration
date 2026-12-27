@@ -946,7 +946,7 @@ export class OdsApp extends LitElement {
   @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
-  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  /** Whether Studio can make the colors itself, as last answered; `undefined` before that. */
   @state() private hasColorLibrary?: boolean;
   /** The last list that was read, to send to. One that cannot be read does not empty it. */
   @state() private knownDisplays: Pick<DisplayList, "devices" | "unavailable"> =
@@ -1368,8 +1368,9 @@ export class OdsApp extends LitElement {
     this.displayDevices = list?.devices ?? [];
     this.unavailableDisplays = list?.unavailable ?? [];
     this.uploadSettings = list?.uploadSettings;
-    this.hasColorLibrary = list?.hasColorLibrary;
-    if (list) this.knownDisplays = list;
+    if (!list) return;
+    this.knownDisplays = list;
+    this.hasColorLibrary = list.hasColorLibrary;
   }
 
   private onDashboardCreate(): void {

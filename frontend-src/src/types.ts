@@ -523,7 +523,7 @@ export interface Dashboard {
     mediaAsDesigned: boolean;
     /** Off, all that the display lacks becomes dots; absent means on. */
     nativeColors?: boolean;
-    /** How OpenDisplay dithers the picture that Studio sends; absent means its default. */
+    /** How dots are made, by Studio or by OpenDisplay; absent means the default. */
     ditherMode?: DitherMode;
     /** How the display refreshes when Studio sends; absent means OpenDisplay's default. */
     refreshMode?: RefreshMode;

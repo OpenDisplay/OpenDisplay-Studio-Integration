@@ -911,8 +911,9 @@ call it.
   removes it too. It stays while the dashboard is a Draft.
 - Other displays need the size of the turned picture. The linked display is exempt. Colors may
   differ.
-- The upload has the `ditherMode` and `refreshMode` of the dashboard, for every display alike and for
-  **Send to device** too. If one is not set, or the installed OpenDisplay does not offer its value,
+- The upload has the `refreshMode` of the dashboard, also with **Send to device**. Where Studio made
+  the colors it has `dither_mode: none`, because the dots are in the picture already. Otherwise it
+  has the `ditherMode` of the dashboard. The [color spec](color-spec.md#sending) says when. If one is not set, or the installed OpenDisplay does not offer its value,
   that one is left out and the default of OpenDisplay applies. Studio reads what is offered from the
   description of `opendisplay.upload_image`, and notes a value it leaves out in the debug log. An
   action without a description gets every value.
