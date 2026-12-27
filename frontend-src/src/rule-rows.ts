@@ -1,5 +1,10 @@
 import { limitFrom, NO_STATES } from "./entity-rules";
-import { PALETTE_COLORS, unusedColor } from "./palettes";
+import {
+  isColorCode,
+  isPaletteColor,
+  PALETTE_COLORS,
+  unusedColor,
+} from "./palettes";
 import type {
   ColorRule,
   Comparison,
@@ -122,6 +127,10 @@ export const withDraft = (
   change: Partial<RuleDraft>
 ): RuleRow => ({ ...row, draft: { ...row.draft, ...change } });
 
+/** Whether no palette has it, so that it is not a color of the display before either. */
+const isFree = (color: string): boolean =>
+  isColorCode(color) && !isPaletteColor(color);
+
 /** The rows with colors that the display has. What is stored is changed with the display. */
 export const withPalette = (
   rows: RuleRow[],
@@ -130,7 +139,10 @@ export const withPalette = (
 ): RuleRow[] =>
   rows.map((row) => {
     const { value, color } = row.draft;
-    const isKept = color === null || PALETTE_COLORS[palette].includes(color);
+    const isKept =
+      color === null ||
+      isFree(color) ||
+      PALETTE_COLORS[palette].includes(color);
     return value !== undefined || isKept || color === "accent"
       ? row
       : withDraft(row, { color: nextRuleColor(palette, normal, rows) });

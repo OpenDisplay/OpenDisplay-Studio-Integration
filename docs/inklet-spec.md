@@ -270,19 +270,22 @@ starts with its declared default, or else the neutral one below.
 | `select` | One of `options`, each compared as text | The first choice, or `""` |
 | `text` | Text of at most 4096 characters | `""` |
 | `date` | A day written as `2026-12-31`, or `""` for none | `""` |
-| `opendisplay_color` | A color of any palette, `accent` or `transparent` | `black` |
+| `opendisplay_color` | A color of any palette, a code such as `#12ab34`, `accent` or `transparent` | `black` |
 | `opendisplay_font` | A file name matching `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,127}$`. It need not be installed | `ppb.ttf` |
 | `opendisplay_ranges` | A list of colored ranges, at most `max` (12 if not given) | `[]` |
 | `icon` | Text of at most 256 characters. No icon needs to have that name, see `drawable_icon` | `""` |
 | Any other, such as `entity` | Text of at most 256 characters, or a list of at most 100 such texts | `""` |
 
-Values are checked, never converted. `"5"` is not a number. A `select` always works with text, so a
+Values are checked, never converted, except for the codes of colors below. `"5"` is not a number. A `select` always works with text, so a
 `select` default must be quoted when it looks like a number: `default: 5` fails validation, and
 `default: "5"` works *(tested)*.
 
 **Colors.** The accepted values are the colors of every palette in [`palettes.json`][palettes], so a
 color the display lacks is still valid: `black`, `white`, `red`, `yellow`, `green`, `blue`, the
-grays from `#111111` to `#eeeeee`, the orange `#ff8000`, plus `accent` and `transparent`.
+grays from `#111111` to `#eeeeee`, the orange `#ff8000`, plus `accent` and `transparent`. Any other
+color is a code of six digits, `#rrggbb`. It is stored in small letters, and as the color of a
+palette where one has it: `#FF0000` becomes `red`. So a renderer must expect any code. Studio
+replaces it for the display, or makes it of dots.
 
 **Colored ranges.** Each entry is `{from, color}`. `from` is a number, or `null` for the start of
 the scale. `color` is required. The order is not checked. [`spans_of`](#the-sdk) turns the list into
@@ -1674,7 +1677,7 @@ primitive, so both use the same controls:
 | `number` | Number field with `min`, `max` and `unit_of_measurement`. Rounds to whole numbers unless `step: any` |
 | `select`, single | Choice of the translated labels |
 | `text` | One line, or several with `multiline: true` |
-| `opendisplay_color` | Color picker with the display's colors. An `optional` field has an Auto choice |
+| `opendisplay_color` | Color picker with the display's colors, and **Custom color…** if the dashboard does not use only native colors. An `optional` field has an Auto choice |
 | `opendisplay_font` | Font list |
 | `opendisplay_ranges` | List of ranges |
 | `attribute` in `perSource` | Home Assistant's `ha-form`, with the attributes of the picked entity except those that hold a secret or say nothing on a picture |

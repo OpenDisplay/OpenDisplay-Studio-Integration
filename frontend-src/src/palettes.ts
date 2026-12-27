@@ -68,6 +68,25 @@ const sourceColor = (
     .flatMap((id) => data[id].colors)
     .find((color) => color.value === value || color.id === value);
 
+const PALETTE_VALUES = new Set(Object.values(PALETTE_COLORS).flat());
+
+/** Whether it is a color with a value of its own, whichever display has it. */
+export const isPaletteColor = (value: string): boolean =>
+  PALETTE_VALUES.has(value);
+
+/** Whether it is a code such as `#12ab34`, which a dashboard can store for any color. */
+export const isColorCode = (value: string): boolean =>
+  /^#[\da-f]{6}$/.test(value);
+
+/** Whether a dashboard can store it as a color, apart from the accent. */
+export const isStorableColor = (value: string): boolean =>
+  isPaletteColor(value) || isColorCode(value);
+
+/** What a dashboard stores for a code: the value of a palette where one has that color. */
+export const storedColor = (code: string): string =>
+  PALETTE_IDS.flatMap((id) => data[id].colors).find(({ hex }) => hex === code)
+    ?.value ?? code;
+
 /** The color to draw for a stored value, whichever palette has it, or `undefined`. */
 export const sourceColorHex = (value: string): string | undefined =>
   sourceColor(value)?.hex ?? (value.startsWith("#") ? value : undefined);
@@ -82,6 +101,13 @@ export const colorHex = (
     (color) => color.value === wanted || color.id === wanted
   )?.hex;
 };
+
+/** The color to draw for a stored value that a display lacks, or `undefined` if it has it. */
+export const lackingColorHex = (
+  value: string,
+  palette: PaletteId
+): string | undefined =>
+  colorHex(value, palette) ? undefined : sourceColorHex(value);
 
 /**
  * The first color of a display that nothing in `used` has: one of `preferred` if it can, else
@@ -115,3 +141,7 @@ export const sourceColorLabel = (
   value: string,
   palette?: string | null
 ): string => colorLabel(sourceColor(value, palette)?.id ?? value);
+
+/** What to call a color that a display lacks: a gray by its code, as others have its name. */
+export const lackingColorLabel = (value: string): string =>
+  sourceColor(value)?.id.startsWith("gray") ? value : sourceColorLabel(value);

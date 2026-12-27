@@ -4,8 +4,8 @@ Written 23 December 2026. Every picture that Studio makes for a display has nati
 default with dots only in its photos and in fills of colors that the display lacks: the preview, the
 Media Source, a send, a short message and the card for hanging a display. The option **Use only
 native colors** is in the section **Colors** of Dashboard settings, and `display.nativeColors` in
-the YAML tab. Not built yet: colors that the user mixes, the other options below, the measured
-colors and shades made of dots. This spec belongs to the color targets in the [feature
+the YAML tab. With it off, the color picker has **Custom color…**. Not built yet: the other options
+below, the measured colors and shades made of dots. This spec belongs to the color targets in the [feature
 targets](../FEATURES.md): photos in the preview, dithering only parts, native colors, and shades
 made of dots. It ranks below the [vision](../VISION.md) and the feature targets. The steps are in
 phase 17 of the [roadmap](../ROADMAP.md).
@@ -36,6 +36,8 @@ Turning first would give other dots than the preview shows.
   the display stays solid. The [replacements below](#a-color-that-the-display-lacks) do not count,
   but with the method `none` a gray still becomes black or white on a display without grays, and
   never a color such as red.
+- A color that no palette has is stored as a code such as `#12ab34`. It is accepted with the option
+  on too, or turning it on would break the dashboard. The color picker shows it first then.
 - The color a user picked is stored, not the color it became. Moving a dashboard to another display
   and back loses nothing.
 

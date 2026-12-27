@@ -97,9 +97,9 @@ RULES: Final[dict[str, str]] = {
     "their own id, row, column, rowSpan and columnSpan. row and column begin with 0. "
     "The regions cover each cell once. Each element is a widget with region, the id of "
     "a region of its own, and needs no frame.",
-    "color": "accent or a color of the palette. Those of other palettes are "
-    "accepted, but the display cannot show them. Quote one with #. null is none where "
-    "nullable is true.",
+    "color": "accent, a color of a palette or a code such as '#12ab34' in quotes. What "
+    "the display lacks is replaced, or made of dots with nativeColors false. null is "
+    "none where nullable is true.",
     "shapes of fields": "number is whole unless decimal is true. A limit such as "
     f"display_width is {size_limit(1)} times that side. flags is one text with commas. "
     "points is a list of [x, y]. icon is a name such as mdi:home, font one such as "

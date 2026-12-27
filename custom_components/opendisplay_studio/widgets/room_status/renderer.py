@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS, lightness
+from custom_components.opendisplay_studio.palette import lightness
 from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
@@ -66,6 +66,8 @@ NEXT: Final = 2
 TITLE: Final = 3
 # Between black and white.
 MIDDLE: Final = 0.5
+# Colors that say nothing about how light the area is.
+_NOT_DRAWN: Final = {"accent", "transparent"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,9 +162,9 @@ def _fitted_lines(
 def _busy_fill(context: WidgetContext, look: Look) -> str:
     """Return the color behind "Busy", which the display has and which can be seen."""
     color = look.highlight(context.options["busyColor"], context.display)
-    if color not in SUPPORTED_COLORS:
+    if color in _NOT_DRAWN:
         color = look.highlight(look.ink, context.display)
-    return color if color in SUPPORTED_COLORS else "black"
+    return "black" if color in _NOT_DRAWN else color
 
 
 def _status(

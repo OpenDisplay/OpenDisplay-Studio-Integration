@@ -1569,3 +1569,20 @@ the next proposal comes or goes. A review of it then says that it does not wait 
 
 Accepted: a timer for this would be more code than the case is worth.
 Since: 22.2a
+## Some lists offer no custom color
+
+The lines of a plot and other lists in an element, and "Background" in Dashboard settings, are edited
+in a form of Home Assistant that offers only the colors of the display, and for the background the
+stored one. The YAML tab accepts any color there.
+
+Accepted: every other color field has "Custom color…", also the background in the properties of the
+dashboard, and few lines of a plot need one.
+Since: 17.2b-3
+
+## An Inklet of others may not know a custom color
+
+An Inklet can compare the color of an option with the names of the colors of the display. A code such
+as `#12ab34` can then give another picture than expected, or a message in its place.
+
+Accepted: the contract for Inklets says which codes to expect. All built-in Inklets take them.
+Since: 17.2b-3

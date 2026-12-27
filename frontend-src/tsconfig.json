@@ -279,6 +279,7 @@
     "src/nudge.test.ts",
     "src/selection-gesture.ts",
     "src/seen-places.ts",
+    "src/color-codes.ts",
     "src/color-settings.ts",
     "src/color-settings.test.ts",
     "src/sending-settings.ts",

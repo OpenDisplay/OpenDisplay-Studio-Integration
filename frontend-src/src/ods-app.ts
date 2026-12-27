@@ -6286,6 +6286,7 @@ export class OdsApp extends LitElement {
         .primitives=${this.primitives}
         .preview=${this.preview}
         .displayName=${this.pictureDeviceName}
+        .hasColorLibrary=${this.hasColorLibrary}
         .policy=${this.policy}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selection}

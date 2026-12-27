@@ -27,7 +27,11 @@ from custom_components.opendisplay_studio.bindings import (
     RULES_KIND,
     Binding,
 )
-from custom_components.opendisplay_studio.palette import HEX_BY_COLOR, PALETTE_COLORS
+from custom_components.opendisplay_studio.palette import (
+    HEX_BY_COLOR,
+    PALETTE_COLORS,
+    VALUE_BY_HEX,
+)
 from custom_components.opendisplay_studio.primitives import PrimitiveRegistry
 from custom_components.opendisplay_studio.widgets import WidgetRegistry
 
@@ -41,7 +45,6 @@ _MARKUP: Final = re.compile(
     rf"\[({COLOR_TOKEN_PATTERN})\](.*?)\[/\1\]",
     re.DOTALL,
 )
-_VALUE_BY_HEX: Final = {hex_: value for value, hex_ in HEX_BY_COLOR.items()}
 
 type Recolor = Callable[[str], str]
 # This also gets the definition of the field, and every color, such as the accent.
@@ -100,17 +103,18 @@ def _walk_widget(
 
 def _markup_color(name: str) -> str | None:
     """
-    Return the palette color that a name in the markup of a text stands for.
+    Return the color as stored that a name in the markup of a text stands for.
 
     The markup knows more names than a palette, such as `r` and `#f00`. The accent fits
-    every display. Tones that no palette has are mixed from dots on each display.
+    every display, and what is see-through cannot be stored.
     """
     if name in ACCENT_ALIASES:
         return None
     red, green, blue, opacity = ColorResolver().resolve(name)
     if opacity != 255:
         return None
-    return _VALUE_BY_HEX.get(f"#{red:02x}{green:02x}{blue:02x}")
+    code = f"#{red:02x}{green:02x}{blue:02x}"
+    return VALUE_BY_HEX.get(code, code)
 
 
 def _recolored_markup(text: str, recolor: Recolor) -> str:
@@ -146,7 +150,7 @@ def change_markup(values: dict[str, Any], change: Callable[[str], str]) -> None:
 
 
 def _shortest_name(color: str) -> str:
-    """Return the shortest name in the markup of a text for a color of a palette."""
+    """Return the shortest name in the markup of a text for a stored color."""
     if color in EVERY_PALETTE:
         return color
     code = HEX_BY_COLOR.get(color, color)

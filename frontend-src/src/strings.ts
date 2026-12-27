@@ -2781,6 +2781,10 @@ export const strings = {
     clear: "Clear color",
     none: "None",
     accent: "Accent",
+    custom: "Custom color…",
+    customField: "Custom color",
+    lacking: (color: string): string =>
+      `${color} (not a color of this display)`,
     gray: (level: number): string => `Gray ${level}`,
     replacementFor: (color: string): string => `Replacement for ${color}`,
     names: {
