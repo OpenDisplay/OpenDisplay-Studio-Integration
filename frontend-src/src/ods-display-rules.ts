@@ -12,7 +12,6 @@ import {
   ruleName,
   ruleSentence,
   runningText,
-  storableRule,
   usualHelp,
 } from "./display-rules";
 import { focusOnce } from "./dom";
@@ -189,8 +188,9 @@ export class OdsDisplayRules extends LitElement {
   ): void {
     event.stopPropagation();
     const enabled = Boolean(event.detail.value);
-    const stored = storableRule({ ...rule, enabled });
-    emit(this, "rule-change", { change: { type: "store", rule: stored } });
+    const name = ruleName(rule);
+    const { id } = rule;
+    emit(this, "rule-change", { change: { type: "turn", id, name, enabled } });
   }
 
   private edit(rule: StoredRule): void {

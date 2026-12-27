@@ -1894,6 +1894,9 @@ const hass: HomeAssistant = {
     if (message.type === "opendisplay_studio/set_display_rule") {
       return displays.setRule(message) as T;
     }
+    if (message.type === "opendisplay_studio/turn_display_rule") {
+      return displays.turnRule(message) as T;
+    }
     if (message.type === "opendisplay_studio/delete_display_rule") {
       return displays.deleteRule(message) as T;
     }

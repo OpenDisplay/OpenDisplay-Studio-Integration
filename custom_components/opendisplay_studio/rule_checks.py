@@ -14,7 +14,7 @@ from .rule_triggers import (
     used_entities,
     uses_something_missing,
 )
-from .rules import DamagedRule, Rule, RuleRefusedError
+from .rules import DamagedRule, Rule, RuleRefusedError, is_same_json
 from .send_checks import dashboard_problem
 
 if TYPE_CHECKING:
@@ -132,7 +132,7 @@ class RuleChecks:
         triggers, checked = self._checked.get((device_id, rule.id), (None, []))
         # One that is right may still not work.
         words = self._studio.armed_rules.problem(device_id, rule.id)
-        if triggers == rule.triggers:
+        if is_same_json(triggers, rule.triggers):
             if self._is_missing(rule, checked):
                 return {"problem": "trigger_missing"}
             if isinstance(checked, str):

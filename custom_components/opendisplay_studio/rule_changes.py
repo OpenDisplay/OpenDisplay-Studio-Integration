@@ -1,13 +1,13 @@
-"""Store and delete the rules of a display, for the panel."""
+"""Store, turn on and off and delete the rules of a display, for the panel."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
 from .const import DOMAIN
 from .rule_triggers import async_checked
-from .rules import Rule, parse_rule
+from .rules import Rule, is_same_json, parse_rule
 from .send_checks import check_choice, known_name, ready_dashboard
 from .validation import fail
 
@@ -17,9 +17,20 @@ if TYPE_CHECKING:
     from . import OpenDisplayStudioData
 
 
-async def async_set_rule(hass: HomeAssistant, device_id: str, value: object) -> Rule:
+async def async_set_rule(
+    hass: HomeAssistant,
+    device_id: str,
+    value: object,
+    *,
+    based_on: dict[str, Any] | None = None,
+    is_new: bool = False,
+) -> Rule:
     """
     Store a rule in place of the one with its ID, or a new one if it has none.
+
+    `based_on` is the stored rule that the user started from, and an error if that is
+    another one by now. One that `is_new` can bring its own ID. Storing it twice makes
+    one rule, so whoever got no answer can send it again.
 
     A dashboard and triggers that stay the same are not checked again. So a rule can
     still be turned off when its dashboard is a Draft now, or an integration is gone.
@@ -31,8 +42,8 @@ async def async_set_rule(hass: HomeAssistant, device_id: str, value: object) -> 
     display = known_name(hass, device_id)
     if not isinstance(value, dict):
         fail(f"{display}: rule must be an object")
-    is_new = value.get("id") is None
-    if is_new:
+    if value.get("id") is None:
+        is_new = True
         value = {**value, "id": uuid4().hex}
     rule = parse_rule(f"{display}: rule", value)
     schedule = studio.schedules.get(device_id)
@@ -43,13 +54,26 @@ async def async_set_rule(hass: HomeAssistant, device_id: str, value: object) -> 
     ):
         dashboard = ready_dashboard(studio.dashboards, rule.dashboard_id)
         check_choice(hass, dashboard, device_id)
-    if stored is None or stored.triggers != rule.triggers:
+    if stored is None or not is_same_json(stored.triggers, rule.triggers):
         await async_checked(hass, rule.triggers)
     if is_new:
         await studio.schedules.async_add_rule(device_id, display, rule)
     else:
-        await studio.schedules.async_replace_rule(device_id, display, rule.id, rule)
+        await studio.schedules.async_replace_rule(
+            device_id, display, rule.id, rule, based_on=based_on
+        )
     return rule
+
+
+async def async_turn_rule(
+    hass: HomeAssistant, device_id: str, rule_id: str, *, is_enabled: bool
+) -> None:
+    """Turn a rule on or off, or raise why that is not possible."""
+    studio = cast("OpenDisplayStudioData", hass.data[DOMAIN])
+    display = known_name(hass, device_id)
+    await studio.schedules.async_turn_rule(
+        device_id, display, rule_id, is_enabled=is_enabled
+    )
 
 
 async def async_delete_rule(hass: HomeAssistant, device_id: str, rule_id: str) -> None:

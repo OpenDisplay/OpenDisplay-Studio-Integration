@@ -1247,6 +1247,62 @@ class TestTheUserChangesSomething:
         changed = [(5, "N")] if expected == "N" else []
         assert wall.times == [(0.1, "N"), (1, "L"), *changed]
 
+    @pytest.mark.parametrize("fields", [{"for_minutes": 10}, {"is_urgent": True}])
+    async def test_one_whose_picture_waits_is_in_a_hurry_now(
+        self, wall: Wall, fields: dict[str, Any]
+    ) -> None:
+        """Else one with an end could be over before the display had its picture."""
+        await wall.show_normal(minimumMinutes=30)
+        await wall.add("G")
+        await wall.until(1)
+        await wall.start("G")
+        await wall.until(5)
+        assert wall.times == [(0.1, "N")]
+        await wall.change("G", **fields)
+
+        assert wall.times == [(0.1, "N"), (5, "G")]
+
+    async def test_that_hurry_passes_no_pause_and_nothing_newer(
+        self, wall: Wall
+    ) -> None:
+        await wall.show_normal(minimumMinutes=30, longestMinutes=1440)
+        await wall.add("G")
+        await wall.add("X", triggers=triggers_of("X"))
+        await wall.until(1)
+        await wall.start("G")
+        await wall.pause()
+        await wall.until(5)
+        await wall.change("G", for_minutes=600)
+        assert wall.times == [(0.1, "N")]
+        await wall.resume()
+        await wall.send("X")
+        wall.rules["G"] = replace(wall.rules["G"], for_minutes=600)
+        await wall.until(6)
+        await wall.change("G", for_minutes=None)
+        await wall.change("G", is_urgent=True)
+
+        assert wall.times == [(0.1, "N"), (5, "X")]
+
+    async def test_a_press_stays_in_a_hurry(
+        self, hass: HomeAssistant, wall: Wall
+    ) -> None:
+        await wall.show_normal(minimumMinutes=30)
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.add("G", is_urgent=True)
+        stand_in = SleepingDisplays(hass, wall.home.clock)
+        stand_in.gate = asyncio.Event()
+        sending = hass.async_create_task(wall.send("X"))
+        await stand_in.started.get()
+        wall.begin("G", is_press=True)
+        rule = replace(wall.rules["G"], is_urgent=False)
+        schedules = wall.studio.schedules
+        await schedules.async_replace_rule(wall.hall, "Hall", rule.id, rule)
+        stand_in.gate.set()
+        await sending
+        await wall.home.settle()
+
+        assert [name for _, name in wall.times] == ["N", "X", "G"]
+
     async def test_the_content_of_the_normal_one(
         self, wall: Wall, uploads: Uploads
     ) -> None:
