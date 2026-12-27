@@ -231,7 +231,12 @@ import {
 import { withRotation } from "./rotation";
 import { turnableIds, turnRight } from "./turn-items";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
-import { keepInReach, snapToGrid, workingArea } from "./geometry";
+import {
+  constrainItem,
+  keepInReach,
+  snapToGrid,
+  workingArea,
+} from "./geometry";
 import { canvasFrames } from "./canvas-frames";
 import { CatalogWatch } from "./catalog-watch";
 import {
@@ -329,6 +334,7 @@ import type {
   ComposePreviewResponse,
   ContainerItem,
   CutDirection,
+  CheckedDrawing,
   Dashboard,
   DashboardDesign,
   DashboardPicture,
@@ -406,8 +412,10 @@ import type { OdsLibrary } from "./ods-library";
 import "./ods-library";
 import type { OdsPanelSheet } from "./ods-panel-sheet";
 import "./ods-panel-sheet";
-import { keepFailure } from "./kept-picture";
+import { charactersLeft, keepFailure } from "./kept-picture";
+import { DRAWING_ENTRY, drawnImage } from "./svg-drawing";
 import "./ods-photo-part";
+import "./ods-svg-dialog";
 import "./ods-photo-progress";
 import type { OdsSelectionBar } from "./ods-selection-bar";
 import "./ods-selection-bar";
@@ -537,6 +545,9 @@ interface TemplateSpot {
   target: PasteTarget;
   center?: Offset;
 }
+
+/** Where an element of the library goes, with its middle at this point of the display. */
+type Landing = TemplateSpot & Offset;
 
 /** A group that comes into the open dashboard: from a file, or as a template with its spot. */
 interface GroupSource {
@@ -997,6 +1008,10 @@ export class OdsApp extends LitElement {
   );
   /** The photo whose visible part is being chosen. It must stay the same until then. */
   @state() private photoInDialog?: PhotoInDialog;
+  /** Where the drawing goes that the dialog asks for. Without a spot, its entry was clicked. */
+  @state() private drawingQuestion?: { dashboardId: string; spot?: Landing };
+  /** The drawing for the new element, while that is added. */
+  private newDrawing?: CheckedDrawing;
   @state() private isKeepingPicture = false;
   private readonly photo = new PhotoUpload({
     hass: () => this.hass,
@@ -1062,6 +1077,7 @@ export class OdsApp extends LitElement {
     }
     this.pictures.update(this.dashboards);
     if (this.photoInDialog && !this.cutPhoto) void this.dropPhotoPart();
+    if (!this.canAskForDrawing) this.drawingQuestion = undefined;
     this.followDeliveries();
     this.hadSelectionBar =
       Boolean(this.selectionBar) && focusedElement() !== document.body;
@@ -2335,6 +2351,7 @@ export class OdsApp extends LitElement {
     this.pendingLayoutChoice = undefined;
     this.pendingSettings = undefined;
     this.pendingConversion = undefined;
+    this.closeDrawing();
     this.photo.stop();
     this.templates.close();
     this.dropLayoutChange();
@@ -4064,6 +4081,51 @@ export class OdsApp extends LitElement {
     this.closePhotoPart();
   }
 
+  private askForDrawing(spot?: Landing): void {
+    const { current } = this;
+    if (!current || this.isFull(current)) return;
+    this.drawingQuestion = { dashboardId: current.id, spot };
+  }
+
+  /** Whether the dashboard has no place for a drawing, and says why. */
+  private isFull(dashboard: Dashboard): boolean {
+    if (roomLeft(dashboard) > 0) return false;
+    this.refusal = strings.svgDrawing.full(String(MAX_ITEMS));
+    return true;
+  }
+
+  private get canAskForDrawing(): boolean {
+    const { view, current, drawingQuestion } = this;
+    return view === "design" && current?.id === drawingQuestion?.dashboardId;
+  }
+
+  private closeDrawing(): void {
+    this.drawingQuestion = undefined;
+  }
+
+  private onDrawingAdd(event: OdsEvent<"drawing-add">): void {
+    const spot = this.drawingQuestion?.spot;
+    this.closeDrawing();
+    // A photo that was uploaded meanwhile can have taken the last place.
+    if (!this.current || this.isFull(this.current)) return;
+    this.newDrawing = event.detail.drawing;
+    if (spot) this.putAt(DRAWING_ENTRY, spot, this.current);
+    else this.addByClick(DRAWING_ENTRY);
+    this.newDrawing = undefined;
+  }
+
+  private renderDrawingDialog(): TemplateResult | typeof nothing {
+    if (!this.drawingQuestion || !this.current) return nothing;
+    return html`
+      <ods-svg-dialog
+        .hass=${this.hass}
+        .left=${charactersLeft(this.current)}
+        @drawing-add=${this.onDrawingAdd}
+        @drawing-close=${this.closeDrawing}
+      ></ods-svg-dialog>
+    `;
+  }
+
   private renderPhotoPart(): TemplateResult | typeof nothing {
     const photo = this.cutPhoto;
     if (!photo) return nothing;
@@ -4142,7 +4204,13 @@ export class OdsApp extends LitElement {
         ? createWidgetItem(definition, x, y, dashboard)
         : undefined;
     }
-    return createPrimitiveItem(this.primitives, type, x, y, dashboard);
+    const { primitives, newDrawing } = this;
+    const primitive = value === DRAWING_ENTRY ? "dlimg" : type;
+    const item = createPrimitiveItem(primitives, primitive, x, y, dashboard);
+    if (!item || !newDrawing) return item;
+    const drawn = drawnImage(item, newDrawing, { x, y });
+    constrainItem(drawn, dashboard);
+    return drawn;
   }
 
   private createFromCatalog(
@@ -4235,7 +4303,7 @@ export class OdsApp extends LitElement {
     value: string,
     point: Offset,
     dashboard: Dashboard
-  ): (TemplateSpot & Offset) | undefined {
+  ): Landing | undefined {
     const place = this.catalogPlace(
       value,
       this.catalogPoint(dashboard, point, this.snapEnabled)
@@ -4250,20 +4318,20 @@ export class OdsApp extends LitElement {
     return { ...this.droppedSpot(dashboard, place, at), ...at };
   }
 
-  private dropFromCatalog(
-    value: string,
-    clientX: number,
-    clientY: number
-  ): void {
+  private dropFromCatalog(value: string, point: Offset): void {
     const dashboard = this.current;
-    const point = this.canvas?.displayPointAt(clientX, clientY);
-    if (!dashboard || !point) return;
+    if (!dashboard) return;
     if (this.isBasic) {
       this.addToRegion(value, this.regionAtPoint(point));
       return;
     }
     const dropped = this.landing(value, point, dashboard);
     if (!dropped) return;
+    if (value === DRAWING_ENTRY) this.askForDrawing(dropped);
+    else this.putAt(value, dropped, dashboard);
+  }
+
+  private putAt(value: string, dropped: Landing, dashboard: Dashboard): void {
     const { target, x, y } = dropped;
     const templateId = templateIdOf(value);
     if (templateId !== undefined) {
@@ -4923,10 +4991,16 @@ export class OdsApp extends LitElement {
     this.leftCollapsed = event.detail.collapsed;
   }
 
-  /** The sheet goes on to the settings, because most Inklets need a source next. */
   private onCatalogAdd(event: OdsEvent<"catalog-add">): void {
+    const { value } = event.detail;
+    if (value === DRAWING_ENTRY) this.askForDrawing();
+    else this.addByClick(value);
+  }
+
+  /** The sheet goes on to the settings, because most Inklets need a source next. */
+  private addByClick(value: string): void {
     const before = this.current;
-    this.addFromCatalog(event.detail.value);
+    this.addFromCatalog(value);
     const isAdded = this.current !== before;
     if (isAdded && this.studioWidth.isNarrow) this.showPanel("properties");
   }
@@ -4958,7 +5032,8 @@ export class OdsApp extends LitElement {
 
   private onCatalogDrop(event: OdsEvent<"catalog-drop">): void {
     const { value, clientX, clientY } = event.detail;
-    this.dropFromCatalog(value, clientX, clientY);
+    const point = this.canvas?.displayPointAt(clientX, clientY);
+    if (point) this.dropFromCatalog(value, point);
   }
 
   private onViewportChange(event: OdsEvent<"viewport-change">): void {
@@ -6253,7 +6328,8 @@ export class OdsApp extends LitElement {
       ${this.renderDeleteDialog()} ${this.renderLayoutDialog()}
       ${this.renderLayoutChoiceDialog()} ${this.renderSettingsQuestion()}
       ${this.renderConversionQuestion()} ${this.renderTemplateDialog()}
-      ${this.renderPhotoPart()} ${this.renderMenu()}
+      ${this.renderPhotoPart()} ${this.renderDrawingDialog()}
+      ${this.renderMenu()}
     `;
   }
 

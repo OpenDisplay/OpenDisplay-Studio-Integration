@@ -1,9 +1,11 @@
 import type { PictureToKeep } from "./photo-target";
+import { drawingText } from "./svg-drawing";
 import type { CopyReview } from "./schedule-copy";
 import type { TemplateAnswer } from "./template-result";
 import { locate } from "./tree";
 import type {
   BootstrapResponse,
+  CheckedDrawing,
   ComposePreviewResponse,
   ContainerItem,
   Dashboard,
@@ -835,4 +837,15 @@ export const embedImage = async (
   const type = "opendisplay_studio/embed_image";
   const question = { type, url: image.url, ...size, left };
   return (await hass.callWS<{ url: string }>(question)).url;
+};
+
+/** What Studio makes of a pasted SVG drawing, if its address has `left` characters at most. */
+export const checkDrawing = async (
+  hass: HomeAssistant,
+  pasted: string,
+  left: number
+): Promise<CheckedDrawing> => {
+  const text = drawingText(pasted);
+  const type = "opendisplay_studio/check_drawing";
+  return hass.callWS<CheckedDrawing>({ type, text, left });
 };
