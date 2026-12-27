@@ -46,7 +46,7 @@ def _bluetooth_infos(hass: HomeAssistant, device_id: str) -> list[Any]:
     )
 
     device = dr.async_get(hass).async_get(device_id)
-    # A part of a device has none, since Home Assistant 2026.10.
+    # A part of a device has none.
     connections = getattr(device, "connections", ())
     infos = [
         async_last_service_info(hass, address, connectable=connectable)

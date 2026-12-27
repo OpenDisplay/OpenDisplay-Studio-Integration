@@ -394,7 +394,7 @@ class TestSelectors:
         assert raised.value.code == "entity_does_not_fit"
 
     async def test_filters_on_the_device_of_an_entity(
-        self, hass: HomeAssistant
+        self, hass: HomeAssistant, caplog: pytest.LogCaptureFixture
     ) -> None:
         entry = MockConfigEntry(domain="hue")
         entry.add_to_hass(hass)
@@ -426,6 +426,7 @@ class TestSelectors:
             registered.entity_id
         }
         assert offered(model="Lamp") == set()
+        assert "deprecated" not in caplog.text
 
     @pytest.mark.parametrize(
         ("capabilities", "fits"),

@@ -15,9 +15,9 @@ export const takeEarlyProperties = (
 
 /**
  * The harness's stand-in for Home Assistant's `ha-entity-picker`. What matters is where its
- * list is: as in the frontends 20260624.3 (2026.7) and 20261125.7 (2026.12), a modal
- * `<dialog>` in the picker's own shadow root. The browser puts it above our dialog. Escape
- * and a click beside it close only the list, and a choice is reported once the list is gone.
+ * list is: as in the frontend 20261125.7 (2026.12), a modal `<dialog>` in the picker's own
+ * shadow root. The browser puts it above our dialog. Escape and a click beside it close only
+ * the list, and a choice is reported once the list is gone.
  */
 const PROPERTIES = [
   "hass",

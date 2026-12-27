@@ -30,7 +30,6 @@ from custom_components.opendisplay_studio import (
 from custom_components.opendisplay_studio.coming_today import ComingToday
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.rule_checks import RuleChecks
-from custom_components.opendisplay_studio.rule_triggers import CAN_ARM_BEFORE_THE_START
 from custom_components.opendisplay_studio.running_rules import (
     RUNNING_KEY,
     RunningRules,
@@ -1393,9 +1392,7 @@ class TestHomeAssistantStarts:
         await wall.home.settle()
 
     @pytest.mark.usefixtures("uploads")
-    async def test_a_rule_for_that(
-        self, wall: Wall, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    async def test_a_rule_for_that(self, wall: Wall) -> None:
         await wall.show_normal()
         await wall.add("L", 10, triggers=list(self.START))
         await wall.until(20)
@@ -1403,9 +1400,8 @@ class TestHomeAssistantStarts:
 
         await self.boot(wall, lambda: None)
 
-        # It does not wait for the entities, and nobody is told of a deprecated option.
+        # It does not wait for the entities.
         assert wall.times == [(0.1, "N"), (20, "L")]
-        assert "home_assistant_start" not in caplog.text
         await wall.until(HOUR)
         assert wall.times[2:] == [(30, "N")]
 
@@ -1424,8 +1420,7 @@ class TestHomeAssistantStarts:
         await wall.add("L", 10, triggers=[BROKEN])
         breaking.append(HomeAssistantError("not yet"))
         await self.boot(wall, breaking.clear)
-        if CAN_ARM_BEFORE_THE_START:
-            assert warnings_about_triggers(caplog) == []
+        assert warnings_about_triggers(caplog) == []
         await wall.until(20)
         wall.hass.bus.async_fire("broken")
         await wall.home.settle()

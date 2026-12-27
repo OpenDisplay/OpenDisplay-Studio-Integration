@@ -10,7 +10,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HassJob, HomeAssistant, State, callback
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -26,7 +26,7 @@ from .const import DOMAIN, LOGGER
 from .rules import MAX_TRIGGERS, RuleRefusedError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
     from datetime import datetime
 
     from homeassistant.core import CALLBACK_TYPE
@@ -36,26 +36,6 @@ if TYPE_CHECKING:
 CHECK_SECONDS: Final = 30
 # Entities whose state is the time at which somebody pressed them last.
 PRESSED_DOMAINS: Final = frozenset({"button", "event", "input_button"})
-# From 2026.8 on triggers can be armed right before Home Assistant tells of its start,
-# and one for the start hears that. Before, they were armed after it and told so.
-_ADD_STARTUP_JOB: Final = "async_add_startup_job"
-CAN_ARM_BEFORE_THE_START: Final = hasattr(HomeAssistant, _ADD_STARTUP_JOB)
-
-
-@callback
-def async_before_the_start(
-    hass: HomeAssistant, begin: Callable[[], Coroutine[Any, Any, None]]
-) -> CALLBACK_TYPE:
-    """
-    Call `begin` right before Home Assistant tells of its start.
-
-    It works only if `CAN_ARM_BEFORE_THE_START`. Returns what cancels it.
-    """
-    # Looked up by its name, because the types of an older Home Assistant lack it.
-    add_job: Callable[[HassJob[[], Coroutine[Any, Any, None]]], CALLBACK_TYPE] = (
-        getattr(hass, _ADD_STARTUP_JOB)
-    )
-    return add_job(HassJob(begin))
 
 
 async def async_checked(
@@ -110,15 +90,12 @@ async def async_listen_to(
     trigger: dict[str, Any],
     action: Callable[..., None],
     name: str,
-    *,
-    is_start: bool = False,
 ) -> CALLBACK_TYPE:
     """
     Call `action` each time that a checked trigger fires, and return what stops this.
 
     Raises `RuleRefusedError` if it does not work. One that is turned off never fires.
-    `name` is that of the rule, for what the trigger itself logs. `is_start` says that
-    Home Assistant has just started: before 2026.8 a trigger for that fires only then.
+    `name` is that of the rule, for what the trigger itself logs.
     """
     # Its variables are for the actions of an automation. Nobody would use them here,
     # and a template in them that fails would be logged each time.
@@ -130,14 +107,8 @@ async def async_listen_to(
             is_error = isinstance(exc_info, Exception)
             errors.append(_words_of(exc_info) if is_error else message)
 
-    # From 2026.8 on it is deprecated, and the user would be told so.
-    options: dict[str, Any] = (
-        {} if CAN_ARM_BEFORE_THE_START else {"home_assistant_start": is_start}
-    )
     arming = hass.async_create_background_task(
-        async_initialize_triggers(
-            hass, [trigger], action, DOMAIN, name, note, **options
-        ),
+        async_initialize_triggers(hass, [trigger], action, DOMAIN, name, note),
         "Listen to a trigger of a rule",
     )
     if not (await asyncio.wait([arming], timeout=CHECK_SECONDS))[0]:
