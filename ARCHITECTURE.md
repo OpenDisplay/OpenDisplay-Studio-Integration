@@ -91,11 +91,14 @@ that `images.py` reads, and nothing else is stored.
 
 `focus_x` and `focus_y` of an image say which part stays when it fills its frame. `studio: true` in
 `dlimg.yml` marks them: they are stored only when set, `PrimitiveRegistry.without_studio_fields`
-takes them out of the Code view and of what the renderer gets, and `visible: false` keeps them out
+takes them out of the Code view and, in `images.py`, of images before the renderer gets them, and `visible: false` keeps them out
 of the inspector. `images.py` cuts such a picture itself, right after loading. Without them nothing
 changes for the renderer. `image_preview` (`websocket_images.py`, administrators only) gives the
-panel the whole picture, upright and at most 640 px, through the same loader and its limits. The
-browser never loads the address itself, because it can be a camera or need a password.
+panel the whole picture, upright and at most 640 px, through the same loader and its limits, one at
+a time. The browser never loads the address itself, because it can be a camera or need a password.
+So no answer and no log repeats an address: a warning names it without password and query, a message
+of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
+becomes a fixed sentence, and an unexpected error is logged with its type and place only.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:

@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from .images import ImageSourceError, async_small_picture
 from .primitives import DEFAULT_PRIMITIVES
+from .validation import DashboardValidationError
 
 MAX_ADDRESS_LENGTH = DEFAULT_PRIMITIVES.field("dlimg", "url")["maxLength"]
 
@@ -18,7 +19,9 @@ MAX_ADDRESS_LENGTH = DEFAULT_PRIMITIVES.field("dlimg", "url")["maxLength"]
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/image_preview",
-        vol.Required("url"): vol.All(str, vol.Length(max=MAX_ADDRESS_LENGTH)),
+        # Not checked here: Home Assistant would repeat and log a refused address, which
+        # can hold a password.
+        vol.Required("url"): str,
     }
 )
 @websocket_api.require_admin
@@ -34,7 +37,13 @@ async def websocket_image_preview(
     The browser never loads the address itself: it can be a camera or need a password.
     """
     try:
-        small = await async_small_picture(hass, msg["url"])
+        address = DEFAULT_PRIMITIVES.normalize_field("dlimg", "url", msg["url"], (1, 1))
+    except DashboardValidationError:
+        message = f"An address needs 1 to {MAX_ADDRESS_LENGTH} characters"
+        connection.send_error(msg["id"], "invalid_address", message)
+        return
+    try:
+        small = await async_small_picture(hass, address)
     except ImageSourceError as err:
         connection.send_error(msg["id"], "image_failed", str(err))
         return

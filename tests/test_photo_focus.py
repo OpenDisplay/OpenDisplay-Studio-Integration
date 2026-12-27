@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 from base64 import b64decode
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from PIL import Image
 
+from custom_components.opendisplay_studio import images
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
-from custom_components.opendisplay_studio.images import async_load_images
+from custom_components.opendisplay_studio.images import (
+    async_load_images,
+    async_small_picture,
+)
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_images import WEB, image_element, primitive_item
@@ -31,57 +37,51 @@ if TYPE_CHECKING:
 
     type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
-FRAMES = [(100, 100), (60, 100), (150, 90)]
+
+def numbered() -> Image.Image:
+    """Return a picture of 200 x 100 whose red and green say where a pixel was."""
+    across = Image.linear_gradient("L").rotate(90).crop((0, 0, 200, 100))
+    down = Image.linear_gradient("L").crop((0, 0, 200, 100))
+    return Image.merge("RGB", [across, down, Image.new("L", across.size)])
 
 
-def striped() -> bytes:
-    """Return a photo: red on the left, blue right, lime at the top, black below."""
-    picture = Image.new("RGB", (800, 400), "white")
-    picture.paste("lime", (0, 0, 800, 20))
-    picture.paste("black", (0, 380, 800, 400))
-    picture.paste("red", (0, 0, 20, 400))
-    picture.paste("blue", (780, 0, 800, 400))
-    return encoded(picture)
+def corners(picture: Image.Image, frame: tuple[int, int]) -> list[Any]:
+    """Return where the first and the last pixel of a frame were in `numbered`."""
+    places = [(0, 0), (frame[0] - 1, frame[1] - 1)]
+    return [picture.convert("RGB").getpixel(place)[:2] for place in places]
 
 
-def edges(picture: Image.Image, frame: tuple[int, int]) -> dict[str, Any]:
-    """Return the color of the outermost pixels in the middle of each side."""
-    width, height = frame
-    places = {
-        "left": (0, height // 2),
-        "right": (width - 1, height // 2),
-        "top": (width // 2, 0),
-        "bottom": (width // 2, height - 1),
-    }
-    colors = picture.convert("RGB")
-    return {side: colors.getpixel(place) for side, place in places.items()}
-
-
-@pytest.mark.parametrize("frame", FRAMES)
-@pytest.mark.parametrize("method", ["cover", "crop"])
-async def test_the_chosen_part_reaches_the_edges_in_each_shape_of_frame(
-    hass: HomeAssistant, frame: tuple[int, int], method: str
+@pytest.mark.parametrize(
+    ("method", "frame", "focus", "expected"),
+    [
+        # In its own size: 28 % of the 25 pixels too many are exactly 7.
+        ("crop", (175, 40), (28, 75), [(7, 45), (181, 84)]),
+        # Half as large: 100 pixels of the picture are seen, and as many are cut off.
+        ("cover", (50, 50), (28, 75), [(28.5, 0.5), (126.5, 98.5)]),
+        # In a frame of another shape the same choice still reaches the right edge.
+        ("cover", (60, 120), (100, 0), [(150, 0), (199, 99)]),
+    ],
+)
+async def test_the_chosen_part_is_drawn(
+    hass: HomeAssistant,
+    method: str,
+    frame: tuple[int, int],
+    focus: tuple[int, int],
+    expected: list[tuple[float, float]],
 ) -> None:
-    changes = {
-        "x": 0,
-        "y": 0,
-        "xsize": frame[0],
-        "ysize": frame[1],
-        "resize_method": method,
-    }
+    chosen = {"focus_x": focus[0], "focus_y": focus[1], "resize_method": method}
+    place = {"x": 0, "y": 0, "xsize": frame[0], "ysize": frame[1]}
 
-    start, _ = await drawn(hass, striped(), focus_x=0, focus_y=0, **changes)
-    end, loaded = await drawn(hass, striped(), focus_x=100, focus_y=100, **changes)
+    picture, loaded = await drawn(hass, encoded(numbered()), **chosen, **place)
 
-    assert edges(start, frame)["left"] == (255, 0, 0)
-    assert edges(start, frame)["top"] == (0, 255, 0)
-    assert edges(end, frame)["right"] == (0, 0, 255)
-    assert edges(end, frame)["bottom"] == (0, 0, 0)
+    exactness = 0 if method == "crop" else 1
+    for corner, wanted in zip(corners(picture, frame), expected, strict=True):
+        assert corner == pytest.approx(wanted, abs=exactness)
     # A display whose frame hides some pixels makes the element smaller after loading.
-    smaller = (frame[0] - 9, frame[1] - 9)
+    smaller = (frame[0] - 5, frame[1] - 5)
     shrunk = await render([{**loaded, "xsize": smaller[0], "ysize": smaller[1]}])
-    assert edges(shrunk, smaller)["right"] == (0, 0, 255)
-    assert edges(shrunk, smaller)["bottom"] == (0, 0, 0)
+    for corner, wanted in zip(corners(shrunk, smaller), expected, strict=True):
+        assert corner == pytest.approx(wanted, abs=2)
 
 
 @pytest.mark.parametrize("method", ["cover", "crop"])
@@ -113,15 +113,15 @@ async def test_the_part_is_chosen_in_the_upright_photo(hass: HomeAssistant) -> N
 async def test_the_part_is_stored_but_neither_in_the_code_nor_for_the_renderer(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    aioclient_mock.get(WEB, content=striped())
+    aioclient_mock.get(WEB, content=encoded(numbered()))
     use_services(hass)
-    element = {**image_element(WEB), "resize_method": "cover"}
+    element = {**image_element(WEB), "resize_method": "crop", "x": 0, "y": 0}
     items = [
         primitive_item({**element, "focus_x": 12.5}),
         {
-            **primitive_item({**element, "focus_y": None}),
+            **primitive_item({**element, "x": 100, "focus_y": None}),
             "id": "driven",
-            "expressions": {"focus_x": "{{ 30 }}"},
+            "expressions": {"focus_x": "{{ 60 }}"},
         },
     ]
 
@@ -134,16 +134,19 @@ async def test_the_part_is_stored_but_neither_in_the_code_nor_for_the_renderer(
     assert chosen["focus_x"] == 12.5
     assert "focus_y" not in chosen
     assert "focus_y" not in driven
-    assert "resize_method: cover" in rendered.compiled.yaml
+    assert "resize_method: crop" in rendered.compiled.yaml
     assert "focus" not in rendered.compiled.yaml
-    assert len(rendered.compiled.elements) == 2
+    # 150 pixels too many across, and the middle of the 60 too many down.
+    picture = await render(rendered.compiled.elements)
+    assert picture.getpixel((0, 0))[:2] == (19, 30)
+    assert picture.getpixel((100, 0))[:2] == (90, 30)
     assert not any("focus_x" in drawn for drawn in rendered.compiled.elements)
 
 
 async def test_a_picture_that_is_stretched_ignores_a_choice(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    content = striped()
+    content = encoded(numbered())
     aioclient_mock.get(WEB, content=content)
     element = image_element(WEB)
 
@@ -170,18 +173,107 @@ async def test_the_dialog_gets_the_whole_photo_small_and_upright(
         assert picture.getpixel((160, 500)) == pytest.approx((255, 255, 255), abs=12)
 
 
-async def test_a_photo_that_cannot_be_shown_reveals_no_password(
-    call: Call, monkeypatch: pytest.MonkeyPatch
+async def test_a_color_that_stands_for_transparent_leaves_no_fringe(
+    aioclient_mock: AiohttpClientMocker, hass: HomeAssistant, call: Call
 ) -> None:
-    async def fail(*_args: Any) -> None:
-        raise HomeAssistantError("Cannot reach rtsp://user:secret@door/live now")
+    # Red is transparent in one file by its name, in the other one by its alpha.
+    named = Image.new("RGB", (1300, 1300), "red")
+    named.paste("black", (0, 0, 651, 1300))
+    named.info["transparency"] = (255, 0, 0)
+    contents = [encoded(named), encoded(named.convert("RGBA"))]
+    changes = {"resize_method": "cover", "focus_x": 40}
 
-    monkeypatch.setattr("homeassistant.components.camera.async_get_image", fail)
+    pictures = [(await drawn(hass, content, **changes))[0] for content in contents]
+    small = []
+    for number, content in enumerate(contents):
+        address = f"https://example.org/{number}.png"
+        aioclient_mock.get(address, content=content)
+        small.append((await call("image_preview", url=address))["result"]["picture"])
 
-    answer = await call("image_preview", url="camera.door")
+    assert pictures[0].tobytes() == pictures[1].tobytes()
+    assert small[0] == small[1]
 
-    assert answer["error"]["code"] == "image_failed"
-    assert answer["error"]["message"] == "Cannot reach … now"
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://user:secret@example.org/" + "a" * 2048, " "],
+    ids=["too long", "empty"],
+)
+async def test_an_address_that_cannot_be_stored_is_refused_without_repeating_it(
+    call: Call, caplog: pytest.LogCaptureFixture, url: str
+) -> None:
+    answer = await call("image_preview", url=url)
+
+    assert answer["error"] == {
+        "code": "invalid_address",
+        "message": "An address needs 1 to 2048 characters",
+    }
+    assert "secret" not in caplog.text
+
+
+async def test_the_dialog_reads_an_address_as_the_dashboard_does(
+    aioclient_mock: AiohttpClientMocker, call: Call
+) -> None:
+    aioclient_mock.get(WEB, content=encoded(numbered()))
+
+    assert (await call("image_preview", url=f" {WEB} "))["success"]
+
+
+NO_CAMERA = "the camera gives no picture"
+IN_THE_LOG = "the picture cannot be loaded; the log says why"
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (HomeAssistantError("rtsp://user:Open Sesame@door/live is gone"), NO_CAMERA),
+        (HomeAssistantError("refused token=Sesame"), NO_CAMERA),
+        (HomeAssistantError("user:Open Sesame@door"), NO_CAMERA),
+        (HomeAssistantError("Camera is off"), "Camera is off"),
+        (RuntimeError("password Sesame"), IN_THE_LOG),
+    ],
+)
+async def test_a_camera_that_fails_reveals_no_password(
+    call: Call,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    message: str,
+) -> None:
+    with patch("homeassistant.components.camera.async_get_image", side_effect=error):
+        answer = await call("image_preview", url="camera.door")
+
+    assert answer["error"] == {"code": "image_failed", "message": message}
+    assert "Sesame" not in caplog.text
+
+
+async def test_a_photo_that_cannot_be_made_small_is_reported(
+    aioclient_mock: AiohttpClientMocker, call: Call
+) -> None:
+    aioclient_mock.get(WEB, content=encoded(numbered()))
+
+    with patch.object(Image.Image, "thumbnail", side_effect=OSError("broken")):
+        answer = await call("image_preview", url=WEB)
+
+    assert answer["error"] == {"code": "image_failed", "message": IN_THE_LOG}
+
+
+async def test_only_one_photo_is_loaded_for_a_dialog_at_a_time(
+    hass: HomeAssistant,
+) -> None:
+    active, most = 0, 0
+
+    async def load(*_args: Any) -> bytes:
+        nonlocal active, most
+        active += 1
+        most = max(most, active)
+        await asyncio.sleep(0)
+        active -= 1
+        return encoded(numbered())
+
+    with patch.object(images, "_async_load", load):
+        await asyncio.gather(*(async_small_picture(hass, WEB) for _ in range(3)))
+
+    assert most == 1
 
 
 async def test_only_an_administrator_gets_a_photo(
