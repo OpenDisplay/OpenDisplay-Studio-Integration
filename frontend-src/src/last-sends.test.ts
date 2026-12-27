@@ -65,6 +65,7 @@ const CAUSES: Record<SendCause, string> = {
   resent: "somebody sent an earlier picture again",
   rule: "the rule “sensor.outside” started",
   rule_ended: "the rule “sensor.outside” was over",
+  message: "an automation showed a message",
 };
 
 const FAILURES: Record<SendFailure, string> = {
@@ -232,6 +233,20 @@ describe("what became of a send", () => {
     expect(
       sentence({ result: "cancelled", reason: "home_assistant_stopped" })
     ).toBe("Stopped before it was sent: Home Assistant was stopped");
+  });
+});
+
+it("a message is named, whoever sent it, and is never a deleted dashboard", () => {
+  const message = { dashboardId: "message-0f3a", dashboardName: "" };
+  const cause = "message";
+  expect(row({ ...message, cause, detail: null })).toMatchObject({
+    dashboard: "A message",
+    sentence: "Updated because an automation showed a message",
+  });
+  const detail = "2026-12-24T14:05:00+00:00";
+  expect(row({ ...message, cause: "resent", detail })).toMatchObject({
+    dashboard: "A message",
+    sentence: "Updated because somebody sent the picture of 14:05 again",
   });
 });
 

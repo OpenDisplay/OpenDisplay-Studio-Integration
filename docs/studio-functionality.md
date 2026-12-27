@@ -1275,6 +1275,14 @@ While a rule runs, the editor says only that, with its dashboard and until when.
 what comes next, because an automation can go first, and the picture that was sent stays at the end
 of the rule. Of a send that failed it says nothing about what follows.
 
+A short message is called "A message" wherever the name of a dashboard would stand: in the list of
+displays, the details, the last sends and the hint about a picture that waits for a sleeping
+display. The panel does not get its text, but the kept picture under **Last sends** and **Condition**
+shows it. While one runs, the list and the details say until when, and **Show the usual dashboard**
+ends it. **Next update** says that it is shown only if its picture is known to be the last that got
+there. **Later today** says what comes back at its end.
+Nothing can start a message yet (ROADMAP 15.12d).
+
 If the display is paused, the editor says after each send that this picture stays until the pause ends
 or another one is sent, and promises no return. The button still works: the display is kept up to
 date with the dashboard after the pause. After a send to several displays only the lines of the

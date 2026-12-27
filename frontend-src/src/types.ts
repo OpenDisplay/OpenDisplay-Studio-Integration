@@ -1383,6 +1383,12 @@ export interface RunningRule {
   endsAt?: string;
 }
 
+/** A short message that a display shows for a while. Its text is never told. */
+export interface RunningMessage {
+  kind: "message";
+  endsAt: string;
+}
+
 /** While a display has one, only a person can send. It has no end if it is to be resumed. */
 export interface Pause {
   until: string | null;
@@ -1483,7 +1489,7 @@ export interface ScheduledDisplay {
     sendAt?: string;
   } | null;
   /** What takes the place of the usual dashboard now. */
-  running: RunningRule | null;
+  running: RunningRule | RunningMessage | null;
   pause: Pause | null;
   /** Left out if it could not be worked out. */
   coming?: ComingChanges;
@@ -1523,7 +1529,8 @@ export type SendCause =
   | "margins"
   | "resent"
   | "rule"
-  | "rule_ended";
+  | "rule_ended"
+  | "message";
 
 /** What became of it. The first two are not final. */
 export type SendResult =

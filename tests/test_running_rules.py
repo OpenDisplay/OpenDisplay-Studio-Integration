@@ -243,7 +243,7 @@ class Wall:
         """The name of the dashboard that the display should show."""
         target = self.studio.running_rules.target(self.hall)
         names = {one["id"]: name for name, one in self.dashboards.items()}
-        return target and names[target.dashboard_id]
+        return target and names.get(target.dashboard_id, "a message")
 
     async def picture(self, name: str) -> bytes:
         """Return how a dashboard looks now on a display."""
@@ -1148,7 +1148,7 @@ class TestTheFile:
     ) -> None:
         await wall.show_normal()
         await wall.add("L", 10)
-        message = {"kind": "message", "text": "Hello"}
+        message = {"kind": "slideshow", "text": "Hello"}
         rule = {
             "kind": "rule",
             "ruleId": wall.rules["L"].id,

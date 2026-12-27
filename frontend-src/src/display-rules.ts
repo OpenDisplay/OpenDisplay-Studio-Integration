@@ -148,19 +148,26 @@ export const isRunning = (
   { running }: ScheduledDisplay,
   ruleId: string,
   clock: Clock
-): boolean => running?.ruleId === ruleId && !isOver(running.endsAt, clock);
+): boolean =>
+  running !== null &&
+  running.kind !== "message" &&
+  running.ruleId === ruleId &&
+  !isOver(running.endsAt, clock);
 
 const isUsualHidden = ({ running, dashboard }: ScheduledDisplay): boolean =>
-  running !== null && running.dashboardId !== dashboard?.id;
+  running !== null &&
+  (running.kind === "message" || running.dashboardId !== dashboard?.id);
 
-/** Whether the display gets another picture if the rule ends now. */
+/** Whether the display gets another picture if what runs ends now. */
 export const canShowUsual = (display: ScheduledDisplay): boolean =>
   isUsualHidden(display) && display.dashboard?.state === "ready";
 
 /** What to do first if there is no usual dashboard to go back to, or nothing. */
 export const usualHelp = (display: ScheduledDisplay): string => {
   if (!isUsualHidden(display) || canShowUsual(display)) return "";
-  const { chooseUsual, usualNotShown } = strings.displays.rules;
+  const { message, rules } = strings.displays;
+  const { chooseUsual, usualNotShown } =
+    display.running?.kind === "message" ? message : rules;
   return display.dashboard ? usualNotShown : chooseUsual;
 };
 

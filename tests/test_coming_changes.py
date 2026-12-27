@@ -23,7 +23,7 @@ from custom_components.opendisplay_studio.dashboard_list import (
 from custom_components.opendisplay_studio.rule_clock import FixedTime, by_minute
 from custom_components.opendisplay_studio.rules import Rule
 from custom_components.opendisplay_studio.send_rules import Paused
-from custom_components.opendisplay_studio.what_runs import Running
+from custom_components.opendisplay_studio.what_runs import Message, Running
 
 if TYPE_CHECKING:
     from datetime import tzinfo
@@ -235,6 +235,29 @@ class TestADayOfRules:
 
         assert day.lines() == [("11:00", "l", "L"), ("13:00", "l", "L")]
         assert day.lines(Paused(at("12:00")))[0] == ("12:00", None, "pause_ended")
+
+
+def test_a_message_without_its_text_comes_back_after_nothing() -> None:
+    """After a restart nobody can draw it. A pause changes nothing on the display."""
+    day = Day()
+    day.add("L", "10:10", minutes=5)
+    day.shown = "message-1"
+    text = Message("message-1", timedelta(minutes=30), "Hello")
+    day.running = (Running("message-1", at("10:00"), text),)
+    laundry = ("10:10", "l", "L")
+    assert day.lines() == [
+        laundry,
+        ("10:15", "message-1", "rule_ended"),
+        ("10:30", "n", "rule_ended"),
+    ]
+
+    lost = Message("message-1", timedelta(minutes=30))
+    day.running = (Running("message-1", at("10:00"), lost),)
+    assert day.lines() == [laundry, ("10:15", "n", "rule_ended")]
+    assert day.lines(Paused(at("10:15"))) == [
+        ("10:15", None, "pause_ended"),
+        ("10:30", "n", "rule_ended"),
+    ]
 
 
 class TestAPause:
