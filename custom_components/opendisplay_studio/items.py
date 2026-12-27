@@ -30,7 +30,7 @@ from .validation import (
     expression,
     fail,
     integer,
-    is_embedded_picture,
+    is_data_address,
     reach,
     rotation,
     single_expression_body,
@@ -402,7 +402,7 @@ def _validate_widget(
 def _count_embedded(primitive: dict[str, Any], key: str, walk: _Walk) -> None:
     """Count the picture inside a field, or refuse one that is too much."""
     value = primitive.get(key)
-    if not isinstance(value, str) or not is_embedded_picture(value):
+    if not isinstance(value, str) or not is_data_address(value):
         return
     length = len(value.strip())
     left = MAX_EMBEDDED_LENGTH - walk.embedded_length

@@ -1033,13 +1033,46 @@ helps. A paste by a step keeps the place.
 
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
-- **A picture inside a dashboard that was made for a small frame looks soft in a larger one.**
-  Studio shrinks it to the size it has when it is kept, and does not enlarge it again. Way around:
-  keep the picture again from its source at the new size.
-- **"Crop" shows more of a picture after it was shrunk into the dashboard.** "Crop" does not
-  scale, so the part depends on the size of the picture. With "Cover", "Contain" and "Stretch" the
-  same part stays. Way around: use "Cover". The editor part (17.9b) has to say so or handle it.
-- **The dashboards list loads every picture inside the dashboards.** Opening the panel sends all
-  dashboards whole, so many of them with 400 KB of pictures each take long on a slow connection.
-- **Pictures in the options of Inklets do not count for the limit of 400,000 characters.** They
-  keep the limit of their option, at most 4,096 characters for a text.
+
+## A picture inside a dashboard looks soft in a larger frame
+
+Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot
+make it sharp again when the frame grows later. Put it in again from its source at the new size.
+
+Accepted: the small size is what lets it travel with the dashboard.
+Since: 17.9
+
+## "Crop" shows more of a picture that was put into the dashboard
+
+"Crop" does not scale, so the part it shows depends on the size of the picture, and Studio has shrunk
+that. "Cover", "Contain" and "Stretch" show the same part as before. Use "Cover".
+
+Accepted: step 17.9b switches the button off for "Crop" and says why.
+Since: 17.9
+
+## The panel opens slowly with many pictures inside dashboards
+
+The panel loads all dashboards whole when it opens, with the pictures inside them. Many dashboards
+with some hundred kilobytes each take long on a slow connection. Pictures in the media folder do not
+have this effect.
+
+Accepted: few dashboards have such pictures. No step changes it yet.
+Since: 17.9
+
+## Pictures in the options of Inklets do not count for the limit of a dashboard
+
+Only the pictures of Image elements count for the 400,000 characters of a dashboard. One in an option
+of an Inklet has the limit of that option, 4,096 characters for a text.
+
+Accepted: such a picture is small.
+Since: 17.9
+
+## A dashboard with extremely much text cannot be saved or previewed
+
+Home Assistant cuts the connection when the panel sends it more than 4 MB at once. A dashboard comes
+near that only with hundreds of the longest texts, above all with emoji, and a picture inside it adds
+up to 400 KB. The panel then loses its connection, and what was not saved stays unsaved. Fewer or
+shorter texts help, or a smaller picture.
+
+Accepted: it was nearly possible without pictures before. No step changes it yet.
+Since: before 17.9

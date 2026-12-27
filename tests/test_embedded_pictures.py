@@ -76,6 +76,20 @@ def test_the_pictures_of_a_dashboard_have_one_limit_together() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "kind",
+    ["data:image/PNG;base64,", "DATA:image/webp;BASE64,", "data:image/bmp;base64,"],
+)
+def test_every_picture_that_studio_reads_counts(kind: str) -> None:
+    items = [
+        picture_item("Garden", address_of(LIMIT - 100)),
+        picture_item("Beach", kind.ljust(101, "A")),
+    ]
+
+    with pytest.raises(DashboardValidationError, match="100 are left"):
+        validate_dashboard(dashboard_with(items), DEFAULT_REGISTRY)
+
+
 def test_only_a_picture_that_studio_reads_may_be_longer_than_an_address() -> None:
     for address in ("https://example.org/", "data:image/svg+xml;base64,"):
         item = picture_item("Garden", address.ljust(2049, "A"))
@@ -116,9 +130,28 @@ async def test_the_best_quality_that_fits_is_kept(
 
     assert (await kept(len(best)))["result"] == {"url": best}
     assert (await kept(len(best) - 1))["result"] == {"url": second}
+    assert (await kept(len(worst)))["result"] == {"url": worst}
     assert (await kept(len(worst) - 1))["error"] == {
         "code": "image_failed",
         "message": "the picture is too large to be kept in a dashboard",
+    }
+
+
+async def test_a_picture_too_long_for_its_format_is_refused_with_the_reason(
+    aioclient_mock: AiohttpClientMocker, call: Call
+) -> None:
+    longest = 16383
+    aioclient_mock.get(WEB, content=encoded(Image.new("L", (1, longest))))
+    other = "https://example.org/longer.png"
+    aioclient_mock.get(other, content=encoded(Image.new("L", (1, longest + 1))))
+
+    fits = await call("embed_image", url=WEB, width=50, height=40)
+    refused = await call("embed_image", url=other, width=50, height=40)
+
+    assert fits["success"]
+    assert refused["error"] == {
+        "code": "image_failed",
+        "message": "the picture is too long or too wide to be kept in a dashboard",
     }
 
 
@@ -128,8 +161,11 @@ async def test_a_file_with_a_kept_picture_needs_nothing_else(
     call: Call,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    aioclient_mock.get(WEB, content=photo("PNG"))
-    url = (await call("embed_image", url=WEB, width=50, height=40))["result"]["url"]
+    noise = Image.effect_noise((300, 240), 60)
+    aioclient_mock.get(WEB, content=encoded(noise))
+    url = (await call("embed_image", url=WEB, width=300, height=240))["result"]["url"]
+    # Longer than any other address may be.
+    assert len(url) > 2048
     designed = dashboard_with([picture_item("Garden", url)])
     created = (await call("create_dashboard", dashboard=designed))["result"]
     before = await async_render_dashboard(hass, created["dashboard"], for_device=False)
@@ -164,3 +200,6 @@ async def test_a_template_that_fails_does_not_show_the_picture_it_gives(
     assert error(drawing, "url").endswith("(got 'data:image/svg+xml…')")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' }}", "visible")
     assert "QUJD" not in error("{{ '" + WEBP + "QUJD' | int }}", "xsize")
+    # The loader reads these too.
+    for start in ("DATA:image/png;base64,", "data:image/png;a=b c;BASE64,+ ."):
+        assert "QUJD" not in error("{{ '" + start + "QUJD' }}", "visible")

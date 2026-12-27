@@ -21,6 +21,7 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.fonts import FONT_PATTERN
 from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.validation import (
+    LONG_ADDRESS,
     MAX_EMBEDDED_LENGTH,
     MAX_TEXT_LENGTH,
     DashboardValidationError,
@@ -29,7 +30,6 @@ from custom_components.opendisplay_studio.validation import (
     decimal,
     fail,
     integer,
-    is_embedded_picture,
     reach,
     size_limit,
     string,
@@ -552,7 +552,7 @@ def _check_image(
     _display: tuple[int, int],
     _relative: bool,  # noqa: FBT001
 ) -> str:
-    if is_embedded_picture(value):
+    if isinstance(value, str) and LONG_ADDRESS.match(value):
         return string(value, name, MAX_EMBEDDED_LENGTH)
     return _normalize_text(field, value, name)
 

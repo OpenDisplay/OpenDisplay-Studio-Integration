@@ -10,10 +10,19 @@ from custom_components.opendisplay_studio.palette import SUPPORTED_COLORS
 
 MAX_TEXT_LENGTH = 4096
 MAX_EXPRESSION_LENGTH = 2048
-# The characters of all pictures inside one dashboard. Ten versions with so many of them
-# still fit into the limit of `versions.py`.
+# The characters of all pictures inside one dashboard. With little else in it, ten
+# versions fit into the limit of `versions.py`; else fewer are kept.
 MAX_EMBEDDED_LENGTH = 400_000
-EMBEDDED_PICTURE = re.compile(r"\s*data:image/(?:png|jpeg|webp|gif);base64,")
+# An address that holds its picture itself. Capital letters mean the same.
+DATA_ADDRESS = re.compile(r"\s*data:", re.IGNORECASE)
+# The kinds of picture whose address may be longer than others.
+LONG_ADDRESS = re.compile(r"\s*data:image/(?:png|jpeg|webp|gif);base64,", re.IGNORECASE)
+# The same address anywhere in a text, up to a quotation mark or a web address.
+DATA_IN_TEXT = re.compile(
+    r"(data:[\w/+.-]{0,40})(?:[^'\"{}:]|:(?!//)){0,200}?;base64,"
+    r"(?:[^'\"{}:]|:(?!//))*",
+    re.IGNORECASE,
+)
 # Home Assistant cannot store or send JSON nested more than 254 levels deep, and one
 # such dashboard would keep all the others from being stored.
 MAX_NESTING = 200
@@ -161,9 +170,14 @@ def string(value: object, name: str, maximum: int = MAX_TEXT_LENGTH) -> str:
     return result
 
 
-def is_embedded_picture(value: object) -> bool:
-    """Return whether a value is the address of a picture that it holds itself."""
-    return isinstance(value, str) and EMBEDDED_PICTURE.match(value) is not None
+def is_data_address(value: str) -> bool:
+    """Return whether an address holds its picture itself."""
+    return DATA_ADDRESS.match(value) is not None
+
+
+def without_picture_data(text: str) -> str:
+    """Return a text to show, in which only the kind of each picture is left."""
+    return DATA_IN_TEXT.sub(r"\1…", text)
 
 
 def boolean(value: object, name: str) -> bool:

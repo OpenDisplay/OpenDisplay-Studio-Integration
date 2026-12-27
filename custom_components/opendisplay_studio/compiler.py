@@ -647,7 +647,6 @@ async def _async_code(  # noqa: PLR0913, PLR0917
     arrangement: Arrangement,
     sharp: MakeSharp | None,
     turned: TurnedCode | None,
-    run_job: RunJob,
 ) -> str:
     """Return the text of the Code view."""
     elements = await async_raw_elements(
@@ -663,7 +662,7 @@ async def _async_code(  # noqa: PLR0913, PLR0917
             for element in elements
         ]
     # In a thread, because the text of a picture inside the dashboard can be long.
-    text_of_elements: str = await run_job(
+    text_of_elements: str = await asyncio.to_thread(
         yaml.safe_dump, elements, sort_keys=False, allow_unicode=True
     )
     return text_of_elements
@@ -1106,7 +1105,6 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
                 arrangement,
                 sharp,
                 turned(compiled) if turned and compiled.turns else None,
-                run_job,
             ),
         )
         if with_code

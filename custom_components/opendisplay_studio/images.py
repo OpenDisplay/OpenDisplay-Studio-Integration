@@ -32,7 +32,7 @@ from .const import DATA_TIMEOUT_SECONDS, DOMAIN, LOGGER
 from .primitives import DEFAULT_PRIMITIVES
 from .private_attributes import may_name_a_login
 from .render_warnings import RenderWarning, WarningCode
-from .validation import MAX_EMBEDDED_LENGTH
+from .validation import MAX_EMBEDDED_LENGTH, is_data_address
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -48,13 +48,12 @@ MAX_WEB_IMAGE_BYTES: Final = 32 * 1024 * 1024
 CHUNK_BYTES: Final = 64 * 1024
 
 WEB_PREFIXES: Final = ("http://", "https://")
-DATA_PREFIX: Final = "data:"
 # A web address whose parts are certain: the scheme, a user and password, and the rest.
 READABLE_ADDRESS: Final = re.compile(
     r"(https?://)(?:[^/?#]*@)?((?:[\w.-]+|\[[^]/?#@]+\])(?::\d+)?(?:[/?#].*)?)",
     re.DOTALL,
 )
-BASE64_MARK: Final = ";base64,"
+BASE64_MARK: Final = re.compile(r";base64,", re.IGNORECASE)
 # A picture inside its address can be megabytes of text. A warning shows its type only.
 MAX_DATA_TYPE_LENGTH: Final = 40
 
@@ -68,6 +67,7 @@ NO_MEDIA_PICTURE: Final = "the media source gives no picture"
 SMALL_PICTURE_SIDE: Final = 640
 # How well a picture inside a dashboard is kept, from the best to the smallest file.
 EMBEDDED_QUALITIES: Final = (80, 70, 60)
+MAX_WEBP_SIDE: Final = 16383
 # The renderer refuses to enlarge a picture for these, and draws nothing at all then.
 FILLING_METHODS: Final = ("cover", "crop")
 
@@ -111,7 +111,6 @@ class _Source:
 
     content: bytes
     size: tuple[int, int]
-    for_renderer: str | bytes
     # Degrees clockwise until the picture stands upright.
     turn: int = 0
 
@@ -196,7 +195,7 @@ async def async_load_images(
             )
             loaded.append(await _async_decode(hass, finish))
         else:
-            loaded.append({**upright, "url": source.for_renderer})
+            loaded.append({**upright, "url": source.content})
     return loaded
 
 
@@ -223,7 +222,7 @@ def image_entities(elements: list[dict[str, Any]]) -> set[str]:
 
 def _shown_address(url: str) -> str:
     """Return the address for a warning: short, without a password and a query."""
-    if url.startswith(DATA_PREFIX):
+    if is_data_address(url):
         return url.partition(",")[0].partition(";")[0][:MAX_DATA_TYPE_LENGTH]
     return _without_login(url).partition("?")[0]
 
@@ -244,7 +243,7 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
         async with asyncio.timeout(DATA_TIMEOUT_SECONDS):
             content = await _async_load(hass, url)
         # Waiting for the decoding of other pictures does not count as a slow source.
-        return await _async_decode(hass, partial(_checked_source, url, content))
+        return await _async_decode(hass, partial(_checked_source, content))
     except ImageSourceError as err:
         return err
     except TimeoutError:
@@ -292,7 +291,7 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
         raise ImageSourceError("the image has no address")
     if is_web_address(url):
         return await _async_web_image(hass, url)
-    if url.startswith(DATA_PREFIX):
+    if is_data_address(url):
         return await hass.async_add_executor_job(_data_in_address, url)
     if ENTITY_PATTERN.fullmatch(url):
         return await _async_entity_image(hass, url)
@@ -302,16 +301,14 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     return await hass.async_add_executor_job(_read_local, hass, url)
 
 
-def _checked_source(url: str, content: bytes) -> _Source:
+def _checked_source(content: bytes) -> _Source:
     """Return the picture as the renderer gets it, or raise `ImageSourceError`."""
     size, mark = _checked_size_and_mark(content)
     mirroring = MIRRORINGS_BY_MARK.get(mark)
     if mirroring is not None:
         size, content = _mirrored(content, mirroring)
-        return _Source(content, size, content)
-    # The renderer reads a picture inside its address in the same way as Studio does.
-    for_renderer = url if url.startswith(DATA_PREFIX) else content
-    return _Source(content, size, for_renderer, TURNS_BY_MARK.get(mark, 0))
+        return _Source(content, size)
+    return _Source(content, size, TURNS_BY_MARK.get(mark, 0))
 
 
 def _checked_size_and_mark(content: bytes) -> tuple[tuple[int, int], int]:
@@ -400,6 +397,10 @@ def _upright_size(source: _Source) -> tuple[int, int]:
 def _embedded_picture(source: _Source, frame: tuple[int, int]) -> str:
     """Return the whole picture, upright and just large enough to cover a frame."""
     size = _covering_size(_upright_size(source), frame)
+    if max(size) > MAX_WEBP_SIDE:
+        raise ImageSourceError(
+            "the picture is too long or too wide to be kept in a dashboard"
+        )
     stored = Image.open(BytesIO(source.content))
     # A large JPEG is decoded smaller at once. It can still lie on its side here.
     stored.draft(stored.mode, (max(size), max(size)))
@@ -474,7 +475,7 @@ def _finished_if_possible(
             framed = _in_frame(element, source)
         return {**framed, "url": _adjusted(framed["url"], adjustments)}
     except Exception:  # noqa: BLE001 - the renderer reports what is wrong
-        return {**element, "url": source.for_renderer}
+        return {**element, "url": source.content}
 
 
 def _filling(
@@ -487,7 +488,7 @@ def _filling(
     enlarged to the frame. The renderer draws any other one itself, but only the middle.
     So with a chosen part each picture is turned and cut to the frame here.
     """
-    unchanged = {**element, "url": source.for_renderer}
+    unchanged = {**element, "url": source.content}
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
         return unchanged  # Only an Inklet can have such values.
@@ -630,11 +631,11 @@ async def _async_web_image(hass: HomeAssistant, url: str) -> bytes:
 
 def _data_in_address(url: str) -> bytes:
     """Return the picture that a `data:` address holds itself."""
-    _, mark, content = url.partition(BASE64_MARK)
-    if not mark:
+    _, *content = BASE64_MARK.split(url, maxsplit=1)
+    if not content:
         raise ImageSourceError("only a data address in base64 can be read")
     try:
-        return b64decode(content)
+        return b64decode(content[0])
     except ValueError as err:
         raise ImageSourceError(NOT_A_PICTURE) from err
 

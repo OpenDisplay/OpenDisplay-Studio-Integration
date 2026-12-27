@@ -500,8 +500,11 @@ async def test_a_null_byte_in_a_path_leaves_only_its_picture_out(
     ]
 
 
-async def test_a_picture_inside_its_address_is_drawn(hass: HomeAssistant) -> None:
-    address = f"data:image/png;base64,{b64encode(png()).decode()}"
+@pytest.mark.parametrize("kind", ["data:image/png;base64,", "DATA:image/PNG;BASE64,"])
+async def test_a_picture_inside_its_address_is_drawn(
+    hass: HomeAssistant, kind: str
+) -> None:
+    address = kind + b64encode(png()).decode()
 
     loaded, warnings = await load(hass, address)
 

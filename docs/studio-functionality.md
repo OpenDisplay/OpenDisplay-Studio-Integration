@@ -640,8 +640,9 @@ image that cannot be loaded or decoded, and plots without numeric Recorder histo
 warnings.
 
 A `data:` address with a PNG, JPEG, WebP or GIF in base64 can be longer than the 2,048 characters of
-other addresses. All of them in one dashboard have at most 400,000 characters together. The error
-names the element and how much is left, and a stored dashboard above the limit is shown as broken.
+other addresses. All `data:` addresses of Image elements in one dashboard have at most 400,000
+characters together. The error names the element and how much is left, and a stored dashboard above
+the limit is shown as broken.
 
 A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
 with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
