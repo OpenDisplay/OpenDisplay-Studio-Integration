@@ -76,6 +76,13 @@ async def async_accepted_settings(
     return await async_only_offered(hass, upload_settings(dashboard))
 
 
+async def async_settings_without_dithering(
+    hass: HomeAssistant, accepted: dict[str, str]
+) -> dict[str, str]:
+    """Return accepted settings for a picture whose colors Studio has done already."""
+    return await async_only_offered(hass, {**accepted, "dither_mode": "none"})
+
+
 async def async_only_offered(
     hass: HomeAssistant, chosen: Mapping[str, str]
 ) -> dict[str, str]:
