@@ -267,6 +267,8 @@ class TestTheStatusOfADisplay:
 
         assert words[1] == "Updated Dec 25, 14:05"
         assert caplog.text.count("Could not read last of display") == 1
+        assert "ValueError: no last_seen of <address>" in caplog.text
+        assert "01:02" not in caplog.text
 
     @pytest.mark.usefixtures("studio")
     async def test_the_time_is_that_of_the_home(self, hass: HomeAssistant) -> None:

@@ -384,7 +384,7 @@ async def test_one_display_fails(
 
     def fail(hass: Any, dashboard_id: str, device_id: str) -> str | None:
         if device_id == attic:
-            raise ValueError("nonsense")
+            raise ValueError("nonsense C4:DE:E2:01:02:AF")
         return find(hass, dashboard_id, device_id)
 
     await wall.show_normal()
@@ -401,6 +401,8 @@ async def test_one_display_fails(
 
     text = "Could not work out what a display shows next"
     assert caplog.text.count(text) == 2
+    assert caplog.text.count("ValueError: nonsense <address>") == 2
+    assert "01:02" not in caplog.text
 
     # Nothing is left of a display that was removed.
     monkeypatch.setattr(coming_today, "dashboard_problem", fail)

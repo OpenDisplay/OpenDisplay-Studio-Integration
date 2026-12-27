@@ -1818,8 +1818,6 @@ export const strings = {
     },
     notSingle: (label: string): string =>
       `Its ${label} is not a single expression.`,
-    newInRotated:
-      "New elements cannot be added to something rotated yet. Add them beside it and move them in.",
     unturnable: (name: string) =>
       `“${name}” cannot be rotated along with what it goes into or comes out of. A debug grid ` +
       "never can, nor can an element with an expression for its position or rotation.",

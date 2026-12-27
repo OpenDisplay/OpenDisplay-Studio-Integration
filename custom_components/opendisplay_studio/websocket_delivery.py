@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
 from .dashboards import validate_dashboard
+from .private_errors import without_addresses
 from .rendering import OdlRenderError
 from .send_checks import unfit_displays
 from .send_history import Cause
@@ -20,7 +21,6 @@ from .sending import (
     SendRequest,
     async_send_dashboard,
     log_refused,
-    without_addresses,
 )
 from .validation import DashboardValidationError
 from .widget_conversions import async_checked

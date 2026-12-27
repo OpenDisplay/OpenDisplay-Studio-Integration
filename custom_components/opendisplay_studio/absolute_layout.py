@@ -13,7 +13,9 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .automatic_layout import Arrangement, arrange
+from .exact_text import has_box
 from .flatten import Placed, flatten_items, shift_primitive, translate_elements
+from .frame_primitives import boxed_in
 from .item_fit import fit_items
 from .items import every_item
 from .layout_rules import LAYOUT_RULES, is_child_rule
@@ -124,6 +126,10 @@ def _stored_fields(
     """Return what a primitive must store, on the display."""
     if arranged.element is None:
         return _moved_to(element, arranged.box)
+    if has_box(element):
+        # Its frame becomes its box, and it shrinks to that as before.
+        boxed = boxed_in(element, arranged.box)
+        return {key: boxed[key] for key in ("x", "y", "max_width", "fit_height")}
     if element["type"] in ANCHORED_TYPES:
         return finder.find(element, arranged.element, driven)
     fields = {

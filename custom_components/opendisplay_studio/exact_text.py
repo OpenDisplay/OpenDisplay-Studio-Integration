@@ -71,13 +71,38 @@ class FittedText:
     shortages: tuple[Shortage, ...]
 
 
+def fit_to_box(element: dict[str, Any], texts: odl_layout.TextMeasurer) -> FittedText:
+    """
+    Return a text that `has_box` in the largest size with which it fits there.
+
+    The box is the one of the element and not that of its letters. One line without
+    color markup is drawn as without a box, so that it stays where it is if it fits.
+    """
+    height = element["fit_height"]
+    smallest = element.get("min_size") or _SMALLEST_SIZE
+    plain = without_box(element)
+    fit = texts.fit(plain, None, height, min_size=smallest)
+    drawn = {**plain, "size": fit.size}
+    is_colored = plain.get("parse_colors") and "max_width" in plain
+    if is_colored or len(fit.metrics.lines) > 1 or len(text_lines(drawn)) > 1:
+        # Without its exact layout the renderer breaks lines by other rules, and
+        # counts color markup as letters.
+        drawn = fit.element
+    width = plain.get("max_width") or fit.metrics.width
+    box = _drawn_box(plain, TextMetrics(width, height, lines=()))
+    if plain.get("rotation"):
+        # About the middle of its letters it would leave the box with a new text.
+        drawn["pivot"] = list(frame_point(box))
+    return FittedText(drawn, box, _shortages(fit.overflows))
+
+
 class TextFitter:
     """
     Fits `text` elements into the room they have, for one render of a dashboard.
 
     For code that places text and must know its size: the anchors that need it, and text
-    that shrinks to its box. Text in an automatic container is measured the
-    same way, but gets its place from `frame_primitives.py`.
+    that shrinks to its box. Text in an automatic container is measured the same way,
+    but gets its place, and its box, from `frame_primitives.py`.
     A text that Studio already draws without it keeps its own pixels and is measured by
     `measure.py`.
 
@@ -109,25 +134,5 @@ class TextFitter:
         )
 
     def fit_to_own_box(self, element: dict[str, Any]) -> FittedText:
-        """
-        Return a text that `has_box` in the largest size with which it fits there.
-
-        The box is the one of the element and not that of its letters. One line without
-        color markup is drawn as without a box, so that it stays where it is if it fits.
-        """
-        height = element["fit_height"]
-        smallest = element.get("min_size") or _SMALLEST_SIZE
-        plain = without_box(element)
-        fit = self._measurer.fit(plain, None, height, min_size=smallest)
-        drawn = {**plain, "size": fit.size}
-        is_colored = plain.get("parse_colors") and "max_width" in plain
-        if is_colored or len(fit.metrics.lines) > 1 or len(text_lines(drawn)) > 1:
-            # Without its exact layout the renderer breaks lines by other rules, and
-            # counts color markup as letters.
-            drawn = fit.element
-        width = plain.get("max_width") or fit.metrics.width
-        box = _drawn_box(plain, TextMetrics(width, height, lines=()))
-        if plain.get("rotation"):
-            # About the middle of its letters it would leave the box with a new text.
-            drawn["pivot"] = list(frame_point(box))
-        return FittedText(drawn, box, _shortages(fit.overflows))
+        """Return a text that `has_box` as `fit_to_box()` does."""
+        return fit_to_box(element, self._measurer)
