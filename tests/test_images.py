@@ -518,15 +518,24 @@ async def test_a_null_byte_in_a_path_leaves_only_its_picture_out(
     ]
 
 
-@pytest.mark.parametrize("kind", ["data:image/png;base64,", "DATA:image/PNG;BASE64,"])
+@pytest.mark.parametrize(
+    ("kind", "reaches_the_renderer"),
+    [
+        ("data:image/png;base64,", True),
+        # The renderer cannot read these.
+        ("DATA:image/PNG;base64,", False),
+        ("data:image/PNG;BASE64,", False),
+    ],
+)
 async def test_a_picture_inside_its_address_is_drawn(
-    hass: HomeAssistant, kind: str
+    hass: HomeAssistant, kind: str, *, reaches_the_renderer: bool
 ) -> None:
     address = kind + b64encode(png()).decode()
 
     loaded, warnings = await load(hass, address)
 
     assert warnings == []
+    assert (loaded[0]["url"] == address) is reaches_the_renderer
     assert ink_box(await render(loaded)) == (20, 30, 70, 70)
 
 

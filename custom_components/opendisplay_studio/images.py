@@ -117,6 +117,7 @@ class _Source:
 
     content: bytes
     size: tuple[int, int]
+    for_renderer: str | bytes
     # Degrees clockwise until the picture stands upright.
     turn: int = 0
 
@@ -203,7 +204,7 @@ async def async_load_images(
             )
             loaded.append(await _async_decode(hass, finish))
         else:
-            loaded.append({**upright, "url": source.content})
+            loaded.append({**upright, "url": source.for_renderer})
     return loaded
 
 
@@ -251,7 +252,7 @@ async def _async_source(hass: HomeAssistant, url: str) -> _Source | ImageSourceE
         async with asyncio.timeout(DATA_TIMEOUT_SECONDS):
             content = await _async_load(hass, url)
         # Waiting for the decoding of other pictures does not count as a slow source.
-        return await _async_decode(hass, partial(_checked_source, content))
+        return await _async_decode(hass, partial(_checked_source, url, content))
     except ImageSourceError as err:
         return err
     except TimeoutError:
@@ -309,14 +310,17 @@ async def _async_load(hass: HomeAssistant, url: str) -> bytes:
     return await hass.async_add_executor_job(_read_local, hass, url)
 
 
-def _checked_source(content: bytes) -> _Source:
+def _checked_source(url: str, content: bytes) -> _Source:
     """Return the picture as the renderer gets it, or raise `ImageSourceError`."""
     size, mark = _checked_size_and_mark(content)
     mirroring = MIRRORINGS_BY_MARK.get(mark)
     if mirroring is not None:
         size, content = _mirrored(content, mirroring)
-        return _Source(content, size)
-    return _Source(content, size, TURNS_BY_MARK.get(mark, 0))
+        return _Source(content, size, content)
+    # The renderer reads an address with its picture inside, but only in small letters.
+    is_readable = url.startswith("data:") and ";base64," in url
+    for_renderer = url if is_readable else content
+    return _Source(content, size, for_renderer, TURNS_BY_MARK.get(mark, 0))
 
 
 def _checked_size_and_mark(content: bytes) -> tuple[tuple[int, int], int]:
@@ -483,7 +487,7 @@ def _finished_if_possible(
             framed = _in_frame(element, source)
         return {**framed, "url": _adjusted(framed["url"], adjustments)}
     except Exception:  # noqa: BLE001 - the renderer reports what is wrong
-        return {**element, "url": source.content}
+        return {**element, "url": source.for_renderer}
 
 
 def _filling(
@@ -496,7 +500,7 @@ def _filling(
     enlarged to the frame. The renderer draws any other one itself, but only the middle.
     So with a chosen part each picture is turned and cut to the frame here.
     """
-    unchanged = {**element, "url": source.content}
+    unchanged = {**element, "url": source.for_renderer}
     width, height, turn = (element.get(key, 0) for key in ("xsize", "ysize", "rotate"))
     if not all(isinstance(value, (int, float)) for value in (width, height, turn)):
         return unchanged  # Only an Inklet can have such values.
