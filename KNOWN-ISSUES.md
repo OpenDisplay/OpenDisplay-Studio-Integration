@@ -963,3 +963,12 @@ to. On a long, flat display that can be a lot.
 
 Accepted: the shift is seen at once, and one undo takes it back. No step changes it yet.
 Since: 19.7c
+
+## A Text copied from another dashboard can shift by some pixels in something turned
+
+The backend tells where the middle of the letters is only while something in the dashboard is turned.
+A Text that is copied in a dashboard with nothing turned, and pasted into something turned elsewhere,
+turns about the middle of its box. It can then be some pixels beside its place. Moving it helps.
+
+Accepted: the shift is small and is seen at once. No step changes it yet.
+Since: 19.7c

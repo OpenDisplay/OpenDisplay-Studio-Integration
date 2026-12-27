@@ -1818,9 +1818,13 @@ export const strings = {
     },
     notSingle: (label: string): string =>
       `Its ${label} is not a single expression.`,
-    rotated: "This does not work yet with something rotated or in it.",
-    partlyRotated: "Some things do not work yet in something rotated.",
-    numbersWork: "Position and size can be changed in the properties.",
+    newInRotated:
+      "New elements cannot be added to something rotated yet. Add them beside it and move them in.",
+    unturnable: (name: string) =>
+      `“${name}” cannot be rotated along with what it goes into or comes out of. A debug grid ` +
+      "never can, nor can an element with an expression for its position or rotation.",
+    rotatedApart:
+      "These elements are not all in the same rotated container. Move them one at a time.",
     groupFirst: "Group it first.",
     groupOutside: "Add it outside of the container and group it there first.",
     secondGrid:

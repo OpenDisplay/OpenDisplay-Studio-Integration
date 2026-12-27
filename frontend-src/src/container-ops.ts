@@ -146,9 +146,14 @@ export const groupItems = (
 
 /**
  * Dissolves a group: its children move to the group's parent, at the group's place and
- * in the same order, and stay where they are on screen. Returns their ids.
+ * in the same order, and stay where they are on screen. `turn` gives them what a turn of the
+ * group did. Returns their ids.
  */
-export const ungroupItem = (dashboard: Dashboard, id: string): string[] => {
+export const ungroupItem = (
+  dashboard: Dashboard,
+  id: string,
+  turn = (child: StudioItem): StudioItem => child
+): string[] => {
   const found = locate(dashboard.items, id);
   if (!found || !isContainer(found.item) || !found.item.grouped) return [];
   const group = found.item;
@@ -160,8 +165,9 @@ export const ungroupItem = (dashboard: Dashboard, id: string): string[] => {
     return [group.id];
   }
   for (const child of group.children) translateItem(child, group.x, group.y);
-  found.siblings.splice(found.index, 1, ...group.children);
-  return group.children.map((child) => child.id);
+  const freed = group.children.map(turn);
+  found.siblings.splice(found.index, 1, ...freed);
+  return freed.map((child) => child.id);
 };
 
 /**

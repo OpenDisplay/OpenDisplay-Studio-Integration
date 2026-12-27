@@ -2,11 +2,22 @@ import { describe, expect, it } from "vitest";
 import { alignInParent } from "./align";
 import { applyMoves, planAlign, planDistribute } from "./align-selection";
 import {
+  copyRefusal,
+  dissolveGroup,
   moveInTree,
   moveRefusal,
+  pasteRefusal,
   settleDrop,
+  ungroupRefusal,
   type TreeMove,
 } from "./automatic-children";
+import {
+  copyItems,
+  duplicateItems,
+  pasteIntoLayout,
+  pasteItems,
+  type ClipboardData,
+} from "./clipboard";
 import { dropPlaceAt, movedBy, moveOutOfLayout } from "./drop-place";
 import { itemBounds, workingArea } from "./geometry";
 import { resizedInLayout } from "./layout-resize";
@@ -491,7 +502,7 @@ describe("what goes into or out of something turned", () => {
     const dashboard = inBoth([text]);
     const before = structuredClone(dashboard);
     const out = into("text", "box");
-    expect(moveRefusal(dashboard, out, definitions)?.reason).toBe("rotated");
+    expect(moveRefusal(dashboard, out, definitions)?.reason).toBe("unturnable");
     moveInTree(dashboard, out, definitions);
     expect(dashboard).toEqual(before);
 
@@ -516,5 +527,142 @@ describe("what goes into or out of something turned", () => {
     // Three pixels lower are three to the left after the turn.
     expect(known?.x).toBe((unknown?.x ?? 0) - 3);
     expect(known?.y).toBe((unknown?.y ?? 0) - 3);
+  });
+});
+
+describe("a copy of something in something turned", () => {
+  const NEAR = { delta: { x: 7, y: 9 } };
+  const paste = (
+    dashboard: Dashboard,
+    data: ClipboardData,
+    parentId?: string
+  ): string => {
+    const target = { parentId };
+    const [id] = pasteItems(dashboard, data, target, NEAR, definitions);
+    return id;
+  };
+  const moved = ([x, y, width, height]: Box): Box => [
+    x + 7,
+    y + 9,
+    width,
+    height,
+  ];
+
+  it.each(CASES)("is pasted as it is seen, from one %s", (_where, one) => {
+    const { board, start, around } = one;
+    const dashboard = board();
+    const { item } = locate(dashboard.items, "a") ?? {};
+    const outside = dashboardWith([]);
+    // Another window has only what can be written down.
+    const data = JSON.parse(JSON.stringify(copyItems(dashboard, ["a"])));
+
+    expect(seen(outside, paste(outside, data))).toEqual(moved(start));
+    const inside = findItem(dashboard.items, paste(dashboard, data, around));
+    if (inside?.kind !== "widget" || item?.kind !== "widget") {
+      throw new Error("There is no such Inklet");
+    }
+    expect(inside.rotation).toBe(item.rotation);
+    expect(inside.frame).toMatchObject({ width: 60, height: 40 });
+    expect(seen(structuredClone(dashboard), inside.id)).toEqual(moved(start));
+  });
+
+  it("brings the middle of its letters to where no picture is", () => {
+    const board = () => inQuarter([textItem("text")]);
+    const box = boxOf([110, 60, 40, 20]);
+    const picture = {
+      itemBounds: { text: box },
+      itemPivots: { text: { x: 130, y: 73 } },
+    };
+    const data = copyItems(board(), ["text"], picture);
+    const dashboard = board();
+    const id = paste(dashboard, JSON.parse(JSON.stringify(data)), "box");
+
+    // To the right and down on the display is down and to the left in here.
+    expect(findItem(dashboard.items, id)).toMatchObject({
+      primitive: { x: 10 + 9, y: 10 - 7 },
+    });
+    expect(copyItems(board(), ["text"], picture).items[0]).not.toEqual(
+      copyItems(board(), ["text"]).items[0]
+    );
+  });
+
+  it("takes a whole group along, for a template or a file", () => {
+    const board = inBoth([inklet("a", [10, 30, 60, 40])]);
+    const inner = findItem(board.items, "inner");
+    if (inner?.kind !== "container") throw new Error("There is no container");
+    inner.rotation = undefined;
+    const start = seen(board, "a");
+    const { items } = copyItems(board, ["inner"]);
+
+    expect(items).toMatchObject([{ rotation: 90, children: inner.children }]);
+    expect(seen(dashboardWith(items), "a")).toEqual(start);
+  });
+
+  it("goes into a layout only if it is upright there", () => {
+    const row = containerItem("row", [inklet("a", [0, 0, 60, 40])], {
+      layoutRules: { display: "flex" },
+      rotation: 90,
+    });
+    const dashboard = dashboardWith([row, inklet("free", [500, 0, 60, 40])]);
+    const { items, ...data } = copyItems(dashboard, ["a"]);
+    const free = copyItems(dashboard, ["free"]).items;
+    expect(pasteRefusal(dashboard, items, "row", definitions)).toBe(undefined);
+    expect(pasteRefusal(dashboard, free, "row", definitions)).toMatchObject({
+      reason: "placement",
+    });
+
+    const target = { parentId: "row" };
+    const all = { ...data, items };
+    const [id] = pasteIntoLayout(dashboard, all, target, definitions);
+    expect(locate(dashboard.items, id)?.parent?.id).toBe("row");
+    expect(findItem(dashboard.items, id)).not.toHaveProperty("rotation", 90);
+  });
+
+  it("lies beside the original as it is seen when it is duplicated", () => {
+    const dashboard = inQuarter([inklet("a", [20, 30, 60, 40])]);
+    const [x, y, ...size] = seen(dashboard, "a");
+    const [id] = duplicateItems(dashboard, ["a"], definitions);
+
+    const place = seen(structuredClone(dashboard), id);
+    expect(place).toEqual([x + 8, y + 8, ...size]);
+  });
+});
+
+describe("a turned group that is dissolved", () => {
+  it.each([90, 270] as const)("leaves everything as it is seen at %s", (at) => {
+    const dashboard = inQuarter([
+      inklet("a", [20, 30, 60, 41]),
+      inklet("b", [100, 110, 20, 30], 90),
+    ]);
+    const box = findItem(dashboard.items, "box");
+    if (box?.kind !== "container") throw new Error("There is no box");
+    box.rotation = at;
+    const start = ["a", "b"].map((id) => seen(structuredClone(dashboard), id));
+
+    expect(ungroupRefusal(dashboard, "box", definitions)).toBeUndefined();
+    expect(dissolveGroup(dashboard, "box")).toEqual(["a", "b"]);
+    const end = ["a", "b"].map((id) => seen(structuredClone(dashboard), id));
+    expect(end).toEqual(start);
+  });
+
+  it("stays when a template says where one is, and that one is not copied", () => {
+    const text = { ...textItem("text"), expressions: { x: "{{ 5 }}" } };
+    const dashboard = inQuarter([text]);
+    const refusal = { reason: "unturnable", name: text.name };
+
+    expect(ungroupRefusal(dashboard, "box", definitions)).toEqual(refusal);
+    expect(copyRefusal(dashboard, ["text"], definitions)).toEqual(refusal);
+    // The group itself can be copied with all that is in it.
+    expect(copyRefusal(dashboard, ["box"], definitions)).toBeUndefined();
+
+    // One that was a container before stays one, with its turn and all in it.
+    const box = findItem(dashboard.items, "box");
+    if (box?.kind !== "container") throw new Error("There is no box");
+    box.savedBackground = null;
+    expect(ungroupRefusal(dashboard, "box", definitions)).toBeUndefined();
+    expect(dissolveGroup(dashboard, "box")).toEqual(["box"]);
+    expect(dashboard.items).toMatchObject([
+      { grouped: false, rotation: 90, children: [text] },
+    ]);
   });
 });

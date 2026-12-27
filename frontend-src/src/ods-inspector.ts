@@ -1226,7 +1226,6 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
-          ${this.renderNotice(rotationNotice(this.policy, [item.id], item.locked))}
           ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
         </div>

@@ -9,6 +9,9 @@ import {
   insertAt,
   groupRefusal,
   ungroupRefusal,
+  copyRefusal,
+  dissolveGroup,
+  pasteRefusal,
   insertionRefusal,
   isInLayout,
   moveInTree,
@@ -31,6 +34,7 @@ import { loadHomeAssistantElements } from "./home-assistant-elements";
 import { applyLanguage } from "./i18n";
 import { backgroundFromForm } from "./container-fields";
 import {
+  areOffsets,
   besideOthers,
   copyItems,
   duplicateItems,
@@ -39,6 +43,7 @@ import {
   pasteItems,
   pasteNeedsPlaces,
   pasteTarget,
+  targetOfNew,
   withPlaces,
   COPY_OFFSET,
   type ClipboardData,
@@ -59,7 +64,6 @@ import {
   groupItems,
   insertOnDisplay,
   setContainerBackground,
-  ungroupItem,
 } from "./container-ops";
 import {
   allItems,
@@ -449,7 +453,8 @@ const isClipboard = (value: unknown): value is ClipboardData =>
   typeof value === "object" &&
   value !== null &&
   "items" in value &&
-  Array.isArray(value.items);
+  Array.isArray(value.items) &&
+  (!("ink" in value) || areOffsets(value.ink));
 
 const writeClipboard = (data: ClipboardData): void => {
   try {
@@ -1991,7 +1996,7 @@ export class OdsApp extends LitElement {
       return true;
     }
     const target = spot?.target ?? pasteTarget(this.current, this.selection);
-    return this.isRefused([group], target.parentId);
+    return this.isPasteRefused([group], target.parentId);
   }
 
   /** Puts a group in the dashboard as a paste does: a template in its spot, one step to undo. */
@@ -2045,7 +2050,7 @@ export class OdsApp extends LitElement {
 
   /** As for every entry of the library: into the selected layout, else on the display. */
   private clickedSpot(dashboard: Dashboard): TemplateSpot {
-    const target = pasteTarget(dashboard, this.selection);
+    const target = targetOfNew(dashboard, this.selection);
     const parent = findItem(dashboard.items, target.parentId ?? "");
     return { target: parent && isAutomatic(parent) ? target : {} };
   }
@@ -3030,16 +3035,20 @@ export class OdsApp extends LitElement {
 
   // --- clipboard, order, nudging, zoom ------------------------------------------
 
-  private copy(itemIds: string[]): void {
+  /** Whether the elements are on the clipboard now. */
+  private copy(itemIds: string[]): boolean {
     const dashboard = this.current;
-    if (!dashboard) return;
+    if (!dashboard) return false;
+    const refusal = copyRefusal(dashboard, itemIds, this.primitives);
+    if (this.refuse(refusal)) return false;
     this.clipboard = copyItems(dashboard, itemIds, this.preview);
     writeClipboard(this.clipboard);
+    return true;
   }
 
   /** Cut is a copy and a delete, and one undo step. */
   private cut(itemIds: string[]): void {
-    this.copy(itemIds);
+    if (!this.copy(itemIds)) return;
     this.mutate((next) => {
       for (const itemId of itemIds) removeItem(next, itemId);
     });
@@ -3073,7 +3082,7 @@ export class OdsApp extends LitElement {
       return;
     }
     const target = forcedTarget ?? pasteTarget(dashboard, this.selection);
-    if (this.isRefused(data.items, target.parentId)) return;
+    if (this.isPasteRefused(data.items, target.parentId)) return;
     const { parentId } = target;
     const parent = parentId ? findItem(dashboard.items, parentId) : undefined;
     const text = strings.structure;
@@ -3112,8 +3121,9 @@ export class OdsApp extends LitElement {
     bounds?: Record<string, ItemBounds>,
     isSelected = true
   ): string[] {
-    if (!this.current || this.isRefused(data.items, target.parentId)) return [];
-    const waiting = this.askAboutPaste(this.current);
+    const { current } = this;
+    if (!current || this.isPasteRefused(data.items, target.parentId)) return [];
+    const waiting = this.askAboutPaste(current);
     let created: string[] = [];
     this.mutate((next) => {
       const parent = findItem(next.items, target.parentId ?? "");
@@ -3122,22 +3132,26 @@ export class OdsApp extends LitElement {
           ? pasteIntoLayout(next, data, target, this.primitives)
           : pasteItems(next, data, target, placement, this.primitives, bounds);
     });
-    waiting.dashboard = this.current;
+    waiting.dashboard = this.current ?? current;
     waiting.round = this.layoutRound;
     if (isSelected && created.length > 0) this.setSelection(created);
     return created;
   }
 
-  /** Whether a container does not take the elements, and says why. */
-  private isRefused(
-    items: StudioItem[],
-    containerId: string | undefined,
-    isNew = false
-  ): boolean {
+  /** Whether a container does not take a new element, and says why. */
+  private isRefused(item: StudioItem, containerId?: string): boolean {
     if (!this.current) return true;
     return this.refuse(
-      insertionRefusal(this.current, items, containerId, this.primitives),
-      isNew
+      insertionRefusal(this.current, [item], containerId, this.primitives),
+      true
+    );
+  }
+
+  /** The same for copies, and for what comes from a template or a file. */
+  private isPasteRefused(items: StudioItem[], containerId?: string): boolean {
+    if (!this.current) return true;
+    return this.refuse(
+      pasteRefusal(this.current, items, containerId, this.primitives)
     );
   }
 
@@ -3285,7 +3299,7 @@ export class OdsApp extends LitElement {
         [found.item],
         found.parent?.id,
         this.primitives,
-        { isBesideItself: true }
+        { isFitted: true }
       );
       if (this.refuse(refusal)) return;
     }
@@ -3964,7 +3978,9 @@ export class OdsApp extends LitElement {
       const bounds = this.framesOf(now);
       const delta = spot.movedIn(now, bounds);
       if (!delta) return false;
-      const data = { items: [spot.imageWith(picture)] };
+      const image = spot.imageWith(picture);
+      if (this.isRefused(image, target.parentId)) return false;
+      const data = { items: [image] };
       // The user can be busy with something else by now, which stays selected.
       const isSelected = isFree && selection === this.selection;
       const [added] = this.insert(data, target, { delta }, bounds, isSelected);
@@ -4140,7 +4156,7 @@ export class OdsApp extends LitElement {
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
-    const target = pasteTarget(this.current, this.selection);
+    const target = targetOfNew(this.current, this.selection);
     const parent = findItem(this.current.items, target.parentId ?? "");
     // A debug grid covers the display, so it does not belong in a container.
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
@@ -4157,7 +4173,7 @@ export class OdsApp extends LitElement {
     added: StudioItem,
     { parentId = "", afterId, beforeId }: PasteTarget
   ): void {
-    if (this.isRefused([added], parentId, true)) return;
+    if (this.isRefused(added, parentId)) return;
     const arrival = newArrival(added, this.widgets);
     this.mutate((next) => {
       const besideId = beforeId ?? afterId ?? "";
@@ -4250,7 +4266,11 @@ export class OdsApp extends LitElement {
     const { current, canvas } = this;
     const item = current && this.newItem(value, point.x, point.y, current);
     if (!item || !canvas) return undefined;
-    const place = canvas.dropPlaceAt(item, point);
+    const place = canvas.dropPlaceAt(
+      item,
+      point,
+      templateIdOf(value) !== undefined
+    );
     // A debug grid covers the display, so it does not belong in a layout.
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;
     return isDebugGrid && place.kind !== "absolute"
@@ -4576,11 +4596,16 @@ export class OdsApp extends LitElement {
 
   private ungroup(itemId: string): void {
     if (!this.current) return;
-    const refusal = ungroupRefusal(this.current, itemId, this.primitives);
+    const refusal = ungroupRefusal(
+      this.current,
+      itemId,
+      this.primitives,
+      this.preview
+    );
     if (this.refuse(refusal)) return;
     let freed: string[] = [];
     this.mutate((next) => {
-      freed = ungroupItem(next, itemId);
+      freed = dissolveGroup(next, itemId, this.preview);
     });
     if (this.enteredGroupId === itemId) this.enteredGroupId = "";
     this.setSelection(freed);

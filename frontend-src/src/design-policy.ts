@@ -37,7 +37,7 @@ export interface DesignPolicy {
   isArranged(id: string): boolean;
   /** Whether an element is not in an automatic layout, and has none in it. */
   isAbsolute(id: string): boolean;
-  /** Whether something that these elements usually allow is off because of a turn. */
+  /** Whether these elements cannot be moved together, because they are turned differently. */
   isHeldByRotation(ids: string[]): boolean;
 }
 
@@ -118,17 +118,6 @@ const movingTogether = new Set<Operation>([
   "align-bottom",
   "distribute-horizontal",
   "distribute-vertical",
-]);
-
-/**
- * What does not work yet with what is in something turned, at any depth. Each step of 19.7c takes
- * something out here, and the reason that the user is told goes with the last of it.
- */
-const waitingInside = new Set<Operation>([
-  "copy",
-  "cut",
-  "save-template",
-  "export-group",
 ]);
 
 const isFieldEdit = (operation: Operation): operation is FieldEdit =>
@@ -232,12 +221,8 @@ export const designPolicy = (
     const isHeld = (id: string): boolean => fixed.has(id) || missing.has(id);
     return ids.length === 1 && !ids.some(isHeld);
   };
-  const isWaiting = (operation: Operation, ids: string[]): boolean => {
-    if (!ids.some((id) => turnedBy.has(id))) return false;
-    const isMixed = new Set(ids.map((id) => turnedBy.get(id))).size > 1;
-    if (isMixed && movingTogether.has(operation)) return true;
-    return waitingInside.has(operation);
-  };
+  const isHeldByRotation = (ids: string[]): boolean =>
+    new Set(ids.map((id) => turnedBy.get(id))).size > 1;
   const canResize = (id: string): boolean =>
     inOrder.has(id) ? !fixed.has(id) && !missing.has(id) : !isArranged(id);
   return {
@@ -245,9 +230,11 @@ export const designPolicy = (
     isInOrder: (id) => inOrder.has(id),
     isArranged,
     isAbsolute,
-    isHeldByRotation: (ids) => ids.some((id) => turnedBy.has(id)),
+    isHeldByRotation,
     allows(operation, ids) {
-      if (isWaiting(operation, ids)) return false;
+      if (movingTogether.has(operation) && isHeldByRotation(ids)) {
+        return false;
+      }
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }

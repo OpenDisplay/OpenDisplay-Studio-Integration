@@ -2806,7 +2806,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **c2** Move, align and resize inside something turned.
     - [x] **c3** The calculation for another container.
     - [ ] **c4** Take elements out of something turned, and put them into it.
-    - [ ] **c5** Copy, paste, ungroup, templates and files there.
+    - [x] **c5** Copy, paste, ungroup, templates and files there.
 - [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).
 - [ ] **19.9 Your own look.** Colors, font and spacing saved under a name and used on other
