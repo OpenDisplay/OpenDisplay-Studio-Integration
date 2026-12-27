@@ -375,3 +375,9 @@ Beside a time that starts a rule, Home Assistant writes a title such as "When th
 the field is not. The field counts, in the time of Home Assistant.
 Accepted: Home Assistant writes the title. Its automations have the same.
 Since: 15.2d3
+
+## If two people change what starts a rule, the page does not show what the other one chose
+It says that this was changed elsewhere, that saving replaces it, and that leaving without saving
+keeps it. To see the other choice, leave the page and open the rule again.
+Accepted: Triggers have no short text, and Studio does not show raw YAML.
+Since: 15.2d3

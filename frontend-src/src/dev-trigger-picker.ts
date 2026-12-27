@@ -8,19 +8,40 @@ const KINDS = {
   state: { key: "entity_id", label: "Entity", type: "text" },
 } as const;
 
+/** Like Home Assistant, it writes an old trigger as it is written today, in the given object. */
+const migrate = (trigger: Trigger): Trigger => {
+  if ("platform" in trigger) {
+    trigger.trigger ??= trigger.platform;
+    delete trigger.platform;
+  }
+  return trigger;
+};
+
+/** What is wrong has no value. JSON is YAML too, and the harness reads nothing else. */
+const parsed = (yaml: string): { value?: Trigger; isValid: boolean } => {
+  try {
+    return { value: JSON.parse(yaml) as Trigger, isValid: true };
+  } catch {
+    return { isValid: false };
+  }
+};
+
 /**
  * The harness's stand-in for the trigger picker of Home Assistant. Like that one it reports a
- * trigger that is not complete yet, and it draws itself anew if it gets other objects.
+ * trigger that is not complete yet, but only YAML that it can read, and it draws itself anew if
+ * it gets other objects.
  */
 class DemoTriggerPicker extends HTMLElement {
   public hass?: HomeAssistant;
+  private given?: Trigger[];
   private triggers: Trigger[] = [];
   private isDisabled = false;
   private readonly root = this.attachShadow({ mode: "open" });
 
   set value(value: Trigger[]) {
-    if (value === this.triggers) return;
-    this.triggers = value;
+    if (value === this.given) return;
+    this.triggers = value.map(migrate);
+    this.given = value;
     this.draw();
   }
   set disabled(value: boolean) {
@@ -54,6 +75,8 @@ class DemoTriggerPicker extends HTMLElement {
 
   private row(trigger: Trigger, index: number): HTMLElement {
     const { key, label, type } = KINDS[trigger.trigger as keyof typeof KINDS];
+    const change = (changed: Trigger): void =>
+      this.report(this.triggers.with(index, changed));
     const row = document.createElement("div");
     const input = document.createElement("input");
     input.type = type;
@@ -61,16 +84,39 @@ class DemoTriggerPicker extends HTMLElement {
     input.disabled = this.isDisabled;
     input.setAttribute("aria-label", label);
     input.addEventListener("input", () =>
-      this.report(this.triggers.with(index, { ...trigger, [key]: input.value }))
+      change({ ...trigger, [key]: input.value })
     );
     row.append(
       input,
+      this.button("Edit in YAML", () =>
+        input.replaceWith(this.yaml(trigger, change))
+      ),
       this.button("Remove", () => {
         this.report(this.triggers.toSpliced(index, 1));
         this.draw();
       })
     );
     return row;
+  }
+
+  private yaml(
+    trigger: Trigger,
+    change: (trigger: Trigger) => void
+  ): HTMLTextAreaElement {
+    const field = document.createElement("textarea");
+    field.value = JSON.stringify(trigger);
+    field.setAttribute("aria-label", "YAML");
+    field.addEventListener("input", () => {
+      const detail = parsed(field.value);
+      const options = { detail, bubbles: true, composed: true };
+      field.dispatchEvent(new CustomEvent("value-changed", options));
+    });
+    field.addEventListener("value-changed", (event) => {
+      event.stopPropagation();
+      const { value } = (event as CustomEvent<{ value?: Trigger }>).detail;
+      if (value) change(value);
+    });
+    return field;
   }
 
   private add(trigger: Trigger): void {
@@ -81,6 +127,7 @@ class DemoTriggerPicker extends HTMLElement {
 
   private report(triggers: Trigger[]): void {
     this.triggers = triggers;
+    this.given = triggers;
     this.dispatchEvent(
       new CustomEvent("value-changed", {
         detail: { value: triggers },

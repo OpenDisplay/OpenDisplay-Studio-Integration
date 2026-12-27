@@ -566,7 +566,10 @@ export const strings = {
         startRefused: (words: string): string =>
           "Nothing was saved, because Home Assistant does not accept this. Check that everything is " +
           `filled in. The message is: “${words}”`,
-        startReplaced: "What starts this rule was changed elsewhere.",
+        startReplaced:
+          "What starts this rule was changed elsewhere. If you save, what you have here replaces it. If you leave without saving, it stays.",
+        startUnread:
+          "Home Assistant cannot read the YAML that you typed here, so the rule cannot be saved. Correct it first.",
         /** From the rule to its display. */
         back: (display: string): string => `Back to ${display}`,
         shows: "What it shows",

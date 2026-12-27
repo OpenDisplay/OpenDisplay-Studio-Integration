@@ -32,7 +32,6 @@ import {
   isComplete,
   isEdited,
   isEndLost,
-  namedAfterShown,
   rebased,
   replacedKeys,
   replacesChange,
@@ -42,6 +41,7 @@ import {
   typedEnd,
   withEdit,
   withEnd,
+  withSuggestedName,
   type RuleDraft,
   type RuleInput,
 } from "./rule-draft";
@@ -122,6 +122,9 @@ export class OdsRulePage extends LitElement {
   /** What was given away to be stored last. */
   @state() private sent?: DisplayRule;
 
+  /** Something is typed in the picker that it cannot read, so it is not in `draft`. */
+  @state() private isStartUnread = false;
+
   /** The rule as it was told last. It stays here once it is deleted. */
   private told!: Extract<StoredRule, DisplayRule>;
   private isDeleted = false;
@@ -144,10 +147,7 @@ export class OdsRulePage extends LitElement {
     this.isNew = this.isNew && told === undefined && this.start !== undefined;
     this.isDeleted = told === undefined && !this.isNew;
     if (told && isUsable(told)) this.told = told;
-    if (this.isNew && this.start) {
-      const { start, draft, display, dashboards } = this;
-      this.told = namedAfterShown(start, draft, display, dashboards);
-    }
+    if (this.isNew && this.start) this.told = this.start;
     if (this.isStored && !this.isDone) {
       this.draft = rebased(this.draft, this.told);
       this.sent = undefined;
@@ -155,7 +155,7 @@ export class OdsRulePage extends LitElement {
   }
 
   protected updated(): void {
-    const isUnsaved = isEdited(this.told, this.draft);
+    const isUnsaved = this.isStartUnread || isEdited(this.told, this.draft);
     if (isUnsaved !== this.wasUnsaved) {
       this.wasUnsaved = isUnsaved;
       emit(this, "unsaved-input", { part: "rule", isUnsaved });
@@ -177,7 +177,8 @@ export class OdsRulePage extends LitElement {
   /** Whether the user wants nothing else than what was stored. */
   private get isDone(): boolean {
     const isAsStored = !isEdited(this.told, this.draft);
-    return this.isStored && isAsStored && !this.isComposing;
+    const isTyping = this.isComposing || this.isStartUnread;
+    return this.isStored && isAsStored && !isTyping;
   }
 
   /** Another change of the rule, such as with its switch, can still be on its way. */
@@ -185,17 +186,31 @@ export class OdsRulePage extends LitElement {
     return this.sent !== undefined && this.save.isSaving;
   }
 
+  /** What is stored if the user saves now, with what Studio itself suggests. */
+  private get filled(): RuleDraft {
+    const { told, draft, display, dashboards } = this;
+    if (!this.isNew) return draft;
+    return withSuggestedName(told, draft, display, dashboards);
+  }
+
   private get edited(): DisplayRule {
-    return editedRule(this.told, this.draft);
+    return editedRule(this.told, this.filled);
   }
 
   private get canSave(): boolean {
-    const { told, draft, isKnown } = this;
+    const { told, filled: draft, isKnown } = this;
+    if (this.isStartUnread) return false;
     return isKnown ? canStore(told, draft) : isComplete(told, draft);
   }
 
   private onTriggers(event: OdsEvent<"triggers-change">): void {
     this.change("triggers", event.detail.triggers);
+  }
+
+  /** While something is unread, what somebody else changes must not take its place. */
+  private onUnread(event: OdsEvent<"triggers-unread">): void {
+    this.isStartUnread = event.detail.isUnread;
+    this.change("triggers", this.edited.triggers);
   }
 
   private onDashboard(event: Event): void {
@@ -232,7 +247,12 @@ export class OdsRulePage extends LitElement {
     value: RuleInput[Key]
   ): void {
     const { draft, told, sent } = this;
-    this.draft = withEdit(draft, told, key, value, sent !== undefined);
+    const isKept =
+      sent !== undefined ||
+      (key === "triggers" && this.isStartUnread) ||
+      // A typed name stays, also if it is the suggested one or none.
+      (key === "name" && this.isNew);
+    this.draft = withEdit(draft, told, key, value, isKept);
   }
 
   /** Enter saves from any field where something is typed. */
@@ -265,6 +285,7 @@ export class OdsRulePage extends LitElement {
   /** Why what starts the rule now was refused, or what is wrong with it. */
   private startFailure(clock: Clock): string {
     const { sent, save, edited, told, draft } = this;
+    if (this.isStartUnread) return strings.displays.rules.page.startUnread;
     const isRefused = sent && save.code === "invalid_trigger";
     if (isRefused && isSameStart(sent, edited)) {
       return strings.displays.rules.page.startRefused(save.words ?? "");
@@ -332,6 +353,7 @@ export class OdsRulePage extends LitElement {
           .triggers=${edited.triggers}
           .disabled=${this.isSaving}
           @triggers-change=${this.onTriggers}
+          @triggers-unread=${this.onUnread}
         ></ods-trigger-picker>
         ${this.renderHelp(isUntouched ? page.startMissing : "")}
         ${this.renderHelp(isReplaced ? page.startReplaced : "")}
@@ -468,7 +490,7 @@ export class OdsRulePage extends LitElement {
 
   private renderName(): TemplateResult {
     const { page } = strings.displays.rules;
-    const name = this.draft.name?.value ?? this.told.name;
+    const name = this.filled.name?.value ?? this.told.name;
     const isMissing = name.trim() === "";
     return html`
       <div class="field">
@@ -477,7 +499,6 @@ export class OdsRulePage extends LitElement {
           <input
             id="name"
             autocomplete="off"
-            maxlength="100"
             aria-invalid=${isMissing ? "true" : "false"}
             aria-describedby=${isMissing ? "name-missing" : nothing}
             .value=${this.isComposing ? noChange : live(name)}

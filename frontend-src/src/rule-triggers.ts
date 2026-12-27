@@ -8,13 +8,9 @@ type Triggers = DisplayRule["triggers"];
 const MOST = 10;
 const MOST_BYTES = 16 * 1024;
 
-/** The JSON of the backend has a space after each comma and colon between its values. */
-const bytesOf = (triggers: Triggers): number => {
-  const json = JSON.stringify(triggers);
-  const withoutTexts = json.replace(/"(?:\\.|[^"\\])*"/g, "");
-  const spaces = withoutTexts.replace(/[^,:]/g, "").length;
-  return new TextEncoder().encode(json).length + spaces;
-};
+/** The JSON that the backend measures is a little longer, so near the limit only that decides. */
+const bytesOf = (triggers: Triggers): number =>
+  new TextEncoder().encode(JSON.stringify(triggers)).length;
 
 /** Why the triggers cannot be stored, or nothing. Home Assistant decides the rest. */
 export const triggersFailure = (triggers: Triggers): string => {

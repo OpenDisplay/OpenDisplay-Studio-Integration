@@ -247,13 +247,17 @@ export const hasUsual = (display: ScheduledDisplay): boolean => {
   return dashboardId !== null || Boolean(list?.length);
 };
 
-/** A rule that is not stored yet. The usual dashboard is shown anyway, so it has another. */
+/**
+ * A rule that is not stored yet. The usual dashboard is shown anyway, so it has another. It has
+ * no name, because a suggested one is nothing that the user typed.
+ */
 export const newRule = (
   id: string,
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): DisplayRule => {
-  const usualId = scheduleOf(display).dashboardId;
+  // With a list, the usual one is the one whose turn it is.
+  const usualId = scheduleOf(display).dashboardId ?? display.dashboard?.id;
   const other = dashboards.find(
     (dashboard) => dashboard.id !== usualId && canShow(display, dashboard)
   );
@@ -269,17 +273,18 @@ export const newRule = (
   };
 };
 
-/** A new rule has the name of what it shows, until the user writes another one. */
-export const namedAfterShown = (
+/** The changes of a new rule. It has the name of what it shows, until the user writes one. */
+export const withSuggestedName = (
   blank: DisplayRule,
   draft: RuleDraft,
   display: ScheduledDisplay,
   dashboards: Dashboard[]
-): DisplayRule => {
+): RuleDraft => {
+  if (draft.name) return draft;
   const id = shownBy(editedRule(blank, draft));
   const { usual } = strings.displays.rules.page;
   const name = id ? nameOf(id, display, dashboards) : usual;
-  return { ...blank, name: name ?? "" };
+  return withEdit(draft, blank, "name", name ?? "");
 };
 
 /** What a rule can show: the usual dashboard, what it shows already and all that fit. */

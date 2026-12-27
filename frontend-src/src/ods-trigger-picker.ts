@@ -1,4 +1,11 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { emit } from "./events";
 import { sortedJson } from "./sorted-json";
@@ -10,6 +17,17 @@ import type { DisplayRule, HomeAssistant } from "./types";
 const PICKER = "ha-selector-trigger";
 const SELECTOR = { trigger: {} };
 const LONGEST_WAIT_MS = 10_000;
+
+/** How often to look whether input that cannot be read is still there. */
+const LOOK_MS = 500;
+
+type Triggers = DisplayRule["triggers"];
+
+/** What a field for YAML reports. Other fields have no `isValid`. */
+interface FieldNews {
+  value: unknown;
+  isValid?: boolean;
+}
 
 /** Home Assistant's own picker for what starts a rule. It says if that does not come. */
 @customElement("ods-trigger-picker")
@@ -32,15 +50,32 @@ export class OdsTriggerPicker extends LitElement {
   ];
 
   @property({ attribute: false }) public hass!: HomeAssistant;
-  @property({ attribute: false }) public triggers: DisplayRule["triggers"] = [];
+  @property({ attribute: false }) public triggers: Triggers = [];
   @property({ type: Boolean }) public disabled = false;
 
   @state() private hasTexts = false;
   @state() private progress: "loading" | "late" | "ready" = "loading";
 
   /** What the picker has. With other objects it would close what is open in it. */
-  private shown: DisplayRule["triggers"] = [];
+  private shown: Triggers = [];
+  /** The same as text, without what the picker itself changed in it. */
+  private known?: string;
+  /** What was given to the picker, each with the copy that it got. */
+  private given: Array<{ trigger: Triggers[number]; copy: Triggers[number] }> =
+    [];
+  /** The fields with input that the picker keeps to itself, because it cannot use it. */
+  private readonly unread = new Set<EventTarget>();
+  private wasUnread = false;
+  /** A field whose input can be used, while its event is on the way out of the picker. */
+  private reporting?: EventTarget;
   private timer?: ReturnType<typeof setTimeout>;
+  private look?: ReturnType<typeof setInterval>;
+
+  public constructor() {
+    super();
+    // The picker stops the events of its fields. Only while they go in can they be seen.
+    this.addEventListener("value-changed", this.onField, { capture: true });
+  }
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -49,12 +84,63 @@ export class OdsTriggerPicker extends LitElement {
 
   public disconnectedCallback(): void {
     clearTimeout(this.timer);
+    clearInterval(this.look);
     super.disconnectedCallback();
   }
 
-  protected willUpdate(): void {
-    const isOther = sortedJson(this.triggers) !== sortedJson(this.shown);
-    if (isOther) this.shown = this.triggers;
+  protected willUpdate(changed: PropertyValues<this>): void {
+    // After a change, the page needs a moment to give it back.
+    if (!changed.has("triggers")) return;
+    const json = sortedJson(this.triggers);
+    if (json === this.known) return;
+    this.known = json;
+    // The picker changes old triggers in place to how they are written today.
+    this.given = this.triggers.map((trigger) => ({
+      trigger,
+      copy: structuredClone(trigger),
+    }));
+    this.shown = this.given.map(({ copy }) => copy);
+  }
+
+  protected updated(): void {
+    const isUnread = this.unread.size > 0;
+    if (isUnread === this.wasUnread) return;
+    this.wasUnread = isUnread;
+    clearInterval(this.look);
+    if (isUnread) this.look = setInterval(this.forgetGone, LOOK_MS);
+    emit(this, "triggers-unread", { isUnread });
+  }
+
+  /** Nothing tells that a field is gone, such as when its trigger is deleted. */
+  private readonly forgetGone = (): void => {
+    for (const field of this.unread) {
+      const isGone = field instanceof Node && !field.isConnected;
+      if (isGone) this.unread.delete(field);
+    }
+    this.requestUpdate();
+  };
+
+  /** YAML that is wrong, or a mere word in it, gets no further than its field. */
+  private readonly onField = (event: Event): void => {
+    const { value, isValid } = (event as CustomEvent<FieldNews>).detail;
+    if (isValid === undefined) return;
+    const [field] = event.composedPath();
+    const isRead = isValid && typeof value === "object";
+    if (isRead) this.unread.delete(field);
+    else this.unread.add(field);
+    this.reporting = isValid ? field : undefined;
+    // By then the event was everywhere.
+    queueMicrotask(() => {
+      this.reporting = undefined;
+    });
+    this.requestUpdate();
+  };
+
+  /** One that only the picker itself changed stays as it was. */
+  private asGiven(trigger: Triggers[number]): Triggers[number] {
+    const json = sortedJson(trigger);
+    const same = this.given.find(({ copy }) => sortedJson(copy) === json);
+    return same ? same.trigger : structuredClone(trigger);
   }
 
   private async load(): Promise<void> {
@@ -82,8 +168,11 @@ export class OdsTriggerPicker extends LitElement {
     event.stopPropagation();
     const { value } = event.detail;
     if (!Array.isArray(value)) return;
+    if (this.reporting) this.unread.delete(this.reporting);
     this.shown = value;
-    emit(this, "triggers-change", { triggers: value });
+    const triggers = this.shown.map((trigger) => this.asGiven(trigger));
+    this.known = sortedJson(triggers);
+    emit(this, "triggers-change", { triggers });
   }
 
   private renderProgress(): TemplateResult | typeof nothing {

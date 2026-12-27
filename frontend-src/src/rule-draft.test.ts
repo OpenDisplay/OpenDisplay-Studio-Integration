@@ -6,7 +6,6 @@ import {
   isComplete,
   isEdited,
   isEndLost,
-  namedAfterShown,
   newRule,
   replacedKeys,
   replacesChange,
@@ -16,6 +15,7 @@ import {
   typedEnd,
   withEdit,
   withEnd,
+  withSuggestedName,
   type RuleDraft,
 } from "./rule-draft";
 import { dashboardWith } from "./test-support";
@@ -217,17 +217,36 @@ describe("a new rule", () => {
     const blank = newRule("new", hall(), all);
     // The usual one is shown anyway.
     expect(blank.show).toEqual({ dashboardId: "laundry" });
-    const named = (draft: RuleDraft) =>
-      namedAfterShown(blank, draft, hall(), all).name;
-    expect(named({})).toBe("The laundry");
+    const filled = (draft: RuleDraft) =>
+      withSuggestedName(blank, draft, hall(), all);
+    const nameWith = (draft: RuleDraft) =>
+      editedRule(blank, filled(draft)).name;
+    expect(nameWith({})).toBe("The laundry");
     const usual = withEdit({}, blank, "show", { dashboardId: null });
-    expect(named(usual)).toBe("The usual dashboard");
+    expect(nameWith(usual)).toBe("The usual dashboard");
+    // A name that was typed stays, and nobody else changed this rule.
+    const typed = withEdit({}, blank, "name", "The laundry", true);
+    const later = withEdit(typed, blank, "show", { dashboardId: null });
+    expect(nameWith(later)).toBe("The laundry");
+    expect(replacedKeys(blank, filled(later))).toEqual([]);
 
-    const told = namedAfterShown(blank, {}, hall(), all);
-    expect(isEdited(told, {})).toBe(false);
-    expect(isComplete(told, {})).toBe(false);
-    const sun = withEdit({}, told, "triggers", [{ trigger: "sun" }]);
-    expect(isComplete(told, sun)).toBe(true);
+    expect(isEdited(blank, {})).toBe(false);
+    expect(isComplete(blank, filled({}))).toBe(false);
+    const sun = withEdit({}, blank, "triggers", [{ trigger: "sun" }]);
+    expect(isComplete(blank, filled(sun))).toBe(true);
+  });
+
+  it("does not show the dashboard of a list whose turn it is, if another fits", () => {
+    const now = dashboard("weather");
+    const usual = { id: now.id, name: now.name, state: "ready" } as const;
+    const list = [{ id: "1", dashboardId: now.id, minutes: 5 }];
+    const schedule: DisplaySchedule = { ...NO_SCHEDULE, list };
+    const display = hall({ schedule, dashboard: usual });
+    const start = (all: Dashboard[]) => newRule("new", display, all).show;
+    expect(start([now, dashboard("laundry")])).toEqual({
+      dashboardId: "laundry",
+    });
+    expect(start([now])).toEqual({ dashboardId: null });
   });
 
   it("shows the usual dashboard if there is no other", () => {

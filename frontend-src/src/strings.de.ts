@@ -548,7 +548,10 @@ export const german: StringsOverride = {
         startRefused: (words: string): string =>
           "Es wurde nichts gespeichert, weil Home Assistant das nicht akzeptiert. Prüfe, ob alles " +
           `ausgefüllt ist. Die Meldung lautet: „${words}“`,
-        startReplaced: "Was diese Regel startet, wurde anderswo geändert.",
+        startReplaced:
+          "Was diese Regel startet, wurde anderswo geändert. Wenn du speicherst, ersetzt deine Eingabe diese Änderung. Wenn du ohne Speichern gehst, bleibt sie.",
+        startUnread:
+          "Home Assistant kann das YAML nicht lesen, das du hier geschrieben hast. Deshalb kann die Regel nicht gespeichert werden. Korrigiere es zuerst.",
         back: (display: string): string => `Zurück zu ${display}`,
         shows: "Was sie zeigt",
         usual: "Das übliche Dashboard",

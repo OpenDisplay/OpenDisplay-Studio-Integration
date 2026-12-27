@@ -113,6 +113,8 @@ export interface OdsEventMap {
   "rule-end-change": { end: RuleEnd };
   /** What starts a rule, as the picker gives it. It can be incomplete. */
   "triggers-change": { triggers: DisplayRule["triggers"] };
+  /** Whether something is typed in the picker that it cannot read. */
+  "triggers-unread": { isUnread: boolean };
   /** Opens the page of a rule, or of one that is new. */
   "rule-add": undefined;
   "rule-edit": { ruleId: string };

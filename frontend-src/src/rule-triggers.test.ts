@@ -4,14 +4,10 @@ import { triggersFailure } from "./rule-triggers";
 const SUN = { trigger: "sun", event: "sunset" };
 const many = (count: number) => Array.from({ length: count }, () => SUN);
 
-/** Triggers of exactly this many bytes in the JSON that the backend measures. */
-const triggersOf = (bytes: number) => {
-  // `[{"trigger": "template", "value_template": ""}]`, with a space after `:` and `,`.
-  const frame = 47;
-  // What looks like JSON inside a text gets no more spaces. It has 4 bytes.
-  const text = "ä,:" + "x".repeat(bytes - frame - 4);
-  return [{ trigger: "template", value_template: text }];
-};
+/** Triggers with a text of this many bytes. */
+const long = (bytes: number) => [
+  { trigger: "template", value_template: "ä" + "x".repeat(bytes - 2) },
+];
 
 describe("what is wrong with the triggers of a rule", () => {
   it("is nothing if one of up to 10 is on", () => {
@@ -28,8 +24,10 @@ describe("what is wrong with the triggers of a rule", () => {
     expect(triggersFailure(many(11))).toMatch(/at most 10/);
   });
 
-  it("is more than 16 KB, counted as in the backend", () => {
-    expect(triggersFailure(triggersOf(16 * 1024))).toBe("");
-    expect(triggersFailure(triggersOf(16 * 1024 + 1))).toMatch(/too long/);
+  it("is that they are too long, but near the limit the backend decides", () => {
+    // The backend writes this number shorter, and then it is less than 16 KB.
+    const small = [{ trigger: "event", x: 0.00001, note: "x".repeat(16_299) }];
+    expect(triggersFailure(small)).toBe("");
+    expect(triggersFailure(long(16 * 1024))).toMatch(/too long/);
   });
 });

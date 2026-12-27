@@ -124,17 +124,31 @@ it("keeps two rules apart, and names the one that failed", async () => {
   expect(saves.of("attic").failures).toEqual([]);
 });
 
-it("tells the words of the backend beside its code", async () => {
+it("keeps why triggers were refused while something else of the rule changes", async () => {
   const saves = new RuleSaves(vi.fn());
   const { hass, answers } = slowHass();
-  const store = { type: "store", rule: rule("a"), basedOn: null } as const;
-  const sent = saves.send(hass, "hall", store);
-  answers[0].refuse({ code: "invalid_trigger", message: "expected a time" });
-  await sent;
-  expect(saves.ofRule("hall", "a")).toMatchObject({
-    code: "invalid_trigger",
-    words: "expected a time",
-  });
+  const told = rule("a");
+  saves.noteDisplays([hall([told])]);
+  const store = { type: "store", rule: told, basedOn: told } as const;
+  const refuse = async (index: number, code: string) => {
+    const sent = saves.send(hass, "hall", store);
+    answers[index].refuse({ code, message: "x".repeat(1000) });
+    await sent;
+  };
+  await refuse(0, "invalid_trigger");
+  const off = hall([{ ...told, enabled: false }]);
+  saves.noteDisplays([off]);
+  const { code, words } = saves.ofRule("hall", "a");
+  expect(code).toBe("invalid_trigger");
+  // It can repeat all that was typed.
+  expect(words).toBe(`${"x".repeat(300)}…`);
+
+  await refuse(1, "dashboard_draft");
+  saves.noteDisplays([off]);
+  expect(saves.ofRule("hall", "a")).toMatchObject({ code: "dashboard_draft" });
+  expect(saves.ofRule("hall", "a").words).toBeUndefined();
+  saves.noteDisplays([hall([told])]);
+  expect(saves.ofRule("hall", "a").failure).toBe("");
 });
 
 it("applies a turn to what is told now, not to what was told then", () => {
