@@ -110,6 +110,8 @@ class _Index(BaseHTTPRequestHandler):
 def package_index(folder: Path) -> Iterator[str]:
     """Serve the packages in `folder` and give the address of the index."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Index, folder))
+    # Only then does closing it wait for the threads that still answer a request.
+    server.daemon_threads = False
     thread = threading.Thread(target=server.serve_forever)
     thread.start()
     try:
