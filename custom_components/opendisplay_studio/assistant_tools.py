@@ -61,6 +61,8 @@ TOO_MUCH: Final = Refusal(
 MAX_ANSWER: Final = 32 * 1024
 # Of a design, before anything of it is hidden. A larger one is not looked through.
 MAX_DESIGN: Final = 4 * MAX_ANSWER
+# What a display and the picture for it have in common.
+PICTURE_KEYS: Final = ("width", "height", "palette")
 FAILED: Final = Refusal("failed", "OpenDisplay Studio could not answer.")
 
 
@@ -275,7 +277,7 @@ def by_name(entry: dict[str, Any]) -> tuple[str, str]:
 
 def _picture(place: dict[str, Any]) -> dict[str, Any]:
     """Return what a display and that of a dashboard have in common."""
-    return {key: place[key] for key in ("width", "height", "palette")}
+    return {key: place[key] for key in PICTURE_KEYS}
 
 
 def _described(dashboard: Dashboard) -> dict[str, Any]:

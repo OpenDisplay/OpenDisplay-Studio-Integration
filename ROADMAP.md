@@ -2956,8 +2956,8 @@ works without it.
     entities that are shared with assistants, without their values. It is told how a dashboard is
     written, with the limits of the validators.
   - *Prepared so far (22.1d):* the backend can read the YAML of a proposal as the editor does, and
-    keep proposals in memory for the user, apart from the dashboards. No tool uses either of them
-    yet, so an assistant cannot propose anything.
+    keep proposals in memory for the user, apart from the dashboards. A tool for a new dashboard is
+    ready, but it is not offered yet, so an assistant cannot propose anything.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a

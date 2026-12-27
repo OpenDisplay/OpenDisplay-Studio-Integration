@@ -1474,7 +1474,7 @@ switch (`assistant_access`).
   validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
   a new limit needs an entry there. Only the sentences are written by hand.
 - `write_yaml` in `assistant_yaml.py` writes what `read_dashboard` gives, so that readers of YAML 1.1
-  and of 1.2 get the same values from it. `read_yaml` is for proposals, and no tool uses it yet. It
+  and of 1.2 get the same values from it. `read_yaml` is for proposals. It
   reads YAML 1.2 as the editor does (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json`
   has cases that both have to read the same. A few rare texts can still differ (`KNOWN-ISSUES.md`), and the validators check the
   result. It refuses more than 65,536 characters, more than 50 levels, and some things that the
@@ -1514,7 +1514,16 @@ switch (`assistant_access`).
   so no store, schedule or Media Source knows of them. There are at most 10, and 3 for one dashboard.
   A new one is refused then, and none is pushed out. A correction takes the place of its proposal
   and raises its `revision`. They are gone after 7 days, a restart, when the switch goes off, and
-  when an unload of the entry begins. No tool makes one yet.
+  when an unload of the entry begins.
+- `propose_dashboard` (`assistant_proposing.py`) is not offered to any assistant yet. It validates as
+  the Code view does (`prepare_new` with `open_mode`), so an unknown setting is refused, `status` and
+  `deviceId` too. Studio adds the status Draft and the size, colors and link of `display_id`. The
+  first thing that is wrong is told, and then nothing is kept.
+- Each entity in a proposal has to be shared, also in a template or a binding. One that does not
+  exist gets the same refusal. What Studio cannot see through is a warning: a template that puts an
+  id together, and an Inklet for a device or an area. So is a web address, which the user has to
+  allow, and one from a template, which could send values to that server. Nothing is evaluated or
+  fetched. A warning names elements by their ids and does not repeat the address.
 - `StudioTool` checks who asks and turns errors into answers. A `ReadingTool` also tells assistants
   that it only reads, so a tool that keeps something must not be one.
 - An error of a tool is logged with its type and place only, because its message can quote a value.
