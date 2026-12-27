@@ -76,6 +76,19 @@ export const libraryItem = (page: Page, name: string) =>
     has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }),
   });
 
+export const chooseDashboardBackground = async (
+  dialog: Locator,
+  name: string
+) => {
+  const field = dialog.getByRole("button", { name: "Background", exact: true });
+  await field.click();
+  await dialog
+    .locator("ods-color-picker")
+    .getByRole("button", { name, exact: true })
+    .click();
+  return field;
+};
+
 /** A field ignores clicks briefly after its picker closes. */
 export const reopenColorPicker = async (field: Locator) => {
   const picker = field.page().locator("ods-color-picker");

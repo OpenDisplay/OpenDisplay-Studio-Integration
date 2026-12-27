@@ -5,6 +5,7 @@ import { strings } from "./strings";
 import { ancestors, findItem } from "./tree";
 import type {
   Dashboard,
+  Display,
   DisplayDevice,
   DitheringChoice,
   PrimitiveDefinition,
@@ -60,19 +61,28 @@ const isDithered = (item: StudioItem, scene: Scene): boolean => {
   return closest ? closest === "on" : display.nativeColors === false;
 };
 
-const fullColorReason = ({ dashboard, devices, hasColorLibrary }: Scene) =>
-  fullColorText(colorSituation(dashboard.display, devices, hasColorLibrary));
+type ColorContext = Pick<Scene, "devices" | "hasColorLibrary">;
+
+const fullColorReason = (
+  display: Display,
+  { devices, hasColorLibrary }: ColorContext
+) => fullColorText(colorSituation(display, devices, hasColorLibrary));
+
+export const displayOffersShades = (
+  display: Display,
+  context: ColorContext
+): boolean =>
+  display.nativeColors !== false && !fullColorReason(display, context);
 
 export const offersShades = (item: StudioItem, scene: Scene): boolean =>
-  scene.dashboard.display.nativeColors !== false &&
-  !fullColorReason(scene) &&
+  displayOffersShades(scene.dashboard.display, scene) &&
   !isDithered(item, scene);
 
 /** What the choice does, and for "same as" what that is now. */
 export const ditheringHelp = (item: StudioItem, scene: Scene): string => {
   const { colorSettings, dithering } = strings;
   const { display } = scene.dashboard;
-  const fullColor = fullColorReason(scene);
+  const fullColor = fullColorReason(display, scene);
   if (fullColor) return fullColor;
   if (display.ditherMode === "none") return colorSettings.ditherModeHelp;
   const isInherited = ditheringOf(item, scene) === "inherit";

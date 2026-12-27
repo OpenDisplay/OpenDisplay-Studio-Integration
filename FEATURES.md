@@ -55,7 +55,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Borders and dividers | Same border on all sides of a container or card | Single-side borders and dividers between children (B30, B31) |
 | Shared look | Colors, frame, corners and font are set on each Inklet | Dashboard presets: colors separate from density and type, with overrides per Inklet (B11, B32, B34) |
 | Your own look | Not possible | Save colors, font and spacing as your own look and use it on other dashboards. Builds on the presets above (R 19.9) |
-| Shades made of dots | With native colors, the picker offers shades such as light gray or pink for element fills and container backgrounds. Each swatch shows the four dots that repeat, even with dithering set to None | Also for Inklets, the dashboard background and rules ([color spec](docs/color-spec.md), R 17.5) |
+| Shades made of dots | With native colors, the picker offers shades for shape fills, rules that set a fill, and container, Inklet and dashboard backgrounds. Parts must have dithering off. Each swatch shows the four dots that repeat, even with the method None ([color spec](docs/color-spec.md), R 17.5) | Keep |
 | **Primitives and data** | | |
 | ODL primitives | All 16 types | Keep |
 | Value of an entity in a text | "Show an entity" in the properties of a Text element: pick the entity, its decimals, its unit and the text before and after it (R 19.3) | Keep |

@@ -939,6 +939,47 @@ test.describe("the color picker", () => {
     await expect(picker).not.toContainText("#ff8080");
   });
 
+  test("offers dots for an Inklet background but not its text", async ({
+    page,
+  }) => {
+    await libraryItem(page, "Sensor card").click();
+    await page
+      .locator("ods-inspector summary")
+      .filter({ hasText: "Appearance" })
+      .click();
+    await colorField(page, "Color").click();
+    const picker = page.locator("ods-color-picker");
+    await expect(picker).toBeVisible();
+    await expect(picker).not.toContainText("Made of dots");
+    await page.keyboard.press("Escape");
+    const background = colorField(page, "Background");
+    await background.click();
+    await picker.getByRole("button", { name: "Pink" }).click();
+    await expect(background).toContainText("Pink");
+  });
+
+  test("offers dots in a rule for a fill", async ({ page }) => {
+    await libraryItem(page, "Rectangle").click();
+    await colorField(page, "Change with an entity: Fill").click();
+    await page
+      .getByRole("option", { name: "sensor.kitchen_temperature", exact: true })
+      .click();
+    await page
+      .locator("ods-rules-field")
+      .getByRole("spinbutton", { name: "Value" })
+      .fill("25");
+    const color = colorField(page, "Color of the rule");
+    await color.click();
+    await page
+      .locator("ods-color-picker")
+      .getByRole("button", { name: "Pink" })
+      .click();
+    await expect(color).toContainText("Pink");
+    await expect
+      .poll(() => lastPreviewItem(page))
+      .toHaveProperty("bindings.fill.rules.0.color", "#ff8080");
+  });
+
   test("clears a color that may be empty", async ({ page }) => {
     await libraryItem(page, "Rectangle").click();
     await colorField(page, "Fill").click();

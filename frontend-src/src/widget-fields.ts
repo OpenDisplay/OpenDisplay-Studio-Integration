@@ -121,14 +121,15 @@ export const widgetFieldAsPrimitive = (
   if ("boolean" in selector) return { ...base, shape: "boolean" };
   if (COLOR_SELECTOR in selector) {
     // An optional color may be left unset, which the widget reads as automatic.
-    return field.optional
-      ? {
-          ...base,
-          shape: "color",
-          nullable: true,
-          emptyLabel: strings.common.auto,
-        }
-      : { ...base, shape: "color" };
+    return {
+      ...base,
+      shape: "color",
+      colorUse: field.key === "background" ? "fill" : undefined,
+      ...(field.optional && {
+        nullable: true,
+        emptyLabel: strings.common.auto,
+      }),
+    };
   }
   if (FONT_SELECTOR in selector) return { ...base, shape: "font" };
   const ranges = selector[RANGES_SELECTOR];

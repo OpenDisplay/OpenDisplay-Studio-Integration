@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   callCount,
+  chooseDashboardBackground,
   finishCommands,
   lastCall,
   libraryItem,
@@ -667,14 +668,13 @@ test("the size of the device leaves the colors that the user chose", async ({
   const dialog = await openSettings(page);
   const palette = dialog.getByRole("combobox", { name: "Palette" });
   await palette.selectOption("bwry");
-  const background = dialog.getByRole("combobox", { name: "Background" });
-  await background.selectOption("yellow");
+  const background = await chooseDashboardBackground(dialog, "Yellow");
   await dialog
     .getByRole("button", { name: "Use 480 × 800", exact: true })
     .click();
 
   await expect(palette).toHaveValue("bwry");
-  await expect(background).toHaveValue("yellow");
+  await expect(background).toContainText("Yellow");
   await apply(page);
   await expect
     .poll(async () => (await previewed(page)).display)
@@ -694,8 +694,7 @@ test.describe("a background that another display lacks", () => {
     await page.goto(address);
     await openDashboard(page, "Kitchen display");
     const dialog = await openSettings(page);
-    const background = dialog.getByRole("combobox", { name: "Background" });
-    await background.selectOption("red");
+    const background = await chooseDashboardBackground(dialog, "Red");
     const device = dialog.getByRole("combobox", { name: "Device" });
     await device.selectOption("kitchen");
     return { background, device };
@@ -703,8 +702,7 @@ test.describe("a background that another display lacks", () => {
 
   test("is kept, and called by its name", async ({ page }) => {
     const { background } = await withRedBackground(page, "/");
-    await expect(background).toHaveValue("red");
-    await expect(background.locator("option:checked")).toHaveText("Red");
+    await expect(background).toContainText("Red");
   });
 
   test("is asked about like every color, and lost only with Apply", async ({
@@ -717,7 +715,7 @@ test.describe("a background that another display lacks", () => {
 
     await review(page).getByRole("button", { name: "Back" }).click();
     await device.selectOption("hallway");
-    await expect(background).toHaveValue("red");
+    await expect(background).toContainText("Red");
 
     await device.selectOption("kitchen");
     await apply(page);
@@ -818,9 +816,22 @@ test("fits a phone in German, with the colors in German", async ({ page }) => {
   await open.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByRole("combobox", { name: "Hintergrund" }).locator("option")
-  ).toHaveText(["Schwarz", "Weiß", "Rot"]);
+  const background = dialog.getByRole("button", {
+    name: "Hintergrund",
+    exact: true,
+  });
+  await background.click();
+  const picker = page.locator("ods-color-picker");
+  await expect(picker.getByRole("button")).toHaveText([
+    "Schwarz",
+    "Weiß",
+    "Rot",
+  ]);
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "480 × 800 verwenden" }).click();
+  await reopenColorPicker(background);
+  await picker.getByRole("button", { name: "Rosa" }).click();
+  await expect(background).toContainText("Rosa");
   for (const tile of await dialog.getByRole("radio").all()) {
     await tile.click();
     await expect(tile).toBeChecked();
@@ -1304,6 +1315,13 @@ test.describe("how the dashboard is sent", () => {
     await expect(dialog).toContainText("Text, icons and lines stay solid.");
     await nativeColors(dialog).click();
     await expect(dialog).toContainText("You can pick any color.");
+    await dialog
+      .getByRole("button", { name: "Background", exact: true })
+      .click();
+    const picker = dialog.locator("ods-color-picker");
+    await expect(picker).toContainText("Custom color");
+    await expect(picker).not.toContainText("Made of dots");
+    await page.keyboard.press("Escape");
     await apply(page);
 
     await expect

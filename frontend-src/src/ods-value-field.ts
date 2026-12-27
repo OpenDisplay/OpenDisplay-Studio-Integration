@@ -15,10 +15,18 @@ import {
   sourceColorHex,
 } from "./palettes";
 import { resolveLimit } from "./primitives";
-import type { Shade } from "./shades";
+import { usesNativeColors } from "./color-settings";
+import { displayOffersShades } from "./dithering";
+import { shades, type Shade } from "./shades";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
-import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
+import type {
+  Display,
+  DisplayDevice,
+  HomeAssistant,
+  PaletteId,
+  PrimitiveField,
+} from "./types";
 import "./ods-property-field";
 import "./ods-slider-field";
 import { ANCHOR_POSITIONS, isAnchorPosition } from "./ods-anchor-picker";
@@ -30,6 +38,41 @@ import "./ods-font-field";
 import "./ods-ranges-field";
 import "./ods-image-field";
 import { REOPEN_GUARD_MS } from "./ods-popover";
+
+/** Dashboard settings use the draft display, the inspector uses the open dashboard. */
+export const renderDashboardBackground = (
+  display: Display,
+  context: {
+    hass?: HomeAssistant;
+    devices?: DisplayDevice[];
+    hasColorLibrary?: boolean;
+  },
+  change: (color: string) => void
+): TemplateResult => {
+  const field: PrimitiveField = {
+    key: "background",
+    label: strings.fields.background,
+    shape: "color",
+    section: "appearance",
+  };
+  const onChange = (event: OdsEvent<"primitive-field-change">) => {
+    event.stopPropagation();
+    const { value } = event.detail;
+    if (typeof value === "string") change(value);
+  };
+  return html`
+    <ods-value-field
+      .hass=${context.hass}
+      .field=${field}
+      .value=${display.background}
+      .palette=${display.palette}
+      .anyColor=${!usesNativeColors(display, context.hasColorLibrary)}
+      .shades=${displayOffersShades(display, context) ? shades(display.palette) : []}
+      .display=${display}
+      @primitive-field-change=${onChange}
+    ></ods-value-field>
+  `;
+};
 
 const SEGMENTED_MAXIMUM = 4;
 
@@ -692,6 +735,7 @@ export class OdsValueField extends LitElement {
   private renderRanges(): TemplateResult {
     return html`
       <ods-ranges-field
+        .shades=${this.shades}
         .hass=${this.hass}
         .field=${this.field}
         .value=${this.value}

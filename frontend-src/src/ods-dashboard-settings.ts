@@ -49,6 +49,7 @@ import type {
 import "./ods-color-mapping";
 import "./ods-display-picker";
 import "./ods-note";
+import { renderDashboardBackground } from "./ods-value-field";
 
 type Step = "settings" | "review";
 
@@ -319,6 +320,9 @@ export class OdsDashboardSettings extends LitElement {
         .now=${this.now}
         @display-change=${this.displayChanged}
       ></ods-display-picker>
+      ${renderDashboardBackground(display, this, (background) => {
+        this.draft = dashboardFromForm(this.draft, { background });
+      })}
       ${this.renderForm(drawingFields(display))}
       ${this.renderError(paddingProblem(display))} ${this.renderColorSettings()}
       ${this.renderForm(sendingFields(display, this.uploadSettings))}

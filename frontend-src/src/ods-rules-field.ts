@@ -18,6 +18,7 @@ import {
 import { choice } from "./entity-value";
 import { emit, type OdsEvent } from "./events";
 import type { OdsEntityChoice } from "./ods-entity-choice";
+import type { Shade } from "./shades";
 import type { OdsValueField } from "./ods-value-field";
 import {
   bindingOf,
@@ -133,6 +134,7 @@ export class OdsRulesField extends LitElement {
   @property() public suggestedEntity = "";
   /** Whether a color of any code can be picked. */
   @property({ type: Boolean }) public anyColor = false;
+  @property({ attribute: false }) public shades: Shade[] = [];
   @property({ type: Boolean }) public disabled = false;
 
   /** What is edited, stored or not; nothing while the field has no rules. */
@@ -297,6 +299,7 @@ export class OdsRulesField extends LitElement {
         .value=${values[field.key]}
         .palette=${this.palette}
         .anyColor=${this.anyColor}
+        .shades=${this.shades}
         .disabled=${this.disabled}
         @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
           this.onRowChange(row, event)}

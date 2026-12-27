@@ -1826,3 +1826,12 @@ Studio draws it as a line. Make both dimensions at least three pixels to see the
 
 Accepted: the picker does not check the drawn size of a rectangle.
 Since: 17.5-2
+
+## Some Inklet colors have no shades in the picker
+
+Only a color option with the key `background` gets **Made of dots**. An Inklet that uses
+another key for its background offers only the usual colors there. Inklet authors can use
+the shared `background` option that `sdk.Look` reads as paper.
+
+Accepted: the picker cannot tell how an Inklet draws its other colors.
+Since: 17.5-3

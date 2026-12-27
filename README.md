@@ -584,11 +584,15 @@ display:
 - `refreshMode`: `full`, `fast` or `partial`. `full` removes all traces of the old picture. The
   others flash less but can leave traces, and not every display supports them.
 
-With **Use only native colors** on, open **Fill** for a shape or a container background. Under
-**Made of dots**, choose a shade such as light gray or pink. Each swatch shows how two display
-colors repeat in a square of four dots. These shades keep their pattern even with **None**.
-The section appears only when Studio makes the colors, the fill has dithering off and the display
-does not already have 4 or 16 grays.
+With **Use only native colors** on, choose **Made of dots** in the color picker for a shape’s
+fill, a rule that changes its fill, or the background of a container, Inklet or dashboard.
+You can set the dashboard background in its properties or in **Dashboard settings**.
+Each swatch shows how two display colors repeat in a square of four dots to make a shade
+such as light gray or pink. The pattern stays the same even with **None**.
+
+Studio offers these shades when it makes the display colors and the display has neither 4 nor
+16 grays. For an element, container or Inklet, **Dithering** must be off, either directly or
+through the setting it inherits.
 
 An element, an Inklet or a container can differ from the rest. In an Advanced dashboard, select it
 and choose **On** or **Off** under **Dithering** in its properties. This counts for what is in it
