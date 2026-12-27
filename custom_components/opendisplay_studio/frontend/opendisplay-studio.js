@@ -6659,7 +6659,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		title: "Touch",
 		area: "Touch area",
 		name: "Name",
-		help: (e) => `Home Assistant gets each tap by this name (at most ${e} characters). Areas with the same name do the same. This needs a display with touch and OpenDisplay from HACS.`,
+		help: (e) => `Home Assistant gets each tap by this name (at most ${e} characters). Areas with the same name do the same. This needs a display with touch and OpenDisplay from HACS. While it sleeps, the display does not feel a tap.`,
 		show: "Show touch areas",
 		reserved: (e) => `“${e}” has another meaning in Home Assistant. Choose another name.`,
 		tooMany: (e) => `A dashboard can have at most ${e} touch areas.`
@@ -11137,12 +11137,12 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 	},
 	touch: {
 		title: "Touch",
-		area: "Touch-Bereich",
+		area: "Touch-Fläche",
 		name: "Name",
-		help: (e) => `Home Assistant bekommt jedes Antippen unter diesem Namen (höchstens ${e} Zeichen). Bereiche mit gleichem Namen bewirken dasselbe. Dafür braucht es ein Display mit Touch und OpenDisplay aus HACS.`,
-		show: "Touch-Bereiche zeigen",
+		help: (e) => `Home Assistant bekommt jedes Antippen unter diesem Namen (höchstens ${e} Zeichen). Flächen mit gleichem Namen bewirken dasselbe. Dafür braucht es ein Display mit Touch und OpenDisplay aus HACS. Im Schlaf spürt das Display keine Berührung.`,
+		show: "Touch-Flächen anzeigen",
 		reserved: (e) => `„${e}“ hat in Home Assistant eine andere Bedeutung. Wähle einen anderen Namen.`,
-		tooMany: (e) => `Ein Dashboard kann höchstens ${e} Touch-Bereiche haben.`
+		tooMany: (e) => `Ein Dashboard kann höchstens ${e} Touch-Flächen haben.`
 	},
 	zoom: {
 		out: "Verkleinern",
@@ -21264,7 +21264,7 @@ var uF = 3, dF = 1, fF = .36, pF = .18, mF = 8, hF = (e, t) => ({
 	"send-to-back"
 ], bF = ft((e, t) => yr(e, { itemBounds: t })), Z = class extends z {
 	constructor(...e) {
-		super(...e), this.displayName = "", this.widgets = [], this.primitives = [], this.narrow = !1, this.canHaveSelectionBar = !1, this.hasSelectionBar = !1, this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.showsTouch = !1, this.workMessage = "", this.viewport = yy, this.pressedElement = !1, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.usesColumns = !1, this.gridVisible = !0, this.keepsTouch = !1, this.spaceHeld = !1, this.stageObserver = new ResizeObserver(() => {
+		super(...e), this.displayName = "", this.widgets = [], this.primitives = [], this.narrow = !1, this.canHaveSelectionBar = !1, this.hasSelectionBar = !1, this.selectedItemId = "", this.selectedItemIds = [], this.enteredGroupId = "", this.snapEnabled = !0, this.alignTo = "selection", this.acceptingDrop = !1, this.canUndo = !1, this.canRedo = !1, this.basicStep = "layout", this.selectedRegionId = "", this.moveMessage = "", this.showsTouch = !1, this.touchAreas = [], this.workMessage = "", this.viewport = yy, this.pressedElement = !1, this.dropContainerId = "", this.guides = [], this.spacing = [], this.panMode = !0, this.usesColumns = !1, this.gridVisible = !0, this.keepsTouch = !1, this.spaceHeld = !1, this.stageObserver = new ResizeObserver(() => {
 			this.measuredStage = this.stageSize, this.onStageResize();
 		}), this.touchView = new WP(this, {
 			isOnView: (e) => this.isOnView(e),
@@ -23354,9 +23354,9 @@ var uF = 3, dF = 1, fF = .36, pF = .18, mF = 8, hF = (e, t) => ({
     `;
 	}
 	renderTouchAreas() {
-		if (!this.showsTouch && !this.keepsTouch) return [];
+		if (!(this.showsTouch || this.keepsTouch) || !__(this.dashboard)) return [];
 		let e = (e) => W(hF(e, this.dashboard.display));
-		return (this.preview?.touchAreas ?? []).map(({ box: t, reach: n }) => L`
+		return this.touchAreas.map(({ box: t, reach: n }) => L`
         <div class="touch-reach" style=${e(n)}></div>
         <div class="touch-area" aria-hidden="true" style=${e(t)}>
           <ha-icon icon="mdi:gesture-tap"></ha-icon>
@@ -23419,7 +23419,7 @@ var uF = 3, dF = 1, fF = .36, pF = .18, mF = 8, hF = (e, t) => ({
     `;
 	}
 };
-X([V({ attribute: !1 })], Z.prototype, "policy", void 0), X([V({ attribute: !1 })], Z.prototype, "dashboard", void 0), X([V({ attribute: !1 })], Z.prototype, "preview", void 0), X([V()], Z.prototype, "displayName", void 0), X([V({ attribute: !1 })], Z.prototype, "widgets", void 0), X([V({ attribute: !1 })], Z.prototype, "primitives", void 0), X([V({ type: Boolean })], Z.prototype, "narrow", void 0), X([V({ type: Boolean })], Z.prototype, "canHaveSelectionBar", void 0), X([V({ type: Boolean })], Z.prototype, "hasSelectionBar", void 0), X([V()], Z.prototype, "selectedItemId", void 0), X([V({ attribute: !1 })], Z.prototype, "selectedItemIds", void 0), X([V()], Z.prototype, "enteredGroupId", void 0), X([V({ type: Boolean })], Z.prototype, "snapEnabled", void 0), X([V()], Z.prototype, "alignTo", void 0), X([V({ type: Boolean })], Z.prototype, "acceptingDrop", void 0), X([V({ type: Boolean })], Z.prototype, "canUndo", void 0), X([V({ type: Boolean })], Z.prototype, "canRedo", void 0), X([V({ attribute: !1 })], Z.prototype, "layoutFrames", void 0), X([V({ attribute: !1 })], Z.prototype, "layoutLimits", void 0), X([V()], Z.prototype, "basicStep", void 0), X([V()], Z.prototype, "selectedRegionId", void 0), X([V()], Z.prototype, "moveMessage", void 0), X([V({ type: Boolean })], Z.prototype, "showsTouch", void 0), X([V()], Z.prototype, "workMessage", void 0), X([V({ attribute: !1 })], Z.prototype, "focusSource", void 0), X([V({ attribute: !1 })], Z.prototype, "viewport", void 0), X([U(".canvas")], Z.prototype, "canvas", void 0), X([U(".canvas-stage")], Z.prototype, "stage", void 0), X([U("ods-region-layer")], Z.prototype, "regionLayer", void 0), X([H()], Z.prototype, "dropContainerId", void 0), X([H()], Z.prototype, "marker", void 0), X([H()], Z.prototype, "ghost", void 0), X([H()], Z.prototype, "layoutSize", void 0), X([H()], Z.prototype, "marquee", void 0), X([H()], Z.prototype, "guides", void 0), X([H()], Z.prototype, "spacing", void 0), X([H()], Z.prototype, "panMode", void 0), X([H()], Z.prototype, "usesColumns", void 0), X([H()], Z.prototype, "gridVisible", void 0), X([H()], Z.prototype, "keepsTouch", void 0), X([H()], Z.prototype, "spaceHeld", void 0), X([H()], Z.prototype, "measuredStage", void 0), Z = X([B("ods-canvas")], Z);
+X([V({ attribute: !1 })], Z.prototype, "policy", void 0), X([V({ attribute: !1 })], Z.prototype, "dashboard", void 0), X([V({ attribute: !1 })], Z.prototype, "preview", void 0), X([V()], Z.prototype, "displayName", void 0), X([V({ attribute: !1 })], Z.prototype, "widgets", void 0), X([V({ attribute: !1 })], Z.prototype, "primitives", void 0), X([V({ type: Boolean })], Z.prototype, "narrow", void 0), X([V({ type: Boolean })], Z.prototype, "canHaveSelectionBar", void 0), X([V({ type: Boolean })], Z.prototype, "hasSelectionBar", void 0), X([V()], Z.prototype, "selectedItemId", void 0), X([V({ attribute: !1 })], Z.prototype, "selectedItemIds", void 0), X([V()], Z.prototype, "enteredGroupId", void 0), X([V({ type: Boolean })], Z.prototype, "snapEnabled", void 0), X([V()], Z.prototype, "alignTo", void 0), X([V({ type: Boolean })], Z.prototype, "acceptingDrop", void 0), X([V({ type: Boolean })], Z.prototype, "canUndo", void 0), X([V({ type: Boolean })], Z.prototype, "canRedo", void 0), X([V({ attribute: !1 })], Z.prototype, "layoutFrames", void 0), X([V({ attribute: !1 })], Z.prototype, "layoutLimits", void 0), X([V()], Z.prototype, "basicStep", void 0), X([V()], Z.prototype, "selectedRegionId", void 0), X([V()], Z.prototype, "moveMessage", void 0), X([V({ type: Boolean })], Z.prototype, "showsTouch", void 0), X([V({ attribute: !1 })], Z.prototype, "touchAreas", void 0), X([V()], Z.prototype, "workMessage", void 0), X([V({ attribute: !1 })], Z.prototype, "focusSource", void 0), X([V({ attribute: !1 })], Z.prototype, "viewport", void 0), X([U(".canvas")], Z.prototype, "canvas", void 0), X([U(".canvas-stage")], Z.prototype, "stage", void 0), X([U("ods-region-layer")], Z.prototype, "regionLayer", void 0), X([H()], Z.prototype, "dropContainerId", void 0), X([H()], Z.prototype, "marker", void 0), X([H()], Z.prototype, "ghost", void 0), X([H()], Z.prototype, "layoutSize", void 0), X([H()], Z.prototype, "marquee", void 0), X([H()], Z.prototype, "guides", void 0), X([H()], Z.prototype, "spacing", void 0), X([H()], Z.prototype, "panMode", void 0), X([H()], Z.prototype, "usesColumns", void 0), X([H()], Z.prototype, "gridVisible", void 0), X([H()], Z.prototype, "keepsTouch", void 0), X([H()], Z.prototype, "spaceHeld", void 0), X([H()], Z.prototype, "measuredStage", void 0), Z = X([B("ods-canvas")], Z);
 //#endregion
 //#region src/display-trial.ts
 var xF = (e) => {
@@ -45744,7 +45744,7 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 		this.setSelection([]), this.selectedRegionId = "", this.moveMessage = "";
 	}
 	setSelection(e) {
-		e.length === this.selection.length && e.every((e, t) => e === this.selection[t]) || (this.selection = e, this.refusal = "");
+		e.length === this.selection.length && e.every((e, t) => e === this.selection[t]) || (this.selection = e, this.refusal = "", this.isOverTouch = !1);
 		let t = e.at(-1), n = this.current;
 		this.enteredGroupId && t && n && (C(n.items, t) && this.isInsideEntered(n, t) || (this.enteredGroupId = ""));
 	}
@@ -47267,6 +47267,7 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
         .canHaveSelectionBar=${this.canHaveSelectionBar}
         .hasSelectionBar=${this.hasSelectionBar}
         .showsTouch=${this.showsTouch}
+        .touchAreas=${this.hasPreviewFailed ? [] : this.preview?.touchAreas ?? []}
         .workMessage=${this.isConversionSlow ? M.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}

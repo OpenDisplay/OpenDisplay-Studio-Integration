@@ -44,9 +44,9 @@ for (const [editor, open] of [
   test(`the ${editor} toolbar fits: de`, async ({ page }) => {
     await open(page, "de");
     // With a touch area the bar has one button more.
-    await page.getByRole("switch", { name: "Touch-Bereich" }).click();
+    await page.getByRole("switch", { name: "Touch-Fläche" }).click();
     await expect(
-      toolbar(page).getByRole("button", { name: "Touch-Bereiche zeigen" })
+      toolbar(page).getByRole("button", { name: "Touch-Flächen anzeigen" })
     ).toBeVisible();
 
     for (const width of [1920, 1440, 1366, 1280, 1184]) {

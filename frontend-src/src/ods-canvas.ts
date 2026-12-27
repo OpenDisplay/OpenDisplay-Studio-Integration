@@ -136,6 +136,7 @@ import type {
   PrimitiveDefinition,
   PrimitiveItem,
   StudioItem,
+  TouchArea,
   WidgetDefinition,
 } from "./types";
 import { hasTouchAreas } from "./touch-mark";
@@ -1021,6 +1022,8 @@ export class OdsCanvas extends LitElement {
   @property() public moveMessage = "";
   /** Whether what the user does now is about touch areas. */
   @property({ type: Boolean }) public showsTouch = false;
+  /** Where a tap counts, as the backend says. None if the last picture failed. */
+  @property({ attribute: false }) public touchAreas: TouchArea[] = [];
   /** What Studio is working on for the user, while that takes long. */
   @property() public workMessage = "";
 
@@ -3273,12 +3276,13 @@ export class OdsCanvas extends LitElement {
     `;
   }
 
-  /** Where a tap counts, as the backend says. A fingertip reaches around a small area. */
+  /** A second frame shows how far a fingertip reaches around a small area. */
   private renderTouchAreas(): TemplateResult[] {
-    if (!this.showsTouch && !this.keepsTouch) return [];
+    const isWanted = this.showsTouch || this.keepsTouch;
+    if (!isWanted || !hasTouchAreas(this.dashboard)) return [];
     const placed = (box: ItemBounds) =>
       styleMap(percentBox(box, this.dashboard.display));
-    return (this.preview?.touchAreas ?? []).map(
+    return this.touchAreas.map(
       ({ box, reach }) => html`
         <div class="touch-reach" style=${placed(reach)}></div>
         <div class="touch-area" aria-hidden="true" style=${placed(box)}>

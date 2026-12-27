@@ -3,6 +3,7 @@ import type { TouchArea } from "../src/types";
 import { undo } from "./basic-helpers";
 import {
   lastCall,
+  onCommand,
   openDashboard,
   openWithDashboards,
   storedDashboard,
@@ -151,7 +152,13 @@ test("the canvas shows the areas of the preview while they matter, or as long as
   await show.click();
   await expect(show).toHaveAttribute("aria-pressed", "true");
   await expect(area(page)).toHaveCount(1);
-  await show.click();
+  // The old picture stays when the next one fails, but where the areas are now is unknown.
+  await onCommand(page, COMPOSE, "refuse");
+  await page
+    .getByRole("spinbutton", { name: "X", exact: true })
+    .first()
+    .fill("300");
+  await page.keyboard.press("Enter");
   await expect(area(page)).toHaveCount(0);
 });
 
@@ -163,7 +170,7 @@ test("the section fits a phone in German", async ({ page }) => {
   await row(page, "Lamp").click();
   await tab(page, "Eigenschaften").click();
   await expect(anySheet(page)).toBeVisible();
-  const mark = section(page).getByRole("switch", { name: "Touch-Bereich" });
+  const mark = section(page).getByRole("switch", { name: "Touch-Fläche" });
   await mark.scrollIntoViewIfNeeded();
   await expect(mark).toBeChecked();
 

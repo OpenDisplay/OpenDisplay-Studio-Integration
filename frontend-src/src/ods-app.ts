@@ -3718,6 +3718,8 @@ export class OdsApp extends LitElement {
     if (!same) {
       this.selection = ids;
       this.refusal = "";
+      // The pointer cannot leave a section that is gone.
+      this.isOverTouch = false;
     }
     const main = ids.at(-1);
     const dashboard = this.current;
@@ -6156,6 +6158,7 @@ export class OdsApp extends LitElement {
         .canHaveSelectionBar=${this.canHaveSelectionBar}
         .hasSelectionBar=${this.hasSelectionBar}
         .showsTouch=${this.showsTouch}
+        .touchAreas=${this.hasPreviewFailed ? [] : (this.preview?.touchAreas ?? [])}
         .workMessage=${this.isConversionSlow ? strings.conversion.preparing : ""}
         @viewport-change=${this.onViewportChange}
         @items-transform=${this.onItemsTransform}

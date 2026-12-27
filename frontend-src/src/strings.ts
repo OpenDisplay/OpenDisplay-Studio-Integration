@@ -1990,7 +1990,8 @@ export const strings = {
     help: (limit: number): string =>
       `Home Assistant gets each tap by this name (at most ${limit} characters). ` +
       "Areas with the same name do the same. " +
-      "This needs a display with touch and OpenDisplay from HACS.",
+      "This needs a display with touch and OpenDisplay from HACS. " +
+      "While it sleeps, the display does not feel a tap.",
     show: "Show touch areas",
     reserved: (name: string): string =>
       `“${name}” has another meaning in Home Assistant. Choose another name.`,
