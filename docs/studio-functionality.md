@@ -223,7 +223,8 @@ A physical display is optional for design and Media Source use.
   dashboard still has all its earlier versions, including the one chosen for a restore. If only
   the history write fails, a confirmed save has `versionLost` and the user is told. An overwrite
   (`overwrite` in `update_dashboard`) and going back then stop with `version_not_kept`.
-- Earlier versions shows the time, name, status and picture of each. The pictures are drawn one
+- Earlier versions shows the time, name, status and picture of each, and whether it was saved with
+  changes of an AI assistant. The pictures are drawn one
   after another with the data of now. A version that no longer validates says why and cannot be
   chosen. Going back restores everything, also the name and the Draft or Ready status. It names the
   current version as any save does, so a newer one of somebody else is shown first.

@@ -1069,8 +1069,22 @@ export const german: StringsOverride = {
     },
   },
 
+  assistantSave: {
+    title: "Änderungen des KI-Assistenten speichern?",
+    shown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich, und diese Displays zeigen die Änderungen jetzt oder bei ihrer nächsten Aktualisierung:",
+    notShown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Kein Display zeigt das Dashboard von selbst.",
+    unknown:
+      "Dieses Dashboard ist „Bereit“. Die Media Source ändert sich. Studio konnte nicht feststellen, welche Displays das Dashboard von selbst zeigen.",
+    usual: "übliches Dashboard",
+    inList: "in der Liste",
+    rule: (name: string): string => `Regel „${name}“`,
+  },
+
   versions: {
     title: "Frühere Versionen",
+    assistantChanges: "Mit Änderungen eines KI-Assistenten.",
     hint: "Studio behält die letzten 10 gespeicherten Versionen. Wenn du zurückkehrst, wird das als neue Version gespeichert, es geht also nichts verloren. Die Bilder zeigen die Daten von jetzt, nicht die von damals.",
     current: (time: string): string =>
       `Die aktuelle Version wurde am ${time} gespeichert.`,

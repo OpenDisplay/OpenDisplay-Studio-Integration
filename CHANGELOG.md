@@ -494,6 +494,12 @@
 - Start a rule of a display with a tap or a swipe. Choose "A touch area" or "A swipe" when you make
   a rule, or "Make a rule for it" at a touch area in the editor. A swipe can turn the pages of a
   list of dashboards.
+- Let an AI assistant of Home Assistant propose a new dashboard or changes to one you have. Turn it
+  on under "Configure" of the integration; it is off at first. You review each proposal in Studio,
+  with both pictures and each change in words, and apply or discard it. Apply saves nothing, and a
+  new dashboard becomes a Draft. Before you save changes to a Ready dashboard, Studio names the
+  displays that show it. Earlier versions say which were saved with changes of an assistant. Studio
+  has no AI of its own.
 
 ## 0.3.0
 

@@ -2982,7 +2982,7 @@ works without it.
     be shared with assistants, and the assistant hears of errors, warnings and positions. Proposals
     wait in memory for the user, apart from the dashboards, for 7 days or until
     a restart, and are forgotten when the switch goes off.
-- [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
+- [x] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying edits the working copy in one undo step and saves nothing. If the working copy or
   saved version changed since the proposal, preserve both and require a fresh review against
   the latest edits. Offer a separate Draft to avoid overwriting work. A separate Draft and a

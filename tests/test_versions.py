@@ -110,9 +110,41 @@ async def test_a_save_keeps_the_version_it_replaces(
             "name": "Second",
             "status": "ready",
             "error": "",
+            "assistantChanges": False,
         },
-        {"updatedAt": OPENED, "name": "Kitchen", "status": "ready", "error": ""},
+        {
+            "updatedAt": OPENED,
+            "name": "Kitchen",
+            "status": "ready",
+            "error": "",
+            "assistantChanges": False,
+        },
     ]
+
+
+async def test_a_version_with_changes_of_an_assistant_has_a_mark(
+    call: Call, kitchen: dict[str, Any]
+) -> None:
+    async def marks() -> tuple[bool, list[bool]]:
+        """Return the mark of the version in use, and those of the earlier ones."""
+        answer = (await call("list_versions", dashboard_id="kitchen"))["result"]
+        earlier = [entry["assistantChanges"] for entry in answer["versions"]]
+        return answer["assistantChanges"], earlier
+
+    second = await save(call, kitchen, name="Second", assistantChanges=True)
+    assert await marks() == (True, [False])
+    # The next save is without it, unless the user changed nothing.
+    assert "assistantChanges" not in second
+    same = await save(call, second)
+    assert await marks() == (True, [False])
+
+    third = await save(call, same, name="Third")
+    assert await marks() == (False, [True, False])
+    [marked, _] = await listed(call)
+    restored = await go_back(call, third, marked["updatedAt"])
+
+    assert "assistantChanges" not in restored["result"]["dashboard"]
+    assert await marks() == (True, [False, True, False])
 
 
 async def test_a_save_without_a_change_makes_no_version(

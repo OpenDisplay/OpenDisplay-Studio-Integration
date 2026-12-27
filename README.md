@@ -763,6 +763,31 @@ of **Insert from file…**, you can also tick **Also save as template**.
 Studio keeps up to 100 templates in Home Assistant, so they are in its backups. A template that
 cannot be used any more stays in the list and says why when you click it.
 
+## Let an AI assistant propose a dashboard
+
+If you use an AI assistant with Home Assistant, it can propose a new dashboard or changes to one you
+have. Studio has no AI of its own, and this is off until you turn it on:
+
+1. Open **Settings → Devices & services → OpenDisplay Studio → Configure** and turn on **Let AI
+   assistants use OpenDisplay Studio**. The page says what an assistant can read then. That may go
+   to a cloud provider.
+2. Choose **OpenDisplay Studio** in the settings of your assistant.
+3. Ask it, for example: "Propose a dashboard with the weather and my calendar for the display in the
+   hall."
+
+A proposal only waits. Studio shows it under **Proposals of AI assistants** in the list of
+dashboards, and in the editor of the dashboard that it is about. **Review** shows the dashboard now
+and as proposed, with each change in words. **Apply** puts the changes in the editor as one undo
+step and saves nothing. A new dashboard becomes a Draft. **Discard** forgets the proposal. Proposals
+also go away after 7 days, when Home Assistant restarts, or when you turn this off.
+
+Before you save such changes to a Ready dashboard, Studio names the displays that show it. **Earlier
+versions** says which versions were saved with changes of an assistant.
+
+Only administrators who are signed in can ask for this, so a voice speaker cannot. An assistant can
+only use entities for something new that you share under **Voice assistants**. Before you turn this
+off, deselect OpenDisplay Studio in the settings of the assistant, or it may stop answering.
+
 ## Keep a display up to date
 
 Give each display its usual dashboard, and Studio sends it again when something in it changes, such as

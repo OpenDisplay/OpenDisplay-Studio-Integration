@@ -7,16 +7,17 @@ display settings and a tree of containers, widgets and ODL primitives, and in Ba
 the grid of regions. The order of the items is the order in which they are drawn. Items
 may overlap and carry persistent visibility and position-lock flags.
 
-Studio stores the dashboards with their earlier versions (`versions.py`), and for each display the
-[schedule](#automatic-refreshing), [the rules and messages that run now](#rules), the
-[settings](#margins), a [pause](#pause) and its end, the time of the last update, the [last
-sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot-be-updated). While
-Home Assistant is off it also has the [touch areas](#touch-areas) of the picture on each display. It
-also stores the [group templates](#group-templates) of the Library. The text of a message is never
-stored. For rules it keeps until when their triggers were checked, and for a [list of
-dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
-(ROADMAP 19.9). The options of the config entry keep only whether [AI assistants](#ai-assistants)
-may use Studio.
+Studio stores the dashboards with their earlier versions (`versions.py`). Each may carry one mark,
+`assistantChanges`: it was saved with changes of an [assistant](#ai-assistants). Proposals are only
+in memory. For each display Studio stores the [schedule](#automatic-refreshing), [the rules and
+messages that run now](#rules), the [settings](#margins), a [pause](#pause) and its end, the time of
+the last update, the [last sends](#the-last-sends) and since when [its updates
+fail](#a-display-that-cannot-be-updated). While Home Assistant is off it also has the [touch
+areas](#touch-areas) of the picture on each display. It also stores the [group
+templates](#group-templates) of the Library. The text of a message is never stored. For rules it
+keeps until when their triggers were checked, and for a [list of dashboards](#lists-of-dashboards)
+the place in it. Later it will also keep the user's own looks (ROADMAP 19.9). The options of the
+config entry keep only whether [AI assistants](#ai-assistants) may use Studio.
 
 A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
 one widget in each, and the backend sets the frames.
@@ -1594,6 +1595,13 @@ switch (`assistant_access`).
   version that is stored. If the answer is another one, the user gets that and decides again. Apply
   takes the way of the YAML tab: the same question about web addresses, one undo step and no save. A
   separate Draft and a new dashboard take the way of an import.
+- `takeProposal` in the panel sets `assistantChanges: true` in the dashboard, so undo takes it away.
+  A save stores it. What the store gives out never has it, so the next save is without. Only
+  `list_versions` tells it, of the version in use and of each earlier one. A save that changes
+  nothing keeps it, and going back to a version brings its mark back. It is no content, and copies,
+  files and the YAML tab do not have it.
+- Before a dashboard with the mark is saved as Ready, `assistant-save.ts` reads the displays once
+  and names those that show it: as the usual one, in their list, or by a rule that is on.
 - All assistants together have one check at a time, for at most 40 seconds with waiting. After it was
   stopped, the old drawing can hold its render place until it ends. If a check does not finish or
   fails, the proposal is kept with a warning. If the answer would be too large, it leaves out first

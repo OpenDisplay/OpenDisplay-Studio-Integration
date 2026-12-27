@@ -1098,8 +1098,23 @@ export const strings = {
     },
   },
 
+  /** The question before changes of an AI assistant go into a Ready dashboard. */
+  assistantSave: {
+    title: "Save the changes of the AI assistant?",
+    shown:
+      "This dashboard is Ready. The Media Source changes, and these displays show the changes now or with their next update:",
+    notShown:
+      "This dashboard is Ready. The Media Source changes. No display shows the dashboard by itself.",
+    unknown:
+      "This dashboard is Ready. The Media Source changes. Studio could not find out which displays show the dashboard by themselves.",
+    usual: "usual dashboard",
+    inList: "in the list",
+    rule: (name: string): string => `rule “${name}”`,
+  },
+
   versions: {
     title: "Earlier versions",
+    assistantChanges: "With changes of an AI assistant.",
     hint: "Studio keeps the last 10 saved versions. Going back is saved as a new version, so nothing is lost. The pictures use the data of right now, not of back then.",
     current: (time: string): string => `The version in use was saved ${time}.`,
     list: "Earlier versions, newest first",
