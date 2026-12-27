@@ -251,6 +251,12 @@ export interface DlimgPrimitive extends Turnable {
   focus_y?: number;
   rotate: number;
 }
+/** The whole photo at an address, small and upright, with the size of the original. */
+export interface SmallPicture {
+  picture: string;
+  width: number;
+  height: number;
+}
 export interface ProgressBarPrimitive extends CornerBox, Turnable {
   type: "progress_bar";
   progress: number;

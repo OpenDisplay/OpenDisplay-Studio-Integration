@@ -5,6 +5,7 @@ import {
   durationText,
   intervalsOf,
   isHardOnBattery,
+  intervalFor,
   longestChoices,
   nextUpdateText,
   replacedText,
@@ -178,6 +179,16 @@ describe("what the user can choose", () => {
 
     expect(valuesOf(shortestChoices(display, "en"))).toEqual([null, 5, 10]);
     expect(valuesOf(longestChoices(display, "en"))).toEqual([null, 20, 30]);
+  });
+
+  it("has the one that is short enough for a turn, also one that something else set", () => {
+    expect(intervalFor(displayWith({ minimumMinutes: 13 }), 13)).toBe(13);
+    expect(intervalFor(displayWith({ minimumMinutes: 13 }), 12)).toBe(10);
+    const { limits, ...display } = displayWith();
+    const slow = { ...limits, minimumMinutes: [5, 1440] as const };
+    expect(
+      intervalFor({ ...display, limits: slow } as ScheduledDisplay, 1)
+    ).toBeUndefined();
   });
 
   it("shows a value that something else set, in its place", () => {

@@ -269,6 +269,10 @@ takes JPEG, PNG, WebP, GIF and BMP files up to 16 MB. An iPhone may convert a ph
 to JPEG. If Studio cannot read it, save it as JPEG first. Studio never deletes an uploaded photo, so remove
 what you do not need any more in the media browser of Home Assistant.
 
+A photo that fills its frame, with **cover** or **crop** under **Resize**, keeps its middle. Press **Choose
+the visible part** below it if a head is cut off. You see the whole photo; drag on it until the bright
+part is where it belongs, or use the arrow keys, and press **Use this part**. **Center** goes back to the middle.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/properties.webp" alt="The property panel of a rounded rectangle" width="900">
 </p>
@@ -849,8 +853,8 @@ have a time: a press moves on before that is over.
   page names the dashboard whose time is too short and has two buttons for it: **Allow updates every
   5 minutes**, for example, makes the shortest interval shorter for the whole list, and **Show it for
   15 minutes** gives this dashboard more time. Nothing changes before you save. An interval below 15
-  minutes empties a battery sooner. If you choose a longer shortest interval under **More** than a
-  dashboard is shown, Studio asks there too what to change.
+  minutes empties a battery sooner. If you choose a shortest interval under **More** that is
+  longer than the time of a dashboard, Studio asks there too what to change.
 - **On a battery, fewer turns are better.** Studio says about how many pictures a day the turns cost, if
   each dashboard has a time and the display is not known to be on a cable. What changes in a dashboard
   and what rules show comes on top.

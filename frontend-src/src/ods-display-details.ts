@@ -16,6 +16,7 @@ import {
   scheduleOf,
   shortestChoices,
   usesList,
+  withShortest,
   type Choice,
 } from "./display-schedules";
 import { focusOnce, inputValue } from "./dom";
@@ -26,7 +27,8 @@ import { isOnItsWay } from "./last-sends";
 import { LiveWatch } from "./live-watch";
 import { clockOf, momentText } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
-import { renderAlert } from "./page-parts";
+import { LIST_LENGTH } from "./list-draft";
+import { renderAlert, renderAnswer, renderHelp } from "./page-parts";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
@@ -171,6 +173,8 @@ export class OdsDisplayDetails extends LitElement {
 
   /** A shortest interval that somebody chose, but that is above the time of a dashboard. */
   @state() private wantedShortest?: number | null;
+  /** What was last told about unsaved input. */
+  private wasUnsaved = false;
 
   private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
     api.subscribeSends(connection, this.display.deviceId, tell)
@@ -211,6 +215,13 @@ export class OdsDisplayDetails extends LitElement {
     if (this.shorter.length === 0) this.wantedShortest = undefined;
   }
 
+  protected updated(): void {
+    const isUnsaved = this.wantedShortest !== undefined;
+    if (isUnsaved === this.wasUnsaved) return;
+    this.wasUnsaved = isUnsaved;
+    emit(this, "unsaved-input", { part: "shortestInterval", isUnsaved });
+  }
+
   private onDashboard(event: Event): void {
     const dashboardId = inputValue(event);
     emit(this, "schedule-change", { changes: { dashboardId } });
@@ -232,7 +243,9 @@ export class OdsDisplayDetails extends LitElement {
     const { value } = event.detail;
     const minutes = value === DEFAULT ? null : Number(value);
     if (key === "minimumMinutes") {
-      this.wantedShortest = minutes;
+      const isStored = minutes === scheduleOf(this.display).minimumMinutes;
+      this.wantedShortest = isStored ? undefined : minutes;
+      if (isStored) return;
       // The page asks first what to do with the list.
       if (this.shorter.length > 0) return;
       this.wantedShortest = undefined;
@@ -448,8 +461,8 @@ export class OdsDisplayDetails extends LitElement {
   private renderInterval(
     key: "minimumMinutes" | "longestMinutes",
     label: string,
-    choices: Array<Choice<number | null>>,
-    value = scheduleOf(this.display)[key]
+    display: ScheduledDisplay,
+    choices: Array<Choice<number | null>>
   ): TemplateResult {
     const labels = choices.map(
       (choice) => [String(choice.value ?? DEFAULT), choice.label] as const
@@ -467,7 +480,7 @@ export class OdsDisplayDetails extends LitElement {
         id=${key}
         class="value-field"
         .field=${field}
-        .value=${String(value ?? DEFAULT)}
+        .value=${String(scheduleOf(display)[key] ?? DEFAULT)}
         @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
           this.onInterval(key, event)}
       ></ods-value-field>
@@ -475,63 +488,77 @@ export class OdsDisplayDetails extends LitElement {
   }
 
   /** What to do with a list whose turns are shorter than the interval that was chosen. */
-  private renderQuestion(): TemplateResult | typeof nothing {
-    const { display, dashboards, hass, wantedMinutes, shorter } = this;
-    const [first] = shorter;
-    if (!first) return nothing;
-    const { allowUpdates, showFor, showAllFor, shorterTurn } =
-      strings.displays.list;
+  private renderQuestion(
+    wanted: number,
+    [first, ...others]: ReturnType<typeof shorterTurns>
+  ): TemplateResult {
+    const { display, dashboards } = this;
+    const { language } = this.hass;
+    const text = strings.displays.list;
     const name = entryLabel(first.dashboardId, display, dashboards);
-    const [time, wanted] = [first.minutes, wantedMinutes].map((minutes) =>
-      durationText(minutes, hass.language)
-    );
+    const time = durationText(first.minutes, language);
+    const wantedTime = durationText(wanted, language);
     const interval = intervalFor(display, first.minutes);
-    const showLonger = shorter.length > 1 ? showAllFor : showFor;
+    const showLonger = others.length > 0 ? text.showAllFor : text.showFor;
+    const list = longerTurns(display, wanted);
+    const minimumMinutes = this.wantedShortest;
     return html`
-      ${renderAlert("warning", shorterTurn(name, time, wanted))}
+      ${renderAlert("warning", text.shorterTurn(name, time, wantedTime))}
       <div class="answers">
-        <button
-          type="button"
-          class="change"
-          @click=${() => this.answer({ minimumMinutes: interval })}
-        >
-          ${allowUpdates(durationText(interval, hass.language))}
-        </button>
-        <button
-          type="button"
-          class="change"
-          @click=${() =>
-            this.answer({
-              list: longerTurns(display, wantedMinutes),
-              minimumMinutes: this.wantedShortest,
-            })}
-        >
-          ${showLonger(wanted)}
-        </button>
+        ${
+          interval === undefined
+            ? nothing
+            : renderAnswer(
+                text.allowUpdates(durationText(interval, language)),
+                () => this.answer({ minimumMinutes: interval })
+              )
+        }
+        ${
+          // One of a damaged list can be left. The backend takes no list of one.
+          list.length < LIST_LENGTH[0]
+            ? nothing
+            : renderAnswer(showLonger(wantedTime), () =>
+                this.answer({ list, minimumMinutes })
+              )
+        }
       </div>
+      ${
+        interval === undefined
+          ? nothing
+          : renderHelp(
+              batteryWarning(withShortest(display, interval), language)
+            )
+      }
     `;
   }
 
   private renderIntervals(): TemplateResult {
-    const { display } = this;
+    const { display, shorter, wantedShortest } = this;
     const { language } = this.hass;
     const text = strings.displays;
+    const isAsking = wantedShortest !== undefined;
+    // While the page asks, it shows what the longer turns lead to.
+    const shown = isAsking ? withShortest(display, wantedShortest) : display;
     return html`
       <div class="value-fields">
         ${this.renderInterval(
           "minimumMinutes",
           text.shortest,
-          shortestChoices(display, language),
-          this.shorter.length > 0 ? this.wantedShortest : undefined
+          shown,
+          shortestChoices(shown, language)
         )}
         ${this.renderInterval(
           "longestMinutes",
           text.longest,
-          longestChoices(display, language)
+          shown,
+          longestChoices(shown, language)
         )}
       </div>
-      ${this.renderQuestion()}
-      ${renderAlert("warning", batteryWarning(display, language))}
+      ${
+        isAsking
+          ? this.renderQuestion(this.wantedMinutes, shorter)
+          : renderAlert("warning", batteryWarning(display, language))
+      }
       <p class="field-help">${text.intervalHelp}</p>
     `;
   }

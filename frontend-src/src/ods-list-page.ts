@@ -18,7 +18,6 @@ import {
   choicesHelp,
   durationText,
   hasUsual,
-  intervalsOf,
   runningText,
   scheduleOf,
   usesList,
@@ -29,6 +28,7 @@ import { emit } from "./events";
 import { createId } from "./ids";
 import {
   added,
+  allowing,
   answersTo,
   asSaved,
   changesOf,
@@ -40,8 +40,8 @@ import {
   isNew,
   isPassedOver,
   listProblem,
-  lowersInterval,
   moved,
+  newInterval,
   removed,
   replacesChange,
   rowChoices,
@@ -49,6 +49,7 @@ import {
   sentList,
   TURN_UNITS,
   withNews,
+  withoutOldInterval,
   withRow,
   withStored,
   type Answers,
@@ -60,7 +61,7 @@ import {
 } from "./list-draft";
 import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
-import { renderAlert, renderHelp } from "./page-parts";
+import { renderAlert, renderAnswer, renderHelp } from "./page-parts";
 import { isAboutDashboard } from "./rule-draft";
 import { entryIdsOf, hasAll } from "./schedule-changes";
 import { strings } from "./strings";
@@ -175,6 +176,7 @@ export class OdsListPage extends LitElement {
     if (!this.hasUpdated) {
       this.draft = firstDraft(this.display, this.dashboards);
     } else if (changed.has("display") || changed.has("save")) this.noteNews();
+    this.draft = withoutOldInterval(this.draft, this.display);
   }
 
   protected updated(): void {
@@ -266,8 +268,8 @@ export class OdsListPage extends LitElement {
   }
 
   /** Saving makes the display do that, in the same moment as it gets the list. */
-  private allow(row: DraftRow, minimumMinutes: number): void {
-    this.draft = { ...this.draft, minimumMinutes };
+  private allow(row: DraftRow, minutes: number): void {
+    this.draft = allowing(this.draft, this.display, minutes);
     this.nextFocus = () => this.controlIn(row.key, "input");
   }
 
@@ -453,32 +455,41 @@ export class OdsListPage extends LitElement {
     `;
   }
 
+  private answersTo({ key }: DraftRow): Answers | undefined {
+    return answersTo(this.draft, key, this.asSaved);
+  }
+
   /** What solves that a turn is too short. Nothing of it is stored before the list is saved. */
-  private renderAnswers(row: DraftRow): TemplateResult | typeof nothing {
+  private renderAnswers(
+    row: DraftRow,
+    name: string
+  ): TemplateResult | typeof nothing {
     const { draft, asSaved: display, hass } = this;
-    const answers = answersTo(draft, row.key, display);
+    const answers = this.answersTo(row);
     if (!answers || this.isSaving) return nothing;
     const { interval, minutes, row: time } = answers;
     const { allowUpdates, showFor } = strings.displays.list;
+    const longer = showFor(durationText(minutes, hass.language));
+    const showLonger = renderAnswer(
+      longer,
+      () => this.showFor(row, time),
+      `${name}: ${longer}`
+    );
+    if (interval === undefined) return showLonger;
+    const allowed = allowUpdates(durationText(interval, hass.language));
+    // It is the same for all rows, so only the first one warns.
+    const isFirst = draft.rows.find((one) => this.answersTo(one)) === row;
     const faster = withShortest(display, interval);
     return html`
       <div class="answers">
-        <button
-          type="button"
-          class="change"
-          @click=${() => this.allow(row, interval)}
-        >
-          ${allowUpdates(durationText(interval, hass.language))}
-        </button>
-        <button
-          type="button"
-          class="change"
-          @click=${() => this.showFor(row, time)}
-        >
-          ${showFor(durationText(minutes, hass.language))}
-        </button>
+        ${renderAnswer(
+          allowed,
+          () => this.allow(row, interval),
+          `${name}: ${allowed}`
+        )}
+        ${showLonger}
       </div>
-      ${renderHelp(batteryWarning(faster, hass.language))}
+      ${renderHelp(isFirst ? batteryWarning(faster, hass.language) : "")}
     `;
   }
 
@@ -502,7 +513,7 @@ export class OdsListPage extends LitElement {
         ${renderHelp(isUnseen ? list.passedOver : "")}
         ${renderHelp(needsRule ? list.page.needsRule : "")}
         ${renderAlert("error", time, `time-${row.key}`)}
-        ${this.renderAnswers(row)}
+        ${this.renderAnswers(row, name)}
       </li>
     `;
   }
@@ -536,12 +547,15 @@ export class OdsListPage extends LitElement {
   /** What saving changes about how often the display is updated. */
   private renderInterval(): TemplateResult | typeof nothing {
     const { draft, display, hass } = this;
-    if (!lowersInterval(draft, display)) return nothing;
-    const { shortest } = intervalsOf(this.asSaved);
+    const minutes = newInterval(draft, display);
+    if (minutes === undefined) return nothing;
+    // Beside the buttons of a row it is said for the interval that they offer.
+    const isAsked = draft.rows.some((row) => this.answersTo(row));
+    const warning = batteryWarning(this.asSaved, hass.language);
     const { allows } = strings.displays.list.page;
     return html`
-      ${renderHelp(allows(durationText(shortest, hass.language)))}
-      ${renderAlert("warning", batteryWarning(this.asSaved, hass.language))}
+      ${renderHelp(allows(durationText(minutes, hass.language)))}
+      ${renderAlert("warning", isAsked ? "" : warning)}
     `;
   }
 

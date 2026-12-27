@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   added,
+  allowing,
   answersTo,
   asSaved,
+  changesOf,
   draftOf,
   hasNews,
   isEdited,
@@ -14,6 +16,7 @@ import {
   rowProblems,
   sentList,
   withNews,
+  withoutOldInterval,
   withRow,
   withStored,
   type ListDraft,
@@ -187,7 +190,7 @@ describe("the two answers to a turn that is too short", () => {
   const typed = (draft: ListDraft, key: string, amount: string) =>
     withRow(draft, key, { amount, unit: "minutes" });
   const short = typed(typed(draftOf(LIST), "a", "13"), "b", "7");
-  const allowed = { ...short, minimumMinutes: 5 };
+  const allowed = allowing(short, displayWith(), 5);
 
   it("are an interval for all of them that can be chosen, and a time for the one", () => {
     // 7 minutes are no choice, so the next lower one is offered in both rows.
@@ -207,20 +210,41 @@ describe("the two answers to a turn that is too short", () => {
     expect(problemsOf(longer, "b").time).not.toBe("");
   });
 
-  it("change the interval only with the list, and only while a turn needs it", () => {
-    const saved = asSaved(allowed, displayWith());
-    expect(saved.schedule?.minimumMinutes).toBe(5);
+  it("change the interval only with the list, and only until no turn needs it", () => {
+    const display = displayWith();
+    const saved = asSaved(allowed, display);
     expect(problemsOf(allowed, "b", saved).time).toBe("");
-    const longer = typed(typed(allowed, "a", "20"), "b", "20");
-    expect(asSaved(longer, displayWith())).toEqual(displayWith());
-    // Somebody allowed even more meanwhile. That is not taken back.
-    const others = displayWith({ minimumMinutes: 2 });
-    expect(asSaved(allowed, others)).toEqual(others);
+    expect(changesOf(allowed, display)).toHaveProperty("minimumMinutes", 5);
+    // A number that is being typed anew does not take it back.
+    const typing = withoutOldInterval(
+      typed(typed(allowed, "a", "20"), "b", ""),
+      display
+    );
+    expect(changesOf(typed(typing, "b", "12"), display)?.minimumMinutes).toBe(
+      5
+    );
+    // Once all are long enough it is over, also for a turn that gets too short later.
+    const longer = withoutOldInterval(typed(typing, "b", "20"), display);
+    const later = typed(longer, "a", "12");
+    expect(changesOf(later, display)).not.toHaveProperty("minimumMinutes");
+    expect(problemsOf(later, "a", asSaved(later, display)).time).not.toBe("");
+  });
+
+  it("are given anew once somebody else changed the interval", () => {
+    for (const minimumMinutes of [2, 60]) {
+      const others = displayWith({ minimumMinutes });
+      const draft = withoutOldInterval(allowed, others);
+      expect(changesOf(draft, others)).not.toHaveProperty("minimumMinutes");
+      // Also if it is changed back.
+      expect(changesOf(draft, displayWith())).not.toHaveProperty(
+        "minimumMinutes"
+      );
+    }
   });
 
   it("can be saved for a stored list that nobody edited", () => {
     const slow = displayWith({ minimumMinutes: 60 });
-    const draft = { ...draftOf(LIST), minimumMinutes: 30 };
+    const draft = allowing(draftOf(LIST), slow, 30);
     expect(hasNews(draftOf(LIST), slow)).toBe(false);
     expect(hasNews(draft, slow)).toBe(true);
     expect(isEdited(draft, slow)).toBe(true);
