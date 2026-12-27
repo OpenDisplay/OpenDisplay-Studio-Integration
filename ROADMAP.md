@@ -2786,7 +2786,7 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **c** Draw what is in a turned Inklet or container.
     - [ ] **d** Elements with an angle of their own inside something turned.
     - [ ] **e** The Code view of turned things.
-    - [ ] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
+    - [x] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
     - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
 - [ ] **19.8 Text that shrinks to fit a box.** Use the text fitting from L1
   (`TextFitter.fit` with `min_size`).

@@ -18,10 +18,14 @@ from math import floor
 from typing import Any, Final
 
 from .basic_layout import working_area
+from .flatten import frame_box
 from .item_fit import CORNERS
 from .items import element_label
 from .layout_rules import LAYOUT_PROPERTIES, LAYOUT_RULES
+from .odl import Box
 from .primitives import PrimitiveRegistry, resolve_limit
+from .quarter_turn import turn_of_frames
+from .validation import size_limit
 
 # The sizes of what can be cut off when it does not get small enough. A thin line that
 # stays one pixel wide does no harm.
@@ -121,21 +125,34 @@ def group_on_display(
     """
     Return a validated group for a display that is not the one it was made for.
 
-    On one that is as large or larger it stays as it is, even if it hangs out.
+    On one that is as large or larger it stays as it is, even if it hangs out. A turned
+    group has to fit as it is seen, but its frame is stored upright.
     """
     sides = ("width", "height")
     if all(display[side] >= made_for[side] for side in sides):
         return PlacedGroup(group)
     area = working_area(display["width"], display["height"], display["padding"])
-    factor = min(1, area.width / group["width"], area.height / group["height"])
+    seen = _turned_box(group)
+    factor = min(
+        1,
+        area.width / seen.width,
+        area.height / seen.height,
+        # Only a turned group can fit and still be too long for its upright frame.
+        *(size_limit(display[side]) / group[side] for side in sides),
+    )
     scale = GroupScale(factor, display, primitives)
     scaled = group if factor == 1 else scale.of(group)
-    placed = {
-        **scaled,
-        "x": _within(group["x"], area.x, area.x + area.width - scaled["width"]),
-        "y": _within(group["y"], area.y, area.y + area.height - scaled["height"]),
-    }
+    placed = {**scaled, "x": group["x"], "y": group["y"]}
+    small = _turned_box(placed)
+    placed["x"] += _within(seen.x, area.x, area.right - small.width) - small.x
+    placed["y"] += _within(seen.y, area.y, area.bottom - small.height) - small.y
     return PlacedGroup(placed, scale.templated, scale.minimum)
+
+
+def _turned_box(group: dict[str, Any]) -> Box:
+    """Return the box that a group fills on the display, after its turn."""
+    frame = frame_box(group, 0, 0)
+    return turn_of_frames([(frame, group.get("rotation", 0))]).box(frame)
 
 
 def _within(value: int, first: int, last: int) -> int:

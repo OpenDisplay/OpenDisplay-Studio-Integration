@@ -111,7 +111,7 @@ def converted_widget(
         "background": None,
         "children": children,
     }
-    for key in ("expressions", BINDINGS, LAYOUT_RULES):
+    for key in ("expressions", BINDINGS, LAYOUT_RULES, "rotation"):
         if key in item:
             group[key] = deepcopy(item[key])
     parent = path[-2] if len(path) > 1 else None

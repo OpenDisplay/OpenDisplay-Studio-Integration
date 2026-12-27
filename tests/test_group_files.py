@@ -24,7 +24,11 @@ from custom_components.opendisplay_studio.dashboard_import import (
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.display_change import Installation
 from custom_components.opendisplay_studio.fonts import BUNDLED_FONTS
-from custom_components.opendisplay_studio.group_scale import GroupScale
+from custom_components.opendisplay_studio.group_scale import (
+    GroupScale,
+    group_on_display,
+)
+from custom_components.opendisplay_studio.item_fit import fit_items
 from custom_components.opendisplay_studio.items import MAX_DEPTH, MAX_ITEMS, every_item
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
@@ -33,6 +37,7 @@ from .test_automatic_layout import FLEX, GRID, MASONRY, Studio, draw, same
 from .test_broken_dashboards import nested
 from .test_items import container, dashboard, text
 from .test_widgets import widget_item
+from .turned_dashboards import with_turns
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -339,6 +344,36 @@ class TestAnotherDisplay:
 
         assert result["adjusted"] is False
         assert (result["group"]["x"], result["group"]["width"]) == (-50, 1200)
+
+    @pytest.mark.parametrize(
+        ("size", "upright", "on_display"),
+        [
+            # At 90 degrees it is 100 x 240 pixels, from (370, 30).
+            ((128, 296), (300, 100, 240, 100), (-42, 100, 240, 100)),
+            ((296, 128), (300, 100, 240, 100), (206, 38, 128, 53)),
+            # As long as the display is wide it would be too high to be stored.
+            ((296, 128), (370, -160, 60, 800), (119, -10, 19, 256)),
+        ],
+        ids=["it fits", "too high", "a strip"],
+    )
+    def test_a_turned_group_fits_as_it_is_seen(
+        self,
+        size: tuple[int, int],
+        upright: tuple[int, int, int, int],
+        on_display: tuple[int, int, int, int],
+    ) -> None:
+        sides = ("x", "y", "width", "height")
+        frame = dict(zip(sides, upright, strict=True))
+        group = container("g", [container("in", [text()])], **frame)
+        value = validate_dashboard(dashboard([group]), DEFAULT_REGISTRY)
+        [turned] = with_turns(value, {"g": 90, "in": 270})["items"]
+        display = {**LARGE, "width": size[0], "height": size[1]}
+
+        placed = group_on_display(turned, LARGE, display, DEFAULT_PRIMITIVES).group
+
+        assert tuple(placed[side] for side in sides) == on_display
+        assert (placed["rotation"], placed["children"][0]["rotation"]) == (90, 270)
+        assert fit_items([placed], *size, DEFAULT_PRIMITIVES) == [placed]
 
     def test_what_is_far_out_of_the_group_comes_within_reach(self) -> None:
         group = container("g", [text(x=1500)], width=80, height=40)
