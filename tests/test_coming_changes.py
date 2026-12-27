@@ -58,6 +58,7 @@ class Day:
         # What is on the display, and whether another picture is about to be there.
         self.shown: str | None = None
         self.is_on_its_way = False
+        self.has_arrived = True
         self.delivered_at: datetime | None = None
         self.interval = timedelta()
         # When rules moved the list just now.
@@ -123,6 +124,7 @@ class Day:
             self.delivered_at,
             self.is_on_its_way,
             self.interval,
+            self.has_arrived,
         )
         return coming_changes(plan, display, self.now, self.zone)
 
@@ -496,7 +498,13 @@ class TestAList:
             ("10:30", "a", "turn"),
         ]
 
-        # A rule with an end does not wait, and B comes at once after it.
+        # A rule with an end lets nothing wait, also if it shows the same dashboard.
+        day.times["Next"][1] = FixedTime(time(10, 16), EVERY_DAY)
+        day.add("Same", "10:02", minutes=3, shows="b")
+        assert day.lines()[1:3] == [("10:12", "c", "turn"), ("10:16", "a", "Next")]
+        del day.rules[-1]
+
+        # It does not wait itself, and B comes at once after it.
         day.times["Next"].pop()
         day.add("L", "10:05", minutes=1)
         day.add("Back", "10:18", move="previous")
@@ -518,6 +526,31 @@ class TestAList:
         assert day.lines(Paused(at("10:04")))[:2] == [
             ("10:04", "a", "pause_ended"),
             ("10:20", "b", "turn"),
+        ]
+
+    def test_a_rule_ends_before_its_picture_may_go(self) -> None:
+        """Then A is there, which nobody wants any more. So nothing waits."""
+        day = Day(at("10:09"))
+        day.take_turns(("a", 10), ("b", 10), ("c", 10))
+        day.delivered_at, day.interval = day.now, timedelta(minutes=10)
+        day.add("L", "10:10", minutes=4)
+        day.add("Next", "10:26", move="next")
+        paused = Paused(at("10:12"))
+        assert day.lines(paused)[:4] == [
+            ("10:12", "l", "pause_ended"),
+            ("10:14", "b", "rule_ended"),
+            ("10:24", "c", "turn"),
+            ("10:26", "a", "Next"),
+        ]
+
+        # Another rule goes on below it.
+        day.rules.insert(0, day.rules.pop())
+        day.add("K", "10:09:30", minutes=6)
+        assert day.lines(paused)[:4] == [
+            ("10:12", "l", "pause_ended"),
+            ("10:14", "k", "rule_ended"),
+            ("10:15:30", "b", "rule_ended"),
+            ("10:25:30", "c", "turn"),
         ]
 
     def test_a_rule_moved_it_just_now(self) -> None:
@@ -598,12 +631,16 @@ class TestAList:
         day.take_turns(("b", 30), ("c", 30), arrived=False)
         day.shown = "a"
         day.add("L", "10:10", minutes=10)
-
-        assert day.lines()[:3] == [
+        expected = [
             ("10:10", "l", "L"),
             ("10:20", "b", "rule_ended"),
             ("10:50", "c", "turn"),
         ]
+        assert day.lines()[:3] == expected
+
+        # Its first picture failed, and nobody knows of another one.
+        day.shown, day.has_arrived = "b", False
+        assert day.lines()[:3] == expected
 
     def test_many_turns_are_not_looked_at(
         self, monkeypatch: pytest.MonkeyPatch

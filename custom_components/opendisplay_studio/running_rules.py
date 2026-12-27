@@ -47,6 +47,7 @@ from .what_runs import (
     Running,
     Target,
     ends_at,
+    nobody_wants,
     restored_running,
     still_running,
     what_should_show,
@@ -1194,17 +1195,14 @@ class RunningRules:
     def _what_is_over(
         self, device_id: str, target: Target, ended: list[Running]
     ) -> set[str]:
-        """
-        Return the dashboards that a display may show although nothing asks for them.
-
-        The normal one is among them only if a rule that just ended showed it.
-        """
-        normal_id = self._studio.schedules.normal_dashboard_id(device_id)
-        wanted = self._dashboards_of(device_id, self.still_running(device_id))
-        if normal_id and normal_id not in self._dashboards_of(device_id, ended):
-            wanted.add(normal_id)
-        shown = self._showing(device_id).dashboards
-        return set(shown - wanted - {target.dashboard_id})
+        """Return the dashboards that a display may show although it should not."""
+        return nobody_wants(
+            set(self._showing(device_id).dashboards),
+            target.dashboard_id,
+            self._studio.schedules.normal_dashboard_id(device_id),
+            running=self._dashboards_of(device_id, self.still_running(device_id)),
+            ended=self._dashboards_of(device_id, ended),
+        )
 
     def _stop_timer(self) -> None:
         if self._cancel_timer is not None:

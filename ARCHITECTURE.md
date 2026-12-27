@@ -501,7 +501,9 @@ second copy of the rules. `Plan` is what the owner knows, and `Display` what bel
 - A step of a rule that is not urgent is told for when the rule fires, but its picture waits for the
   shortest interval since the last delivery, and the time of its turn counts from then. The forecast
   keeps what is on the display and since when (`_there_id`, `_delivered_at`), and what is still to
-  arrive (`_picture_at`), apart from what should be shown.
+  arrive (`_picture_at`), apart from what should be shown. A picture that failed is not there. A
+  rule in a hurry also speeds up a picture that waits, and nothing waits if nobody wants any more
+  what is there (`nobody_wants`, which `RunningRules` uses too).
 - A rule that has reached its limit now starts nothing until that hour is over, unless it only lasts
   longer. The panel is told when that begins. Unknown are other triggers, a limit that will be
   reached, and starts that are made up for.

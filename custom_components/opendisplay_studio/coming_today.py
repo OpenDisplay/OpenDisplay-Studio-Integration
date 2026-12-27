@@ -102,13 +102,15 @@ class ComingToday:
             turns,
             {rule_id: at for rule_id, at in moves.items() if at is not None},
         )
+        latest = studio.sent_pictures.latest(device_id)
         display = Display(
             lambda one: dashboard_problem(self._hass, one, device_id) is None,
             studio.pauses.current(device_id),
             studio.running_rules.shown_dashboard(device_id),
-            studio.delivery_times.last(device_id),
+            studio.delivery_times.last_known(device_id),
             _is_on_its_way(studio, device_id),
             studio.schedules.minimum_interval(device_id),
+            has_arrived=latest is None or latest.counts_from is not None,
         )
         now, zone = dt_util.utcnow(), dt_util.get_default_time_zone()
         return coming_changes(plan, display, now, zone)

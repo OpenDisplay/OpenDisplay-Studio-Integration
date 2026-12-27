@@ -33,6 +33,7 @@ from .what_runs import (
     Running,
     Target,
     ends_at,
+    nobody_wants,
     still_running,
     what_should_show,
     with_started,
@@ -84,6 +85,8 @@ class Display(NamedTuple):
     # Whether another picture is about to get there. False if it fails or sleeps.
     is_on_its_way: bool = False
     minimum_interval: timedelta = timedelta()
+    # Whether the last picture got there. If not, `shown_id` only may be there.
+    has_arrived: bool = True
 
 
 class ComingChange(NamedTuple):
@@ -263,12 +266,14 @@ class _Day:
         self._asked = max((one.asked for one in self._running), default=0)
         self._moved_at = dict(plan.moved_at)
         self.dashboard_id = self._shown()
+        # What may be there, and what surely is.
         self._there_id = display.shown_id
+        self._arrived_id = display.shown_id if display.has_arrived else None
         self._delivered_at = display.delivered_at
         # When the display gets the dashboard that it should show. None if it has it, or
         # if nobody knows. Until then a turn has not arrived.
         self._picture_at: datetime | None = None
-        if self._paused is None and self.dashboard_id != self._there_id:
+        if self._paused is None and self.dashboard_id != self._arrived_id:
             self._expect_first(now, is_on_its_way=display.is_on_its_way)
 
     def _expect_first(self, now: datetime, *, is_on_its_way: bool) -> None:
@@ -374,39 +379,53 @@ class _Day:
                 shown = self._shown()
                 ended = ComingChange(moment, None, "rule_ended")
                 change, is_hurried = (begun, hurries) if is_step else (ended, is_over)
+            elif is_step:
+                is_hurried = is_hurried or hurries
         self._note_same(moment)
         self.dashboard_id = shown
         if is_resumed or has_moved or shown != before:
             wait = timedelta() if is_hurried else self._interval
             self._expect(max(moment, (self._delivered_at or moment - wait) + wait))
             self._arrive(moment)
+        elif is_hurried and self._picture_at is not None:
+            # It is still on its way, and must not wait any longer.
+            self._expect(moment)
+            self._arrive(moment)
         if shown in (None, before):
             return None
         return change._replace(dashboard_id=shown)
 
-    def _dashboards_of(self, running: tuple[Running, ...]) -> set[str | None]:
+    def _dashboards_of(self, running: tuple[Running, ...]) -> set[str]:
         rules = [self._find_rule(one.rule_id) for one in running]
-        return {rule.dashboard_id or self._normal_id for rule in rules if rule}
+        shown = {rule.dashboard_id or self._normal_id for rule in rules if rule}
+        return {dashboard_id for dashboard_id in shown if dashboard_id}
 
     def _is_there_what_ended(
         self, before: Target | None, ran: tuple[Running, ...]
     ) -> bool:
         """
-        Return whether the display still has what a rule showed that is over.
+        Return whether rules ended, and the display still has what nobody wants now.
 
-        `RunningRules` decides it the same way when nothing starts.
+        `RunningRules` lets the return wait for nothing then.
         """
         there_id, target = self._there_id, self._target()
         if before is None or target is None or there_id in (None, target.dashboard_id):
             return False
-        if before.is_normal and target.is_normal:
+        ended = tuple(one for one in ran if one not in self._running)
+        is_same = before.dashboard_id == target.dashboard_id
+        if not ended or (before.is_normal and target.is_normal and not is_same):
             return False
         if before.rule is not None and before.dashboard_id == there_id:
             return True
-        ended = self._dashboards_of(
-            tuple(one for one in ran if one not in self._running)
+        return bool(
+            nobody_wants(
+                {there_id},
+                target.dashboard_id,
+                self._normal_id,
+                running=self._dashboards_of(self._running),
+                ended=self._dashboards_of(ended),
+            )
         )
-        return there_id in ended - self._dashboards_of(self._running)
 
     def _catch_up(self, moment: datetime) -> None:
         """Let pictures arrive and turns pass until a moment, however many that are."""
@@ -458,7 +477,7 @@ class _Day:
         """Let the picture of what should be shown arrive then, if it is not there."""
         self._picture_at = None
         shown = self._shown()
-        if self._paused is not None or shown in (None, self._there_id):
+        if self._paused is not None or shown in (None, self._arrived_id):
             return
         self._picture_at = arrives_at
         if self._place is not None and self._is_turn_wanted:
@@ -470,7 +489,8 @@ class _Day:
         if arrived_at is None or arrived_at > moment:
             return
         self._picture_at = None
-        self._there_id, self._delivered_at = self._shown(), arrived_at
+        self._there_id = self._arrived_id = self._shown()
+        self._delivered_at = arrived_at
         if (
             place is not None
             and not place.has_arrived
@@ -487,7 +507,7 @@ class _Day:
         place = self._place
         if place is None or place.has_arrived or not self._is_turn_wanted:
             return
-        if self._there_id == self._shown():
+        if self._arrived_id == self._shown():
             since = min(place.since, moment)
             self._place = replace(place, since=since, has_arrived=True)
 

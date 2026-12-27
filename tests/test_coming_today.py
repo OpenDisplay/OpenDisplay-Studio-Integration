@@ -123,6 +123,15 @@ async def test_the_day_goes_as_it_was_told(wall: Wall, listener: Listener) -> No
         shown = wall.target
     assert seen == [(minute, name) for minute, name, _ in told[1:]]
 
+    # To work it out changes nothing, also not if the clock went back meanwhile.
+    delivery_times = wall.studio.delivery_times
+    delivered_at = delivery_times.last(wall.hall)
+    wall.home.clock.move_to(at(-HOUR))
+    listener.note()
+    wall.home.clock.move_to(at(MIDNIGHT))
+    assert delivered_at is not None
+    assert delivery_times.last(wall.hall) == delivered_at
+
 
 @pytest.mark.usefixtures("uploads")
 class TestTheClock:
@@ -239,7 +248,8 @@ class Line(NamedTuple):
 
     minute: float
     dashboard: str | None
-    why: str
+    cause: str
+    rule: str | None = None
     in_turn_until: float | None = None
 
 
@@ -298,10 +308,13 @@ class ListDay:
         expected = await self._live_on(resumes_at, step)
         told = [
             Line(
-                *line,
+                minute,
+                name,
+                item["cause"],
+                item.get("ruleName"),
                 _minute(item["inTurnUntil"]) if "inTurnUntil" in item else None,
             )
-            for item, line in zip(items, self.listener.lines, strict=True)
+            for item, (minute, name, _) in zip(items, self.listener.lines, strict=True)
         ]
         assert told == expected[:30]
         assert self.listener.is_cut == (len(expected) > 30)
@@ -322,14 +335,14 @@ class ListDay:
             assert place is not None
             [entry] = [one for one in place.entries if one.id == place.place.entry_id]
             is_changed = target.dashboard_id != before.dashboard_id
-            why = self._why(before, target, ran, now)
+            cause, rule = self._why(before, target, ran, now)
             before, ran = target, rules.still_running(hall)
             if resumes_at is not None and now < resumes_at:
                 continue
             if now == resumes_at:
-                is_changed, why = True, "pause_ended"
+                is_changed, cause, rule = True, "pause_ended", None
             is_hidden = not target.is_from_list
-            is_more = why == "turn" and in_a_row >= 3 and entry.minutes
+            is_more = cause == "turn" and in_a_row >= 3 and entry.minutes
             if is_changed and is_more and not is_hidden:
                 left_out += 1
                 continue
@@ -338,23 +351,23 @@ class ListDay:
                     lines[-1] = lines[-1]._replace(in_turn_until=minute)
                 left_out = 0
             if is_changed:
-                lines.append(Line(minute, names[target.dashboard_id], why))
+                lines.append(Line(minute, names[target.dashboard_id], cause, rule))
             if is_changed or is_hidden:
-                in_a_row = 0 if is_hidden or why != "turn" else in_a_row + 1
+                in_a_row = 0 if is_hidden or cause != "turn" else in_a_row + 1
         if left_out:
             lines[-1] = lines[-1]._replace(in_turn_until=MIDNIGHT)
         return lines
 
     def _why(
         self, before: Target, target: Target, ran: tuple[Running, ...], now: datetime
-    ) -> str:
-        """Return why another dashboard is shown, from what `RunningRules` knows."""
+    ) -> tuple[str, str | None]:
+        """Return why another one is shown, and the rule, as `RunningRules` knows it."""
         rules, hall = self.wall.studio.running_rules, self.wall.hall
         for rule in self.wall.rules.values():
             if rule.move and rules.moved_at(hall, rule.id) == now:
                 turns = rules.places.turns(hall)
                 if turns is not None and turns.place.moved_by is not None:
-                    return rule.name
+                    return rule.move, rule.name
         # What would be shown if no rule had begun now.
         goes_on = {one.rule_id for one in rules.still_running(hall)}
         below = [one.rule_id for one in ran if one.rule_id in goes_on]
@@ -364,10 +377,10 @@ class ListDay:
         if found is not None and target.rule is not None and found.started_at == now:
             usual = self.wall.studio.schedules.normal_dashboard_id(hall)
             if target.dashboard_id != (exposed or usual):
-                return target.rule.name
+                return "rule", target.rule.name
         is_over = before.running is not None and before.running.rule_id not in goes_on
         hid_turns = not (before.is_from_list or before.is_normal)
-        return "rule_ended" if is_over and (hid_turns or exposed) else "turn"
+        return "rule_ended" if is_over and (hid_turns or exposed) else "turn", None
 
 
 @pytest.mark.usefixtures("uploads")
@@ -521,6 +534,7 @@ async def test_a_display_that_fails_is_no_news_all_the_time(
     # What comes is never the only news, so nothing is sent because of it alone.
     others = [{**hall, "coming": None} for [hall] in news]
     assert all(one != before for before, one in pairwise(others))
-    # It is new at each of the six turns, and as each of three attempts begins and ends.
+    # It is new at each of the six turns, as the first attempt ends, and as each of five
+    # more begins and ends.
     told = [hall["coming"] for [hall] in news]
-    assert sum(one != before for before, one in pairwise(told)) == 6 + 2 * 3
+    assert sum(one != before for before, one in pairwise(told)) == 6 + 1 + 2 * 5

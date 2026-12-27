@@ -167,6 +167,26 @@ def _stays(running: Running, find_rule: FindRule) -> bool:
     return rule is not None and not rule.has_end
 
 
+def nobody_wants(
+    shown: set[str],
+    target_id: str,
+    normal_id: str | None,
+    *,
+    running: set[str],
+    ended: set[str],
+) -> set[str]:
+    """
+    Return the dashboards that a display may show although nothing asks for them.
+
+    `running` and `ended` are the dashboards of the rules that go on, and that just
+    ended. The normal one is returned only if a rule that ended showed it.
+    """
+    wanted = {target_id, *running}
+    if normal_id and normal_id not in ended:
+        wanted.add(normal_id)
+    return shown - wanted
+
+
 def what_should_show(
     running: tuple[Running, ...],
     find_rule: FindRule,
