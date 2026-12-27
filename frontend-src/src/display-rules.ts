@@ -199,7 +199,12 @@ export const isChangedAs = (
   if (change.type === "delete") {
     return !rules.some(({ id }) => id === change.id);
   }
-  return rules.some((rule) => isUsable(rule) && isSameRule(rule, change.rule));
+  const usable = rules.filter(isUsable);
+  if (change.type === "turn") {
+    const { id, enabled } = change;
+    return usable.some((rule) => rule.id === id && rule.enabled === enabled);
+  }
+  return usable.some((rule) => isSameRule(rule, change.rule));
 };
 
 /** Why a change of a rule was not stored, or that nobody knows. */

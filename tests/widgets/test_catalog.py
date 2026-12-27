@@ -61,6 +61,11 @@ CASES = [
 ]
 
 
+def built_in_state(widget_id: str, state_id: str) -> dict[str, Any]:
+    """Return a copy that the test may change. The files are read only once."""
+    return deepcopy(STATES[widget_id][state_id])
+
+
 def anchors_inside(elements: list[dict[str, Any]], size: tuple[int, int]) -> list[str]:
     """Name every element whose anchor lies outside the frame."""
     width, height = size
@@ -78,7 +83,7 @@ def anchors_inside(elements: list[dict[str, Any]], size: tuple[int, int]) -> lis
 async def draw_state(
     widget_id: str, state_id: str, size: tuple[int, int], palette: str
 ) -> tuple[Image.Image, list[dict[str, Any]]]:
-    state = deepcopy(STATES[widget_id][state_id])
+    state = built_in_state(widget_id, state_id)
     context = context_for(DEFAULT_REGISTRY, widget_id, state, size, palette)
     return await draw(context, DEFAULT_REGISTRY.renderer(widget_id))
 

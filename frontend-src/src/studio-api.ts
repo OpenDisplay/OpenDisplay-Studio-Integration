@@ -469,33 +469,39 @@ export const changeDisplayPause = async (
   );
 };
 
-/** Stores or deletes a rule of a display, or ends what runs. */
+/** What one of the commands about the rules of a display needs. */
+const ruleCommand = (change: RuleChange): Record<string, unknown> => {
+  switch (change.type) {
+    case "store":
+      return {
+        type: "opendisplay_studio/set_display_rule",
+        rule: change.rule,
+        based_on: change.basedOn,
+      };
+    case "turn":
+      return {
+        type: "opendisplay_studio/turn_display_rule",
+        rule_id: change.id,
+        enabled: change.enabled,
+      };
+    case "delete":
+      return {
+        type: "opendisplay_studio/delete_display_rule",
+        rule_id: change.id,
+      };
+    case "end":
+      return { type: "opendisplay_studio/end_display_rules" };
+  }
+};
+
+/** Stores, turns or deletes a rule of a display, or ends what runs. */
 export const changeDisplayRules = async (
   hass: HomeAssistant,
   deviceId: string,
   change: RuleChange
 ): Promise<void> => {
-  const target = { device_id: deviceId };
-  if (change.type === "end") {
-    await hass.callWS({
-      type: "opendisplay_studio/end_display_rules",
-      ...target,
-    });
-    return;
-  }
-  await hass.callWS(
-    change.type === "delete"
-      ? {
-          type: "opendisplay_studio/delete_display_rule",
-          ...target,
-          rule_id: change.id,
-        }
-      : {
-          type: "opendisplay_studio/set_display_rule",
-          ...target,
-          rule: change.rule,
-        }
-  );
+  const command = ruleCommand(change);
+  await hass.callWS({ ...command, device_id: deviceId });
 };
 
 /** The file for a dashboard as the panel has it, saved or not. */

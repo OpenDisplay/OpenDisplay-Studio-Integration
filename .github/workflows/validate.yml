@@ -43,7 +43,9 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy custom_components/opendisplay_studio scripts
-      - run: pytest
+      - run: >-
+          pytest --cov=custom_components.opendisplay_studio
+          --cov-report=term-missing
 
   frontend-install:
     runs-on: ubuntu-latest

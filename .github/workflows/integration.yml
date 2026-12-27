@@ -99,12 +99,16 @@ jobs:
           path: build/wheels
           retention-days: 30
 
-  checks:
-    name: Checks
+  # Two jobs share the test suite. scripts/integration/suite_parts.py divides it. They are
+  # no matrix, because that has only one result, which can hide a job that never started.
+  tests-1:
+    name: Tests (1/2)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    steps:
+    env:
+      PART: 1
+    steps: &test-steps
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.studio }}
@@ -124,22 +128,25 @@ jobs:
           python -m scripts.integration.environment build/environment \
             --home-assistant "$HOME_ASSISTANT" --wheels build/wheels
           echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
-      # Every check runs, also after another one failed.
+      # Every check runs, also after another one failed. Those before the tests run once.
       - run: ruff check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - run: ruff format --check .
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - run: mypy custom_components/opendisplay_studio scripts
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
       - name: Check the layout schema
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
         run: python -m scripts.layout_schema --check
       - name: Test
         id: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: >-
-          python -m pytest -n 4 --dist worksteal
-          --basetemp=build/pytest --junitxml=build/results/pytest.xml
+        run: |
+          selection=$(python -m scripts.integration.suite_parts "$PART")
+          echo "The coverage below is that of part $PART alone. The other job may reach more."
+          python -m pytest $selection -n 4 --dist worksteal \
+            --basetemp=build/pytest --junitxml=build/results/pytest.xml \
+            --cov=custom_components.opendisplay_studio --cov-report=term-missing
       - name: Refuse skipped tests
         if: ${{ !cancelled() && steps.test.outcome == 'success' }}
         run: python -m scripts.integration.skipped_tests build/results/pytest.xml
@@ -151,12 +158,21 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: checks
+          name: tests-${{ env.PART }}
           # The pictures show golden images that failed: expected, drawn and marked.
           path: |
             build/results
             build/pytest/**/golden-*.png
           retention-days: 30
+
+  tests-2:
+    name: Tests (2/2)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PART: 2
+    steps: *test-steps
 
   missing-wheel:
     name: Set up Studio without a wheel of odl-taffy
@@ -285,3 +301,21 @@ jobs:
             build/actual
           if-no-files-found: ignore
           retention-days: 30
+
+  # The scripts that merge pull requests look for this name. A job that is skipped counts
+  # as passed on GitHub, so this one always runs and fails unless all others succeeded.
+  checks:
+    name: Checks
+    needs: [build, tests-1, tests-2, missing-wheel, legacy-dashboards]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that all other jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            test "$result" = success
+          done

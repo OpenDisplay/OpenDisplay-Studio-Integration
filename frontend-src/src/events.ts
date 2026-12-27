@@ -12,6 +12,7 @@ import type { CanvasRoom } from "./hint-place";
 import type { SendTarget } from "./send-targets";
 import type { SheetHeight } from "./sheet-heights";
 import type { ContainerLayout } from "./layout-controls";
+import type { RuleEnd } from "./rule-end";
 import type { LayoutRuleValues } from "./layout-schema";
 import type { PackageReference } from "./package-work";
 import type { ReadyMadeLayout } from "./ready-made-layouts";
@@ -108,6 +109,8 @@ export interface OdsEventMap {
   "battery-mark-change": { shown: boolean };
   "pause-change": { change: PauseChange };
   "rule-change": { change: RuleChange };
+  /** How long a rule lasts, as it is typed. */
+  "rule-end-change": { end: RuleEnd };
   /** Opens the page of a rule. */
   "rule-edit": { ruleId: string };
   /** The display has the rule now as its page sent it, although no answer said so. */

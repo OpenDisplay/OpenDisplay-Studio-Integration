@@ -67,7 +67,14 @@ def one(element: Element, fit: Fit = HALF) -> Element:
 
 
 def colors_of(image: Image.Image) -> set[Any]:
-    return {color for _, color in image.convert("RGB").getcolors(1 << 24) or ()}
+    with image.convert("RGB") as picture:
+        # Room for few colors is much faster, and None says that there are more.
+        # No picture has more colors than pixels.
+        colors = picture.getcolors(256) or picture.getcolors(
+            picture.width * picture.height
+        )
+    assert colors is not None
+    return {color for _, color in colors}
 
 
 def mixed(colors: set[Any]) -> set[Any]:

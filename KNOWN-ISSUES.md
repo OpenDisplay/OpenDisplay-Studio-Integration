@@ -182,17 +182,6 @@ Send the dashboard again for a picture with current data.
 Accepted: All displays share 16 MiB of memory for pictures. The log is stored separately.
 Since: 15.16a
 
-## Switching a rule on or off can undo another edit
-Two people changing the same rule at once can overwrite each other. Refresh before switching.
-Planned: 15.2d
-Since: 15.2c
-
-## You may be unable to switch off a rule at the size limit
-At exactly 16 KiB, changing `true` to `false` can put the rule one byte over the limit.
-Pause updates on the display if you need to stop automatic sends.
-Planned: 15.2d
-Since: 15.2c
-
 ## Focus can move off screen after deleting a rule
 On a small screen the heading may be above the visible rules. Scroll up to find it.
 Accepted: Studio focuses the heading without scrolling the page.
@@ -310,6 +299,9 @@ not tested. On newer ones only the setup and the drawing of old dashboards are.
 Accepted: One version keeps the tests fast.
 Since: 2026-12-26
 
+## What starts a rule cannot be changed in the panel
+The page of a rule changes everything else, and says that this stays.
+Planned: 15.2d3
 ## Two rules at the same time of the day may start in another order than Studio foresees
 Home Assistant waits a random part of a second before each. Studio says that the one that is later in the
 list of rules wins. It can be the other one, and then a display shows that.
@@ -387,3 +379,8 @@ Choosing `{}` beside an entity in a text starts a template that Home Assistant w
 Use the entity without a template to keep all of this.
 Accepted: The template stays easy to read.
 Since: 19.3b
+## A rule can seem changed by somebody else after a save without an answer
+If the connection is lost while a rule is saved, and you change it further before Studio hears that it was stored,
+the next save says that the rule was changed meanwhile. That was your own save. Look at it and save again.
+Accepted: Nothing is lost, and Studio cannot tell who stored it.
+Since: 15.2d2

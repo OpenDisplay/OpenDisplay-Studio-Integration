@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, cast, override
 
 from .const import DOMAIN, LOGGER
 from .devices import power_source
 from .display_entries import DisplayEntries, EntryKind
-from .rules import MAX_RULES, DamagedRule, Rule, RuleRefusedError, stored_rules
+from .rules import (
+    MAX_RULES,
+    DamagedRule,
+    Rule,
+    RuleRefusedError,
+    is_same_json,
+    stored_rules,
+)
 from .schedules import (
     LONGEST_INTERVAL,
     Schedule,
@@ -20,6 +28,8 @@ from .send_rules import MINIMUM_INTERVALS
 from .validation import DashboardValidationError, fail
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
     from . import OpenDisplayStudioData
@@ -174,11 +184,16 @@ class ScheduleStore(DisplayEntries[Schedule]):
         """
         Store a new rule of a display, or raise why it cannot have one.
 
-        `name` is that of the display, for the error.
+        `name` is that of the display, for the error. The same rule with the same ID can
+        be there already: whoever sends it got no answer and tries again.
         """
 
         def add(stored: object) -> dict[str, Any]:
             entry = _entry(stored)
+            for known in parse_schedule(name, entry).rules:
+                if known.id == rule.id:
+                    _check_same(name, known, rule)
+                    return entry
             if self.normal_dashboard_id(device_id) is None:
                 message = f"{name}: choose the dashboard that it shows without a rule"
                 raise RuleRefusedError("no_normal_dashboard", message)
@@ -191,18 +206,59 @@ class ScheduleStore(DisplayEntries[Schedule]):
         await self._async_store(device_id, name, add)
 
     async def async_replace_rule(
-        self, device_id: str, name: str, rule_id: str, rule: Rule | None
+        self,
+        device_id: str,
+        name: str,
+        rule_id: str,
+        rule: Rule | None,
+        *,
+        based_on: dict[str, Any] | None = None,
     ) -> None:
-        """Store a rule in the place of another one, or delete that if it is None."""
+        """
+        Store a rule in the place of another one, or delete that if it is None.
 
-        def replace(stored: object) -> dict[str, Any]:
+        `based_on` is the rule that the user started from. If another one is stored by
+        now, that raises an error, unless it is the new one already.
+        """
+
+        def replaced(known: Rule | DamagedRule) -> Rule | None:
+            if based_on is not None and not is_same_json(_as_dict(known), based_on):
+                _check_same(name, known, rule)
+            return rule
+
+        await self._async_change_rule(device_id, name, rule_id, replaced)
+
+    async def async_turn_rule(
+        self, device_id: str, name: str, rule_id: str, *, is_enabled: bool
+    ) -> None:
+        """Turn a rule on or off. Everything else stays as it is stored."""
+
+        def turned(known: Rule | DamagedRule) -> Rule:
+            if isinstance(known, DamagedRule):
+                fail(known.error)
+            return replace(known, is_enabled=is_enabled)
+
+        await self._async_change_rule(device_id, name, rule_id, turned)
+
+    async def _async_change_rule(
+        self,
+        device_id: str,
+        name: str,
+        rule_id: str,
+        change: Callable[[Rule | DamagedRule], Rule | None],
+    ) -> None:
+        """Store what `change` makes of a rule. None deletes it."""
+
+        def changed(stored: object) -> dict[str, Any]:
             entry = _entry(stored)
-            ids = [known.id for known in parse_schedule(name, entry).rules]
+            known = parse_schedule(name, entry).rules
+            ids = [one.id for one in known]
             if rule_id not in ids:
                 message = f"{name}: there is no rule with the ID {rule_id}"
                 raise RuleRefusedError("rule_unknown", message)
             index = ids.index(rule_id)
             rules = stored_rules(entry["rules"])
+            rule = change(known[index])
             new = [] if rule is None else [rule.as_dict()]
             rules = [*rules[:index], *new, *rules[index + 1 :]]
             if rules:
@@ -210,7 +266,18 @@ class ScheduleStore(DisplayEntries[Schedule]):
             # Without rules the entry looks as before the first one.
             return {key: value for key, value in entry.items() if key != "rules"}
 
-        await self._async_store(device_id, name, replace)
+        await self._async_store(device_id, name, changed)
+
+
+def _as_dict(rule: Rule | DamagedRule | None) -> dict[str, Any] | None:
+    return rule.as_dict() if isinstance(rule, Rule) else None
+
+
+def _check_same(name: str, known: Rule | DamagedRule, rule: Rule | None) -> None:
+    """Refuse a rule if somebody else has stored another one in its place."""
+    if not is_same_json(_as_dict(known), _as_dict(rule)):
+        message = f"{name}: the rule {known.id} was changed meanwhile"
+        raise RuleRefusedError("rule_changed", message)
 
 
 def _entry(stored: object) -> dict[str, Any]:

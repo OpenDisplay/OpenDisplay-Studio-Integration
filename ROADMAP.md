@@ -1377,6 +1377,10 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
   - [x] Parallelize pull request checks to reduce elapsed CI time. Split Playwright across
     four jobs and run the full suite with four workers per Home Assistant version. Keep
     all checks and failure artifacts. Run Ruff and the TypeScript compiler once each.
+  - [x] Divide the backend tests between two jobs with one overall result, `Checks`. Read the
+    states of the built-in widgets once in the slow tests, and count colors without room for 16
+    million. Measure the coverage only on GitHub. No test was removed. The aim is half of the
+    584 seconds that pytest took in Integration 52023827872; the first run has to confirm it.
   - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
     in English, German and Polish. Keep the four corners, the four inner points and
     the first intermediate width at minimum height, where Room status can lose its
@@ -2398,7 +2402,7 @@ the same display.
       changed. What starts it and how long it lasts stay as they are. A refusal stands at the
       dashboard, and leaving with changes asks. What somebody else changed is kept once the page
       knows it, or the page says that saving replaces it.
-    - [ ] **15.2d2** How long a rule lasts and whether it shows at once, with refusals at their
+    - [x] **15.2d2** How long a rule lasts and whether it shows at once, with refusals at their
       fields. A rule that was deleted meanwhile can be saved as a new one. A save that began from an
       older rule is refused by the backend, and the switch has a command of its own.
     - [ ] **15.2d3** Rules are made: the trigger picker, `Add a rule`, the empty state and the limits.

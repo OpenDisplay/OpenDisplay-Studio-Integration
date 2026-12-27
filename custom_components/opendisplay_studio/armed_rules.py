@@ -35,7 +35,7 @@ from .rule_triggers import (
     press_in,
     stop_trigger,
 )
-from .rules import Rule, RuleRefusedError
+from .rules import Rule, RuleRefusedError, is_same_json
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -187,7 +187,7 @@ class ArmedRules:
         rules = self._known[device_id] = self._rules_of(device_id)
         for rule_id, rule in known.items():
             now = rules.get(rule_id)
-            if now is None or now.triggers != rule.triggers:
+            if now is None or not is_same_json(now.triggers, rule.triggers):
                 self._disarm((device_id, rule_id))
         tasks = []
         for rule in rules.values():

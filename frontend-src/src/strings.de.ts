@@ -520,6 +520,8 @@ export const german: StringsOverride = {
           "Studio kann diese Regel nicht speichern. Es wurde nichts geändert.",
         invalid_trigger:
           "Home Assistant akzeptiert nicht, was diese Regel startet. Es wurde nichts geändert.",
+        rule_changed:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde nichts gespeichert. Bearbeite sie noch einmal.",
         rule_unknown: "Diese Regel wurde schon gelöscht.",
         too_many_rules:
           "Ein Display kann höchstens 20 Regeln haben. Lösche zuerst eine davon.",
@@ -531,11 +533,45 @@ export const german: StringsOverride = {
         usual: "Das übliche Dashboard",
         name: "Name",
         nameMissing: "Gib einen Namen für die Regel ein.",
-        stays: "Wann diese Regel beginnt und endet, bleibt, wie es ist.",
+        howLong: "Wie lange",
+        ends: {
+          stays: "Bis etwas anderes das ändert",
+          for: "Einige Minuten lang",
+          until: "Bis zu einer Uhrzeit",
+        },
+        minutes: "Minuten",
+        minutesWrong: (first: number, last: number): string =>
+          `Gib ganze Minuten ein, von ${first} bis ${last} (7 Tage).`,
+        time: "Uhrzeit",
+        timeMissing: "Gib eine Uhrzeit ein.",
+        countsFromStart:
+          "Die Minuten zählen ab dem Start der Regel, auch wenn das Bild das Display erst später erreicht.",
+        runsNow:
+          "Diese Regel läuft gerade. Wenn du speicherst, läuft sie mit dem neuen Ende weiter, gezählt ab ihrem Start. Ist das schon vorbei, endet die Regel sofort.",
+        startsNow:
+          "Wenn ihre Startzeit vorbei ist und das neue Ende noch kommt, startet die Regel, sobald du speicherst, außer sie läuft schon.",
+        mayRun:
+          "Falls diese Regel hinter der gezeigten läuft, zählt auch ihr neues Ende ab ihrem Start.",
+        atOnce: "Sofort zeigen",
+        atOnceHelp:
+          "Die Regel wartet dann nicht auf den kürzesten Abstand zwischen zwei Aktualisierungen. Auch eine Taste des Displays wartet darauf nie. Nur eine Pause hält beides auf.",
+        hasEndNow:
+          "Diese Regel hat jetzt ein Ende und wird deshalb ohnehin sofort gezeigt.",
+        onBattery:
+          "Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert die Batterie schneller.",
+        maybeOnBattery:
+          "Home Assistant weiß nicht, woher dieses Display seinen Strom bekommt. Eine Regel, die oft startet und ihr Dashboard sofort zeigt, leert eine Batterie schneller.",
+        stays: "Was diese Regel startet, bleibt, wie es ist.",
         changed:
           "Diese Regel wurde inzwischen geändert. Wenn du speicherst, gilt, was du hier gewählt hast.",
+        changedMeanwhile:
+          "Diese Regel wurde inzwischen geändert. Deshalb wurde noch nichts gespeichert. Was du hier gewählt hast, ist noch da. Sieh dir die Regel an und speichere noch einmal: Dann gilt es.",
+        storedNow: (value: string): string => `Gespeichert ist jetzt: ${value}`,
+        endLost:
+          "Diese Regel wurde inzwischen geändert und kann jetzt kein Ende haben. Das Ende, das du gewählt hast, wird nicht gespeichert.",
         deleted:
-          "Diese Regel wurde inzwischen gelöscht. Deshalb lässt sich nicht speichern, was du hier geändert hast.",
+          "Diese Regel wurde inzwischen gelöscht. Was du hier gewählt hast, ist noch da, und du kannst es als neue Regel speichern.",
+        saveAsNew: "Als neue Regel speichern",
         noAnswer:
           "Es kam keine Antwort. Deshalb weiß Studio nicht, ob das gespeichert wurde. Wenn ja, schließt sich diese Seite, sobald Home Assistant wieder da ist. Bleibt sie offen, speichere noch einmal.",
       },
