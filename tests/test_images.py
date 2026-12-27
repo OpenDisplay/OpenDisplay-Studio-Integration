@@ -207,6 +207,8 @@ async def test_an_unknown_media_source_is_reported_not_drawn(
         ("media-source://tts", "text to speech gives no picture"),
         ("media-source://TTS/cloud", "text to speech gives no picture"),
         (f"media-source://{DOMAIN}/abc", "a dashboard cannot be used as a picture"),
+        ("media-source://tts?x", "text to speech gives no picture"),
+        (f"media-source://{DOMAIN}#x", "a dashboard cannot be used as a picture"),
         (f"media-source://{DOMAIN}", "a dashboard cannot be used as a picture"),
     ],
 )

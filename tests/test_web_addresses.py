@@ -375,7 +375,7 @@ class TestServers:
 
 class TestNaming:
     @pytest.mark.parametrize("in_one_text", [False, True])
-    @pytest.mark.parametrize("start", ["https://a", "media-source://radio_browser/"])
+    @pytest.mark.parametrize("start", ["https://a", "media-source://album/photo("])
     def test_a_file_with_too_many_addresses_is_refused(
         self, start: str, *, in_one_text: bool
     ) -> None:
@@ -389,7 +389,7 @@ class TestNaming:
             options = {"all": " ".join(urls) if in_one_text else urls}
             return advanced(widget_item("ghost", options=options))
 
-        found = addresses(file([*many, *many[:2]]))
+        found = addresses(file([*many, many[0]]))
         with pytest.raises(DashboardFileError) as raised:
             new(file([*many, f"{start}more.example/"]))
 

@@ -25,14 +25,14 @@ from .web_servers import (
     authorities_in_text,
     has_template,
     image_server,
-    media_in_text,
     servers_in_text,
 )
 
 IMAGE_TYPE: Final = "dlimg"
 IMAGE_FIELD: Final = "url"
-# The most different addresses a file may have. Nobody can judge more of them, and every
-# one takes time to read. An Inklet's text counts once for each address in it.
+# The most addresses a file may have. Nobody can judge more of them, and every one takes
+# time to read. An Inklet's text counts once for each web address in it, and for every
+# mention of a media source, because nobody can tell where the address of one ends.
 MAX_WEB_ADDRESSES: Final = 100
 # How much of the hash of a setting's place names it; it only has to differ from others.
 USE_LENGTH: Final = 16
@@ -158,7 +158,8 @@ def _uses_by_address(items: list[dict[str, Any]]) -> dict[str, _Uses]:
     for use in _each_use(items):
         address = use.address
         if address not in found:
-            inside = len(authorities_in_text(address)) + len(media_in_text(address))
+            inside = len(authorities_in_text(address))
+            inside += len(OUTSIDE_MEDIA.findall(address))
             count += max(1, inside)
             if count > MAX_WEB_ADDRESSES:
                 raise DashboardFileError(

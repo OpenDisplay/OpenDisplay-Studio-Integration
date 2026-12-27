@@ -1063,7 +1063,7 @@ a template could change it. Of a widget's text, every server it could mean is na
 more, the dialog says that there may be another. The panel writes out characters that cannot be
 seen. A server can redirect to another one, which nobody can know before. Of a media
 source the server is not known either. A file with more
-than 100 different addresses is refused.
+than 100 addresses is refused. In a text of a widget, every mention of a media source counts.
 
 **Then the dialog asks for the user's own entities.** This is its second step, before anything is
 imported. It lists each entity of the file once, with the elements that use it and whether it

@@ -13,7 +13,6 @@ const ADDRESSES_IN_TEXT = /https?:\/\/([^\s/?#"'<>,]+)/gi;
 const ADDRESS_IN_TEXT = /https?:\/\//i;
 const OUTSIDE_MEDIA =
   /media-source:\/\/(?!(?:media_source|image_upload|ai_task)\/|(?:tts|opendisplay_studio)(?!\w))/i;
-const END_IN_TEXT = /[\s"'<>,;|()\\]/;
 
 const isOutsideMedia = (address: string): boolean =>
   address.search(OUTSIDE_MEDIA) === 0;
@@ -63,14 +62,12 @@ const serversIn = (text: string): string[] => [
   ...new Set([...text.matchAll(ADDRESSES_IN_TEXT)].map(([, server]) => server)),
 ];
 
-const mediaIn = (text: string): Set<string> => {
-  const [, ...found] = text.split(OUTSIDE_MEDIA);
-  return new Set(found.map((source) => source.split(END_IN_TEXT)[0]));
-};
+const mediaCount = (text: string): number =>
+  text.split(OUTSIDE_MEDIA).length - 1;
 
 /** How many addresses a text counts for. */
 export const addressCount = (text: string): number =>
-  Math.max(1, serversIn(text).length + mediaIn(text).size);
+  Math.max(1, serversIn(text).length + mediaCount(text));
 
 const useOfText = ({ text: address, place }: PlacedText): Use => {
   const template = hasTemplate(address);

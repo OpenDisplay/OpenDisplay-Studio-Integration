@@ -48,17 +48,18 @@ NO_PICTURE_SOURCES: Final = {
     "tts": "text to speech gives no picture",
     DOMAIN: "a dashboard cannot be used as a picture",
 }
-NO_PICTURE_NAMES: Final = "|".join(NO_PICTURE_SOURCES)
+# The name of one, up to where it ends. Refusing and listing must agree on that.
+NO_PICTURE_NAME: Final = rf"({'|'.join(NO_PICTURE_SOURCES)})(?!\w)"
 NO_PICTURE_MEDIA: Final = re.compile(
-    rf"{MEDIA_SOURCE_PREFIX}({NO_PICTURE_NAMES})(?:/|$)", re.IGNORECASE | re.ASCII
+    MEDIA_SOURCE_PREFIX + NO_PICTURE_NAME, re.IGNORECASE | re.ASCII
 )
 # Any media source but the files of the home may contact the internet, also one that
 # Studio does not know. The camera behind one can be a service on the internet. Those
 # that give no picture are never loaded.
 OUTSIDE_MEDIA: Final = re.compile(
     rf"{MEDIA_SOURCE_PREFIX}"
-    rf"(?!(?:media_source|image_upload|ai_task)/|(?:{NO_PICTURE_NAMES})(?!\w))",
-    re.IGNORECASE,
+    rf"(?!(?:media_source|image_upload|ai_task)/|{NO_PICTURE_NAME})",
+    re.IGNORECASE | re.ASCII,
 )
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
 MAX_WEB_IMAGE_BYTES: Final = 32 * 1024 * 1024

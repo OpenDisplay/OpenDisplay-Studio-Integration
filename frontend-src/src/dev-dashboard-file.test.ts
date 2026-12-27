@@ -161,8 +161,8 @@ describe("the web addresses of the harness", () => {
   it.each([
     [false, "https://a"],
     [true, "https://a"],
-    [false, "media-source://radio_browser/"],
-    [true, "media-source://radio_browser/"],
+    [false, "media-source://album/photo("],
+    [true, "media-source://album/photo("],
   ])("are refused when too many (in one text: %s, %s)", (inOneText, start) => {
     expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
     const [widget] = shared.cases.flatMap(({ items }) =>

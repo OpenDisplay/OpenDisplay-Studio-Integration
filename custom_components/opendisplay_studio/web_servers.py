@@ -99,12 +99,6 @@ def authorities_in_text(text: str) -> list[str]:
     return list(dict.fromkeys(match.group() for match in found if match))
 
 
-def media_in_text(text: str) -> set[str]:
-    """Return each media source in a text that may contact the internet."""
-    _, *found = OUTSIDE_MEDIA.split(text)
-    return {END_IN_TEXT.split(source, maxsplit=1)[0] for source in found}
-
-
 def servers_in_text(text: str) -> Servers:
     """
     Return every server the text of an Inklet's option could stand for.
