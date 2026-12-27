@@ -7,7 +7,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from custom_components.opendisplay_studio.assistant_proposals import Draft, Proposals
+from custom_components.opendisplay_studio.assistant_proposals import (
+    Change,
+    Draft,
+    Proposals,
+)
 from custom_components.opendisplay_studio.validation import RefusedError
 
 if TYPE_CHECKING:
@@ -15,7 +19,8 @@ if TYPE_CHECKING:
 
 
 def draft(name: str, dashboard_id: str | None = None) -> Draft:
-    return Draft("anthropic", "", {"name": name}, dashboard_id)
+    change = Change({"id": dashboard_id}, [], set()) if dashboard_id else None
+    return Draft("anthropic", "", {"name": name}, change)
 
 
 def names(proposals: Proposals) -> list[str]:

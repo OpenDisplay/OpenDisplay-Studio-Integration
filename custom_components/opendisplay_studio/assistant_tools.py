@@ -249,12 +249,7 @@ class ReadDashboard(ReadingTool):
     async def async_read(
         self, hass: HomeAssistant, inputs: dict[str, Any]
     ) -> dict[str, Any]:
-        store: DashboardStore = hass.data[DOMAIN].dashboards
-        dashboard = store.get(inputs["dashboard_id"])
-        if dashboard is None and not store.is_broken(inputs["dashboard_id"]):
-            raise RefusedError(DASHBOARD_UNKNOWN)
-        if dashboard is None or parse_datetime(str(dashboard["updatedAt"])) is None:
-            raise RefusedError(DASHBOARD_BROKEN)
+        dashboard = saved_dashboard(hass, inputs["dashboard_id"])
         design = export_file(dashboard)["dashboard"]
         leave_out_pictures(design)
         if len(json_bytes(design)) > MAX_DESIGN:
@@ -262,6 +257,17 @@ class ReadDashboard(ReadingTool):
         return await hass.async_add_executor_job(
             _answer, design, dashboard["updatedAt"], hass.data[DOMAIN].widgets
         )
+
+
+def saved_dashboard(hass: HomeAssistant, dashboard_id: str) -> Dashboard:
+    """Return a copy of a dashboard, or refuse one that is missing or broken."""
+    store: DashboardStore = hass.data[DOMAIN].dashboards
+    dashboard = store.get(dashboard_id)
+    if dashboard is None and not store.is_broken(dashboard_id):
+        raise RefusedError(DASHBOARD_UNKNOWN)
+    if dashboard is None or parse_datetime(str(dashboard["updatedAt"])) is None:
+        raise RefusedError(DASHBOARD_BROKEN)
+    return dashboard
 
 
 def _answer(

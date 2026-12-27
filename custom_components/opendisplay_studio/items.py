@@ -116,6 +116,16 @@ def every_item(items: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
         yield from every_item(item.get("children", []))
 
 
+def path_to(items: list[dict[str, Any]], item_id: object) -> list[dict[str, Any]]:
+    """Return the containers around an item, the outermost first, and the item."""
+    for item in items:
+        if item["id"] == item_id:
+            return [item]
+        if path := path_to(item.get("children", []), item_id):
+            return [item, *path]
+    return []
+
+
 def element_label(value: object, place: str) -> str:
     """
     Return what an error calls an element that is not validated yet.

@@ -108,17 +108,6 @@ class EntityPlaces:
             for field in fields
         )
 
-    def has_entities_from_template(self, item: Element) -> bool:
-        """Return whether a template gives a field in which any entity can stand."""
-        if item["kind"] != "primitive":
-            return False
-        definition = self._primitives.definition(item["primitive"]["type"])
-        templates = item.get("expressions", {})
-        return any(
-            field["key"] in templates and _can_hold_entity(field)
-            for field in definition["fields"]
-        )
-
     def settings(
         self, widget: dict[str, Any]
     ) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
@@ -156,12 +145,6 @@ def _visit_fields(
         elif isinstance(value, str) and _names_entity(field, value):
             config = {"domain": field["domains"]} if "domains" in field else {}
             values[field["key"]] = visit_entity(value, config, item)
-
-
-def _can_hold_entity(field: dict[str, Any]) -> bool:
-    """Return whether a field or one nested in it is for an entity."""
-    nested = field.get("nested", [])
-    return field["shape"] in ENTITY_SHAPES or any(map(_can_hold_entity, nested))
 
 
 def _names_entity(field: dict[str, Any], value: str) -> bool:
