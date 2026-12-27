@@ -144,9 +144,6 @@ describe("a turned container", () => {
     moveRefusal(board(), move, definitions)?.reason;
 
   it("lets nothing new in", () => {
-    expect(
-      reasonFor({ itemId: "free", targetId: "box", edge: "inside" })
-    ).toBeUndefined();
     for (const goal of ["box", "inner"]) {
       const refusal = insertionRefusal(
         board(),

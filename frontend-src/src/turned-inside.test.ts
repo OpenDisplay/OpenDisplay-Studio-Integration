@@ -429,6 +429,27 @@ describe("what goes into or out of something turned", () => {
     expect(rotationOf(dashboard, id)).toBe(rotation);
   });
 
+  it("keeps its angle where no picture shows the container it goes to", () => {
+    const hidden = containerItem("hidden", [], { rotation: 90, hidden: true });
+    const dashboard = dashboardWith([
+      containerItem("row", [containerItem("panel", [hidden])], {
+        layoutRules: { display: "flex" },
+        rotation: 90,
+      }),
+      inklet("free", [300, 300, 60, 40]),
+    ]);
+    const places = { bounds: { panel: boxOf([100, 0, 50, 50]) }, freed: [] };
+    moveInTree(dashboard, into("free", "hidden"), definitions, places);
+
+    expect(locate(dashboard.items, "free")?.parent?.id).toBe("hidden");
+    expect(rotationOf(dashboard, "free")).toBe(180);
+    const { x, y } = hidden;
+    // Its place is a guess: as if nothing were turned.
+    expect(findItem(dashboard.items, "free")).toMatchObject({
+      frame: { x: 200 - x, y: 300 - y, width: 60, height: 40 },
+    });
+  });
+
   it("is let go where it was dragged to", () => {
     const before = board();
     const dragged = structuredClone(before);

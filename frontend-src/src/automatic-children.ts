@@ -41,7 +41,15 @@ import {
   slotBeside,
   type Offset,
 } from "./tree";
-import { isTurned, NO_TURN, ownRotation, storedStep } from "./turned-space";
+import {
+  framePoint,
+  isTurned,
+  NO_TURN,
+  ownRotation,
+  storedStep,
+  turnAbout,
+  type Turn,
+} from "./turned-space";
 import type {
   ComposePreviewResponse,
   ContainerItem,
@@ -405,6 +413,31 @@ export const storedPlaces = (picture?: PicturedTurns): Places => ({
   freed: [],
 });
 
+/** How far everything in a container is turned, with the container itself. */
+const degreesIn = (items: StudioItem[], container?: StudioItem): number =>
+  container
+    ? [container, ...ancestors(items, container.id)].reduce(
+        (sum, item) => sum + ownRotation(item),
+        0
+      )
+    : 0;
+
+/**
+ * The turn that counts for the places in a container. Without a frame of the container in the
+ * picture only the angle is known. Then `item` turns where it is, and its place is a guess.
+ */
+const turnFor = (
+  item: StudioItem,
+  items: StudioItem[],
+  containerId: string | undefined,
+  picture: PicturedTurns
+): Turn | undefined => {
+  const known = turnInside(items, containerId, picture);
+  const degrees = degreesIn(items, containerOf(items, containerId));
+  if (known || degrees === 0) return known;
+  return turnAbout(framePoint(itemBounds(item)), degrees);
+};
+
 /**
  * An element as it is in another container, or at the top level, where it is seen as before but
  * for a move `by` some pixels. The dashboard does not change.
@@ -420,8 +453,9 @@ const broughtTo = (
   const item = itemOnDisplay(items, itemId, places);
   if (!item) return undefined;
   const picture = { itemBounds: bounds, itemPivots: pivots };
-  const from = turnInside(items, locate(items, itemId)?.parent?.id, picture);
-  const to = turnInside(items, containerId, picture);
+  const parentId = locate(items, itemId)?.parent?.id;
+  const from = turnFor(item, items, parentId, picture);
+  const to = turnFor(item, items, containerId, picture);
   const arriving =
     from || to
       ? rehung(item, from ?? NO_TURN, to ?? NO_TURN, inkMiddle(item, picture))
@@ -490,15 +524,6 @@ const newParent = (
   if (!found || found.parent?.id === to?.id) return undefined;
   return { from: found.parent, to };
 };
-
-/** How far everything in a container is turned, with the container itself. */
-const degreesIn = (items: StudioItem[], container?: StudioItem): number =>
-  container
-    ? [container, ...ancestors(items, container.id)].reduce(
-        (sum, item) => sum + ownRotation(item),
-        0
-      )
-    : 0;
 
 /** An element at the angle that keeps its look in `to`, or nothing if it cannot have that. */
 const turnedFor = (

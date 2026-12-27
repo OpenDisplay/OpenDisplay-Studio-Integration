@@ -955,7 +955,11 @@ The middle of what an element draws comes from the picture. Until the first pict
 turned is there, a Text that goes into or out of a turned container turns about the middle of its
 box and can end up some pixels beside its place. Waiting for the picture first, or moving the Text
 afterwards, helps. An Image or a Plot with empty edges, and an element at any other angle than a
-quarter turn, can be a little off at any time.
+quarter turn, can be a little off at any time. So can a Text whose anchor is in its middle, by one
+pixel: the editor calculates its box from its width, and the backend from its letters.
 
-Accepted: the shift is small and is seen at once. No step changes it yet.
+An element that would be too far away to be stored in its new container comes back as far as it has
+to. On a long, flat display that can be a lot.
+
+Accepted: the shift is seen at once, and one undo takes it back. No step changes it yet.
 Since: 19.7c
