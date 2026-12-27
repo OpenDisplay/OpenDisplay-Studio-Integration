@@ -644,6 +644,14 @@ def test_only_whole_bluetooth_addresses_are_taken_out(said: str, kept: str) -> N
     assert without_addresses(ValueError(said)) == kept
 
 
+def test_an_error_whose_text_cannot_be_read_is_told_by_its_type() -> None:
+    class UnreadableError(Exception):
+        def __str__(self) -> str:
+            raise ValueError
+
+    assert without_addresses(UnreadableError()) == "UnreadableError"
+
+
 def stopped(display: str) -> str:
     return (
         f'Home Assistant stopped before the picture was sent to the display "{display}"'

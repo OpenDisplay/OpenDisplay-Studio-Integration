@@ -24,6 +24,7 @@ from .devices import (
     picture_key,
     png_digest,
 )
+from .item_failures import text_of
 from .kept_pictures import KeptPicture
 from .private_errors import (
     ADDRESS,
@@ -836,7 +837,7 @@ def _failure(error: Exception, display: str) -> UploadFailure:
     """
     key = error.translation_key if isinstance(error, HomeAssistantError) else None
     is_download = key == "media_download_error"
-    if key and not is_download and not ADDRESS.search(str(error)):
+    if key and not is_download and not ADDRESS.search(text_of(error) or ""):
         return UploadFailure("display_failed", without_addresses(error))
     LOGGER.error(
         "Could not send to %s:\n%s", display, traceback_without_addresses(error)

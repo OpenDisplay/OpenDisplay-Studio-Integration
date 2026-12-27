@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from traceback import format_exception
 from typing import Final
 
 from .const import DOMAIN
+from .item_failures import kind_of, text_of, type_name, written_out
 
 # A web address, or the signed path of a picture without its server.
 ADDRESS: Final = re.compile(rf"\S*(?:://|/api/{DOMAIN}/|authSig)\S*")
@@ -34,9 +34,14 @@ def _hide_addresses(text: str) -> str:
 
 def without_addresses(error: Exception) -> str:
     """Return the text of an error without web addresses and Bluetooth addresses."""
-    return _hide_addresses(str(error))
+    text = text_of(error)
+    return _hide_addresses(type_name(error) if text is None else text)
 
 
 def traceback_without_addresses(error: Exception) -> str:
     """Return the details of an error for the log, without addresses."""
-    return _hide_addresses("".join(format_exception(error)))
+    details = written_out(error)
+    if details is None:
+        kind, file, line = kind_of(error)
+        details = f"{kind} in {file}, line {line}"
+    return _hide_addresses(details)

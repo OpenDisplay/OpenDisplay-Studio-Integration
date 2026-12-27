@@ -114,8 +114,10 @@ a time. The browser never loads the address itself, because it can be a camera o
 So no answer and no log repeats an address: a warning names it without password and query, a message
 of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
 becomes a fixed sentence, and an unexpected error is logged with its type and place only.
-`private_errors.py` takes web and Bluetooth addresses out of the errors of drawing and sending, and
-of what Studio reads of a display, for the user and the log.
+`private_errors.py` takes web and Bluetooth addresses out of the errors of sending, of a dashboard
+that cannot be drawn at all, and of what Studio reads of a display, for the user and the log. The
+error of a single item or source keeps its text and traceback (`item_failures.py`), because the
+author of an Inklet needs them.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:
