@@ -296,7 +296,8 @@ schedule in `opendisplay_studio.schedules`, in the order in which they were made
 `name` (1 to 100 characters), `enabled`, `triggers` (at most 10), `show`, `forMinutes` (1 to 10080)
 or `until` (`HH:MM`) or neither, and `urgent`. `show.dashboardId` is null for the normal dashboard.
 Instead of it `show.move` is `next` or `previous`. Such a rule has no end, so `forMinutes` and
-`until` are refused with it. A rule has at most 16 KB, and a display at most 20 rules.
+`until` are refused with it. The triggers of a rule have at most 16 KB, and a
+display has at most 20 rules.
 
 - The `triggers` stay exactly as Home Assistant's picker gave them. What its validation returns has
   templates and times that JSON cannot hold, so `async_checked` in `rule_triggers.py` works on a
@@ -314,18 +315,19 @@ Three commands, all for administrators only:
 - `opendisplay_studio/set_display_rule` takes `device_id` and `rule`. Without an `id` it is a new
   one and gets an ID, else it takes the place of the rule with that ID. The answer has the `rule` as
   it is stored. The panel also sends `based_on`, the rule that the edit started from. The store
-  compares it while it holds its lock. If another rule is stored by now, the error is `rule_changed`, unless
-  that is the sent one already. `based_on: null` stores a new rule under the ID that it brings. So a
-  save without an answer can be sent again and never makes a second rule. A dashboard and triggers
-  that stay the same are not checked again, so a rule can be renamed when its dashboard is a
-  Draft or an integration is gone. The errors are `display_unknown`, `display_unavailable`,
-  `display_size`, `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`, `no_normal_dashboard`,
-  `invalid_rule`, `invalid_trigger` (with the words of Home Assistant), `rule_unknown`,
-  `rule_changed`, `too_many_rules` and `save_unconfirmed`.
+  compares it while it holds its lock, as JSON: there `1` is not `true`, but the same as `1.0`. If
+  another rule is stored by now, the error is `rule_changed`, unless that is the sent one already.
+  `based_on: null` stores a new rule under the ID that it brings. So a save without an answer can be
+  sent again and never makes a second rule. A dashboard and triggers that stay the same are not
+  checked again, so a rule can be renamed when its dashboard is a Draft or an integration is gone.
+  The errors are `display_unknown`, `display_unavailable`, `display_size`, `dashboard_unknown`,
+  `dashboard_draft`, `dashboard_broken`, `no_normal_dashboard`, `invalid_rule`, `invalid_trigger`
+  (with the words of Home Assistant), `rule_unknown`, `rule_changed`, `too_many_rules` and
+  `save_unconfirmed`.
 - `opendisplay_studio/turn_display_rule` takes `device_id`, `rule_id` and `enabled`, and changes
-  nothing else of the stored rule. The 16 KB that a rule may have are measured without `enabled`, so
-  each one can be turned off. The errors are `display_unknown`, `rule_unknown`, `invalid_rule` (it
-  is damaged) and `save_unconfirmed`.
+  nothing else of the stored rule. Only the triggers have a size limit, so each rule can be turned
+  off. The errors are `display_unknown`, `rule_unknown`, `invalid_rule` (it is damaged) and
+  `save_unconfirmed`.
 - `opendisplay_studio/delete_display_rule` takes `device_id` and `rule_id`. The errors are
   `display_unknown`, `rule_unknown` and `save_unconfirmed`.
 
@@ -410,12 +412,13 @@ at the next end, and at least every 15 minutes while anything runs.
 
 A **change** (`due_changes.py`, pure) is another dashboard that the display has not got yet. It is
 in a hurry (`at_once`) when a rule starts that has an end or is urgent, and when somebody pressed a
-button. Else it is `paced`. It is a **return** if the display may still show the dashboard of a rule
-that is over, or if the user ends what runs. That is in a hurry too, and so is whatever comes next
-until the display has got something else. A rule that ends before its dashboard went out leaves
-nothing to return from, and a rule without an end that gets another dashboard keeps the shortest
-interval. A rule that shows the normal dashboard for a while ends like any other. Failures from
-before a return do not delay it.
+button. Else it is `paced`. If the user gives the rule an end or makes it urgent, or takes that
+back, while its picture still waits, the pace follows, except after a press. It is a **return** if
+the display may still show the dashboard of a rule that is over, or if the user ends what runs. That
+is in a hurry too, and so is whatever comes next until the display has got something else. A rule
+that ends before its dashboard went out leaves nothing to return from, and a rule without an end
+that gets another dashboard keeps the shortest interval. A rule that shows the normal dashboard for
+a while ends like any other. Failures from before a return do not delay it.
 
 What a display shows now is worked out in one place, `showing` in `due_changes.py`, from the newest
 picture and the last send in the log. A picture of Studio that failed or still waits may be there,
@@ -492,9 +495,10 @@ the page, asks before input is lost, and has the Escape key and the focus. The d
 the page, hidden, so that what was typed there is kept. `rule-draft.ts` is pure and holds only what
 the user changed, with what the rule had before. A save sends the rule as it was told last with
 these changes, so what the page was told of somebody else stays, and it says so if it would replace
-some of it. The backend does not check yet what an edit started from (15.2d2).
-A refusal about the dashboard is known by its code (`DisplaySave.code`). Without an answer the page
-stays open until the display has the rule as it was sent.
+some of it, with the stored value beside that of the user. A choice that no longer counts, because
+the rule has an end now or cannot have one, stays there too and is told. A refusal about the
+dashboard is known by its code (`DisplaySave.code`). Without an answer the page stays open until the
+display has the rule as it was sent.
 
 ### Lists of dashboards
 

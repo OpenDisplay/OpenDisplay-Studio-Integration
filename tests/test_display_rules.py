@@ -216,22 +216,57 @@ class TestAChange:
     async def test_a_switch_changes_nothing_else(
         self, home: Home, call: Call, panel: Panel
     ) -> None:
-        """Also for a rule of exactly 16 KB, though `false` is longer than `true`."""
+        """
+        Also for a rule of the largest size, whose defaults are only stored later.
+
+        It is still the only one after it was sent twice and read again.
+        """
         await panel.subscribe()
-        rule = {**LAUNDRY, "id": "large", "triggers": [{**WASHER, "alias": ""}]}
-        length = len(json.dumps(rule, ensure_ascii=False).encode())
-        rule["triggers"][0]["alias"] = "x" * (MAX_RULE_BYTES - length)
-        answer = await call(SET, device_id=home.hall, rule=rule, based_on=None)
-        assert answer["success"]
+        triggers = [{**WASHER, "alias": ""}]
+        length = len(json.dumps(triggers, ensure_ascii=False).encode())
+        triggers[0]["alias"] = "x" * (MAX_RULE_BYTES - length)
+        show = {"dashboardId": None}
+        sent = {"id": "large", "name": "Large", "triggers": triggers, "show": show}
+        for _ in range(2):
+            answer = await call(SET, device_id=home.hall, rule=sent, based_on=None)
+            assert answer["success"]
+        rule = answer["result"]["rule"]
 
         for enabled in (False, True):
             answer = await call(
                 TURN, device_id=home.hall, rule_id="large", enabled=enabled
             )
             assert (answer["success"], answer["result"]) == (True, None)
+            await home.studio.schedules.async_load()
             assert await told(home, panel) == [{**rule, "enabled": enabled}]
         answer = await call(TURN, device_id=home.hall, rule_id="gone", enabled=True)
         assert answer["error"]["code"] == "rule_unknown"
+
+    async def test_a_number_is_not_the_same_as_true(
+        self, home: Home, call: Call
+    ) -> None:
+        """Python takes `1` for `True`, but the panel and Home Assistant do not."""
+
+        def with_value(value: object) -> dict[str, Any]:
+            event = {"trigger": "event", "event_type": "x", "event_data": {"v": value}}
+            return {**LAUNDRY, "id": "event", "triggers": [event]}
+
+        is_true = with_value(value=True)
+
+        async def save(value: dict[str, Any], based_on: dict[str, Any] | None) -> Any:
+            return await call(SET, device_id=home.hall, rule=value, based_on=based_on)
+
+        assert (await save(with_value(1.0), None))["success"]
+        assert (await save(is_true, None))["error"]["code"] == "rule_changed"
+        # The browser knows no difference between these numbers.
+        with patch(VALIDATE, side_effect=HomeAssistantError("it was checked")):
+            renamed = {**with_value(1), "name": "Washer"}
+            assert (await save(renamed, with_value(1)))["success"]
+            answer = await save({**is_true, "name": "Washer"}, renamed)
+            assert answer["error"]["code"] == "invalid_trigger"
+        assert (await save(is_true, renamed))["success"]
+        answer = await save({**renamed, "name": "Later"}, renamed)
+        assert answer["error"]["code"] == "rule_changed"
 
     async def test_nothing_happens_when_it_fires(
         self, hass: HomeAssistant, home: Home, call: Call

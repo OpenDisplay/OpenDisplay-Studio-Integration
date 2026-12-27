@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from .const import DOMAIN
 from .rule_triggers import async_checked
-from .rules import Rule, parse_rule
+from .rules import Rule, is_same_json, parse_rule
 from .send_checks import check_choice, known_name, ready_dashboard
 from .validation import fail
 
@@ -54,7 +54,7 @@ async def async_set_rule(
     ):
         dashboard = ready_dashboard(studio.dashboards, rule.dashboard_id)
         check_choice(hass, dashboard, device_id)
-    if stored is None or stored.triggers != rule.triggers:
+    if stored is None or not is_same_json(stored.triggers, rule.triggers):
         await async_checked(hass, rule.triggers)
     if is_new:
         await studio.schedules.async_add_rule(device_id, display, rule)

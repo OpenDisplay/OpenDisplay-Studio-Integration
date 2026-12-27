@@ -9,7 +9,14 @@ from typing import TYPE_CHECKING, Any, Final, cast, override
 from .const import DOMAIN, LOGGER
 from .devices import power_source
 from .display_entries import DisplayEntries, EntryKind
-from .rules import MAX_RULES, DamagedRule, Rule, RuleRefusedError, stored_rules
+from .rules import (
+    MAX_RULES,
+    DamagedRule,
+    Rule,
+    RuleRefusedError,
+    is_same_json,
+    stored_rules,
+)
 from .schedules import (
     LONGEST_INTERVAL,
     Schedule,
@@ -215,7 +222,7 @@ class ScheduleStore(DisplayEntries[Schedule]):
         """
 
         def replaced(known: Rule | DamagedRule) -> Rule | None:
-            if based_on is not None and _as_dict(known) != based_on:
+            if based_on is not None and not is_same_json(_as_dict(known), based_on):
                 _check_same(name, known, rule)
             return rule
 
@@ -268,7 +275,7 @@ def _as_dict(rule: Rule | DamagedRule | None) -> dict[str, Any] | None:
 
 def _check_same(name: str, known: Rule | DamagedRule, rule: Rule | None) -> None:
     """Refuse a rule if somebody else has stored another one in its place."""
-    if _as_dict(known) != _as_dict(rule):
+    if not is_same_json(_as_dict(known), _as_dict(rule)):
         message = f"{name}: the rule {known.id} was changed meanwhile"
         raise RuleRefusedError("rule_changed", message)
 
