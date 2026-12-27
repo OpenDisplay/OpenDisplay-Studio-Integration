@@ -594,14 +594,22 @@ class RunningRules:
     @callback
     def end_all(self, owner: str, cause: CauseKind = "rule_ended") -> None:
         """End what runs, because the user wants the normal dashboard."""
+        if self._end(owner, cause):
+            self._listeners.tell(owner)
+
+    def _end(self, owner: str, cause: CauseKind) -> bool:
+        """End what runs without telling anybody. Return whether there was anything."""
         had_unknown = self._forget_starts(owner)
-        if not self._running.get(owner):
-            if had_unknown:
-                self._plan_save()
-            return
-        self._look(owner, ended_for=cause)
-        self._plan_save()
-        self._listeners.tell(owner)
+        waiting = self._changes.get(owner)
+        # A rule that moved the list is over, but its dashboard may still wait.
+        is_ending = bool(self._running.get(owner)) or (
+            cause == "chosen" and waiting is not None and waiting.is_of_rule
+        )
+        if is_ending:
+            self._look(owner, ended_for=cause)
+        if is_ending or had_unknown:
+            self._plan_save()
+        return is_ending
 
     @callback
     def start_over(self, owner: str) -> None:
@@ -610,10 +618,8 @@ class RunningRules:
 
         It tells nobody, because the news of the schedule follow.
         """
-        self._forget_starts(owner)
         self.places.forget(owner)
-        if self._running.get(owner):
-            self._look(owner, ended_for="chosen")
+        self._end(owner, "chosen")
         self._plan_save()
 
     def _forget_starts(self, owner: str) -> bool:
@@ -901,10 +907,29 @@ class RunningRules:
                 return None
             change = _with_hurry_of(target.rule, change, shown.rule)
             is_over = ended and self._what_is_over(device_id, target, ended)
+            if ended_for == "chosen" and change.is_of_rule:
+                is_return = change.is_return or bool(is_over)
+                return self._change_by_choice(device_id, target, is_return=is_return)
             return replace(change, is_return=True) if is_over else change
         if shown.is_normal and target.is_normal and not is_wanted:
             return self._change_to_normal(device_id, target, change)
         return self._change_back(device_id, shown, target, ended, ended_for)
+
+    def _change_by_choice(
+        self, device_id: str, target: Target, *, is_return: bool
+    ) -> Change | None:
+        """
+        Return what is left if the user chose the dashboard that waits for a rule.
+
+        It is refreshed like any other that is chosen, unless the display may still show
+        what is over.
+        """
+        self._studio.auto_refresh.begin_again(device_id)
+        if not is_return:
+            return None
+        number = self._number()
+        change = Change(number, "paced", Cause("chosen"), since=number, is_return=True)
+        return new_change(change, target.dashboard_id, self._latest(device_id))
 
     def _change_to_normal(
         self, device_id: str, target: Target, change: Change | None

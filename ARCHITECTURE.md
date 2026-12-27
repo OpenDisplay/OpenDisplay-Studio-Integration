@@ -795,9 +795,11 @@ panel asks for it yet. Two commands, both for administrators only, take `from_de
   notes, token}`. `before` (null without a schedule that can be used) and `after` have `schedule`
   and `rules` like a display of `subscribe_displays`. `after` has the IDs of the source.
 - `opendisplay_studio/copy_display_schedule` also takes the `token` and answers `{schedule}`. The
-  token is a digest of both stored entries, `after` and `notes`. All is worked out again while the
-  store holds its lock, so nobody confirms what was not shown. After a save without an answer a
-  second try is `schedule_changed`, because the first one may have worked.
+  token is a digest of both stored entries, `after`, `problems`, `notes` and the shortest interval
+  that counts. All is worked out again while the store holds its lock, so nobody confirms what was
+  not shown. After a save without an answer a second try is `schedule_changed` if the first one
+  worked. Only if the destination had the very same already, without a list or rules, it is copied
+  again, which changes nothing.
 
 Copied are the usual dashboard, the list (also one that is kept aside), the switch, the longest
 interval, the quiet hours and all rules. Each turn and rule gets a new ID. The shortest interval of
@@ -808,25 +810,33 @@ sends.
   `entryId`, or `rule` with `ruleId` and `ruleName`, and the `dashboardId` and `dashboardName` (null
   if it was deleted). The codes are `dashboard_unknown`, `dashboard_draft`, `dashboard_broken`,
   `display_size` (with `displaySize` and `pictureSize`), and `turn_too_short` (with `minutes` and
-  `minimumMinutes`), which is checked only for a list in use. Rules that are off count too.
+  `minimumMinutes`), which is checked only for a list in use. Rules that are off and a list that is
+  kept aside count too.
+- More rules or turns than a display can have are `invalid_schedule`. One turn that is left over
+  from a list with damaged ones is copied, although nobody can save a list of one by hand.
 - A **note** says what is not simply copied: `target_damaged` (the schedule that is replaced could
   not be used), `turns_left_out` with their `count`, `rule_left_out` (both are damaged in the
   source), `longest_raised` with `from` and `to` in minutes, `button_replaced` with the entity IDs
   `from` and `to`, and `source_named`. Those about a rule have `ruleId` and `ruleName`.
 - `copied_triggers.py` puts the button or touch area of the destination in the place of the same one
-  of the source, wherever its entity ID is a whole string. Both OpenDisplay integrations end the
+  of the source, wherever a string has only entity IDs, in any case as Home Assistant takes them, or
+  several with commas between them. Both OpenDisplay integrations end the
   `unique_id` of the same button alike, such as `button_0_1`. If the destination has none that is
   enabled, or a template or a trigger names a button or the display itself, that stays and the note
   is `source_named`. Other entities of the source are not mentioned.
 - The errors are `display_unknown`, `display_unavailable` (its size is not known since the start),
   `same_display`, `no_schedule` (the source has no usual dashboard), `invalid_schedule` (also if
   that of the source is damaged), `schedule_changed`, `turn_too_short` (if nothing else is wrong),
-  `copy_refused` and `save_unconfirmed`. The message of a refusal names each place.
+  `copy_refused` and `save_unconfirmed`. The message of a refusal names each place, but no ID.
 
 `RunningRules.start_over` ends what runs on the destination and lets the list begin with its first
-dashboard. That is after the save, but before anybody hears of it, so nobody sees half of a change.
-Then it is as after any choice: the cause is `chosen`, the shortest interval and a pause hold, and a
-copied rule with a fixed time and an end that would run now starts as if it had just been saved.
+dashboard, after the save and before anybody hears of the new schedule. If the list moves by that,
+the panel and the entities are told a moment earlier, and again when all is done.
+Then it is as after the same choice by hand: the cause is `chosen`, also for a dashboard that waited
+for a rule, and a pause holds. The first dashboard of a list waits for the shortest interval, but not
+for the end of the quiet hours. If the display may still show what is over, the new one waits for
+neither. A copied rule with a fixed time and an end that would run now starts as if it had just been
+saved.
 
 ### Automatic refreshing
 

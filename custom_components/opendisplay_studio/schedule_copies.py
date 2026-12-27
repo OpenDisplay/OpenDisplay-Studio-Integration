@@ -17,10 +17,11 @@ from uuid import uuid4
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN
-from .copied_triggers import copied_triggers
-from .rules import DamagedRule, Rule, parse_rule
+from .copied_triggers import ButtonPairs
+from .dashboard_list import LIST_LENGTH
+from .rules import MAX_RULES, DamagedRule, Rule, parse_rule
 from .schedule_store import shortest_interval
-from .schedules import MINIMUM_MINUTES, Schedule, short_turns
+from .schedules import MINIMUM_MINUTES, Schedule, short_turns, with_changes
 from .send_checks import check_choice, known_name, ready_dashboard
 from .validation import RefusedError, fail, integer
 
@@ -71,15 +72,16 @@ class ScheduleCopy:
 
         `known` is the entry of now. What only a newer Studio knows there stays.
         """
-        kept = known if self.before is not None and isinstance(known, dict) else {}
         entries = tuple(replace(one, id=uuid4().hex) for one in self.after.entries)
-        rules = [{**rule, "id": uuid4().hex} for rule in _rules(self.after)]
-        entry = kept | replace(self.after, entries=entries).as_dict()
-        # Without a list or rules the entry looks as before the first one.
-        for key, has_some in (("list", entries), ("rules", rules)):
-            if not has_some:
-                entry.pop(key, None)
+        copied = replace(self.after, entries=entries).as_dict()
+        entry = with_changes(known, {"list": None, **copied})
+        entry.pop("rules", None)
+        rules = [{**rule.as_dict(), "id": uuid4().hex} for rule in self.after.rules]
         return {**entry, "rules": rules} if rules else entry
+
+
+def _studio(hass: HomeAssistant) -> OpenDisplayStudioData:
+    return cast("OpenDisplayStudioData", hass.data[DOMAIN])
 
 
 def review_copy(hass: HomeAssistant, request: CopyRequest) -> ScheduleCopy:
@@ -89,14 +91,14 @@ def review_copy(hass: HomeAssistant, request: CopyRequest) -> ScheduleCopy:
     Raises `ServiceValidationError` if a display is gone or its size is not known, and
     `DashboardValidationError` if there is nothing that can be copied.
     """
-    schedules = cast("OpenDisplayStudioData", hass.data[DOMAIN]).schedules
+    schedules = _studio(hass).schedules
     source_id, target_id = request.source_id, request.target_id
     source_name, target_name = known_name(hass, source_id), known_name(hass, target_id)
     if source_id == target_id:
         message = f"{target_name}: a display cannot get its own schedule"
         raise RefusedError("same_display", message)
-    if error := schedules.error(source_id):
-        fail(error)
+    if schedules.error(source_id):
+        fail(f"{source_name}: its schedule cannot be used")
     source, before = schedules.get(source_id), schedules.get(target_id)
     if source is None or not source.normal_dashboards:
         message = f"{source_name}: choose the dashboard that it shows by itself"
@@ -120,13 +122,16 @@ def review_copy(hass: HomeAssistant, request: CopyRequest) -> ScheduleCopy:
         rules=tuple(_copied_rules(hass, request, source, notes)),
         list_errors=(),
     )
-    problems = [
-        *_unfit_dashboards(hass, target_id, after),
-        *(_too_short(hass, after, minimum) if after.uses_list else ()),
-    ]
+    if len(after.rules) > MAX_RULES:
+        fail(f"{target_name}: a display can have at most {MAX_RULES} rules")
+    if len(after.entries) > LIST_LENGTH[1]:
+        fail(f"{target_name}: a list can have at most {LIST_LENGTH[1]} dashboards")
+    problems = list(_problems(hass, target_id, after, minimum))
     stored = [schedules.stored(one) for one in (source_id, target_id)]
-    seen = [source_id, target_id, stored, _shown(after), notes]
-    return ScheduleCopy(before, after, problems, notes, _digest(seen))
+    shown = [_shown(after), problems, notes, minimum.total_seconds()]
+    text = json.dumps([source_id, target_id, stored, shown], sort_keys=True)
+    token = hashlib.sha256(text.encode()).hexdigest()
+    return ScheduleCopy(before, after, problems, notes, token)
 
 
 async def async_copy_schedule(
@@ -138,10 +143,10 @@ async def async_copy_schedule(
     Raises what `review_copy` raises, `RefusedError` if anything is another one by now
     or stands in the way, and `SaveUnconfirmedError`.
     """
-    schedules = cast("OpenDisplayStudioData", hass.data[DOMAIN]).schedules
+    schedules = _studio(hass).schedules
     name = known_name(hass, request.target_id)
 
-    def replacement() -> Details:
+    def replacement(stored: object) -> Details:
         copy = review_copy(hass, request)
         if copy.token != token:
             message = f"{name}: a schedule was changed since it was shown"
@@ -151,28 +156,15 @@ async def async_copy_schedule(
             code = "copy_refused" if any(is_dashboard) else "turn_too_short"
             places = "; ".join(map(_words, copy.problems))
             raise RefusedError(code, f"{name}: nothing was copied. {places}")
-        return copy.stored(schedules.stored(request.target_id))
+        return copy.stored(stored)
 
     await schedules.async_replace(request.target_id, name, replacement)
 
 
-def _rules(schedule: Schedule) -> list[Details]:
-    """Return the rules as the panel knows them, also those that are damaged."""
-    return [
-        rule.as_dict()
-        if isinstance(rule, Rule)
-        else {"id": rule.id, "name": rule.name, "problem": "invalid_rule"}
-        for rule in schedule.rules
-    ]
-
-
 def _shown(schedule: Schedule) -> Details:
-    return {"schedule": schedule.as_dict(), "rules": _rules(schedule)}
-
-
-def _digest(value: object) -> str:
-    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
-    return hashlib.sha256(text.encode()).hexdigest()
+    """Return it as the panel knows it, also the rules that are damaged."""
+    rules = [rule.as_dict() for rule in schedule.rules]
+    return {"schedule": schedule.as_dict(), "rules": rules}
 
 
 def _longest(
@@ -190,21 +182,20 @@ def _copied_rules(
     hass: HomeAssistant, request: CopyRequest, source: Schedule, notes: list[Details]
 ) -> Iterator[Rule]:
     """Return the rules with the buttons of their new display, and note what changes."""
+    buttons = ButtonPairs.of(hass, request.source_id, request.target_id)
     for rule in source.rules:
         place = {"ruleId": rule.id, "ruleName": rule.name}
         if isinstance(rule, DamagedRule):
             notes.append({"code": "rule_left_out", **place})
             continue
-        copied = copied_triggers(
-            hass, rule.triggers, request.source_id, request.target_id
-        )
-        for before, after in copied.replaced.items():
+        triggers, replaced = buttons.copied(rule.triggers)
+        for before, after in replaced.items():
             told = {"code": "button_replaced", **place, "from": before, "to": after}
             notes.append(told)
-        if copied.names_source:
+        if buttons.names_source(triggers):
             notes.append({"code": "source_named", **place})
         # The IDs of its new triggers may be longer than what a rule can hold.
-        yield parse_rule(rule.name, {**rule.as_dict(), "triggers": copied.triggers})
+        yield parse_rule(rule.name, {**rule.as_dict(), "triggers": triggers})
 
 
 def _dashboards(schedule: Schedule) -> Iterator[tuple[str, Details]]:
@@ -219,17 +210,18 @@ def _dashboards(schedule: Schedule) -> Iterator[tuple[str, Details]]:
             yield rule.dashboard_id, place
 
 
-def _named(hass: HomeAssistant, dashboard_id: str) -> Details:
-    store = cast("OpenDisplayStudioData", hass.data[DOMAIN]).dashboards
-    dashboard = store.broken_entry(dashboard_id) or store.get(dashboard_id)
-    name = dashboard["name"] if dashboard else None
-    return {"dashboardId": dashboard_id, "dashboardName": name}
-
-
-def _unfit_dashboards(
-    hass: HomeAssistant, target_id: str, schedule: Schedule
+def _problems(
+    hass: HomeAssistant, target_id: str, schedule: Schedule, minimum: timedelta
 ) -> Iterator[Details]:
-    store = cast("OpenDisplayStudioData", hass.data[DOMAIN]).dashboards
+    """Return why a display cannot have a schedule, with each place."""
+    store = _studio(hass).dashboards
+
+    def problem(code: str | None, dashboard_id: str, place: Details) -> Details:
+        dashboard = store.broken_entry(dashboard_id) or store.get(dashboard_id)
+        name = dashboard["name"] if dashboard else None
+        told = {"dashboardId": dashboard_id, "dashboardName": name}
+        return {"code": code, **place, **told}
+
     for dashboard_id, place in _dashboards(schedule):
         try:
             check_choice(hass, ready_dashboard(store, dashboard_id), target_id)
@@ -237,30 +229,24 @@ def _unfit_dashboards(
             if err.translation_key == "display_unavailable":
                 # Nobody knows what fits it.
                 raise
-            told = {"code": err.translation_key, **place, **_named(hass, dashboard_id)}
+            told = problem(err.translation_key, dashboard_id, place)
             sizes = err.translation_placeholders or {}
             if "display_size" in sizes:
                 told["displaySize"] = sizes["display_size"]
                 told["pictureSize"] = sizes["picture_size"]
             yield told
-
-
-def _too_short(
-    hass: HomeAssistant, schedule: Schedule, minimum: timedelta
-) -> Iterator[Details]:
-    for entry in short_turns(schedule, minimum):
+    # A list that is kept aside is in nobody's way.
+    for entry in short_turns(schedule, minimum) if schedule.uses_list else ():
+        place = {"place": "list", "entryId": entry.id}
         yield {
-            "code": "turn_too_short",
-            "place": "list",
-            "entryId": entry.id,
-            **_named(hass, entry.dashboard_id),
+            **problem("turn_too_short", entry.dashboard_id, place),
             "minutes": entry.minutes,
             "minimumMinutes": minimum // timedelta(minutes=1),
         }
 
 
 def _words(problem: Details) -> str:
-    """Return a problem for the message of an error, which only the log shows."""
+    """Return a problem for the message of an error, without any stored ID."""
     place = problem.get("ruleName") or problem["place"]
-    dashboard = problem["dashboardName"] or problem["dashboardId"]
-    return f"{place}, {dashboard}: {problem['code']}"
+    named = [name for name in (place, problem["dashboardName"]) if name]
+    return f"{', '.join(named)}: {problem['code']}"

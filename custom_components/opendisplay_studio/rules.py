@@ -113,6 +113,10 @@ class DamagedRule:
     name: str | None
     error: str
 
+    def as_dict(self) -> dict[str, Any]:
+        """Return it as the panel gets it."""
+        return {"id": self.id, "name": self.name, "problem": "invalid_rule"}
+
 
 def parse_rule(name: str, value: object) -> Rule:
     """

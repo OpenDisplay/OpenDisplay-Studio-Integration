@@ -160,22 +160,25 @@ class ScheduleStore(DisplayEntries[Schedule]):
         await self._async_store(device_id, name, change)
 
     async def async_replace(
-        self, device_id: str, name: str, replacement: Callable[[], dict[str, Any]]
+        self, device_id: str, name: str, replacement: Callable[[object], dict[str, Any]]
     ) -> None:
         """
         Store what `replacement` returns in place of the whole schedule of a display.
 
-        It is called when nobody else can change a schedule any more, and raises what
-        is wrong. `name` is that of the display, for the error.
+        It gets the stored entry, None if that cannot be used, when nobody else can
+        change a schedule any more, and raises what is wrong. `name` is that of the
+        display, for the error.
         """
         studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
-        await self._async_store(
-            device_id,
-            name,
-            lambda _stored: replacement(),
-            # A new rule can start as soon as others are told, and must not be ended.
-            before_news=lambda: studio.running_rules.start_over(device_id),
-        )
+
+        def start_over(old: Schedule | None) -> None:
+            # As after a choice by hand, what runs is known by its rules when it ends.
+            new = self._entries[device_id]
+            self._entries[device_id] = replace(new, rules=old.rules if old else ())
+            studio.running_rules.start_over(device_id)
+            self._entries[device_id] = new
+
+        await self._async_store(device_id, name, replacement, before_news=start_over)
 
     def _check_turns(self, device_id: str, name: str, schedule: Schedule) -> None:
         """Refuse a list with a turn that is over before the display may be updated."""

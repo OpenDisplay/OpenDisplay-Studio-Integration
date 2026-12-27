@@ -12,7 +12,7 @@ from .const import DOMAIN
 from .schedule_copies import CopyRequest, async_copy_schedule, review_copy
 from .websocket_displays import answered_errors
 
-COPY_FIELDS: Final[dict[Any, object]] = {
+FIELDS: Final[dict[Any, object]] = {
     vol.Required("from_device_id"): str,
     vol.Required("to_device_id"): str,
     # Only if the turns of the list need another one than the display has. Checked where
@@ -22,13 +22,12 @@ COPY_FIELDS: Final[dict[Any, object]] = {
 
 
 def _request(msg: dict[str, Any]) -> CopyRequest:
-    return CopyRequest(
-        msg["from_device_id"], msg["to_device_id"], msg.get("minimum_minutes")
-    )
+    device_ids = msg["from_device_id"], msg["to_device_id"]
+    return CopyRequest(*device_ids, msg.get("minimum_minutes"))
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "opendisplay_studio/review_schedule_copy", **COPY_FIELDS}
+    {vol.Required("type"): "opendisplay_studio/review_schedule_copy", **FIELDS}
 )
 @websocket_api.require_admin
 @callback
@@ -45,8 +44,8 @@ def websocket_review_schedule_copy(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/copy_display_schedule",
-        **COPY_FIELDS,
-        # What the review came with, so that nobody confirms what he did not see.
+        **FIELDS,
+        # What the review came with, so that nobody confirms what was not shown.
         vol.Required("token"): str,
     }
 )

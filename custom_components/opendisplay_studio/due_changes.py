@@ -125,6 +125,11 @@ class Change:
         return self.cause.kind == "turn"
 
     @property
+    def is_of_rule(self) -> bool:
+        """Return whether a rule asks for it that fired, also because of a press."""
+        return self.cause.kind == "rule" or self.is_move
+
+    @property
     def is_move(self) -> bool:
         """Return whether a rule moved the list of the display."""
         return self.cause.kind in MOVES

@@ -231,8 +231,17 @@ async def test_one_dashboard_that_does_not_fit_refuses_all_of_it(
     ]
     answer = await pair.call(COPY, **pair.fields, token=review["token"])
     assert answer["error"]["code"] == "copy_refused"
-    assert "Off, Small: display_size" in answer["error"]["message"]
+    message = answer["error"]["message"]
+    assert "Off, Small: display_size" in message
+    assert "Door: dashboard_unknown" in message
+    assert not any(one["id"] in message for one in (fits, small, draft, gone))
     assert pair.files == files
+
+    # Now less stands in the way than was shown, and no schedule was changed.
+    known = dashboards.get(draft["id"])
+    assert known is not None
+    await dashboards.async_update(draft["id"], {**known, "status": "ready"})
+    assert await pair.copy(review["token"]) == "schedule_changed"
 
 
 async def test_the_times_of_the_other_display(pair: Pair) -> None:
@@ -253,7 +262,7 @@ async def test_the_times_of_the_other_display(pair: Pair) -> None:
         {"code": "turn_too_short", "place": "list", **problem, **times}
     ]
     assert await pair.copy(review["token"]) == "turn_too_short"
-    # What the user allows is part of what he sees.
+    # What the user allows is part of what was shown.
     assert await pair.copy(review["token"], minimum_minutes=10) == "schedule_changed"
     allowed = await pair.review(minimum_minutes=10)
     assert allowed["problems"] == []
@@ -268,7 +277,7 @@ async def test_the_times_of_the_other_display(pair: Pair) -> None:
     assert (await pair.review())["problems"] == []
 
 
-async def test_only_what_the_user_saw_is_copied(pair: Pair) -> None:
+async def test_only_what_was_shown_is_copied(pair: Pair) -> None:
     x, y = [(await pair.home.save(name))["id"] for name in "XY"]
     await pair.set(pair.hall, dashboardId=x)
     for device_id in (pair.hall, pair.kitchen):
@@ -285,6 +294,23 @@ async def test_only_what_the_user_saw_is_copied(pair: Pair) -> None:
     schedule = pair.home.studio.schedules.get(pair.kitchen)
     assert schedule is not None
     assert schedule.dashboard_id == x
+
+
+async def test_more_than_a_display_can_have(pair: Pair) -> None:
+    x = (await pair.home.save("X"))["id"]
+    turns = [{"id": str(n), "dashboardId": x, "minutes": 30} for n in range(21)]
+    rules = [{"id": str(n), **rule("R", {"dashboardId": x})} for n in range(21)]
+    for known, is_refused in (
+        ({"list": turns}, True),
+        ({"list": turns[:20], "rules": rules}, True),
+        ({"list": turns[:20], "rules": rules[:20]}, False),
+    ):
+        await pair.store(hall=known)
+        answer = await pair.call(REVIEW, **pair.fields)
+        assert answer["success"] is not is_refused
+        if is_refused:
+            assert answer["error"]["code"] == "invalid_schedule"
+            assert "Kitchen: a " in answer["error"]["message"]
 
 
 async def test_what_is_damaged(pair: Pair) -> None:
@@ -308,9 +334,9 @@ async def test_what_is_damaged(pair: Pair) -> None:
     assert [one["name"] for one in stored["rules"]] == ["Good"]
 
     await pair.store(hall={"dashboardId": 7}, kitchen={"dashboardId": x})
-    assert (await pair.call(REVIEW, **pair.fields))["error"]["code"] == (
-        "invalid_schedule"
-    )
+    error = (await pair.call(REVIEW, **pair.fields))["error"]
+    assert error["code"] == "invalid_schedule"
+    assert "7" not in error["message"]
 
 
 async def test_what_cannot_be_copied(hass: HomeAssistant, pair: Pair) -> None:
@@ -383,10 +409,15 @@ async def test_the_buttons_are_those_of_the_other_display(
 
     # Another entity whose ID begins like that of a button.
     longer = template("{{ is_state('event.hall_button_0_1_2', 'on') }}")
-    named = template("{{ states('event.hall_button_0_1') }}")
+    named = template("{{ states('event.Hall_button_0_1') }}")
     x = (await pair.home.save("X"))["id"]
     triggers = {
         "Pressed": [state(first.entity_id, "sensor.hall"), state(touch.entity_id)],
+        # Home Assistant takes all of these.
+        "Nested": [
+            {"triggers": [state("Event.Hall_Button_0_1")]},
+            {"trigger": "state", "entity_id": "sensor.a, EVENT.hall_touch_0"},
+        ],
         "Only there": [state(second.entity_id)],
         "Template": [named],
         "Longer": [longer],
@@ -410,7 +441,11 @@ async def test_the_buttons_are_those_of_the_other_display(
         for key in ("button_0_1", "touch_0")
     ]
     assert review["notes"] == [
-        *(note("button_replaced", "Pressed", **one) for one in pairs),
+        *(
+            note("button_replaced", name, **one)
+            for name in ("Pressed", "Nested")
+            for one in pairs
+        ),
         *(note("source_named", name) for name in ("Only there", "Template", "Display")),
     ]
     assert await pair.copy(review["token"]) is None
@@ -421,7 +456,11 @@ async def test_the_buttons_are_those_of_the_other_display(
         state("event.kitchen_button_0_1", "sensor.hall"),
         state("event.kitchen_touch_0"),
     ]
-    assert stored == {**triggers, "Pressed": pressed}
+    nested = [
+        {"triggers": [state("event.kitchen_button_0_1")]},
+        {"trigger": "state", "entity_id": "sensor.a,event.kitchen_touch_0"},
+    ]
+    assert stored == {**triggers, "Pressed": pressed, "Nested": nested}
 
 
 def morning(*minutes: int) -> list[dict[str, Any]]:
@@ -503,6 +542,58 @@ class TestWhileItRuns:
         await wall.until(51)
         assert uploads.pictures[kitchen] == await wall.picture("A")
         assert uploads.pictures[wall.hall] == await wall.picture("Door")
+
+    @pytest.mark.parametrize("is_copy", [True, False])
+    @pytest.mark.parametrize(
+        ("options", "sends"),
+        [
+            ({"automatic": True, "was_drawn": True}, 1),
+            ({"automatic": True, "was_drawn": False}, 1),
+            # What it shows is replaced, as after the end of any rule.
+            ({"automatic": False, "was_drawn": True}, 1),
+            ({"automatic": False, "was_drawn": False}, 0),
+        ],
+    )
+    async def test_what_waited_for_a_rule_is_only_chosen_now(
+        self,
+        wall: Wall,
+        log: Log,
+        options: dict[str, bool],
+        sends: int,
+        *,
+        is_copy: bool,
+    ) -> None:
+        """A copy and a choice by hand are the same."""
+        uploads = HacsUploads(wall.hass)
+        kitchen = add_display(wall.hass, "Kitchen")
+        automatic = {"automatic": options["automatic"]}
+        await wall.show_normal(**automatic)
+        wall.dashboards["C"] = await wall.kept.save("C")
+        pauses = wall.studio.pauses
+        if not options["was_drawn"]:
+            await pauses.async_pause(kitchen, "Kitchen", None)
+        await wall.kept.show(wall.dashboards["C"], kitchen, minimumMinutes=1)
+        await wall.until(2)
+        await pauses.async_pause(kitchen, "Kitchen", None)
+        before = await log.sends(kitchen)
+        assert len(before) == options["was_drawn"]
+        await wall.add("R", 60, shows="N", is_urgent=True, device_id=kitchen)
+        assert wall.begin("R", kitchen)
+        await wall.until(6)
+
+        if is_copy:
+            await self.copy(wall, kitchen)
+        else:
+            changes = {"dashboardId": wall.dashboards["N"]["id"], **automatic}
+            await async_change_schedule(wall.hass, kitchen, changes)
+        await pauses.async_resume(kitchen, "Kitchen")
+        await wall.until(30)
+
+        after = await log.sends(kitchen)
+        news = after[: len(after) - len(before)]
+        assert [send["cause"] for send in news] == ["chosen"] * sends
+        if sends:
+            assert uploads.pictures[kitchen] == await wall.picture("N")
 
     async def test_a_paused_display_stays_paused(
         self, wall: Wall, kitchen: str
