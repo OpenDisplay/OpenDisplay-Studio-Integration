@@ -2727,7 +2727,7 @@ export const german: StringsOverride = {
   },
 
   mediaFolder: {
-    shows: (folder) => `Zeigt alle Bilder des Ordners „${folder}“.`,
+    shows: (folder) => `Gewählter Ordner: „${folder}“`,
     ownMedia: "Wähle ein Bild aus den eigenen Medien von Home Assistant.",
   },
 

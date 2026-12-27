@@ -558,7 +558,10 @@ export class OdsInspector extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("selectedItemId")) this.showCorners = false;
+    if (changed.has("selectedItemId")) {
+      this.showCorners = false;
+      this.refusedFor = undefined;
+    }
   }
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("selectedItemId")) this.startAtTop.ask();

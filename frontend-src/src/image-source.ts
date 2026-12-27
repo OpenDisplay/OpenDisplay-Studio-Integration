@@ -37,7 +37,14 @@ export const mediaAddress = (chosen: unknown): string =>
  */
 export const mediaReference = (mediaContentId: string): string | undefined => {
   const local = LOCAL_MEDIA.exec(mediaContentId);
-  if (local) return `/media/${local[1]}/${decodeURIComponent(local[2])}`;
+  if (local) {
+    const prefix = `/media/${local[1]}/`;
+    try {
+      return prefix + decodeURIComponent(local[2]);
+    } catch {
+      return prefix + local[2];
+    }
+  }
   return mediaContentId.startsWith(MEDIA_SOURCE_PREFIX)
     ? mediaContentId
     : undefined;

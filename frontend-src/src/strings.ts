@@ -2757,8 +2757,7 @@ export const strings = {
   },
 
   mediaFolder: {
-    shows: (folder: string): string =>
-      `Shows all pictures of the folder "${folder}".`,
+    shows: (folder: string): string => `Selected folder: “${folder}”`,
     ownMedia: "Choose a picture from Home Assistant's own media.",
   },
 

@@ -409,9 +409,7 @@ test("any picture chooses a media folder, but not one of another media source", 
 }) => {
   await libraryItem(page, "Photo frame").click();
   const picture = page.getByLabel("Any picture in the folder");
-  const folder = page.getByText(
-    'Shows all pictures of the folder "our family".'
-  );
+  const folder = page.getByText("Selected folder: “our family”");
   const refusal = page.getByText(
     "Choose a picture from Home Assistant's own media."
   );
@@ -424,14 +422,18 @@ test("any picture chooses a media folder, but not one of another media source", 
   await expect(refusal).toBeVisible();
   await expect(folder).toBeVisible();
 
-  const widget = (await savedWidgets(page)).find(
-    ({ type }) => type === "photo-frame"
-  );
-  expect(widget?.sources.folder).toEqual([
+  const savedFolder = async () =>
+    (await savedWidgets(page)).find(({ type }) => type === "photo-frame")
+      ?.sources.folder;
+  expect(await savedFolder()).toEqual([
     { id: "/media/local/our family/a.jpg" },
   ]);
 
-  await picture.fill("");
+  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
+  await page.getByRole("treeitem", { name: "photo-frame_1" }).click();
+  await expect(refusal).toHaveCount(0);
+  await page.locator(".widget-source button").click();
   await expect(refusal).toHaveCount(0);
   await expect(folder).toHaveCount(0);
+  expect(await savedFolder()).toEqual([]);
 });

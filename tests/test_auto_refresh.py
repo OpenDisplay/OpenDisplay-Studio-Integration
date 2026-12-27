@@ -254,7 +254,9 @@ class TestWhenItIsDrawn:
             (0, 0, 0),
             (255, 255, 255),
         }
-        assert "Family" not in logged_by_studio(caplog)
+        logged = logged_by_studio(caplog)
+        for name in ("Family", "gone.jpg", "private-a.png", "private-b.png"):
+            assert name not in logged
 
     async def test_when_the_attribute_that_it_shows_changes(
         self, kept: Kept, uploads: Uploads

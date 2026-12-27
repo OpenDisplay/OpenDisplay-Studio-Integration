@@ -46,6 +46,7 @@ describe("mediaReference", () => {
     expect(
       mediaReference("media-source://media_source/local/photos/my%20cat.png")
     ).toBe("/media/local/photos/my cat.png");
+    expect(mediaReference("media-source://media_source/a/%")).toMatch(/%$/);
   });
 
   it("keeps the address of any other media source, such as an uploaded image", () => {

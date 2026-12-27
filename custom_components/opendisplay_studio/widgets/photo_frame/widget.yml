@@ -15,7 +15,7 @@ sources:
   # Home Assistant's media field chooses only files, so any picture stands for its folder.
   - key: folder
     label: Any picture in the folder
-    selector: { media: { accept: ["image/*"] } }
+    selector: { media: { accept: ["image/*"], clearable: true } }
     required: true
     max: 1
     data: media_folder

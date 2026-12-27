@@ -7245,7 +7245,7 @@ var Tc = 60, Ec = 3600, Dc = (e, t) => {
 		empty: "No image"
 	},
 	mediaFolder: {
-		shows: (e) => `Shows all pictures of the folder "${e}".`,
+		shows: (e) => `Selected folder: “${e}”`,
 		ownMedia: "Choose a picture from Home Assistant's own media."
 	},
 	photoPart: {
@@ -11947,7 +11947,7 @@ var Tc = 60, Ec = 3600, Dc = (e, t) => {
 		empty: "Kein Bild"
 	},
 	mediaFolder: {
-		shows: (e) => `Zeigt alle Bilder des Ordners „${e}“.`,
+		shows: (e) => `Gewählter Ordner: „${e}“`,
 		ownMedia: "Wähle ein Bild aus den eigenen Medien von Home Assistant."
 	},
 	photoPart: {
@@ -17505,7 +17505,15 @@ var Nx = {
 	}
 }, wk = /^(camera|image)\.[a-z0-9_]+$/, Tk = /^media-source:\/\/media_source\/([^/]+)\/(.+)$/, Ek = "media-source://", Dk = (e) => wk.test(e) ? "entity" : /^https?:\/\//.test(e) || e.startsWith("data:") ? "web" : e.startsWith("/local/") || e.startsWith("/media/") || e.startsWith(Ek) ? "file" : "other", Ok = (e) => /^\/media\/(?:.+\/)?([^/]+)\/[^/]+$/.exec(e)?.[1], kk = (e) => typeof e == "object" && e && "media_content_id" in e ? String(e.media_content_id) : String(e ?? ""), Ak = (e) => {
 	let t = Tk.exec(e);
-	return t ? `/media/${t[1]}/${decodeURIComponent(t[2])}` : e.startsWith(Ek) ? e : void 0;
+	if (t) {
+		let e = `/media/${t[1]}/`;
+		try {
+			return e + decodeURIComponent(t[2]);
+		} catch {
+			return e + t[2];
+		}
+	}
+	return e.startsWith(Ek) ? e : void 0;
 }, jk = {
 	jpg: "image/jpeg",
 	png: "image/png",
@@ -42331,7 +42339,7 @@ var IK = "media_folder", LK = 340, RK = 560, zK = () => ({
 		TC((e === "elements" ? this.structure : this.propertiesPanel) ?? this);
 	}
 	willUpdate(e) {
-		e.has("selectedItemId") && (this.showCorners = !1);
+		e.has("selectedItemId") && (this.showCorners = !1, this.refusedFor = void 0);
 	}
 	updated(e) {
 		e.has("selectedItemId") && this.startAtTop.ask();
