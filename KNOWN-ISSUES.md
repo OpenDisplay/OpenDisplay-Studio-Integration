@@ -322,6 +322,7 @@ Since: 15.8a
 Import it inside the function, as the guide for authors says.
 Accepted: The check runs without Home Assistant, where that integration is not installed.
 Since: 20.4b
+
 ## A battery level that goes up and down updates a display with a Status strip
 OpenDisplay takes the level from the voltage, which drops a little during an update and comes back. It
 is also missing after a restart, until the display was heard. Each change shown in the strip is sent at
@@ -340,6 +341,7 @@ If its provider wrongly says in `settled` that a value is no reason to send, tha
 something else changes. Send the dashboard from the editor or with `force`.
 Accepted: Studio cannot know which values matter.
 Since: 18.3b
+
 ## What starts a rule and how long it lasts cannot be changed in the panel
 The page of a rule changes only its dashboard and its name, and says that the rest stays.
 Planned: 15.2d2 (how long, show at once) and 15.2d3 (what starts it).
@@ -369,6 +371,7 @@ to the next dashboard counts from the one of that moment, so after late turns it
 one than was told in the morning. Where the shortest interval, failed uploads and rules overlap,
 what is told is only approximate.
 Accepted: Nobody knows how long the next uploads take, so the panel will say "about" (15.8c).
+
 ## Turning a very long text into a template can prevent saving
 With about 2,000 characters or more, the template that `{}` starts can be too long, and Save is refused.
 Undo it, or shorten the template to at most 2,048 characters.
@@ -388,6 +391,7 @@ Choosing `{}` beside an entity in a text starts a template that Home Assistant w
 Use the entity without a template to keep all of this.
 Accepted: The template stays easy to read.
 Since: 19.3b
+
 ## A rule can seem changed by somebody else after a save without an answer
 If the connection is lost while a rule is saved, and you change it further before Studio hears that it was stored,
 the next save says that the rule was changed meanwhile. That was your own save. Look at it and save again.
@@ -419,6 +423,7 @@ Since: 17.6b
 A photo that is still on its way is not used then, and Studio says that the upload was stopped.
 Upload it again in the Design tab.
 Since: 17.6b
+
 ## The title of a time in the picker of a rule can be another time
 Beside a time that starts a rule, Home Assistant writes a title such as "When the time is equal to
 1:00 AM". If the browser is in another time zone than Home Assistant, that title is converted and
@@ -470,6 +475,7 @@ another number and back.
 Accepted: The order says which rule wins, so the editor moves only the rule that is edited. No step
 removes it.
 Since: 19.6b
+
 ## A photo with a chosen part is a little softer on a display whose frame hides pixels
 Studio cuts such a photo to its element first. If the frame of the display hides some pixels, the
 whole dashboard is made smaller afterwards, and this photo is scaled a second time. The chosen part
@@ -483,6 +489,7 @@ cannot stop earlier. A very large one takes that much memory until it is drawn. 
 a smaller picture in the settings of the camera.
 Accepted: Home Assistant already holds that picture in its memory. No step adds a limit.
 Since: 17.7a
+
 ## A broken dashboard of a list has no name in the details of the display
 While it is not its turn, the list names it "An unknown dashboard (deleted, broken or new)", because the tab
 "Displays" gets only the dashboards that can be used. The same stands there for one that was made in
@@ -503,6 +510,7 @@ of them, from left to right if there is room for it. Its text tells both, but no
 every screen reader says it after each key. A way around: "Center" goes back to a known place.
 Accepted: Two controls would make the dialog harder for everybody else. No step changes it.
 Since: 17.7b
+
 ## Two people save the same list of a display at the same moment
 The list that is stored last wins, and the other one is gone without a word. It only happens if both
 save before either page is told of the other change. A way around: open the list again and look at it.
@@ -989,6 +997,7 @@ in the box.
 
 Accepted: only the exact layout of the renderer measures such a line as it is drawn.
 Since: 19.8
+
 ## A Text copied from another dashboard can shift by some pixels in something turned
 
 The backend tells where the middle of the letters is only while something in the dashboard is turned.
@@ -1039,6 +1048,7 @@ that save is kept, and can be restored after the update.
 
 Accepted: no setting is protected from this. No step changes it yet.
 Since: before 21.1a
+
 ## A picture inside a dashboard looks soft in a larger frame
 
 Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot
@@ -1082,6 +1092,7 @@ shorter texts help, or a smaller picture.
 
 Accepted: it was nearly possible without pictures before. No step changes it yet.
 Since: before 17.9
+
 ## An assistant gets the names of all displays and dashboards
 
 While AI assistants may use Studio, the names go to them as they are, also those of displays and
@@ -1109,6 +1120,7 @@ removed. Deselect it there first, or do it afterwards and save.
 Accepted: off has to mean that no assistant can know of Studio, and the page with the switch says it.
 No step changes it yet.
 Since: 22.1b
+
 ## A new Text lands a little beside the pointer
 
 A new Text that is dropped from the Library lands some pixels beside the pointer (2 to 4 in a test),
@@ -1135,6 +1147,7 @@ names the element and how much was left.
 
 Accepted: the limit of 256 elements works the same way.
 Since: 17.9
+
 ## A text can move by some pixels when "Shrink to fit" is switched
 
 A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
@@ -1153,6 +1166,7 @@ after turning it on brings the old text back.
 
 Accepted: the size that was drawn last fits only one value. No step changes it yet.
 Since: 19.8
+
 ## Two drawings that never end stop all pictures
 
 At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a
@@ -1169,3 +1183,12 @@ reload, or if nothing was copied here yet.
 
 Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
 Since: before 17.9
+
+## Inklets and containers only turn by 90, 180 and 270 degrees
+
+Elements such as a text or a rectangle can have any angle. An Inklet or a container cannot, neither
+in the editor nor in the YAML tab.
+
+Accepted by the maintainer: at other angles text and lines look rough on small displays, and layouts,
+squares and drops would all need more work.
+Since: 19.7
