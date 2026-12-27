@@ -1,7 +1,8 @@
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
 import { itemBounds, keepInReach, translateItem } from "./geometry";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import { centerOf } from "./rotation";
+import { ownSeenBox, turnInside, type PicturedTurns } from "./seen-places";
 import {
   allItems,
   ancestors,
@@ -15,6 +16,7 @@ import {
   moveItem,
   type Translate,
 } from "./tree";
+import { turnBack, turnPoint } from "./turned-space";
 import type {
   ContainerBackground,
   ContainerItem,
@@ -172,8 +174,9 @@ export const ungroupItem = (
 
 /**
  * Puts a new item, whose coordinates are display coordinates, into a container (the top
- * level when `parentId` is undefined) as its last child and keeps it where it is on screen.
- * `bounds` says where a layout has put that container.
+ * level when `parentId` is undefined) as its last child and keeps its middle where it is on
+ * screen. In something turned it is turned with that, as everything there. `bounds` says where
+ * a layout has put that container.
  */
 export const insertOnDisplay = (
   dashboard: Dashboard,
@@ -183,7 +186,14 @@ export const insertOnDisplay = (
   bounds: Record<string, ItemBounds> = {}
 ): void => {
   const { x, y } = displayOrigin(dashboard.items, parentId, bounds);
-  translateItem(item, -x, -y);
+  const turn = turnInside(dashboard.items, parentId, { itemBounds: bounds });
+  const middle = centerOf(itemBounds(item));
+  const upright = turn ? turnPoint(turnBack(turn), middle) : middle;
+  translateItem(
+    item,
+    Math.round(upright.x - middle.x) - x,
+    Math.round(upright.y - middle.y) - y
+  );
   keepInReach(item, dashboard.display, definitions);
   insertItem(dashboard, item, parentId);
 };

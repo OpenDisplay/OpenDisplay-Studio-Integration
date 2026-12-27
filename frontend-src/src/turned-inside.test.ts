@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { alignInParent } from "./align";
 import { applyMoves, planAlign, planDistribute } from "./align-selection";
 import {
+  turnedWith,
   copyRefusal,
   dissolveGroup,
   moveInTree,
@@ -19,6 +20,7 @@ import {
   withPlaces,
   type ClipboardData,
 } from "./clipboard";
+import { insertOnDisplay } from "./container-ops";
 import { dropPlaceAt, movedBy, moveOutOfLayout } from "./drop-place";
 import { itemBounds, workingArea } from "./geometry";
 import { resizedInLayout } from "./layout-resize";
@@ -292,7 +294,8 @@ describe("something in a turned layout", () => {
     frames: Record<string, ItemBounds>,
     x: number,
     y: number,
-    id = "a"
+    id = "a",
+    item = findItem(dashboard.items, id)
   ) => {
     const preview = {
       composedFrom: dashboard,
@@ -306,7 +309,6 @@ describe("something in a turned layout", () => {
       measure: (item: StudioItem, arranged = false) =>
         arranged ? frames[item.id] : undefined,
     };
-    const item = findItem(dashboard.items, id);
     if (!item) throw new Error("There is no such element");
     return dropPlaceAt(scene, item, { x, y });
   };
@@ -331,6 +333,12 @@ describe("something in a turned layout", () => {
     expect(dropped(quarter, PLACES, 200, 100)).toEqual({
       kind: "absolute",
       containerId: "panel",
+    });
+    // A new one is upright in the row, as its neighbours are.
+    const added = inklet("new", [0, 0, 60, 40]);
+    expect(dropped(quarter, PLACES, 200, 170, "new", added)).toMatchObject({
+      kind: "layout",
+      slot: { beside: { id: "panel", edge: "after" } },
     });
     // An element from outside goes by the turns of the row, and not by its own surroundings.
     const more = structuredClone(quarter);
@@ -724,5 +732,59 @@ describe("a turned group that is dissolved", () => {
     expect(dashboard.items).toMatchObject([
       { grouped: false, rotation: 90, children: [text] },
     ]);
+  });
+});
+
+describe("something new in something turned", () => {
+  /** Around (250, 100), which is in every container here. */
+  const PLACE: Box = [220, 80, 60, 40];
+  const ACROSS: Box = [230, 70, 40, 60];
+  const inHalf = (): Dashboard => {
+    const dashboard = inQuarter([]);
+    const [box] = dashboard.items;
+    if (box?.kind === "container") box.rotation = 180;
+    return dashboard;
+  };
+
+  it.each<[string, Dashboard, string, Box]>([
+    ["at 90", inQuarter([]), "box", ACROSS],
+    ["at 180", inHalf(), "box", PLACE],
+    ["at 270 in 90", inBoth([]), "inner", PLACE],
+  ])("is turned with it where it is let go %s", (_where, board, id, place) => {
+    insertOnDisplay(board, inklet("new", PLACE), id, definitions);
+
+    expect(locate(board.items, "new")?.parent?.id).toBe(id);
+    expect(findItem(board.items, "new")).toMatchObject({ rotation: undefined });
+    expect(seen(board, "new")).toEqual(place);
+  });
+
+  it("is a photo that lies as its container, where a paste keeps its look", () => {
+    const [x, y, xsize, ysize] = PLACE;
+    const image = primitiveItem("dlimg", "photo", { x, y, xsize, ysize });
+    const addedTo = (item: StudioItem): [Box, number] => {
+      const dashboard = inQuarter([]);
+      const data = { items: [item] };
+      const placement = { delta: { x: 0, y: 0 } };
+      const target = { parentId: "box" };
+      const [id] = pasteItems(dashboard, data, target, placement, definitions);
+      const added = findItem(dashboard.items, id);
+      return [seen(dashboard, id), added ? ownRotation(added) : NaN];
+    };
+    const photo = turnedWith(inQuarter([]).items, image, "box");
+
+    expect(addedTo(photo)).toEqual([ACROSS, 0]);
+    expect(addedTo(image)).toEqual([PLACE, -90]);
+
+    const row = dashboardWith([
+      containerItem("row", [], {
+        layoutRules: { display: "flex" },
+        rotation: 90,
+      }),
+    ]);
+    const inRow = turnedWith(row.items, image, "row");
+    expect(pasteRefusal(row, [inRow], "row", definitions)).toBeUndefined();
+    expect(pasteRefusal(row, [image], "row", definitions)).toMatchObject({
+      reason: "placement",
+    });
   });
 });

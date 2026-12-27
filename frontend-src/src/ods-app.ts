@@ -24,6 +24,7 @@ import {
   rulesLostIn,
   settleDrop,
   storedPlaces,
+  turnedWith,
   type Places,
   type Refusal,
   type TreeMove,
@@ -43,7 +44,6 @@ import {
   pasteItems,
   pasteNeedsPlaces,
   pasteTarget,
-  targetOfNew,
   targetOfTemplate,
   withPlaces,
   COPY_OFFSET,
@@ -3302,8 +3302,7 @@ export class OdsApp extends LitElement {
         this.current,
         [found.item],
         found.parent?.id,
-        this.primitives,
-        { isFitted: true }
+        this.primitives
       );
       if (this.refuse(refusal)) return;
     }
@@ -3983,8 +3982,7 @@ export class OdsApp extends LitElement {
       const delta = spot.movedIn(now, bounds);
       if (!delta) return false;
       const image = spot.imageWith(picture);
-      if (this.isRefused(image, target.parentId)) return false;
-      const data = { items: [image] };
+      const data = { items: [turnedWith(now.items, image, target.parentId)] };
       // The user can be busy with something else by now, which stays selected.
       const isSelected = isFree && selection === this.selection;
       const [added] = this.insert(data, target, { delta }, bounds, isSelected);
@@ -4161,7 +4159,7 @@ export class OdsApp extends LitElement {
       return;
     }
     const { x, y } = catalogCascadePosition(this.current, this.usesSnapSize);
-    const target = targetOfNew(this.current, this.selection);
+    const target = pasteTarget(this.current, this.selection);
     const parent = findItem(this.current.items, target.parentId ?? "");
     // A debug grid covers the display, so it does not belong in a container.
     const isDebugGrid = value === `primitive:${DEBUG_GRID_TYPE}`;

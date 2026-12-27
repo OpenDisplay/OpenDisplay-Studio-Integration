@@ -23,6 +23,16 @@ describe("PhotoSpot", () => {
     const moved = containerItem("panel", [], { x: 15, y: 50 });
 
     expect(movedIn(inPanel, [moved, row])).toEqual({ x: 5, y: 30 });
+
+    const inTurned = (x: number) =>
+      dashboardWith([
+        containerItem("box", [containerItem("panel", [], { x })], {
+          rotation: 90,
+        }),
+      ]);
+    const spot = new PhotoSpot(inTurned(10), textItem("new"), inPanel, {});
+    // To the right in the upright box is down on the display.
+    expect(spot.movedIn(inTurned(15), {})).toEqual({ x: 0, y: 5 });
   });
 
   it.each<[string, object, StudioItem[]]>([

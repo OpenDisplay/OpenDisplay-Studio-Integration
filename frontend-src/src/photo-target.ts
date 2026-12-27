@@ -2,6 +2,7 @@ import type { PasteTarget } from "./clipboard";
 import { definitionFor } from "./item-fields";
 import { measuredBox, type PicturedDashboard } from "./measured-box";
 import { isCutToFrame } from "./photo-part";
+import { turnAround } from "./seen-places";
 import { displayBox } from "./selection-gesture";
 import { roomLeft } from "./stored-limits";
 import { strings } from "./strings";
@@ -12,6 +13,7 @@ import {
   locate,
   type Offset,
 } from "./tree";
+import { seenStep } from "./turned-space";
 import type {
   Dashboard,
   DlimgPrimitive,
@@ -153,7 +155,9 @@ export class PhotoSpot {
       return undefined;
     }
     const { x, y } = displayOrigin(items, parentId, frames);
-    return { x: x - this.origin.x, y: y - this.origin.y };
+    const step = { x: x - this.origin.x, y: y - this.origin.y };
+    const around = turnAround(items, parentId ?? "", { itemBounds: frames });
+    return seenStep(around, step);
   }
 
   /** The new element, whose photo keeps its proportions in whatever frame it gets. */
