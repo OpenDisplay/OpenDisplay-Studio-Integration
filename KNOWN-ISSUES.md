@@ -1109,3 +1109,12 @@ Give all of them a `size` that also fits the longest one.
 
 Accepted: each text is as large as it can be. No step changes it yet.
 Since: 19.8
+
+## Two drawings that never end stop all pictures
+
+At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a
+drawing, that place stays taken until Home Assistant restarts, and two such drawings stop all
+previews and sends. Only Inklets are stopped after a while.
+
+Accepted: it has not been seen yet. No step changes it yet.
+Since: before 17.2

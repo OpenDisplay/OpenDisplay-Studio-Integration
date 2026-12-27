@@ -2138,8 +2138,8 @@ or a Home Assistant automation of the user's own.
 - [x] **14.1 Dithering and refresh mode.** Two optional display settings of a dashboard, with
   the choices of `opendisplay.upload_image`. Left unset, the defaults of that action apply,
   as today. Sending passes them on. Once Studio dithers itself
-  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on only the
-  refresh mode.
+  ([color spec](docs/color-spec.md)), it applies the dithering method and passes on `none`
+  with the refresh mode.
 - [x] **14.2 An action that sends a dashboard.** `opendisplay_studio.send_dashboard` renders a
   Ready dashboard and sends it to its own device, or to one or more others that are chosen in the
   action and have the same size. Only saved Ready dashboards qualify for automations and
@@ -2611,8 +2611,14 @@ How color works is in the [color spec](docs/color-spec.md). Read it before any o
 - [ ] **17.1 Prepare.** `py-opendisplay` offers `get_palette_for_display` publicly. Dithering is
   timed on available hardware, alone and together with drawing.
 - [ ] **17.2 Studio dithers.** One module talks to `epaper-dithering`. Each dashboard has `Use only
-  native colors`, on by default. Preview, Media Source and send have the same pixels. Without a
-  fitting library Studio sends full color, as today, and says so.
+  native colors`, on by default. Preview, Media Source and send have the same pixels. Unless
+  OpenDisplay has loaded a library from 7.1 on, below 8, Studio sends full color, as today, and
+  says so. **No picture uses it yet.**
+  - [x] **17.2a-1** The module that turns a picture into native colors, and finds a fitting library.
+  - [x] **17.2a-2** The renderer can do it in the same job as drawing, with dots only in photos.
+  - [ ] **17.2a-3** Every picture of a dashboard has native colors: preview, Media Source and send.
+  - [ ] **17.2a-4** Messages and the card for hanging a display have them too. The time is measured.
+  - [ ] **17.2b** The option in the dashboard settings, free colors, and what the panel says.
 - [ ] **17.3 Dithering parts.** On, off, or the same as what it is in, for each element, Inklet and
   container. The closest setting wins, and Image elements start with it on.
 - [ ] **17.4 Comparing.** The editor shows the picture as it is sent. A switch shows it before color
