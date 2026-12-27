@@ -149,14 +149,16 @@ def _cell(
 ) -> dict[str, Any]:
     """One cell: the name over the date, filled with the highlight when due soon."""
     name_size, due_size = sizes
-    soon = bin_ is not None and bin_.due_soon(context.options["highlightDays"])
-    ink = look.paper if soon else look.ink
+    ink, background = look.ink, look.paper
+    if bin_ is not None and bin_.due_soon(context.options["highlightDays"]):
+        background = bin_.color
+        ink = look.text_on(background, look.paper, context.display)
     cell: dict[str, Any] = {
         "type": "column",
         "justify": "center",
         "gap": LINE_GAP,
         "padding": padding,
-        "background": bin_.color if soon and bin_ else look.paper,
+        "background": background,
         "children": [],
     }
     if bin_ is None:

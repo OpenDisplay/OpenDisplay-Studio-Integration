@@ -19,7 +19,16 @@ from odl_renderer.colors import NAMED_COLORS, ColorResolver  # type: ignore[impo
 
 from .color_mapping import change_markup, renamed_markup, walk_color_fields
 from .native_colors import Dots
-from .palette import Rgb, has_grays, is_gray, lightness_of, palette_inks
+from .palette import (
+    Rgb,
+    contrast_of,
+    has_grays,
+    is_gray,
+    light_of_dots,
+    light_on_paper,
+    lightness_of,
+    palette_inks,
+)
 from .primitives import DEFAULT_PRIMITIVES, FILL, INK, PAPER
 from .renderer_defaults import RENDERER_DEFAULTS
 
@@ -33,6 +42,9 @@ BLACK: Final = _NAMES[0, 0, 0]
 WHITE: Final = _NAMES[255, 255, 255]
 _LIGHT_INK: Final = 0.9
 _LIGHT_AREA: Final = 0.5
+# Contrast as in WCAG. Red on black has 1.7 and can be read, yellow on white has 1.2.
+_READABLE: Final = 1.5
+_READABLE_ON_DOTS: Final = 2
 # In degrees of the color wheel. Dots of two colors further apart look gray.
 _CLOSE: Final = 30
 _CAN_MIX: Final = 120
@@ -76,6 +88,27 @@ def replace_missing(
         for element, is_dithered in zip(elements, dithering, strict=True)
     ]
     return Replaced(replaced, background, replacing.dots)
+
+
+def is_readable(ink: str, fill: str, accent_color: str, palette: str) -> bool:
+    """Return whether a display shows enough of a difference, as far as is known."""
+    resolver = ColorResolver(accent_color)
+    *plain_text, opacity = resolver.resolve(ink)
+    *plain_area, area_opacity = resolver.resolve(fill)
+    if area_opacity < 255:
+        return True
+    replacing = _Replacing(palette, [*palette_inks(palette).values()], resolver)
+    text, area = replacing.solid(ink, INK), replacing.solid(fill, FILL)
+    dots = [made.palette for made in replacing.dots.values()]
+    # Mixed colors can be as dark as on paper or as light as they should be.
+    lights = [] if dots == ["bw"] else [light_on_paper(area)]
+    if dots:
+        lights.append(light_of_dots(lightness_of(area)))
+    contrast = min(contrast_of(light_on_paper(text), light) for light in lights)
+    # Without a library for the colors, both stay as they were picked.
+    plain = contrast_of(light_on_paper(plain_text), light_on_paper(plain_area))
+    needed = _READABLE_ON_DOTS if dots else _READABLE
+    return opacity == 255 and contrast >= needed and plain >= _READABLE
 
 
 def _hue(color: Rgb) -> float:
@@ -150,6 +183,13 @@ class _Replacing:
             ink = self._resolver.resolve(self.color(marks))[:3]
             return WHITE if lightness_of(ink) < _LIGHT_AREA else BLACK
         return self._fill(name, color) if use == FILL else self._ink(color)
+
+    def solid(self, name: str, use: str) -> Rgb:
+        """Return the same as numbers, and the gray of the display for any other."""
+        color = self._resolver.resolve(self.color(name, use))
+        if self._has_grays:
+            color = self._resolver.resolve(self._as_dark(color[:3]))
+        return cast("Rgb", color[:3])
 
     def _hides(self, paper: Rgb, marks: str) -> bool:
         """Return whether marks that differ from their paper become the same gray."""

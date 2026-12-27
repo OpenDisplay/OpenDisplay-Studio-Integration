@@ -119,12 +119,16 @@ async def test_a_bin_can_have_a_highlight_color_of_its_own() -> None:
     assert pixel(image, 12, 12) == RED
 
 
-async def test_text_on_a_highlight_is_the_color_of_the_background() -> None:
-    _, plain = await drawn("due-soon", highlightDays=0)
-    _, everything = await drawn("due-soon", highlightDays=30)
+# On black and white the yellow bin becomes light dots.
+@pytest.mark.parametrize("palette", ["bw", "bwry"])
+async def test_text_on_a_highlight_can_be_read(palette: str) -> None:
+    _, elements = await drawn("due-soon", palette=palette)
 
-    assert {element["color"] for element in text_elements(everything)} == {"white"}
-    assert "black" in {element["color"] for element in text_elements(plain)}
+    colors = {text["value"]: text["color"] for text in text_elements(elements)}
+    assert colors["General"] == colors["Today"] == "white"
+    assert colors["Recycling"] == colors["in 2 days"] == "black"
+    # This one is not highlighted.
+    assert colors["Garden"] == "black"
 
 
 async def test_a_bin_without_a_date_shows_dashes_and_is_never_highlighted() -> None:

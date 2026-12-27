@@ -235,7 +235,7 @@ def _lesson_cell(
     if any(lesson.runs_at(context.now) for lesson in found):
         highlight = context.options["highlightColor"]
         cell["background"] = highlight
-        ink = look.paper if highlight == look.ink else look.ink
+        ink = look.text_on(highlight, look.ink, context.display)
     room = width - 2 * CELL_PADDING - CELL_MARGIN
     title = NEWLINE.join(clip(_cell_title(found), room, text_size, lines))
     cell["children"] = [
