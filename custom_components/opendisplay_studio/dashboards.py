@@ -18,6 +18,7 @@ from .basic_layout import apply_layout, as_advanced, in_regions, validate_layout
 from .column_grid import COLUMN_GRID, checked_column_grid
 from .const import (
     LOGGER,
+    NATIVE_COLORS,
     OPTIONAL_DISPLAY_CHOICES,
     SCHEMA_VERSION,
     STORAGE_KEY,
@@ -129,6 +130,10 @@ def _optional_settings(display: dict[str, Any]) -> dict[str, Any]:
     chosen: dict[str, Any] = {}
     if COLUMN_GRID in display:
         chosen[COLUMN_GRID] = checked_column_grid(display[COLUMN_GRID])
+    if NATIVE_COLORS in display:
+        chosen[NATIVE_COLORS] = boolean(
+            display[NATIVE_COLORS], f"display.{NATIVE_COLORS}"
+        )
     for key, choices in OPTIONAL_DISPLAY_CHOICES.items():
         if key not in display:
             continue

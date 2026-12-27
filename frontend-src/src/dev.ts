@@ -126,6 +126,7 @@ const allDevices: DisplayDevice[] = [
     height: 480,
     palette: "bwr",
     colors: ["black", "white", "red"],
+    fullColorReason: null,
   },
   {
     id: "kitchen",
@@ -136,8 +137,14 @@ const allDevices: DisplayDevice[] = [
     height: 128,
     palette: "bw",
     colors: ["black", "white"],
+    fullColorReason: null,
   },
 ];
+
+/** `?no-color-library` is the OpenDisplay that comes with Home Assistant. */
+const hasColorLibrary = !new URLSearchParams(location.search).has(
+  "no-color-library"
+);
 
 /** The values that the OpenDisplay integration of Home Assistant itself offers. */
 const uploadSettings: OfferedSettings = {
@@ -1885,6 +1892,7 @@ const hass: HomeAssistant = {
         devices: displayDevices,
         unavailable: unavailableDisplays,
         uploadSettings,
+        hasColorLibrary,
       } as T;
     }
     if (message.type === "opendisplay_studio/set_display_schedule") {

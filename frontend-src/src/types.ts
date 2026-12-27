@@ -521,7 +521,9 @@ export interface Dashboard {
      * What is sent to a device from the editor is turned for it either way.
      */
     mediaAsDesigned: boolean;
-    /** How OpenDisplay dithers the picture that Studio sends; absent means its default. */
+    /** Off, all that the display lacks becomes dots; absent means on. */
+    nativeColors?: boolean;
+    /** How dots are made, by Studio or by OpenDisplay; absent means the default. */
     ditherMode?: DitherMode;
     /** How the display refreshes when Studio sends; absent means OpenDisplay's default. */
     refreshMode?: RefreshMode;
@@ -564,7 +566,12 @@ export interface DisplayDevice {
   height: number;
   palette: PaletteId;
   colors: string[];
+  /** Why Studio cannot make the colors for it, null if it can. */
+  fullColorReason: FullColorReason | null;
 }
+
+/** The display draws in a mode with its own colors, or Studio does not know its colors. */
+export type FullColorReason = "display_mode" | "unknown_colors";
 
 /** The displays of OpenDisplay, and how a dashboard can be sent to them. */
 export interface DisplayList {
@@ -572,6 +579,8 @@ export interface DisplayList {
   /** The names of those that are set up and cannot be reached now. */
   unavailable: string[];
   uploadSettings: OfferedSettings;
+  /** Whether OpenDisplay brings what Studio needs to make the colors itself. */
+  hasColorLibrary: boolean;
 }
 
 export interface WidgetFieldDefinition {
@@ -1775,6 +1784,7 @@ export interface HaFormSchema {
   label: string;
   required?: boolean;
   selector: Record<string, unknown>;
+  disabled?: boolean;
   /** What the selector is told about: its own name for it, and the key in the data. */
   context?: Record<string, string>;
 }

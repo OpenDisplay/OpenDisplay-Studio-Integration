@@ -1,53 +1,44 @@
 import { strings } from "./strings";
 import type {
   Display,
-  DitherMode,
   HaFormSchema,
   OfferedSettings,
   RefreshMode,
   StudioFormSchema,
 } from "./types";
 
-/** How OpenDisplay dithers the picture that Studio sends, and how the display refreshes. */
+/** How the display refreshes when Studio sends. */
 
 /** Stands for "not set", which a list cannot show. It is only in the form, never stored. */
-const DEFAULT = "default";
+export const DEFAULT = "default";
 
 const SECTION = "sending";
 
-/** The fields of the form; what is not a value of the setting means the default. */
+/** The field of the form; what is not a value of the setting means the default. */
 export interface SendingFormData {
-  ditherMode?: string;
   refreshMode?: string;
 }
 
 export const sendingFormData = (display: Display): SendingFormData => ({
-  ditherMode: display.ditherMode ?? DEFAULT,
   refreshMode: display.refreshMode ?? DEFAULT,
 });
-
-const isDitherMode = (value = ""): value is DitherMode =>
-  Object.hasOwn(strings.sending.ditherModes, value);
 
 const isRefreshMode = (value = ""): value is RefreshMode =>
   Object.hasOwn(strings.sending.refreshModes, value);
 
-/** The display with the settings of the form; one left to OpenDisplay is not there at all. */
+/** The display with the setting of the form; one left to OpenDisplay is not there at all. */
 export const withSendingSettings = (
   display: Display,
-  { ditherMode, refreshMode }: SendingFormData
+  { refreshMode }: SendingFormData
 ): Display => {
   const next = { ...display };
-  delete next.ditherMode;
   delete next.refreshMode;
-  // Always in this order, as the backend has them: put back, they are no change.
-  if (isDitherMode(ditherMode)) next.ditherMode = ditherMode;
   if (isRefreshMode(refreshMode)) next.refreshMode = refreshMode;
   return next;
 };
 
 /** The default, what is offered, and the value that is set even if it is not offered. */
-const choiceField = (
+export const choiceField = (
   name: keyof OfferedSettings,
   label: string,
   names: Record<string, string>,
@@ -89,13 +80,6 @@ export const sendingFields = (
       expanded: false,
       schema: [
         choiceField(
-          "ditherMode",
-          text.ditherMode,
-          text.ditherModes,
-          display.ditherMode,
-          offered?.ditherMode
-        ),
-        choiceField(
           "refreshMode",
           text.refreshMode,
           text.refreshModes,
@@ -107,12 +91,11 @@ export const sendingFields = (
   ];
 };
 
-/** The help of the section and its fields; empty for any other field. */
+/** The help of the section and its field; empty for any other field. */
 export const sendingHelp = (name: string): string => {
-  const { help, ditherModeHelp, refreshModeHelp } = strings.sending;
+  const { help, refreshModeHelp } = strings.sending;
   const texts: Record<string, string> = {
     [SECTION]: help,
-    ditherMode: ditherModeHelp,
     refreshMode: refreshModeHelp,
   };
   return texts[name] ?? "";

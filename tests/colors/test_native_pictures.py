@@ -99,16 +99,18 @@ def uploads(hass: HomeAssistant, action: None) -> Uploads:
 
 
 @pytest.mark.parametrize("rotation", ROTATIONS)
-async def test_every_way_to_a_picture_gives_the_same_native_colors(
+@pytest.mark.parametrize("option", [{}, {"nativeColors": False}])
+async def test_both_settings_give_the_display_what_the_editor_shows(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     studio: OpenDisplayStudioData,
     uploads: Uploads,
     call: Call,
+    option: dict[str, bool],
     rotation: int,
 ) -> None:
     hall = add_display(hass, "Hall")
     await hide(studio, hall)
-    display = turned_display(rotation, deviceId=hall)
+    display = turned_display(rotation, deviceId=hall, **option)
     value = colorful(**display)
     dashboard = await studio.dashboards.async_create(value)
 
@@ -121,6 +123,8 @@ async def test_every_way_to_a_picture_gives_the_same_native_colors(
     assert colors_in(sent) == BWR
     assert same_picture(sent, as_picture(png))
     seen = sent.rotate(rotation, expand=True)
+    [upload] = uploads.calls
+    assert upload.data["dither_mode"] == "none"
     # Beside what the frame leaves free, only the editor shows what hangs out there.
     fit = picture_traits(hass, dashboard, hall).fit
     assert fit is not None
@@ -154,6 +158,51 @@ async def test_a_photo_has_dots_and_a_chart_beside_it_has_its_own(
     assert colors_in(picture) <= INKS[palette]
     assert colors_in(picture.crop(CHART)) == chart_colors
     assert {BLACK, WHITE} <= colors_in(picture.crop(PHOTO))
+
+
+@pytest.mark.parametrize(
+    ("palette", "red"), [("bw", BLACK), ("bwr", RED), ("grayscale4", (85, 85, 85))]
+)
+async def test_without_the_option_everything_is_dithered(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, palette: str, red: Color
+) -> None:
+    def box(x: int, fill: str) -> dict[str, Any]:
+        ends = {"x_start": x, "y_start": 60, "x_end": x + 99, "y_end": 159}
+        primitive = {"type": "rectangle", **ends, "fill": fill, "width": 0}
+        return {"id": f"box{x}", "kind": "primitive", "primitive": primitive}
+
+    words = text(x=60, y=200, value="Dinner", size=60, color="#ff8000")
+    value = design(palette=palette, nativeColors=False)
+    value["items"] += [chart(), box(400, "black"), box(550, "red"), words]
+    pictures = []
+    for method in ("burkes", "none"):
+        value["display"]["ditherMode"] = method
+        dashboard = await studio.dashboards.async_create(value)
+        pictures.append(await received_by_the_display(hass, dashboard))
+    dots, nearest = pictures
+
+    assert colors_in(dots) <= INKS[palette]
+    assert colors_in(dots.crop((400, 60, 499, 159))) == {BLACK}
+    assert len(colors_in(dots.crop(CHART))) > 1
+    letters = (60, 200, 300, 260)
+    assert not same_picture(dots.crop(letters), nearest.crop(letters))
+    assert len(colors_in(nearest.crop(CHART))) == 1
+    # Without any color on the display, red is as dark as it looks and never white.
+    assert colors_in(nearest.crop((550, 60, 649, 159))) == {red}
+
+
+async def test_a_dashboard_from_before_the_option_stays_as_it_is(
+    hass: HomeAssistant, studio: OpenDisplayStudioData
+) -> None:
+    before = await studio.dashboards.async_create(colorful())
+    chosen = await studio.dashboards.async_create(colorful(nativeColors=True))
+    assert "nativeColors" not in before["display"]
+    assert chosen["display"]["nativeColors"] is True
+    pictures = [
+        (await async_render_dashboard(hass, one, for_device=True)).picture.png
+        for one in (before, chosen)
+    ]
+    assert pictures[0] == pictures[1]
 
 
 async def test_two_displays_get_the_colors_of_each(

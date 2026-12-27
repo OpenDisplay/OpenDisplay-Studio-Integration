@@ -21,6 +21,7 @@ const device = (
   height: 128,
   palette: "bwr",
   colors: ["black", "white", "red"],
+  fullColorReason: null,
   ...values,
 });
 

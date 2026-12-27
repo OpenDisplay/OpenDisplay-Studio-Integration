@@ -1532,3 +1532,20 @@ since then, colors that it lacks become the nearest ones, without dots.
 
 Accepted: only its size is checked, and a picture of long ago cannot be drawn again.
 Since: 17.2a-4
+
+## Text can be hard to read when a dashboard does not use only native colors
+
+With `nativeColors: false` everything is dithered. Texts and thin lines in a color that the display
+lacks are then made of dots. On a display with red, a gray area can have single red dots at its
+edges.
+
+Accepted: that is what the option does, and it is on unless the user turns it off.
+Since: 17.2b-1
+
+## Dashboard settings do not always say that OpenDisplay makes the colors
+
+The section "Colors" gives no reason if the color library fails while a picture is drawn. It gives
+none either while the display is not loaded, for its colors, its "Display mode" or a mismatch in size.
+
+Accepted: a failure is in the log, and the reason is there again once the display is loaded.
+Since: 17.2b-2

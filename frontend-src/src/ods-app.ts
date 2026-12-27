@@ -946,11 +946,14 @@ export class OdsApp extends LitElement {
   @state() private unavailableDisplays: string[] = [];
   /** What the installed OpenDisplay offers for sending; `undefined` if it is not known. */
   @state() private uploadSettings?: OfferedSettings;
+  /** Whether Studio can make the colors itself, as last answered; `undefined` before that. */
+  @state() private hasColorLibrary?: boolean;
   /** The last list that was read, to send to. One that cannot be read does not empty it. */
-  @state() private knownDisplays: Omit<DisplayList, "uploadSettings"> = {
-    devices: [],
-    unavailable: [],
-  };
+  @state() private knownDisplays: Pick<DisplayList, "devices" | "unavailable"> =
+    {
+      devices: [],
+      unavailable: [],
+    };
   /** What became of dashboards whose guide is closed. It stays until the user has read it. */
   @state() private guideNews: GuideNews[] = [];
   /** How often the devices were asked for, and which of the answers is shown. */
@@ -1365,7 +1368,9 @@ export class OdsApp extends LitElement {
     this.displayDevices = list?.devices ?? [];
     this.unavailableDisplays = list?.unavailable ?? [];
     this.uploadSettings = list?.uploadSettings;
-    if (list) this.knownDisplays = list;
+    if (!list) return;
+    this.knownDisplays = list;
+    this.hasColorLibrary = list.hasColorLibrary;
   }
 
   private onDashboardCreate(): void {
@@ -2732,6 +2737,7 @@ export class OdsApp extends LitElement {
         .dashboard=${current}
         .devices=${this.displayDevices}
         .uploadSettings=${this.uploadSettings}
+        .hasColorLibrary=${this.hasColorLibrary}
         .languages=${this.dashboardLanguages}
         .busy=${dialog.busy}
         .error=${dialog.error}

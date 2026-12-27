@@ -169,10 +169,15 @@ class TestFiles:
     @pytest.mark.parametrize("as_yaml", [False, True])
     @pytest.mark.parametrize("mode", ["advanced", "basic"])
     @pytest.mark.parametrize(
-        "settings", [BOTH, {"ditherMode": "none"}, {"refreshMode": "partial"}]
+        "settings",
+        [
+            {"nativeColors": False, **BOTH},
+            {"ditherMode": "none"},
+            {"refreshMode": "partial"},
+        ],
     )
     def test_a_new_dashboard_gets_those_of_the_file(
-        self, settings: dict[str, str], mode: str, *, as_yaml: bool
+        self, settings: dict[str, Any], mode: str, *, as_yaml: bool
     ) -> None:
         dashboard = created(stored_file(f"version-2-{mode}"))
         plain = export_file(dashboard)
@@ -182,7 +187,8 @@ class TestFiles:
 
         imported = created(yaml.safe_load(text) if as_yaml else json.loads(text))
 
-        assert plain["dashboard"]["display"].keys().isdisjoint(BOTH)
+        optional = {"nativeColors", *BOTH}
+        assert plain["dashboard"]["display"].keys().isdisjoint(optional)
         assert settings.items() <= imported["display"].items()
         assert imported == dashboard
 
@@ -224,6 +230,7 @@ class TestFiles:
             ({"refresh_mode": "fast"}, "display.refresh_mode is not a setting"),
             ({"refreshMode": "slow"}, "display.refreshMode must be one of full, fast,"),
             ({"ditherMode": None}, "display.ditherMode must be one of none, burkes,"),
+            ({"nativeColors": "no"}, "display.nativeColors must be"),
         ],
     )
     async def test_the_yaml_tab_refuses_a_mistake(

@@ -7,6 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { colorFields, colorHelp } from "./color-settings";
 import {
   dashboardFormData,
   dashboardFormHelper,
@@ -21,6 +22,7 @@ import {
   type DashboardFormData,
   type DashboardSettings,
 } from "./dashboards";
+import { misfitDevice } from "./display-choice";
 import {
   reviewNotes,
   startMapping,
@@ -87,6 +89,8 @@ export class OdsDashboardSettings extends LitElement {
   @property({ attribute: false }) public devices: DisplayDevice[] = [];
   /** What the installed OpenDisplay offers for sending; everything if it is not known. */
   @property({ attribute: false }) public uploadSettings?: OfferedSettings;
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
   @property({ attribute: false }) public languages: string[] = [];
   @property({ type: Boolean }) public busy = false;
   /** Why the last Apply failed. */
@@ -123,6 +127,10 @@ export class OdsDashboardSettings extends LitElement {
     // The button that had the focus acts on another step now, which is to be read first.
     if (changed.get("step") === undefined) return;
     this.renderRoot.querySelector<HTMLElement>(".content")?.focus();
+  }
+
+  private get canSwitchColors(): boolean {
+    return this.hasColorLibrary !== false;
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -165,6 +173,15 @@ export class OdsDashboardSettings extends LitElement {
     this.draft = dashboardFromForm(this.draft, event.detail.value);
   }
 
+  private colorsChanged(
+    event: CustomEvent<{ value: Partial<DashboardFormData> }>
+  ): void {
+    const { nativeColors, ...others } = event.detail.value;
+    // A switch that cannot be used shows on, whatever is stored.
+    const value = this.canSwitchColors ? { nativeColors, ...others } : others;
+    this.draft = dashboardFromForm(this.draft, value);
+  }
+
   private displayChanged(event: OdsEvent<"display-change">): void {
     this.draft = { ...this.draft, display: event.detail.display };
   }
@@ -183,6 +200,27 @@ export class OdsDashboardSettings extends LitElement {
         .computeLabel=${dashboardFormLabel}
         .computeHelper=${dashboardFormHelper(display.rotation, timeFormat)}
         @value-changed=${this.formChanged}
+      ></ha-form>
+    `;
+  }
+
+  private renderColorSettings(): TemplateResult {
+    const { display } = this.draft;
+    const device = this.devices.find(({ id }) => id === display.deviceId);
+    const situation = {
+      hasColorLibrary: this.hasColorLibrary,
+      displayReason: device?.fullColorReason,
+      isResized: misfitDevice(display, this.devices) !== undefined,
+    };
+    const data = dashboardFormData(this.draft);
+    return html`
+      <ha-form
+        .hass=${this.hass}
+        .data=${this.canSwitchColors ? data : { ...data, nativeColors: true }}
+        .schema=${colorFields(display, this.uploadSettings, this.canSwitchColors)}
+        .computeLabel=${dashboardFormLabel}
+        .computeHelper=${colorHelp(display, situation)}
+        @value-changed=${this.colorsChanged}
       ></ha-form>
     `;
   }
@@ -272,7 +310,7 @@ export class OdsDashboardSettings extends LitElement {
         @display-change=${this.displayChanged}
       ></ods-display-picker>
       ${this.renderForm(drawingFields(display))}
-      ${this.renderError(paddingProblem(display))}
+      ${this.renderError(paddingProblem(display))} ${this.renderColorSettings()}
       ${this.renderForm(sendingFields(display, this.uploadSettings))}
     `;
   }
