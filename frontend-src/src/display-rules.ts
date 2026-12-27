@@ -13,6 +13,7 @@ import { strings } from "./strings";
 import type {
   Dashboard,
   DisplayRule,
+  Move,
   RuleChange,
   ScheduledDisplay,
   StoredRule,
@@ -64,6 +65,24 @@ export const targetOf = ({
 }): { move?: unknown; dashboardId?: string | null } =>
   typeof show === "object" && show !== null ? show : {};
 
+/** Where a rule goes in the list, if it does that. */
+export const moveOf = (rule: { show: unknown }): Move | undefined => {
+  const { move } = targetOf(rule);
+  return move === "next" || move === "previous" ? move : undefined;
+};
+
+/** As in the backend, damaged ones included. */
+const MOST_RULES = 20;
+
+export const hasAllRules = ({ rules }: ScheduledDisplay): boolean =>
+  rules.length >= MOST_RULES;
+
+/** Whether a rule moves the list on. One that is turned off does not. */
+export const hasNextRule = ({ rules }: ScheduledDisplay): boolean =>
+  rules.some(
+    (rule) => isUsable(rule) && rule.enabled && moveOf(rule) === "next"
+  );
+
 /** What a rule shows, and for how long. */
 export const ruleSentence = (
   rule: UsableRule,
@@ -72,8 +91,9 @@ export const ruleSentence = (
   clock: Clock
 ): string => {
   const text = strings.displays.rules;
-  const { move, dashboardId } = targetOf(rule);
-  if (move === "next" || move === "previous") return text.moves[move];
+  const move = moveOf(rule);
+  if (move) return text.moves[move];
+  const { dashboardId } = targetOf(rule);
   if (dashboardId === undefined) return text.otherShow;
   const { forMinutes, until } = rule;
   const duration =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listRows, shownText, turnEnd } from "./display-lists";
+import { listRows, picturesText, shownText, turnEnd } from "./display-lists";
 import { hangingRotation } from "./display-margins";
 import { afterSendText } from "./display-pause";
 import { nextMoment } from "./display-rules";
@@ -159,6 +159,56 @@ describe("the dashboards in turn", () => {
     expect(shown({ pause: { until: null }, lastDashboardId: "day" })).toBe(
       "The day"
     );
+  });
+});
+
+describe("the pictures that the turns cost in a day", () => {
+  const costOf = (
+    entries: Array<[string, number | null]>,
+    values: Partial<ScheduledDisplay> = {}
+  ): string => {
+    const list = entries.map(([dashboardId, minutes]) => ({
+      dashboardId,
+      minutes,
+    }));
+    return picturesText(list, displayWith(values), ALL, "en");
+  };
+  const TWO: Array<[string, number]> = [
+    ["weather", 30],
+    ["day", 10],
+  ];
+
+  it("are the changes in a whole round, as often as that fits in a day", () => {
+    expect(costOf(TWO)).toContain("about 72 pictures a day");
+    // The same one twice is one picture, also from the end of the list to its start.
+    const twice: Array<[string, number]> = [
+      ["weather", 10],
+      ["day", 10],
+      ["weather", 10],
+      ["weather", 10],
+    ];
+    expect(costOf(twice)).toContain("about 72 pictures a day");
+    const daily: [string, number] = ["weather", 1440];
+    expect(costOf([daily, ["day", 1440]])).toContain("about 1 picture a day");
+    expect(costOf([daily, ["day", 1500]])).toContain(
+      "less than one picture a day"
+    );
+  });
+
+  it("do not count what is passed over", () => {
+    const passedOver: Array<[string, number | null]> = [
+      ["half", 60],
+      ["badge", null],
+    ];
+    expect(costOf([TWO[0], ...passedOver, TWO[1]])).toContain("about 72");
+    expect(costOf([TWO[0], ...passedOver])).toBe("");
+    expect(costOf(passedOver)).toBe("");
+  });
+
+  it("are not known if one stays, and cost nothing on a cable", () => {
+    expect(costOf([TWO[0], ["day", null]])).toBe("");
+    expect(costOf(TWO, { power: "external" })).toBe("");
+    expect(costOf(TWO, { power: "unknown" })).toContain("about 72");
   });
 });
 

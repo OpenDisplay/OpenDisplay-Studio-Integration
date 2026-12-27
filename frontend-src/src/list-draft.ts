@@ -27,7 +27,7 @@ import type {
  * pure functions.
  */
 
-const TURN_UNITS = ["minutes", "hours", "stays"] as const;
+export const TURN_UNITS = ["minutes", "hours", "stays"] as const;
 export type TurnUnit = (typeof TURN_UNITS)[number];
 
 export interface DraftRow {
@@ -431,16 +431,4 @@ export const rowChoices = (
   if (fitting.some(({ value }) => value === dashboardId)) return fitting;
   const label = entryLabel(dashboardId, display, dashboards);
   return [{ value: dashboardId, label }, ...fitting];
-};
-
-/**
- * The units that a row can have. Without a time it stays until a rule moves on. The panel cannot
- * make such a rule, so only an entry that has none already offers that.
- */
-export const unitsOf = (
-  { entryId }: DraftRow,
-  draft: ListDraft
-): readonly TurnUnit[] => {
-  const entry = storedRows(draft).find((row) => row.entryId === entryId);
-  return TURN_UNITS.filter((unit) => unit !== "stays" || entry?.unit === unit);
 };

@@ -1,10 +1,11 @@
-import { isSameRule, storableRule, targetOf } from "./display-rules";
+import { isSameRule, moveOf, storableRule, targetOf } from "./display-rules";
 import {
   canShow,
   chosenLabel,
   hasUsual,
   nameOf,
   scheduleOf,
+  usesList,
   type Choice,
 } from "./display-schedules";
 import { endOf, isSameEnd, storedEnd, type RuleEnd } from "./rule-end";
@@ -14,6 +15,8 @@ import { strings } from "./strings";
 import type {
   Dashboard,
   DisplayRule,
+  Move,
+  RuleTarget,
   ScheduledDisplay,
   StoredRule,
   UsualDashboard,
@@ -96,6 +99,20 @@ export const withEnd = (
   typed: end,
 });
 
+/**
+ * The same for what it shows. A step in the list has no end. One that was typed stays for another
+ * choice, and so does the step itself, because nobody else took that end away.
+ */
+export const withShow = (
+  draft: RuleDraft,
+  told: DisplayRule,
+  show: RuleTarget,
+  mayBeStored = false
+): RuleDraft => {
+  const hidesEnd = draft.end !== undefined && moveOf({ show }) !== undefined;
+  return withEdit(draft, told, "show", show, mayBeStored || hidesEnd);
+};
+
 /** The same changes, but of the rule as it is now. */
 export const rebased = (draft: RuleDraft, told: DisplayRule): RuleDraft => {
   const { name, show, triggers, end, urgent } = draft;
@@ -128,9 +145,9 @@ const isIncomplete = (told: DisplayRule, draft: RuleDraft): boolean => {
 export const hasEnd = ({ forMinutes, until }: DisplayRule): boolean =>
   forMinutes !== null || until !== null;
 
-/** Whether the user typed another end for a rule that cannot have one any more. */
+/** Whether somebody else made it a rule that cannot have the end that the user typed. */
 export const isEndLost = (told: DisplayRule, draft: RuleDraft): boolean =>
-  draft.end !== undefined && typedEnd(told, draft) === undefined;
+  draft.end !== undefined && !draft.show && typedEnd(told, draft) === undefined;
 
 /** Whether the user chose an end, and not that the rule stays. */
 const hasChosenEnd = ({ typed }: RuleDraft): boolean =>
@@ -143,11 +160,13 @@ export const editedRule = (
 ): DisplayRule => {
   const { name, show, triggers, urgent } = draft;
   const end = typedEnd(told, draft);
+  const shown = show ? show.value : told.show;
   const edited = {
     ...told,
     ...(end && storedEnd(end)),
+    ...(moveOf({ show: shown }) && { forMinutes: null, until: null }),
     name: name ? name.value.trim() : told.name,
-    show: show ? show.value : told.show,
+    show: shown,
     triggers: triggers ? triggers.value : told.triggers,
   };
   // One with an end is always shown at once, so who chose that does not see this setting.
@@ -219,7 +238,7 @@ export const isAboutDashboard = (code: string | undefined): boolean =>
   code !== undefined && DASHBOARD_REFUSALS.has(code);
 
 /** What a rule shows: a dashboard, `null` for the usual one, or nothing if it moves a list. */
-export const shownBy = (rule: DisplayRule): string | null | undefined =>
+export const shownBy = (rule: { show: unknown }): string | null | undefined =>
   targetOf(rule).dashboardId;
 
 const STATES: Partial<Record<string, UsualDashboard["state"]>> = {
@@ -235,23 +254,27 @@ const chosenChoice = (
   problem: string | undefined,
   display: ScheduledDisplay,
   dashboards: Dashboard[]
-): Choice<string> => {
+): Choice<RuleTarget> => {
   const known = dashboards.find((dashboard) => dashboard.id === id);
   const isDraft = known !== undefined && known.status !== "ready";
   const state = STATES[problem ?? ""] ?? (isDraft ? "draft" : "ready");
   const name =
     nameOf(id, display, dashboards) ?? strings.displays.rules.runningDashboard;
-  return { value: id, label: chosenLabel({ id, name, state }) };
+  return {
+    value: { dashboardId: id },
+    label: chosenLabel({ id, name, state }),
+  };
 };
 
 /**
- * A rule that is not stored yet. The usual dashboard is shown anyway, so it has another. It has
- * no name, because a suggested one is nothing that the user typed.
+ * A rule that is not stored yet. The usual dashboard is shown anyway, so it has another, if
+ * nothing else is wanted. It has no name, because a suggested one is nothing that the user typed.
  */
 export const newRule = (
   id: string,
   display: ScheduledDisplay,
-  dashboards: Dashboard[]
+  dashboards: Dashboard[],
+  show?: RuleTarget
 ): DisplayRule => {
   // With a list, the usual one is the one whose turn it is.
   const usualId = scheduleOf(display).dashboardId ?? display.dashboard?.id;
@@ -263,7 +286,7 @@ export const newRule = (
     name: "",
     enabled: true,
     triggers: [],
-    show: { dashboardId: other?.id ?? null },
+    show: show ?? { dashboardId: other?.id ?? null },
     forMinutes: null,
     until: null,
     urgent: false,
@@ -278,29 +301,42 @@ export const withSuggestedName = (
   dashboards: Dashboard[]
 ): RuleDraft => {
   if (draft.name) return draft;
-  const id = shownBy(editedRule(blank, draft));
-  const { usual } = strings.displays.rules.page;
-  const name = id ? nameOf(id, display, dashboards) : usual;
+  const edited = editedRule(blank, draft);
+  const move = moveOf(edited);
+  const id = shownBy(edited);
+  const { usual, moves } = strings.displays.rules.page;
+  const known = move ? moves[move] : usual;
+  const name = id ? nameOf(id, display, dashboards) : known;
   return withEdit(draft, blank, "name", name ?? "");
 };
 
-/** What a rule can show: the usual dashboard, what it shows already and all that fit. */
+const MOVES: Move[] = ["next", "previous"];
+
+/**
+ * What a rule can show: the usual dashboard, a step in the list if there is one, what it shows
+ * already and all that fit.
+ */
 export const ruleChoices = (
   told: StoredRule & DisplayRule,
   draft: RuleDraft,
   display: ScheduledDisplay,
   dashboards: Dashboard[]
-): Array<Choice<string | null>> => {
+): Array<Choice<RuleTarget>> => {
+  const edited = editedRule(told, draft);
   const stored = shownBy(told);
-  const chosen = shownBy(editedRule(told, draft));
+  const chosen = shownBy(edited);
   const fitting = dashboards.filter((dashboard) => canShow(display, dashboard));
   const others = [...new Set([stored, chosen])]
     .filter((id) => typeof id === "string")
     .filter((id) => !fitting.some((dashboard) => dashboard.id === id));
   const isUsualOffered = hasUsual(display) || [stored, chosen].includes(null);
-  const { usual } = strings.displays.rules.page;
+  const { usual, moves } = strings.displays.rules.page;
+  const steps = MOVES.filter(
+    (move) => usesList(display) || [moveOf(told), moveOf(edited)].includes(move)
+  );
   return [
-    ...(isUsualOffered ? [{ value: null, label: usual }] : []),
+    ...(isUsualOffered ? [{ value: { dashboardId: null }, label: usual }] : []),
+    ...steps.map((move) => ({ value: { move }, label: moves[move] })),
     ...others.map((id) =>
       chosenChoice(
         id,
@@ -309,6 +345,9 @@ export const ruleChoices = (
         dashboards
       )
     ),
-    ...fitting.map(({ id, name }) => ({ value: id, label: name })),
+    ...fitting.map(({ id, name }) => ({
+      value: { dashboardId: id },
+      label: name,
+    })),
   ];
 };

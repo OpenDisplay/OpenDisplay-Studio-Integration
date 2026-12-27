@@ -2437,7 +2437,7 @@ the same display.
     resume. When an obsolete upload settles, recheck the latest intended picture and
     correct it if needed. While paused, record the result and defer automatic correction
     until resume. Never retry the expired rule or overwrite a newer manual send on arrival.
-- [ ] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
+- [x] **15.7 Lists of dashboards.** The normal dashboard of a display can be a list. Each dashboard
   in it can have its own time, after which the next one is shown. A rule can also go to the next or
   the previous one, for example with the buttons of the display. A dashboard without a time stays
   until a rule moves on. Automatic turns respect the minimum interval, even during quiet hours.
@@ -2463,7 +2463,7 @@ the same display.
   - [x] **15.7e** A turn that is too short is solved with one of two buttons: a shorter shortest
     interval, stored together with the list, or a longer time. The same choice comes up when the
     shortest interval gets longer than a turn.
-  - [ ] **15.7f** On battery the panel says about how many pictures a day a list costs. A rule for
+  - [x] **15.7f** On battery the panel says about how many pictures a day a list costs. A rule for
     the next or the previous dashboard can be made, and every dashboard of a list can stay until a
     rule moves on. This ticks 15.7.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:

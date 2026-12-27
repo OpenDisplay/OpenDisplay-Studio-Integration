@@ -15,6 +15,7 @@ import {
   typedEnd,
   withEdit,
   withEnd,
+  withShow,
   withSuggestedName,
   type RuleDraft,
 } from "./rule-draft";
@@ -186,6 +187,33 @@ describe("a rule with what the user changed", () => {
   });
 });
 
+describe("a rule that goes to the next dashboard of a list", () => {
+  const next = { move: "next" } as const;
+  const end = { kind: "for", minutes: "20", time: "18:00" } as const;
+
+  it("has no end, and what was typed comes back with another dashboard", () => {
+    const draft = withShow(withEnd({}, RULE, end), RULE, next);
+    expect(editedRule(RULE, draft)).toEqual({
+      ...RULE,
+      show: next,
+      forMinutes: null,
+    });
+    expect(typedEnd(RULE, draft)).toBeUndefined();
+    // The user chose that, and nobody else did.
+    expect(isEndLost(RULE, draft)).toBe(false);
+    const back = withShow(draft, RULE, { dashboardId: "weather" });
+    expect(editedRule(RULE, back).forMinutes).toBe(20);
+  });
+
+  it("is as before once that is chosen again after an end was typed", () => {
+    const told = { ...RULE, show: next, forMinutes: null };
+    const shows = withShow({}, told, { dashboardId: "weather" });
+    const again = withShow(withEnd(shows, told, end), told, next);
+    expect(isEndLost(told, again)).toBe(false);
+    expect(isEdited(told, again)).toBe(false);
+  });
+});
+
 describe("what starts a rule", () => {
   const time = { trigger: "time", at: "18:00" };
 
@@ -224,6 +252,8 @@ describe("a new rule", () => {
     expect(nameWith({})).toBe("The laundry");
     const usual = withEdit({}, blank, "show", { dashboardId: null });
     expect(nameWith(usual)).toBe("The usual dashboard");
+    const previous = withEdit({}, blank, "show", { move: "previous" });
+    expect(nameWith(previous)).toBe("The previous dashboard of the list");
 
     expect(isEdited(blank, {})).toBe(false);
     expect(isComplete(blank, filled({}))).toBe(false);
@@ -280,7 +310,19 @@ describe("the dashboards that a rule can show", () => {
     expect(labels(back, none)).toContain("The usual dashboard");
     const list = [{ id: "1", dashboardId: "weather", minutes: 5 }];
     const schedule: DisplaySchedule = { ...NO_SCHEDULE, list };
-    expect(labels({}, hall({ schedule }))).toContain("The usual dashboard");
+    expect(labels({}, hall({ schedule }))).toEqual([
+      "The usual dashboard",
+      "The next dashboard of the list",
+      "The previous dashboard of the list",
+      "The laundry",
+      "The weather",
+    ]);
+  });
+
+  it("have a step without a list only if the rule does that already", () => {
+    const moves = labels({ show: { move: "next" } });
+    expect(moves).toContain("The next dashboard of the list");
+    expect(moves).not.toContain("The previous dashboard of the list");
   });
 
   it.each<[RuleProblem, string, string]>([
@@ -295,8 +337,14 @@ describe("the dashboards that a rule can show", () => {
 
   it("still have the one that was just chosen and is a draft meanwhile", () => {
     const draft = withEdit({}, RULE, "show", { dashboardId: "draft" });
-    const ids = ruleChoices(RULE, draft, hall(), all).map(({ value }) => value);
-    expect(ids).toEqual([null, "draft", "laundry", "weather"]);
+    const shown = ruleChoices(RULE, draft, hall(), all).map(
+      ({ value }) => value
+    );
+    expect(shown).toEqual(
+      [null, "draft", "laundry", "weather"].map((dashboardId) => ({
+        dashboardId,
+      }))
+    );
   });
 
   it("are explained if one is missing", () => {

@@ -353,6 +353,12 @@ export const german: StringsOverride = {
         time ? `Jetzt an der Reihe, bis ${time}` : "Jetzt an der Reihe",
       turnOf: (dashboard: string, time: string): string =>
         `An der Reihe: ${dashboard}${time ? ` bis ${time}` : ""}`,
+      nothingMovesOn: "Von hier schaltet noch nichts weiter.",
+      addNextRule: "Regel für das nächste Dashboard hinzufügen",
+      aboutPictures: (count: number, shown: string): string =>
+        `Der Wechsel kostet etwa ${shown} ${count === 1 ? "Bild" : "Bilder"} am Tag. ` +
+        "Mit weniger davon hält eine Batterie länger.",
+      lessThanOne: "Der Wechsel kostet weniger als ein Bild am Tag.",
       goesOn: "Mit der nächsten Aktualisierung geht die Liste weiter.",
       stopped: `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter.`,
       passedOver:
@@ -405,6 +411,8 @@ export const german: StringsOverride = {
           "Wenn du speicherst, zeigt das Display diese Liste statt seines üblichen Dashboards.",
         endsRules:
           "Gerade läuft eine Regel. Wenn du speicherst, enden alle laufenden Regeln.",
+        needsRule:
+          "Dafür braucht es eine Regel, die zum nächsten Dashboard geht. Nach dem Speichern kannst du sie auf der Seite dieses Displays hinzufügen.",
         needsUpdates:
           `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter. ` +
           "Der Schalter ist auf der Seite dieses Displays.",
@@ -642,6 +650,11 @@ export const german: StringsOverride = {
         back: (display: string): string => `Zurück zu ${display}`,
         shows: "Was sie zeigt",
         usual: "Das übliche Dashboard",
+        moves: {
+          next: "Das nächste Dashboard der Liste",
+          previous: "Das vorherige Dashboard der Liste",
+        },
+        movesHelp: "Wenn diese Regel startet, enden alle laufenden Regeln.",
         name: "Name",
         nameMissing: "Gib einen Namen für die Regel ein.",
         howLong: "Wie lange",

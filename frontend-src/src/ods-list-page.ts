@@ -9,7 +9,8 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { entryLabel } from "./display-lists";
+import { entryLabel, picturesText } from "./display-lists";
+import { hasNextRule } from "./display-rules";
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import {
   batteryWarning,
@@ -45,7 +46,8 @@ import {
   replacesChange,
   rowChoices,
   rowProblems,
-  unitsOf,
+  sentList,
+  TURN_UNITS,
   withNews,
   withRow,
   withStored,
@@ -396,7 +398,7 @@ export class OdsListPage extends LitElement {
           @change=${(event: Event) =>
             this.change(row, { unit: inputValue(event) as TurnUnit })}
         >
-          ${unitsOf(row, this.draft).map(
+          ${TURN_UNITS.map(
             (one) => html`
               <option value=${one} .selected=${live(one === row.unit)}>
                 ${labels[one]}
@@ -488,6 +490,7 @@ export class OdsListPage extends LitElement {
     const name = `${place + 1}. ${label}`;
     const { dashboard, time } = this.problemsOf(row);
     const isUnseen = isPassedOver(row, display, dashboards);
+    const needsRule = row.unit === "stays" && !hasNextRule(display);
     return html`
       <li data-key=${row.key}>
         ${this.renderDashboard(row, place, dashboard)}
@@ -497,6 +500,7 @@ export class OdsListPage extends LitElement {
           ${this.renderButtons(row, place, name)}
         </div>
         ${renderHelp(isUnseen ? list.passedOver : "")}
+        ${renderHelp(needsRule ? list.page.needsRule : "")}
         ${renderAlert("error", time, `time-${row.key}`)}
         ${this.renderAnswers(row)}
       </li>
@@ -520,6 +524,13 @@ export class OdsListPage extends LitElement {
       <p id="add-problem" class="field-help" ?hidden=${!problem}>${problem}</p>
       ${renderHelp(problem ? "" : listProblem(this.draft))}
     `;
+  }
+
+  /** What the turns cost a battery, once every time is right. */
+  private renderPictures(): TemplateResult | typeof nothing {
+    const { draft, display, dashboards, hass } = this;
+    const list = sentList(draft, display) ?? [];
+    return renderHelp(picturesText(list, display, dashboards, hass.language));
   }
 
   /** What saving changes about how often the display is updated. */
@@ -574,8 +585,8 @@ export class OdsListPage extends LitElement {
             (row, place) => this.renderRow(row, place)
           )}
         </ol>
-        ${this.renderAdd()} ${this.renderInterval()} ${this.renderEffects()}
-        ${renderAlert("error", this.saveFailure)}
+        ${this.renderAdd()} ${this.renderPictures()} ${this.renderInterval()}
+        ${this.renderEffects()} ${renderAlert("error", this.saveFailure)}
         ${renderAlert("warning", isCurrent ? "" : list.page.notConnected)}
       </ods-settings-page>
     `;

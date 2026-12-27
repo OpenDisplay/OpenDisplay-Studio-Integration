@@ -259,8 +259,12 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   /** It has its ID from the start, so that sending it twice never makes two. */
-  private onAddRule(display: ScheduledDisplay): void {
-    const start = newRule(createId(), display, this.dashboards);
+  private onAddRule(
+    display: ScheduledDisplay,
+    event: OdsEvent<"rule-add">
+  ): void {
+    const { show } = event.detail;
+    const start = newRule(createId(), display, this.dashboards, show);
     this.openPage({ part: "rule", id: start.id, start });
   }
 
@@ -520,7 +524,8 @@ export class OdsSettingsDisplays extends LitElement {
           this.onRuleChange(display, event)}
         @rule-edit=${this.onEditRule}
         @list-edit=${this.onEditList}
-        @rule-add=${() => this.onAddRule(display)}
+        @rule-add=${(event: OdsEvent<"rule-add">) =>
+          this.onAddRule(display, event)}
         @pause-change=${(event: OdsEvent<"pause-change">) =>
           this.onPauseChange(display, event)}
         @battery-mark-change=${(event: OdsEvent<"battery-mark-change">) =>

@@ -3,6 +3,7 @@ import type { EndKind } from "./rule-end";
 import { timeAgo } from "./time-ago";
 import type {
   DitherMode,
+  Move,
   RefreshMode,
   RuleErrorCode,
   RuleProblem,
@@ -367,6 +368,14 @@ export const strings = {
         time ? `Its turn now, until ${time}` : "Its turn now",
       turnOf: (dashboard: string, time: string): string =>
         `Turn: ${dashboard}${time ? ` until ${time}` : ""}`,
+      /** At a dashboard without a time, with a way to add what is missing. */
+      nothingMovesOn: "Nothing moves on from here yet.",
+      addNextRule: "Add a rule for the next dashboard",
+      /** What the turns cost a battery. `shown` is the count as it is written. */
+      aboutPictures: (count: number, shown: string): string =>
+        `Taking turns costs about ${shown} ${count === 1 ? "picture" : "pictures"} a day. ` +
+        "With fewer of them, a battery lasts longer.",
+      lessThanOne: "Taking turns costs less than one picture a day.",
       goesOn: "The list goes on with the next update.",
       stopped: `The list does not go on by itself while “${keepUpToDate}” is off.`,
       passedOver: "This one is passed over while it cannot be shown.",
@@ -419,6 +428,9 @@ export const strings = {
         begins:
           "When you save, the display shows this list instead of its usual dashboard.",
         endsRules: "A rule runs now. When you save, all rules that run end.",
+        /** At a dashboard without a time. */
+        needsRule:
+          "This needs a rule that goes to the next dashboard. After saving, you can add one on the page of this display.",
         /** Said while the switch is off. */
         needsUpdates:
           `The list does not go on by itself while “${keepUpToDate}” is off. ` +
@@ -669,6 +681,11 @@ export const strings = {
         back: (display: string): string => `Back to ${display}`,
         shows: "What it shows",
         usual: "The usual dashboard",
+        moves: {
+          next: "The next dashboard of the list",
+          previous: "The previous dashboard of the list",
+        } satisfies Record<Move, string>,
+        movesHelp: "When this rule starts, all rules that run end.",
         name: "Name",
         nameMissing: "Enter a name for the rule.",
         howLong: "How long",

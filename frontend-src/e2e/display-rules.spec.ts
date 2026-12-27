@@ -1291,7 +1291,7 @@ test("a save never takes back what somebody else stored at the same moment", asy
   await expect(save(page)).toHaveAttribute("disabled");
   await minutes(page).fill("20");
   await setRules(page, [{ ...stays, show: { move: "next" } }]);
-  await expect(editor(page).getByRole("alert")).toContainText(
+  await expect(editor(page).getByRole("alert").first()).toContainText(
     "it cannot have an end"
   );
   await expect(save(page)).toHaveAttribute("disabled");
@@ -1363,7 +1363,11 @@ test("a rule that moves a list keeps that when it is edited", async ({
   await topMargin.fill("12");
   await edit(page, "Washing machine").click();
   await expect(editor(page)).toContainText("Goes to the next dashboard");
-  await expect(shown(page)).toHaveCount(0);
+  // There is no list, and the rule stays as it is all the same.
+  await expect(shown(page)).toHaveValue("next");
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "uses no list of dashboards"
+  );
   await nameField(page).fill("Right button");
   await save(page).click();
   await expect(rule(page, "Right button")).toBeVisible();
@@ -1372,6 +1376,57 @@ test("a rule that moves a list keeps that when it is edited", async ({
   });
   // The details kept what is not saved there.
   await expect(topMargin).toHaveValue("12");
+});
+
+test("where nothing moves a list on, a link leads to a rule that does", async ({
+  page,
+}) => {
+  const list = [
+    { id: "a", dashboardId: "day", minutes: 30 },
+    { id: "b", dashboardId: "weather", minutes: null },
+  ];
+  const schedule = { ...KEPT, dashboardId: null, list };
+  await openRules(page, [], { schedule, buttons: [UP] });
+  const stuck = "Nothing moves on from here yet.";
+  await expect(details(page)).toContainText(stuck);
+  await details(page)
+    .getByRole("button", { name: "Add a rule for the next dashboard" })
+    .press("Enter");
+  await expect(shown(page)).toHaveValue("next");
+  await expect(howLong(page)).toHaveCount(0);
+  await expect(editor(page)).toContainText("all rules that run end");
+  await onButton(page).click();
+
+  // An end that was typed for a dashboard does not go with a step in the list.
+  await shown(page).selectOption("Weather");
+  await howLong(page).selectOption("For some minutes");
+  await minutes(page).fill("25");
+  await shown(page).selectOption("The previous dashboard of the list");
+  await expect(howLong(page)).toHaveCount(0);
+  await expect(editor(page).getByRole("alert")).toHaveCount(0);
+  await shown(page).selectOption("Weather");
+  await expect(minutes(page)).toHaveValue("25");
+  await shown(page).selectOption("The next dashboard of the list");
+  await expect(nameField(page)).toHaveValue("The next dashboard of the list");
+  await save(page).click();
+
+  await expect(edit(page, "The next dashboard of the list")).toBeFocused();
+  expect(await lastCall(page, SET)).toMatchObject({
+    rule: { show: { move: "next" }, forMinutes: null, until: null },
+  });
+  await expect(rule(page, "The next dashboard of the list")).toContainText(
+    "Goes to the next dashboard"
+  );
+  await expect(details(page)).not.toContainText(stuck);
+  // One that is turned off moves nothing.
+  await turn(page, "The next dashboard of the list").click();
+  await expect(details(page)).toContainText(stuck);
+
+  const timed = [list[0], { ...list[1], minutes: 10 }];
+  await changeDisplay(page, "hallway", {
+    schedule: { ...schedule, list: timed },
+  });
+  await expect(details(page)).toContainText("about 72 pictures a day");
 });
 
 test("it fits a phone in German", async ({ page }) => {

@@ -796,8 +796,8 @@ because that returns after the rule.
 | Field | What you choose |
 |---|---|
 | **What starts it** | A time, a device that changes, a button and much more. **At a time** and **A button on this display** are the short ways. The list below them is the one of Home Assistant's automations and has everything else. Home Assistant calls this a trigger. With more than one, each of them starts the rule |
-| **What it shows** | A Ready dashboard that fits the display, or the usual one |
-| **How long** | Until something else changes it, for some minutes or until a time |
+| **What it shows** | A Ready dashboard that fits the display, or the usual one. If the display shows [several in turn](#several-dashboards-in-turn), also the next or the previous dashboard of its list |
+| **How long** | Until something else changes it, for some minutes or until a time. The next or previous dashboard of a list has no such end |
 | **Show at once** | Only for a rule without an end. It then does not wait for the shortest interval, which empties a battery sooner if the rule starts often |
 | **Name** | At first that of the dashboard |
 
@@ -839,12 +839,23 @@ shortest interval if that is longer. Press **Add a dashboard**, set how long eac
 is shown, and press **Save**. The arrows move a dashboard up or down. A list has 2 to 20 dashboards,
 and the same one can be there more than once.
 
+**To go on with a button,** choose "Until a rule moves on" in place of minutes, for one dashboard or
+for all of them. After saving, press **Add a rule for the next dashboard** at that dashboard in the
+details of the display, then **A button on this display**, and save the rule. A second rule can show
+"The previous dashboard of the list" with another button. Such rules also work for dashboards that
+have a time: a press moves on before that is over.
+
 - **No turn can be shorter than the shortest interval of the display**, which is under **More**. The
   page names the dashboard whose time is too short and has two buttons for it: **Allow updates every
   5 minutes**, for example, makes the shortest interval shorter for the whole list, and **Show it for
   15 minutes** gives this dashboard more time. Nothing changes before you save. An interval below 15
   minutes empties a battery sooner. If you choose a longer shortest interval under **More** than a
   dashboard is shown, Studio asks there too what to change.
+- **On a battery, fewer turns are better.** Studio says about how many pictures a day the turns cost, if
+  each dashboard has a time and the display is not known to be on a cable. What changes in a dashboard
+  and what rules show comes on top.
+- **Each press of a button counts once**, and ends all rules that run. In a pause a press does nothing,
+  also not later.
 - **Turns need the switch Keep up to date.** While it is off, the list does not go on by itself.
 - **Turns go on during quiet hours.** In a [pause](#pause-a-display) and while a rule runs, the list
   goes on unseen.

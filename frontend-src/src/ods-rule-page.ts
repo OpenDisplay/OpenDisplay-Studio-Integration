@@ -13,6 +13,7 @@ import {
   isRunning,
   isSameRule,
   isUsable,
+  moveOf,
   problemText,
   ruleSentence,
   storableRule,
@@ -20,7 +21,12 @@ import {
 import { NO_SAVE, type DisplaySave } from "./display-saves";
 import { focusWhenDrawn, inputValue, isEnterInField, nameFrom } from "./dom";
 import { emit, type OdsEvent } from "./events";
-import { choicesHelp, hasUsual } from "./display-schedules";
+import {
+  choicesHelp,
+  hasUsual,
+  usesList,
+  type Choice,
+} from "./display-schedules";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import { renderAlert, renderHelp } from "./page-parts";
 import {
@@ -41,6 +47,7 @@ import {
   typedEnd,
   withEdit,
   withEnd,
+  withShow,
   withSuggestedName,
   type RuleDraft,
   type RuleInput,
@@ -59,6 +66,7 @@ import type {
   DisplayRule,
   HomeAssistant,
   PrimitiveField,
+  RuleTarget,
   ScheduledDisplay,
   StoredRule,
 } from "./types";
@@ -67,8 +75,9 @@ import "./ods-settings-page";
 import "./ods-trigger-picker";
 import "./ods-value-field";
 
-/** Stands for the usual dashboard, which has no ID. A dashboard always has one. */
-const USUAL = "";
+/** Stands for a choice in the page. The usual dashboard has no ID, but every other one has. */
+const keyOf = (show: RuleTarget): string =>
+  moveOf({ show }) ?? shownBy({ show }) ?? "";
 
 const isSameStart = (one: DisplayRule, other: DisplayRule): boolean =>
   sortedJson(one.triggers) === sortedJson(other.triggers);
@@ -205,9 +214,16 @@ export class OdsRulePage extends LitElement {
     this.change("triggers", this.edited.triggers);
   }
 
-  private onDashboard(event: Event): void {
-    const value = inputValue(event);
-    this.change("show", { dashboardId: value === USUAL ? null : value });
+  private get choices(): Array<Choice<RuleTarget>> {
+    return ruleChoices(this.told, this.draft, this.display, this.dashboards);
+  }
+
+  private onShow(event: Event): void {
+    const key = inputValue(event);
+    const chosen = this.choices.find(({ value }) => keyOf(value) === key);
+    if (!chosen) return;
+    const { draft, told, sent } = this;
+    this.draft = withShow(draft, told, chosen.value, sent !== undefined);
   }
 
   private onEnd(event: OdsEvent<"rule-end-change">): void {
@@ -336,8 +352,8 @@ export class OdsRulePage extends LitElement {
     `;
   }
 
-  private renderSelect(chosen: string | null): TemplateResult {
-    const { told, draft, display, dashboards } = this;
+  private renderSelect(): TemplateResult {
+    const chosen = keyOf(this.edited.show);
     const isRefused = this.dashboardFailure !== "";
     return html`
       <div class="box ${this.isSaving ? "disabled" : ""}">
@@ -346,13 +362,13 @@ export class OdsRulePage extends LitElement {
           aria-invalid=${isRefused ? "true" : "false"}
           aria-describedby=${isRefused ? "show-refused" : nothing}
           .disabled=${this.isSaving}
-          @change=${this.onDashboard}
+          @change=${this.onShow}
         >
-          ${ruleChoices(told, draft, display, dashboards).map(
+          ${this.choices.map(
             ({ value, label }) => html`
               <option
-                value=${value ?? USUAL}
-                .selected=${live(value === chosen)}
+                value=${keyOf(value)}
+                .selected=${live(keyOf(value) === chosen)}
               >
                 ${label}
               </option>
@@ -369,20 +385,21 @@ export class OdsRulePage extends LitElement {
     return renderHelp(isOther ? strings.displays.rules.serverTimes : "");
   }
 
-  /** What the rule shows. A step in a list stays as it is, and the sentence says it. */
+  /** What the rule shows. What only a newer Studio knows stays as it is. */
   private renderShow(clock: Clock): TemplateResult | typeof nothing {
     const { display, dashboards, edited } = this;
-    const chosen = shownBy(edited);
-    if (chosen === undefined) return nothing;
+    const move = moveOf(edited);
+    if (!move && shownBy(edited) === undefined) return nothing;
+    const { page, problems } = strings.displays.rules;
+    const isStuck = move !== undefined && !usesList(display);
     return html`
       <div class="field">
-        <label class="field-label" for="show">
-          ${strings.displays.rules.page.shows}
-        </label>
-        ${this.renderSelect(chosen)}
+        <label class="field-label" for="show">${page.shows}</label>
+        ${this.renderSelect()}
         ${this.renderStored("show", this.storedSentence(clock))}
         ${renderAlert("error", this.dashboardFailure, "show-refused")}
-        ${renderHelp(choicesHelp(display, dashboards))}
+        ${renderAlert("warning", isStuck ? problems.no_list : "")}
+        ${renderHelp(move ? page.movesHelp : choicesHelp(display, dashboards))}
       </div>
     `;
   }
