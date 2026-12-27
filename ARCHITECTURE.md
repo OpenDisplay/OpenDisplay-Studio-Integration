@@ -128,7 +128,8 @@ steps:
    recorded history;
 6. bring each element to its place in the picture (`contained_drawing.py`): smaller for the frame
    of the display, moved by the margin, and turned with its Inklet or container
-   (`turned_items.py`, `quarter_turn.py`). All steps before know only upright places;
+   (`turned_items.py`, `quarter_turn.py`). An item stores its upright frame and a `rotation` about
+   the middle of it, and all steps before know only upright places;
 7. render the list with the pinned `odl-renderer` package, with a margin around the display that
    only the preview keeps. It is larger if something turned does not fit in upright;
 8. check the size of the picture and publish the PNG under a short-lived token URL.

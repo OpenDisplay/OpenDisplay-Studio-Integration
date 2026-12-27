@@ -133,10 +133,10 @@ ROTATIONS = (0, 90, 180, 270)
 MAX_DEVICE_ID_LENGTH = 64
 
 
-def rotation(value: object) -> int:
-    """Return the clockwise turn, in degrees, a picture gets before it is sent."""
+def rotation(value: object, name: str) -> int:
+    """Return a clockwise turn, in degrees."""
     if isinstance(value, bool) or value not in ROTATIONS:
-        fail(f"display.rotation must be one of {', '.join(map(str, ROTATIONS))}")
+        fail(f"{name} must be one of {', '.join(map(str, ROTATIONS))}")
     return int(value)
 
 

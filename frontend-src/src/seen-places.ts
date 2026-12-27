@@ -19,6 +19,7 @@ import {
   type Turn,
   type TurnedFrame,
 } from "./turned-space";
+import { isDebugGrid } from "./tree";
 import type { ComposePreviewResponse, ItemBounds, StudioItem } from "./types";
 
 /** What the last picture says about turns. */
@@ -135,7 +136,9 @@ export const seenPlaces = (
   picture: PicturedTurns = NOT_PICTURED
 ): SeenPlaces => {
   const turns = turnsAround(items, canvasFrames(items, picture.itemBounds));
-  const around = ({ id }: StudioItem): Turn => turns.get(id) ?? NO_TURN;
+  // The debug grid shows places of the display, so it is not turned with what it is in.
+  const around = (item: StudioItem): Turn =>
+    (isDebugGrid(item) ? undefined : turns.get(item.id)) ?? NO_TURN;
   return {
     frameOf: (item, box) => seenFrame(item, box, around(item), picture),
     boxOf: (item, box) => seenBoxAfter(item, box, around(item), picture),

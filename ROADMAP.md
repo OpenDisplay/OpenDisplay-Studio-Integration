@@ -2784,15 +2784,15 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   Quarter turns come first. The renderer turns each element about the center of its own ink, or
   about a `pivot` that it is given. Other angles probably need an addition to `odl-renderer`; find
   that out first.
-  - [ ] **19.7a** Quarter turns in the backend, in seven parts. Nobody can turn an Inklet or a
-    container before the last one.
+  - [x] **19.7a** Quarter turns in the backend, in seven parts. With the last one, `rotation` can be
+    set in the YAML tab.
     - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
     - [x] **b** The arithmetic of a quarter turn.
     - [x] **c** Draw what is in a turned Inklet or container.
     - [x] **d** Elements with an angle of their own inside something turned.
     - [x] **e** The Code view of turned things.
     - [x] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
-    - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
+    - [x] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
   - [ ] **19.7b** Button, handle and snapping.
     - [x] **b1** The arithmetic of turned places in the panel.
     - [x] **b2** Show turned things where they are.

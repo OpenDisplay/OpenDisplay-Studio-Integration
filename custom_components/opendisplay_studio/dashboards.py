@@ -192,7 +192,7 @@ def validate_dashboard(
                 display.get("background", "white"), "display.background"
             ),
             "snapSize": snap_size,
-            "rotation": rotation(display.get("rotation", 0)),
+            "rotation": rotation(display.get("rotation", 0), "display.rotation"),
             "deviceId": device_id(display.get("deviceId")),
             "mediaAsDesigned": media_as_designed,
             **_optional_settings(display),

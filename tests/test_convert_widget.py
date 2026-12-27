@@ -7,13 +7,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from custom_components.opendisplay_studio import converted_widget
-from custom_components.opendisplay_studio.compiler import async_convert_widget
-from custom_components.opendisplay_studio.converted_widget import with_group
 from custom_components.opendisplay_studio.data_providers.device_entities import (
     DeviceEntitiesProvider,
 )
-from custom_components.opendisplay_studio.delivery import async_render_dashboard
-from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -29,7 +25,6 @@ from .test_automatic_layout import (
     Studio,
     automatic,
     draw,
-    opened,
     primitive,
     same,
 )
@@ -37,7 +32,6 @@ from .test_display_margins import hide
 from .test_items import container, dashboard
 from .test_send_dashboard import add_display
 from .test_widgets import HELLO_MANIFEST, package, widget_item
-from .turned_dashboards import with_turns
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -153,30 +147,12 @@ async def assert_same(
     return group
 
 
-async def test_a_turned_inklet_stays_turned(
-    hass: HomeAssistant, studio: OpenDisplayStudioData, draw: Studio
-) -> None:
-    upright = draw.checked([container("c", [inklet()], width=400, height=300)])
-    value = with_turns(upright, {"c": 90, "w": 270})
-    [outer] = value["items"]
-    [item] = outer["children"]
+async def test_a_turned_inklet_stays_turned(call: Call, draw: Studio) -> None:
+    turned = container("c", [inklet(rotation=270)], width=400, height=300, rotation=90)
 
-    group = await async_convert_widget(
-        hass,
-        value,
-        item,
-        studio.widgets,
-        {name: name for name in DEFAULT_PRIMITIVES.types},
-        run_job=studio.renderer.async_run_job,
-        run_limited=studio.renderer.async_run_limited,
-    )
+    group = await assert_same(call, draw, [turned])
 
-    before, after, not_turned = [
-        opened((await async_render_dashboard(hass, one, for_device=True)).picture.png)
-        for one in (value, with_group(value, group), upright)
-    ]
-    assert same(before, after)
-    assert not same(before, not_turned)
+    assert group["rotation"] == 270
 
 
 VISIBLE_ON_MONDAYS: Item = {

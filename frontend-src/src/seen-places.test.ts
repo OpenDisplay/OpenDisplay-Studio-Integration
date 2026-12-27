@@ -104,6 +104,16 @@ describe("what is seen of something turned", () => {
     ).toEqual([box(220, 150, 20, 40)]);
   });
 
+  it("is the whole display for a debug grid, whatever is turned around it", () => {
+    const grid = primitiveItem("debug_grid", "grid");
+    const dashboard = dashboardWith([turnedBox([grid])]);
+    const display = box(0, 0, 400, 300);
+
+    expect(selectionBox(dashboard, ["grid"], () => display)).toEqual(display);
+    const { frameOf } = seenPlaces(dashboard.items);
+    expect(frameOf(grid, display)).toMatchObject({ box: display, degrees: 0 });
+  });
+
   it("is where a container takes what is let go", () => {
     const inner = containerItem("inner", [], INSIDE);
     const items = [turnedBox([inner])];

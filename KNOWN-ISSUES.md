@@ -852,3 +852,59 @@ Duplicating and pasting do not count the elements. With more than 256 of them th
 shown, but saving is refused until some are deleted. Undo takes the copy back too.
 Accepted: it needs a very full dashboard. No step changes it yet.
 Since: before 19.7b
+
+## A turned Inklet takes longer to draw
+Each element of a turned Inklet is turned by itself. A full Calendar takes about 0.5 to 1 s instead
+of 0.02 s on a fast computer, and more on a small one.
+Accepted: a display is drawn a few times in an hour. No step changes it yet.
+Since: 19.7a
+
+## Something turned cannot be longer than twice the display
+Width and height are stored as before turning, and each is at most twice that side of the display.
+So a strip at 90 degrees cannot reach the full height of a display that is more than twice as high
+as wide. On a smaller display a turned group is made smaller as a whole for this reason. Something
+turned inside that group that is still too long is cut and can move: one of 100 × 296 at 90 degrees,
+in a group at 180 degrees, is only 256 high on a display of 296 × 128. An element that is more than
+twice as wide or high as the display, such as a pattern with many columns, can lose its ends when it
+is turned.
+Accepted: a strip like that needs a long, narrow display, and an element that large is rare. No step
+changes it yet.
+Since: 19.7a
+
+## Something turned can be one pixel beside its neighbor behind a frame
+When the frame of a display hides some pixels, the picture is made a little smaller. Between
+something turned and something upright that touch, a gap of one pixel can then appear.
+Accepted: each element is rounded to whole pixels. No step changes it yet.
+Since: 19.7a
+
+## Some elements are a little off inside something turned
+An element can be up to a pixel beside its place when it is mirrored, at an angle other than a
+quarter turn or at a fraction of a pixel. A mirrored one can also be a little soft. A Plot with an
+angle of its own turns about the middle of its box, which can put it some pixels off. For an Image
+with clear edges, the frame in the editor goes by the middle of its box, while the picture turns
+about what is visible of it.
+Accepted: whole pixels cannot say it more exactly. No step changes it yet.
+Since: 19.7a
+
+## An Inklet of somebody else can lose parts when it is turned
+What a renderer returns has to say where it is. A text without `y` can stay at its upright place or
+lose a part near the edge. A Plot without all four sides gets a wrong place or size. A `pivot` given
+as a word or in percent counts as the middle. What an Inklet draws outside of its own frame, and
+what of a mirrored element is outside of the picture before turning, can be missing: a mirrored
+strip of 240 × 10 on a display of 128 × 296 loses 45 columns.
+Accepted: no Inklet of Studio does any of this. No step changes it yet.
+Since: 19.7a
+
+## The Code view of something turned is not always the same with `drawcustom`
+Studio draws all of this right, but Home Assistant can draw the copied text differently:
+- `drawcustom` has only the display to draw on. A strip that is longer than the display is wide
+  loses its end. An element at another angle than a quarter turn, or a mirrored one, loses what is
+  outside of the display before it is turned. At 90 or 270 degrees, an element as large as the whole
+  display can lose its outermost line.
+- A template for the place or the angle is shown as its result, and is not calculated again. If it
+  fails, the text has the stored value, while Studio leaves the element out.
+- The point that an element with an angle of its own turns about is that of the present values.
+- When one picture of an Inklet cannot be loaded, its other pictures with an angle of their own turn
+  about the middle of their box.
+Accepted: ODL has no turned group, so each element is turned by itself. No step changes it yet.
+Since: 19.7a

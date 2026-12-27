@@ -30,6 +30,7 @@ from .validation import (
     fail,
     integer,
     reach,
+    rotation,
     single_expression_body,
     size_limit,
     string,
@@ -50,10 +51,16 @@ MAX_ITEMS: Final = 256
 MAX_DEPTH: Final = 8
 MAX_NAME_LENGTH: Final = 100
 CONTAINER_KIND: Final = "container"
+ROTATION: Final = "rotation"
 # The grid covers the whole display, so a second one would only draw over the first.
 DEBUG_GRID: Final = "debug_grid"
 # Every kind of item can be shown or hidden by a template.
 ITEM_EXPRESSIONS: Final = frozenset({VISIBLE})
+# How an error ends about what only an absolute container can place.
+PLACEMENT_ADVICE: Final = (
+    "cannot be used directly in an automatic container; put it in an absolute "
+    "container there"
+)
 
 
 @dataclass
@@ -160,6 +167,18 @@ def _item_state(
             parent_mode=parent_mode,
         )
     return state
+
+
+def _own_rotation(value: dict[str, Any], place: _Place) -> dict[str, int]:
+    """Return the quarter turn of an Inklet or a container, or nothing without one."""
+    raw = value.get(ROTATION)
+    degrees = 0 if raw is None else rotation(raw, ROTATION)
+    if degrees == 0:
+        return {}
+    if place.parent_mode is not None:
+        # The layout engine decides these frames and knows no turns.
+        fail(f"{ROTATION} {PLACEMENT_ADVICE}")
+    return {ROTATION: degrees}
 
 
 def _expressions(
@@ -361,6 +380,7 @@ def _validate_widget(
         "layout": {
             "padding": integer(layout.get("padding", 0), "layout.padding", 0, 128)
         },
+        **_own_rotation(value, place),
     }
     if "region" in value:
         # The region of a basic dashboard the widget fills; its frame follows from it.
@@ -422,15 +442,14 @@ def _check_direct_placement(
     around the primitive is placed in its stead, so all of these are allowed in there.
     """
     primitive_type = item["primitive"]["type"]
-    advice = "in an automatic container; put it in an absolute container there"
     if not primitives.allows_automatic_placement(primitive_type):
-        fail(f"primitive.type {primitive_type} cannot be used directly {advice}")
-    if item["primitive"].get("rotation"):
-        fail(f"primitive.rotation cannot be used directly {advice}")
-    placed = primitives.coordinate_keys(primitive_type) | {"rotation"}
+        fail(f"primitive.type {primitive_type} {PLACEMENT_ADVICE}")
+    if item["primitive"].get(ROTATION):
+        fail(f"primitive.{ROTATION} {PLACEMENT_ADVICE}")
+    placed = primitives.coordinate_keys(primitive_type) | {ROTATION}
     for key in item.get("expressions", {}):
         if key in placed:
-            fail(f"expressions.{key} cannot be used directly {advice}")
+            fail(f"expressions.{key} {PLACEMENT_ADVICE}")
 
 
 def _reject_relative_points(expressed: frozenset[str]) -> None:
@@ -488,6 +507,10 @@ def _validate_container(
     background = (
         None if grouped else validate_background(value.get("background"), "background")
     )
+    turn = _own_rotation(value, place)
+    full_sides = _full_sides(value, grouped=grouped, relative=place.relative)
+    if turn and any(full_sides.values()):
+        fail(f"{ROTATION} cannot be used with {' or '.join(FULL_SIDES)}")
     raw_children = value.get("children", [])
     if not isinstance(raw_children, list):
         fail("children must be a list")
@@ -498,7 +521,8 @@ def _validate_container(
         "y": y,
         "width": integer(value.get("width"), "width", 1, size_limit(width)),
         "height": integer(value.get("height"), "height", 1, size_limit(height)),
-        **_full_sides(value, grouped=grouped, relative=place.relative),
+        **full_sides,
+        **turn,
         "grouped": grouped,
         "background": background,
         "children": [

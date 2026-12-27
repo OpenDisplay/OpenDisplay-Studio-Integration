@@ -114,8 +114,8 @@ export class MockTemplates {
 
   private describe({ id, name, file, error }: StoredTemplate): GroupTemplate {
     if (error) return { id, name, error };
-    const { width, height } = readGroup(file).group;
-    return { id, name, width, height };
+    const { width, height, rotation } = readGroup(file).group;
+    return { id, name, width, height, rotation };
   }
 
   private news(): GroupTemplatesNews {

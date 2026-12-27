@@ -32,6 +32,7 @@ import {
   arrangedBox,
   intersects,
   isContainer,
+  isDebugGrid,
   locate,
   withOffsets,
   type MeasuredBounds,
@@ -76,7 +77,9 @@ const displayBoxOf = (
       height: measured.height,
     };
   }
-  return absoluteBox(itemBounds(item, measured), offset);
+  const box = itemBounds(item, measured);
+  // The debug grid covers the display, whatever it is in.
+  return isDebugGrid(item) ? box : absoluteBox(box, offset);
 };
 
 /**

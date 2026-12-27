@@ -17,6 +17,7 @@ from .dashboard_import import Choices, read_group, reviewed_group_file
 from .dashboard_usage import holds
 from .dashboards import MAX_NAME_LENGTH
 from .display_change import Installation
+from .items import ROTATION
 from .listeners import Listeners
 from .primitives import DEFAULT_PRIMITIVES
 from .stored_file import async_save_confirmed
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 
     from .widgets import WidgetRegistry
 
-# What a list shows of a template: id, name, width and height, or why it is broken.
+# What a list shows of a template: id, name and shape, or why it is broken.
 type TemplateEntry = dict[str, Any]
 
 TEMPLATES_KEY: Final = f"{DOMAIN}.group_templates"
@@ -64,8 +65,8 @@ class _Record:
     """
 
     stored: Any
-    # The size of the group; None while the template is broken.
-    size: tuple[int, int] | None = None
+    # The size of the group, and its rotation if turned; None while it is broken.
+    shape: dict[str, int] | None = None
     error: str = ""
 
     def text(self, key: str) -> str:
@@ -76,14 +77,13 @@ class _Record:
     def entry(self, template_id: str) -> TemplateEntry:
         """Return what a list shows of the template."""
         entry = {"id": template_id, "name": self.text("name").strip()}
-        if self.size is None:
+        if self.shape is None:
             return {**entry, "error": self.error}
-        width, height = self.size
-        return {**entry, "width": width, "height": height}
+        return {**entry, **self.shape}
 
     def check(self, template_id: str, installation: Installation) -> None:
         """Validate the stored group; one that fails is broken until it passes again."""
-        self.size = None
+        self.shape = None
         try:
             if self.text("id") != template_id:
                 self.error = "id is missing or belongs to another template"
@@ -94,7 +94,8 @@ class _Record:
             self.error = str(err)
             return
         [group] = design["items"]
-        self.size = (group["width"], group["height"])
+        keys = ("width", "height", ROTATION)
+        self.shape = {key: group[key] for key in keys if key in group}
         self.error = ""
 
 
@@ -170,7 +171,7 @@ class GroupTemplates:
         installation = self._installation(registry)
         for template_id, record in self._records.items():
             record.check(template_id, installation)
-            if record.size is None:
+            if record.shape is None:
                 LOGGER.warning(
                     "Group template %s cannot be used and is kept unchanged: %s",
                     template_id,
@@ -191,7 +192,7 @@ class GroupTemplates:
             # Not a copy, for the same reasons as with the dashboards.
             checked = _Record(record.stored)
             checked.check(template_id, installation)
-            if record.size is not None and checked.size is None:
+            if record.shape is not None and checked.shape is None:
                 name = record.text("name").strip()
                 unusable.append({"id": template_id, "name": name})
         return sorted(unusable, key=lambda entry: entry["name"].casefold())
@@ -203,7 +204,7 @@ class GroupTemplates:
         found = [
             {"id": template_id, "name": record.text("name").strip()}
             for template_id, record in self._records.items()
-            if (record.size is not None or not usable_only)
+            if (record.shape is not None or not usable_only)
             and holds(record.stored, is_it)
         ]
         return sorted(found, key=lambda entry: entry["name"].casefold())
@@ -224,7 +225,7 @@ class GroupTemplates:
         Without one that can be used, return None.
         """
         record = self._records[template_id]
-        if record.size is None:
+        if record.shape is None:
             return None
         file: dict[str, Any] = deepcopy(record.stored["file"])
         file["group"]["name"] = record.text("name").strip()
@@ -273,7 +274,7 @@ class GroupTemplates:
         stored = self._records[template_id].stored
         async with async_catalog_for(self._hass, self, stored, self.lock) as registry:
             record = self._records[template_id]
-            if record.size is None:
+            if record.shape is None:
                 message = "a template that cannot be used is kept as it is"
                 raise TemplateError("template_broken", message)
             name = self._free_name(name, template_id)
