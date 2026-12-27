@@ -81,9 +81,8 @@ class Look:
         """Return `preferred` or, if that is hard to read on `fill`, another color."""
         colors = (preferred, self.ink, self.paper, BLACK, WHITE)
         accent, palette = display.accent_color, display.palette
-        return next(
-            color for color in colors if is_readable(color, fill, accent, palette)
-        )
+        readable = (c for c in colors if is_readable(c, fill, accent, palette))
+        return next(readable, preferred)
 
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""

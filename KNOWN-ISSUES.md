@@ -1612,4 +1612,4 @@ native colors. They do not know when "Use only native colors" is off. Then a few
 as white on a red bin on a black, white and yellow display, can still be hard to read.
 
 Accepted: native colors are the default, and another highlight color helps.
-Since: 17.2b-4
+Since: the repair of the two Inklets, 2026-12-27
