@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
@@ -19,6 +18,7 @@ from custom_components.opendisplay_studio.data_providers.last_data import LastDa
 from custom_components.opendisplay_studio.data_providers.media_folder import (
     HOURS_BY_CHANGE,
     period,
+    picture_in_turn,
 )
 from custom_components.opendisplay_studio.data_providers.resolver import DataResolver
 from custom_components.opendisplay_studio.item_failures import FailureLog
@@ -102,33 +102,51 @@ async def test_no_other_folder_can_be_read(
     assert found == {"id": source, "missing": True, "picture": None, "until": None}
 
 
-@pytest.mark.parametrize("count", [1, 2, 3, 4, 7])
-@pytest.mark.parametrize("order", ["name", "mixed"])
-async def test_each_picture_comes_once_in_a_round_and_none_twice_in_a_row(
-    hass: HomeAssistant,
-    folder: Path,
-    freezer: FrozenDateTimeFactory,
-    count: int,
-    order: str,
+async def test_the_pictures_come_by_name_and_begin_again(
+    hass: HomeAssistant, folder: Path, freezer: FrozenDateTimeFactory
 ) -> None:
-    fill(folder, *(f"{number}.jpg" for number in range(count)))
-    start = datetime(2026, 1, 1, 12, tzinfo=UTC)
-    # So that the first day is the first one of a round.
-    start -= timedelta(days=period(start, 24)[0] % count)
+    fill(folder, "c.jpg", "A.jpg", "b.jpg")
     shown = []
-    for day in range(40 * count):
-        freezer.move_to(start + timedelta(days=day))
-        found = await read(hass, order=order)
-        shown.append(found["picture"])
+    for day in range(1, 7):
+        freezer.move_to(datetime(2026, 12, day, 12, tzinfo=UTC))
+        shown.append((await read(hass))["picture"])
+
+    order = [f"{FAMILY}/{name}.jpg" for name in "AbcAbcAbc"]
+    first = order.index(shown[0])
+    assert shown == order[first : first + 6]
+
+
+async def test_one_picture_stays(hass: HomeAssistant, folder: Path) -> None:
+    fill(folder, "a.jpg")
+
+    found = await read(hass)
+
+    assert (found["picture"], found["until"]) == (f"{FAMILY}/a.jpg", None)
+
+
+async def test_a_very_large_folder_is_cut_off_by_name(
+    hass: HomeAssistant, folder: Path
+) -> None:
+    fill(folder, "c.jpg", "a.jpg", "b.jpg")
+
+    with patch.object(media_folder, "MAX_PICTURES", 1):
+        found = await read(hass)
+
+    assert (found["picture"], found["until"]) == (f"{FAMILY}/a.jpg", None)
+
+
+@pytest.mark.parametrize("count", [2, 3, 4, 7])
+def test_mixed_pictures_come_once_in_a_round_and_never_twice_in_a_row(
+    count: int,
+) -> None:
+    names = [str(number) for number in range(count)]
+    shown = [picture_in_turn(names, n, is_mixed=True) for n in range(100 * count)]
 
     rounds = [shown[index : index + count] for index in range(0, len(shown), count)]
-    assert all(set(Counter(one).values()) == {1} for one in rounds)
-    assert all(len(one) == count for one in rounds)
-    if count > 1:
-        assert all(one != other for one, other in pairwise(shown))
-    assert (found["until"] is None) is (count == 1)
-    is_mixed = len({tuple(one) for one in rounds}) > 1
-    assert is_mixed is (order == "mixed" and count > 2)
+    assert all(set(one) == set(names) for one in rounds)
+    assert all(one != other for one, other in pairwise(shown))
+    # Two pictures can only take turns.
+    assert len({tuple(one) for one in rounds}) > 1 or count == 2
 
 
 @pytest.mark.usefixtures("folder")
@@ -182,7 +200,7 @@ async def test_the_log_does_not_tell_the_folder(
     resolver = DataResolver(built_in_providers(), LastData(), FailureLog())
     resolver.request("media_folder", CHOSEN, {"change": "day", "order": "name"})
 
-    with patch.object(media_folder, "_picture_in_turn", side_effect=TypeError("bug")):
+    with patch.object(media_folder, "picture_in_turn", side_effect=TypeError("bug")):
         await resolver.async_resolve(hass, "en")
 
     assert "read a file with media_folder" in caplog.text

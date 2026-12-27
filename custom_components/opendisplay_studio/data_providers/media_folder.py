@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from datetime import date, datetime, time
+from heapq import nsmallest
 from random import Random
 from typing import TYPE_CHECKING, Any, Final, override
 
@@ -60,7 +61,7 @@ class MediaFolderProvider(DataProvider):
                 pictures = _pictures_in(hass, folder)
             except ImageSourceError, OSError:
                 return self.placeholder(source_id)
-            picture = _picture_in_turn(pictures, number, is_mixed=is_mixed)
+            picture = picture_in_turn(pictures, number, is_mixed=is_mixed)
             return {
                 "id": source_id,
                 "missing": False,
@@ -105,8 +106,9 @@ def _pictures_in(hass: HomeAssistant, folder: str) -> list[str]:
     if not folder.startswith(MEDIA_PREFIX):
         raise ImageSourceError("only the media of Home Assistant can be used")
     with os.scandir(local_path(hass, folder)) as entries:
-        names = [entry.name for entry in entries if _is_picture(entry)]
-    return sorted(names, key=lambda name: (name.casefold(), name))[:MAX_PICTURES]
+        names = (entry.name for entry in entries if _is_picture(entry))
+        # So that not all names of a very large folder are in the memory.
+        return nsmallest(MAX_PICTURES, names, key=lambda name: (name.casefold(), name))
 
 
 def _is_picture(entry: os.DirEntry[str]) -> bool:
@@ -121,7 +123,7 @@ def _is_picture(entry: os.DirEntry[str]) -> bool:
     )
 
 
-def _picture_in_turn(names: list[str], number: int, *, is_mixed: bool) -> str | None:
+def picture_in_turn(names: list[str], number: int, *, is_mixed: bool) -> str | None:
     """Return the picture of a period. Each comes once before the first comes again."""
     if not names:
         return None

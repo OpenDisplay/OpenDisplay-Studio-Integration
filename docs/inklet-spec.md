@@ -876,8 +876,8 @@ path of any picture in it, `/media/<source>/…`. That picture need not exist an
   links and subfolders are left out, and so is everything after the first 5,000 by name.
 - Which one is shown depends only on the local time and the files. Nothing is stored, and all displays
   show the same one. A day begins at midnight and a week on Monday.
-- With `mixed` each round has another order. Every picture comes once in a round, and none twice in a
-  row.
+- With `mixed` each round is mixed anew, so two can have the same order by chance. Every picture
+  comes once in a round, and none twice in a row.
 - The log never has the path. A folder that cannot be read is `missing`, without a reason.
 
 #### Package providers

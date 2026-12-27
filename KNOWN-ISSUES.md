@@ -1753,7 +1753,8 @@ Since: 17.11-1
 ## A photo frame that changes every hour, when the clock is changed
 
 In the hour that comes twice, the picture stays for two hours. In the hour that is left out, one
-picture is left out too.
+picture is left out too. Where the clock does not change at a full hour, the next picture can come
+some minutes late.
 
 Accepted: this happens once a year each, and days still begin at midnight.
 Since: 17.11-1
