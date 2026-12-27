@@ -10,6 +10,7 @@ import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
   Dashboard,
   HomeAssistant,
+  AreaStart,
   WidgetDefinition,
   WidgetLoadError,
 } from "./types";
@@ -186,6 +187,9 @@ export class OdsSettings extends LitElement {
   /** The display that is open when the settings open. A later change of it does nothing. */
   @property({ attribute: false }) public deviceId = "";
 
+  /** The touch area for which a new rule is made at first, if any. */
+  @property({ attribute: false }) public area?: AreaStart;
+
   /** The display to open with its tab, until the user went on. */
   private firstDeviceId = "";
 
@@ -251,6 +255,7 @@ export class OdsSettings extends LitElement {
     if (tab === this.tab || !this.mayLeave()) return;
     this.tab = tab;
     this.firstDeviceId = "";
+    this.area = undefined;
     if (tab === "overview") this.loadOverview();
   }
 
@@ -298,6 +303,7 @@ export class OdsSettings extends LitElement {
           .hass=${this.hass}
           .dashboards=${this.dashboards}
           .firstDeviceId=${this.firstDeviceId}
+          .area=${this.area}
           .tell=${this.tell}
           .picturesOutdated=${this.picturesOutdated}
         ></ods-settings-displays>

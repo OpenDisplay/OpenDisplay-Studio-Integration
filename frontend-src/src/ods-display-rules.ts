@@ -22,6 +22,7 @@ import type { RuleSave } from "./rule-saves";
 import { startsText } from "./rule-triggers";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles, stateStyles } from "./studio-styles";
+import { missingAreas } from "./touch-starts";
 import type {
   Dashboard,
   DisplayRule,
@@ -307,7 +308,10 @@ export class OdsDisplayRules extends LitElement {
     rule: StoredRule,
     clock: Clock
   ): TemplateResult | typeof nothing {
-    const problem = problemText(rule, clock);
+    const triggers = isUsable(rule) ? rule.triggers : [];
+    const problem =
+      problemText(rule, clock) ||
+      missingAreas(triggers, this.display, this.dashboards);
     if (!problem) return nothing;
     return html`
       <ha-alert alert-type="warning">${problem}</ha-alert>

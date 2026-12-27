@@ -495,7 +495,7 @@ picture is on the display or still waits for it, and no other one took its place
 ### Rules
 
 A rule says: when one of its triggers fires, show this dashboard on this display. Or it moves the
-[list](#lists-of-dashboards) of the display. The panel cannot make one yet.
+[list](#lists-of-dashboards) of the display.
 
 `rules.py` is pure and says what a rule may hold. The rules of a display are the key `rules` of its
 schedule in `opendisplay_studio.schedules`, in the order in which they were made. Each has `id`,
@@ -540,15 +540,15 @@ Three commands, all for administrators only:
 `subscribe_displays` has the `rules` of each display, empty beside a schedule that cannot be used. A
 rule that does not work has a `problem`: `invalid_rule` (then only `id` and `name` are told),
 `invalid_trigger` with `problemText`, what Home Assistant says about it, `trigger_missing` (an
-entity or a device in it is gone), `no_normal_dashboard` (it shows the normal one, and there is
-none), `no_list` (it moves a list, and none is in use), or `dashboard_unknown`, `dashboard_draft`,
-`dashboard_broken` or `display_size`. If nothing
-else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil`. `RuleChecks` in
+entity or a device in it is gone, or the entity is disabled), `no_normal_dashboard` (it shows the
+normal one, and there is none), `no_list` (it moves a list, and none is in use), or
+`dashboard_unknown`, `dashboard_draft`, `dashboard_broken` or `display_size`. If nothing else is
+wrong, `too_often` says that Studio ignores the rule until `ignoredUntil`. `RuleChecks` in
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
-a rule changes, a config entry is loaded, or an entity comes, goes or gets another ID. A check that
-takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger whose helper is missing has
-the problem `trigger_missing`.
+a rule changes, a config entry is loaded, or an entity comes, goes, is enabled or disabled, or gets
+another ID. A check that takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger
+whose helper is missing has the problem `trigger_missing`.
 
 **The triggers.** `armed_rules.py` (`ArmedRules`) has the triggers of each rule that is on, with the
 helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fires calls
@@ -843,16 +843,22 @@ with `isValid`). The element listens while that event goes in, and tells `trigge
 the picker reports at once. Until it does or the field is gone, the page cannot save and asks before
 it is left. `rule-triggers.ts` is pure and has the limits of the backend, except for the exact size.
 
-`ods-trigger-shortcuts` stands above the picker once that is ready, and adds a time or a button.
-`ods-trigger-picker` appends it to the objects that the picker has, so nothing closes there, and
-reports it like a change in the picker. What is there already is not added again. They are off while
-something is unread, and at 10 triggers. `display_buttons.py` finds the event entities of the
-display. Its `pressType` is `press_start` with OpenDisplay from HACS. With the one in Home Assistant
-it is `button_up`, so such a rule starts when the button is let go: that integration writes the
-state of its entity once for all news of a message, so of a short press only the end is seen, and
-after another button it tells no begin at all. `startNames` in `rule-triggers.ts` knows both kinds
-of triggers again, and has one phrase for all others. `ods-choice-button` is the button with a list
-of choices, here and for a pause.
+`ods-trigger-shortcuts` stands above the picker once that is ready, and adds a time, a button, a
+touch area or a swipe. `ods-trigger-picker` appends it to the objects that the picker has, so
+nothing closes there, and reports it like a change in the picker. What is there already is not added
+again. They are off while something is unread, and at 10 triggers. `display_buttons.py` finds the
+event entities of the display. Its `pressType` is `press_start` with OpenDisplay from HACS. With the
+one in Home Assistant it is `button_up`, so such a rule starts when the button is let go: that
+integration writes the state of its entity once for all news of a message, so of a short press only
+the end is seen, and after another button it tells no begin at all. `startNames` in
+`rule-triggers.ts` knows both kinds of triggers again and those of touch, and has one phrase for all
+others. `ods-choice-button` is the button with a list of choices, here and for a pause.
+
+A display with touch also has `touchEntityId`, which is Studio's own event entity "Touch".
+`touch-starts.ts` is pure. It has the areas of the saved dashboards that fit a display, and says
+which area of a rule none of them has. The backend does not check that. The entity has the same key
+on every display, so a copied rule gets the one of its new display. "Make a rule for it" opens the
+settings with `area`, and `ods-settings-displays` finds the display or lets its list ask for it.
 
 ### Lists of dashboards
 

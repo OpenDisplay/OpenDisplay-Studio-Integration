@@ -43,7 +43,11 @@ describe("what starts a rule in words", () => {
   const CLOCK: Clock = { language: "en", locale: undefined, now: new Date(0) };
   const up = { entityId: "event.up", name: "Up", pressType: "press_start" };
   const old = { entityId: "event.old", name: "Old", pressType: "button_up" };
-  const display = { buttons: [up, old] } as unknown as ScheduledDisplay;
+  const touchEntityId = "event.touch";
+  const display = {
+    buttons: [up, old],
+    touchEntityId,
+  } as unknown as ScheduledDisplay;
   const text = (...triggers: Record<string, unknown>[]) =>
     startsText(triggers, display, {
       ...CLOCK,
@@ -59,6 +63,23 @@ describe("what starts a rule in words", () => {
     const times = ["07:00:10", "07:00:50"];
     expect(text(...times.map((at) => ({ trigger: "time", at })))).toBe(
       "Started by: 07:00:10, 07:00:50"
+    );
+  });
+
+  it("is a touch area or a swipe, also several in one trigger", () => {
+    const tap = buttonTrigger({ entityId: touchEntityId, pressType: "Lamp" });
+    const both = { ...tap, options: { event_type: ["swipe_left", "Off"] } };
+    expect(text(tap, both)).toBe(
+      "Started by: Touch area Lamp, Swipe left, Touch area Off"
+    );
+    const plain = {
+      ...tap,
+      target: { entity_id: touchEntityId },
+      options: { event_type: "Lamp" },
+    };
+    expect(text(plain)).toBe("Started by: Touch area Lamp");
+    expect(text({ ...plain, options: { ...plain.options, for: 1 } })).toBe(
+      "Started by: something in Home Assistant"
     );
   });
 

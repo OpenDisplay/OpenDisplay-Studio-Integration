@@ -389,7 +389,8 @@ async def test_the_buttons_are_those_of_the_other_display(
         device_id = getattr(pair, name)
         return er.async_get(hass).async_get_or_create(
             "event",
-            "opendisplay",
+            # Studio itself has the one for taps and swipes.
+            "opendisplay_studio" if key == "touch" else "opendisplay",
             f"{name}-{key}",
             config_entry=entry_of(hass, device_id),
             device_id=device_id,
@@ -398,13 +399,23 @@ async def test_the_buttons_are_those_of_the_other_display(
         )
 
     first, touch, second = [add("hall", one) for one in ("button_0_1", "touch_0", "z")]
+    swipes = add("hall", "touch")
     add("hall", "button_0_0")
+    add("kitchen", "touch")
     add("kitchen", "button_0_1")
     add("kitchen", "touch_0")
     add("kitchen", "z", disabled_by=er.RegistryEntryDisabler.USER)
 
     def state(*entity_ids: str) -> dict[str, Any]:
         return {"trigger": "state", "entity_id": [*entity_ids]}
+
+    def tap(entity_id: str) -> dict[str, Any]:
+        # The area has the name of an entity, and keeps it.
+        return {
+            "trigger": "event.received",
+            "target": {"entity_id": [entity_id]},
+            "options": {"event_type": ["event.hall_button_0_0"]},
+        }
 
     def template(text: str) -> dict[str, Any]:
         return {"trigger": "template", "value_template": text}
@@ -423,6 +434,7 @@ async def test_the_buttons_are_those_of_the_other_display(
             {"triggers": [state("Event.Hall_Button_0_1")]},
             {"trigger": "state", "entity_id": "Sensor.A, EVENT.hall_touch_0"},
         ],
+        "Swiped": [tap(swipes.entity_id)],
         "Only there": [state(second.entity_id)],
         "Template": [named],
         "Listed": [template(listed)],
@@ -453,6 +465,11 @@ async def test_the_buttons_are_those_of_the_other_display(
             for name in ("Pressed", "Nested")
             for one in pairs
         ),
+        note(
+            "button_replaced",
+            "Swiped",
+            **{"from": "event.hall_touch", "to": "event.kitchen_touch"},
+        ),
         *(
             note("source_named", name)
             for name in ("Only there", "Template", "Listed", "Text", "Display")
@@ -470,7 +487,13 @@ async def test_the_buttons_are_those_of_the_other_display(
         {"triggers": [state("event.kitchen_button_0_1")]},
         {"trigger": "state", "entity_id": "Sensor.A, event.kitchen_touch_0"},
     ]
-    assert stored == {**triggers, "Pressed": pressed, "Nested": nested}
+    swiped = [tap("event.kitchen_touch")]
+    assert stored == {
+        **triggers,
+        "Pressed": pressed,
+        "Nested": nested,
+        "Swiped": swiped,
+    }
 
 
 def morning(*minutes: int) -> list[dict[str, Any]]:

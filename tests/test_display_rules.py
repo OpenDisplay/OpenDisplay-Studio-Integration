@@ -593,6 +593,12 @@ class TestTheProblems:
         await self.add(home, call, triggers=[{**WASHER, "entity_id": door}, off])
         await self.open_without_a_problem(home, panel)
 
+        off_by_user = er.RegistryEntryDisabler.USER
+        registry.async_update_entity(door, disabled_by=off_by_user)
+        assert await self.problem(home, panel) == "trigger_missing"
+        registry.async_update_entity(door, disabled_by=None)
+        assert await self.problem(home, panel) is None
+
         registry.async_remove(door)
         assert await self.problem(home, panel) == "trigger_missing"
 

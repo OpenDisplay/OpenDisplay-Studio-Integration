@@ -1450,3 +1450,42 @@ Since: 17.10e
 
 Accepted: this is the same for photos. Its edges are slightly softer there.
 Since: 17.10e
+
+## Renaming a touch area does not look for its rules
+
+The help text at a touch area always says that a new name has to be changed in its rules too. It
+does not look whether a rule uses the old name. Such a rule says that its touch area is missing once
+the dashboard is saved. Automations of Home Assistant cannot be found reliably.
+
+Accepted: the rule itself names the area that is missing.
+
+Since: 21.3b
+
+## Only plain touch triggers are known again
+
+A rule names a touch area or a swipe, and says that an area is missing, only for a trigger as Studio
+writes it. After more was set in the picker of Home Assistant, such as an ID or a variable, the rule
+says "something in Home Assistant" and does not miss an area.
+
+Accepted: the same is so for the buttons of a display, and the rule still works.
+
+Since: 21.3b
+
+## A new rule for a touch area can propose its own dashboard
+
+The rule page proposes the first other dashboard that fits the display. That can be the one with the
+touch area, which the user then has to change.
+
+Accepted: the user chooses what the rule shows anyway.
+
+Since: 21.3b
+
+## Touch stays on offer while the controller's own entity is disabled
+
+Studio's entity "Touch" follows the entity of OpenDisplay for the touch controller. If only that one
+is disabled in Home Assistant, the rules still offer touch areas and swipes, but none of them starts
+anything.
+
+Accepted: only someone who disables that entity by hand gets there.
+
+Since: 21.3b

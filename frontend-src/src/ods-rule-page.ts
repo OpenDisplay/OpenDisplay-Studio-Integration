@@ -61,6 +61,7 @@ import {
   pageStyles,
   settingsStyles,
 } from "./studio-styles";
+import { missingAreas, proposedMove } from "./touch-starts";
 import type {
   Dashboard,
   DisplayRule,
@@ -131,6 +132,8 @@ export class OdsRulePage extends LitElement {
   private isDeleted = false;
   /** It was never told, so nobody knows it but this page. */
   private isNew = true;
+  /** The user chose what a new rule shows, so that no swipe changes it. */
+  private isTargetChosen = false;
   /** An input method is not done with the name, so nothing may write into the field. */
   private isComposing = false;
   /** What was last told about unsaved input. */
@@ -205,7 +208,18 @@ export class OdsRulePage extends LitElement {
   }
 
   private onTriggers(event: OdsEvent<"triggers-change">): void {
-    this.change("triggers", event.detail.triggers);
+    const { triggers } = event.detail;
+    this.change("triggers", triggers);
+    this.proposeMove(triggers);
+  }
+
+  /** A new rule for a list goes the way of its last swipe, until the user chooses one. */
+  private proposeMove(triggers: DisplayRule["triggers"]): void {
+    const { draft, told, display, isNew, isTargetChosen } = this;
+    if (!isNew || isTargetChosen || moveOf(told) || !usesList(display)) return;
+    const move = proposedMove(triggers, display);
+    const show = move ? { move } : told.show;
+    this.draft = withShow(draft, told, show, this.sent !== undefined);
   }
 
   /** While something is unread, what somebody else changes must not take its place. */
@@ -222,6 +236,7 @@ export class OdsRulePage extends LitElement {
     const key = inputValue(event);
     const chosen = this.choices.find(({ value }) => keyOf(value) === key);
     if (!chosen) return;
+    this.isTargetChosen = true;
     const { draft, told, sent } = this;
     this.draft = withShow(draft, told, chosen.value, sent !== undefined);
   }
@@ -330,7 +345,7 @@ export class OdsRulePage extends LitElement {
   /** What starts the rule, in the picker of Home Assistant. */
   private renderStart(clock: Clock): TemplateResult {
     const { page } = strings.displays.rules;
-    const { told, draft, edited } = this;
+    const { told, draft, edited, display, dashboards } = this;
     const isReplaced = replacedKeys(told, draft).includes("triggers");
     // Before the user did anything it is no mistake.
     const isUntouched = !draft.triggers && told.triggers.length === 0;
@@ -341,7 +356,8 @@ export class OdsRulePage extends LitElement {
         <ods-trigger-picker
           .hass=${this.hass}
           .triggers=${edited.triggers}
-          .buttons=${this.display.buttons ?? []}
+          .display=${display}
+          .dashboards=${dashboards}
           .disabled=${this.isSaving}
           @triggers-change=${this.onTriggers}
           @triggers-unread=${this.onUnread}
@@ -349,6 +365,7 @@ export class OdsRulePage extends LitElement {
         ${renderHelp(isUntouched ? page.startMissing : "")}
         ${renderHelp(isReplaced ? page.startReplaced : "")}
         ${renderAlert("error", this.startFailure(clock))}
+        ${renderAlert("warning", missingAreas(edited.triggers, display, dashboards))}
       </div>
     `;
   }

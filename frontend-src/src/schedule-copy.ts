@@ -288,9 +288,10 @@ export const noteTexts = (
 ): string[] => {
   const named = (
     value: string | number,
-    { name, buttons }: ScheduledDisplay
+    { name, buttons, touchEntityId }: ScheduledDisplay
   ) => {
     if (typeof value === "number") return durationText(value, language);
+    if (value === touchEntityId) return `${strings.touch.title} (${name})`;
     const button = buttons?.find(({ entityId }) => entityId === value);
     return `${button?.name ?? value} (${name})`;
   };

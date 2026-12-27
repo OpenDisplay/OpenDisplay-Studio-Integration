@@ -64,6 +64,7 @@ import {
   MAX_TOUCH_AREAS,
   MAX_TOUCH_NAME_LENGTH,
 } from "./touch-mark";
+import { areaNamesIn } from "./touch-starts";
 import { trackPointerGesture } from "./pointer-gesture";
 import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
@@ -476,6 +477,8 @@ export class OdsInspector extends LitElement {
   @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
+  /** The same one as it is stored. */
+  @property({ attribute: false }) public stored?: Dashboard;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   /** What describes the settings of the selected widget; there may be nothing that does. */
   @property({ attribute: false })
@@ -1358,6 +1361,24 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** A display knows only the areas that are saved. */
+  private renderTouchRule(name: string): TemplateResult {
+    const { stored } = this;
+    const isKnown = stored && areaNamesIn(stored).includes(name);
+    const area = isKnown ? { dashboard: stored, name } : undefined;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        .disabled=${!area}
+        @click=${() => emit(this, "settings-open", { tab: "displays", area })}
+      >
+        ${strings.touch.makeRule}
+      </button>
+      ${this.renderHelp(isKnown ? "" : strings.touch.saveFirst)}
+    `;
+  }
+
   /** Not for the debug grid, which only helps to place other elements. */
   private renderTouch(item: StudioItem): TemplateResult | typeof nothing {
     const { touch } = item;
@@ -1375,6 +1396,7 @@ export class OdsInspector extends LitElement {
         <div class="section-body">
           ${this.renderTouchField(item, areaField(), Boolean(touch), !hasRoom)}
           ${touch ? this.renderTouchField(item, areaNameField(), touch.name) : nothing}
+          ${touch ? this.renderTouchRule(touch.name) : nothing}
           ${this.renderHelp(touch ? text.help(MAX_TOUCH_NAME_LENGTH) : "")}
           ${this.renderHelp(hasRoom ? "" : text.tooMany(MAX_TOUCH_AREAS))}
         </div>

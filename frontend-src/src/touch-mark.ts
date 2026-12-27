@@ -7,15 +7,14 @@ import type { Dashboard, StudioItem } from "./types";
 
 export const MAX_TOUCH_AREAS = 50;
 export const MAX_TOUCH_NAME_LENGTH = 50;
-/** A tap is told by the name of its area. These say something else in the same place. */
-const RESERVED_NAMES = [
+export const SWIPES: string[] = [
   "swipe_left",
   "swipe_right",
   "swipe_up",
   "swipe_down",
-  "unknown",
-  "unavailable",
 ];
+/** A tap is told by the name of its area. These say something else in the same place. */
+const RESERVED_NAMES = [...SWIPES, "unknown", "unavailable"];
 
 export const isReservedName = (name: string): boolean =>
   RESERVED_NAMES.includes(name.trim().toLowerCase());
