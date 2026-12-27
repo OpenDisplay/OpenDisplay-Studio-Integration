@@ -11,7 +11,8 @@ import type { DisplayButton, DisplayRule, ScheduledDisplay } from "./types";
 type Triggers = DisplayRule["triggers"];
 type Trigger = Triggers[number];
 
-const MOST = 10;
+/** So many can start a rule. */
+export const MOST_STARTS = 10;
 const MOST_BYTES = 16 * 1024;
 
 /** The JSON that the backend measures is a little longer, so near the limit only that decides. */
@@ -23,7 +24,7 @@ export const triggersFailure = (triggers: Triggers): string => {
   const { startMissing, startsOff, tooManyStarts, startTooLong } =
     strings.displays.rules.page;
   if (triggers.length === 0) return startMissing;
-  if (triggers.length > MOST) return tooManyStarts(MOST);
+  if (triggers.length > MOST_STARTS) return tooManyStarts(MOST_STARTS);
   if (triggers.every(({ enabled }) => enabled === false)) return startsOff;
   return bytesOf(triggers) > MOST_BYTES ? startTooLong : "";
 };
@@ -31,7 +32,7 @@ export const triggersFailure = (triggers: Triggers): string => {
 /** A time that works at once. The user changes it in the picker. */
 export const timeTrigger = (): Trigger => ({ trigger: "time", at: "07:00:00" });
 
-/** Only the begin of a press, or one press would start the rule twice. */
+/** Only one of the events of a press, or one press would start the rule twice. */
 export const buttonTrigger = ({
   entityId,
   pressType,
@@ -41,39 +42,49 @@ export const buttonTrigger = ({
   options: { event_type: [pressType] },
 });
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
-/** The time of a trigger for one fixed time and nothing else, such as `07:00`. */
+/** The time of a trigger for one fixed time and nothing else, such as `07:00:00`. */
 const timeOf = ({ at, ...more }: Trigger): string | undefined => {
   const isPlain = sortedJson(more) === sortedJson({ trigger: "time" });
-  const isTime = typeof at === "string" && TIME.test(at);
-  return isPlain && isTime ? at.slice(0, 5) : undefined;
+  return isPlain && typeof at === "string" && TIME.test(at) ? at : undefined;
 };
 
-/** Those that are turned on. */
+/** Those that are not turned off. Of `enabled` with other values only Home Assistant knows. */
 const working = (triggers: Triggers): Triggers =>
-  triggers.flatMap(({ enabled = true, ...more }) =>
-    enabled === false ? [] : [more]
-  );
+  triggers
+    .filter(({ enabled }) => enabled !== false)
+    .map((trigger) => {
+      const { enabled, ...more } = trigger;
+      return enabled === true ? more : trigger;
+    });
 
 export const hasTimeOfDay = (triggers: Triggers): boolean =>
   working(triggers).some((trigger) => timeOf(trigger) !== undefined);
 
 /** What starts a rule: times and buttons of the display. Everything else has one name. */
+export const startNames = (
+  triggers: Triggers,
+  buttons: DisplayButton[],
+  clock: Clock
+): string[] => {
+  const { otherStart } = strings.displays.rules;
+  const names = new Map(
+    buttons.map((one) => [sortedJson(buttonTrigger(one)), one.name])
+  );
+  const starts = working(triggers).map((trigger) => {
+    const time = timeOf(trigger);
+    if (time) return timeOfDayText(time, clock);
+    return names.get(sortedJson(trigger)) ?? otherStart;
+  });
+  return [...new Set(starts)];
+};
+
 export const startsText = (
   triggers: Triggers,
   { buttons = [] }: ScheduledDisplay,
   clock: Clock
 ): string => {
-  const { startedBy, otherStart } = strings.displays.rules;
-  const starts = working(triggers).map((trigger) => {
-    const time = timeOf(trigger);
-    if (time) return timeOfDayText(time, clock);
-    const json = sortedJson(trigger);
-    return (
-      buttons.find((one) => sortedJson(buttonTrigger(one)) === json)?.name ??
-      otherStart
-    );
-  });
-  return starts.length > 0 ? startedBy([...new Set(starts)].join(", ")) : "";
+  const starts = startNames(triggers, buttons, clock).join(", ");
+  return starts && strings.displays.rules.startedBy(starts);
 };

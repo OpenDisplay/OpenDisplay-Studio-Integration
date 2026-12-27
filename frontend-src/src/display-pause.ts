@@ -1,6 +1,6 @@
 import {
   returningDashboard,
-  ruleReturnsText,
+  ruleText,
   scheduleFailure,
   unitText,
   type Choice,
@@ -66,8 +66,8 @@ export const pauseFailure = (error: unknown): string =>
     : scheduleFailure(error);
 
 /**
- * What comes after a picture that a person sent, if Studio knows. In a pause it stays, but
- * only if it is there.
+ * What comes after a picture that a person sent, if Studio knows, or which rule runs. Nothing
+ * if the picture did not get there.
  */
 export const afterSendText = (
   display: ScheduledDisplay,
@@ -76,12 +76,10 @@ export const afterSendText = (
   dashboards: Dashboard[],
   clock: Clock
 ): string | undefined => {
-  if (display.pause) {
-    const { afterSend } = strings.displays.pause;
-    return isThere ? afterSend(display.name) : undefined;
-  }
-  const ruleText = ruleReturnsText(display, sentId, dashboards, clock);
-  if (ruleText) return ruleText;
+  if (!isThere) return undefined;
+  if (display.pause) return strings.displays.pause.afterSend(display.name);
+  const rule = ruleText(display, dashboards, clock);
+  if (rule) return rule;
   const name = returningDashboard(display, sentId);
   return name && strings.displays.offer.returns(display.name, name);
 };

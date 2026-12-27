@@ -51,7 +51,7 @@ const UP = {
 const DOWN = {
   entityId: "event.hallway_down",
   name: "Down",
-  pressType: "button_down",
+  pressType: "button_up",
 };
 const RUNNING = {
   kind: "rule",
@@ -573,7 +573,8 @@ test("a time that is over goes away without any news", async ({ page }) => {
   await expect(state(page)).toHaveText("Weather until 18:20");
   await page.clock.setFixedTime(new Date(NOW.getTime() + 1500));
 
-  await expect(state(page)).toHaveText("Weather");
+  // An earlier rule may run now.
+  await expect(state(page)).toHaveText("");
   await expect(end(page)).toBeVisible();
   await expect(section(page)).not.toContainText("Runs now");
 });
@@ -846,7 +847,8 @@ test("what starts a rule is changed, and refused beside the picker", async ({
 test("a time and a button of the display are added with a short way", async ({
   page,
 }) => {
-  const added = "Added below. Open it there to change it.";
+  const added = (name: string) =>
+    `“${name}” starts this rule. You can change it below.`;
   await openRules(page, [MORNING]);
   await edit(page, "Morning").click();
   await expect(atTime(page)).toBeVisible();
@@ -854,8 +856,9 @@ test("a time and a button of the display are added with a short way", async ({
 
   // The display wakes up, and somebody turns on the entity of a button.
   await setRules(page, [MORNING], { buttons: [UP] });
+  await starts(page).getByRole("button", { name: "Edit in YAML" }).click();
   await onButton(page).click();
-  await expect(starts(page).getByRole("status")).toHaveText(added);
+  await expect(starts(page).getByRole("status")).toHaveText(added("Up"));
   await setRules(page, [MORNING], { buttons: [UP, DOWN] });
   await onButton(page).focus();
   await page.keyboard.press("Enter");
@@ -870,10 +873,16 @@ test("a time and a button of the display are added with a short way", async ({
   await page.keyboard.press("Enter");
   await choice(page, "Down").click();
   await expect(question).toHaveCount(0);
-  await expect(starts(page).getByLabel("Entity")).toHaveCount(1);
+  await expect(starts(page).getByRole("status")).toHaveText(added("Down"));
+  // The same one again is no other start.
+  await onButton(page).click();
+  await choice(page, "Up").click();
+  await expect(starts(page).getByRole("status")).toHaveText(added("Up"));
+  await expect(starts(page).getByLabel("Target")).toHaveCount(2);
   await atTime(page).click();
   await expect(startTime(page)).toHaveValue("07:00:00");
-  // The page got what was added, and that must not close what is open in the picker.
+  // What is open in the picker did not close.
+  await expect(starts(page).getByLabel("YAML")).toHaveCount(1);
   await startTime(page).fill("06:30");
   await expect(starts(page).getByRole("status")).toHaveText("");
   await atTime(page).click();
@@ -892,7 +901,7 @@ test("a time and a button of the display are added with a short way", async ({
       triggers: [
         ...MORNING.triggers,
         received("event.hallway_up", "press_start"),
-        received("event.hallway_down", "button_down"),
+        received("event.hallway_down", "button_up"),
         { trigger: "time", at: "06:30" },
         { trigger: "time", at: "07:00:00" },
       ],
@@ -901,6 +910,19 @@ test("a time and a button of the display are added with a short way", async ({
   await expect(rule(page, "Morning")).toContainText(
     "Started by: something in Home Assistant, Up, Down, 06:30, 07:00"
   );
+});
+
+test("no more is added than a rule can have", async ({ page }) => {
+  const triggers = Array.from({ length: 9 }, () => MORNING.triggers[0]);
+  await openRules(page, [{ ...MORNING, triggers }], { buttons: [UP] });
+  await edit(page, "Morning").click();
+  await onButton(page).click();
+
+  await expect(starts(page).getByRole("status")).toContainText("at most 10");
+  await expect(atTime(page)).toHaveAttribute("aria-disabled", "true");
+  await atTime(page).click({ force: true });
+  await expect(startTime(page)).toHaveCount(0);
+  await expect(onButton(page)).toHaveAttribute("aria-disabled", "true");
 });
 
 test("a rule can be edited while the picker of Home Assistant does not come", async ({

@@ -1055,11 +1055,11 @@ See [rendering](../custom_components/opendisplay_studio/delivery.py),
 
 The tab **Displays** of the settings lists every display that Home Assistant has reached at least
 once. A row has the name, the usual dashboard and the last update. While a rule runs, it has the
-dashboard of the rule and until when instead, and in a pause the one that got there last. It says if
-the display is paused, if its battery is low, if it cannot be reached, and if some of its settings
-cannot be used. It opens the details, and **All displays** or Escape leads back to the row. Escape
-first closes what is open inside. A single display is open at once, without a list. If the open
-display is removed, the list comes back and says so.
+dashboard of the rule and until when instead, and in a pause the one that got there last, if Studio
+knows it. It says if the display is paused, if its battery is low, if it cannot be reached, and if
+some of its settings cannot be used. It opens the details, and **All displays** or Escape leads back
+to the row. Escape first closes what is open inside. A single display is open at once, without a
+list. If the open display is removed, the list comes back and says so.
 
 A change is stored at once, except the pixels under **Hidden by the frame**. If that fails, the
 details show the stored value again and say why, or the page does if they were left meanwhile.
@@ -1118,9 +1118,9 @@ update, also after a send of a Draft, until it is back. Otherwise it names the u
 button replaces. After a send to several displays there is one button for all of them, without those
 that failed. The dashboard that returns is named in the line of its display.
 
-While a rule runs, it is the dashboard of the rule that returns, and the editor says until when. The
-picture that was sent stays if nothing is updated until then, also after the end of the rule. So
-the editor promises nothing for later, and nothing at all while **Keep up to date** is off.
+While a rule runs, the editor says only that, with its dashboard and until when. It does not say
+what comes next, because an automation can go first, and the picture that was sent stays at the end
+of the rule. Of a send that failed it says nothing about what follows.
 
 If the display is paused, the editor says after each send that this picture stays until the pause ends
 or another one is sent, and promises no return. The button still works: the display is kept up to
@@ -1148,11 +1148,12 @@ Assistant restarts. It never writes them to a file. **Show the picture** in a ro
 as it was sent, upright, with its time, the display and what became of it. **Send again** sends
 exactly this picture to the same display, with the data of then. It goes out at once, also in a
 pause, and gets a row of its own. The dialog stays open and says whether the picture arrived or
-waits, and what follows: the usual dashboard at the next update, or nothing until the pause ends. A
-row whose picture is gone has no button, and one sentence below the list says why. The dialog says
-why a picture cannot be sent: the display is out of reach or needs another size now, or the picture
-is gone meanwhile. If the same send was tried again and has a newer picture, the dialog offers to
-look at that one first. If the dialog is closed while it sends, a problem is told in the page.
+waits, and what follows: the usual dashboard at the next update, the rule that runs, or nothing
+until the pause ends. A row whose picture is gone has no button, and one sentence below the list
+says why. The dialog says why a picture cannot be sent: the display is out of reach or needs another
+size now, or the picture is gone meanwhile. If the same send was tried again and has a newer
+picture, the dialog offers to look at that one first. If the dialog is closed while it sends, a
+problem is told in the page.
 
 What waits for an interval, for quiet hours or for the end of a pause is under **Next update** and
 not in this list. Pictures of other senders are not in it either.
@@ -1161,9 +1162,10 @@ not in this list. Pictures of other senders are not in it either.
 buttons of the display by their names, and "something in Home Assistant" for everything else. A rule
 opens on a page of its own. There, above the list of Home Assistant, **At a time** adds 07:00, which
 is changed below, and **A button on this display** adds the press of a button. With several, it asks
-which one. Both add to what is there. They are off while something typed below cannot be read, and
-are not there until that list has loaded. Buttons that are disabled in Home Assistant are not
-offered, nor is touch, which can be chosen in the list below.
+which one. Both add to what is there, but never the same twice. They are off while something typed
+below cannot be read and once there are 10, and are not there until that list has loaded. Buttons
+that are disabled in Home Assistant are not offered, nor is touch, which can be chosen in the list
+below.
 
 If the stored settings of a display cannot be used, its details say so, and the first change starts
 from the defaults. If the whole file cannot be read, the tab says so instead of showing displays without settings,

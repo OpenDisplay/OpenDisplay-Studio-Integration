@@ -5,6 +5,7 @@ import { afterSendText } from "./display-pause";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
 import { clockOf } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import { baseStyles, hintStyles } from "./studio-styles";
 import type { Dashboard, HomeAssistant } from "./types";
 
@@ -44,6 +45,11 @@ export class OdsDeliveryLines extends LitElement {
   @property() public sentId = "";
 
   private readonly watch = new DisplayWatch(this);
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => this.watch.news?.displays ?? []);
+  }
 
   /** That the display is paused, or that another dashboard comes back by itself. */
   private whatFollows({

@@ -521,6 +521,5 @@ test("says again what returns once another picture came", async ({ page }) => {
   );
   const running = { kind: "rule", ruleId: "r", dashboardId: "weather" };
   await changeDisplay(page, "hallway", { running });
-  await expect(dialog(page)).toContainText("A rule shows “Weather”.");
   await expect(dialog(page)).not.toContainText("My day” returns");
 });

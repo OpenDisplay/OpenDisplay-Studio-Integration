@@ -1,8 +1,7 @@
-import { returningDashboard, ruleReturnsText } from "./display-schedules";
+import { returningDashboard } from "./display-schedules";
 import { codeFrom, isUnanswered, messageFrom } from "./error-message";
-import type { Clock } from "./moment-text";
 import { strings } from "./strings";
-import type { Dashboard, ScheduledDisplay, SentPictureState } from "./types";
+import type { ScheduledDisplay, SentPictureState } from "./types";
 
 /** Looks at the picture of an earlier send, and says why it cannot be sent again. */
 
@@ -34,21 +33,13 @@ export const uprightPlacement = (
 };
 
 /**
- * Which dashboard replaces an earlier picture with the next update, if one does. It can be
+ * The dashboard that replaces an earlier picture with the next update, if one does. It can be
  * the one that the picture is of, now with the data of then.
  */
-export const nextText = (
-  display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  clock: Clock
-): string | undefined => {
-  if (display.pause) return undefined;
-  const sent = { ...display, lastDashboardId: undefined };
-  const ruleText = ruleReturnsText(sent, "", dashboards, clock);
-  if (ruleText) return ruleText;
-  const name = returningDashboard(sent, "");
-  return name && strings.displays.sentPicture.returns(name);
-};
+export const nextDashboard = (display: ScheduledDisplay): string | undefined =>
+  display.pause
+    ? undefined
+    : returningDashboard({ ...display, lastDashboardId: undefined }, "");
 
 /** Why the picture of a send is no longer there. Empty if it is, or if there was none. */
 const goneText = (picture: SentPictureState | null): string => {

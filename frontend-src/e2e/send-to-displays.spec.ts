@@ -470,12 +470,12 @@ test("what returns is still told once the offer is closed", async ({
   const running = { kind: "rule", ruleId: "r", dashboardId: "free" };
   await changeDisplay(page, "kitchen", { running });
   await expect(lines(page).nth(1)).toContainText(
-    "A rule shows “Without a display”."
+    "A rule for “Without a display” runs now."
   );
   await expect(lines(page).nth(1)).not.toContainText("Weather");
 });
 
-test("the offer tells what returns once the lines are closed", async ({
+test("the offer names the usual dashboard once the lines are closed", async ({
   page,
 }) => {
   await sendWhereWeatherReturns(page);
@@ -485,7 +485,9 @@ test("the offer tells what returns once the lines are closed", async ({
     .click();
 
   await expect(lines(page)).toHaveCount(0);
-  await expect(offer(page)).toContainText(RETURNS);
+  await expect(offer(page)).toContainText(
+    "The usual dashboard of Kitchen e-paper is “Weather”."
+  );
   await expect(offer(page).getByRole("button", { name: KEEP })).toBeVisible();
 });
 

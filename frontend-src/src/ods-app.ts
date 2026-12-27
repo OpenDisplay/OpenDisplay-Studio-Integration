@@ -6084,7 +6084,6 @@ export class OdsApp extends LitElement {
         .dashboards=${this.dashboards}
         .deviceIds=${sent.deviceIds}
         .thereIds=${sent.deviceIds.filter((id) => this.deliveries.isSentThere(id))}
-        .hasLines=${this.deliveryLines.length > 0}
         .tell=${this.tellNews}
         .canKeep=${sent.isSavedReady && sent.dashboard === current}
         @update-offer-close=${this.closeUpdateOffer}

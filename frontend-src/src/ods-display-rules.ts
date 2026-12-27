@@ -7,7 +7,6 @@ import {
   hasOtherTimes,
   isRunning,
   isUsable,
-  nextMoment,
   problemText,
   ruleName,
   ruleSentence,
@@ -138,7 +137,7 @@ export class OdsDisplayRules extends LitElement {
 
   public constructor() {
     super();
-    new MomentWatch(this, () => nextMoment(this.display, new Date()));
+    new MomentWatch(this, () => [this.display]);
   }
 
   /**

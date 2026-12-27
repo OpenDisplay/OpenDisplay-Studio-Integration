@@ -490,9 +490,10 @@ no request is stored, and `is_overridden` asks once more right before the upload
 `opendisplay_studio/end_display_rules` takes `device_id`, is for administrators only and ends all
 that runs. The error is `display_unknown`. `subscribe_displays` has `running` for each display, null
 or `kind`, `ruleId`, `dashboardId` and, if it has an end, `endsAt`. `dashboard` there is still the
-normal one. After a send the panel names the dashboard of the rule instead (`ruleReturnsText`), but
-only for updates before the end of the rule: a picture that was sent after the rule started stays at
-its end. It never promises the normal one for then, because an earlier rule can still run.
+normal one. While a rule runs, the panel says only which one and until when (`ruleText`), and not
+what comes next: an automation can go first, a send can fail, and what a person sent stays at the
+end of the rule. After that end it names no rule until news come, because an earlier one can run
+then.
 
 **What comes later today.** `subscribe_displays` has `coming` for each display: `items` with the
 changes after now and before the next midnight of Home Assistant, by time. Each has `at`, the
@@ -520,16 +521,16 @@ that is open. It looks again at midnight, in another time zone, and every 15 min
 clock can jump. Those looks tell something only if `coming` is another one.
 
 In the panel, `display-schedules.ts` has all sentences that name what a display shows: `shownText`
-for the list of displays, `nextUpdateText`, and `ruleReturnsText` for all texts after a send.
-`MomentWatch` draws an element again when a time in it is over. `ods-display-rules` lists the rules
-in the details of a display and turns them off, deletes them or ends what runs. `display-rules.ts`
-is pure and has the sentences, the problems and the keys of a rule that go back to the backend,
-which refuses all others. `rule-saves.ts` has one `DisplaySaves` for each rule. A switch has a
-command of its own that changes only `enabled`. A time that is over disappears without news. A
-`problem` or a kind of `show` that the panel does not know gets a neutral sentence. All times there
-are on the clock of Home Assistant, as `until` is (`serverClockOf`), and a hint says so if the
-reader has another. Without a usual dashboard that can be shown, a sentence takes the place of the
-button that ends what runs.
+for the list of displays, `nextUpdateText`, and `ruleText` for the texts after a send. In a pause
+`shownText` names what `lastDashboardId` says, or nothing. `MomentWatch` draws an element again when
+a time in it is over. `ods-display-rules` lists the rules in the details of a display and turns them
+off, deletes them or ends what runs. `display-rules.ts` is pure and has the sentences, the problems
+and the keys of a rule that go back to the backend, which refuses all others. `rule-saves.ts` has
+one `DisplaySaves` for each rule. A switch has a command of its own that changes only `enabled`. A
+time that is over disappears without news. A `problem` or a kind of `show` that the panel does not
+know gets a neutral sentence. All times there are on the clock of Home Assistant, as `until` is
+(`serverClockOf`), and a hint says so if the reader has another. Without a usual dashboard that can
+be shown, a sentence takes the place of the button that ends what runs.
 
 `ods-rule-page` makes or edits one rule, inside `ods-settings-page`: the frame of a page below the
 details of a display, with the way back, a title and one Save button. `ods-settings-displays` opens
@@ -563,11 +564,14 @@ it is left. `rule-triggers.ts` is pure and has the limits of the backend, except
 
 `ods-trigger-shortcuts` stands above the picker once that is ready, and adds a time or a button.
 `ods-trigger-picker` appends it to the objects that the picker has, so nothing closes there, and
-reports it like a change in the picker. They are off while something is unread. `display_buttons.py`
-finds the event entities of the display. Its `pressType` is the event for the begin of a press,
-`press_start` with OpenDisplay from HACS and `button_down` with the one in Home Assistant. A rule
-for only this one starts once for each press. `startsText` in `rule-triggers.ts` knows both kinds of
-triggers again, and has one phrase for all others.
+reports it like a change in the picker. What is there already is not added again. They are off while
+something is unread, and at 10 triggers. `display_buttons.py` finds the event entities of the
+display. Its `pressType` is `press_start` with OpenDisplay from HACS. With the one in Home Assistant
+it is `button_up`, so such a rule starts when the button is let go: that integration writes the
+state of its entity once for all news of a message, so of a short press only the end is seen, and
+after another button it tells no begin at all. `startNames` in `rule-triggers.ts` knows both kinds
+of triggers again, and has one phrase for all others. `ods-choice-button` is the button with a list
+of choices, here and for a pause.
 
 ### Lists of dashboards
 

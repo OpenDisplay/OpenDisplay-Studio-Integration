@@ -405,7 +405,15 @@ Since: 15.2e
 
 ## The list of displays does not name a picture that was sent by hand
 After a send by hand the row still names the usual dashboard, or that of the rule that runs, until
-the next update brings it back. Only in a pause it names the one that got there. A way around: "Last
-sends" in the details of the display has the picture.
+the next update brings it back. In a pause it names the one that got there last, and nothing after a
+restart or if a later send failed. A way around: "Last sends" in the details of the display.
 Accepted: The row says what Studio keeps on the display. No step removes it yet.
+Since: 15.2e
+
+## With OpenDisplay in Home Assistant, a button starts a rule when it is let go, and rarely not
+A rule for a held button starts only at its end. About one short press in 16 is not seen at all: the
+display counts presses up to 15, and the library misses the step back to 0 if it did not hear the
+button while it was down. The integration from HACS starts the rule at once. A way around: press
+again.
+Accepted: That integration does not tell the begin of each press. No step removes it.
 Since: 15.2e

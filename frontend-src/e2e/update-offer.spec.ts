@@ -129,21 +129,29 @@ test("the editor says that the usual dashboard comes back", async ({
   await expect(offer(page)).not.toContainText("Weather");
 });
 
-test("while a rule runs, its dashboard comes back and not the usual one", async ({
+test("while a rule runs, that is told and no return of the usual dashboard", async ({
   page,
 }) => {
+  await page.clock.install();
   await open(page);
   await keepWeather(page);
   const running = { kind: "rule", ruleId: "r", dashboardId: "laundry" };
   await changeDisplay(page, "hallway", { running });
   await send(page);
-  await expect(offer(page)).toContainText(
-    "A rule shows “Laundry”. At the next update of Hallway display, that dashboard comes back."
-  );
+  await expect(offer(page)).toContainText("A rule for “Laundry” runs now.");
   await expect(offer(page)).toContainText(
     "The usual dashboard of Hallway display is “Weather”."
   );
   await expect(offer(page)).not.toContainText("which returns");
+  // The end of the rule comes without news, as while the connection is lost.
+  const now = await page.evaluate(() => Date.now());
+  const endsAt = new Date(now + 60_000).toISOString();
+  await changeDisplay(page, "hallway", { running: { ...running, endsAt } });
+  await expect(offer(page)).toContainText("“Laundry” runs until");
+  await page.clock.runFor(61_000);
+  await expect(offer(page)).not.toContainText("Laundry");
+  await expect(offer(page)).not.toContainText("which returns");
+  await changeDisplay(page, "hallway", { running });
   // Another usual dashboard ends the rule.
   await keep(page).click();
   await expect(offer(page)).toContainText("Studio now keeps Hallway display");

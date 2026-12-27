@@ -262,34 +262,21 @@ export const choicesHelp = (
   return isAnyThere ? "" : strings.displays.noneFits;
 };
 
-/** What a rule has a display show now, as far as the page knows. */
-interface RunningDashboard {
-  id: string;
-  /** Empty if the panel does not know the dashboard. */
-  name: string;
-  /** Empty if the rule stays, or if its end came before the news of it. */
-  end: string;
-  isOver: boolean;
-}
-
+/** The dashboard of the rule that runs, and its end. Nothing once that is over without news. */
 const runningOn = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
-): RunningDashboard | undefined => {
+): { name?: string; end: string } | undefined => {
   const { running } = display;
-  if (!running) return undefined;
-  const { dashboardId: id, endsAt } = running;
-  const isEnded = isOver(endsAt, clock);
+  if (!running || isOver(running.endsAt, clock)) return undefined;
   return {
-    id,
-    name: nameOf(id, display, dashboards) ?? "",
-    end: isEnded ? "" : momentText(endsAt, clock),
-    isOver: isEnded,
+    name: nameOf(running.dashboardId, display, dashboards),
+    end: momentText(running.endsAt, clock),
   };
 };
 
-/** What a display shows because of a rule, and until when. Empty if none runs. */
+/** The dashboard of the rule that runs, and until when. Empty if none runs. */
 export const runningText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
@@ -298,8 +285,21 @@ export const runningText = (
   const rule = runningOn(display, dashboards, clock);
   if (!rule) return "";
   const { runningDashboard, runningUntil } = strings.displays.rules;
-  const name = rule.name || runningDashboard;
-  return rule.end ? runningUntil(name, rule.end) : name;
+  const { name = runningDashboard, end } = rule;
+  return end ? runningUntil(name, end) : name;
+};
+
+/**
+ * The same as a sentence, wherever something else may be on the display. It does not say what
+ * comes next there, because that depends on everything that waits.
+ */
+export const ruleText = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  clock: Clock
+): string => {
+  const rule = runningOn(display, dashboards, clock);
+  return rule ? strings.displays.rules.runs(rule.name ?? "", rule.end) : "";
 };
 
 /** What a display shows by itself, or because of a rule. Empty if nobody knows. */
@@ -309,36 +309,14 @@ export const shownText = (
   clock: Clock
 ): string => {
   const { pause, running, lastDashboardId, dashboard } = display;
-  if (pause) {
-    // It keeps its picture, whatever starts or ends meanwhile.
-    const kept = lastDashboardId
-      ? nameOf(lastDashboardId, display, dashboards)
-      : undefined;
-    if (kept ?? running) return kept ?? "";
-  }
+  // It keeps its picture, whatever starts or ends meanwhile.
+  if (pause) return nameOf(lastDashboardId ?? "", display, dashboards) ?? "";
+  // Once the end is over, an earlier rule may run.
   if (running) return runningText(display, dashboards, clock);
   const isList = Boolean(scheduleOf(display).list?.length);
   return isList && dashboard
     ? chosenLabel(dashboard)
     : usualLabel(display, dashboards);
-};
-
-/**
- * That the dashboard of a rule comes back after another picture was sent, or nothing. That picture
- * stays when the rule ends, so nothing is promised for then.
- */
-export const ruleReturnsText = (
-  display: ScheduledDisplay,
-  sentId: string,
-  dashboards: Dashboard[],
-  clock: Clock
-): string | undefined => {
-  const rule = runningOn(display, dashboards, clock);
-  if (!rule || rule.isOver || !scheduleOf(display).automatic) return undefined;
-  if ([sentId, display.lastDashboardId].includes(rule.id)) return undefined;
-  const { rules, offer } = strings.displays;
-  const comesBack = offer.ruleReturns(display.name, rule.end !== "");
-  return `${rules.showsNow(rule.name, rule.end)} ${comesBack}`;
 };
 
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */
@@ -373,37 +351,26 @@ const nextAfterPause = (display: ScheduledDisplay): string | undefined => {
     : paused;
 };
 
-/** When the display is updated next, or what it waits for and why. */
-export const nextUpdateText = (
+const updateText = (
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   clock: Clock
 ): string | undefined => {
-  if (display.pause) return nextAfterPause(display);
   const { pending } = display;
   const { dashboardId, automatic } = scheduleOf(display);
   const { shortest, longest } = intervalsOf(display);
-  const { waiting, rules, whenNeeded } = strings.displays;
-  const rule = runningOn(display, dashboards, clock);
-  const ruleText =
-    rule && !rule.isOver ? rules.showsNow(rule.name, rule.end) : "";
   if (!pending) {
-    if (!automatic) return undefined;
-    const text = whenNeeded(durationText(longest, clock.language));
-    return ruleText ? `${text} ${ruleText}` : text;
+    return automatic
+      ? strings.displays.whenNeeded(durationText(longest, clock.language))
+      : undefined;
   }
-  // The end of the rule comes first, and nothing of the rule goes out after it.
-  const isLate =
-    pending.dashboardId === rule?.id &&
-    Date.parse(pending.sendAt ?? "") >
-      Date.parse(display.running?.endsAt ?? "");
-  if (isLate && ruleText) return ruleText;
+  const { waiting } = strings.displays;
   const time = WITHOUT_TIME.has(pending.reason)
     ? ""
     : momentText(pending.sendAt, clock);
-  // An automation can ask for another dashboard than the usual one, and so can a rule.
+  // An automation can ask for another dashboard than the usual one.
   const other =
-    pending.dashboardId === dashboardId && !rule
+    pending.dashboardId === dashboardId
       ? undefined
       : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
   return [
@@ -411,6 +378,18 @@ export const nextUpdateText = (
     ...(other ? [waiting.other(other)] : []),
     reasonText(pending.reason, durationText(shortest, clock.language)),
   ].join(" ");
+};
+
+/** When the display is updated next, or what it waits for and why, and the rule that runs. */
+export const nextUpdateText = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[],
+  clock: Clock
+): string | undefined => {
+  if (display.pause) return nextAfterPause(display);
+  const update = updateText(display, dashboards, clock);
+  const rule = ruleText(display, dashboards, clock);
+  return update && rule ? `${update} ${rule}` : update;
 };
 
 /**
@@ -422,8 +401,7 @@ export const returningDashboard = (
   sentId: string
 ): string | undefined => {
   const { dashboard, lastDashboardId, running } = display;
-  // The next update brings the dashboard of a rule while that runs.
-  if (running && running.dashboardId !== dashboard?.id) return undefined;
+  if (running) return undefined;
   const isBack = dashboard?.id === lastDashboardId;
   if (dashboard?.state !== "ready" || isBack) return undefined;
   return scheduleOf(display).automatic

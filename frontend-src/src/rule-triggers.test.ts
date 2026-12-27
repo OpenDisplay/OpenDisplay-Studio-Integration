@@ -42,7 +42,7 @@ describe("what is wrong with the triggers of a rule", () => {
 describe("what starts a rule in words", () => {
   const CLOCK: Clock = { language: "en", locale: undefined, now: new Date(0) };
   const up = { entityId: "event.up", name: "Up", pressType: "press_start" };
-  const old = { entityId: "event.old", name: "Old", pressType: "button_down" };
+  const old = { entityId: "event.old", name: "Old", pressType: "button_up" };
   const display = { buttons: [up, old] } as unknown as ScheduledDisplay;
   const text = (...triggers: Record<string, unknown>[]) =>
     startsText(triggers, display, {
@@ -56,14 +56,20 @@ describe("what starts a rule in words", () => {
       "Started by: Old, 18:30"
     );
     expect(text({ ...timeTrigger(), enabled: false })).toBe("");
+    const times = ["07:00:10", "07:00:50"];
+    expect(text(...times.map((at) => ({ trigger: "time", at })))).toBe(
+      "Started by: 07:00:10, 07:00:50"
+    );
   });
 
   it("says no more about others than that there are some", () => {
     const other = "something in Home Assistant";
     const releases = buttonTrigger({ ...up, pressType: "press_end" });
     const weekly = { ...timeTrigger(), weekday: ["mon"] };
+    // Home Assistant takes that for off, and Studio stores it as it is.
+    const unclear = { ...timeTrigger(), enabled: "off" };
     const variable = { trigger: "time", at: "input_datetime.wake_up" };
-    for (const trigger of [SUN, releases, weekly, variable]) {
+    for (const trigger of [SUN, releases, weekly, variable, unclear]) {
       expect(text(trigger)).toBe(`Started by: ${other}`);
     }
     expect(text(SUN, buttonTrigger(up), SUN)).toBe(`Started by: ${other}, Up`);

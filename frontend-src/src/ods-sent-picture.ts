@@ -16,9 +16,10 @@ import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
 import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { clockOf, momentText } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import {
   loadProblem,
-  nextText,
+  nextDashboard,
   resendProblem,
   uprightPlacement,
   type PictureProblem,
@@ -166,6 +167,11 @@ export class OdsSentPicture extends LitElement {
   protected readonly modal = new ModalDialog(this, () => this.close());
   /** What became of the picture that was sent from here. */
   private readonly delivery = new DeliveryWatch(() => this.requestUpdate());
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => [this.display]);
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -346,18 +352,15 @@ export class OdsSentPicture extends LitElement {
   private renderPlan(): TemplateResult | typeof nothing {
     const { shown, display, problem } = this;
     if (!shown || (problem && problem.next !== "again")) return nothing;
-    const { exact, unreachable } = strings.displays.sentPicture;
+    const { exact, returns, unreachable } = strings.displays.sentPicture;
     if (!display.isLoaded) {
       return html`
         <p class="note">${unreachable}</p>
       `;
     }
-    const clock = clockOf(this.hass);
-    const time = momentText(shown.at, clock);
-    const next = this.outcome
-      ? undefined
-      : nextText(display, this.dashboards, clock);
-    const texts = [exact(display.name, time), ...(next ? [next] : [])];
+    const time = momentText(shown.at, clockOf(this.hass));
+    const next = this.outcome ? undefined : nextDashboard(display);
+    const texts = [exact(display.name, time), ...(next ? [returns(next)] : [])];
     return html`
       <p class="note">${texts.join(" ")}</p>
     `;

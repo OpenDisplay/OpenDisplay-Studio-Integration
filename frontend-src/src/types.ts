@@ -1376,7 +1376,7 @@ export interface DisplayBattery {
 export interface DisplayButton {
   entityId: string;
   name: string;
-  /** What its entity tells when it is pressed down. The two OpenDisplay integrations differ. */
+  /** What its entity tells once for each press. The two OpenDisplay integrations differ. */
   pressType: string;
 }
 

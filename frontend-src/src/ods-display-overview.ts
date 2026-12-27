@@ -1,7 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { pausedText } from "./display-pause";
-import { nextMoment } from "./display-rules";
 import { shownText } from "./display-schedules";
 import { emit } from "./events";
 import { clockOf, momentText } from "./moment-text";
@@ -90,7 +89,7 @@ export class OdsDisplayOverview extends LitElement {
 
   public constructor() {
     super();
-    new MomentWatch(this, () => nextMoment(this.display, new Date()));
+    new MomentWatch(this, () => [this.display]);
   }
 
   public focus(options?: FocusOptions): void {

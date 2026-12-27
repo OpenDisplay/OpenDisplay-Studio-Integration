@@ -61,6 +61,7 @@ test.describe("the list", () => {
     await changeDisplay(page, "hallway", {
       schedule: KEPT,
       lastDeliveredAt: "2026-12-24T18:10:00+00:00",
+      lastDashboardId: "day",
       pause: { until: "2026-12-24T19:20:00+00:00" },
       battery: { level: 12, isLow: true, isMarkShown: true },
     });
@@ -77,6 +78,7 @@ test.describe("the list", () => {
   });
 
   test("names the rule that runs, until it is over", async ({ page }) => {
+    await page.clock.install({ time: NOW });
     await openBoth(page);
     const running = {
       kind: "rule",
@@ -90,7 +92,8 @@ test.describe("the list", () => {
 
     // No news come, as while the connection is lost.
     await page.clock.setFixedTime(new Date(NOW.getTime() + 1500));
-    await expect(row(page, HALL)).not.toContainText("until");
+    await page.clock.runFor(1500);
+    await expect(row(page, HALL)).not.toContainText("Weather");
     await changeDisplay(page, "hallway", { running: null });
     await expect(row(page, HALL)).toContainText("My day");
   });

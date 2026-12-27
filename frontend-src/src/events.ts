@@ -118,6 +118,8 @@ export interface OdsEventMap {
   "triggers-unread": { isUnread: boolean };
   /** One more that starts the rule, from a shortcut. */
   "trigger-add": { trigger: DisplayRule["triggers"][number] };
+  /** The `value` of the choice. */
+  "choice-pick": { value: unknown };
   /** Opens the page of a rule, or of one that is new. */
   "rule-add": undefined;
   "rule-edit": { ruleId: string };

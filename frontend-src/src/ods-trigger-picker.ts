@@ -8,6 +8,8 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
+import { clockOf } from "./moment-text";
+import { MOST_STARTS, startNames } from "./rule-triggers";
 import { sortedJson } from "./sorted-json";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
@@ -63,8 +65,8 @@ export class OdsTriggerPicker extends LitElement {
   @property({ attribute: false }) public buttons: DisplayButton[] = [];
   @property({ type: Boolean }) public disabled = false;
 
-  /** Whether the last change came from a shortcut. */
-  @state() private isAdded = false;
+  /** What a shortcut added, until the picker changes something. */
+  @state() private added = "";
   @state() private hasTexts = false;
   @state() private progress: "loading" | "late" | "ready" = "loading";
 
@@ -182,14 +184,17 @@ export class OdsTriggerPicker extends LitElement {
     const { value } = event.detail;
     if (!Array.isArray(value)) return;
     if (this.reporting) this.unread.delete(this.reporting);
-    this.isAdded = false;
+    this.added = "";
     this.report(value);
   }
 
   /** The picker keeps what is open in it, because it gets its own objects again. */
   private onAdd(event: OdsEvent<"trigger-add">): void {
-    this.isAdded = true;
-    this.report([...this.shown, event.detail.trigger]);
+    const { trigger } = event.detail;
+    [this.added] = startNames([trigger], this.buttons, clockOf(this.hass));
+    const json = sortedJson(trigger);
+    if (this.known.some((one) => sortedJson(one) === json)) return;
+    this.report([...this.shown, trigger]);
   }
 
   private report(shown: Triggers): void {
@@ -219,19 +224,20 @@ export class OdsTriggerPicker extends LitElement {
   /** Only once the user can see and change in the picker what they add. */
   private renderShortcuts(): TemplateResult | typeof nothing {
     if (this.progress !== "ready") return nothing;
-    const { startAdded } = strings.displays.rules.page;
+    const { startAdded, tooManyStarts } = strings.displays.rules.page;
+    const isFull = this.shown.length >= MOST_STARTS;
+    const texts = [
+      ...(this.added ? [startAdded(this.added)] : []),
+      ...(isFull ? [tooManyStarts(MOST_STARTS)] : []),
+    ];
     // The picker would lose what it cannot read if it got another trigger.
     return html`
       <ods-trigger-shortcuts
         .buttons=${this.buttons}
-        .disabled=${this.disabled || this.unread.size > 0}
+        .disabled=${this.disabled || this.unread.size > 0 || isFull}
         @trigger-add=${this.onAdd}
       ></ods-trigger-shortcuts>
-      <p
-        class="field-help"
-        role="status"
-        .textContent=${this.isAdded ? startAdded : ""}
-      ></p>
+      <p class="field-help" role="status" .textContent=${texts.join(" ")}></p>
     `;
   }
 

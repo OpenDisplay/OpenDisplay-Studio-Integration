@@ -205,7 +205,7 @@ async def test_the_buttons_that_can_start_a_rule(
     add("button_0_2", "press_start", disabled_by=er.RegistryEntryDisabler.USER)
     add("button_0_3", "press_start", platform="mqtt")
     [hall] = await panel.subscribe()
-    told = {"entityId": first, "name": "button_0_0", "pressType": "button_down"}
+    told = {"entityId": first, "name": "button_0_0", "pressType": "button_up"}
     other = {"entityId": second, "name": "button_0_1", "pressType": "press_start"}
     assert hall["buttons"] == [told, other]
 

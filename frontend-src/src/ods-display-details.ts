@@ -1,7 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { nextMoment } from "./display-rules";
 import {
   choicesHelp,
   dashboardChoices,
@@ -160,7 +159,7 @@ export class OdsDisplayDetails extends LitElement {
 
   public constructor() {
     super();
-    new MomentWatch(this, () => nextMoment(this.display, new Date()));
+    new MomentWatch(this, () => [this.display]);
   }
 
   /** The name of the display takes it, so that a screen reader says what is open now. */

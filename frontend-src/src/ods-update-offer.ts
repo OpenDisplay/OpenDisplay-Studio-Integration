@@ -18,6 +18,7 @@ import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
 import type { GuideNews } from "./guide-session";
 import { clockOf } from "./moment-text";
+import { MomentWatch } from "./moment-watch";
 import { strings } from "./strings";
 import * as api from "./studio-api";
 import { baseStyles, hintStyles } from "./studio-styles";
@@ -63,8 +64,6 @@ export class OdsUpdateOffer extends LitElement {
   @property({ attribute: false }) public deviceIds: string[] = [];
   /** Those of them that have the picture, or still get it. */
   @property({ attribute: false }) public thereIds: string[] = [];
-  /** Whether the page shows what became of the picture on each display. */
-  @property({ type: Boolean }) public hasLines = false;
   /** Says in the page what became of a change after this offer is gone. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
   /** Whether it was sent as it is stored, as Ready, and was not changed since. */
@@ -78,6 +77,11 @@ export class OdsUpdateOffer extends LitElement {
   @query(".hint-text") private text?: HTMLElement;
 
   private readonly watch = new DisplayWatch(this);
+
+  public constructor() {
+    super();
+    new MomentWatch(this, () => this.displays);
+  }
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("sent")) return;
@@ -93,16 +97,11 @@ export class OdsUpdateOffer extends LitElement {
 
   /** What the display shows after this picture, if Studio knows. */
   private followingText(display: ScheduledDisplay): string | undefined {
+    const { hass, sent, dashboards } = this;
+    if (!hass) return undefined;
     const isThere = this.thereIds.includes(display.deviceId);
-    if (!this.hass) return undefined;
-    const clock = clockOf(this.hass);
-    return afterSendText(
-      display,
-      this.sent.id,
-      isThere,
-      this.dashboards,
-      clock
-    );
+    const clock = clockOf(hass);
+    return afterSendText(display, sent.id, isThere, dashboards, clock);
   }
 
   private close(): void {
@@ -204,7 +203,8 @@ export class OdsUpdateOffer extends LitElement {
 
   /** What the display shows after this picture, and what the button changes there. */
   private textsAbout(display: ScheduledDisplay): string[] {
-    const isTold = this.deviceIds.length > 1 && this.hasLines;
+    // Of several, the line of each display tells it.
+    const isTold = this.deviceIds.length > 1;
     const following = this.followingText(display);
     const replaced = replacedDashboard(display, this.sent.id);
     // The usual one is named already if it is the one that returns.
@@ -224,9 +224,7 @@ export class OdsUpdateOffer extends LitElement {
     const [first] = displays;
     const isKnown = isSingle && Boolean(this.followingText(first));
     if (!isKnown && !this.canKeep) return nothing;
-    const doesReturn =
-      isSingle &&
-      (returningDashboard(first, this.sent.id) ?? (isKnown && first.running));
+    const doesReturn = isSingle && returningDashboard(first, this.sent.id);
     const texts = [
       ...(doesReturn || !this.canKeep ? [] : [strings.displays.offer.ask]),
       ...displays.flatMap((display) => this.textsAbout(display)),
@@ -260,7 +258,6 @@ export class OdsUpdateOffer extends LitElement {
     const names = others.map(({ name }) => name).join(", ");
     const texts = [
       ...(names ? [offer.kept(names)] : []),
-      ...others.flatMap((display) => this.followingText(display) ?? []),
       ...paused.map(({ name }) => pause.kept(name)),
     ];
     return this.renderHint("success", this.renderTexts(texts));
