@@ -3,6 +3,7 @@ import { openGrid } from "./basic-helpers";
 import {
   exportAs,
   importFile,
+  libraryItem,
   openDashboard,
   openGallery,
   openWithDashboards,
@@ -398,6 +399,9 @@ test("a full dashboard takes no new photo, but another picture", async ({
   await dropFiles(page, await displayPoint(page, 330, 250));
   await expect(hints(page)).toContainText("already has 256 elements");
   expect(await saved(page)).toEqual([]);
+  await libraryItem(page, "SVG drawing").click();
+  await expect(hints(page)).toContainText("Delete one first");
+  await expect(page.locator("ods-svg-dialog")).toHaveCount(0);
 
   await dropFiles(page, await centerOf(page, "[data-item-id=one].selection"));
   await expect.poll(() => pictureOf(page, "one")).toMatch(UPLOADED);

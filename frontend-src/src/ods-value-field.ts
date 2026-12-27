@@ -290,16 +290,19 @@ export class OdsValueField extends LitElement {
     if (maxLength !== undefined) limitedTextFrom(event, maxLength);
   }
 
-  /** A text that has to be there comes back when it is emptied: it could not be saved. */
-  private onLongTextChange(event: Event): void {
-    const { target } = event;
-    const isEmptied =
-      target instanceof HTMLTextAreaElement && target.value.trim() === "";
-    if (isEmptied && this.field.required) {
-      target.value = String(this.value ?? "");
+  /**
+   * A text that has to be there comes back when it is emptied: it could not be saved. A new one
+   * shows once its owner has it, which may refuse it.
+   */
+  private onTypedTextChange(event: Event): void {
+    if (!this.field.required) {
+      this.onTextChange(event);
       return;
     }
-    this.onTextChange(event);
+    const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const { value } = input;
+    input.value = String(this.value ?? "");
+    if (value.trim() !== "") this.change(value);
   }
 
   private onTextChange(event: Event): void {
@@ -571,7 +574,7 @@ export class OdsValueField extends LitElement {
           .disabled=${this.disabled}
           @input=${this.onTyping}
           @compositionend=${this.onTyping}
-          @change=${this.onLongTextChange}
+          @change=${this.onTypedTextChange}
         ></textarea>
       `;
     }
@@ -584,7 +587,7 @@ export class OdsValueField extends LitElement {
           .disabled=${this.disabled}
           @input=${this.onTyping}
           @compositionend=${this.onTyping}
-          @change=${this.onTextChange}
+          @change=${this.onTypedTextChange}
         />
       </div>
     `;

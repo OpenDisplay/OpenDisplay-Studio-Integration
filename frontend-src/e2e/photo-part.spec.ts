@@ -3,6 +3,7 @@ import type { storedDashboard } from "./helpers";
 import {
   callCount,
   lastCall,
+  libraryItem,
   openDashboard,
   openWithDashboards,
 } from "./helpers";
@@ -507,6 +508,27 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
     });
     await keep.click();
     await expect(hints(page)).toContainText("400 KB left for pictures");
+    await expect(field).toContainText("/local/one.png");
+    await page.evaluate(() => {
+      window.__ODS_E2E__.photos.embeddedLength = 48_000;
+    });
+  });
+
+  await test.step("one that takes the room of a checked drawing keeps that out", async () => {
+    await page.evaluate(() => {
+      window.__ODS_E2E__.photos.embeddedLength = 399_990;
+    });
+    await askSlowly();
+    await libraryItem(page, "SVG drawing").click();
+    const drawing = page.locator("ods-svg-dialog dialog");
+    await drawing.getByRole("textbox").fill("<svg/>");
+    await button(page, "Check").click();
+    await release();
+    await button(page, "Add to dashboard").click();
+    await expect(drawing).toContainText("0 KB left for pictures");
+    await expect(button(page, "Add to dashboard")).toBeDisabled();
+    await button(page, "Cancel").click();
+    await button(page, "Undo").click();
     await expect(field).toContainText("/local/one.png");
     await page.evaluate(() => {
       window.__ODS_E2E__.photos.embeddedLength = 48_000;

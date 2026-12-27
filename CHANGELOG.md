@@ -54,6 +54,11 @@
   there after an export to another Home Assistant, or when the file is gone. All pictures of a
   dashboard have 400 KB together, and the properties say how much is left. For a larger element, undo
   it or choose the picture again. The button does not work with "crop"; use "cover".
+- Put a logo or another SVG drawing on an Advanced dashboard. Choose "SVG drawing" in the Library,
+  paste its text or choose its file, and press Check. Studio shows the drawing and says what it left
+  out, such as text, which it cannot draw. It becomes an Image element, is drawn anew for each size
+  and is stored with the dashboard. An older Studio refuses the file of a dashboard with such a drawing
+  if the drawing is long.
 - Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
   now follows that note for every picture, wherever it comes from, also in your existing dashboards.
   If you turned such a photo by hand in Studio, set "Rotate" back once.
@@ -458,6 +463,10 @@
 - See media sources that may contact the internet, such as internet radio, before you import a
   dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
   one. Your own media folders and uploaded images are not listed.
+- Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
+  and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
+  it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas
+  shows where they are.
 
 ## 0.3.0
 

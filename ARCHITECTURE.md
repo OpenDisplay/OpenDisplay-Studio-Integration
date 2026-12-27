@@ -305,8 +305,8 @@ composes the open dashboard again.
 Any item can have `touch: {name}`, which makes it a touch area (R 21.1). Areas with the same name do
 the same, so a name need not be unique. A dashboard has at most 50 areas, and the names of swipes
 and of the states `unknown` and `unavailable` cannot be used, in small or capital letters. The mark
-is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not. Nothing
-reacts to a tap yet.
+is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not.
+`touch-mark.ts` has the same limits for the editor.
 
 `touch_areas.py` is pure. It returns the areas of one picture after that is drawn, so templates,
 layouts and what failed are known. They are part of the `RenderedDashboard`, because a display goes on
@@ -327,7 +327,8 @@ to show a picture when the dashboard is changed.
   holds the point.
 
 `compose_preview` answers `touchAreas` with `itemId`, `name`, `box` and `reach`, for the display that
-the dashboard is linked to.
+the dashboard is linked to. The canvas draws exactly these and calculates none, so an area that was
+moved follows with the next picture.
 
 `touch_point.py` is pure too. `SentAreas` has the areas of a picture and how it was made of its
 dashboard: the size, the rotation, the window of a `Fit` and the size of a finger. It goes with the
@@ -1642,6 +1643,13 @@ the size that the frame needs, with 4 million pixels at most, so its edges stay 
 cleaned again each time, because a file or a template can bring one that was never cleaned. One that
 is refused or fails becomes a gray box with a warning, which never quotes it, and the rest is drawn.
 The Code view has the PNG too, because ODL knows no SVG.
+
+`check_drawing {text, left}` (`websocket_images.py`, administrators only) is for a drawing that is
+pasted. It cleans it, draws it once with at most 640 px and stores nothing. The answer has the
+address for the Image, a PNG to show, the size and what was left out. The code of a refusal is
+`drawing_` with the reason, `image_too_large`, or `image_failed` for an unexpected failure, and
+`svg-drawing.ts` has the sentences. The panel never shows the SVG itself, and sends none that is too
+long.
 
 About the process:
 

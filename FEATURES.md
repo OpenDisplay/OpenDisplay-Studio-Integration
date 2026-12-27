@@ -64,7 +64,7 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Adjusting a photo | Sliders for brightness, contrast and color strength of each Image element, from -100 to 100 with 0 in the middle. Color strength is not shown for a display without colors (R 17.8) | Keep |
 | Photos taken upright | A photo stands upright, whichever way the camera was held, from every source (R 17.6) | Keep |
 | Uploading a photo | "Upload a photo" at the picture of an Image element, or a file dropped on that field, on an Image element or on the canvas. It is saved in Home Assistant's media folder (R 17.6) | Keep |
-| SVG drawings | Not possible | Paste an SVG drawing as an element, drawn in the backend without a browser, within the [SVG limits](#svg-limits) (R 17.10) |
+| SVG drawings | "SVG drawing" in the Library of an Advanced dashboard takes the text or the file of a drawing. Studio checks it, shows it and says what was left out, such as text. Then it becomes an Image element and is stored with the dashboard. The backend draws it without a browser, within the [SVG limits](#svg-limits) (R 17.10) | Keep |
 | Bar charts | History chart shows the amounts of up to four meters as bars, such as rain or energy per hour, day, week, month or year, also beside the line of a temperature | Keep |
 | Expressions | HA templates in primitive fields and in the visibility of any item; not in Inklet options | Keep. Templates in Inklet options, first of all in the text of Section title, may become a step of their own |
 | Writing a template | The template editor of Home Assistant, which suggests entities by name and id while typing | Keep |
@@ -129,9 +129,9 @@ is easy to find and replace. Code, file names and `widget.yml` keep the word `wi
 | Response to a button or touch | A rule can be started by the event entity of a button or touch. A button of the display itself has a shortcut | A button or touch rule runs immediately unless the display is paused (R 15.2, 15.9) |
 | Next and previous dashboard | A rule goes to the next or the previous dashboard of the list of a display, for example with two of its buttons. Where a dashboard stays until a rule moves on and there is no such rule, the details of the display say so and lead to a new one | Keep |
 | Dashboards that take turns | On the tab Displays the user makes a list of 2 to 20 dashboards and says how long each is shown. The display goes through it by itself, also during quiet hours. A time below the shortest interval is named before saving, and one of two buttons solves it: a shorter interval, saved together with the list, or a longer time. A dashboard can also stay until a rule moves on. Unless the display is on a cable, Studio says about how many pictures a day the turns cost. One dashboard can take the place of the list, which is kept | A display moves through a list of dashboards by itself, each shown for its own time, such as weather for 30 minutes and then the calendar for 10 (R 15.7) |
-| Touch areas | Not possible | An Inklet or element can be marked as a touch area. A tap on it can start a rule in Studio or a Home Assistant automation. Needs OpenDisplay from HACS. A display that sleeps does not feel a tap (R 21.1) |
-| Swipes | Not possible | A swipe on the display can start a rule, such as left and right for the next and previous dashboard. OpenDisplay reports only touch down, move and up, so Studio recognizes the swipe (R 21.3) |
-| Taps on an outdated picture | Not possible, as there are no touch areas yet | A tap counts only for the picture the display is showing, so it never starts something that is no longer there. Touch areas are not released without this (R 21.2) |
+| Touch areas | An element, Inklet or container is marked and named in the editor, and the canvas shows the areas. A tap is an event for Home Assistant automations, and can start a rule in Studio through the same trigger. A shortcut for that is missing | An Inklet or element can be marked as a touch area. A tap on it can start a rule in Studio or a Home Assistant automation. Needs OpenDisplay from HACS. A display that sleeps does not feel a tap (R 21.1) |
+| Swipes | Studio recognizes a swipe to the left, to the right, up and down as an event of the display. It can start an automation, or a rule through the same trigger. A shortcut for that is missing | A swipe on the display can start a rule, such as left and right for the next and previous dashboard. OpenDisplay reports only touch down, move and up, so Studio recognizes the swipe (R 21.3) |
+| Taps on an outdated picture | A tap counts only for a picture that has surely arrived. Studio does not hear of one that another app sends | A tap counts only for the picture the display is showing, so it never starts something that is no longer there. Touch areas are not released without this (R 21.2) |
 | Slideshow | Not possible. One picture is sent at a time | Load several images into the flash memory of a display in one go: dashboards, photos or both, in the order the user chooses. The display then moves through them by itself, by button or on a timer. Needs firmware with image storage, and actions for it in the OpenDisplay integration (R 21.4) |
 | Controls in HA | Entities on the device of each display: a list to choose its normal dashboard, which also sends it, a button to send now, a switch for automatic refreshing, one that pauses the display and the time of the last update. What a person does goes out at once, and an automation waits for the interval | Keep |
 | Short messages | The action `opendisplay_studio.show_message` shows a short text on one or more displays from 1 minute to 7 days, as large as it fits. Then the display goes back to what it should show. It is not stored, and the panel calls it "A message" | Keep |
@@ -213,8 +213,10 @@ A pasted SVG drawing comes from outside, so these limits always apply:
 
 - **Drawing only.** Scripts, animation and embedded HTML are ignored.
 - **Nothing is loaded.** Links to web addresses, files, fonts or other pictures are ignored.
-- **Limited in size.** There is a cap on the size of the pasted text, on the number of shapes and on
-  the time to draw. The numbers are set using measurements on available hardware.
+- **Limited in size.** The text has at most 100 KB, 2,000 shapes, where repeated ones count each time,
+  and 50 filters, masks, patterns, clipping paths and markers together. At most 32 elements are
+  inside each other. Drawing takes at most 2 seconds and 256 MB of memory. The numbers were set using
+  measurements on available hardware.
 - **Checked when pasted.** A drawing that is broken or too large is refused with a message that says
   why. If something was ignored, Studio says so.
 - **Never breaks a dashboard.** A drawing that fails later shows a placeholder, and the rest is

@@ -284,6 +284,10 @@ A photo that fills its frame, with **cover** or **crop** under **Resize**, keeps
 the visible part** below it if a head is cut off. You see the whole photo; drag on it until the bright
 part is where it belongs, or use the arrow keys, and press **Use this part**. **Center** goes back to the middle.
 
+For a logo, choose **SVG drawing** in the Library of an Advanced dashboard. Paste the text of the
+drawing or choose its file, press **Check** and then **Add to dashboard**. Studio draws no text in it, so turn
+text into paths in your drawing program first. The dialog says what kinds of content were left out.
+
 If a photo looks pale or too dark on your display, move **Brightness**, **Contrast** and **Color strength**
 under **Appearance**. In the middle, at 0, the photo is as it was, and the arrow beside a slider goes back
 there. Another photo in the same element starts at 0 again,
@@ -1180,11 +1184,20 @@ template sensor or another integration, though. One that follows **Last update**
 "Last seen" of the display, changes after each send. A dashboard that shows it is then refreshed
 again and again, as often as the shortest interval allows, which costs battery.
 
-### Swipe on a display
+### Tap or swipe on a display
 
 A display with touch also has the entity **Touch**, if it is set up with OpenDisplay from HACS. It
-tells Home Assistant of each swipe to the left, to the right, up and down, as you see the dashboard.
-In an automation choose the trigger **Event received**, this entity and the swipe:
+tells Home Assistant of each tap on a touch area and of each swipe.
+
+To make a touch area, select an element, an Inklet or a container in the editor and turn on **Touch
+area** in the section **Touch**. It gets the name of the element, which you can change. Areas with
+the same name do the same. While one is selected, the canvas shows all of them with a dotted frame,
+and **Show touch areas** in the bar above the canvas keeps them there. Around a small one a second
+frame shows how far a fingertip reaches. A tap counts once the display shows the dashboard with the
+area.
+
+In an automation choose the trigger **Event received**, the entity **Touch** and the name of the
+area, or the swipe to the left, to the right, up or down, as you see the dashboard:
 
 ```yaml
 triggers:
@@ -1193,13 +1206,18 @@ triggers:
       entity_id: event.hallway_display_touch
     options:
       event_type:
+        - Lamp
         - swipe_left
 ```
 
-- Move the finger at least 2 cm, and mostly in one direction.
+- For a tap, touch the area for a moment, not too short, and keep the finger where it is.
+- For a swipe, move the finger at least 2 cm, and mostly in one direction.
+- A tap counts only if Studio knows which picture is there. After another app on your phone has sent
+  one over Bluetooth, Studio does not know of it, and taps still count for the old picture until the
+  next update.
 - During an update, and while it sleeps, the display does not feel your finger.
 - The display tells of a touch over Bluetooth. If Home Assistant or a Bluetooth proxy is far away, a
-  swipe can get lost, or rarely count as something else. Do not open a door lock with it.
+  tap or a swipe can get lost, or rarely count as something else. Do not open a door lock with it.
 
 ### Pause a display
 
