@@ -1023,6 +1023,22 @@ helps. A paste by a step keeps the place.
 Accepted: the shift is small and is seen at once. No step changes it yet.
 Since: before 19.8
 
+## The touch area of something at an angle is larger than what is seen
+
+At any other angle than a quarter turn, the area is the upright box around the element. So a tap
+beside a corner of it counts too, unless another area is drawn above it there.
+
+Accepted: a finger is not that exact. No step changes it yet.
+Since: 21.1a
+
+## An older version of Studio drops newer settings of a dashboard when it saves
+
+Studio stores only the settings that it knows. After going back to an older version, a dashboard that
+is saved there loses what came later, such as a touch area or the box of a text. The version before
+that save is kept, and can be restored after the update.
+
+Accepted: no setting is protected from this. No step changes it yet.
+Since: before 21.1a
 ## A picture inside a dashboard looks soft in a larger frame
 
 Studio shrinks a picture to the size of its frame when it is put into the dashboard, and cannot
@@ -1119,3 +1135,29 @@ names the element and how much was left.
 
 Accepted: the limit of 256 elements works the same way.
 Since: 17.9
+## A text can move by some pixels when "Shrink to fit" is switched
+
+A Text that is turned, that has color markup, or that a row, a column, a grid or a masonry places,
+can move by some pixels when "Shrink to fit" is turned on or off. With it the box decides about the
+place, and without it the letters do. One that no container arranges can be moved back by hand. Undo
+restores either one.
+
+Accepted: the letters keep their size, and the shift is seen at once. No step changes it yet.
+Since: 19.8
+
+## A text does not go back to its old look when "Shrink to fit" is turned off
+
+Turned off later, the text has its largest size again and wraps at the width that its box had. A long
+value can then need more room than before. Empty "Wrap width" to have it in one line. Undo right
+after turning it on brings the old text back.
+
+Accepted: the size that was drawn last fits only one value. No step changes it yet.
+Since: 19.8
+## Two drawings that never end stop all pictures
+
+At most two pictures are drawn at once. If the renderer or a library that it uses hangs in a
+drawing, that place stays taken until Home Assistant restarts, and two such drawings stop all
+previews and sends. Only Inklets are stopped after a while.
+
+Accepted: it has not been seen yet. No step changes it yet.
+Since: before 17.2

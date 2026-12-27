@@ -17,6 +17,11 @@
   below a color of an element and add up to four rules, such as "is above 25" with red. The normal
   color stays there for when no rule fits. "Show only when …" below the visibility shows an element,
   a container or an Inklet of an Advanced dashboard only in one state, such as while a door is open.
+- Let a text get smaller when its value gets longer. Turn on "Shrink to fit" in the properties of a
+  Text in an Advanced dashboard. It gets a box around what it shows now, and its squares change the
+  box instead of the letters. The letters are always as large as they fit, between the smallest and
+  the largest size. In a row, a column, a grid or a masonry the text also shrinks to its place there.
+  If it does not fit in its smallest size, Studio says how many pixels are missing.
 - A number or a text that you typed in the properties counts for its element when you press another
   one on the canvas. It was given to the other element, or was lost.
 - A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,

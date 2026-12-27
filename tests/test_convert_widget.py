@@ -147,12 +147,16 @@ async def assert_same(
     return group
 
 
-async def test_a_turned_inklet_stays_turned(call: Call, draw: Studio) -> None:
-    turned = container("c", [inklet(rotation=270)], width=400, height=300, rotation=90)
+async def test_a_turned_inklet_stays_turned_and_a_touch_area(
+    call: Call, draw: Studio
+) -> None:
+    item = inklet(rotation=270, touch={"name": "Next"})
+    turned = container("c", [item], width=400, height=300, rotation=90)
 
     group = await assert_same(call, draw, [turned])
 
     assert group["rotation"] == 270
+    assert group["touch"] == {"name": "Next"}
 
 
 VISIBLE_ON_MONDAYS: Item = {

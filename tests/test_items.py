@@ -115,6 +115,49 @@ class TestNames:
             validated([{**text(), "name": "x" * 101}])
 
 
+class TestTouchAreas:
+    def test_every_kind_of_item_keeps_its_name(self) -> None:
+        inklet = {
+            "id": "w",
+            "kind": "widget",
+            "widget": {"type": "clock"},
+            "frame": {"x": 0, "y": 0, "width": 200, "height": 100},
+        }
+        marked = [
+            {**item, "touch": {"name": " Next "}}
+            for item in (text(), inklet, container("inner"))
+        ]
+
+        [box, plain] = validated([container("outer", marked), text("plain")])
+
+        assert [item["touch"] for item in box["children"]] == [{"name": "Next"}] * 3
+        assert "touch" not in box
+        assert "touch" not in plain
+
+    @pytest.mark.parametrize(
+        ("touch", "message"),
+        [
+            (None, r"^t\.touch must be an object"),
+            ({}, r"^t\.touch\.name must be a string"),
+            ({"name": "x" * 51}, r"^t\.touch\.name must contain 1-50"),
+            # These names are the events of a swipe, or states of an entity.
+            ({"name": "SWIPE_left"}, r"^t\.touch\.name .*SWIPE_left"),
+            ({"name": "unavailable"}, r"^t\.touch\.name .*unavailable"),
+            ({"name": "a\0b"}, r"^t\.touch\.name has characters"),
+        ],
+    )
+    def test_a_wrong_one_is_refused(self, touch: Any, message: str) -> None:
+        with pytest.raises(DashboardValidationError, match=message):
+            validated([{**text(), "touch": touch}])
+
+    def test_a_dashboard_has_at_most_50(self) -> None:
+        areas = [{**text(f"t{n}"), "touch": {"name": "Next"}} for n in range(51)]
+
+        assert len(validated(areas[:50])) == 50
+        with pytest.raises(DashboardValidationError, match=r"^t50\.touch"):
+            validated(areas)
+
+
 class TestContainers:
     def test_children_are_kept_in_order_with_relative_coordinates(self) -> None:
         child = text("child", x=-30, y=5)

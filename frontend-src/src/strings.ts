@@ -1719,6 +1719,9 @@ export const strings = {
     fullWidth: "Full width",
     fullHeight: "Full height",
     rotation: "Rotation",
+    shrink: "Shrink to fit",
+    shrinkHelp: "The text gets smaller until it fits into its box.",
+    notDrawn: "Possible once the text is in the picture.",
     beforeTurning: "Position and size are those before turning.",
     fullSideHelp:
       "Follows the display when you turn it or choose another one. The outer padding stays free.",
@@ -2124,6 +2127,10 @@ export const strings = {
     pictureWidth: "Picture width",
     pictureHeight: "Picture height",
     innerPadding: "Inner padding",
+    boxWidth: "Box width",
+    boxHeight: "Box height",
+    largestSize: "Largest size",
+    smallestSize: "Smallest size",
   },
 
   /** The generic display offered when none of the catalogued panels fits. */

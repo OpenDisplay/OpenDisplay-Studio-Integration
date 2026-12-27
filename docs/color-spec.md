@@ -1,9 +1,11 @@
 # Color and dithering
 
-Written 23 December 2026. **Nothing here is built yet.** This spec belongs to the color targets in
-the [feature targets](../FEATURES.md): photos in the preview, dithering only parts, native
-colors, and shades made of dots. It ranks below the [vision](../VISION.md) and the feature targets.
-The steps are in phase 17 of the [roadmap](../ROADMAP.md).
+Written 23 December 2026. **No picture uses it yet.** The module that talks to the library,
+`native_colors.py`, and the step in the renderer are built, but nothing asks for them. This spec
+belongs to the color targets in the [feature targets](../FEATURES.md): photos in the preview,
+dithering only parts, native colors, and shades made of dots. It ranks below the
+[vision](../VISION.md) and the feature targets. The steps are in phase 17 of the
+[roadmap](../ROADMAP.md).
 
 **Native colors** are the colors a display can really show, such as black, white and red.
 **Dithering** mixes dots of native colors to imitate the ones it cannot show.
@@ -71,10 +73,13 @@ Turning first would give other dots than the preview shows.
 
 ### Sending
 
-- Studio sends the picture with `tone_compression: 0`. Otherwise the OpenDisplay integration that
-  ships with Home Assistant can change the dots.
-- An automation of the user's own that sends the Media Source should do the same. The documentation
-  says so.
+- When Studio did the colors of a picture, it is sent with `dither_mode: none` and the refresh mode
+  of the dashboard. Otherwise with the user's own dithering method, as today.
+- `tone_compression` is not sent. OpenDisplay from HACS refuses it for a display with a drive mode,
+  and does not use it unasked. The integration that ships with Home Assistant has an older library,
+  so Studio does no colors there.
+- An automation of the user's own can send the Media Source without any option: dithering its pure
+  colors again changes nothing.
 
 ## The library
 
@@ -89,10 +94,12 @@ only one copy of a package, and the two OpenDisplay integrations need different 
 
 - Studio does not ask for the library in its own `manifest.json`. That could replace the copy the
   built-in integration needs.
-- With version 7.1 or newer installed, everything in this spec works.
-- With an older version or none, Studio sends full color as it does today, and says in the display
+- Everything in this spec works once OpenDisplay has loaded a release from 7.1 on, below 8.
+- With any other version or none loaded, Studio sends full color as it does today, and says in the display
   settings that these options need OpenDisplay from HACS.
-- Only one module of Studio talks to the library.
+- Only one module of Studio talks to the library. It uses the copy that OpenDisplay has loaded and
+  never loads one itself. Home Assistant may still exchange the package when it sets up OpenDisplay,
+  and the copy that was loaded first stays in memory for both integrations.
 - The measured colors come from `py-opendisplay`. The function for them, `get_palette_for_display`,
   is not part of its public interface yet, so that has to change there first.
 
@@ -113,6 +120,8 @@ Not tested: version 5.0.6 itself, a real display, and anything on a Home Assista
 ## Speed
 
 - Dithering runs in the same job as drawing, under the same limit of two at a time.
+- Dots are made in one pass over the whole display. Of the photos alone it would take up to 58 ms
+  less on 1200×1600, but the dots of a photo would move when another photo appears.
 - Measure dithering alone and with drawing on available hardware (R 17.1). If it delays
   editing, dither the preview when editing pauses.
 

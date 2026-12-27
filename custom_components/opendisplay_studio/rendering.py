@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 from time import monotonic
-from typing import Any, Final
+from types import ModuleType
+from typing import Any, Final, NamedTuple
 
 from aiohttp import ClientSession
 from odl_renderer import generate_image  # type: ignore[import-untyped]
@@ -17,11 +18,15 @@ from odl_renderer.colors import ColorResolver  # type: ignore[import-untyped]
 from odl_renderer.types import DataProvider  # type: ignore[import-untyped]
 from PIL import Image, ImageChops, ImageDraw
 
+from .const import LOGGER
 from .fonts import DEFAULT_FONT
 from .hanging_runs import HangingRunError, HangingRuns, RunLimit, hanging_error
+from .item_failures import FailureKind, kind_of
 from .late_notice import with_late_notice
 from .measure import font_version
+from .native_colors import NativeColors, color_library, in_native_colors
 from .odl import Box
+from .primitives import DEFAULT_PRIMITIVES
 
 # Left, top, right and bottom (exclusive) of what an element draws.
 type InkBox = tuple[int, int, int, int]
@@ -78,6 +83,8 @@ class OdlRenderResult:
 
     png: bytes
     timings: dict[str, float]
+    # Whether all of the picture has colors of the display, also a margin around it.
+    has_native_colors: bool = False
 
 
 def _with_clear_margin(image: Image.Image, margin: int) -> Image.Image:
@@ -122,26 +129,65 @@ def _within(
     return shown
 
 
-def _encode_png(  # noqa: PLR0913
+class _Cut(NamedTuple):
+    """What the display gets of a picture that is drawn with a margin around it."""
+
+    margin: int = 0
+    window: Box | None = None
+    background: tuple[int, ...] = OPAQUE_WHITE
+
+    def of(self, image: Image.Image) -> Image.Image:
+        """Return what the display gets."""
+        if self.margin:
+            image = _without_margin(image, self.margin)
+        if self.window is not None:
+            image = _within(image, self.window, self.background)
+        return image
+
+    def put_back(self, image: Image.Image, shown: Image.Image) -> None:
+        """Draw what the display shows over the same place of the whole picture."""
+        area = self.window or Box(0, 0, *shown.size)
+        part = shown.crop((area.x, area.y, area.right, area.bottom))
+        image.paste(part, (self.margin + area.x, self.margin + area.y))
+
+
+def _paint(  # noqa: PLR0913
+    library: ModuleType,
     image: Image.Image,
-    rotation: int,
-    margin: int = 0,
+    photos: Image.Image | None,
+    colors: NativeColors,
+    cut: _Cut,
     *,
-    show_margin: bool = False,
-    window: Box | None = None,
-    background: tuple[int, ...] = OPAQUE_WHITE,
+    show_margin: bool,
+) -> Image.Image:
+    """
+    Return the picture with what the display gets in its colors.
+
+    Only that part is converted, because dots depend on what is beside them, and the
+    editor has to show those of the display. Without `show_margin` the rest is cut off.
+    """
+    mask = None
+    if photos is not None:
+        # Around the window there is no photo.
+        mask = cut._replace(background=(0, 0, 0, 0)).of(photos).getchannel("A")
+    shown = in_native_colors(library, cut.of(image), colors, mask)
+    if not show_margin:
+        return shown
+    cut.put_back(image, shown)
+    return image
+
+
+def _encode_png(
+    image: Image.Image, rotation: int, cut: _Cut, *, show_margin: bool = False
 ) -> bytes:
     if not show_margin:
-        if margin:
-            image = _without_margin(image, margin)
-        if window is not None:
-            image = _within(image, window, background)
+        image = cut.of(image)
     if rotation:
         # PIL turns counter-clockwise; the dashboard setting is clockwise.
         image = image.rotate(-rotation, expand=True)
     output = BytesIO()
-    if margin and show_margin:
-        _with_clear_margin(image, margin).save(output, format="PNG", optimize=False)
+    if cut.margin and show_margin:
+        _with_clear_margin(image, cut.margin).save(output, format="PNG", optimize=False)
     else:
         image.convert("RGB").save(output, format="PNG", optimize=False)
     return output.getvalue()
@@ -176,6 +222,8 @@ class OdlRenderService:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._hanging = HangingRuns()
         self._ink_boxes: dict[bytes, InkBox | None] = {}
+        # The last failure of native colors that the log has.
+        self._color_failure: FailureKind | None = None
 
     async def _async_in_slot[Result](
         self,
@@ -270,6 +318,7 @@ class OdlRenderService:
         show_margin: bool = False,
         window: Box | None = None,
         uses_web: bool = True,
+        colors: NativeColors | None = None,
     ) -> OdlRenderResult:
         """
         Render ODL, check the size, then turn the picture clockwise by `rotation`.
@@ -278,6 +327,10 @@ class OdlRenderService:
         off the PNG, unless `show_margin` keeps it for the editor to look at. Without it
         only the `window` of the display is drawn, if one is given. Pictures are loaded
         before; without `uses_web` the renderer cannot do it by itself either.
+
+        With `colors` the display gets only those, with dots in its photos. Without a
+        library for that, or if it fails, the picture has full color. The result says
+        which one it is.
         """
         requested_at = monotonic()
 
@@ -303,27 +356,87 @@ class OdlRenderService:
                     f"expected {width}x{height}"
                 )
                 raise OdlRenderError(message)
+            cut = _Cut(margin, window, ColorResolver(accent_color).resolve(background))
+            painted = None
+            if colors is not None:
+                painted = await self._async_painted(
+                    image, elements, picture, colors, cut, show_margin=show_margin
+                )
+            if painted is not None:
+                image = painted
+                if not show_margin:
+                    cut = _Cut()
+            encoded_from = monotonic()
             png = await asyncio.to_thread(
-                _encode_png,
-                image,
-                rotation,
-                margin,
-                show_margin=show_margin,
-                window=window,
-                background=ColorResolver(accent_color).resolve(background),
+                _encode_png, image, rotation, cut, show_margin=show_margin
             )
             completed_at = monotonic()
+            colors_ms = 0.0 if painted is None else (encoded_from - rendered_at) * 1000
             return OdlRenderResult(
                 png=png,
                 timings={
                     "queue": round((started_at - requested_at) * 1000, 2),
                     "render": round((rendered_at - started_at) * 1000, 2),
-                    "encode": round((completed_at - rendered_at) * 1000, 2),
+                    "colors": round(colors_ms, 2),
+                    "encode": round((completed_at - encoded_from) * 1000, 2),
                     "total": round((completed_at - requested_at) * 1000, 2),
                 },
+                has_native_colors=painted is not None
+                and not cut.margin
+                and cut.window is None,
             )
 
         return await self._async_in_slot(render)
+
+    async def _async_painted(  # noqa: PLR0913
+        self,
+        image: Image.Image,
+        elements: list[dict[str, Any]],
+        picture: dict[str, Any],
+        colors: NativeColors,
+        cut: _Cut,
+        *,
+        show_margin: bool,
+    ) -> Image.Image | None:
+        """Return the picture in the colors of the display, or None if that fails."""
+        try:
+            library = color_library()
+            if library is None:
+                return None
+            photo_elements = [
+                element
+                for element in elements
+                if colors.makes_dots
+                and element.get("type") in DEFAULT_PRIMITIVES.dithered_types
+            ]
+            photos = None
+            if photo_elements:
+                # Pictures are loaded already, and must not be loaded again.
+                alone = {**picture, "background": SEE_THROUGH, "session": NO_WEB}
+                photos = await generate_image(elements=photo_elements, **alone)
+            return await asyncio.to_thread(
+                _paint, library, image, photos, colors, cut, show_margin=show_margin
+            )
+        except asyncio.CancelledError, GeneratorExit, KeyboardInterrupt, SystemExit:
+            raise
+        # Colors never cost the picture. A Rust panic is not even an `Exception`.
+        except BaseException as err:  # noqa: BLE001
+            self._tell_color_failure(kind_of(err))
+            return None
+
+    def _tell_color_failure(self, failure: FailureKind) -> None:
+        """
+        Write a line in the log, but not again for each change in the editor.
+
+        The message of the error can quote the address of a photo with a password.
+        """
+        if failure != self._color_failure:
+            self._color_failure = failure
+            LOGGER.warning(
+                "Pictures stay in full color. Could not change their colors to those "
+                "of the display: %s in %s, line %d",
+                *failure,
+            )
 
     async def _async_render_error(
         self, error: Exception, elements: list[dict[str, Any]], **picture: Any
@@ -356,6 +469,7 @@ class OdlRenderService:
         height: int,
         element: dict[str, Any],
         accent_color: str,
+        history: DataProvider | None = None,
     ) -> InkBox | None:
         """
         Return where one element leaves ink, or None when it draws nothing.
@@ -363,11 +477,12 @@ class OdlRenderService:
         The renderer turns an element about the middle of what it drew, so a sharp
         quarter turn and the editor need that very box. Like the renderer, this draws on
         nothing, where only what can be seen counts. Results are kept, because turning
-        an element changes neither its ink nor this box.
+        an element changes neither its ink nor this box. Only that of a plot with its
+        `history` is measured each time.
         """
         picture = {"width": width, "height": height, "accent_color": accent_color}
         key = await asyncio.to_thread(self._ink_key, element, picture)
-        if key in self._ink_boxes:
+        if history is None and key in self._ink_boxes:
             return self._ink_boxes[key]
 
         async def measure() -> InkBox | None:
@@ -377,6 +492,7 @@ class OdlRenderService:
                     background=SEE_THROUGH,
                     session=self._session,
                     font_dirs=self._font_dirs,
+                    data_provider=history,
                     **picture,
                 )
             except TypeError, ValueError, OSError:
@@ -385,6 +501,8 @@ class OdlRenderService:
             return box
 
         ink = await self._async_in_slot(measure)
+        if history is not None:
+            return ink
         if len(self._ink_boxes) >= INK_BOX_CACHE_LIMIT:
             self._ink_boxes.clear()
         self._ink_boxes[key] = ink

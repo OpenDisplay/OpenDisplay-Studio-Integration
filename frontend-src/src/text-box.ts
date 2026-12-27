@@ -3,6 +3,7 @@
 import type {
   ItemBounds,
   Primitive,
+  PrimitiveDefinition,
   PrimitiveItem,
   StudioItem,
   TextPrimitive,
@@ -35,3 +36,32 @@ export const withDrawnBox = (
     fit_height: height === undefined ? primitive.fit_height : drawn.height,
   };
 };
+
+/** The smallest size at first: smaller letters are hard to read on such displays. */
+const READABLE_SIZE = 12;
+
+/** What a text stores that begins to shrink: a box in which it stays as it is `drawn` now. */
+export const boxAround = (
+  { primitive, expressions }: PrimitiveItem,
+  drawn: ItemBounds,
+  { fields }: PrimitiveDefinition
+): Partial<TextPrimitive> | undefined => {
+  if (primitive.type !== "text") return undefined;
+  const { size } = primitive;
+  const letters = expressions?.size === undefined ? size : drawn.height;
+  // What a template gives is only known to the backend, so there is room for any outline.
+  const widest = fields.find(({ key }) => key === "stroke_width")?.max;
+  const stroke = expressions?.stroke_width ? widest : primitive.stroke_width;
+  // The backend also counts the space after the last letter, which is not in `drawn`.
+  const width = Math.ceil(
+    drawn.width + letters / 8 + 2 + 2 * Number(stroke ?? 0)
+  );
+  return {
+    max_width: primitive.max_width ?? width,
+    fit_height: Math.ceil(drawn.height),
+    min_size: Math.min(size, READABLE_SIZE),
+  };
+};
+
+/** What a text no longer has that stops shrinking. The width stays, as its wrap width. */
+export const NO_BOX = { fit_height: null, min_size: null };
