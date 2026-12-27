@@ -1726,6 +1726,14 @@ With several elements selected, the properties have no Dithering, and a template
 Accepted: a container or group around them sets it for all, except for an Image, which has its own.
 Since: 17.3-2
 
+## The question before saving changes of an AI assistant can come again
+
+After such a save, undo and redo can bring back a step that has the changes of the assistant. Saving
+it asks again, and the version gets the mark again. The same happens after an edit during a save.
+
+Accepted: the changes are in the dashboard, so one question too many is better than one too few.
+Since: 22.2c
+
 ## A test picture that is open while the usual dashboard is turned
 
 If the usual dashboard of a display gets another rotation, or OpenDisplay other colors, while a test

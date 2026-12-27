@@ -1230,6 +1230,8 @@ const notFound = () => ({ code: "not_found", message: "'demo'" });
 const MAX_VERSIONS = 10;
 const versionsOf = new Map<string, Dashboard[]>();
 const versionErrors = new Map<string, string>();
+/** Which versions were saved with changes of an assistant, by their `updatedAt`. */
+const assistantVersions = new Set<string>();
 
 const removeStored = (dashboardId: string): void => {
   versionsOf.delete(dashboardId);
@@ -1282,7 +1284,9 @@ const storeUpdate = (
     id: stored.id,
     createdAt: stored.createdAt,
     updatedAt: later.toISOString().replace("Z", "+00:00"),
+    assistantChanges: undefined,
   };
+  if (content.assistantChanges) assistantVersions.add(saved.updatedAt);
   const versionLost = hasChanged(stored, saved) && versionsAreLost;
   if (versionLost && mustKeepVersion) {
     throw { code: "version_not_kept", message: "the version cannot be stored" };
@@ -2103,14 +2107,17 @@ const hass: HomeAssistant = {
       return pictures.answer(dashboard, message.draw === true) as T;
     }
     if (message.type === "opendisplay_studio/list_versions") {
-      const { id } = storedDashboard(String(message.dashboard_id));
+      const { id, updatedAt: now } = storedDashboard(
+        String(message.dashboard_id)
+      );
       const versions = (versionsOf.get(id) ?? []).map(
         ({ updatedAt, name, status }): DashboardVersion => {
           const error = versionErrors.get(updatedAt) ?? "";
-          return { updatedAt, name, status, error };
+          const assistantChanges = assistantVersions.has(updatedAt);
+          return { updatedAt, name, status, error, assistantChanges };
         }
       );
-      return { versions } as T;
+      return { versions, assistantChanges: assistantVersions.has(now) } as T;
     }
     if (message.type === "opendisplay_studio/preview_version") {
       const { dashboard_id: dashboardId, version } = message;

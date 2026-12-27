@@ -11,7 +11,7 @@ import type {
   Dashboard,
   DashboardImport,
   DashboardPicture,
-  DashboardVersion,
+  DashboardVersions,
   DeliveryNews,
   DisplayChange,
   FreedContainer,
@@ -273,16 +273,14 @@ export const getDashboard = (
   });
 
 /** The earlier versions that are kept of a dashboard, newest first. */
-export const listVersions = async (
+export const listVersions = (
   hass: HomeAssistant,
   dashboardId: string
-): Promise<DashboardVersion[]> => {
-  const result = await hass.callWS<{ versions: DashboardVersion[] }>({
+): Promise<DashboardVersions> =>
+  hass.callWS<DashboardVersions>({
     type: "opendisplay_studio/list_versions",
     dashboard_id: dashboardId,
   });
-  return result.versions;
-};
 
 /** The address of a picture of an earlier version, drawn with the data of now. */
 export const previewVersion = async (

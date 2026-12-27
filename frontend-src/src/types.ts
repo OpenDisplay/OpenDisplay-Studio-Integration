@@ -533,6 +533,8 @@ export interface Dashboard {
     refreshMode?: RefreshMode;
   };
   items: StudioItem[];
+  /** Unsaved changes of an AI assistant are in it. What is loaded never has this. */
+  assistantChanges?: true;
   createdAt: string;
   updatedAt: string;
 }
@@ -1253,6 +1255,14 @@ export interface DashboardVersion {
   status: string;
   /** Why it cannot be used any more, or an empty string. */
   error: string;
+  /** Whether it was saved with changes of an AI assistant. */
+  assistantChanges: boolean;
+}
+
+/** The earlier versions, newest first, and the same mark of the version in use. */
+export interface DashboardVersions {
+  versions: DashboardVersion[];
+  assistantChanges: boolean;
 }
 
 /** The installed widgets, and the dashboards that depend on them. */

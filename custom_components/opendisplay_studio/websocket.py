@@ -329,12 +329,15 @@ async def websocket_list_versions(
     msg: dict[str, Any],
 ) -> None:
     """Return the earlier versions of a dashboard, newest first, without content."""
+    store, dashboard_id = _store(hass), msg["dashboard_id"]
     try:
-        versions = await _store(hass).async_versions(msg["dashboard_id"])
+        versions = await store.async_versions(dashboard_id)
+        has_assistant_changes = store.has_assistant_changes(dashboard_id)
     except (KeyError, VersionsUnreadableError) as err:
         _error(connection, msg, err)
         return
-    connection.send_result(msg["id"], {"versions": versions})
+    result = {"versions": versions, "assistantChanges": has_assistant_changes}
+    connection.send_result(msg["id"], result)
 
 
 @websocket_api.websocket_command(
