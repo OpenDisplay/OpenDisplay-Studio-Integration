@@ -180,6 +180,19 @@
           }
         },
         {
+          "id": "5",
+          "name": "image-5",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "/local/a.png?media-source://radio_browser/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
           "id": "w",
           "name": "widget-w",
           "kind": "widget",
@@ -201,6 +214,300 @@
       ],
       "leaveOut": [],
       "found": []
+    },
+    {
+      "name": "media sources that may contact the internet, also unknown ones",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://radio_browser/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "b",
+          "name": "image-b",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://image_uploads/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "c",
+          "name": "image-c",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://camera/camera.door",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "d",
+          "name": "image-d",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://image/image.map",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "src": "media-source://radio_browser/abc",
+              "text": "https://a.example/ or media-source://dlna_dms/nas"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": [
+        {
+          "address": "media-source://radio_browser/abc",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-a"
+          ],
+          "widgets": [
+            "widget-w"
+          ]
+        },
+        {
+          "address": "media-source://image_uploads/abc",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-b"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "media-source://camera/camera.door",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-c"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "media-source://image/image.map",
+          "servers": [],
+          "serverUnknown": true,
+          "template": false,
+          "images": [
+            "image-d"
+          ],
+          "widgets": []
+        },
+        {
+          "address": "https://a.example/ or media-source://dlna_dms/nas",
+          "servers": [
+            "a.example"
+          ],
+          "serverUnknown": true,
+          "template": false,
+          "images": [],
+          "widgets": [
+            "widget-w"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no media source that is a file of the home, nor one that is never loaded",
+      "items": [
+        {
+          "id": "0",
+          "name": "image-0",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://image_upload/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "1",
+          "name": "image-1",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://ai_task/image/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "2",
+          "name": "image-2",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://tts/cloud?message=hello",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "3",
+          "name": "image-3",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://tts",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "4",
+          "name": "image-4",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://opendisplay_studio/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "src": [
+                "media-source://media_source/local/a.png",
+                "media-source://image_upload/abc",
+                "media-source://ai_task/image/a.png",
+                "media-source://tts/cloud?message=hello",
+                "media-source://tts",
+                "media-source://opendisplay_studio/abc"
+              ],
+              "text": "media-source://TTS, or media-source://opendisplay_studio"
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [],
+      "found": []
+    },
+    {
+      "name": "a media source that is left out",
+      "items": [
+        {
+          "id": "a",
+          "name": "image-a",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://radio_browser/abc",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "b",
+          "name": "image-b",
+          "kind": "primitive",
+          "primitive": {
+            "type": "dlimg",
+            "url": "media-source://media_source/local/a.png",
+            "x": 1,
+            "y": 1,
+            "xsize": 9,
+            "ysize": 9
+          }
+        },
+        {
+          "id": "w",
+          "name": "widget-w",
+          "kind": "widget",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "width": 200,
+            "height": 100
+          },
+          "widget": {
+            "type": "ghost",
+            "options": {
+              "src": "media-source://radio_browser/abc",
+              "size": 2
+            },
+            "sources": {}
+          }
+        }
+      ],
+      "leaveOut": [
+        "media-source://radio_browser/abc"
+      ],
+      "found": [],
+      "kept": {
+        "b": null,
+        "w": {
+          "options": {
+            "size": 2
+          },
+          "sources": {}
+        }
+      }
     },
     {
       "name": "every template and the address beside it",

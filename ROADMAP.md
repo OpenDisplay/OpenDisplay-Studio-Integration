@@ -240,7 +240,8 @@ Measured on the reference designer at 1280×800. Colors from HA theme tokens onl
   smallest distance wins; clamp to the working area. Pink dashed guides for
   every candidate matching the winner; spacing badges when both gaps are equal
   within 3 px. `Ctrl`/`⌘` held, or the `Snap` toggle off, disables all of it.
-  Library drops place the element's **top-left** at the drop point.
+  Library drops place the **middle** of the element at the drop point (decided by the maintainer,
+  see the deviations below).
 - [x] **2.9 Resize and nudge rules.** (Done: `Esc` cancels a drag, a resize and a point
   drag without a history step; a burst of nudges is one undo step (300 ms); `Alt`
   turns off rounding and alignment while resizing; the dragged edges snap to siblings and the
@@ -1061,8 +1062,8 @@ fixture.
     `scripts.widget_docs`; a package of the user's brings its own), its description,
     size and origin, the packages that did not load, and the reload button. Adding and removing a
     package came with 20.1.
-  - *(done)* **Overview:** dashboards, elements, widgets and fonts, and which widgets the
-    dashboards use.
+  - *(done)* **Overview:** dashboards, elements, widgets and fonts, which widgets the dashboards
+    use, and whether AI assistants may use Studio, with a link to the page where that is changed.
   - *(open)* Turning widgets on and off, adding a widget to a dashboard straight from the list
     and more statistics.
 
@@ -2362,6 +2363,9 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     container or as a group the switches go off and the size stays. A drag never turns one off.
   - Studio does not name a full container as moved or cut when the display changes, but still names
     an element in it that is.
+- [x] **16.19 Media sources are named too.** Before importing, Studio also names the media sources
+  that the dashboard would ask and that may contact the internet, such as internet radio, and each
+  can be left out as in 16.3. Nothing is asked before the user agrees.
 
 **12.7** (copy as Advanced) covers moved lines and split regions too.
 
@@ -2560,6 +2564,8 @@ the same display.
   of the same size and choose one member's schedule to share. Show which displays will change
   before confirming. Each display can follow one group at a time. Leaving restores its own
   schedule. Removing a group restores every member's schedule.
+  A display can join later, and a group can be renamed. Comes after phases 17, 21 and 22
+  (decided by the maintainer).
   - Edit the shared schedule once for the group. A rule or a move to the next dashboard
     advances the group once. Each member uses its own rotation, margins and colors.
   - Track delivery, retries and pauses per display. A sleeping, paused or unavailable member
@@ -2787,11 +2793,10 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
   - [x] **19.6b** Choose the entity and the rules in the properties, for each color and for the
     visibility (`ods-rules-field.ts`). Nothing is stored before a rule has a value. The editor sorts
     neighboring limits when one of them changes. Basic can only show and remove a condition.
-- [ ] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor. A
-  button turns by 90 degrees and dragging snaps to quarter turns; any other angle is possible.
-  Quarter turns come first. The renderer turns each element about the center of its own ink, or
-  about a `pivot` that it is given. Other angles probably need an addition to `odl-renderer`; find
-  that out first.
+- [x] **19.7 Turning Inklets and containers.** With everything in them, in the Advanced editor, by
+  90, 180 or 270 degrees. A button turns by 90 degrees and dragging stops at quarter turns. The
+  renderer turns each element about the center of its own ink, or about a `pivot` that it is given.
+  Other angles are not built (decided by the maintainer).
   - [x] **19.7a** Quarter turns in the backend, in seven parts. With the last one, `rotation` can be
     set in the YAML tab.
     - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
@@ -2897,6 +2902,10 @@ Touch needs an OpenDisplay integration that reports it; the one from HACS does s
 - [ ] **21.2 Taps on an outdated picture do nothing.** Studio knows which picture a display shows,
   and uses the areas of that one. While a new picture is on its way, taps are ignored. 21.1 is not
   released without this.
+  - [x] **21.2a** From a point on the glass to the touch area there, at every rotation and with
+    margins, and only if it is certain which picture the display shows. Nothing uses it yet.
+  - [ ] **21.2b** The touch areas of the picture on each display are stored, so that taps also count
+    after a restart of Home Assistant.
 - [ ] **21.3 Swipes.** Studio recognizes left, right, up and down from touch down, move and up. A
   swipe can start a rule, such as the next dashboard.
 - [ ] **21.4 Slideshow.** Several pictures, dashboards or photos, are loaded into the flash memory
@@ -2928,8 +2937,12 @@ works without it.
     Studio.
   - *Done so far (22.1b):* the switch for AI assistants under "Configure" of the integration, off by
     default. While it is on, signed-in administrators can ask an assistant which displays and
-    dashboards there are. It cannot read what is on a dashboard yet: that comes with the hiding of
-    entities that are not shared with assistants.
+    dashboards there are. The overview of Studio's settings says whether it is on, with a link to
+    the page of the integration.
+  - *Done so far (22.1c):* an assistant can read a dashboard. Studio hides what it recognizes as
+    private and what it does not understand, such as entities that the user did not share with
+    assistants. It cannot recognize everything: what a plain sentence says is sent. An assistant
+    does not know the format of a dashboard or the Inklets yet.
 - [ ] **22.2 Reviewing changes.** Show the proposed changes in Studio with Apply and Discard.
   Applying creates an unsaved Draft or edits the working copy in one undo step. If the
   working copy or saved version changed since the proposal, preserve both and require a
@@ -2972,7 +2985,7 @@ steps waiting on upstream support or a layout decision separately and leave them
 | One finger pans | It moves an element only when that is selected, and the view everywhere else (2.10) | A finger has to do both, and a full display has no empty place to move the view from |
 | Side panels become rails in a small window | One bar with tabs at the bottom opens them (7.2) | The canvas keeps the full width, and all panels open in the same way |
 | Shift+arrow nudges 10 px | Nudges by the dashboard snap size | Consistent with snap setting |
-| Drop from the library centres the element on the pointer | Top-left at the drop point, grid-rounded | Matches the reference designer (measured) |
+| A drop from the library puts the top-left corner at the drop point | The middle of the element | The user points at the space to fill and need not know the size of the element first |
 | Fixed 5 px grid | Grid step is the dashboard `snapSize`; all other thresholds as measured | Displays differ in resolution; user already sets snap size |
 | No columns to snap to | Edges go to the columns and rows of a dashboard from 8 px away. `Shift` + arrow goes to the next one and stops at the last (9.13e) | Things line up without calculating, as in the mockups of the community |
 | — (not an LVGL matter) | Document `schemaVersion` stays 1 and shape changes ship without migrations until the first public release of the dashboard model | Pre-release; the model changes shape every phase (flat list → tree → containers) |

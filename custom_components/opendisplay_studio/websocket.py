@@ -42,6 +42,7 @@ from .stored_file import SaveUnconfirmedError
 from .touch_areas import fingertip, reach_of
 from .upload_settings import async_offered_choices
 from .versions import VersionNotFoundError, VersionNotKeptError, VersionsUnreadableError
+from .websocket_assistants import async_register_assistant_commands
 from .websocket_automatic import async_register_automatic_commands
 from .websocket_basic import async_register_basic_commands
 from .websocket_delivery import (
@@ -797,6 +798,7 @@ async def websocket_read_dashboard_file(
 
 def async_register_commands(hass: HomeAssistant) -> None:
     async_register_font_commands(hass)
+    async_register_assistant_commands(hass)
     async_register_automatic_commands(hass)
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from typing import TYPE_CHECKING, Any, cast
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -75,6 +75,7 @@ async def test_each_display_is_told_what_was_done_for_it(
     studio: OpenDisplayStudioData,
     uploads: Uploads,
     color_library_of_opendisplay: Mock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hall, new = add_display(hass, "Hall"), add_display(hass, "New")
     # A color scheme that came after this version of Studio.
@@ -85,8 +86,13 @@ async def test_each_display_is_told_what_was_done_for_it(
         "P", picture.size, picture.convert("L").point(lambda gray: gray > 127).tobytes()
     )
 
+    upload = AsyncMock(side_effect=sending.async_upload)
+    monkeypatch.setattr(sending, "async_upload", upload)
+
     await send(hass, dashboard["id"], hall, new)
 
+    # The step for the colors leaves the touch areas of the picture alone.
+    assert all(call.args[2].areas is not None for call in upload.await_args_list)
     assert modes(uploads) == {hall: "none", new: "atkinson"}
     assert {call.data["refresh_mode"] for call in uploads.calls} == {"fast"}
     assert uploads.pictures[hall] == uploads.pictures[new]

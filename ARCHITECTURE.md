@@ -328,6 +328,33 @@ to show a picture when the dashboard is changed.
 `compose_preview` answers `touchAreas` with `itemId`, `name`, `box` and `reach`, for the display that
 the dashboard is linked to.
 
+`touch_point.py` is pure too. `SentAreas` has the areas of a picture and how it was made of its
+dashboard: the size, the rotation, the window of a `Fit` and the size of a finger. It goes with the
+picture, in `Drawing`, `Delivery` and `KeptPicture`. `touched` takes a point as the display tells it,
+in pixels of the panel before any turn. It undoes the rotation in the configuration of the display,
+then that of the dashboard, then the margins, with the rounding of `Fit`.
+
+`shown_areas.py` says which areas count on a display (R 21.2). `ShownAreas` follows `SentPictures`:
+
+- The areas are those of the newest picture, once that surely arrived. After a failure, an upload that
+  nobody confirmed, a message or an orientation card there are none.
+- The old ones are given up when an upload begins. They do not come back if that picture is queued,
+  dropped or expires, because a part of it or all of it may be on the display already.
+- During an upload, and while any picture waits for the display, there are none. A touch that began
+  before the end of the upload does not count.
+- There are none after something else sent to the display, or after OpenDisplay delivered a picture
+  that Studio had given up. The first is heard from its call. Home Assistant tells which devices a
+  room, a floor or a label means. If it cannot, no display has areas any more.
+- If the image entity of OpenDisplay could tell when the picture arrived, it has to say the same now.
+  After a reload of OpenDisplay it knows of no picture, so there are no areas until the next one. If
+  that entity is disabled, the areas go on to count, as a reload changes nothing on the display.
+- There are none once the size or the rotation in the configuration of the display is another one.
+- A send of the same picture uploads nothing, but its areas count from then on, unless it was asked
+  for before the last one. They can have other names, so a touch that began before does not count.
+
+They are in memory only, so after a restart a display has none until its next picture. That changes
+with ROADMAP 21.2b.
+
 ### Group templates
 
 `group_templates.py` stores the groups that were saved from the editor, in
@@ -1367,9 +1394,10 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
   the renderer writes its own errors to the log of Home Assistant, with their text.
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
-- A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
-  `ai_task`). Resolving another one can already send its address. A text to be spoken is never
-  resolved, wherever its address comes from: `images.py` refuses `media-source://tts/`.
+- A media source counts as the web unless it is a file of the home (`OUTSIDE_MEDIA` in
+  `images.py`). Resolving another one can already send its address. The list of web addresses at an
+  import uses the same rule. A text to be spoken and a dashboard of Studio are never resolved,
+  wherever the address comes from: `images.py` refuses the sources in `NO_PICTURE_SOURCES`.
 
 ### AI assistants
 
@@ -1378,18 +1406,45 @@ page. `assistant_access.py` follows it without a reload: it registers the API `o
 with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
 entry begins, also one that then fails. Home Assistant may offer each registered API to all clients
 of its MCP Server, so off means not registered. Until the switch is on, neither `assistant_api.py`
-nor anything of `helpers.llm` is loaded.
+nor anything of `helpers.llm` is loaded. The overview in the settings only tells the state of the
+switch (`assistant_access`).
 
 - Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
   went off. Only an active administrator gets an answer. A voice device names no user, and the users
   of Home Assistant itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
-  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode,
-  the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
-  for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
-  without that, such as `nas.local/a.png`, stays in the name.
+- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`.
+  They only read, and an answer goes to the provider of the assistant. So a list has only ids,
+  names, sizes, palettes, the mode, the status and whether OpenDisplay has loaded a display.
+- `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer.
+  A longer one is refused and never cut. The pictures inside a design are taken out first. If it is
+  still above 128 KB, it is not even looked through. The rest runs in a thread. For a broken
+  dashboard the reason is not told, because it can quote a value.
+- `assistant_hiding.py` puts `(hidden)` in place of what it recognizes as private and of what it
+  does not understand. It cannot recognize everything, such as the meaning of a sentence. The answer
+  lists these places. A key that is not plain is left out, and only the place around it is listed.
+- An entity is shown if it exists here and is shared under "Voice assistants".
+- Any other text, also a name, an id or a key, has to pass `is_plain`: letters, digits and usual
+  signs, nothing invisible, no slash or `@`, no dot or colon inside a word and no long row of
+  digits, unless it is a number, a time, a day or an abbreviation. It has to pass with its line
+  breaks and without them and the blanks around them. The color marks of the renderer, such as
+  `[red]`, are taken out before that. The names in both lists follow the same rule, and the lists
+  are sorted by what is shown. Known icons, the fonts of Studio and the random id of an element are
+  shown too.
+- A template is shown only if it has nothing but the names and signs in `_TEMPLATE_CODE`, texts and
+  numbers that are plain on their own and together, and functions in `_READING` that begin with the
+  written-out id of a shared entity. A hidden template or binding goes as a whole, with the value
+  stored beside it.
+- Of an Inklet of Studio, only selectors in `SAME_IN_EVERY_HOME` (`entity_places.py`) and entities
+  are shown. Of any other Inklet, only `VALUE_SELECTORS` and entities, because its texts can be ids
+  of anything. Whatever the selector is, the id of a source and a field with `data` are shown only
+  if they are a shared entity. Of an Inklet that is not installed, no source and no option is shown.
+  One with a hidden entity loses the texts, attributes and states that may tell of it.
+- Hiding reads the state of no entity. Asking whether an entity is shared is not free of effects:
+  Home Assistant stores its own default for one that it was never asked about, and may look at its
+  device class for that. Studio asks only about entities that the dashboard names.
+- An error of a tool is logged with its type and place only, because its message can quote a value.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 

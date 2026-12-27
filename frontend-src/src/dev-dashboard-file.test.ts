@@ -158,30 +158,32 @@ describe("the web addresses of the harness", () => {
     if (kept) expect(settingsById(design.items)).toEqual(kept);
   });
 
-  it.each([false, true])(
-    "are refused when too many (in one text: %s)",
-    (inOneText) => {
-      expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
-      const [widget] = shared.cases.flatMap(({ items }) =>
-        items.filter(({ kind }) => kind === "widget")
+  it.each([
+    [false, "https://a"],
+    [true, "https://a"],
+    [false, "media-source://album/photo("],
+    [true, "media-source://album/photo("],
+  ])("are refused when too many (in one text: %s, %s)", (inOneText, start) => {
+    expect(MAX_WEB_ADDRESSES).toBe(shared.limit);
+    const [widget] = shared.cases.flatMap(({ items }) =>
+      items.filter(({ kind }) => kind === "widget")
+    );
+    const read = (count: number) => () => {
+      const all = Array.from(
+        { length: count },
+        (_, n) => `${start}${n}.example`
       );
-      const read = (count: number) => () => {
-        const all = Array.from(
-          { length: count },
-          (_, n) => `https://a${n}.example`
-        );
-        const options = { all: inOneText ? all.join(" ") : all };
-        const item = {
-          ...widget,
-          widget: { type: "ghost", options, sources: {} },
-        };
-        return readNewDashboard(fileWith([item]), installed);
+      const options = { all: inOneText ? all.join(" ") : all };
+      const item = {
+        ...widget,
+        widget: { type: "ghost", options, sources: {} },
       };
+      return readNewDashboard(fileWith([item]), installed);
+    };
 
-      expect(codeOf(read(MAX_WEB_ADDRESSES))).toBeUndefined();
-      expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
-    }
-  );
+    expect(codeOf(read(MAX_WEB_ADDRESSES))).toBeUndefined();
+    expect(codeOf(read(MAX_WEB_ADDRESSES + 1))).toBe("too_many_addresses");
+  });
 });
 
 /** What each element gets its data from, as the tests of the backend note it. */

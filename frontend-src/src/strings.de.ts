@@ -2163,6 +2163,9 @@ export const german: StringsOverride = {
       fontsInstalled: "Installierte Schriftarten",
       mostUsed: "Widgets in Ihren Dashboards",
       noneUsed: "Noch kein Widget liegt auf einem Dashboard.",
+      assistantsOn: "KI-Assistenten: an",
+      assistantsOff: "KI-Assistenten: aus",
+      changeAssistants: "In Home Assistant ändern",
     },
     fonts: {
       install: "Schriftart installieren",
@@ -2508,7 +2511,7 @@ export const german: StringsOverride = {
     },
     webAddresses: {
       title: "Bilder aus dem Internet",
-      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Lass jede Adresse weg, der du nicht vertraust. Bevor du bestätigst, wird nichts geladen.",
+      help: "Das Dashboard kann diese Adressen jedes Mal laden, wenn es gezeichnet wird. Ihre Server sehen das und auch die Internetadresse deines Zuhauses. Zu jeder steht der Server, der Studio an einen anderen weiterleiten kann. Eine Adresse mit media-source:// gehört zu einer Integration deines Home Assistant, die das Internet nutzen kann. Lass jede Adresse weg, der du nicht vertraust. Bevor du bestätigst, wird nichts geladen.",
       usedBy: (names: string): string => `Verwendet von: ${names}`,
       template:
         "Das ist eine Vorlage. Sie kann Werte aus deinem Home Assistant an den Server senden.",

@@ -488,14 +488,14 @@ class TestMemory:
         dashboard = await created(call, design(deviceId="test-device"))
         before = deepcopy(hass_storage)
         # Who listens has no copy, and is no picture.
-        known = {**vars(studio.sent_pictures), "_listeners": None}
-        sent = deepcopy(known)
+        listeners = {"_listeners": None, "_other_listeners": None}
+        sent = deepcopy({**vars(studio.sent_pictures), **listeners})
 
         await asked(call, dashboard, draw=True)
         await hass.async_block_till_done()
 
         assert hass_storage == before
-        assert {**vars(studio.sent_pictures), "_listeners": None} == sent
+        assert {**vars(studio.sent_pictures), **listeners} == sent
         assert hass.data[DOMAIN].dashboards.get(dashboard["id"]) == dashboard
 
 

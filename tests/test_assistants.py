@@ -25,9 +25,13 @@ from .test_devices import ColorScheme, add_device
 from .test_send_dashboard import design
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
+
+    type Call = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
 TOOLS_MODULE = "custom_components.opendisplay_studio.assistant_api"
 ONLY_ADMINISTRATORS = (
@@ -100,17 +104,22 @@ async def assistant(
 
 
 async def test_the_switch_works_without_a_reload_and_is_off_at_first(
-    assistant: Assistant,
+    assistant: Assistant, call: Call
 ) -> None:
+    async def seen() -> tuple[bool, bool]:
+        """Return what the assistants get, and what the settings of Studio say."""
+        answer = await call("assistant_access")
+        return assistant.is_offered, answer["result"]["isOn"]
+
     assert TOOLS_MODULE not in sys.modules
     unloads: list[bool] = []
     assistant.entry.async_on_unload(lambda: unloads.append(True))
-    offered = [assistant.is_offered]
+    states = [await seen()]
     for on in (True, False, True):
         await assistant.turn(on=on)
-        offered.append(assistant.is_offered)
+        states.append(await seen())
 
-    assert offered == [False, True, False, True]
+    assert states == [(on, on) for on in (False, True, False, True)]
     assert unloads == []
 
 
@@ -214,7 +223,7 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
     await assistant.turn(on=True)
     await assistant.sign_in()
     tools = (await assistant.chat()).tools
-    assert len(tools) == 2
+    assert len(tools) == 3
     assistant.user_id = None
     if group is not None:
         await assistant.sign_in(group, **changes)
@@ -224,11 +233,13 @@ async def test_only_an_active_administrator_gets_and_uses_the_tools(
 
     if is_allowed:
         assert {tool.name for tool in chat.tools} == {tool.name for tool in tools}
-        assert not any("error" in answer for answer in answers)
+        # One needs an id. The others have answered.
+        errors = [answer.get("error") for answer in answers]
+        assert errors == [None, None, "invalid_input"]
         return
     assert (chat.tools, chat.api_prompt) == ([], ONLY_ADMINISTRATORS)
     refusal = {"error": "not_allowed", "message": ONLY_ADMINISTRATORS}
-    assert answers == [refusal, refusal]
+    assert answers == [refusal] * 3
 
 
 async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
@@ -241,7 +252,7 @@ async def test_a_chat_that_still_has_a_tool_gets_nothing_after_the_switch(
     await assistant.turn(on=False)
 
     codes = [(await assistant.use(tool))["error"] for tool in tools]
-    assert codes == ["turned_off", "turned_off"]
+    assert codes == ["turned_off"] * 3
     with pytest.raises(HomeAssistantError):
         await assistant.chat()
 
@@ -261,7 +272,7 @@ async def test_displays_are_listed_without_addresses(
     assert all(display.pop("id") for display in displays)
     assert displays == [
         {
-            "name": "<address>",
+            "name": "(hidden)",
             "loaded": True,
             "width": 296,
             "height": 128,
@@ -290,13 +301,14 @@ async def test_dashboards_are_listed_in_parts_without_their_content(
     first = await assistant.ask("list_dashboards")
     rest = await assistant.ask("list_dashboards", offset=50)
 
-    assert [entry["name"] for entry in first["dashboards"]] == names
+    [hidden, *others] = [*first["dashboards"], *rest["dashboards"]]
+    assert [entry["name"] for entry in others] == names
+    assert len(first["dashboards"]) == 50
     assert (first["more"], rest["more"]) == (True, False)
-    [last] = rest["dashboards"]
-    [stored] = [one for one in studio.dashboards.list() if one["id"] == last["id"]]
-    assert last == {
+    [stored] = [one for one in studio.dashboards.list() if one["id"] == hidden["id"]]
+    assert hidden == {
         "id": stored["id"],
-        "name": "See <address>",
+        "name": "(hidden)",
         "mode": "advanced",
         "status": stored["status"],
         "width": stored["display"]["width"],
@@ -319,7 +331,7 @@ async def test_a_wrong_input_is_an_answer_and_no_failure_of_the_chat(
     tools = (await assistant.chat()).tools
     assistant.user_id = None
     answers = [await assistant.use(tool, offset=-1) for tool in tools]
-    assert [answer["error"] for answer in answers] == ["not_allowed", "not_allowed"]
+    assert [answer["error"] for answer in answers] == ["not_allowed"] * 3
 
 
 async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) -> None:
@@ -333,11 +345,12 @@ async def test_other_programs_get_the_inputs_of_each_tool(assistant: Assistant) 
     }
 
     assert inputs["list_displays"] == {}
+    assert inputs["read_dashboard"]["dashboard_id"]["type"] == "string"
     offset = inputs["list_dashboards"]["offset"]
     assert (offset["type"], offset["minimum"], offset["default"]) == ("integer", 0, 0)
 
 
-async def test_a_failure_is_an_answer_and_the_log_has_no_address(
+async def test_a_failure_is_an_answer_and_the_log_does_not_quote_it(
     assistant: Assistant,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -351,5 +364,5 @@ async def test_a_failure_is_an_answer_and_the_log_has_no_address(
     answer = await assistant.ask("list_dashboards")
 
     assert answer["error"] == "failed"
-    assert "no answer of <address>" in caplog.text
-    assert "secret" not in caplog.text
+    assert "list_dashboards for assistants failed: ValueError in" in caplog.text
+    assert "no answer" not in caplog.text
