@@ -774,12 +774,14 @@ class TestAPictureThatWaits:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         def fail(*_arguments: Any) -> None:
-            raise ValueError("odd")
+            raise ValueError("odd C4:DE:E2:01:02:AF")
 
         hass.data[DOMAIN].sent_pictures.async_listen(fail)
 
         assert await status(hass, await save(hass, "X", hall)) == "delivered"
         assert "Could not tell of a sent picture" in caplog.text
+        assert "ValueError: odd <address>" in caplog.text
+        assert "01:02" not in caplog.text
         assert displays.uploads == [hall]
 
 

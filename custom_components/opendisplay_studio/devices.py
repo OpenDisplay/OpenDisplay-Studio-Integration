@@ -16,6 +16,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
+from .private_errors import traceback_without_addresses
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
@@ -516,9 +517,11 @@ async def async_upload(
         # does, and a picture that it queued before can land on this one later. Only its
         # image entity tells.
         is_certain = has_arrived and bool(states or not can_answer)
-    except Exception:  # noqa: BLE001
+    except Exception as err:  # noqa: BLE001
         # The upload itself has ended. Its picture is just not remembered.
-        LOGGER.exception("Could not note how an upload ended")
+        LOGGER.error(
+            "Could not note how an upload ended:\n%s", traceback_without_addresses(err)
+        )
     finally:
         # Other sends may wait for this.
         sent_pictures.finish(upload, states, has_arrived=is_certain)

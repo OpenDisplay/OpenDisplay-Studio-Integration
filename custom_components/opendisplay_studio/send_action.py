@@ -15,6 +15,7 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER
+from .private_errors import without_addresses
 from .rendering import OdlRenderError
 from .send_checks import ready_dashboard, refusal, unfit_displays
 from .send_rules import Paused
@@ -25,7 +26,6 @@ from .sending import (
     SendRequest,
     async_send_dashboard,
     log_refused,
-    without_addresses,
 )
 
 if TYPE_CHECKING:

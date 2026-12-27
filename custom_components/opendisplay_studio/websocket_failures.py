@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 from .compiler import DashboardCompileError
 from .const import LOGGER
+from .private_errors import traceback_without_addresses, without_addresses
 from .rendering import OdlRenderError
-from .sending import traceback_without_addresses, without_addresses
 
 if TYPE_CHECKING:
     from homeassistant.components import websocket_api
