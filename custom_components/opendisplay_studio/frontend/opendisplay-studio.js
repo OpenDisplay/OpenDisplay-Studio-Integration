@@ -922,7 +922,7 @@ var e = {
 		text: hr(o + i.join(""), n),
 		caret: o.length
 	};
-}, _r = (e) => Array.from(e.trim()).length > 100, vr = (e) => Array.from(e).length > pr, yr = (e, t) => r(t) || [t, ...d(e, t.id)].some((e) => St(e) && mt(xt(e))), br = (e, t, n) => {
+}, _r = (e) => Array.from(e.trim()).length > 100, vr = (e) => Array.from(e).length > pr, yr = (e, t) => r(t) || [t, ...d(e, t.id)].some((e) => e.expressions?.rotation !== void 0 || St(e) && mt(xt(e))), br = (e, t, n) => {
 	if (e.kind === "widget") return [e.frame[t]];
 	if (e.kind === "container") return [e[t]];
 	let { primitive: r } = e, i = { ...r }, { fields: a = [] } = n.find(({ type: e }) => e === r.type) ?? {};
@@ -1032,11 +1032,12 @@ var e = {
 }, Ir = (e, t) => {
 	e.x = Math.round(e.x * t.sx), e.y = Math.round(e.y * t.sy), e.width = Nr(e.width, t.sx, 1), e.height = Nr(e.height, t.sy, 1);
 }, Lr = (e) => Math.abs(e % 180) === 90, Rr = (e, t) => {
-	if (!Lr(xt(e))) {
+	let { sx: n, sy: r } = t;
+	if (e.kind === "primitive" && n === r || !Lr(xt(e))) {
 		zr(e, t);
 		return;
 	}
-	let { sx: n, sy: r } = t, i = Zn(e, S(e));
+	let i = Zn(e, S(e));
 	zr(e, {
 		...t,
 		sx: r,
@@ -12818,12 +12819,14 @@ var Gs = 60, Ks = 3600, qs = (e, t) => {
 }) || O.versions.noTime, n_ = (e, t) => ee(e.items, t).filter((n) => !d(e.items, n).some((e) => t.includes(e.id))), r_ = (e, t) => l(e).some((e) => {
 	let n = e.kind === "primitive" ? Tc(e, t)?.fields ?? [] : [];
 	return Object.entries(e.bindings ?? {}).some(([e, t]) => !nd(e, t, n));
-}), i_ = (e, t) => Object.fromEntries(e.filter(St).map((e) => {
-	let n = S(e, ot(t?.itemBounds, e.id)), { x: r, y: i } = S(e), a = Zn(e, n, t);
-	return [e.id, p(a, {
-		x: -r,
-		y: -i
-	})];
+}), i_ = (e, t) => Object.fromEntries(e.flatMap((e) => {
+	let n = Kn(e, t);
+	if (n === 0 || !mt(n)) return [];
+	let r = S(e, ot(t?.itemBounds, e.id)), { x: i, y: a } = S(e), o = Zn(e, r, t);
+	return [[e.id, p(o, {
+		x: -i,
+		y: -a
+	})]];
 })), a_ = (e, t, n) => {
 	let r = n_(e, t), i = r.flatMap((t) => {
 		let n = s(e.items, t);
@@ -12877,7 +12880,7 @@ var Gs = 60, Ks = 3600, qs = (e, t) => {
 	};
 }, m_ = ({ items: e, seen: t }) => e.length > 0 ? _u(e.map((e) => {
 	let n = S(e), r = ot(t, e.id);
-	return r ? p(r, n) : Zn(e, n);
+	return r ? p(r, n) : t ? n : Zn(e, n);
 })) : void 0, h_ = (e, t, n, r, i, a = {}) => {
 	let o = m_(t);
 	if (!o) return [];

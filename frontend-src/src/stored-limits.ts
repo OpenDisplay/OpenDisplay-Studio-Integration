@@ -2,6 +2,7 @@ import { clamp } from "./math";
 import { pointsOf } from "./polygon-points";
 import { isBoxPrimitive } from "./primitive-shape";
 import { positionRange, resolveLimit, sizeLimit } from "./primitives";
+import { ROTATION_KEY } from "./rotation";
 import {
   allItems,
   ancestors,
@@ -75,7 +76,8 @@ export const isTemplateTooLong = (template: string): boolean =>
 /**
  * Whether the numbers of an element go as far as it can be stored. Its upright box says nothing
  * about what is seen of something at a quarter turn, or in it. The place of an automatic
- * container can be one that another layout ignores.
+ * container can be one that another layout ignores. Nobody knows here what a template gives
+ * for an angle, so with one it is taken as a quarter turn.
  */
 export const hasStoredLimits = (
   items: StudioItem[],
@@ -83,7 +85,9 @@ export const hasStoredLimits = (
 ): boolean =>
   isAutomatic(item) ||
   [item, ...ancestors(items, item.id)].some(
-    (one) => isTurned(one) && isQuarterTurn(ownRotation(one))
+    (one) =>
+      one.expressions?.[ROTATION_KEY] !== undefined ||
+      (isTurned(one) && isQuarterTurn(ownRotation(one)))
   );
 
 /** The coordinates that an element stores along one side, not those of what is in it. */

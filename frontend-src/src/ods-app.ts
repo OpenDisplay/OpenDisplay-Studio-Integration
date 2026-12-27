@@ -46,8 +46,7 @@ import {
 } from "./clipboard";
 import { columnLines } from "./column-grid";
 import { nudgeItems, snappedStep } from "./nudge";
-import { seenPlaces } from "./seen-places";
-import { ownSeenBox } from "./seen-places";
+import { ownSeenBox, seenPlaces } from "./seen-places";
 import { pullToColumns, selectableIds } from "./selection-gesture";
 import { itemLocks } from "./locks";
 import { bringToFront, sendToBack, stepItems } from "./tree";

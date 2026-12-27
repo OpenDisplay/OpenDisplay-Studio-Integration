@@ -14,7 +14,7 @@ import { itemBounds, keepInReach, translateItem } from "./geometry";
 import { createId } from "./ids";
 import { definitionFor } from "./item-fields";
 import { defaultItemName, itemType } from "./item-names";
-import { ownSeenBox, type PicturedTurns } from "./seen-places";
+import { drawnRotation, ownSeenBox, type PicturedTurns } from "./seen-places";
 import {
   displayOrigin,
   absoluteBox,
@@ -26,7 +26,7 @@ import {
   locate,
   type Offset,
 } from "./tree";
-import { isTurned } from "./turned-space";
+import { isQuarterTurn } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -50,8 +50,8 @@ export interface ClipboardData {
    */
   source?: Dashboard;
   /**
-   * The boxes of turned items as they are seen, from where `itemBounds` begins. Only the picture
-   * that they were copied from knows how large a text is.
+   * The boxes of items at a quarter turn as they are seen, from where `itemBounds` begins.
+   * Only the picture that they were copied from knows how large a text is.
    */
   seen?: Record<string, ItemBounds>;
   /** The copies are called as the items, as a template or a file is known by its name. */
@@ -82,16 +82,19 @@ export const hasUnknownBindings = (
     );
   });
 
+/** Any other angle counts as none here, as in `ownSeenBox`. */
 const seenBoxes = (
   items: StudioItem[],
   picture?: PicturedTurns
 ): ClipboardData["seen"] =>
   Object.fromEntries(
-    items.filter(isTurned).map((item) => {
+    items.flatMap((item) => {
+      const degrees = drawnRotation(item, picture);
+      if (degrees === 0 || !isQuarterTurn(degrees)) return [];
       const box = itemBounds(item, entryFor(picture?.itemBounds, item.id));
       const { x, y } = itemBounds(item);
       const seen = ownSeenBox(item, box, picture);
-      return [item.id, absoluteBox(seen, { x: -x, y: -y })];
+      return [[item.id, absoluteBox(seen, { x: -x, y: -y })]];
     })
   );
 
@@ -240,7 +243,9 @@ export const clipboardBox = ({
   const boxOf = (item: StudioItem): ItemBounds => {
     const upright = itemBounds(item);
     const known = entryFor(seen, item.id);
-    return known ? absoluteBox(known, upright) : ownSeenBox(item, upright);
+    if (known) return absoluteBox(known, upright);
+    // Something copied has a box for each quarter turn. A group from a file has none.
+    return seen ? upright : ownSeenBox(item, upright);
   };
   return items.length > 0 ? boundingBox(items.map(boxOf)) : undefined;
 };

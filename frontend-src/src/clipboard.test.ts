@@ -842,4 +842,28 @@ describe("a turned element that is pasted at a point", () => {
     // 80 x 20 turned about its middle begins 30 to the right and 30 above.
     expect(itemBounds(pasted.items[0])).toMatchObject({ x: 20, y: 90 });
   });
+
+  it.each([
+    ["at 37 degrees", { rotation: 37 }, undefined, undefined],
+    // The literal beside the template is not what is drawn.
+    ["at 37 degrees by a template", { rotation: 90 }, "{{ 37 }}", 37],
+  ])(
+    "stands as before when it is %s",
+    (_what, stored, template, drawnAngle) => {
+      const text = textItem("text");
+      Object.assign(text.primitive, { ...stored, anchor: "rt" });
+      if (template) text.expressions = { rotation: template };
+      const box = { ...itemBounds(text), width: 200, height: 20 };
+      const picture = {
+        itemBounds: { text: box },
+        itemRotations: drawnAngle === undefined ? {} : { text: drawnAngle },
+      };
+      const pasted = dashboardWith([]);
+
+      const data = copyItems(dashboardWith([text]), ["text"], picture);
+      pasteItems(pasted, data, {}, { anchor }, primitiveDefinitions);
+
+      expect(itemBounds(pasted.items[0])).toMatchObject(anchor);
+    }
+  );
 });

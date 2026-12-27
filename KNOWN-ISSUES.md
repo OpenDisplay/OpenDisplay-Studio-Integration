@@ -811,8 +811,24 @@ Accepted: few dashboards turn more than a handful. No step changes it yet.
 Since: 19.7a
 
 ## A turned text can shift when its group gets only wider or only higher
-The size of a text is only known from the picture. When a group is resized along one side, a text at
-90 or 270 degrees in it can end up beside its place until it is moved back by hand. With both sides
-resized alike it stays in place.
-Accepted: it needs a turned text in a group that changes its proportions. No step changes it yet.
+The size of a text is only known from the picture. When the sides of a group are not resized by exactly
+the same factor, a text at 90 or 270 degrees in it can end up beside its place until it is moved back by
+hand. For a long text that can be some pixels, and also when `Shift` keeps the proportions, because the
+sides of the group are whole pixels.
+Accepted: it needs a turned text in a group that is resized. No step changes it yet.
 Since: 19.7b
+
+## An element with a template for its angle can grow along the wrong side in a group
+Scaling a group goes by the stored angle, not by the one that a template gives. When a group gets only
+wider or only higher, an element that a template turns by 90 or 270 degrees grows along its other side.
+Its size can be changed by itself afterwards.
+Accepted: it needs a template for the angle in a group that changes its proportions. No step changes it
+yet.
+Since: 19.7b
+
+## A copy can be too long for a much smaller display
+A copy that is pasted on a smaller display is moved into reach, but not made smaller. One that is more
+than about twice as long as a side of that display is still in the dashboard, but saving is refused until
+it is made smaller. A turned element is not affected more than an upright one.
+Accepted: it was so before elements could be turned. No step changes it yet.
+Since: before 19.7b

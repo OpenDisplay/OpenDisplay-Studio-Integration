@@ -112,14 +112,16 @@ const swapsSides = (degrees: number): boolean => Math.abs(degrees % 180) === 90;
 
 /**
  * Something at 90 or 270 degrees is as wide as it is seen when its stored height is scaled, and
- * so is what is in it. It begins where its seen box is scaled to.
+ * so is what is in it. It begins where its seen box is scaled to. A primitive that is scaled
+ * evenly does not need that: it gets the coordinates that `group_scale.py` gives it.
  */
 const scaleOne = (item: StudioItem, context: ScaleContext): void => {
-  if (!swapsSides(ownRotation(item))) {
+  const { sx, sy } = context;
+  const isEvenPrimitive = item.kind === "primitive" && sx === sy;
+  if (isEvenPrimitive || !swapsSides(ownRotation(item))) {
     scaleUpright(item, context);
     return;
   }
-  const { sx, sy } = context;
   const before = ownSeenBox(item, itemBounds(item));
   scaleUpright(item, { ...context, sx: sy, sy: sx });
   const after = ownSeenBox(item, itemBounds(item));

@@ -248,6 +248,23 @@ describe("a container that arranges its elements, in a group that is resized", (
   });
 });
 
+describe("a turned text in a group that gets half as large", () => {
+  it("has the coordinates of the backend, which does not know its size either", () => {
+    const text = primitiveItem("text", "t", {
+      value: "x".repeat(40),
+      x: 100,
+      y: 60,
+      size: 15,
+      rotation: 90,
+    });
+    const group = containerItem("g", [text], { grouped: true });
+
+    scale(group, 0.5, 0.5);
+
+    expect(primitiveOf(text)).toMatchObject({ x: 50, y: 30, size: 8 });
+  });
+});
+
 describe("something turned in a group that gets three times as wide", () => {
   const turned = { rotation: 90 };
 

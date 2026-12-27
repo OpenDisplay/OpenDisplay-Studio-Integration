@@ -397,7 +397,7 @@ describe("the numbers of something turned", () => {
   const shape = rectangleItem("shape");
   const shown = { width: 100, height: 200 };
 
-  it("go as far as the backend stores them, typed and with the step buttons", () => {
+  it("have the limits of what is stored, and so do typed places", () => {
     const box = containerItem("box", [shape], { x: 50, y: 0 });
     const turned = dashboardWith(
       [
@@ -434,6 +434,23 @@ describe("the numbers of something turned", () => {
       primitive: { y_start: -190 },
     });
   });
+
+  it.each([null, 37])(
+    "have those limits with a template for the angle beside %s",
+    (rotation) => {
+      const driven = {
+        ...rectangleItem("driven", { rotation }),
+        expressions: { rotation: "{{ 90 }}" },
+      };
+      const { grid } = layoutFields(
+        driven,
+        dashboardWith([driven], shown),
+        primitiveDefinitions
+      );
+
+      expect([grid[0].min, grid[0].max]).toEqual([-100, 200]);
+    }
+  );
 
   it("stay as they are for an upright one", () => {
     const upright = dashboardWith([structuredClone(inklet)], shown);
