@@ -6,6 +6,8 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
+from homeassistant.core import valid_entity_id
+
 from .display_buttons import event_entities
 
 if TYPE_CHECKING:
@@ -43,21 +45,21 @@ class ButtonPairs(NamedTuple):
         """
         replaced: dict[str, str] = {}
 
-        def copy_id(text: str) -> str:
-            # Home Assistant takes an ID in any case.
-            known = text.strip().lower()
-            if known not in self.pairs:
+        def copy_ids(text: str) -> str:
+            # Home Assistant takes an ID in any case, and several with commas.
+            ids = [one.strip().lower() for one in text.split(",")]
+            found = {one: self.pairs[one] for one in ids if one in self.pairs}
+            if not found or not all(map(valid_entity_id, ids)):
                 return text
-            return replaced.setdefault(known, self.pairs[known])
+            replaced.update(found)
+            return ",".join(found.get(one, one) for one in ids)
 
         def copy(value: Any) -> Any:
             if isinstance(value, dict):
                 return {key: copy(one) for key, one in value.items()}
             if isinstance(value, list):
                 return [copy(one) for one in value]
-            # It takes several with commas between them, too.
-            is_text = isinstance(value, str)
-            return ",".join(map(copy_id, value.split(","))) if is_text else value
+            return copy_ids(value) if isinstance(value, str) else value
 
         return copy(triggers), replaced
 

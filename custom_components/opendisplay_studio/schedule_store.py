@@ -172,11 +172,7 @@ class ScheduleStore(DisplayEntries[Schedule]):
         studio = cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
 
         def start_over(old: Schedule | None) -> None:
-            # As after a choice by hand, what runs is known by its rules when it ends.
-            new = self._entries[device_id]
-            self._entries[device_id] = replace(new, rules=old.rules if old else ())
-            studio.running_rules.start_over(device_id)
-            self._entries[device_id] = new
+            studio.running_rules.start_over(device_id, old.enabled_rules if old else ())
 
         await self._async_store(device_id, name, replacement, before_news=start_over)
 

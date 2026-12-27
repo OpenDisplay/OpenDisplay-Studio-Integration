@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.list_places import ListPlaces
 from custom_components.opendisplay_studio.running_rules import RUNNING_KEY
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.schedule_copies import (
@@ -408,6 +410,9 @@ async def test_the_buttons_are_those_of_the_other_display(
         return {"trigger": "template", "value_template": text}
 
     # Another entity whose ID begins like that of a button.
+    listed = "{{ 'a,event.hall_button_0_1,b' == states('sensor.note') }}"
+    text = {"trigger": "event", "event_type": "x"}
+    text["event_data"] = {"text": "hi, EVENT.HALL_TOUCH_0, 123"}
     longer = template("{{ is_state('event.hall_button_0_1_2', 'on') }}")
     named = template("{{ states('event.Hall_button_0_1') }}")
     x = (await pair.home.save("X"))["id"]
@@ -420,6 +425,8 @@ async def test_the_buttons_are_those_of_the_other_display(
         ],
         "Only there": [state(second.entity_id)],
         "Template": [named],
+        "Listed": [template(listed)],
+        "Text": [text],
         "Longer": [longer],
         "Display": [
             {"trigger": "event", "event_type": "x", "event_data": {"id": pair.hall}}
@@ -446,7 +453,10 @@ async def test_the_buttons_are_those_of_the_other_display(
             for name in ("Pressed", "Nested")
             for one in pairs
         ),
-        *(note("source_named", name) for name in ("Only there", "Template", "Display")),
+        *(
+            note("source_named", name)
+            for name in ("Only there", "Template", "Listed", "Text", "Display")
+        ),
     ]
     assert await pair.copy(review["token"]) is None
     stored = {
@@ -549,8 +559,7 @@ class TestWhileItRuns:
         [
             ({"automatic": True, "was_drawn": True}, 1),
             ({"automatic": True, "was_drawn": False}, 1),
-            # What it shows is replaced, as after the end of any rule.
-            ({"automatic": False, "was_drawn": True}, 1),
+            ({"automatic": False, "was_drawn": True}, 0),
             ({"automatic": False, "was_drawn": False}, 0),
         ],
     )
@@ -594,6 +603,115 @@ class TestWhileItRuns:
         assert [send["cause"] for send in news] == ["chosen"] * sends
         if sends:
             assert uploads.pictures[kitchen] == await wall.picture("N")
+
+    @pytest.mark.parametrize("is_copy", [True, False])
+    async def test_a_rule_that_ran_before_a_restart_leaves_no_hurry(
+        self, wall: Wall, problems: Problems, *, is_copy: bool
+    ) -> None:
+        uploads = HacsUploads(wall.hass)
+        kitchen = add_display(wall.hass, "Kitchen")
+        await wall.show_normal()
+        for name in ("C", "R"):
+            wall.dashboards[name] = await wall.kept.save(name)
+        await wall.kept.show(wall.dashboards["C"], kitchen)
+        await wall.until(5)
+        # So the change is still to come, whenever that is looked at.
+        uploads.errors[kitchen] = HomeAssistantError("not in reach")
+        await wall.add("R", 600, shows="N", is_urgent=True, device_id=kitchen)
+        assert wall.begin("R", kitchen)
+        await be_off(wall, problems, 10, 15)
+        rules = wall.studio.running_rules
+        rules.look_again(kitchen)
+        before = rules._changes[kitchen]
+        assert (before.cause.kind, before.pace) == ("start", "at_once")
+
+        if is_copy:
+            await self.copy(wall, kitchen)
+        else:
+            changes = {"dashboardId": wall.dashboards["N"]["id"]}
+            await async_change_schedule(wall.hass, kitchen, changes)
+
+        assert rules.still_running(kitchen) == ()
+        assert kitchen not in rules._changes
+
+    @pytest.mark.parametrize("is_copy", [True, False])
+    @pytest.mark.parametrize("shows_rule", [True, False])
+    async def test_a_press_is_not_for_another_dashboard(
+        self, wall: Wall, *, is_copy: bool, shows_rule: bool
+    ) -> None:
+        """Y is chosen while a press waits for X, the usual one until then."""
+        uploads = HacsUploads(wall.hass)
+        kitchen = add_display(wall.hass, "Kitchen")
+        await wall.show_normal()
+        wall.dashboards["X"] = await wall.kept.save("X")
+        await wall.kept.show(wall.dashboards["X"], kitchen)
+        await wall.until(2)
+        if shows_rule:
+            await wall.add("D", 60, is_urgent=True, device_id=kitchen)
+            assert wall.begin("D", kitchen)
+            await wall.until(4)
+        uploads.errors[kitchen] = HomeAssistantError("not in reach")
+        wall.hass.states.async_set("sensor.temperature", "9")
+        await wall.add("R", 60, shows=None, device_id=kitchen)
+        assert wall.begin("R", kitchen, is_press=True, context=Context())
+        rules = wall.studio.running_rules
+        assert rules._changes[kitchen].is_press
+
+        if is_copy:
+            request = CopyRequest(wall.hall, kitchen)
+            token = review_copy(wall.hass, request).token
+            await async_copy_schedule(wall.hass, request, token)
+        else:
+            changes = {"dashboardId": wall.dashboards["N"]["id"]}
+            await async_change_schedule(wall.hass, kitchen, changes)
+
+        change = rules._changes.get(kitchen)
+        assert (change is not None) is shows_rule
+        if change is not None:
+            assert change.is_return
+            assert (change.pace, change.cause.kind) == ("paced", "chosen")
+            assert (change.is_press, change.has_fired) == (False, False)
+            assert change.context is None
+
+    async def test_nobody_sees_the_new_list_with_the_old_rules(
+        self, wall: Wall, kitchen: str
+    ) -> None:
+        HacsUploads(wall.hass)
+        await wall.show_normal()
+        ids = {name: (await wall.kept.save(name))["id"] for name in ("A", "B", "C")}
+        turns = [{"dashboardId": ids[name], "minutes": 30} for name in ("A", "B")]
+        changes = {"dashboardId": None, "list": turns}
+        await async_change_schedule(wall.hass, wall.hall, changes)
+        await wall.add("New")
+        await async_change_schedule(wall.hass, kitchen, {"dashboardId": ids["C"]})
+        await wall.add("Old", 60, device_id=kitchen)
+        assert wall.begin("Old", kitchen)
+        studio, seen = wall.studio, []
+
+        def names() -> list[str]:
+            schedule = studio.schedules.get(kitchen)
+            assert schedule is not None
+            return [rule.name for rule in schedule.enabled_rules]
+
+        def triggers() -> list[Any]:
+            schedule = studio.schedules.get(kitchen)
+            assert schedule is not None
+            return [rule.triggers for rule in schedule.enabled_rules]
+
+        def note(device_id: str) -> None:
+            if device_id == kitchen:
+                running = studio.running_rules.describe(kitchen)
+                seen.append((names(), running))
+
+        studio.running_rules.places.async_listen(note)
+        await self.copy(wall, kitchen)
+        assert seen[0] == (["New"], None)
+
+        await wall.change("New", triggers=morning(40))
+        broken = patch.object(ListPlaces, "forget", side_effect=RuntimeError)
+        with broken, pytest.raises(RuntimeError):
+            await self.copy(wall, kitchen)
+        assert triggers() == [morning(40)]
 
     async def test_a_paused_display_stays_paused(
         self, wall: Wall, kitchen: str
