@@ -75,12 +75,15 @@ def _can_get_pivot(element: Element) -> bool:
     )
 
 
+def _middle(ink: InkBox) -> tuple[float, float]:
+    left, top, right, bottom = ink
+    return (left + right) / 2, (top + bottom) / 2
+
+
 def turning_point(element: Element, ink: InkBox) -> tuple[float, float]:
     """Return what an element turns about: the middle of its ink, or a whole pixel."""
-    left, top, right, bottom = ink
-    middle = ((left + right) / 2, (top + bottom) / 2)
     whole = whole_pivot(ink) if _is_quarter_turn(element) else None
-    return whole or middle
+    return whole or _middle(ink)
 
 
 async def async_ink(
@@ -97,22 +100,23 @@ async def async_ink(
     return left - x, top - y, right - x, bottom - y
 
 
-async def async_find_pivots(
+async def async_find_middles(
     turned: dict[str, Element],
     measure: MeasureInk,
     margin: int,
     moves: dict[str, tuple[int, int]] | None = None,
 ) -> dict[str, dict[str, float]]:
     """
-    Return what each turned primitive turns about, in display coordinates.
+    Return the middle of the ink of each primitive, in display coordinates.
 
-    That is the middle of its ink, which is not the middle of the box the editor
-    measures: a line of text has room above and below its letters. `measure` draws with
+    That is what it turns about, and not the middle of the box the editor measures: a
+    line of text has room above and below its letters. The editor rounds it for a
+    quarter turn, because the exact one counts for another angle. `measure` draws with
     the preview's margin, so what hangs out of the display counts the way it does in
     the editor. Only what has one of the `moves` is measured somewhere else.
     """
     moves = moves or {}
-    pivots: dict[str, dict[str, float]] = {}
+    middles: dict[str, dict[str, float]] = {}
     for item_id, element in turned.items():
         if element["type"] in UNMEASURED_TYPES:
             continue
@@ -120,6 +124,6 @@ async def async_find_pivots(
         ink = await async_ink(element, measure, move)
         if ink is None:
             continue
-        x, y = turning_point(element, ink)
-        pivots[item_id] = {"x": x, "y": y}
-    return pivots
+        x, y = _middle(ink)
+        middles[item_id] = {"x": x, "y": y}
+    return middles

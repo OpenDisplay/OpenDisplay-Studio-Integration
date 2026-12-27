@@ -52,7 +52,7 @@ from .history import (
 )
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
-from .items import every_item
+from .items import DEBUG_GRID, every_item
 from .next_change import ask_next_change, first_change
 from .odl import ITEM_MARK, Box, DisplayContext, WidgetContext
 from .outside_access import Access, Unchecked
@@ -129,8 +129,8 @@ class CompiledDashboard:
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
-    # Turned primitives by item id, to find what they turn about.
-    turned_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Primitives by item id whose middle the editor needs, to turn them about it.
+    measured_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
     # The angle of each shown primitive that gets it from a template, 0 too.
     template_rotations: dict[str, int] = field(default_factory=dict)
     # When each Inklet goes out of date, in UTC, for those that know it.
@@ -320,14 +320,24 @@ def _shown_primitives(
     }
 
 
-def _turned_primitives(
-    shown: dict[str, dict[str, Any]],
+def _measured_primitives(
+    items: list[dict[str, Any]], shown: dict[str, dict[str, Any]]
 ) -> dict[str, dict[str, Any]]:
-    """Return the shown primitives that are turned."""
+    """
+    Return the shown primitives whose middle the editor needs.
+
+    That is each turned one. With a turned container it is every one but the debug grid,
+    because each can be moved into the container or out of it, also into an empty one.
+    """
+    has_turned_container = any(
+        item["kind"] == "container" and item.get("rotation")
+        for item in every_item(items)
+    )
     return {
         item_id: element
         for item_id, element in shown.items()
         if element.get("rotation")
+        or (has_turned_container and element["type"] != DEBUG_GRID)
     }
 
 
@@ -1067,7 +1077,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned_primitives=_turned_primitives(shown_primitives),
+        measured_primitives=_measured_primitives(items, shown_primitives),
         template_rotations=_template_rotations(dashboard["items"], shown_primitives),
         next_changes=_next_changes(
             [

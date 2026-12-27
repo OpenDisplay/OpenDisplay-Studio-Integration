@@ -252,6 +252,7 @@
     "src/settings-stats.ts",
     "src/ranges.ts",
     "src/rotation.ts",
+    "src/rehung.ts",
     "src/polygon-points.ts",
     "src/ods-icon-picker.ts",
     "src/ods-image-field.ts",

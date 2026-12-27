@@ -1047,7 +1047,10 @@ export interface ComposePreviewResponse {
   yaml: string;
   exampleItems: string[];
   itemBounds: Record<string, ItemBounds>;
-  /** Where the renderer turns each rotated primitive; one not listed turns about its middle. */
+  /**
+   * The middle of the ink of each turned primitive before any turn, and of every primitive if
+   * the dashboard has a turned container. One not listed turns about the middle of its box.
+   */
   itemPivots?: Record<string, { x: number; y: number }>;
   /** The angle of each shown primitive that gets it from a template, 0 too. */
   itemRotations?: Record<string, number>;

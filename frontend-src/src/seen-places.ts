@@ -66,12 +66,14 @@ export const countedRotation = (
 const pivotIn = (
   picture: PicturedTurns,
   item: StudioItem,
-  box: ItemBounds
+  box: ItemBounds,
+  degrees: number
 ): Position => {
   if (item.kind !== "primitive") return framePoint(box);
   const pivot = entryFor(picture.itemPivots, item.id);
   const drawn = entryFor(picture.itemBounds, item.id);
-  return pivotOf(box, pivot && drawn ? { pivot, box: drawn } : undefined);
+  const reported = pivot && drawn ? { pivot, box: drawn } : undefined;
+  return pivotOf(box, reported, degrees);
 };
 
 /** The whole pixels that a box touches. */
@@ -92,7 +94,10 @@ const seenFrame = (
   picture: PicturedTurns,
   degrees = drawnRotation(item, picture)
 ): TurnedFrame =>
-  turnedFrame({ box, pivot: pivotIn(picture, item, box), degrees }, around);
+  turnedFrame(
+    { box, pivot: pivotIn(picture, item, box, degrees), degrees },
+    around
+  );
 
 const seenBoxAfter = (
   item: StudioItem,

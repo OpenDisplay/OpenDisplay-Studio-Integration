@@ -54,27 +54,40 @@ export const ownRotation = (item: StudioItem): number =>
 export const isTurned = (item: StudioItem): boolean =>
   ownRotation(item) !== 0 || item.expressions?.[ROTATION_KEY] !== undefined;
 
-const centerOf = (box: ItemBounds): Position => ({
+export const centerOf = (box: ItemBounds): Position => ({
   x: box.x + box.width / 2,
   y: box.y + box.height / 2,
 });
+
+/**
+ * The point a primitive turns about, from the middle of its ink. For a quarter turn that lies
+ * half a pixel off in just one direction, the backend takes a whole pixel (`pivots.py`).
+ */
+export const turningPoint = (middle: Position, degrees: number): Position => {
+  const isQuarter = Math.abs(degrees % HALF_TURN) === QUARTER;
+  if (!isQuarter || (middle.x + middle.y) % 1 === 0) return middle;
+  return { x: Math.floor(middle.x), y: Math.floor(middle.y) };
+};
 
 /**
  * The point an item turns about. The renderer turns an element about the middle of what
  * it drew, which is not always the middle of its box (a line of text has room above
  * and below its letters); the backend reports where that is. The report is a little
  * old once the item has moved, so only its distance from the box's middle is kept.
+ * `degrees` is the angle of the item itself.
  */
 export const pivotOf = (
   box: ItemBounds,
-  reported?: ReportedPivot
+  reported?: ReportedPivot,
+  degrees = 0
 ): Position => {
   const center = centerOf(box);
   if (!reported) return center;
+  const pivot = turningPoint(reported.pivot, degrees);
   const reportedCenter = centerOf(reported.box);
   return {
-    x: center.x + reported.pivot.x - reportedCenter.x,
-    y: center.y + reported.pivot.y - reportedCenter.y,
+    x: center.x + pivot.x - reportedCenter.x,
+    y: center.y + pivot.y - reportedCenter.y,
   };
 };
 

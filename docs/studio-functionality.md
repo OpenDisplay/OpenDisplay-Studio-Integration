@@ -361,9 +361,12 @@ Add primitives, widgets and containers from the library. The canvas and searchab
 tree share selection. Properties follow the selection. The browser overlays handles, guides,
 outlines and drop targets on the backend image using measured item bounds. These are upright, and
 the browser turns them. `itemRotations` in the answer of the preview gives the drawn angle of each
-primitive whose angle comes from a template, 0 too. The squares
-that resize leave the middle of an element free, however small it is, so that dragging it there
-moves it. The points of a small line or polygon do not.
+primitive whose angle comes from a template, 0 too. `itemPivots` gives the middle of what is drawn
+of each turned primitive, before any turn. In a dashboard with a turned container it has the upright ones
+too, because they can be moved into it. An Image or a Plot has none.
+It can lie between two pixels, and the browser rounds it down where a quarter turn needs that. The
+squares that resize leave the middle of an element free, however small it is, so that dragging it
+there moves it. The points of a small line or polygon do not.
 
 - With a finger, only a selected element that can be moved is dragged. Everywhere else one finger
   moves the view, and a tap selects or deselects. Two fingers zoom from 25 % to 500 % around the
