@@ -552,6 +552,8 @@ the place during a drag. The backend computes the new frames on drop.
       Test them together in Studio before publication (L6.0). After approval, each
       owner verifies the hashes and publishes those same files without rebuilding.
       Verify published installs before updating pins and rerunning Studio checks.
+      `odl-renderer` keeps its usual release: its package is tested before and
+      compared after it.
       [Taffy 0.1.0](#taffy-010) was published before this joint test. The test of the
       complete set and the layout and renderer releases are still open.
 

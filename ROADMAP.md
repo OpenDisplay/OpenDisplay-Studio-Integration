@@ -1192,6 +1192,7 @@ Keep Absolute as the default. Basic and legacy dashboards keep their existing al
 
 [engine]: https://github.com/OpenDisplay/odl-layout/blob/studio_v2/LAYOUT.md
 [split-run]: https://github.com/davelee98/OpenDisplay-Studio-Integration/actions/runs/51633216371
+[renderer-release]: https://github.com/OpenDisplay/odl-renderer/pull/67
 
 Follow YAML-first delivery (G11, option B). No separate public release is required.
 
@@ -1354,10 +1355,13 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     - Once the wheel is there, **Home Assistant has to be restarted**. A reload does
       nothing, also after "Check configuration". Only someone who adds Studio for the first
       time can choose "Check configuration" and add it again (tested once by hand).
-  - **Left for later.** The candidate and publishing workflows of `odl-renderer` (its pull
-    request 62) and `odl-layout` have never run, because GitHub starts them only from
-    `main`. In each of the two repositories a maintainer first has to create the protected
-    environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
+  - **Changed on 2026-12-26: `odl-renderer` keeps its usual release.** Somebody else releases
+    it, and merging its release pull request publishes it. Its pull request 66 undid the
+    candidate workflow (62) and the tests on pushes to `studio_v2` (64). The rule that only
+    the tested files are published holds for `odl-layout` and `odl-taffy`.
+  - **Left for later.** The candidate and publishing workflows of `odl-layout` have never run,
+    because GitHub starts them only from `main`. A maintainer first has to create the
+    protected environment `pypi` and name it in PyPI's trusted publisher. The other maintainers of
     `odl-layout` also have to agree to the compiled package before `main`. L6.0 tests the
     workflows and publishes `odl-renderer` before `odl-layout`. The missing wheel was not
     tested in Home Assistant's own Alpine container, on musl or on aarch64; L6.1 does that.
@@ -1925,6 +1929,10 @@ a real Home Assistant.
     verifies their hashes again and publishes them without rebuilding. Publish in
     dependency order (`odl-renderer` and `odl-taffy` before `odl-layout`), skipping
     unchanged packages.
+  - **`odl-renderer` is the exception** (L0.2b): test a package built from its release pull
+    request with the complete set before the release. Afterwards compare the published files
+    with it. [Its pull request 67][renderer-release] asks for the release, which must stay
+    below 0.6 for Home Assistant's OpenDisplay integration.
   - Verify that missing approval, expired artifacts or mismatched files block publication.
     Any replacement build must repeat candidate verification and approval.
 - [ ] **L6.1 Exact release pins (G14, option A).** Keep editable installs for local
