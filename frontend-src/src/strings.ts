@@ -2595,7 +2595,7 @@ export const strings = {
   },
   keptPicture: {
     keep: "Keep in the dashboard",
-    help: "Saves the picture as it is now with the dashboard, just large enough for its frame.",
+    help: "Saves the picture of now with the dashboard, just large enough for its frame.",
     loading: "Loading the picture…",
     place: "In the dashboard",
     size: (size: string, left: string): string =>
@@ -2604,12 +2604,12 @@ export const strings = {
       "The element is locked. Unlock it to keep its picture in the dashboard.",
     fromTemplate: (field: string): string =>
       `A template decides about “${field}”. Remove it to keep the picture in the dashboard.`,
-    crop: "With “Crop”, the smaller picture would show another part. Choose “Cover” to keep it in the dashboard.",
+    crop: "“Crop” would show another part of the smaller picture. Choose “Cover” to keep it.",
     tooLarge: (left: string): string =>
       `The picture does not fit into the dashboard, which has ${left} KB left for pictures. ` +
       "Make its element smaller, or remove another picture that is in the dashboard.",
     changed:
-      "The picture or its element was changed meanwhile, so the picture was not kept in the dashboard.",
+      "The picture was not kept: something else was opened or changed meanwhile. Try again.",
   },
   photo: {
     upload: "Upload a photo",

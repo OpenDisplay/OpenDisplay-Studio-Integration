@@ -6,7 +6,7 @@ import type { Dashboard, StudioItem } from "./types";
 /** Pictures that are kept in the dashboard itself, as text in the address of their Image. */
 
 /** The most characters that all of them have together (`validation.py`). */
-export const MAX_KEPT_LENGTH = 400_000;
+const MAX_KEPT_LENGTH = 400_000;
 /** So that what a picture has and what is left add up to the round limit. */
 const CHARACTERS_IN_KB = 1000;
 
@@ -20,20 +20,24 @@ const keptLength = (item: StudioItem): number => {
 };
 
 /** How many characters the pictures can still have, counted as the backend does (`items.py`). */
-export const charactersLeft = ({ items }: Dashboard): number => {
-  const lengths = allItems(items).map(keptLength);
-  const used = lengths.reduce((sum, length) => sum + length, 0);
-  return Math.max(0, MAX_KEPT_LENGTH - used);
-};
+export const charactersLeft = ({ items }: Dashboard): number =>
+  allItems(items).reduce(
+    (left, item) => Math.max(0, left - keptLength(item)),
+    MAX_KEPT_LENGTH
+  );
 
 const wholeKilobytes = (length: number): string =>
   String(Math.floor(length / CHARACTERS_IN_KB));
 
-export const keptSizeText = (address: string, left: number): string =>
-  strings.keptPicture.size(
-    String(Math.ceil(address.length / CHARACTERS_IN_KB)),
-    wholeKilobytes(left)
-  );
+/** How large the picture of an element is and what is left, if it is kept in the dashboard. */
+export const keptSizeText = (
+  dashboard: Dashboard,
+  item: StudioItem
+): string => {
+  const size = Math.ceil(keptLength(item) / CHARACTERS_IN_KB);
+  const left = wholeKilobytes(charactersLeft(dashboard));
+  return size > 0 ? strings.keptPicture.size(String(size), left) : "";
+};
 
 export const noRoomText = (left: number): string =>
   strings.keptPicture.tooLarge(wholeKilobytes(left));

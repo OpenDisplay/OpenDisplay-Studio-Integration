@@ -2572,7 +2572,7 @@ export const german: StringsOverride = {
   },
   keptPicture: {
     keep: "Im Dashboard behalten",
-    help: "Speichert das Bild, wie es jetzt ist, mit dem Dashboard, gerade groß genug für seinen Rahmen.",
+    help: "Speichert das jetzige Bild mit dem Dashboard, gerade groß genug für seinen Rahmen.",
     loading: "Das Bild wird geladen…",
     place: "Im Dashboard",
     size: (size, left) => `Im Dashboard, ${size} KB. Noch ${left} KB frei.`,
@@ -2580,12 +2580,13 @@ export const german: StringsOverride = {
       "Das Element ist gesperrt. Entsperre es, um sein Bild im Dashboard zu behalten.",
     fromTemplate: (field) =>
       `Eine Vorlage bestimmt „${field}“. Entferne sie, um das Bild im Dashboard zu behalten.`,
-    crop: "Mit „Crop“ würde das kleinere Bild einen anderen Teil zeigen. Wähle „Cover“, um es im Dashboard zu behalten.",
+    crop: "„Crop“ zeigt vom kleineren Bild einen anderen Teil. Nimm „Cover“, um es zu behalten.",
     tooLarge: (left) =>
       `Das Bild passt nicht ins Dashboard, das noch ${left} KB für Bilder frei hat. Mach ` +
       "sein Element kleiner oder entferne ein anderes Bild, das im Dashboard ist.",
     changed:
-      "Das Bild oder sein Element wurde inzwischen geändert, deshalb wurde das Bild nicht im Dashboard behalten.",
+      "Das Bild wurde nicht behalten: Inzwischen wurde etwas geändert oder geöffnet. " +
+      "Versuche es noch einmal.",
   },
   photo: {
     upload: "Foto hochladen",

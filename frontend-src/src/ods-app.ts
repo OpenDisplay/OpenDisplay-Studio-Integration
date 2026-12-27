@@ -257,7 +257,6 @@ import {
   showsPicture,
 } from "./photo-target";
 import { isSamePart, storedPart, type PhotoPart } from "./photo-part";
-import type { PicturedDashboard } from "./measured-box";
 import { PhotoUpload } from "./photo-upload";
 import { gesturesEnded } from "./pointer-gesture";
 import { DisplayDeliveries, type DeliveryLine } from "./display-deliveries";
@@ -4028,7 +4027,7 @@ export class OdsApp extends LitElement {
     this.photoInDialog = { dashboardId: current.id, itemId, address, part };
   }
 
-  private pictured(dashboard: Dashboard): PicturedDashboard {
+  private pictured(dashboard: Dashboard) {
     const { preview, primitives } = this;
     return { dashboard, preview, primitives };
   }
@@ -4095,12 +4094,14 @@ export class OdsApp extends LitElement {
     } catch (error) {
       failure = keepFailure(error, asked.left);
     }
-    await this.isFreeToAsk(moment.openingRound, moment.typedBefore);
+    const isFree = await this.isEditorFree(moment.openingRound);
     this.isKeepingPicture = false;
     const now = this.current;
     // Nobody waits for the picture in a dashboard that was left.
     if (!now || !this.isBeingEdited(current.id)) return;
-    const refusal = this.isAsBefore(moment, now)
+    // Another view, with a YAML text to edit, counts as opened too, also after the way back.
+    const isAsBefore = isFree && this.isAsBefore(moment, now);
+    const refusal = isAsBefore
       ? keepRefusal(this.pictured(now), itemId, asked, kept)
       : strings.keptPicture.changed;
     this.refusal = refusal ?? failure;

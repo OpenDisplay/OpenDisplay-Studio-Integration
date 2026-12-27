@@ -820,9 +820,9 @@ export const imagePreview = (
 /** An address that holds the picture itself, for the size it is shown at. Nothing is stored. */
 export const embedImage = async (
   hass: HomeAssistant,
-  picture: PictureToKeep
+  { image, size, left }: PictureToKeep
 ): Promise<string> => {
   const type = "opendisplay_studio/embed_image";
-  const { url } = await hass.callWS<{ url: string }>({ type, ...picture });
-  return url;
+  const question = { type, url: image.url, ...size, left };
+  return (await hass.callWS<{ url: string }>(question)).url;
 };

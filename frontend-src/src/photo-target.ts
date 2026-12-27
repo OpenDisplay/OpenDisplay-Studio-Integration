@@ -1,10 +1,11 @@
 import type { PasteTarget } from "./clipboard";
-import { turnedBounds } from "./display-shape";
+import { turnedBounds, type Size } from "./display-shape";
 import { itemBounds } from "./item-box";
 import { definitionFor } from "./item-fields";
 import { charactersLeft, isKeptPicture, noRoomText } from "./kept-picture";
-import { measuredBox, type PicturedDashboard } from "./measured-box";
+import { drawnBox, measuredBox, type PicturedDashboard } from "./measured-box";
 import { isCutToFrame } from "./photo-part";
+import { sizeLimit } from "./primitives";
 import { centerOf } from "./rotation";
 import { wayOut } from "./seen-places";
 import { displayBox } from "./selection-gesture";
@@ -16,6 +17,7 @@ import type {
   Dashboard,
   DlimgPrimitive,
   ItemBounds,
+  PreviewState,
   PrimitiveItem,
   StudioItem,
 } from "./types";
@@ -52,10 +54,8 @@ export const replaceablePicture = (
 
 const METHOD_KEY = "resize_method";
 /** What has to be known of a photo to tell how it is drawn. */
-const DECIDES_LOOK = [PICTURE_KEY, METHOD_KEY, "rotate"];
+const PICTURE_FIELDS = [PICTURE_KEY, METHOD_KEY, "rotate"] as const;
 const SIZE_KEYS = ["xsize", "ysize"];
-/** As large as an element can be on the largest display (`websocket_images.py`). */
-const MAX_FRAME_SIDE = 8192;
 
 /** A photo in whose element the user can choose the part that stays. */
 export interface PhotoToCut {
@@ -70,7 +70,9 @@ const templateField = (
   primitives: PicturedDashboard["primitives"]
 ): string | undefined =>
   definitionFor(item, primitives)?.fields.find(
-    ({ key }) => DECIDES_LOOK.includes(key) && key in (item.expressions ?? {})
+    ({ key }) =>
+      PICTURE_FIELDS.some((field) => field === key) &&
+      key in (item.expressions ?? {})
   )?.label;
 
 /** Why no part can be chosen. What a template gives is only known to the backend. */
@@ -101,17 +103,8 @@ const isSizeUnknown = (
   );
 };
 
-/** The size that an image is drawn with, if it is known and has room. */
-const drawnFrame = (
-  scene: PicturedDashboard,
-  item: PrimitiveItem
-): ItemBounds | undefined => {
-  const frame = displayBox(scene.dashboard, item.id, (measured, arranged) =>
-    measuredBox(scene, measured, arranged)
-  );
-  const hasRoom = frame && frame.width >= 1 && frame.height >= 1;
-  return hasRoom && !isSizeUnknown(item, scene) ? frame : undefined;
-};
+const hasRoom = (frame: ItemBounds | undefined): frame is ItemBounds =>
+  frame !== undefined && frame.width >= 1 && frame.height >= 1;
 
 /**
  * The photo of an element that is cut to fill its frame, or why its part cannot be chosen now.
@@ -128,30 +121,36 @@ export const photoToCut = (
   if (!isCutToFrame(image) && !isMethodDriven) return undefined;
   const refusal = cutRefusal(item, scene);
   if (refusal) return refusal;
-  const frame = drawnFrame(scene, item);
-  return frame ? { image, frame } : strings.photoPart.noFrame;
+  const frame = displayBox(scene.dashboard, itemId, (measured, arranged) =>
+    measuredBox(scene, measured, arranged)
+  );
+  if (!hasRoom(frame) || isSizeUnknown(item, scene)) {
+    return strings.photoPart.noFrame;
+  }
+  return { image, frame };
 };
 
-/** What the backend has to know of a picture that is to be kept in the dashboard. */
+/** A picture that is to be kept in the dashboard. */
 export interface PictureToKeep {
-  url: string;
+  image: DlimgPrimitive;
   /** The size that the upright picture has to cover. */
-  width: number;
-  height: number;
+  size: Size;
   /** How many characters it can have. */
   left: number;
 }
 
-/** A side in whole pixels, without the noise of the arithmetic. */
+/** Whole pixels without the noise of the arithmetic, as many as the largest element can have. */
 const frameSide = (length: number): number =>
-  Math.min(MAX_FRAME_SIDE, Math.ceil(length - 1e-6));
+  Math.min(sizeLimit(4096), Math.ceil(length - 1e-6));
+
+type DrawnDashboard = PicturedDashboard & { preview?: PreviewState };
 
 /**
  * The picture of an Image that can be kept in the dashboard, or why it cannot be now. Undefined
  * for one that is kept already, and for any other element.
  */
 export const pictureToKeep = (
-  scene: PicturedDashboard,
+  scene: DrawnDashboard,
   itemId: string
 ): PictureToKeep | string | undefined => {
   const item = findItem(scene.dashboard.items, itemId);
@@ -159,7 +158,7 @@ export const pictureToKeep = (
   if (item?.kind !== "primitive" || !image) return undefined;
   const { url, rotate, resize_method: method } = image;
   const isDriven = PICTURE_KEY in (item.expressions ?? {});
-  if (!isDriven && (!url || isKeptPicture(url))) return undefined;
+  if (!isDriven && (!url.trim() || isKeptPicture(url))) return undefined;
   const { locked, fromTemplate, crop } = strings.keptPicture;
   if (item.locked) return locked;
   const field = templateField(item, scene.primitives);
@@ -168,15 +167,16 @@ export const pictureToKeep = (
   if (method === "crop") return crop;
   const left = charactersLeft(scene.dashboard);
   if (left < 1) return noRoomText(left);
-  const frame = drawnFrame(scene, item);
-  if (!frame) return strings.photoPart.noFrame;
+  const frame = drawnBox(scene.dashboard, scene.preview, itemId);
+  if (!hasRoom(frame)) return strings.photoPart.noFrame;
   const { width, height } = turnedBounds(frame, rotate);
-  return { url, width: frameSide(width), height: frameSide(height), left };
+  const size = { width: frameSide(width), height: frameSide(height) };
+  return { image, size, left };
 };
 
 /** Why the picture that came for `asked` cannot be used any more. */
 export const keepRefusal = (
-  scene: PicturedDashboard,
+  scene: DrawnDashboard,
   itemId: string,
   asked: PictureToKeep,
   kept: string
@@ -184,9 +184,9 @@ export const keepRefusal = (
   const now = pictureToKeep(scene, itemId);
   const isSame =
     typeof now === "object" &&
-    now.url === asked.url &&
-    now.width === asked.width &&
-    now.height === asked.height;
+    PICTURE_FIELDS.every((key) => now.image[key] === asked.image[key]) &&
+    now.size.width === asked.size.width &&
+    now.size.height === asked.size.height;
   if (!isSame) return strings.keptPicture.changed;
   return kept.length > now.left ? noRoomText(now.left) : undefined;
 };

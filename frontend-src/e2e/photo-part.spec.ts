@@ -451,7 +451,7 @@ test("the look of a photo follows a slider, one undo step for a drag", async ({
 test("a picture is kept in the dashboard, unless its element changes meanwhile", async ({
   page,
 }) => {
-  await open(page, [image("one", { focus_x: 10 })]);
+  await open(page, [image("one", { focus_x: 10 }), image("two", { x: 140 })]);
   const keep = button(page, "Keep in the dashboard");
   const loading = button(page, "Loading the picture…");
   const field = page.locator("ods-image-field .trigger");
@@ -465,14 +465,28 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
   };
   await outline(page, "one").click();
 
-  await test.step("the answer is dropped when the dashboard was left", async () => {
+  await test.step("the answer is dropped when the dashboard was opened again", async () => {
     await askSlowly();
     await button(page, "Dashboards").click();
-    await release();
     await openDashboard(page, "Photos");
     await outline(page, "one").click();
-    await expect(keep).toBeEnabled();
+    await release();
+    await expect(hints(page)).toContainText("The picture was not kept");
     await expect(field).toContainText("/local/one.png");
+  });
+
+  await test.step("the answer leaves a YAML text alone that is being edited", async () => {
+    await askSlowly();
+    await button(page, "YAML").click();
+    const text = page.getByRole("textbox", { name: "Dashboard YAML" });
+    const edited = (await text.inputValue()).replace("Photo one", "Garden");
+    await text.fill(edited);
+    await release();
+    await expect(hints(page)).toContainText("The picture was not kept");
+    await button(page, "Apply").click();
+    await outline(page, "one").click();
+    await expect(field).toContainText("/local/one.png");
+    await button(page, "Undo").click();
   });
 
   await test.step("the answer is dropped when the element has another size", async () => {
@@ -481,7 +495,7 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
     await width.fill("90");
     await width.press("Enter");
     await release();
-    await expect(hints(page)).toContainText("was changed meanwhile");
+    await expect(hints(page)).toContainText("The picture was not kept");
     await expect(keep).toBeEnabled();
     await expect(field).toContainText("/local/one.png");
     await button(page, "Undo").click();
@@ -505,13 +519,13 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
     await expect(inspector).toContainText(
       "In the dashboard, 48 KB. 352 KB left."
     );
+    // The button is gone, and the shortcuts go on in the editor.
+    await expect(page.locator(".shell")).toBeFocused();
     expect(
       await lastCall(page, "opendisplay_studio/embed_image")
     ).toMatchObject({ width: 100, height: 80, left: 400_000 });
     await expect(field).toHaveAttribute("title", "In the dashboard");
     expect(await storedOf(page, "one")).toMatchObject({ focus_x: 10 });
-    // The button is gone, and the keyboard goes on in Studio.
-    await expect(page.locator("body")).not.toBeFocused();
     await button(page, "Undo").click();
     await expect(field).toContainText("/local/one.png");
     await expect(button(page, "Undo")).toBeDisabled();
@@ -519,8 +533,9 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
   });
 
   await test.step("it is copied although the browser has no room for it", async () => {
+    await outline(page, "two").click();
+    await page.keyboard.press("Control+c");
     await page.evaluate(() => {
-      window.localStorage.setItem("opendisplay_studio.clipboard", "older");
       Storage.prototype.setItem = () => {
         throw new DOMException("full", "QuotaExceededError");
       };
@@ -531,11 +546,13 @@ test("a picture is kept in the dashboard, unless its element changes meanwhile",
     await expect(inspector).toContainText(
       "In the dashboard, 48 KB. 304 KB left."
     );
-    // After a reload, an older copy would come back.
-    expect(
-      await page.evaluate(() =>
-        window.localStorage.getItem("opendisplay_studio.clipboard")
-      )
-    ).toBeNull();
+  });
+
+  await test.step("the older copy does not come back after a reload", async () => {
+    await page.reload();
+    await openDashboard(page, "Photos");
+    await outline(page, "one").click();
+    await page.keyboard.press("Control+v");
+    expect(await items(page)).toHaveLength(2);
   });
 });

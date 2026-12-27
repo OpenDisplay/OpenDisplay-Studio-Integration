@@ -1,5 +1,3 @@
-import { isKeptPicture } from "./kept-picture";
-
 /**
  * Where an image comes from, as the backend (`images.py`) understands it: a web address,
  * a camera or image entity, a file under `/local` (the `www` folder), `/media/<source>/…`,
@@ -12,11 +10,10 @@ const ENTITY = /^(camera|image)\.[a-z0-9_]+$/;
 const LOCAL_MEDIA = /^media-source:\/\/media_source\/([^/]+)\/(.+)$/;
 const MEDIA_SOURCE_PREFIX = "media-source://";
 
-/** What kind of source a stored value is. A picture in the dashboard is a file of its own. */
+/** What kind of source a stored value is. */
 export const imageKind = (value: string): ImageKind => {
-  if (isKeptPicture(value)) return "file";
   if (ENTITY.test(value)) return "entity";
-  if (/^https?:\/\//.test(value)) return "web";
+  if (/^https?:\/\//.test(value) || value.startsWith("data:")) return "web";
   if (value.startsWith("/local/") || value.startsWith("/media/")) return "file";
   if (value.startsWith(MEDIA_SOURCE_PREFIX)) return "file";
   return "other";

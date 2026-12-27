@@ -55,7 +55,7 @@ import { sharedSettings, type SharedField } from "./shared-fields";
 import { sizeContext } from "./size-rules";
 import { findItem, locate } from "./tree";
 import { clamp } from "./math";
-import { charactersLeft, isKeptPicture, keptSizeText } from "./kept-picture";
+import { keptSizeText } from "./kept-picture";
 import { drawnBox, measuredBox } from "./measured-box";
 import { photoToCut, pictureToKeep } from "./photo-target";
 import { trackPointerGesture } from "./pointer-gesture";
@@ -374,6 +374,9 @@ export class OdsInspector extends LitElement {
       .section-body > ods-expression-field,
       .section-body > .text-button {
         margin-top: 10px;
+      }
+      .keep-picture {
+        margin-top: 6px;
       }
       .text-button:disabled {
         color: var(--studio-muted);
@@ -1649,6 +1652,7 @@ export class OdsInspector extends LitElement {
             ? this.renderRules(item, field, values[field.key])
             : nothing
         }
+        ${field.shape === "image" ? this.renderKeepPicture(item) : nothing}
       </div>
     `;
   }
@@ -1664,12 +1668,7 @@ export class OdsInspector extends LitElement {
     );
     return html`
       <div class="value-fields">
-        ${fields.map(
-          (field) => html`
-            ${this.renderValueField(item, field)}
-            ${field.shape === "image" ? this.renderKeepPicture(item) : nothing}
-          `
-        )}
+        ${fields.map((field) => this.renderValueField(item, field))}
       </div>
     `;
   }
@@ -1684,13 +1683,13 @@ export class OdsInspector extends LitElement {
   ): TemplateResult | typeof nothing {
     const { dashboard, preview, primitives } = this;
     const picture = pictureToKeep({ dashboard, preview, primitives }, item.id);
-    if (!picture) return this.renderHelp(this.keptPictureSize(item));
+    if (!picture) return this.renderHelp(keptSizeText(dashboard, item));
     const { keep, help, loading } = strings.keptPicture;
     const isRefused = typeof picture === "string";
     return html`
       <button
         type="button"
-        class="text-button"
+        class="text-button keep-picture"
         aria-describedby="keep-picture-help"
         .disabled=${isRefused}
         @click=${this.keepPicture}
@@ -1701,11 +1700,6 @@ export class OdsInspector extends LitElement {
         ${isRefused ? picture : help}
       </p>
     `;
-  }
-
-  private keptPictureSize({ primitive }: PrimitiveItem): string {
-    if (primitive.type !== "dlimg" || !isKeptPicture(primitive.url)) return "";
-    return keptSizeText(primitive.url, charactersLeft(this.dashboard));
   }
 
   /** The rarely needed fields, closed until asked for or until one has been changed. */

@@ -1161,3 +1161,11 @@ previews and sends. Only Inklets are stopped after a while.
 
 Accepted: it has not been seen yet. No step changes it yet.
 Since: before 17.2
+
+## Two open tabs of Studio can have different copies
+
+Each tab keeps what was copied in it. What is copied in another tab later is only pasted after a
+reload, or if nothing was copied here yet.
+
+Accepted: this was so before pictures could be kept in a dashboard. No step changes it yet.
+Since: before 17.9
