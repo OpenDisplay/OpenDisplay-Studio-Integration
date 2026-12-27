@@ -26,7 +26,6 @@ AGAIN_TIME: Final = timedelta(hours=1)
 RULE_KEYS: Final = frozenset({"kind", "ruleId", "startedAt", "shownSince"})
 MESSAGE_KEYS: Final = frozenset({"kind", "id", "startedAt", "endsAt", "text"})
 MESSAGE_PREFIX: Final = "message-"
-SHORTEST_MESSAGE: Final = timedelta(minutes=1)
 LONGEST_MESSAGE: Final = timedelta(days=7)
 
 
@@ -72,7 +71,7 @@ class Running:
     # Its end counts from here.
     started_at: datetime
     message: Message | None = None
-    # Whether a message is over before its time, see `without_lost_messages`.
+    # Whether a message has ended, see `without_text`.
     is_over: bool = False
     # When it began, if it was started again since and only lasts longer.
     began_at: datetime | None = None
@@ -115,6 +114,13 @@ class Running:
         """Return when it replaced what was there."""
         # The clock may have gone back meanwhile.
         return min(self.began_at or self.started_at, self.started_at)
+
+    def without_text(self, now: datetime) -> Running:
+        """Return a message as the evidence that it was there and ended by now."""
+        assert self.message is not None
+        ran = max(now - self.started_at, timedelta())
+        message = Message(self.message.id, min(self.message.duration, ran))
+        return replace(self, message=message, is_over=True)
 
     def lasting_from(self, now: datetime) -> Running:
         """Return it with an end that counts from now."""
@@ -165,23 +171,12 @@ def _restored_message(value: dict[str, Any]) -> Running | None:
         return None
     if started_at is None or end is None:
         return None
-    if not SHORTEST_MESSAGE <= end - started_at <= LONGEST_MESSAGE:
+    # One that somebody ended may have been there for less than a minute.
+    if not timedelta() <= end - started_at <= LONGEST_MESSAGE:
         return None
     more = {key: value[key] for key in value if key not in MESSAGE_KEYS}
     message = Message(message_id, end - started_at)
     return Running(message_id, started_at, message, more=more)
-
-
-def without_lost_messages(
-    running: tuple[Running, ...], but_id: str | None = None
-) -> tuple[Running, ...]:
-    """Return the same, but messages without a text are over, except for one."""
-    return tuple(
-        replace(one, is_over=True)
-        if one.has_lost_text and one.rule_id != but_id
-        else one
-        for one in running
-    )
 
 
 def source_of(running: Running, find_rule: FindRule) -> Rule | Message | None:
@@ -236,7 +231,7 @@ def still_running(
     left = []
     for one in running:
         source = source_of(one, find_rule)
-        if source is None or source.move is not None or one.is_over:
+        if source is None or source.move is not None:
             continue
         known = one if one.started_at <= now else replace(one, started_at=now)
         end = end_of(known, find_rule, zone)

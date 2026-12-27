@@ -462,7 +462,7 @@ ones without an end. `until` is the next time that the clock says so after the s
 one yet (ROADMAP 15.12d). `Message` in `what_runs.py` has an ID of its own that begins with
 `message-` (`is_message_id`). It stands wherever that of a dashboard stands: in the target, the last
 sends and the forecast. So its start, its end, the return and the order are those of rules. It can
-always be shown. It is stored as `{kind: "message", id, startedAt, endsAt}`, with 1 minute to 7 days
+always be shown. It is stored as `{kind: "message", id, startedAt, endsAt}`, with at most 7 days
 between the two times. `RunningRules.show_message` counts at most 12 new ones an hour on a display,
 in a `RuleLimit` of their own.
 
@@ -476,12 +476,18 @@ the display until its end, or until Studio sends anything else there. Then it is
 - When the upload of the next picture begins, whoever sends that. If it fails, nobody knows what the
   display shows.
 
-If a message is over by then, or the log shows one last that is not wanted, what should be there
-goes out as a return, unless something else was sent after its start and counted. One that still
-runs under a rule is no reason for that, so the rule keeps its pace. Until another picture has
-arrived, the record of a message that a return has to replace stays in the file (`_left`), or the
-next restart would lose the reason. It does not run any more and is not told. The send of a message,
-and the one that takes its place, are written to the file after 1 second, also without rules.
+`_left` is the one piece of evidence that a display may show a message. It is set when the upload of
+a message begins, and a later message replaces it. It goes when a picture that is no message has
+surely arrived, or with the display. Once its message does not run any more, however that ended, the
+display needs a return (`_needs_return`), which `_look` adds to whatever else follows
+(`_change_from_message`). So neither an upload that was only stopped, nor a time without a usual
+dashboard, nor another restart keeps a message there. A message that still runs under a rule is no
+reason for a return, so the rule keeps its pace. In the file it is an ordinary record of a message
+that is over: `endsAt` is when it really ended, so it never runs again. The log decides only when
+Studio begins, for example after a power failure in which the file lost the record.
+
+The send of a message, and the one that takes its place, are written to the file after 1 second,
+also without rules.
 
 `running_rules.py` (`RunningRules`) keeps what runs in `opendisplay_studio.running`: `{"displays":
 {<owner>: {"running": [...], "checkedAt": <time>, "place": {...}}}}`. The owner is the device ID so

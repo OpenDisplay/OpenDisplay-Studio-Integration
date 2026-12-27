@@ -616,3 +616,11 @@ message is over, but its picture stays until the next refresh. With "Keep up to 
 be long. Way around: send the dashboard yourself. Nothing can start a message before 15.12d.
 Accepted: Studio does not replace at once what a person has sent.
 Since: 15.12b1
+
+## A dashboard whose ID is made by hand to look like that of a short message is treated as one
+Studio makes the IDs of dashboards and rules itself. If somebody writes one that begins with
+"message-", a display can get that dashboard once more after each restart. A rule with the ID of a
+running message makes the message last longer instead of starting. If the ID is no text, the last
+delivery is stored a little later. A way around: use the IDs that Studio gives.
+Accepted: Only an ID that is made by hand can do this. No step removes it yet.
+Since: 15.12b1

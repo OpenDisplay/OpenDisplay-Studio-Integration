@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 import pytest
 from homeassistant.core import Context
+from homeassistant.helpers import device_registry as dr
 from PIL import Image
 
 from custom_components.opendisplay_studio import sending
@@ -16,7 +17,10 @@ from custom_components.opendisplay_studio.delivery_record import Delivery
 from custom_components.opendisplay_studio.delivery_times import DELIVERIES_KEY
 from custom_components.opendisplay_studio.devices import Drawing, png_digest
 from custom_components.opendisplay_studio.display_refresher import _origin_of
-from custom_components.opendisplay_studio.running_rules import TooManyMessagesError
+from custom_components.opendisplay_studio.running_rules import (
+    RUNNING_KEY,
+    TooManyMessagesError,
+)
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.schedule_copies import (
     CopyRequest,
@@ -231,6 +235,82 @@ class TestItRuns:
 
         assert [name for _, name in messages.sent] == ["X", "N"][: 1 + automatic]
 
+    async def test_what_a_person_sent_during_it_was_stopped(
+        self, wall: Wall, messages: Messages
+    ) -> None:
+        uploads = rules.HacsUploads(wall.hass)
+        await begin(wall)
+        await wall.until(1)
+        await messages.show(10)
+        await wall.until(5)
+        uploads.status = "superseded"
+        await wall.send("X")
+        uploads.status = "delivered"
+        await wall.until(HOUR)
+
+        assert messages.sent[1:] == [(11, "N")]
+
+    async def test_there_is_no_usual_dashboard_at_its_end(
+        self, wall: Wall, messages: Messages, uploads: Uploads
+    ) -> None:
+        await begin(wall)
+        await wall.until(1)
+        await messages.show(10)
+        await wall.until(5)
+        nothing = {"dashboardId": None, "automatic": False}
+        await async_change_schedule(wall.hass, wall.hall, nothing)
+        await wall.until(20)
+        assert uploads.pictures[wall.hall] == PICTURE
+        chosen = {**nothing, "dashboardId": wall.dashboards["X"]["id"]}
+        await async_change_schedule(wall.hass, wall.hall, chosen)
+        await wall.until(HOUR)
+
+        assert messages.sent == [(20, "X")]
+
+    async def test_one_record_is_left_of_those_that_failed(
+        self,
+        wall: Wall,
+        messages: Messages,
+        uploads: Uploads,
+    ) -> None:
+        await begin(wall)
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        for minute in (1, 4, 7):
+            await wall.until(minute)
+            await messages.show(2)
+        await wall.until(10)
+
+        running = wall.studio.running_rules
+        records = rules.what_ran(running._data())[wall.hall]
+        assert len(records) == 1
+        assert (records[0]["startedAt"], records[0]["endsAt"]) == (
+            at(7).isoformat(),
+            at(9).isoformat(),
+        )
+        # Not in memory either.
+        [one] = running._left.values()
+        assert one.message is not None
+        assert one.message.text is None
+
+    async def test_the_display_is_removed_after_its_end(
+        self,
+        wall: Wall,
+        messages: Messages,
+        uploads: Uploads,
+        hass_storage: dict[str, Any],
+    ) -> None:
+        """The file forgets it without any other news."""
+        await begin(wall)
+        await wall.until(1)
+        uploads.errors[wall.hall] = HacsUploadError("BLE timeout")
+        await messages.show(2)
+        await wall.until(6)
+        assert rules.what_ran(hass_storage[RUNNING_KEY]["data"]) != {}
+        dr.async_get(wall.hass).async_remove_device(wall.hall)
+        await wall.until(8)
+
+        assert rules.what_ran(hass_storage[RUNNING_KEY]["data"]) == {}
+
     @pytest.mark.parametrize(
         ("how", "is_lost"),
         [
@@ -427,6 +507,7 @@ class TestARestart:
             newest.ended_at = at(1.3)
         elif step == "not running":
             wall.studio.running_rules._running.clear()
+            wall.studio.running_rules._left.clear()
         elif step == "not logged":
             log.restore(wall.hall, log.sends(wall.hall)[:0:-1])
         uploads.errors.clear()
@@ -467,7 +548,13 @@ class TestARestart:
         assert messages.sent[len(before) :] == news[story.then]
 
     @pytest.mark.parametrize(
-        "steps", [("message", "not logged"), ("fails", "over"), ("fails", "chosen")]
+        "steps",
+        [
+            ("message", "not logged"),
+            ("fails", "over"),
+            ("fails", "chosen"),
+            ("message", "chosen"),
+        ],
     )
     async def test_the_return_outlives_another_restart(
         self,
@@ -488,11 +575,12 @@ class TestARestart:
         await wall.until(2.5)
         if "chosen" in steps:
             await wall.choose("X")
+            wall.studio.auto_refresh.stop()
+            wall.studio.auto_refresh.start()
+            assert wall.studio.running_rules.describe(wall.hall) is None
         await be_off(wall, problems, 3, 5)
-        wall.studio.auto_refresh.stop()
-        wall.studio.auto_refresh.start()
-        await be_off(wall, problems, 6, 7)
         assert wall.studio.running_rules.describe(wall.hall) is None
+        await be_off(wall, problems, 6, 7)
         assert messages.sent == []
         await wall.resume()
         # The end of a pause passes nothing, so the shortest interval holds.

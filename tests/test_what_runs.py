@@ -111,7 +111,7 @@ STORED_MESSAGE = {
         {**STORED_MESSAGE, "startedAt": "ten"},
         {**STORED_MESSAGE, "endsAt": None},
         {**STORED_MESSAGE, "endsAt": "2026-12-24T10:10:00"},
-        {**STORED_MESSAGE, "endsAt": "2026-12-24T10:00:59+00:00"},
+        {**STORED_MESSAGE, "endsAt": "2026-12-24T09:59:59+00:00"},
         {**STORED_MESSAGE, "endsAt": "2026-12-31T10:00:01+00:00"},
     ],
 )
