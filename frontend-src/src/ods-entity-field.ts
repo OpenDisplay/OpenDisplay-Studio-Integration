@@ -17,7 +17,12 @@ import { emit, type OdsEvent } from "./events";
 import type { OdsEntityChoice } from "./ods-entity-choice";
 import { strings } from "./strings";
 import { baseStyles, settingsStyles } from "./studio-styles";
-import type { EntityBinding, HomeAssistant, PrimitiveField } from "./types";
+import type {
+  Dashboard,
+  EntityBinding,
+  HomeAssistant,
+  PrimitiveField,
+} from "./types";
 import "./ods-entity-choice";
 import "./ods-expression-field";
 import "./ods-value-field";
@@ -60,6 +65,7 @@ export class OdsEntityField extends LitElement {
   @property() public fieldKey = "";
   @property() public label = "";
   @property() public expression?: string;
+  @property({ attribute: false }) public dashboard!: Dashboard;
   @property({ attribute: false }) public binding?: EntityBinding;
   @property({ type: Boolean }) public disabled = false;
 
@@ -168,6 +174,8 @@ export class OdsEntityField extends LitElement {
   private renderControl(): TemplateResult {
     return html`
       <ods-expression-field
+        .hass=${this.hass}
+        .dashboard=${this.dashboard}
         .itemId=${this.itemId}
         .label=${this.label}
         .fieldKey=${this.fieldKey}

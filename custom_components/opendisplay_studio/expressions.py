@@ -10,13 +10,15 @@ from homeassistant.helpers.template import Template, TemplateEnvironment
 from jinja2 import TemplateSyntaxError, nodes
 
 from .bindings import BINDINGS, VISIBLE
-from .items import every_item
+from .items import every_item, primitive_expressions
 from .outside_access import UncheckedField
 from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .validation import DashboardValidationError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.core import HomeAssistant
 
 _NUMERIC_SHAPES = frozenset({"number", "coordinate"})
@@ -35,6 +37,15 @@ class Resolution:
     uses_time: bool = False
     # The fields whose template or entity was left out.
     unchecked: tuple[UncheckedField, ...] = ()
+
+    def as_dependencies(self, others: Iterable[str] = ()) -> dict[str, Any]:
+        """Tell the panel which changes make this out of date, `others` as well."""
+        return {
+            "entities": sorted(self.entities.union(others)),
+            "domains": sorted(self.domains),
+            "allStates": self.all_states,
+            "usesTime": self.uses_time,
+        }
 
 
 class _Failed(Exception):  # noqa: N818
@@ -105,16 +116,19 @@ class _Resolver:
 
     def _resolve_visible(self, item: dict[str, Any], template: str) -> None:
         try:
-            value = self._render(template)
+            is_visible = self._visible_value(template)
         except _Failed as err:
             self._warn(item, VISIBLE, str(err))
             item["hidden"] = True
             return
+        item["hidden"] = item["hidden"] or not is_visible
+
+    def _visible_value(self, template: str) -> bool:
+        value = self._render(template)
         if not isinstance(value, bool):
-            self._warn(item, VISIBLE, f"must be true or false, not {value!r}")
-            item["hidden"] = True
-            return
-        item["hidden"] = item["hidden"] or not value
+            message = f"must be true or false, not {value!r}"
+            raise _Failed(message)
+        return value
 
     def _resolve_fields(
         self, item: dict[str, Any], expressions: dict[str, str], *, relative: bool
@@ -125,7 +139,7 @@ class _Resolver:
             if key == VISIBLE:
                 continue
             try:
-                primitive[key] = self._field_value(
+                primitive[key] = self.value(
                     primitive["type"], key, template, relative=relative
                 )
             except _Failed as err:
@@ -136,9 +150,12 @@ class _Resolver:
         if failed:
             item["hidden"] = True
 
-    def _field_value(
+    def value(
         self, primitive_type: str, key: str, template: str, *, relative: bool
     ) -> object:
+        """Return what a field gets from a template."""
+        if key == VISIBLE:
+            return self._visible_value(template)
         value = self._render(template)
         definition = self._primitives.field(primitive_type, key)
         is_plain = isinstance(value, str | int | float | None)
@@ -248,3 +265,34 @@ async def async_resolve_expressions(
     resolver = _Resolver(hass, primitives, width, height)
     resolver.resolution.items = resolver.resolve(items, relative=False)
     return resolver.resolution
+
+
+def evaluate_template(  # noqa: PLR0913
+    hass: HomeAssistant,
+    template: str,
+    key: str,
+    primitive_type: str,
+    display: tuple[int, int],
+    *,
+    relative: bool,
+) -> dict[str, Any]:
+    """
+    Return the value or the error of a template that somebody writes, and what it read.
+
+    It is checked and evaluated as in a picture, but nothing is stored or drawn.
+    """
+    resolver = _Resolver(hass, DEFAULT_PRIMITIVES, *display)
+    answer: dict[str, Any] = {}
+    try:
+        primitive_expressions(
+            {"expressions": {key: template}},
+            DEFAULT_PRIMITIVES,
+            primitive_type,
+            relative=relative,
+        )
+        answer["value"] = resolver.value(
+            primitive_type, key, template, relative=relative
+        )
+    except (DashboardValidationError, _Failed) as err:
+        answer["error"] = str(err)
+    return {**answer, "dependencies": resolver.resolution.as_dependencies()}

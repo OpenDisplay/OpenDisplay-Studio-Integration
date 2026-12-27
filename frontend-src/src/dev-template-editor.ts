@@ -1,3 +1,32 @@
+import type { TemplateAnswer } from "./template-result";
+import type { HomeAssistant } from "./types";
+
+/**
+ * What the backend answers for the few templates that the harness needs: one entity, whether
+ * it is off, or something else as it is written. Half a template has an error.
+ */
+export const evaluatedTemplate = (
+  template: string,
+  states: HomeAssistant["states"] = {}
+): TemplateAnswer => {
+  const [, name, entity] =
+    /(states|is_state)\('([^']+)'[^)]*\) \}\}$/.exec(template) ?? [];
+  const dependencies = {
+    entities: entity ? [entity] : [],
+    domains: [],
+    allStates: false,
+    usesTime: false,
+  };
+  if (!template.endsWith("}}")) {
+    const error = "TemplateSyntaxError: unexpected end of template";
+    return { error, dependencies };
+  }
+  const state = states[entity]?.state ?? "unknown";
+  if (name === "is_state") return { value: state === "off", dependencies };
+  const written = template.slice(2, -2).trim().replaceAll("'", "");
+  return { value: name ? state : written, dependencies };
+};
+
 const ENTITIES = [
   { id: "sensor.kitchen_power", name: "Oven" },
   { id: "sensor.kitchen_temperature", name: "Kitchen temperature" },
@@ -62,6 +91,18 @@ class DemoTemplateEditor extends HTMLElement {
   private remember(): void {
     this.earlier.push(this.text);
     this.text = this.value;
+    this.tell();
+  }
+
+  private tell(): void {
+    const detail = { value: this.value };
+    this.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail,
+        bubbles: true,
+        composed: true,
+      })
+    );
   }
 
   private async load(): Promise<void> {
@@ -141,6 +182,7 @@ class DemoTemplateEditor extends HTMLElement {
       const text = this.earlier.pop() ?? this.text;
       this.contentDOM.textContent = text;
       this.text = text;
+      this.tell();
     } else if (event.key === "Tab") {
       event.preventDefault();
       this.write(`  ${this.value}`);

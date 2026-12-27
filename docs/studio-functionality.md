@@ -509,6 +509,16 @@ the next place in a suggested function. The field takes the whole row, so that t
 The code of the editor is loaded with that of a dashboard page (`home-assistant-elements.ts`).
 Until it can be typed in, and where Home Assistant has no such element, there is a plain text box.
 
+While the template has the focus, the line below it says what the field gets now, such as **Now:
+21.5**, or **Now: shown** and **Now: hidden** for the visibility. An error is there in its color,
+in the words of the warning for the picture. The panel asks for it (`template-result.ts`) 300 ms
+after the last key, one question at a time. It asks again 500 ms after a change of what the template
+reads, every minute for a clock, and with the next news of Home Assistant after a question that
+failed. Another text takes the old result away at once, and its answer is dropped. A result is cut
+after 200 characters. A position in a container is the one that was written, counted from the
+container. Without the focus nothing is asked. The line then is hidden but keeps its place, so that
+nothing below it moves away from the pointer.
+
 The `{}` control keeps a literal alongside a template. Primitive fields and item visibility
 can use expressions. Widget options and container geometry have no general template support.
 Nested coordinate templates require a single expression so the parent offset can be added.

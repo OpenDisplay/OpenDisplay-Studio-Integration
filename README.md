@@ -44,7 +44,8 @@ display can fetch.
   needed. See [Show an entity in a text](#show-an-entity-in-a-text).
 - **Your data in any property.** Switch the `{}` toggle next to a field and
   type a Home Assistant template. It suggests your entities by name and ID while you type inside
-  quotes, as in `states('kitchen')`. The panel re-renders when the entities it reads change.
+  quotes, as in `states('kitchen')`. Below the field you see what it gives now, or what is wrong.
+  The panel re-renders when the entities it reads change.
 - **Made for e-paper.** Pick the colours of your display (black/white,
   red, yellow, Spectra 6, grayscale…); the colour pickers only offer what the
   panel can show.

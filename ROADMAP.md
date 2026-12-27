@@ -2761,8 +2761,9 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
 - [x] **19.4 Suggestions in templates.** Entities, by name and id, are suggested while typing
   (`ods-expression-field.ts`). The field is the template editor of Home Assistant, which brings the
   suggestions. A plain text box stays where that does not load.
-- [ ] **19.5 The result of a template** is shown next to its field while editing, or its error. The
-  backend evaluates it, as always.
+- [x] **19.5 The result of a template** is shown next to its field while editing, or its error. The
+  backend evaluates it, as always (`evaluate_template` in `expressions.py`). It is asked for only
+  while the field has the focus, before anything is stored.
 - [x] **19.6 Simple rules.** Without a template: a color or the visibility depends on the state of
   an entity, such as red above 25, or shown only when the door is open. The backend evaluates a rule
   the same way as a template, and the Code view shows its result.

@@ -193,6 +193,25 @@ def _single(*, relative: bool) -> frozenset[str]:
     return ITEM_EXPRESSIONS if relative else frozenset()
 
 
+def primitive_expressions(
+    value: dict[str, Any],
+    primitives: PrimitiveRegistry,
+    primitive_type: str,
+    *,
+    relative: bool,
+) -> dict[str, str]:
+    """Validate the templates of an element. One without a type only has `visible`."""
+    known = primitives.template_keys(primitive_type)
+    single = _single(relative=relative)
+    if relative:
+        single |= primitives.coordinate_keys(primitive_type)
+    expressions = _expressions(value, known | ITEM_EXPRESSIONS, single=single)
+    if relative:
+        points = primitives.keys_of_shape(primitive_type, "points")
+        _reject_relative_points(points & expressions.keys())
+    return expressions
+
+
 def _add_driven_fields(
     item: dict[str, Any],
     value: dict[str, Any],
@@ -371,14 +390,9 @@ def _validate_primitive(
         if walk.has_debug_grid:
             fail("primitive.type: a dashboard can have only one debug_grid")
         walk.has_debug_grid = True
-    known = walk.primitives.template_keys(primitive_type)
-    single = _single(relative=place.relative)
-    if place.relative:
-        single |= walk.primitives.coordinate_keys(primitive_type)
-    expressions = _expressions(value, known | ITEM_EXPRESSIONS, single=single)
-    points = walk.primitives.keys_of_shape(primitive_type, "points")
-    if place.relative:
-        _reject_relative_points(points & expressions.keys())
+    expressions = primitive_expressions(
+        value, walk.primitives, primitive_type, relative=place.relative
+    )
     item = {
         **state,
         "kind": "primitive",

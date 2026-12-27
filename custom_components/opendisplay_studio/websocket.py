@@ -11,7 +11,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .basic_layout import LAYOUT_LIMITS
-from .compiler import CompiledDashboard
 from .const import DOMAIN, INTEGRATION_VERSION, RENDER_HTTP_PATH, SCHEMA_VERSION
 from .dashboard_files import DashboardFileError, export_file, export_group_file
 from .dashboard_import import prepare_group, prepare_import, prepare_new
@@ -46,6 +45,7 @@ from .websocket_delivery import (
     source_prompts,
 )
 from .websocket_displays import async_register_display_commands
+from .websocket_expressions import async_register_expression_commands
 from .websocket_failures import report_failed_drawing
 from .websocket_files import FILE_CHOICES, async_checked_file, choices_from
 from .websocket_fonts import async_describe_fonts, async_register_font_commands
@@ -394,22 +394,19 @@ def _describe_traits(traits: PictureTraits) -> dict[str, Any]:
     return {**told, "batteryMark": True} if traits.has_battery_mark else told
 
 
-def _followed_entities(
-    hass: HomeAssistant, dashboard: Dashboard, compiled: CompiledDashboard
-) -> list[str]:
+def _followed_battery(hass: HomeAssistant, dashboard: Dashboard) -> set[str]:
     """
-    Return the entities whose changes make the editor draw again.
+    Return the battery whose changes make the editor draw again, if there is one.
 
-    The battery of the display is one of them, unless its mark is turned off. Only the
-    editor follows it. A display gets the mark with its next picture.
+    It is that of the display, unless its mark is turned off. Only the editor follows
+    it. A display gets the mark with its next picture.
     """
     studio = hass.data[DOMAIN]
-    followed = set(compiled.dependencies.entities)
     device_id = dashboard["display"].get("deviceId")
     if device_id is not None and studio.display_settings.has_battery_mark(device_id):
         sensor = studio.display_batteries.sensor(device_id)
-        followed |= {sensor} if sensor else set()
-    return sorted(followed)
+        return {sensor} if sensor else set()
+    return set()
 
 
 @websocket_api.websocket_command(
@@ -445,12 +442,9 @@ async def websocket_compose_preview(
             "exampleItems": list(compiled.example_messages),
             "itemPivots": rendered.item_pivots,
             "warnings": [warning.as_dict() for warning in compiled.warnings],
-            "dependencies": {
-                "entities": _followed_entities(hass, dashboard, compiled),
-                "domains": sorted(compiled.dependencies.domains),
-                "allStates": compiled.dependencies.all_states,
-                "usesTime": compiled.dependencies.uses_time,
-            },
+            "dependencies": compiled.dependencies.as_dependencies(
+                _followed_battery(hass, dashboard)
+            ),
             "timings": {
                 "queue": picture.timings["queue"],
                 "data": compiled.data_ms,
@@ -777,6 +771,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     async_register_basic_commands(hass)
     async_register_delivery_commands(hass)
     async_register_display_commands(hass)
+    async_register_expression_commands(hass)
     async_register_health_commands(hass)
     async_register_image_commands(hass)
     async_register_starter_commands(hass)

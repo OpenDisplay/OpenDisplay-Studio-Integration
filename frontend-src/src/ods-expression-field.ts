@@ -12,7 +12,14 @@ import { emit } from "./events";
 import { isExpressionValue } from "./expressions";
 import { CODE_EDITOR, type CodeEditor } from "./home-assistant-elements";
 import { strings } from "./strings";
-import { baseStyles } from "./studio-styles";
+import { evaluateTemplate } from "./studio-api";
+import { baseStyles, settingsStyles } from "./studio-styles";
+import {
+  resultText,
+  TemplateWatch,
+  type TemplateAnswer,
+} from "./template-result";
+import type { Dashboard, HomeAssistant } from "./types";
 
 const EMPTY_EXPRESSION = "{{  }}";
 /** Another value of these, and what was typed belongs to something else. */
@@ -35,6 +42,7 @@ const PLACES = '[class*="cm-snippetField"]';
 export class OdsExpressionField extends LitElement {
   static styles = [
     baseStyles,
+    settingsStyles,
     css`
       :host {
         display: block;
@@ -88,6 +96,15 @@ export class OdsExpressionField extends LitElement {
       ha-code-editor[hidden] {
         display: none;
       }
+      .field-help {
+        margin: 5px 0 0;
+      }
+      .field-help.error {
+        color: var(--error-color, #db4437);
+      }
+      .field-help.waiting {
+        visibility: hidden;
+      }
       .toggle {
         width: 24px;
         height: 24px;
@@ -113,6 +130,8 @@ export class OdsExpressionField extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public dashboard!: Dashboard;
   @property() public label = "";
   @property() public fieldKey = "";
   @property() public itemId = "";
@@ -122,6 +141,16 @@ export class OdsExpressionField extends LitElement {
 
   /** Whether the editor of Home Assistant takes keys, which is some time after it is added. */
   @state() private hasSuggestions = false;
+
+  /** Whether the control has the focus. Only then is its result asked for. */
+  private isEditing = false;
+  /** The last result. It keeps its place while it is not shown, so nothing below moves. */
+  @state() private answer?: TemplateAnswer;
+  @state() private showsResult = false;
+  private readonly result = new TemplateWatch((answer) => {
+    this.showsResult = answer !== undefined;
+    this.answer = answer ?? this.answer;
+  });
 
   @query("textarea") private box?: HTMLTextAreaElement;
   @query(CODE_EDITOR) private editor?: CodeEditor;
@@ -142,7 +171,13 @@ export class OdsExpressionField extends LitElement {
     if (this.hasUpdated) this.requestUpdate();
   }
 
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.hideResult();
+  }
+
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("hass")) this.result.update(this.hass);
     const isOther = OWNERS.some((name) => changed.has(name));
     const isOutside =
       changed.has("expression") && this.expression !== this.saved;
@@ -153,6 +188,8 @@ export class OdsExpressionField extends LitElement {
     this.untouched = undefined;
     this.saved = undefined;
     this.hasSuggestions = false;
+    this.hideResult();
+    this.answer = undefined;
   }
 
   protected updated(): void {
@@ -270,6 +307,27 @@ export class OdsExpressionField extends LitElement {
     if (!this.hasSuggestions) this.save();
   }
 
+  /** A text without delimiters becomes a literal, so it has no result. */
+  private showResult(): void {
+    const { draft, dashboard, itemId, fieldKey } = this;
+    this.isEditing = true;
+    this.result.follow(
+      isExpressionValue(draft)
+        ? (hass) => evaluateTemplate(hass, dashboard, itemId, fieldKey, draft)
+        : undefined
+    );
+  }
+
+  private hideResult(): void {
+    this.isEditing = false;
+    this.result.follow(undefined);
+  }
+
+  /** The editor also reports the text that it gets before it is there. */
+  private onTyped(): void {
+    if (this.isEditing) this.showResult();
+  }
+
   /** The focus must not get lost, or the next key would be a shortcut. This saves, too. */
   private leave(): void {
     this.toggleButton.focus();
@@ -340,7 +398,14 @@ export class OdsExpressionField extends LitElement {
 
   private renderTemplate(expression: string): TemplateResult {
     return html`
-      <div class="expression" @keydown=${this.keysBeforeEditor}>
+      <div
+        class="expression"
+        @keydown=${this.keysBeforeEditor}
+        @focusin=${this.showResult}
+        @focusout=${this.hideResult}
+        @input=${this.onTyped}
+        @value-changed=${this.onTyped}
+      >
         <span>${this.label}</span>
         ${keyed(
           this.round,
@@ -349,6 +414,24 @@ export class OdsExpressionField extends LitElement {
             ${this.renderEditor(expression)}
           `
         )}
+      </div>
+    `;
+  }
+
+  private renderResult(): TemplateResult {
+    const { answer } = this;
+    const look = answer?.error === undefined ? "" : "error";
+    const place = this.showsResult ? "" : "waiting";
+    return html`
+      <div role="status">
+        ${
+          answer &&
+          html`
+            <p class="field-help ${look} ${place}">
+              ${resultText(answer, this.fieldKey)}
+            </p>
+          `
+        }
       </div>
     `;
   }
@@ -377,6 +460,7 @@ export class OdsExpressionField extends LitElement {
           {}
         </button>
       </div>
+      ${active ? this.renderResult() : nothing}
     `;
   }
 }

@@ -824,6 +824,8 @@ export class OdsInspector extends LitElement {
   ): TemplateResult {
     return html`
       <ods-expression-field
+        .hass=${this.hass}
+        .dashboard=${this.dashboard}
         .itemId=${item.id}
         .label=${label}
         .fieldKey=${key}
@@ -883,6 +885,7 @@ export class OdsInspector extends LitElement {
     return html`
       <ods-entity-field
         .hass=${this.hass}
+        .dashboard=${this.dashboard}
         .itemId=${item.id}
         .fieldKey=${key}
         .label=${label}

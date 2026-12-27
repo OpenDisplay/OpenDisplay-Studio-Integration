@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Final
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -12,12 +12,15 @@ from .basic_layout import place_layout, validate_layout
 from .layout_dividers import layout_dividers
 from .validation import DashboardValidationError, LayoutDoesNotFitError
 
+# The width or the height that a dashboard can have.
+DISPLAY_SIDE: Final = vol.All(int, vol.Range(min=64, max=4096))
+
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "opendisplay_studio/layout_frames",
-        vol.Required("width"): vol.All(int, vol.Range(min=64, max=4096)),
-        vol.Required("height"): vol.All(int, vol.Range(min=64, max=4096)),
+        vol.Required("width"): DISPLAY_SIDE,
+        vol.Required("height"): DISPLAY_SIDE,
         vol.Required("padding"): vol.All(int, vol.Range(min=0, max=1024)),
         vol.Required("layout"): dict,
     }

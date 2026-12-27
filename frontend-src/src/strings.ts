@@ -1899,6 +1899,9 @@ export const strings = {
     placeholder: "{{ states('sensor.example') }}",
     visibleLabel: "Visible",
     alwaysVisible: "Always shown",
+    now: (value: string): string => `Now: ${value}`,
+    nowShown: "Now: shown",
+    nowHidden: "Now: hidden",
     positionLocked: (fields: string): string =>
       `Position is driven by an expression (${fields})`,
     scalingLocked: (names: string): string =>
