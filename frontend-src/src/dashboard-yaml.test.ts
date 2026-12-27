@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { readYaml, writeYaml } from "./dashboard-yaml";
+import casesFile from "../../tests/fixtures/dashboard_yaml.json?raw";
+import { strings } from "./strings";
+
+type Reason = Exclude<keyof typeof strings.yamlFile, "tooManyValues">;
+
+/** The backend reads the YAML of an assistant, and has to read these the same way. */
+const CASES = JSON.parse(casesFile) as {
+  read: { yaml: string; value: unknown }[];
+  refused: { yaml: string; reason: Reason; line?: number }[];
+};
 
 /** The dashboard files; a YAML file has a JSON file of the same name beside it. */
 const JSON_FILES = import.meta.glob<string>(
@@ -166,36 +176,8 @@ describe("readYaml", () => {
     expect(readYaml(yaml)).toEqual(content);
   });
 
-  it("takes only what YAML 1.2 says is no text for something else", () => {
-    const yaml = "[on, No, 2026-12-24, 1:30, 1_000, ~, null, TRUE, 0x1F, 010]";
-
-    expect(readYaml(yaml)).toEqual([
-      ...["on", "No", "2026-12-24", "1:30", "1_000"],
-      ...[null, null, true, 31, 10],
-    ]);
-  });
-
-  it("reads JSON, comments, folded text and one marked document", () => {
-    const yaml = [
-      "%YAML 1.2",
-      "---",
-      "# a comment",
-      '{"a": [1, "b"]}',
-      "...",
-      "",
-    ].join("\n");
-
-    expect(readYaml(yaml)).toEqual({ a: [1, "b"] });
-    expect(readYaml("on: >-\n  one\n  two\nempty:\n")).toEqual({
-      on: "one two",
-      empty: null,
-    });
-  });
-
-  it("gives nothing for an empty file and text for a text", () => {
-    expect(readYaml("")).toBeNull();
-    expect(readYaml("# only a comment")).toBeNull();
-    expect(readYaml("just text")).toBe("just text");
+  it.each(CASES.read)("reads $yaml as the backend does", ({ yaml, value }) => {
+    expect(readYaml(yaml)).toEqual(value);
   });
 
   it("keeps a key that JavaScript has a meaning for", () => {
@@ -204,32 +186,15 @@ describe("readYaml", () => {
     expect(JSON.stringify(read)).toBe('{"__proto__":{"a":1},"constructor":2}');
   });
 
-  it.each([
-    ["a: 1\nb: 2\na: 3", "Line 3 repeats"],
-    ["b:\n  - {a: 1, 'a': 2}", "Line 2 repeats"],
-    ["b: 1\n1: 2", "Line 2 has a name that is not text"],
-    ["~: 1", "Line 1 has a name that is not text"],
-    ["? [a]\n: 1", "Line 1 has a name that is not text"],
-    ["? \n: 1", "Line 1 has a name that is not text"],
-    ["a: !!binary aGk=", "Line 1 has a YAML tag"],
-    ["a:\n  - !!set {b}", "Line 2 has a YAML tag"],
-    ["a: !!str 5", "Line 1 has a YAML tag"],
-    ["a: !!python/object:os.system {}", "Line 1 has a YAML tag"],
-    ["a: !secret b", "Line 1 has a YAML tag"],
-    ["!include a: 1", "Line 1 has a YAML tag"],
-    ["a: &x 1\nb: *x", "Line 2 has a YAML reference"],
-    ["a: &x {b: 1}\n<<: *x", "Line 2 has a YAML reference"],
-    ["a: &x [*x]", "Line 1 has a YAML reference"],
-    ["*x : 1", "Line 1 has a YAML reference"],
-    ["a: 1\n---\nb: 2", "more than one YAML document"],
-    ["%YAML 1.1\n---\na: yes", "YAML 1.2"],
-    ["a: 1\nb: [1", "not valid YAML. Look at line 2"],
-    ["a: 'b", "not valid YAML. Look at line 1"],
-    ["a: 1\n\tb: 1", "not valid YAML. Look at line 2"],
-    ['{"a": 1,\n"b" 2 3: 4: 5}', "not valid YAML. Look at line 2"],
-  ])("refuses %j", (yaml, message) => {
-    expect(() => readYaml(yaml)).toThrow(message);
-  });
+  it.each(CASES.refused)(
+    "refuses $yaml as the backend does",
+    ({ yaml, reason, line }) => {
+      const message = strings.yamlFile[reason];
+      const text = typeof message === "string" ? message : message(line ?? 0);
+
+      expect(() => readYaml(yaml)).toThrow(text);
+    }
+  );
 
   it("refuses references before they can expand", () => {
     const levels = Array.from(

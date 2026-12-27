@@ -1416,6 +1416,12 @@ switch (`assistant_access`).
   rules, limits and one example. Each number and each choice is a constant or a definition that the
   validators use too. `tests/test_assistant_format.py` tries each limit with the real validator, so
   a new limit needs an entry there. Only the sentences are written by hand.
+- `assistant_yaml.py` is for proposals, and no tool uses it yet. It reads YAML 1.2 as the editor does
+  (`dashboard-yaml.ts`), and `tests/fixtures/dashboard_yaml.json` has cases that both have to read
+  the same. It refuses more than 65,536 characters, more than 50 levels, and some things that the
+  editor reads: a tab after a value, characters that cannot be seen, infinite numbers and a name for
+  a reference (`&`) that nothing uses. A refusal has a code, a sentence and usually a line, but
+  nothing of the text.
 - An Inklet of somebody else is marked with `builtin: false`. Everything in its definition goes
   through the same rule as a dashboard, with no entity taken as shared, because its maker can write
   anything there. The texts of Studio are given as they are.

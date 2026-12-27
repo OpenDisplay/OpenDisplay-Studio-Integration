@@ -9,6 +9,7 @@
   "assistant_format.py",
   "assistant_hiding.py",
   "assistant_tools.py",
+  "assistant_yaml.py",
   "auto_refresh.py",
   "automatic_layout.py",
   "basic_layout.py",
