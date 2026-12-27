@@ -370,6 +370,10 @@ export const german: StringsOverride = {
       allowUpdates: (interval: string): string =>
         `Abstand von ${interval} erlauben`,
       showFor: (time: string): string => `Für ${time} zeigen`,
+      showAllFor: (time: string): string =>
+        `Jedes für mindestens ${time} zeigen`,
+      shorterTurn: (dashboard: string, time: string, wanted: string): string =>
+        `Noch nicht geändert: ${dashboard} wird kürzer gezeigt (${time}) als ${wanted}.`,
       page: {
         help: "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Danach beginnt die Liste von vorn.",
         helpStays:

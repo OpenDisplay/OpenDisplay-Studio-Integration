@@ -1,12 +1,16 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, query } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { entryLabel, longerTurns, shorterTurns } from "./display-lists";
 import {
   batteryWarning,
   canShow,
   choicesHelp,
   dashboardChoices,
+  durationText,
   hasUsual,
+  intervalFor,
+  intervalsOf,
   longestChoices,
   nextUpdateText,
   scheduleOf,
@@ -26,11 +30,17 @@ import { renderAlert } from "./page-parts";
 import type { RuleSave } from "./rule-saves";
 import { strings } from "./strings";
 import * as api from "./studio-api";
-import { baseStyles, fieldStyles, settingsStyles } from "./studio-styles";
+import {
+  baseStyles,
+  fieldStyles,
+  settingsStyles,
+  stateStyles,
+} from "./studio-styles";
 import type {
   Dashboard,
   HomeAssistant,
   PrimitiveField,
+  ScheduleChange,
   ScheduledDisplay,
   SendsNews,
 } from "./types";
@@ -52,6 +62,7 @@ export class OdsDisplayDetails extends LitElement {
     baseStyles,
     fieldStyles,
     settingsStyles,
+    stateStyles,
     css`
       :host {
         display: grid;
@@ -130,6 +141,11 @@ export class OdsDisplayDetails extends LitElement {
         color: var(--studio-text);
         font-weight: 700;
       }
+      .answers {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
       ha-alert {
         display: block;
       }
@@ -153,6 +169,9 @@ export class OdsDisplayDetails extends LitElement {
   /** Says in the page why a picture was not sent after its dialog was closed. */
   @property({ attribute: false }) public tell?: (news: GuideNews) => void;
 
+  /** A shortest interval that somebody chose, but that is above the time of a dashboard. */
+  @state() private wantedShortest?: number | null;
+
   private readonly sends = new LiveWatch<SendsNews>(this, (connection, tell) =>
     api.subscribeSends(connection, this.display.deviceId, tell)
   );
@@ -160,6 +179,8 @@ export class OdsDisplayDetails extends LitElement {
   @query("h2") private heading?: HTMLElement;
   @query("ods-display-list")
   private list?: HTMLElementTagNameMap["ods-display-list"];
+  @query("#minimumMinutes")
+  private shortest!: HTMLElementTagNameMap["ods-value-field"];
   @query("ods-display-rules")
   private rules!: HTMLElementTagNameMap["ods-display-rules"];
 
@@ -185,6 +206,11 @@ export class OdsDisplayDetails extends LitElement {
     await this.list?.focusEdit();
   }
 
+  /** The question is over once the list was changed elsewhere. */
+  protected willUpdate(): void {
+    if (this.shorter.length === 0) this.wantedShortest = undefined;
+  }
+
   private onDashboard(event: Event): void {
     const dashboardId = inputValue(event);
     emit(this, "schedule-change", { changes: { dashboardId } });
@@ -205,7 +231,33 @@ export class OdsDisplayDetails extends LitElement {
     event.stopPropagation();
     const { value } = event.detail;
     const minutes = value === DEFAULT ? null : Number(value);
+    if (key === "minimumMinutes") {
+      this.wantedShortest = minutes;
+      // The page asks first what to do with the list.
+      if (this.shorter.length > 0) return;
+      this.wantedShortest = undefined;
+    }
     emit(this, "schedule-change", { changes: { [key]: minutes } });
+  }
+
+  /** The shortest interval that was chosen last, in minutes. */
+  private get wantedMinutes(): number {
+    return this.wantedShortest ?? this.display.defaults.minimumMinutes;
+  }
+
+  /** The dashboards of the list that are in the way of the shortest interval that was chosen. */
+  private get shorter(): ReturnType<typeof shorterTurns> {
+    if (this.wantedShortest === undefined) return [];
+    return shorterTurns(this.display, this.wantedMinutes);
+  }
+
+  /** Everything goes out in one command, so that the list and the interval always fit. */
+  private answer(changes: ScheduleChange): void {
+    this.wantedShortest = undefined;
+    void this.shortest.focusControl();
+    const { minimumMinutes } = changes;
+    const isAsBefore = minimumMinutes === intervalsOf(this.display).shortest;
+    if (changes.list || !isAsBefore) emit(this, "schedule-change", { changes });
   }
 
   private onBatteryMark(event: OdsEvent<"primitive-field-change">): void {
@@ -396,7 +448,8 @@ export class OdsDisplayDetails extends LitElement {
   private renderInterval(
     key: "minimumMinutes" | "longestMinutes",
     label: string,
-    choices: Array<Choice<number | null>>
+    choices: Array<Choice<number | null>>,
+    value = scheduleOf(this.display)[key]
   ): TemplateResult {
     const labels = choices.map(
       (choice) => [String(choice.value ?? DEFAULT), choice.label] as const
@@ -411,12 +464,51 @@ export class OdsDisplayDetails extends LitElement {
     };
     return html`
       <ods-value-field
+        id=${key}
         class="value-field"
         .field=${field}
-        .value=${String(scheduleOf(this.display)[key] ?? DEFAULT)}
+        .value=${String(value ?? DEFAULT)}
         @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
           this.onInterval(key, event)}
       ></ods-value-field>
+    `;
+  }
+
+  /** What to do with a list whose turns are shorter than the interval that was chosen. */
+  private renderQuestion(): TemplateResult | typeof nothing {
+    const { display, dashboards, hass, wantedMinutes, shorter } = this;
+    const [first] = shorter;
+    if (!first) return nothing;
+    const { allowUpdates, showFor, showAllFor, shorterTurn } =
+      strings.displays.list;
+    const name = entryLabel(first.dashboardId, display, dashboards);
+    const [time, wanted] = [first.minutes, wantedMinutes].map((minutes) =>
+      durationText(minutes, hass.language)
+    );
+    const interval = intervalFor(display, first.minutes);
+    const showLonger = shorter.length > 1 ? showAllFor : showFor;
+    return html`
+      ${renderAlert("warning", shorterTurn(name, time, wanted))}
+      <div class="answers">
+        <button
+          type="button"
+          class="change"
+          @click=${() => this.answer({ minimumMinutes: interval })}
+        >
+          ${allowUpdates(durationText(interval, hass.language))}
+        </button>
+        <button
+          type="button"
+          class="change"
+          @click=${() =>
+            this.answer({
+              list: longerTurns(display, wantedMinutes),
+              minimumMinutes: this.wantedShortest,
+            })}
+        >
+          ${showLonger(wanted)}
+        </button>
+      </div>
     `;
   }
 
@@ -429,7 +521,8 @@ export class OdsDisplayDetails extends LitElement {
         ${this.renderInterval(
           "minimumMinutes",
           text.shortest,
-          shortestChoices(display, language)
+          shortestChoices(display, language),
+          this.shorter.length > 0 ? this.wantedShortest : undefined
         )}
         ${this.renderInterval(
           "longestMinutes",
@@ -437,6 +530,7 @@ export class OdsDisplayDetails extends LitElement {
           longestChoices(display, language)
         )}
       </div>
+      ${this.renderQuestion()}
       ${renderAlert("warning", batteryWarning(display, language))}
       <p class="field-help">${text.intervalHelp}</p>
     `;
