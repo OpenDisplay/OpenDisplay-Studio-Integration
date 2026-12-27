@@ -22,6 +22,7 @@ from .pivots import async_find_middles, async_sharp
 from .raw_yaml import TurnedCode
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
+from .send_checks import is_resized
 from .touch_areas import TouchArea, touch_areas
 from .turned_items import margin_with_room
 
@@ -115,17 +116,25 @@ def picture_traits(
     return PictureTraits(
         fit_on(hass, dashboard, device_id),
         needs_battery_mark(hass, device_id),
-        _native_colors(hass, dashboard["display"], device_id),
+        _native_colors(hass, dashboard, device_id),
     )
 
 
 def _native_colors(
-    hass: HomeAssistant, display: dict[str, Any], device_id: str | None
+    hass: HomeAssistant, dashboard: dict[str, Any], device_id: str | None
 ) -> NativeColors | None:
-    """Return the colors of a display for a picture, None if it stays in full color."""
+    """
+    Return the colors of a display for a picture, None if it stays in full color.
+
+    It only gets them if OpenDisplay then sends exactly these pixels. Resizing would
+    mix the dots of a photo.
+    """
     # Asked here, so that a picture from before OpenDisplay was loaded is drawn again.
     if color_library() is None:
         return None
+    if device_id is not None and is_resized(hass, dashboard, device_id):
+        return None
+    display = dashboard["display"]
     palette = native_palette(hass, device_id, display["palette"])
     if palette is None:
         return None

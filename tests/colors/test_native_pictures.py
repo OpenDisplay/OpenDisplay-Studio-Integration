@@ -41,9 +41,9 @@ from tests.test_send_dashboard import (
     media_picture,
     send,
 )
-from tests.test_widgets import HELLO_MANIFEST, package, widget_item
+from tests.test_widgets import FRAME, HELLO_MANIFEST, package, widget_item
 
-from .test_native_colors import BLACK, INKS, RED, WHITE, colors_in
+from .test_native_colors import BLACK, BLUE, GREEN, INKS, RED, WHITE, YELLOW, colors_in
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -57,6 +57,7 @@ if TYPE_CHECKING:
 
 CHART = (60, 60, 159, 159)
 PHOTO = (200, 60, 299, 159)
+SIX_COLORS = (BLACK, WHITE, YELLOW, RED, BLUE, GREEN)
 # What `add_display` sets up.
 BWR = {BLACK, WHITE, RED}
 
@@ -185,7 +186,11 @@ async def test_the_photo_of_an_inklet_has_dots_too(
 
     rendered = await async_render_dashboard(hass, dashboard, for_device=True)
 
-    assert colors_in(as_picture(rendered.picture.png)) == {BLACK, WHITE}
+    x, y = FRAME["x"], FRAME["y"]
+    inside = as_picture(rendered.picture.png).crop((x, y, x + 100, y + 100))
+    assert colors_in(inside) == {BLACK, WHITE}
+    # Neither the solid background nor a message in place of the photo.
+    assert all(count > 1000 for count, _ in inside.getcolors() or [])
 
 
 @pytest.mark.parametrize("mode", [DitherMode.NONE, DitherMode.BURKES])
@@ -207,7 +212,7 @@ async def test_opendisplay_changes_no_pixel(
     options = {"capabilities": capabilities, "dither_mode": mode, "compress": False}
     prepared = prepare_image(picture, **options)[2]
 
-    # Each color of the picture became one color of the panel, and always the same.
-    colors, panel = picture.get_flattened_data(), prepared.get_flattened_data()
-    pairs = set(zip(colors, panel, strict=True))
-    assert len(pairs) == len(colors_in(picture)) == len({ink for _, ink in pairs})
+    # The library counts yellow before red, and Studio the other way round.
+    colors = (BLACK, WHITE, RED) if palette == "bwr" else SIX_COLORS
+    expected = [colors.index(color) for color in picture.get_flattened_data()]
+    assert list(prepared.get_flattened_data()) == expected

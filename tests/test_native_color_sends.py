@@ -10,16 +10,24 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from PIL import Image
 
+from custom_components.opendisplay_studio import sending
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 
 from .test_color_library import NAME, library
-from .test_send_dashboard import Uploads, add_display, save, send
+from .test_send_dashboard import (
+    LANDSCAPE,
+    PORTRAIT,
+    Uploads,
+    add_display,
+    save,
+    send,
+)
 from .test_upload_settings import HACS_FIELDS, offer
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
     from custom_components.opendisplay_studio import OpenDisplayStudioData
 
@@ -50,10 +58,15 @@ def modes(uploads: Uploads) -> dict[str, Any]:
     }
 
 
-def set_scheme(hass: HomeAssistant, name: str, scheme: Any) -> None:
+def runtime_of(hass: HomeAssistant, name: str) -> Any:
+    """Return what OpenDisplay keeps for a display."""
     entry = hass.config_entries.async_entry_for_domain_unique_id("opendisplay", name)
     assert entry is not None
-    [panel] = entry.runtime_data.device_config.displays
+    return entry.runtime_data
+
+
+def set_scheme(hass: HomeAssistant, name: str, scheme: Any) -> None:
+    [panel] = runtime_of(hass, name).device_config.displays
     panel.color_scheme_enum = scheme
 
 
@@ -139,3 +152,116 @@ async def test_a_small_picture_from_before_opendisplay_was_loaded_is_drawn_again
     after = (await call("dashboard_picture", **fields, draw=True))["result"]
     assert after["isCurrent"]
     assert after["picture"] != before["picture"]
+
+
+async def test_opendisplay_makes_the_colors_of_a_drive_mode(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, uploads: Uploads
+) -> None:
+    hall, door = add_display(hass, "Hall"), add_display(hass, "Door")
+    runtime_of(hass, "Hall").drive_mode = "colour16"
+    # What the menu of OpenDisplay sets for the ordinary way.
+    runtime_of(hass, "Door").drive_mode = None
+    dashboard = await save(studio, **CHOSEN)
+
+    await send(hass, dashboard["id"], hall, door)
+
+    assert modes(uploads) == {hall: "atkinson", door: "none"}
+
+
+@pytest.mark.usefixtures("action", "unpaced")
+async def test_another_drive_mode_needs_the_picture_again(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Without native colors the pixels and the settings stay the same.
+    monkeypatch.delitem(sys.modules, NAME)
+    uploads = Uploads(hass)
+    hall = add_display(hass, "Hall")
+    dashboard = await save(studio)
+    for mode in (None, None, "colour16", "colour16"):
+        runtime_of(hass, "Hall").drive_mode = mode
+        await send(hass, dashboard["id"], hall)
+
+    assert uploads.displays == [hall] * 2
+
+
+@pytest.mark.parametrize(
+    ("size", "turned_by", "rotation", "is_resized"),
+    [
+        (LANDSCAPE, 0, 0, False),
+        (LANDSCAPE, 90, 90, False),
+        (PORTRAIT, 0, 90, False),
+        (LANDSCAPE, 0, 90, True),
+        ((400, 240), 0, 0, True),
+    ],
+)
+async def test_what_opendisplay_resizes_keeps_its_full_color(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    size: tuple[int, int],
+    turned_by: int,
+    rotation: int,
+    *,
+    is_resized: bool,
+) -> None:
+    hall = add_display(hass, "Hall", size, turned_by=turned_by)
+    dashboard = await save(studio, deviceId=hall, rotation=rotation, **CHOSEN)
+
+    await send(hass, dashboard["id"])
+
+    assert modes(uploads) == {hall: "atkinson" if is_resized else "none"}
+    editor = await async_render_dashboard(
+        hass, dashboard, for_device=False, with_margin=True
+    )
+    assert (editor.picture.timings["colors"] == 0) is is_resized
+
+
+async def test_a_library_that_comes_during_the_drawing_is_told_too(
+    hass: HomeAssistant,
+    studio: OpenDisplayStudioData,
+    uploads: Uploads,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded = sys.modules[NAME]
+    monkeypatch.delitem(sys.modules, NAME)
+    draw = sending.async_render_for_displays
+
+    async def draw_later(*arguments: Any, **options: Any) -> Any:
+        monkeypatch.setitem(sys.modules, NAME, loaded)
+        return await draw(*arguments, **options)
+
+    monkeypatch.setattr(sending, "async_render_for_displays", draw_later)
+    hall = add_display(hass, "Hall")
+    dashboard = await save(studio, **CHOSEN)
+
+    await send(hass, dashboard["id"], hall)
+
+    assert modes(uploads) == {hall: "none"}
+
+
+@pytest.mark.usefixtures("action")
+@pytest.mark.parametrize("change", ["mode", "scheme", "rotation"])
+async def test_a_display_that_changes_during_another_upload_is_drawn_for_again(
+    hass: HomeAssistant, studio: OpenDisplayStudioData, renders: list[str], change: str
+) -> None:
+    class ChangesTheDoor(Uploads):
+        async def _upload(self, call: ServiceCall) -> ServiceResponse:
+            door = runtime_of(hass, "Door")
+            [panel] = door.device_config.displays
+            if change == "mode":
+                door.drive_mode = "colour16"
+            elif change == "scheme":
+                panel.color_scheme_enum = 250
+            else:
+                panel.rotation_enum = 90
+            return await super()._upload(call)
+
+    uploads = ChangesTheDoor(hass, "delivered")
+    offer(hass, HACS_FIELDS)
+    hall, door = add_display(hass, "Hall"), add_display(hass, "Door")
+    dashboard = await save(studio, **CHOSEN)
+
+    await send(hass, dashboard["id"], hall, door)
+
+    assert modes(uploads) == {hall: "none", door: "atkinson"}
+    assert len(renders) == 2

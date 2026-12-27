@@ -71,6 +71,21 @@ Turning first would give other dots than the preview shows.
 - A switch shows the picture before color handling, for comparison. It changes only the view.
 - The margin around the display shows elements that hang out, without dithering.
 
+### When a picture stays in full color
+
+Studio does the colors only if OpenDisplay then sends exactly these pixels. Otherwise the editor,
+the Media Source and the send all have full color, and OpenDisplay makes the colors with the
+settings of the dashboard. That is so:
+
+- if the dashboard has another size than the display, because OpenDisplay resizes it,
+- if the "Display mode" of the display in OpenDisplay is not the default. Such a drive mode can have
+  its own colors,
+- if Studio does not know the color scheme of the display,
+- without a fitting library, or if it fails.
+
+If a display is set up anew after a picture was drawn for it, the picture is drawn again before it
+is sent.
+
 ### Sending
 
 - When Studio did the colors of a picture, it is sent with `dither_mode: none` and the refresh mode

@@ -14,7 +14,6 @@ from homeassistant.helpers.service import async_get_all_descriptions
 
 from .const import DITHER_MODES, LOGGER, REFRESH_MODES
 from .devices import OPENDISPLAY_DOMAIN, UPLOAD_ACTION
-from .native_colors import color_library
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -81,8 +80,6 @@ async def async_settings_without_dithering(
     hass: HomeAssistant, accepted: dict[str, str]
 ) -> dict[str, str]:
     """Return accepted settings for a picture whose colors Studio has done already."""
-    if color_library() is None:
-        return accepted
     return await async_only_offered(hass, {**accepted, "dither_mode": "none"})
 
 
