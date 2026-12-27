@@ -1303,6 +1303,11 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     Baseline `f0c69bf` applies the count and that example to `76e9089` with released
     libraries. On Linux with Home Assistant 2026.12.3 all 665 fixtures matched Studio
     `157fdc4` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
+  - **Step 19.7a, part a.** The maintainer approved changes to two legacy fixtures on
+    2026-12-27, both because elements at a quarter turn are sharp now: `icons/turned` and
+    `fields/lines-and-curves`. Baseline `743384c` makes them sharp in `f0c69bf` with released
+    libraries. On Linux with Home Assistant 2026.10.4 all 665 fixtures matched Studio
+    `8b41260` exactly with layout `619cd17`, Taffy `01e4f08` and renderer `b045241`.
   - Thereafter require exact legacy geometry, ODL element lists, image dimensions and
     decoded pixels per platform. Ignore PNG compression and metadata. Require review
     and approval for later intentional changes. Keep new Taffy fixtures separate.
@@ -2784,8 +2789,8 @@ Finish the open steps in phases 2, 7 and 8.5 here. Steps 19.10–19.11 are part 
     - [x] **a** Elements at a quarter turn are sharp, also in existing dashboards and in Inklets.
     - [x] **b** The arithmetic of a quarter turn.
     - [x] **c** Draw what is in a turned Inklet or container.
-    - [ ] **d** Elements with an angle of their own inside something turned.
-    - [ ] **e** The Code view of turned things.
+    - [x] **d** Elements with an angle of their own inside something turned.
+    - [x] **e** The Code view of turned things.
     - [x] **f** Converting an Inklet, and groups on a smaller display, keep the turn.
     - [ ] **g** Check and store `rotation`, once the editor shows turned things right (19.7b).
   - [ ] **19.7b** Button, handle and snapping.

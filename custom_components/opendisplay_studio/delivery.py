@@ -18,6 +18,7 @@ from .items import every_item
 from .outside_access import Access
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots, async_sharp
+from .raw_yaml import TurnedCode
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
 from .turned_items import margin_with_room
@@ -317,6 +318,12 @@ async def _async_compile(  # noqa: PLR0913
             measure=_measure_ink(hass, display, margin),
             margin=margin,
         ),
+        # What draws the text of the Code view has no margin.
+        turned=partial(
+            TurnedCode,
+            size=(display["width"], display["height"]),
+            measure=_measure_ink(hass, display, 0),
+        ),
         examples=examples,
         run_job=data.renderer.async_run_job,
         run_limited=data.renderer.async_run_limited,
@@ -363,11 +370,11 @@ async def _async_draw(  # noqa: PLR0913
         mark=mark,
         is_check=not access.reads_home,
     )
-    pivots = (
-        await async_find_pivots(compiled.turned_primitives, measure, margin)
-        if with_margin
-        else {}
-    )
+    pivots = {}
+    if with_margin:
+        turned = compiled.turned_primitives
+        moves = drawing.turned.moves_inside(turned)
+        pivots = await async_find_pivots(turned, measure, margin, moves)
     picture = await drawing.async_draw(
         partial(
             data.renderer.async_render,

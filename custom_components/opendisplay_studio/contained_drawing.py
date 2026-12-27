@@ -96,7 +96,7 @@ class ContainedDrawing:
         self._run_job = run_job
         self._measure = measure
         self._fit = fit
-        self._turned = TurnedItems(compiled, self._size, margin, fit)
+        self.turned = TurnedItems(compiled, self._size, margin, fit, measure)
         self._replaced: set[str] = set()
         self._compiled_parts = [
             *zip(compiled.element_items, compiled.elements, strict=True),
@@ -135,10 +135,14 @@ class ContainedDrawing:
             elements = await self._run_job(fitted, elements, self._fit)
         moved = translate_elements(elements, self._margin, self._margin)
         # The renderer turns what it draws of an element now, so it is measured last.
-        sharp = [await async_sharp(element, self._measure) for element in moved]
         return [
-            (item_id, self._turned.turned(item_id, element) if can_turn else element)
-            for (item_id, can_turn, _), element in zip(explicit, sharp, strict=True)
+            (
+                item_id,
+                await self.turned.async_turned(item_id, element)
+                if can_turn and item_id in self.turned
+                else await async_sharp(element, self._measure),
+            )
+            for (item_id, can_turn, _), element in zip(explicit, moved, strict=True)
         ]
 
     async def _async_contain(self, item_id: str, error: BaseException) -> None:

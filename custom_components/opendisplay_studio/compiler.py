@@ -65,7 +65,7 @@ from .prepared_primitives import (
     with_exact_text,
 )
 from .quarter_turn import turn_of_frames
-from .raw_yaml import raw_elements
+from .raw_yaml import TurnedCode, async_raw_elements
 from .render_warnings import RenderWarning, WarningCode, item_warning
 from .sdk.layout_overflow import render_with_overflows
 from .validation import is_expression
@@ -88,6 +88,8 @@ type RunJob = Callable[..., Coroutine[Any, Any, Any]]
 type RunLimited = Callable[..., Coroutine[Any, Any, Any]]
 # Returns an element of the Code view with what keeps it sharp after a quarter turn.
 type MakeSharp = Callable[[dict[str, Any]], Coroutine[Any, Any, dict[str, Any]]]
+# Returns what turns the Inklets and containers of the Code view.
+type MakeTurned = Callable[[CompiledDashboard], TurnedCode]
 
 RENDER_BUDGET_SECONDS: Final = 0.2
 # How far beside the display something may be for each of its turns, and still count. Made
@@ -354,15 +356,6 @@ def _without_marks(
         for element in elements
     ]
     return plain, items
-
-
-def _exact_texts(primitives: dict[str, PreparedPrimitive]) -> set[str]:
-    """Return the ids of the texts drawn with the renderer's exact text layout."""
-    return {
-        item_id
-        for item_id, primitive in primitives.items()
-        if primitive.element is not None and primitive.element.get("exact_layout")
-    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -637,19 +630,21 @@ def _render_widget(
     return visible, warnings
 
 
-async def _async_code(
+async def _async_code(  # noqa: PLR0913, PLR0917
     written: list[dict[str, Any]],
     widget_elements: dict[str, list[dict[str, Any]]],
     primitives: dict[str, PreparedPrimitive],
     arrangement: Arrangement,
     sharp: MakeSharp | None,
+    turned: TurnedCode | None,
 ) -> str:
     """Return the text of the Code view."""
-    elements = raw_elements(
+    elements = await async_raw_elements(
         flatten_items(arrangement.place(written)),
         widget_elements,
-        _exact_texts(primitives),
-        arrangement.primitives,
+        primitives,
+        arrangement.primitives.keys(),
+        turned,
     )
     if sharp is not None:
         elements = [
@@ -939,6 +934,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     *,
     with_code: bool = True,
     sharp: MakeSharp | None = None,
+    turned: MakeTurned | None = None,
     examples: bool = False,
     run_job: RunJob = asyncio.to_thread,
     run_limited: RunLimited = _async_run_unlimited,
@@ -952,10 +948,12 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
 
     Without `with_code` the text of the Code view is left out. Writing it can take a
     quarter of the time of a picture, and only the editor shows it. `sharp` gives its
-    turned elements the point that they turn about in the picture. `run_job` runs each
-    calculation in a thread, one job for the layouts and one for the primitives.
-    `run_limited` does it for each Inklet, which is code that may never return. So other
-    pictures get their turn between the Inklets of this one.
+    turned elements the point that they turn about in the picture. Without `turned`
+    it shows turned Inklets and containers upright.
+
+    `run_job` runs each calculation in a thread, one job for the layouts and one for the
+    primitives. `run_limited` does it for each Inklet, which is code that may never
+    return. So other pictures get their turn between the Inklets of this one.
 
     `displayData` is about the display `device_id`, or else about the linked one. With
     `shared` the picture shows the same time and data as others of the same dashboard.
@@ -1047,7 +1045,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
     elements, element_items = _without_marks(elements)
     shown_primitives = _shown_primitives(placed_items, primitives)
     compiled_done = monotonic()
-    return CompiledDashboard(
+    compiled = CompiledDashboard(
         elements=elements,
         element_items=element_items,
         example_messages=await _async_passed_messages(gate, example_messages),
@@ -1064,13 +1062,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         },
         warnings=warnings,
         dependencies=resolution,
-        yaml=(
-            await _async_code(
-                inputs.written, widget_elements, primitives, arrangement, sharp
-            )
-            if with_code
-            else ""
-        ),
+        yaml="",
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
@@ -1090,4 +1082,19 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         # Only what is drawn for a display that it is sent to has readings to share.
         display_data={} if shared is None else _display_data(jobs, resolver),
         is_settled=any(job.settled for job in jobs.values()),
+    )
+    return (
+        replace(
+            compiled,
+            yaml=await _async_code(
+                inputs.written,
+                widget_elements,
+                primitives,
+                arrangement,
+                sharp,
+                turned(compiled) if turned and compiled.turns else None,
+            ),
+        )
+        if with_code
+        else compiled
     )

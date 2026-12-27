@@ -45,19 +45,23 @@ async def async_sharp(
     """
     if not _is_quarter_turn(element) or not _can_get_pivot(element):
         return element
-    ink = await _async_ink(element, measure, margin)
+    ink = await async_ink(element, measure, (margin, margin))
     pivot = ink and whole_pivot(ink)
-    if pivot is None:
-        return element
-    return {**element, "pivot": [pivot[0] - margin, pivot[1] - margin]}
+    return element if pivot is None else {**element, "pivot": list(pivot)}
+
+
+def own_degrees(element: Element) -> float | None:
+    """Return by how much an element is turned, or None if that is no number."""
+    try:
+        return float(element.get("rotation") or 0)
+    except OverflowError, TypeError, ValueError:
+        return None  # The renderer says what is wrong with it.
 
 
 def _is_quarter_turn(element: Element) -> bool:
     """Whether an element is turned by 90 or 270 degrees, in either direction."""
-    try:
-        return float(element.get("rotation") or 0) % 180 == 90
-    except TypeError, ValueError:
-        return False  # The renderer says what is wrong with it.
+    degrees = own_degrees(element)
+    return degrees is not None and degrees % 180 == 90
 
 
 def _can_get_pivot(element: Element) -> bool:
@@ -71,17 +75,33 @@ def _can_get_pivot(element: Element) -> bool:
     )
 
 
-async def _async_ink(
-    element: Element, measure: MeasureInk, margin: int
+def turning_point(element: Element, ink: InkBox) -> tuple[float, float]:
+    """Return what an element turns about: the middle of its ink, or a whole pixel."""
+    left, top, right, bottom = ink
+    middle = ((left + right) / 2, (top + bottom) / 2)
+    whole = whole_pivot(ink) if _is_quarter_turn(element) else None
+    return whole or middle
+
+
+async def async_ink(
+    element: Element, measure: MeasureInk, move: tuple[int, int]
 ) -> InkBox | None:
+    """Return where an element leaves ink, which is measured after a move."""
     upright = without_turn(element)
-    if margin:
-        [upright] = translate_elements([upright], margin, margin)
-    return await measure(element=upright)
+    if any(move):
+        [upright] = translate_elements([upright], *move)
+    ink = await measure(element=upright)
+    if ink is None:
+        return None
+    (x, y), (left, top, right, bottom) = move, ink
+    return left - x, top - y, right - x, bottom - y
 
 
 async def async_find_pivots(
-    turned: dict[str, Element], measure: MeasureInk, margin: int
+    turned: dict[str, Element],
+    measure: MeasureInk,
+    margin: int,
+    moves: dict[str, tuple[int, int]] | None = None,
 ) -> dict[str, dict[str, float]]:
     """
     Return what each turned primitive turns about, in display coordinates.
@@ -89,18 +109,17 @@ async def async_find_pivots(
     That is the middle of its ink, which is not the middle of the box the editor
     measures: a line of text has room above and below its letters. `measure` draws with
     the preview's margin, so what hangs out of the display counts the way it does in
-    the editor.
+    the editor. Only what has one of the `moves` is measured somewhere else.
     """
+    moves = moves or {}
     pivots: dict[str, dict[str, float]] = {}
     for item_id, element in turned.items():
         if element["type"] in UNMEASURED_TYPES:
             continue
-        ink = await _async_ink(element, measure, margin)
+        move = moves.get(item_id, (margin, margin))
+        ink = await async_ink(element, measure, move)
         if ink is None:
             continue
-        left, top, right, bottom = ink
-        middle = ((left + right) / 2, (top + bottom) / 2)
-        whole = whole_pivot(ink) if _is_quarter_turn(element) else None
-        x, y = whole or middle
-        pivots[item_id] = {"x": x - margin, "y": y - margin}
+        x, y = turning_point(element, ink)
+        pivots[item_id] = {"x": x, "y": y}
     return pivots
