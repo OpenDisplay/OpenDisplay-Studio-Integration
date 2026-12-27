@@ -1627,6 +1627,7 @@ export const strings = {
   },
 
   expression: {
+    tooLong: "This is too long for an expression, so nothing has changed.",
     toggleLabel: (field: string): string => `Expression for ${field}`,
     toggleTooltip: "Expression (or type {)",
     placeholder: "{{ states('sensor.example') }}",

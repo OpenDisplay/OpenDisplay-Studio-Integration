@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from custom_components.opendisplay_studio.bindings import bindable_fields
+from custom_components.opendisplay_studio.bound_values import bound_values
 from custom_components.opendisplay_studio.color_mapping import recolored, used_colors
 from custom_components.opendisplay_studio.dashboard_files import export_file
 from custom_components.opendisplay_studio.dashboard_import import Choices
@@ -51,6 +53,7 @@ type Item = dict[str, Any]
 DOOR = "binary_sensor.door"
 HOT: Item = {"is": "above", "value": 25, "color": "red"}
 WARM: Item = {"is": "above", "value": 20, "color": "yellow"}
+COLD: Item = {"is": "below", "value": -2.5}
 OPEN: Item = {"is": "equal", "value": "on"}
 DEFINITIONS = (DEFAULT_REGISTRY, DEFAULT_PRIMITIVES)
 
@@ -222,6 +225,14 @@ class TestWhatIsStored:
         assert fields("plot") == visible
 
 
+def fill_now(hass: HomeAssistant, *chosen: Item) -> str | None:
+    """Return the fill of a black shape with these rules, without drawing it."""
+    items = checked([colored(box(fill="black"), fill=rules(*chosen))])["items"]
+    [now] = bound_values(hass, items, "en").items
+    fill: str | None = now["primitive"]["fill"]
+    return fill
+
+
 async def color_of(studio: Studio, *chosen: Item) -> str:
     compiled = await studio.compiled([colored(text(), color=rules(*chosen))])
     [element] = compiled.elements
@@ -232,44 +243,42 @@ async def color_of(studio: Studio, *chosen: Item) -> str:
     return color
 
 
+@pytest.mark.parametrize(
+    ("state", "comparison", "fits"),
+    [
+        ("25", HOT, False),
+        ("25.1", HOT, True),
+        ("-2.5", COLD, False),
+        ("-3", COLD, True),
+        ("2.6e1", HOT, True),
+        (" 26", HOT, True),
+        ("25,5", HOT, False),
+        ("on", COLD, False),
+        ("nan", HOT, False),
+        ("inf", HOT, False),
+        ("-inf", COLD, False),
+        ("on", OPEN, True),
+        ("On", OPEN, False),
+        ("25.0", {"is": "equal", "value": "25"}, False),
+        ("", {"is": "equal", "value": ""}, True),
+        ("off", {"is": "not_equal", "value": "on"}, True),
+        ("on", {"is": "not_equal", "value": "on"}, False),
+        # Nothing fits an entity without a state, also not its own words.
+        ("unknown", {"is": "not_equal", "value": "on"}, False),
+        ("unavailable", {"is": "equal", "value": "unavailable"}, False),
+    ],
+)
+def test_every_comparison(
+    hass: HomeAssistant, state: str, comparison: Item, *, fits: bool
+) -> None:
+    hass.states.async_set(KITCHEN, state)
+
+    found = fill_now(hass, {**comparison, "color": "red"})
+
+    assert found == ("red" if fits else "black")
+
+
 class TestColors:
-    @pytest.mark.parametrize(
-        ("state", "rule", "fits"),
-        [
-            ("24.9", HOT, False),
-            ("25", HOT, False),
-            ("25.0", HOT, False),
-            ("25.1", HOT, True),
-            ("-3", {"is": "below", "value": -2.5}, True),
-            ("-2.5", {"is": "below", "value": -2.5}, False),
-            ("-2", {"is": "below", "value": -2.5}, False),
-            *(
-                (state, {"is": comparison, "value": 0}, False)
-                for state in ("on", "", "nan", "inf", "-inf", "unknown")
-                for comparison in ("above", "below")
-            ),
-            ("on", OPEN, True),
-            ("On", OPEN, False),
-            ("off", OPEN, False),
-            ("25.0", {"is": "equal", "value": "25"}, False),
-            ("off", {"is": "not_equal", "value": "on"}, True),
-            ("on", {"is": "not_equal", "value": "on"}, False),
-            ("", {"is": "equal", "value": ""}, True),
-            # Nothing fits an entity without a state, also not its own words.
-            ("unavailable", {"is": "not_equal", "value": "on"}, False),
-            ("unknown", {"is": "not_equal", "value": "on"}, False),
-            ("unavailable", {"is": "equal", "value": "unavailable"}, False),
-        ],
-    )
-    async def test_every_comparison(
-        self, hass: HomeAssistant, draw: Studio, state: str, rule: Item, *, fits: bool
-    ) -> None:
-        hass.states.async_set(KITCHEN, state)
-
-        found = await color_of(draw, {"color": "red"} | rule)
-
-        assert found == ("red" if fits else "black")
-
     @pytest.mark.parametrize(
         ("state", "wanted"), [("30", "red"), ("25", "yellow"), ("20", "black")]
     )
@@ -334,6 +343,21 @@ class TestColors:
         # So the color comes when the entity does.
         assert compiled.dependencies.entities == {KITCHEN}
 
+    async def test_each_element_warns_once_of_a_missing_entity(
+        self, hass: HomeAssistant, draw: Studio
+    ) -> None:
+        hass.states.async_remove(KITCHEN)
+        note = bound()
+        note["bindings"] |= {"color": rules(HOT), "stroke_fill": rules(WARM)}
+        shape = colored(box(), fill=rules(HOT), outline=rules(WARM, entity=DOOR))
+
+        warnings = warned(await draw.compiled([note, shape]))
+
+        assert [(one["itemId"], one["field"], one["entity"]) for one in warnings] == [
+            (note["id"], "value", KITCHEN),
+            (shape["id"], "fill", KITCHEN),
+        ]
+
     async def test_it_works_beside_the_value_and_a_template(self, draw: Studio) -> None:
         both = bound(before="Now: ")
         both["bindings"]["color"] = rules(WARM)
@@ -374,36 +398,20 @@ class TestVisibility:
         assert there.yaml == always.yaml
         assert there.item_bounds == always.item_bounds
 
-    @pytest.mark.parametrize(
-        ("state", "when", "shown"),
-        [
-            ("on", {"is": "not_equal", "value": "off"}, True),
-            ("unavailable", {"is": "not_equal", "value": "off"}, False),
-            ("unknown", {"is": "not_equal", "value": "off"}, False),
-            (None, {"is": "not_equal", "value": "off"}, False),
-            ("26", {"is": "above", "value": 25}, True),
-            ("25", {"is": "above", "value": 25}, False),
-            ("on", {"is": "above", "value": -1}, False),
-        ],
-    )
-    async def test_when_it_is_shown(
-        self,
-        hass: HomeAssistant,
-        draw: Studio,
-        state: str | None,
-        when: Item,
-        *,
-        shown: bool,
+    @pytest.mark.parametrize("state", ["unavailable", None])
+    async def test_an_entity_without_a_state_hides_and_only_a_missing_one_warns(
+        self, hass: HomeAssistant, draw: Studio, state: str | None
     ) -> None:
         hass.states.async_remove(DOOR)
-        if state is not None:
+        if state:
             hass.states.async_set(DOOR, state)
+        not_off = {"is": "not_equal", "value": "off"}
 
-        compiled = await draw.compiled([shown_when(text(), when)])
+        compiled = await draw.compiled([shown_when(text(), not_off)])
 
-        assert (compiled.elements != []) == shown
-        missing = [(one["code"], one["field"]) for one in warned(compiled)]
-        assert missing == ([] if state else [("entity_missing", "visible")])
+        assert compiled.elements == []
+        warnings = [(one["code"], one["field"]) for one in warned(compiled)]
+        assert warnings == ([] if state else [("entity_missing", "visible")])
 
     @pytest.mark.parametrize(
         "items",
@@ -541,41 +549,63 @@ class TestColorsOfAnotherPalette:
 
     async def test_a_display_without_a_color_asks_for_it(self, call: Call) -> None:
         here = checked([colored(text(), color=rules(HOT))])
+        there = here["display"] | {"palette": "bw"}
 
-        response = await call(
-            "change_display",
-            dashboard=here,
-            display=here["display"],
-            colorMap={"red": "black"},
-        )
+        async def moved(**choices: Any) -> tuple[list[Item], str]:
+            answer = await call(
+                "change_display", dashboard=here, display=there, **choices
+            )
+            result = answer["result"]
+            [item] = result["content"]["items"]
+            [rule] = item["bindings"]["color"]["rules"]
+            return result["colorsToMap"], rule["color"]
 
-        [item] = response["result"]["content"]["items"]
-        assert item["bindings"]["color"]["rules"][0]["color"] == "black"
-
-
-TEMPLATES = {
-    "above": "{{ 'red' if states('sensor.kitchen') | float(25) > 25 else 'black' }}",
-    "words": (
-        "{{ 'red' if states('sensor.kitchen') == 'on' else 'yellow' if "
-        "states('sensor.kitchen') not in ['off', 'unknown', 'unavailable'] "
-        "else 'black' }}"
-    ),
-}
+        asked, _color = await moved()
+        assert [one["source"] for one in asked] == ["red"]
+        assert await moved(colorMap={"red": "white"}) == ([], "white")
 
 
-@pytest.mark.parametrize("state", ["26", "25", "on", "off", "", "unavailable", None])
-@pytest.mark.parametrize("kind", TEMPLATES)
-async def test_the_template_that_the_editor_starts_with_changes_nothing(
-    hass: HomeAssistant, draw: Studio, kind: str, state: str | None
-) -> None:
-    """The same templates are in `entity-rules.test.ts`."""
-    hass.states.async_remove(KITCHEN)
-    if state is not None:
-        hass.states.async_set(KITCHEN, state)
-    not_off = {"is": "not_equal", "value": "off", "color": "yellow"}
-    chosen = {"above": [HOT], "words": [{**OPEN, "color": "red"}, not_off]}[kind]
-    templated = {**text(), "expressions": {"color": TEMPLATES[kind]}}
+# What the editor writes: `entity-rules.test.ts` checks the same file.
+TEMPLATES = json.loads(Path("tests/fixtures/rule_templates.json").read_text("utf-8"))
+STATES = (
+    *("26", "25", "24", "2.6e1", " 26", "25,5", "-3"),
+    *("inf", "-inf", "nan", "1e999"),
+    *("on", "off", "", "{{door}}", "it's {% \\", "unknown", "unavailable", None),
+)
 
-    [element] = (await draw.compiled([templated])).elements
 
-    assert element["color"] == await color_of(draw, *chosen)
+class TestTheTemplateThatTheEditorStartsWith:
+    """It gives the same as the rules, for every state."""
+
+    @pytest.fixture(params=STATES)
+    def _state(self, hass: HomeAssistant, request: pytest.FixtureRequest) -> None:
+        hass.states.async_remove(KITCHEN)
+        if request.param is not None:
+            hass.states.async_set(KITCHEN, request.param)
+
+    @pytest.mark.usefixtures("_state")
+    async def test_for_colors(self, hass: HomeAssistant, draw: Studio) -> None:
+        def shape(number: int, template: str) -> Item:
+            item = box(fill="black")
+            item["id"] = f"r{number}"
+            return item | {"expressions": {"fill": template}}
+
+        colors = TEMPLATES["colors"]
+        items = [shape(n, one["template"]) for n, one in enumerate(colors)]
+
+        compiled = await draw.compiled([container("c", items)])
+
+        wanted = [fill_now(hass, *one["rules"]) for one in colors]
+        assert [element["fill"] for element in compiled.elements] == wanted
+
+    @pytest.mark.usefixtures("_state")
+    async def test_for_the_visibility(self, draw: Studio) -> None:
+        for one in TEMPLATES["conditions"]:
+            ruled = {"bindings": {"visible": only_when(one["when"], KITCHEN)}}
+            templated = {"expressions": {"visible": one["template"]}}
+            shown = [
+                len((await draw.compiled([container("c", [text() | how])])).elements)
+                for how in (ruled, templated)
+            ]
+
+            assert shown[0] == shown[1], one

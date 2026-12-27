@@ -41,6 +41,7 @@ describe("seedExpression", () => {
 
   it("escapes quotes in text", () => {
     expect(seedExpression("it's")).toBe(String.raw`{{ 'it\'s' }}`);
+    expect(seedExpression("{a}")).toBe("{{ '{a}' }}");
   });
 
   it("stands for no value with none", () => {

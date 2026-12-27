@@ -12,6 +12,7 @@ import {
   setDisplayNumber,
   setItemBinding,
   setItemExpression,
+  startingExpression,
   setItemNumber,
   toggleItemState,
   resetPrimitiveFields,
@@ -486,11 +487,29 @@ describe("a color and the visibility that depend on an entity", () => {
 
     const { bindings, expressions } = dashboard.items[0];
     expect(bindings).toBeUndefined();
-    expect(expressions?.color).toContain("'red' if states('sensor.kitchen')");
-    expect(expressions?.color).toContain("else 'black'");
+    expect(expressions?.color).toMatch(/^\{\{ 'red' if .* else 'black' \}\}$/);
     expect(expressions?.visible).toBe(
       "{{ states('binary_sensor.door') == 'on' }}"
     );
+  });
+
+  it("stay when a template with them would be too long to store", () => {
+    const dashboard = ruled();
+    const long = String.fromCharCode(92).repeat(255);
+    const rules = Array.from({ length: 4 }, () => ({
+      is: "equal" as const,
+      value: long,
+      color: "red",
+    }));
+    const binding = { kind: "rules", entity: "sensor.kitchen", rules } as const;
+    setItemBinding(dashboard, "t", "color", binding);
+
+    setItemExpression(dashboard, "t", "color", undefined);
+
+    const [item] = dashboard.items;
+    expect(startingExpression(item, "color")).toBeUndefined();
+    expect(item.bindings?.color).toEqual(binding);
+    expect(item).not.toHaveProperty("expressions");
   });
 });
 

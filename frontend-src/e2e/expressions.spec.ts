@@ -356,22 +356,10 @@ test.describe("the value of an entity", () => {
   });
 });
 
-test("a color and a visibility with rules say so, and go back one by one", async ({
-  page,
-}) => {
-  const entity = "sensor.kitchen_temperature";
-  const bindings = {
-    color: {
-      kind: "rules",
-      entity,
-      rules: [{ is: "above", value: 25, color: "red" }],
-    },
-    visible: {
-      kind: "condition",
-      entity,
-      when: { is: "not_equal", value: "off" },
-    },
-  };
+const KITCHEN = "sensor.kitchen_temperature";
+
+/** Pastes a copy of the reading whose fields depend on an entity, as the YAML can say. */
+const pasteWithBindings = async (page: Page, bindings: object) => {
   await page.keyboard.press("Control+c");
   await page.evaluate((ruled) => {
     const key = "opendisplay_studio.clipboard";
@@ -383,6 +371,24 @@ test("a color and a visibility with rules say so, and go back one by one", async
   await openDashboard(page, "Hallway overview");
   await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
   await page.keyboard.press("Control+v");
+};
+
+test("a color and a visibility with rules say so, and go back one by one", async ({
+  page,
+}) => {
+  const bindings = {
+    color: {
+      kind: "rules",
+      entity: KITCHEN,
+      rules: [{ is: "above", value: 25, color: "red" }],
+    },
+    visible: {
+      kind: "condition",
+      entity: KITCHEN,
+      when: { is: "not_equal", value: "off" },
+    },
+  };
+  await pasteWithBindings(page, bindings);
 
   await expect(
     page.getByText("Only shown in some states of Kitchen temperature")
@@ -397,7 +403,8 @@ test("a color and a visibility with rules say so, and go back one by one", async
   await expect(page.getByText("Always shown")).toBeVisible();
   await toggle(page, "color").click();
   await expect(editor(page, "color")).toHaveValue(
-    `{{ 'red' if states('${entity}') | float(25) > 25 else 'black' }}`
+    `{{ 'red' if is_number(states('${KITCHEN}')) and ` +
+      `states('${KITCHEN}') | float > 25 else 'black' }}`
   );
   await expect(
     page.getByRole("button", { name: "Remove rules: Color" })
@@ -407,5 +414,31 @@ test("a color and a visibility with rules say so, and go back one by one", async
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(
     page.getByRole("button", { name: "Remove rules: Visible" })
+  ).toBeVisible();
+});
+
+test("rules stay when a template with them would be too long, which is said", async ({
+  page,
+}) => {
+  const value = "\\".repeat(255);
+  const rules = Array.from({ length: 4 }, () => ({
+    is: "equal",
+    value,
+    color: "red",
+  }));
+  await pasteWithBindings(page, {
+    color: { kind: "rules", entity: KITCHEN, rules },
+  });
+
+  await toggle(page, "color").click();
+
+  await expect(
+    page.getByText(
+      "This is too long for an expression, so nothing has changed."
+    )
+  ).toBeVisible();
+  await expect(editor(page, "color")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Remove rules: Color" })
   ).toBeVisible();
 });

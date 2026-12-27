@@ -60,6 +60,7 @@ import {
 import {
   furthest,
   isStorable,
+  isTemplateTooLong,
   keepCornersApart,
   MAX_WIDGET_PADDING,
   MAX_NAME_LENGTH,
@@ -732,7 +733,7 @@ const literalOf = (item: StudioItem, key: string): unknown => {
   return Object.entries(item.primitive).find(([name]) => name === key)?.[1];
 };
 
-const startingExpression = (item: StudioItem, key: string): string => {
+const templateFor = (item: StudioItem, key: string): string => {
   const binding = item.bindings?.[key];
   switch (binding?.kind) {
     case "entity":
@@ -744,6 +745,15 @@ const startingExpression = (item: StudioItem, key: string): string => {
     default:
       return seedExpression(literalOf(item, key));
   }
+};
+
+/** The template a field starts with, or `undefined` if it would be too long to be stored. */
+export const startingExpression = (
+  item: StudioItem,
+  key: string
+): string | undefined => {
+  const template = templateFor(item, key);
+  return isTemplateTooLong(template) ? undefined : template;
 };
 
 /**
@@ -770,7 +780,8 @@ export const setItemBinding = (
  * Give a field an expression, or with `null` take it back to its literal. The literal
  * stays in the item either way. With `undefined` the field starts from an expression
  * that yields its current value, or does the same as the entity it depends on. A field has
- * an expression or a binding, never both, so an expression replaces the binding.
+ * an expression or a binding, never both, so an expression replaces the binding. Without a
+ * `startingExpression` nothing changes.
  */
 export const setItemExpression = (
   dashboard: Dashboard,
@@ -784,6 +795,7 @@ export const setItemExpression = (
     dropDriven(item, "expressions", [key]);
   } else {
     const expression = template ?? startingExpression(item, key);
+    if (expression === undefined) return;
     item.expressions = { ...item.expressions, [key]: expression };
     dropDriven(item, "bindings", [key]);
   }

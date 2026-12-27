@@ -884,6 +884,22 @@ export class OdsInspector extends LitElement {
     );
   }
 
+  /** Basic has no field for the visibility, but says why an Inklet comes and goes. */
+  private renderConditionNote(
+    item: StudioItem
+  ): TemplateResult | typeof nothing {
+    const name = this.rulesEntityName(item, VISIBLE_KEY);
+    if (name === undefined) return nothing;
+    return html`
+      <section class="inspector-section">
+        <div class="section-body">
+          <p class="field-help">${strings.entityRules.visible(name)}</p>
+          ${this.renderRulesNote(item, VISIBLE_KEY, strings.expression.visibleLabel)}
+        </div>
+      </section>
+    `;
+  }
+
   private renderCornerToggle(
     item: StudioItem
   ): TemplateResult | typeof nothing {
@@ -1582,7 +1598,11 @@ export class OdsInspector extends LitElement {
   private renderItemSections(item: StudioItem): TemplateResult {
     if (item.kind === "widget") {
       return html`
-        ${this.isBasic ? nothing : this.renderLayoutSection(item)}
+        ${
+          this.isBasic
+            ? this.renderConditionNote(item)
+            : this.renderLayoutSection(item)
+        }
         ${this.renderWidgetSettings(item)}
       `;
     }

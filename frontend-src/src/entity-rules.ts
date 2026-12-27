@@ -1,5 +1,6 @@
 import { isEntityBinding } from "./entity-value";
 import { quoted, VISIBLE_KEY } from "./expressions";
+import { ACCENT, PALETTE_COLORS } from "./palettes";
 import type {
   Binding,
   ColorRule,
@@ -11,6 +12,11 @@ import type {
 
 /** How many rules the backend takes for one color. */
 const MAX_COLOR_RULES = 4;
+/** The highest limit, with or without a minus, and the longest word it takes. */
+const MAX_LIMIT = 1e15;
+const MAX_STATE_LENGTH = 255;
+/** The colors it knows, whichever display has them. */
+const EVERY_COLOR = new Set([ACCENT, ...Object.values(PALETTE_COLORS).flat()]);
 /** What the state of an entity is without a value; then no rule fits. */
 const NO_STATES = ["unknown", "unavailable"];
 
@@ -28,26 +34,36 @@ const isComparison = (parts: Map<string, unknown>): boolean => {
   switch (parts.get("is")) {
     case "above":
     case "below":
-      return typeof value === "number";
+      return typeof value === "number" && Math.abs(value) <= MAX_LIMIT;
     case "equal":
     case "not_equal":
-      return typeof value === "string";
+      return (
+        typeof value === "string" &&
+        Array.from(value).length <= MAX_STATE_LENGTH
+      );
     default:
       return false;
   }
 };
 
-const isColorRule = (value: unknown): boolean => {
+const isColor = (value: unknown, field: PrimitiveField): boolean =>
+  value === null
+    ? Boolean(field.nullable)
+    : typeof value === "string" && EVERY_COLOR.has(value);
+
+const isColorRule = (value: unknown, field: PrimitiveField): boolean => {
   const parts = partsOf(value);
-  const color = parts.get("color");
   return (
     hasOnly(parts, "is", "value", "color") &&
     isComparison(parts) &&
-    (color === null || typeof color === "string")
+    isColor(parts.get("color"), field)
   );
 };
 
-const isRulesBinding = (value: unknown): value is RulesBinding => {
+const isRulesBinding = (
+  value: unknown,
+  field: PrimitiveField
+): value is RulesBinding => {
   const parts = partsOf(value);
   const rules = parts.get("rules");
   return (
@@ -57,7 +73,7 @@ const isRulesBinding = (value: unknown): value is RulesBinding => {
     Array.isArray(rules) &&
     rules.length > 0 &&
     rules.length <= MAX_COLOR_RULES &&
-    rules.every(isColorRule)
+    rules.every((rule) => isColorRule(rule, field))
   );
 };
 
@@ -84,30 +100,34 @@ export const isKnownBinding = (
 ): value is Binding => {
   if (key === VISIBLE_KEY) return isConditionBinding(value);
   const field = fields.find((candidate) => candidate.key === key);
-  if (field?.shape === "color") return isRulesBinding(value);
+  if (field?.shape === "color") return isRulesBinding(value, field);
   return Boolean(field?.entityValue) && isEntityBinding(value);
 };
 
 /**
- * What a template asks to find out whether a comparison fits. With its own limit as the
- * default, a state that is no number is neither above nor below it.
+ * What a template asks to find out whether a comparison fits, as the backend compares
+ * (`_fits` in `bound_values.py`). `inf` and `nan` are no numbers for `is_number` either.
  */
 const question = (
   entity: string,
   comparison: Comparison | ColorRule
 ): string => {
   const state = `states(${quoted(entity)})`;
+  const noneOf = (...words: string[]): string =>
+    `${state} not in [${words.map(quoted).join(", ")}]`;
   switch (comparison.is) {
     case "above":
-      return `${state} | float(${comparison.value}) > ${comparison.value}`;
+      return `is_number(${state}) and ${state} | float > ${comparison.value}`;
     case "below":
-      return `${state} | float(${comparison.value}) < ${comparison.value}`;
-    case "equal":
-      return `${state} == ${quoted(comparison.value)}`;
-    case "not_equal": {
-      const others = [comparison.value, ...NO_STATES].map(quoted).join(", ");
-      return `${state} not in [${others}]`;
+      return `is_number(${state}) and ${state} | float < ${comparison.value}`;
+    case "equal": {
+      const isEqual = `${state} == ${quoted(comparison.value)}`;
+      return NO_STATES.includes(comparison.value)
+        ? `${noneOf(...NO_STATES)} and ${isEqual}`
+        : isEqual;
     }
+    case "not_equal":
+      return noneOf(comparison.value, ...NO_STATES);
   }
 };
 

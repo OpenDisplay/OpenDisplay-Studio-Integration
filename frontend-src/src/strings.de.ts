@@ -1593,6 +1593,7 @@ export const german: StringsOverride = {
   },
 
   expression: {
+    tooLong: "Das ist zu lang für einen Ausdruck, darum ändert sich nichts.",
     scalingLocked: (names: string): string =>
       `Die Gruppe kann nicht skaliert werden: Position oder Größe von ${names} ` +
       `wird von einem Ausdruck bestimmt`,

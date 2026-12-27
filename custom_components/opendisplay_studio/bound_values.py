@@ -37,8 +37,9 @@ class BoundValues:
 
     # Still with the templates, but without `bindings`.
     items: list[dict[str, Any]]
-    # The entity of each field that depends on one, by the id of its item.
-    entities: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The first field that reads each entity of an item, by the id of the item. The one
+    # for the visibility comes before all others.
+    fields: dict[str, dict[str, str]] = field(default_factory=dict)
     # Those of them that Home Assistant does not have.
     missing: set[str] = field(default_factory=set)
 
@@ -65,11 +66,12 @@ def note_bound_values(resolution: Resolution, bound: BoundValues) -> None:
     """
     Add the entities that decide what is shown to what a picture depends on.
 
-    Those that are missing get a warning. `resolution` has the values of the templates.
-    What is hidden is left out: nobody sees it, so it must not wake a display. Only the
-    condition that hides an element counts, because it can show it again.
+    Each element warns once of one that is missing. `resolution` has the values of the
+    templates. What is hidden is left out: nobody sees it, so it must not wake a
+    display. Only the condition that hides an element counts, because it can show it
+    again.
     """
-    if bound.entities:
+    if bound.fields:
         _note(resolution.items, resolution, bound)
 
 
@@ -77,7 +79,7 @@ def _note(
     items: list[dict[str, Any]], resolution: Resolution, bound: BoundValues
 ) -> None:
     for item in items:
-        for key, entity in bound.entities.get(item["id"], {}).items():
+        for entity, key in bound.fields.get(item["id"], {}).items():
             if item["hidden"] and key != VISIBLE:
                 continue
             resolution.entities.add(entity)
@@ -99,6 +101,7 @@ class _Reader:
         self._language = language
         self._bound = bound
         self._provider = EntityStateProvider()
+        self._read: dict[str, dict[str, Any]] = {}
 
     def item(self, item: dict[str, Any]) -> dict[str, Any]:
         """Return an item without bindings; what is hidden keeps its literals."""
@@ -119,11 +122,13 @@ class _Reader:
     def _data(self, item: dict[str, Any], key: str) -> dict[str, Any]:
         """Read the entity of a field, and note that the picture depends on it."""
         entity = item[BINDINGS][key]["entity"]
-        self._bound.entities.setdefault(item["id"], {})[key] = entity
-        data = self._provider.current(self._hass, entity, self._language)
-        if data["missing"]:
-            self._bound.missing.add(entity)
-        return data
+        self._bound.fields.setdefault(item["id"], {}).setdefault(entity, key)
+        if entity not in self._read:
+            data = self._provider.current(self._hass, entity, self._language)
+            self._read[entity] = data
+            if data["missing"]:
+                self._bound.missing.add(entity)
+        return self._read[entity]
 
     def _field_value(self, item: dict[str, Any], key: str) -> str | None:
         binding = item[BINDINGS][key]

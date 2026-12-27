@@ -537,8 +537,8 @@ bindings:
   list, as with `[21.5]` or `21,5`. Only `None` is no text.
 
 A color of a primitive and the visibility of any element can depend on an entity in the same map.
-The properties cannot make this yet. They say which entity it is, and **Remove rules** takes the
-field back to its normal color or to always shown. Until then it is written in the YAML tab:
+The properties cannot make this yet. They say which entity it is, also for an Inklet in Basic, and
+**Remove rules** takes the field back to its normal color or to always shown. Until then it is written in the YAML tab:
 
 ```yaml
 bindings:
@@ -568,12 +568,14 @@ bindings:
 - If no rule fits, the color is the normal one, which is stored beside the rules and can be changed
   without losing them. A fill that can be empty can also be made empty by a rule (`color: null`).
 - Nothing fits an entity that is missing, `unavailable` or `unknown`, also not `not_equal`: a color
-  is the normal one, and the element is hidden. A missing entity gives a warning too.
+  is the normal one, and the element is hidden. Each element also warns once of a missing entity.
 - An element that is hidden by hand stays hidden. With a container everything in it is hidden, and a
   layout closes the gap.
 - The ODL tab shows the color of this moment, and leaves out what is hidden now.
 - Another palette also changes the colors of rules, and an import asks for their entities.
-- The `{}` toggle starts a template that does the same. A reset removes the rules of a color.
+- The `{}` toggle starts a template that does the same. If it would have more than the 2048
+  characters that can be stored, the rules stay and the editor says so. A reset removes the rules
+  of a color.
 - The colors of the lines, axes and legend of a plot, Color markup in a text, options of Inklets and
   the background of a container have no rules.
 

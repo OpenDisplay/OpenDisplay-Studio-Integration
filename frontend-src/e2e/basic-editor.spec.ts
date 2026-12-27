@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openGallery } from "./helpers";
+import {
+  importFile,
+  lastCall,
+  openGallery,
+  skipEntities,
+  storedDashboardFile,
+} from "./helpers";
 
 /** The basic editor: choose it when a dashboard is created, cut the screen, fill the regions. */
 
@@ -463,4 +469,35 @@ test("the basic editor marks example data even after deselection", async ({
   await expect(badge).toBeVisible();
   await page.getByRole("button", { name: "Layout", exact: true }).click();
   await expect(badge).toBeVisible();
+});
+
+test("an Inklet that depends on an entity says so, and can always be shown again", async ({
+  page,
+}) => {
+  const file = JSON.parse(storedDashboardFile("version-2-basic"));
+  file.dashboard.items[0].bindings = {
+    visible: {
+      kind: "condition",
+      entity: "binary_sensor.door",
+      when: { is: "equal", value: "on" },
+    },
+  };
+  await importFile(page, JSON.stringify(file));
+  await skipEntities(page);
+  await page.getByRole("button", { name: "Region A" }).click();
+  const note = page.getByText(
+    "Only shown in some states of binary_sensor.door"
+  );
+  await expect(note).toBeVisible();
+  // Only what is there can be taken away.
+  await expect(page.locator('[data-toggle="visible"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Remove rules: Visible" }).click();
+
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Remove rules/ })).toHaveCount(
+    0
+  );
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(note).toBeVisible();
 });

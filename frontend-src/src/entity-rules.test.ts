@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import fixture from "../../tests/fixtures/rule_templates.json";
 import {
   conditionTemplate,
   isKnownBinding,
@@ -10,6 +11,7 @@ import type { ColorRule, Comparison, RulesBinding } from "./types";
 
 const KITCHEN = "sensor.kitchen";
 const HOT: ColorRule = { is: "above", value: 25, color: "red" };
+const EMPTY: ColorRule = { ...HOT, color: null };
 
 const rules = (...chosen: ColorRule[]): RulesBinding => ({
   kind: "rules",
@@ -29,7 +31,8 @@ describe("what depends on an entity", () => {
     isKnownBinding(key, value, fieldsOf(type));
 
   it("is known for each color of a primitive and the visibility of any element", () => {
-    expect(known("fill", rules({ ...HOT, color: null }))).toBe(true);
+    expect(known("fill", rules(EMPTY))).toBe(true);
+    expect(known("fill", rules({ ...HOT, color: "accent" }))).toBe(true);
     expect(known("outline", rules(HOT, HOT, HOT, HOT))).toBe(true);
     expect(known("visible", onlyWhen({ is: "equal", value: "" }), "")).toBe(
       true
@@ -60,49 +63,40 @@ describe("what depends on an entity", () => {
       onlyWhen({ is: "between", value: 25 } as unknown as Comparison),
     ],
     ["nothing", "fill", null],
+    ["no color where there must be one", "outline", rules(EMPTY)],
+    ["a color that no display has", "fill", rules({ ...HOT, color: "pink" })],
+    [
+      "a limit that is too high",
+      "visible",
+      onlyWhen({ is: "above", value: 2e15 }),
+    ],
+    [
+      "a word that no state can be",
+      "visible",
+      onlyWhen({ is: "equal", value: "x".repeat(256) }),
+    ],
   ])("is not known with %s", (_name, key, value) => {
     expect(known(key, value)).toBe(false);
   });
 });
 
-/** `test_entity_rules.py` has the same templates, and compares what they give. */
+/** `test_entity_rules.py` draws the templates of this file and compares what they give. */
 describe("the template that starts from rules", () => {
-  const words: ColorRule[] = [
-    { is: "equal", value: "on", color: "red" },
-    { is: "not_equal", value: "off", color: "yellow" },
-  ];
+  it.each(fixture.colors)("has $name", ({ rules: chosen, template }) => {
+    expect(rulesTemplate(rules(...(chosen as ColorRule[])), "black")).toBe(
+      template
+    );
+  });
 
-  it.each<[string, ColorRule[], string]>([
-    [
-      "a limit",
-      [HOT],
-      "{{ 'red' if states('sensor.kitchen') | float(25) > 25 else 'black' }}",
-    ],
-    [
-      "words",
-      words,
-      "{{ 'red' if states('sensor.kitchen') == 'on' else 'yellow' if " +
-        "states('sensor.kitchen') not in ['off', 'unknown', 'unavailable'] " +
-        "else 'black' }}",
-    ],
-  ])("has %s", (_name, chosen, template) => {
-    expect(rulesTemplate(rules(...chosen), "black")).toBe(template);
+  // A container takes no other kind of template for the visibility.
+  it.each(fixture.conditions)("is one expression for $name", (one) => {
+    const template = conditionTemplate(onlyWhen(one.when as Comparison));
+
+    expect(template).toBe(one.template);
+    expect(isSingleExpression(template)).toBe(true);
   });
 
   it("has no color where there is none", () => {
-    const hollow = rules({ ...HOT, color: null });
-
-    expect(rulesTemplate(hollow, null)).toMatch(
-      /^\{\{ none if .* else none \}\}$/
-    );
-  });
-
-  it("is one expression for a condition, which a container can have", () => {
-    const template = conditionTemplate(onlyWhen({ is: "below", value: -2.5 }));
-
-    expect(template).toBe(
-      "{{ states('sensor.kitchen') | float(-2.5) < -2.5 }}"
-    );
-    expect(isSingleExpression(template)).toBe(true);
+    expect(rulesTemplate(rules(HOT), null)).toMatch(/ else none \}\}$/);
   });
 });
