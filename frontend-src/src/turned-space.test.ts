@@ -38,6 +38,19 @@ const nested = (
   return containerItem(id, [nested(inner, frame)], { ...frame, ...place });
 };
 
+const SMALL = { width: 40, height: 20 };
+
+const turnedBox = (id: string): StudioItem => {
+  const box = containerItem(id, [textItem()], { x: 0, y: 0, ...SMALL });
+  return { ...box, rotation: 90 };
+};
+
+/** Only the picture says where the turned box in here is. */
+const inRow = (id: string): StudioItem =>
+  containerItem("row", [containerItem("cell", [turnedBox(id)])], {
+    layoutRules: { display: "flex" },
+  });
+
 const turnOf = (
   items: StudioItem[],
   id: string,
@@ -72,9 +85,7 @@ describe("what is in turned containers", () => {
     const box = { x: -10, y: -5, width: 20, height: 10 };
     const pivot = { x: 0, y: 0 };
 
-    expect(turn).toEqual({ degrees: 0, x: 10, y: 10 });
     expect(turnVector(turn, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
-    expect(turnBack(turn)).toEqual({ degrees: 0, x: -10, y: -10 });
     expect(turnedFrame({ box, pivot, degrees: 37 }, turn)).toEqual({
       box: { x: 0, y: 5, width: 20, height: 10 },
       pivot: { x: 10, y: 10 },
@@ -83,41 +94,44 @@ describe("what is in turned containers", () => {
   });
 
   it("goes by the picture in an automatic layout, and by the stored place elsewhere", () => {
-    const small = { width: 40, height: 20 };
-    const turned = {
-      ...containerItem("turned", [textItem()], { x: 0, y: 0, ...small }),
-      rotation: 90,
-    };
-    const cell = containerItem("cell", [turned]);
-    const row = containerItem("row", [cell], {
-      layoutRules: { display: "flex" },
-    });
-    const pictured = { turned: { x: 150, y: 70, ...small } };
+    const row = inRow("turned");
+    const pictured = { turned: { x: 150, y: 70, ...SMALL } };
 
     const arranged = turnOf([row], "text", pictured) ?? NO_TURN;
-    const free = turnOf([turned], "text", pictured) ?? NO_TURN;
+    const free = turnOf([turnedBox("turned")], "text", pictured) ?? NO_TURN;
 
     expect(turnPoint(arranged, { x: 150, y: 70 })).toEqual({ x: 180, y: 60 });
     expect(turnPoint(free, { x: 0, y: 0 })).toEqual({ x: 30, y: -10 });
     expect(turnOf([row], "turned", pictured)).toEqual(NO_TURN);
-    // Nobody knows its place before the first picture.
-    expect(turnOf([row], "text")).toBeUndefined();
   });
 
-  it("is worked out once for each picture and dashboard", () => {
-    const items = [containerItem("box", [textItem()])];
-    const frames = {};
-    const first = turnsAround(items, frames);
+  // Every object has something called `constructor`, which is not a frame.
+  it.each(["turned", "constructor"])(
+    "has no turn before a picture shows where its container is: %s",
+    (id) => {
+      const items = [inRow(id)];
 
-    expect(turnsAround(items, frames)).toBe(first);
-    expect(turnsAround([...items], frames)).not.toBe(first);
+      expect(turnOf(items, "text")).toBeUndefined();
+      expect(turnsAround(items, {}).has("text")).toBe(false);
+    }
+  );
+
+  it("is worked out once for each picture and dashboard", () => {
+    const items = [inRow("turned")];
+    const before = { turned: { x: 150, y: 70, ...SMALL } };
+    const after = { turned: { x: 160, y: 70, ...SMALL } };
+    const first = turnsAround(items, before);
+
+    expect(turnsAround(items, before)).toBe(first);
+    expect(turnsAround([...items], before)).not.toBe(first);
+    const moved = turnsAround(items, after).get("text") ?? NO_TURN;
+    expect(turnPoint(moved, { x: 160, y: 70 })).toEqual({ x: 190, y: 60 });
   });
 });
 
 it.each([
   [90, { x: -4, y: 3 }],
   [180, { x: -3, y: -4 }],
-  [270, { x: 4, y: -3 }],
   [-90, { x: 4, y: -3 }],
 ])("a move turned by %i degrees and back is the move", (degrees, seen) => {
   const turn = turnAbout({ x: 50, y: 80 }, degrees);

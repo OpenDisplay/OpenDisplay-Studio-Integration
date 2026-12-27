@@ -6,7 +6,7 @@
  * results are those of `quarter_turn.py`. `y` goes down, and degrees are clockwise.
  */
 
-import { keptPerPicture } from "./canvas-frames";
+import { boundsFor, keptPerPicture } from "./canvas-frames";
 import { rotationOf, wrapDegrees, type Position } from "./rotation";
 import { absoluteBox, isContainer, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
@@ -21,7 +21,7 @@ export interface Turn extends Position {
 }
 
 /** An upright box, and by how much it is turned about which point. */
-export interface TurnedFrame {
+interface TurnedFrame {
   box: ItemBounds;
   pivot: Position;
   degrees: number;
@@ -120,7 +120,9 @@ const findTurns = (
     turns.set(item.id, around);
     if (!isContainer(item)) continue;
     const degrees = ownRotation(item);
-    const frame = arranged ? frames[item.id] : absoluteBox(item, offset);
+    const frame = arranged
+      ? boundsFor(frames, item.id)
+      : absoluteBox(item, offset);
     if (degrees === 0) inside.set(item.id, around);
     else if (frame) {
       const own = turnAbout(framePoint(frame), degrees);

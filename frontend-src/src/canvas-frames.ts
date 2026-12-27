@@ -3,11 +3,18 @@ import type { StudioItem, ItemBounds } from "./types";
 
 type Bounds = Record<string, ItemBounds>;
 
+/** The box of an item. An id can also be called as something that every object has. */
+export const boundsFor = (
+  bounds: Bounds,
+  id: string
+): ItemBounds | undefined =>
+  Object.hasOwn(bounds, id) ? bounds[id] : undefined;
+
 const findFrames = (items: StudioItem[], pictured: Bounds): Bounds => {
   const frames = { ...pictured };
   let shift = { x: 0, y: 0 };
   for (const { item, offset, arranged } of withOffsets(items)) {
-    const frame = pictured[item.id];
+    const frame = boundsFor(pictured, item.id);
     if (arranged) {
       if (frame) {
         const { x, y } = frame;
