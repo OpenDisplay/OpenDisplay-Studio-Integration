@@ -79,6 +79,11 @@ export class OdsSvgDialog extends LitElement {
     this.failure = "";
   }
 
+  private refuse(error: unknown): void {
+    this.useText(this.text);
+    this.failure = drawingFailure(error, this.left);
+  }
+
   private onInput(event: Event): void {
     this.useText(inputValue(event));
   }
@@ -91,7 +96,7 @@ export class OdsSvgDialog extends LitElement {
       const text = await readDrawing(event.detail.files[0]);
       if (round === this.round) this.useText(text);
     } catch (error) {
-      if (round === this.round) this.failure = drawingFailure(error, this.left);
+      if (round === this.round) this.refuse(error);
     }
   }
 
@@ -104,14 +109,18 @@ export class OdsSvgDialog extends LitElement {
       const checked = await api.checkDrawing(hass, text, left);
       if (round === this.round) this.checked = checked;
     } catch (error) {
-      if (round === this.round) this.failure = drawingFailure(error, left);
+      if (round === this.round) this.refuse(error);
     } finally {
       if (round === this.round) this.checking = false;
     }
   }
 
   private add(): void {
-    if (this.checked) emit(this, "drawing-add", { drawing: this.checked });
+    const { checked: drawing } = this;
+    if (!drawing) return;
+    if (drawing.url.length <= this.left) emit(this, "drawing-add", { drawing });
+    // Another picture took the room meanwhile.
+    else this.refuse({ code: "image_too_large" });
   }
 
   private renderField(): TemplateResult {

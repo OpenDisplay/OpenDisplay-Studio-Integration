@@ -29,6 +29,16 @@ const linedPicture = (width: number, height: number): string => {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
+/** The backend answers with a PNG, whatever a drawing is made of. */
+const pngPicture = (width: number, height: number): string => {
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  const context = canvas.getContext("2d");
+  if (context) context.fillStyle = "steelblue";
+  context?.fillRect(width / 10, height / 10, width * 0.8, height * 0.8);
+  return canvas.toDataURL("image/png");
+};
+
 /** Home Assistant's local media: it keeps one file for each name, as the real one does. */
 export class MockPhotos {
   /** The names of the media folders in `configuration.yaml`. */
@@ -94,11 +104,12 @@ export class MockPhotos {
   /** Checks nothing in an SVG drawing, and waits like the photos for the dialog. */
   public async check(text: string, left: number): Promise<CheckedDrawing> {
     if (this.drawingRefusal) throw refusal(this.drawingRefusal, "refused");
-    const shown = await this.preview();
+    const { width, height } = await this.preview();
+    const picture = pngPicture(width, height);
     const bytes = String.fromCharCode(...new TextEncoder().encode(text));
     const url = `data:image/svg+xml;base64,${btoa(bytes)}`;
     if (url.length > left) throw refusal("image_too_large", "too large");
-    return { ...shown, url, ignored: this.ignored };
+    return { picture, width, height, url, ignored: this.ignored };
   }
 
   public browse(mediaContentId: unknown): object {

@@ -231,7 +231,12 @@ import {
 import { withRotation } from "./rotation";
 import { turnableIds, turnRight } from "./turn-items";
 import { matchingLayout, withFittingLayout } from "./ready-made-layouts";
-import { keepInReach, snapToGrid, workingArea } from "./geometry";
+import {
+  constrainItem,
+  keepInReach,
+  snapToGrid,
+  workingArea,
+} from "./geometry";
 import { canvasFrames } from "./canvas-frames";
 import { CatalogWatch } from "./catalog-watch";
 import {
@@ -540,6 +545,9 @@ interface TemplateSpot {
   target: PasteTarget;
   center?: Offset;
 }
+
+/** Where an element of the library goes, with its middle at this point of the display. */
+type Landing = TemplateSpot & Offset;
 
 /** A group that comes into the open dashboard: from a file, or as a template with its spot. */
 interface GroupSource {
@@ -1000,8 +1008,8 @@ export class OdsApp extends LitElement {
   );
   /** The photo whose visible part is being chosen. It must stay the same until then. */
   @state() private photoInDialog?: PhotoInDialog;
-  /** Where the drawing goes that the dialog asks for. Without a point, its entry was clicked. */
-  @state() private drawingQuestion?: { dashboardId: string; point?: Offset };
+  /** Where the drawing goes that the dialog asks for. Without a spot, its entry was clicked. */
+  @state() private drawingQuestion?: { dashboardId: string; spot?: Landing };
   /** The drawing for the new element, while that is added. */
   private newDrawing?: CheckedDrawing;
   @state() private isKeepingPicture = false;
@@ -2343,6 +2351,7 @@ export class OdsApp extends LitElement {
     this.pendingLayoutChoice = undefined;
     this.pendingSettings = undefined;
     this.pendingConversion = undefined;
+    this.closeDrawing();
     this.photo.stop();
     this.templates.close();
     this.dropLayoutChange();
@@ -4072,9 +4081,17 @@ export class OdsApp extends LitElement {
     this.closePhotoPart();
   }
 
-  private askForDrawing(point?: Offset): void {
-    const dashboardId = this.current?.id;
-    if (dashboardId) this.drawingQuestion = { dashboardId, point };
+  private askForDrawing(spot?: Landing): void {
+    const { current } = this;
+    if (!current || this.isFull(current)) return;
+    this.drawingQuestion = { dashboardId: current.id, spot };
+  }
+
+  /** Whether the dashboard has no place for a drawing, and says why. */
+  private isFull(dashboard: Dashboard): boolean {
+    if (roomLeft(dashboard) > 0) return false;
+    this.refusal = strings.svgDrawing.full(String(MAX_ITEMS));
+    return true;
   }
 
   private get canAskForDrawing(): boolean {
@@ -4087,10 +4104,12 @@ export class OdsApp extends LitElement {
   }
 
   private onDrawingAdd(event: OdsEvent<"drawing-add">): void {
-    const point = this.drawingQuestion?.point;
+    const spot = this.drawingQuestion?.spot;
     this.closeDrawing();
+    // A photo that was uploaded meanwhile can have taken the last place.
+    if (!this.current || this.isFull(this.current)) return;
     this.newDrawing = event.detail.drawing;
-    if (point) this.dropFromCatalog(DRAWING_ENTRY, point);
+    if (spot) this.putAt(DRAWING_ENTRY, spot, this.current);
     else this.addByClick(DRAWING_ENTRY);
     this.newDrawing = undefined;
   }
@@ -4188,7 +4207,10 @@ export class OdsApp extends LitElement {
     const { primitives, newDrawing } = this;
     const primitive = value === DRAWING_ENTRY ? "dlimg" : type;
     const item = createPrimitiveItem(primitives, primitive, x, y, dashboard);
-    return item && newDrawing ? drawnImage(item, newDrawing) : item;
+    if (!item || !newDrawing) return item;
+    const drawn = drawnImage(item, newDrawing, { x, y });
+    constrainItem(drawn, dashboard);
+    return drawn;
   }
 
   private createFromCatalog(
@@ -4281,7 +4303,7 @@ export class OdsApp extends LitElement {
     value: string,
     point: Offset,
     dashboard: Dashboard
-  ): (TemplateSpot & Offset) | undefined {
+  ): Landing | undefined {
     const place = this.catalogPlace(
       value,
       this.catalogPoint(dashboard, point, this.snapEnabled)
@@ -4305,10 +4327,11 @@ export class OdsApp extends LitElement {
     }
     const dropped = this.landing(value, point, dashboard);
     if (!dropped) return;
-    if (value === DRAWING_ENTRY && !this.newDrawing) {
-      this.askForDrawing(point);
-      return;
-    }
+    if (value === DRAWING_ENTRY) this.askForDrawing(dropped);
+    else this.putAt(value, dropped, dashboard);
+  }
+
+  private putAt(value: string, dropped: Landing, dashboard: Dashboard): void {
     const { target, x, y } = dropped;
     const templateId = templateIdOf(value);
     if (templateId !== undefined) {

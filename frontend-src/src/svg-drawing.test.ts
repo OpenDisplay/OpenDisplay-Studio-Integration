@@ -85,15 +85,16 @@ describe("the frame of a new drawing", () => {
     expect(drawingFrame(drawing, { width: 160, height: 120 })).toEqual(frame);
   });
 
-  it("has the middle of a new Image, and shows all of the drawing", () => {
+  it("has its middle where it was dropped, and shows all of the drawing", () => {
     const primitive = { type: "dlimg", x: 20, y: 10, xsize: 160, ysize: 120 };
     const image = { id: "one", primitive } as PrimitiveItem;
     const size = { width: 10, height: 20 };
     const drawing = { ...size, url: "data:", picture: "", ignored: [] };
 
-    const drawn = drawnImage(image, drawing).primitive as DlimgPrimitive;
+    const drawn = drawnImage(image, drawing, { x: 45, y: 100 })
+      .primitive as DlimgPrimitive;
 
-    const frame = { x: 70, y: 10, xsize: 60, ysize: 120 };
+    const frame = { x: 15, y: 40, xsize: 60, ysize: 120 };
     const look = { url: "data:", resize_method: "contain" };
     expect(drawn).toEqual({ type: "dlimg", ...frame, ...look });
   });

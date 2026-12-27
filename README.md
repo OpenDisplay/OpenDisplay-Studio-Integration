@@ -286,7 +286,7 @@ part is where it belongs, or use the arrow keys, and press **Use this part**. **
 
 For a logo, choose **SVG drawing** in the Library of an Advanced dashboard. Paste the text of the
 drawing or choose its file, press **Check** and then **Add to dashboard**. Studio draws no text in it, so turn
-text into paths in your drawing program first. The dialog names everything that is left out.
+text into paths in your drawing program first. The dialog says what kinds of content were left out.
 
 If a photo looks pale or too dark on your display, move **Brightness**, **Contrast** and **Color strength**
 under **Appearance**. In the middle, at 0, the photo is as it was, and the arrow beside a slider goes back

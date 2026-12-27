@@ -2628,6 +2628,8 @@ export const strings = {
     noRoom: (left: string): string =>
       `The drawing does not fit into the dashboard, which has ${left} KB left for pictures. ` +
       "Remove another picture that is in the dashboard, or make the drawing simpler.",
+    full: (limit: string): string =>
+      `The dashboard already has ${limit} elements, the most it can have. Delete one first.`,
     failed: (reason: string): string =>
       `The drawing cannot be checked: ${reason}`,
     /** `Refusal` and `Problem` of the backend, and a file that is none. */
@@ -2649,7 +2651,7 @@ export const strings = {
         "It can have 50 together.",
       no_size:
         "The drawing needs a “viewBox”, or a width and a height. " +
-        "No side can be more than 1,000 times as long as the other.",
+        "Its sides can be from 0.001 to 1,000,000 long, and none more than 1,000 times the other.",
       nothing_to_draw:
         "Nothing is left to draw. Studio draws no text: turn it into paths in your drawing program.",
       unavailable: "This Home Assistant cannot draw SVG.",

@@ -2605,6 +2605,8 @@ export const german: StringsOverride = {
     noRoom: (left) =>
       `Die Zeichnung passt nicht ins Dashboard, das noch ${left} KB für Bilder frei hat. ` +
       "Entferne ein anderes Bild, das im Dashboard ist, oder vereinfache die Zeichnung.",
+    full: (limit) =>
+      `Das Dashboard hat schon ${limit} Elemente, mehr sind nicht möglich. Lösche zuerst eines.`,
     failed: (reason) => `Die Zeichnung lässt sich nicht prüfen: ${reason}`,
     reasons: {
       too_long: "Die Zeichnung ist zu lang. Sie kann höchstens 100 KB haben.",
@@ -2624,7 +2626,7 @@ export const german: StringsOverride = {
         "Markierungen. Möglich sind zusammen 50.",
       no_size:
         "Die Zeichnung braucht eine „viewBox“ oder eine Breite und eine Höhe. " +
-        "Keine Seite darf mehr als 1.000-mal so lang sein wie die andere.",
+        "Ihre Seiten können 0,001 bis 1.000.000 lang sein, und keine mehr als 1.000-mal so lang wie die andere.",
       nothing_to_draw:
         "Es bleibt nichts zu zeichnen. Studio zeichnet keinen Text: Wandle ihn in deinem Zeichenprogramm in Pfade um.",
       unavailable: "Dieses Home Assistant kann kein SVG zeichnen.",

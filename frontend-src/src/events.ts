@@ -191,9 +191,10 @@ export interface OdsEventMap {
     clientY: number;
   };
   "photo-cancel": undefined;
-  /** The dialog for the visible part of the selected photo is opened, or closed again. */
+  /** The dialog for an SVG drawing is done, with a checked one or without. */
   "drawing-add": { drawing: CheckedDrawing };
   "drawing-close": undefined;
+  /** The dialog for the visible part of the selected photo is opened, or closed again. */
   "photo-part-open": undefined;
   "photo-part-close": undefined;
   /** Without a part, the choice is removed. */

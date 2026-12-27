@@ -5,6 +5,7 @@ import {
   finishCommands,
   holdRowOverRoot,
   lastCall,
+  libraryItem,
   loseVersions,
   letGoOverRoot,
   onCommand,
@@ -439,6 +440,24 @@ test("a choice that is being carried out cannot be left or made twice", async ({
 
   await expect(newer(page)).toHaveCount(0);
   expect(await callCount(page, CREATE)).toBe(1);
+});
+
+test("a drawing is not added to the version that took the place of its dashboard", async ({
+  page,
+}) => {
+  await openKitchen(page);
+  await rename(page, "Mine");
+  await saveElsewhere(page, { name: "Theirs" });
+  await onCommand(page, UPDATE, "wait");
+  await save(page);
+  await libraryItem(page, "SVG drawing").click();
+  await expect(page.locator("ods-svg-dialog dialog")).toBeVisible();
+
+  await finishCommands(page);
+  await choose(page, "Open the newer version");
+
+  await expect(nameField(page)).toHaveValue("Theirs");
+  await expect(page.locator("ods-svg-dialog")).toHaveCount(0);
 });
 
 test("the focus stays in the dialog when the choices change", async ({

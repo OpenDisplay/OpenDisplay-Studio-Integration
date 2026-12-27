@@ -7144,6 +7144,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		leftOut: "Not everything can be shown",
 		add: "Add to dashboard",
 		noRoom: (e) => `The drawing does not fit into the dashboard, which has ${e} KB left for pictures. Remove another picture that is in the dashboard, or make the drawing simpler.`,
+		full: (e) => `The dashboard already has ${e} elements, the most it can have. Delete one first.`,
 		failed: (e) => `The drawing cannot be checked: ${e}`,
 		reasons: {
 			too_long: "The drawing is too long. It can have 100 KB at most.",
@@ -7153,7 +7154,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 			too_deep: "Something in the drawing repeats itself, or too many groups are inside each other. Ungroup some of them in your drawing program.",
 			too_many_shapes: "The drawing has too many shapes. It can have 2,000, and repeated ones count each time.",
 			too_many_effects: "The drawing has too many effects: filters, masks, patterns, clipping paths and markers. It can have 50 together.",
-			no_size: "The drawing needs a “viewBox”, or a width and a height. No side can be more than 1,000 times as long as the other.",
+			no_size: "The drawing needs a “viewBox”, or a width and a height. Its sides can be from 0.001 to 1,000,000 long, and none more than 1,000 times the other.",
 			nothing_to_draw: "Nothing is left to draw. Studio draws no text: turn it into paths in your drawing program.",
 			unavailable: "This Home Assistant cannot draw SVG.",
 			too_slow: "It takes too long to draw this. Make the drawing simpler, with fewer effects.",
@@ -11642,6 +11643,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 		leftOut: "Nicht alles kann gezeigt werden",
 		add: "Zum Dashboard hinzufügen",
 		noRoom: (e) => `Die Zeichnung passt nicht ins Dashboard, das noch ${e} KB für Bilder frei hat. Entferne ein anderes Bild, das im Dashboard ist, oder vereinfache die Zeichnung.`,
+		full: (e) => `Das Dashboard hat schon ${e} Elemente, mehr sind nicht möglich. Lösche zuerst eines.`,
 		failed: (e) => `Die Zeichnung lässt sich nicht prüfen: ${e}`,
 		reasons: {
 			too_long: "Die Zeichnung ist zu lang. Sie kann höchstens 100 KB haben.",
@@ -11651,7 +11653,7 @@ var wc = 60, Tc = 3600, Ec = (e, t) => {
 			too_deep: "Etwas in der Zeichnung wiederholt sich selbst, oder zu viele Gruppen liegen ineinander. Löse einige davon in deinem Zeichenprogramm auf.",
 			too_many_shapes: "Die Zeichnung hat zu viele Formen. Möglich sind 2.000, und wiederholte zählen jedes Mal.",
 			too_many_effects: "Die Zeichnung hat zu viele Effekte: Filter, Masken, Muster, Beschneidungspfade und Markierungen. Möglich sind zusammen 50.",
-			no_size: "Die Zeichnung braucht eine „viewBox“ oder eine Breite und eine Höhe. Keine Seite darf mehr als 1.000-mal so lang sein wie die andere.",
+			no_size: "Die Zeichnung braucht eine „viewBox“ oder eine Breite und eine Höhe. Ihre Seiten können 0,001 bis 1.000.000 lang sein, und keine mehr als 1.000-mal so lang wie die andere.",
 			nothing_to_draw: "Es bleibt nichts zu zeichnen. Studio zeichnet keinen Text: Wandle ihn in deinem Zeichenprogramm in Pfade um.",
 			unavailable: "Dieses Home Assistant kann kein SVG zeichnen.",
 			too_slow: "Das Zeichnen dauert zu lange. Vereinfache die Zeichnung und nimm weniger Effekte.",
@@ -15372,15 +15374,15 @@ var cx = {
 		width: r(e.width),
 		height: r(e.height)
 	};
-}, dw = (e, t) => {
-	let { primitive: n } = e;
-	if (n.type !== "dlimg") return e;
-	let r = {
-		width: n.xsize,
-		height: n.ysize
-	}, { width: i, height: a } = uw(t, r), o = {
-		x: n.x + Math.round((r.width - i) / 2),
-		y: n.y + Math.round((r.height - a) / 2),
+}, dw = (e, t, n) => {
+	let { primitive: r } = e;
+	if (r.type !== "dlimg") return e;
+	let { width: i, height: a } = uw(t, {
+		width: r.xsize,
+		height: r.ysize
+	}), o = {
+		x: Math.round(n.x - i / 2),
+		y: Math.round(n.y - a / 2),
 		xsize: i,
 		ysize: a,
 		resize_method: "contain"
@@ -15388,7 +15390,7 @@ var cx = {
 	return {
 		...e,
 		primitive: {
-			...n,
+			...r,
 			url: t.url,
 			...o
 		}
@@ -43588,6 +43590,9 @@ var UG = class extends z {
 	useText(e) {
 		this.round += 1, this.text = e, this.checking = !1, this.checked = void 0, this.failure = "";
 	}
+	refuse(e) {
+		this.useText(this.text), this.failure = cw(e, this.left);
+	}
 	onInput(e) {
 		this.useText(jS(e));
 	}
@@ -43598,7 +43603,7 @@ var UG = class extends z {
 			let n = await sw(e.detail.files[0]);
 			t === this.round && this.useText(n);
 		} catch (e) {
-			t === this.round && (this.failure = cw(e, this.left));
+			t === this.round && this.refuse(e);
 		}
 	}
 	async check() {
@@ -43609,13 +43614,14 @@ var UG = class extends z {
 			let i = await ST(t, n, r);
 			e === this.round && (this.checked = i);
 		} catch (t) {
-			e === this.round && (this.failure = cw(t, r));
+			e === this.round && this.refuse(t);
 		} finally {
 			e === this.round && (this.checking = !1);
 		}
 	}
 	add() {
-		this.checked && G(this, "drawing-add", { drawing: this.checked });
+		let { checked: e } = this;
+		e && (e.url.length <= this.left ? G(this, "drawing-add", { drawing: e }) : this.refuse({ code: "image_too_large" }));
 	}
 	renderField() {
 		let e = M.svgDrawing;
@@ -45157,7 +45163,7 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 		this.loadDisplayDevices();
 	}
 	leaveCurrentItems() {
-		this.previewRequest++, this.preview = void 0, this.canvas?.cancelDrag(), this.inspector?.cancelDrag(), this.pendingLayout = void 0, this.pendingLayoutChoice = void 0, this.pendingSettings = void 0, this.pendingConversion = void 0, this.photo.stop(), this.templates.close(), this.dropLayoutChange(), this.pendingDeleteIds = [], this.dropSettings(), this.itemsReplaced = !0, this.clearSelection();
+		this.previewRequest++, this.preview = void 0, this.canvas?.cancelDrag(), this.inspector?.cancelDrag(), this.pendingLayout = void 0, this.pendingLayoutChoice = void 0, this.pendingSettings = void 0, this.pendingConversion = void 0, this.closeDrawing(), this.photo.stop(), this.templates.close(), this.dropLayoutChange(), this.pendingDeleteIds = [], this.dropSettings(), this.itemsReplaced = !0, this.clearSelection();
 	}
 	openAction(e, t) {
 		this.clearErrors(), this.dashboardDraft = structuredClone(e), this.dashboardDialog = t;
@@ -46114,11 +46120,14 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 		!t || !this.cutPhoto || (this.mutate((n) => Jg(n, t.itemId, e.detail.part)), this.closePhotoPart());
 	}
 	askForDrawing(e) {
-		let t = this.current?.id;
-		t && (this.drawingQuestion = {
-			dashboardId: t,
-			point: e
+		let { current: t } = this;
+		!t || this.isFull(t) || (this.drawingQuestion = {
+			dashboardId: t.id,
+			spot: e
 		});
+	}
+	isFull(e) {
+		return Nr(e) > 0 ? !1 : (this.refusal = M.svgDrawing.full("256"), !0);
 	}
 	get canAskForDrawing() {
 		let { view: e, current: t, drawingQuestion: n } = this;
@@ -46128,8 +46137,8 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 		this.drawingQuestion = void 0;
 	}
 	onDrawingAdd(e) {
-		let t = this.drawingQuestion?.point;
-		this.closeDrawing(), this.newDrawing = e.detail.drawing, t ? this.dropFromCatalog(iw, t) : this.addByClick(iw), this.newDrawing = void 0;
+		let t = this.drawingQuestion?.spot;
+		this.closeDrawing(), !(!this.current || this.isFull(this.current)) && (this.newDrawing = e.detail.drawing, t ? this.putAt(iw, t, this.current) : this.addByClick(iw), this.newDrawing = void 0);
 	}
 	renderDrawingDialog() {
 		return !this.drawingQuestion || !this.current ? R : L`
@@ -46192,7 +46201,12 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 			return e ? Zg(e, t, n, r) : void 0;
 		}
 		let { primitives: s, newDrawing: c } = this, l = Qg(s, e === iw ? "dlimg" : o, t, n, r);
-		return l && c ? dw(l, c) : l;
+		if (!l || !c) return l;
+		let u = dw(l, c, {
+			x: t,
+			y: n
+		});
+		return yi(u, r), u;
 	}
 	createFromCatalog(e, t, n, r) {
 		let [i, a] = e.split(":");
@@ -46265,23 +46279,21 @@ var ZG = (e, t) => E(e.items, t).map((e) => e.id), QG = "opendisplay_studio.clip
 			return;
 		}
 		let r = this.landing(e, t, n);
-		if (!r) return;
-		if (e === iw && !this.newDrawing) {
-			this.askForDrawing(t);
+		r && (e === iw ? this.askForDrawing(r) : this.putAt(e, r, n));
+	}
+	putAt(e, t, n) {
+		let { target: r, x: i, y: a } = t, o = Aj(e);
+		if (o !== void 0) {
+			this.insertTemplate(o, t);
 			return;
 		}
-		let { target: i, x: a, y: o } = r, s = Aj(e);
-		if (s !== void 0) {
-			this.insertTemplate(s, r);
+		let s = w(n.items, r.parentId ?? "");
+		if (!s || !S(s)) {
+			this.addAt(e, i, a, r.parentId);
 			return;
 		}
-		let c = w(n.items, i.parentId ?? "");
-		if (!c || !S(c)) {
-			this.addAt(e, a, o, i.parentId);
-			return;
-		}
-		let l = this.createFromCatalog(e, a, o, n);
-		l && this.addToLayout(l, i);
+		let c = this.createFromCatalog(e, i, a, n);
+		c && this.addToLayout(c, r);
 	}
 	get usesSnapSize() {
 		let { current: e, snapEnabled: t } = this;

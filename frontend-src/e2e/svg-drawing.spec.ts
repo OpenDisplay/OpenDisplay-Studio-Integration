@@ -12,6 +12,7 @@ import {
   childrenOf,
   container,
   expectNothingChanged,
+  inklet,
   items,
   outline,
   pointAt,
@@ -49,7 +50,18 @@ const paste = async (page: Page, text = SVG) => {
 test("a pasted drawing is checked, added and undone, by click and by drop", async ({
   page,
 }) => {
-  await open(page, [container("row", "Row", 120, { mode: "row" })]);
+  const wide = ["One", "Two", "Three"].map((name) =>
+    inklet(name, name, { w: 110 })
+  );
+  const rules = {
+    display: "flex",
+    direction: "row",
+    wrap: true,
+    gap: 0,
+  } as const;
+  await open(page, [
+    container("row", "Row", 100, rules, wide, { height: 180 }),
+  ]);
   await openDashboard(page, "Logos");
   await libraryItem(page, "SVG drawing").click();
   await expect(field(page)).toBeFocused();
@@ -66,7 +78,10 @@ test("a pasted drawing is checked, added and undone, by click and by drop", asyn
   await expect(add(page)).toBeDisabled();
   await button(page, "Check").click();
   await expect(picture(page)).toBeVisible();
-  await expect(picture(page)).not.toHaveAttribute("src", ADDRESS);
+  await expect(picture(page)).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/
+  );
   await add(page).click();
   await expect(dialog(page)).toHaveCount(0);
   const [, added] = await items(page);
@@ -83,11 +98,18 @@ test("a pasted drawing is checked, added and undone, by click and by drop", asyn
   const entry = middleOf(await boxOf(libraryItem(page, "SVG drawing")));
   await page.mouse.move(entry.x, entry.y);
   await page.mouse.down();
-  await pointAt(page, 190, 150);
+  await pointAt(page, 280, 130);
   await page.mouse.up();
+  await page.evaluate(() => {
+    window.__ODS_E2E__.photos.previewSize = { width: 10, height: 100 };
+  });
   await paste(page);
   await add(page).click();
-  expect(await childrenOf(page, "row")).toMatchObject([{ primitive: FRAME }]);
+  // It goes where the marker was, although so narrow a drawing fits after the second one.
+  const [first, dropped, ...others] = await childrenOf(page, "row");
+  expect(first.name).toBe("One");
+  expect(dropped).toMatchObject({ primitive: { ...FRAME, xsize: 12 } });
+  expect(others.map(({ name }) => name)).toEqual(["Two", "Three"]);
   await button(page, "Undo").click();
   await expect(button(page, "Undo")).toBeDisabled();
 });

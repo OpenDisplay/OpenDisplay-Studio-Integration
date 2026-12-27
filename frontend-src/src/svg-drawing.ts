@@ -1,6 +1,7 @@
 import { codeFrom, messageFrom } from "./error-message";
 import { wholeKilobytes } from "./kept-picture";
 import { strings } from "./strings";
+import type { Offset } from "./tree";
 import type { CheckedDrawing, PrimitiveItem } from "./types";
 
 /** SVG drawings that are pasted as text or come from a file. The backend cleans them. */
@@ -71,17 +72,18 @@ export const drawingFrame = (drawing: Size, room: Size): Size => {
   return { width: side(drawing.width), height: side(drawing.height) };
 };
 
-/** A new Image with a drawing in it, which fits into the room of the Image around its middle. */
+/** A new Image with a drawing in it, which fits into the room of the Image, around `middle`. */
 export const drawnImage = (
   image: PrimitiveItem,
-  drawing: CheckedDrawing
+  drawing: CheckedDrawing,
+  middle: Offset
 ): PrimitiveItem => {
   const { primitive } = image;
   if (primitive.type !== "dlimg") return image;
   const room = { width: primitive.xsize, height: primitive.ysize };
   const { width: xsize, height: ysize } = drawingFrame(drawing, room);
-  const x = primitive.x + Math.round((room.width - xsize) / 2);
-  const y = primitive.y + Math.round((room.height - ysize) / 2);
+  const x = Math.round(middle.x - xsize / 2);
+  const y = Math.round(middle.y - ysize / 2);
   const frame = { x, y, xsize, ysize, resize_method: "contain" as const };
   return { ...image, primitive: { ...primitive, url: drawing.url, ...frame } };
 };
