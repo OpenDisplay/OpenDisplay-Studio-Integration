@@ -633,11 +633,17 @@ bindings:
   the background of a container have no rules.
 
 Images can come from web or data URLs, camera or image entities, allowed local files under
-`/local/` or `/media/`, or Media Sources that resolve to readable files. Local image files
+`/local/` or `/media/`, or Media Sources that resolve to readable files. An address of text to
+speech is refused before its text gets to a speech service. Local image files
 have a 16 MiB limit, web images 32 MiB. Each image has 10 s to load. A photo stands upright,
 whichever way the camera was held (EXIF). The backend leaves out any
 image that cannot be loaded or decoded, and plots without numeric Recorder history, and reports
 warnings.
+
+A `data:` address with a PNG, JPEG, WebP or GIF in base64 can be longer than the 2,048 characters of
+other addresses. All `data:` addresses of Image elements in one dashboard have at most 400,000
+characters together. The error names the element and how much is left, and a stored dashboard above
+the limit is shown as broken.
 
 A dashboard can store which part of a photo stays when it fills its frame (`focus_x` and `focus_y`,
 with `cover` and `crop`): 0 keeps the left or the top edge, 100 the right or the bottom one, and
@@ -981,7 +987,8 @@ call it.
 - The error of a failed upload names the display, also when only one was chosen. For the action and
   for **Send to device** alike it repeats what OpenDisplay says if that is translated and holds no
   web address. Bluetooth addresses are taken out, also in the log. If OpenDisplay could not download the picture, Studio always uses its own text. The
-  details of errors it does not repeat are only in the HA log, without addresses.
+  details of errors it does not repeat are only in the HA log, without addresses. So are errors
+  while Studio reads the condition of a display, notes a send or makes the problem report.
 - Once HA is stopping, no further upload starts, and the displays left count as failed.
 
 While an automation is open, its form shows raw data for up to five seconds after a change to the

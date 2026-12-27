@@ -109,18 +109,22 @@ jobs:
     env:
       PART: 1
     steps: &test-steps
-      - uses: actions/checkout@v7
+      - &checkout-studio
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.studio }}
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - &setup-python
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/download-artifact@v8
+      - &download-wheels
+        uses: actions/download-artifact@v8
         with:
           name: wheels
           path: build/wheels
-      - name: Install the wheels in a clean environment
+      - &install-wheels
+        name: Install the wheels in a clean environment
         id: install
         env:
           HOME_ASSISTANT: ${{ needs.build.outputs.tested }}
@@ -173,6 +177,26 @@ jobs:
     env:
       PART: 2
     steps: *test-steps
+
+  # The other jobs have the color library of Home Assistant's own OpenDisplay, which is too
+  # old for Studio. There these tests are left out, and Studio draws in full color.
+  colors:
+    name: Test the colors of displays
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout-studio
+      - *setup-python
+      - *download-wheels
+      - *install-wheels
+      - name: Exchange the color library
+        run: python -m pip install -r requirements_colors.txt
+      - name: Test
+        # It fails if it finds no test.
+        run: python -m pytest tests/colors --junitxml=build/results/pytest.xml
+      - name: Refuse skipped tests
+        run: python -m scripts.integration.skipped_tests build/results/pytest.xml
 
   missing-wheel:
     name: Set up Studio without a wheel of odl-taffy
@@ -306,7 +330,7 @@ jobs:
   # as passed on GitHub, so this one always runs and fails unless all others succeeded.
   checks:
     name: Checks
-    needs: [build, tests-1, tests-2, missing-wheel, legacy-dashboards]
+    needs: [build, tests-1, tests-2, colors, missing-wheel, legacy-dashboards]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

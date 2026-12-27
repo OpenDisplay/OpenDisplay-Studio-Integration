@@ -97,7 +97,15 @@ class ContainedDrawing:
         self._measure = measure
         self._fit = fit
         self.turned = TurnedItems(compiled, self._size, margin, fit, measure)
-        self._replaced: set[str] = set()
+        self._own_turned = {
+            placed.item["id"]
+            for placed in compiled.touchable
+            if compiled.measured_primitives.get(placed.item["id"], {}).get("rotation")
+        }
+        # Where the touch areas among the primitives with a turn of their own are seen.
+        self.seen_boxes: dict[str, Box] = {}
+        # The items that the renderer could not draw.
+        self.replaced: set[str] = set()
         self._compiled_parts = [
             *zip(compiled.element_items, compiled.elements, strict=True),
             *((MARK_ID, element) for element in mark),
@@ -136,14 +144,24 @@ class ContainedDrawing:
         moved = translate_elements(elements, self._margin, self._margin)
         # The renderer turns what it draws of an element now, so it is measured last.
         return [
-            (
-                item_id,
-                await self.turned.async_turned(item_id, element)
-                if can_turn and item_id in self.turned
-                else await async_sharp(element, self._measure),
-            )
+            (item_id, await self._async_turned(item_id, element, can_turn=can_turn))
             for (item_id, can_turn, _), element in zip(explicit, moved, strict=True)
         ]
+
+    async def _async_turned(
+        self, item_id: str, element: dict[str, Any], *, can_turn: bool
+    ) -> dict[str, Any]:
+        """Return an element as the renderer gets it, and note where it is touched."""
+        drawn = (
+            await self.turned.async_turned(item_id, element)
+            if can_turn and item_id in self.turned
+            else await async_sharp(element, self._measure)
+        )
+        if item_id in self._own_turned:
+            box = Box(**self._bounds[item_id])
+            seen = await self.turned.async_seen_box(box, element, drawn)
+            self.seen_boxes[item_id] = seen
+        return drawn
 
     async def _async_contain(self, item_id: str, error: BaseException) -> None:
         if item_id == MARK_ID:
@@ -153,10 +171,10 @@ class ContainedDrawing:
         placeholder: list[dict[str, Any]] = []
         if item_id in self.example_messages:
             placeholder = self.example_messages.pop(item_id)
-        elif item_id not in self._replaced:
+        elif item_id not in self.replaced:
             self.source_prompts.pop(item_id, None)
             self.next_changes.pop(item_id, None)
-            self._replaced.add(item_id)
+            self.replaced.add(item_id)
             self.warnings[:] = [
                 warning
                 for warning in self.warnings

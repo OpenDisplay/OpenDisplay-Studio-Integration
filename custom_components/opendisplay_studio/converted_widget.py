@@ -23,7 +23,7 @@ from odl_renderer.measure import (  # type: ignore[import-untyped]
 from .automatic_layout import Arrangement, arrange
 from .bindings import BINDINGS
 from .flatten import translate_elements
-from .items import MAX_DEPTH, MAX_ITEMS, MAX_NAME_LENGTH, every_item
+from .items import MAX_DEPTH, MAX_ITEMS, MAX_NAME_LENGTH, TOUCH, every_item
 from .layout_rules import LAYOUT_RULES, layout_mode
 from .odl import Box, DisplayContext
 from .primitives import DEFAULT_PRIMITIVES
@@ -111,7 +111,7 @@ def converted_widget(
         "background": None,
         "children": children,
     }
-    for key in ("expressions", BINDINGS, LAYOUT_RULES, "rotation"):
+    for key in ("expressions", BINDINGS, LAYOUT_RULES, "rotation", TOUCH):
         if key in item:
             group[key] = deepcopy(item[key])
     parent = path[-2] if len(path) > 1 else None

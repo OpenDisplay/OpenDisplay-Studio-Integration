@@ -14,7 +14,8 @@ sends](#the-last-sends) and since when [its updates fail](#a-display-that-cannot
 also stores the [group templates](#group-templates) of the Library. The text of a message is never
 stored. For rules it keeps until when their triggers were checked, and for a [list of
 dashboards](#lists-of-dashboards) the place in it. Later it will also keep the user's own looks
-(ROADMAP 19.9).
+(ROADMAP 19.9). The options of the config entry keep only whether [AI assistants](#ai-assistants)
+may use Studio.
 
 A dashboard is `advanced` (the default) or `basic`, for good. A basic one is a grid of regions with
 one widget in each, and the backend sets the frames.
@@ -114,6 +115,25 @@ a time. The browser never loads the address itself, because it can be a camera o
 So no answer and no log repeats an address: a warning names it without password and query, a message
 of a camera or a media source that may hold one (`may_name_a_login` in `private_attributes.py`)
 becomes a fixed sentence, and an unexpected error is logged with its type and place only.
+`private_errors.py` takes web and Bluetooth addresses out of the errors of sending, of a dashboard
+that cannot be drawn at all, and of what Studio reads of a display, for the user and the log. The
+error of a single item or source keeps its text and traceback (`item_failures.py`), because the
+author of an Inklet needs them.
+
+A picture can be inside the dashboard: the `url` of an image is then a `data:` address, in capital
+or small letters. With a PNG, JPEG, WebP or GIF in base64 it may be longer than any other address,
+but all `data:` addresses of images together have at most 400,000 characters in one dashboard
+(`MAX_EMBEDDED_LENGTH`, counted in `items.py`). `versions.py` still keeps at most 5 MB for a
+dashboard: measured with one such picture and a short text, ten versions had 4.0 MB; with much
+else in the dashboard fewer are kept. The error names the element and how many characters are
+left. A picture in an option of an Inklet is not counted and keeps the limit of that option.
+`embed_image {url, width, height}` (`websocket_images.py`, administrators only) makes such an
+address with the loader of `image_preview` and stores nothing. The picture is upright, whole and
+just large enough to cover a frame of that size, as WebP with quality 80, 70 or 60: the first that
+has at most 400,000 characters by itself. A side above 16,383 pixels, the limit of WebP, is
+refused. The command does not know the dashboard, so the sum is only checked with it. Warnings and
+the address list of an import show only the kind of such a picture (`without_picture_data` in
+`validation.py`); addresses are still compared whole. The Code view shows it whole.
 
 For both preview and Media Source resolution, the backend performs the same
 steps:
@@ -278,6 +298,35 @@ stays in pixels of the dashboard. Only the picture is larger, so that the dashbo
 it was, and `ods-frame-cover` draws the hidden edges (`framed-picture.ts`). After a save `ods-app`
 composes the open dashboard again.
 
+### Touch areas
+
+Any item can have `touch: {name}`, which makes it a touch area (R 21.1). Areas with the same name do
+the same, so a name need not be unique. A dashboard has at most 50 areas, and the names of swipes
+and of the states `unknown` and `unavailable` cannot be used, in small or capital letters. The mark
+is part of the dashboard, so copies, templates, files and the YAML have it. The ODL does not. Nothing
+reacts to a tap yet.
+
+`touch_areas.py` is pure. It returns the areas of one picture after that is drawn, so templates,
+layouts and what failed are known. They are part of the `RenderedDashboard`, because a display goes on
+to show a picture when the dashboard is changed.
+
+- What is hidden, failed, draws nothing or lies outside of the display has no area. An Inklet that
+  asks for a source has one, and so has an empty container.
+- `box` is the upright box around what is seen of the item, after its own turn and those of the
+  containers around it, cut at the edge of the display. It is in pixels of the dashboard, before the
+  [margins](#margins) and the rotation of the display. For a primitive with a turn of its own,
+  `TurnedItems.async_seen_box` takes the element as the renderer gets it. Without a `pivot` there it
+  measures the ink, also that of an image or a plot, because the renderer turns about its middle.
+- `reach` is the box made at least 9 mm wide and high, but at most a quarter of the shorter side.
+  `pixels_per_mm` in `devices.py` reads how fine a display is. One that does not say it counts as 230
+  pixels per inch. The reach depends on the display and not on the picture, so it is not kept with it.
+- `area_at` says which area a point belongs to: of the boxes there the one drawn last, so a child
+  before its container. Only where there is no box it is the area with the nearest box whose reach
+  holds the point.
+
+`compose_preview` answers `touchAreas` with `itemId`, `name`, `box` and `reach`, for the display that
+the dashboard is linked to.
+
 ### Group templates
 
 `group_templates.py` stores the groups that were saved from the editor, in
@@ -414,8 +463,8 @@ else is wrong, `too_often` says that Studio ignores the rule until `ignoredUntil
 `rule_checks.py` checks the triggers while a panel listens. Home Assistant may have to load an
 integration for that, so a problem of a trigger can follow in the next message. It checks again when
 a rule changes, a config entry is loaded, or an entity comes, goes or gets another ID. A check that
-takes longer than 30 seconds is an `invalid_trigger`. That a helper in a `time` trigger is missing
-is noticed from Home Assistant 2026.8 on.
+takes longer than 30 seconds is an `invalid_trigger`. A `time` trigger whose helper is missing has
+the problem `trigger_missing`.
 
 **The triggers.** `armed_rules.py` (`ArmedRules`) has the triggers of each rule that is on, with the
 helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fires calls
@@ -423,9 +472,9 @@ helpers of Home Assistant (`async_listen_to` in `rule_triggers.py`). One that fi
 `variables` of a trigger are left out.
 
 - They begin before the event of the start of Home Assistant, so that a trigger can hear that.
-  Before 2026.8 they begin after it, as those of automations did. They end when Studio is unloaded,
-  and for one rule when it is changed, deleted or turned off, or its display is removed. A rule is
-  armed anew only if its triggers change, because a "for 5 minutes" begins again then.
+  They end when Studio is unloaded, and for one rule when it is changed, deleted or turned off, or
+  its display is removed. A rule is armed anew only if its triggers change, because a "for 5
+  minutes" begins again then.
 - Home Assistant plans a `time` and a `time_pattern` trigger ahead, and does not do so again in
   another time zone. When the zone is changed in the settings, Studio ends these at once and arms
   them like new ones, also those in a list. If one is refused then, the panel says so and it is
@@ -1306,7 +1355,30 @@ tells an error that ends the check by its type. `async_compile_dashboard` alone 
 - `without_values_of_home` in `expressions.py` is the one place that leaves out what follows the
   home. All pictures pass `PictureGate` before anything is loaded, and the renderer gets no session.
 - A media source counts as the web unless it is a file here (`media_source`, `image_upload`,
-  `ai_task`). Resolving another one can already send its address, such as a text to be spoken.
+  `ai_task`). Resolving another one can already send its address. A text to be spoken is never
+  resolved, wherever its address comes from: `images.py` refuses `media-source://tts/`.
+
+### AI assistants
+
+One switch, `assistants` in the options of the config entry, off by default. `config_flow.py` has its
+page. `assistant_access.py` follows it without a reload: it registers the API `opendisplay_studio`
+with `homeassistant.helpers.llm`, and unregisters it when the switch goes off or an unload of the
+entry begins, also one that then fails. Home Assistant may offer each registered API to all clients
+of its MCP Server, so off means not registered. Until the switch is on, neither `assistant_api.py`
+nor anything of `helpers.llm` is loaded.
+
+- Each call of a tool asks `async_refusal` again, because a chat keeps its tools after the switch
+  went off. Only an active administrator gets an answer. A voice device names no user, and the users
+  of Home Assistant itself, such as that of the Supervisor, are no persons.
+- An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
+  then refuses all of its tools. The page with the switch says so.
+- The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
+  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode,
+  the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
+  for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
+  without that, such as `nas.local/a.png`, stays in the name.
+- A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
+- No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 
 ### Deliveries
 

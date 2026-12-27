@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .coming_changes import Coming, Display, Plan, coming_changes, next_midnight
 from .const import DOMAIN, LOGGER, LONGEST_TIMER
+from .private_errors import traceback_without_addresses
 from .send_checks import dashboard_problem
 
 if TYPE_CHECKING:
@@ -70,9 +71,12 @@ class ComingToday:
         """Return what comes, or None if nobody knows."""
         try:
             coming = self._worked_out(device_id)
-        except Exception:  # noqa: BLE001 - the panel needs all the rest
+        except Exception as err:  # noqa: BLE001 - the panel needs all the rest
             if device_id not in self._failed:
-                LOGGER.exception("Could not work out what a display shows next")
+                LOGGER.error(
+                    "Could not work out what a display shows next:\n%s",
+                    traceback_without_addresses(err),
+                )
             self._failed.add(device_id)
             return None
         self._failed.discard(device_id)

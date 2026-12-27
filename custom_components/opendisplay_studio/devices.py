@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from hashlib import sha256
+from math import hypot
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from homeassistant.config_entries import ConfigEntryState
@@ -16,10 +17,11 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN, LOGGER, SENT_PREFIX
 from .palette import PALETTE_BY_COLOR_SCHEME, PALETTE_COLORS
+from .private_errors import traceback_without_addresses
 from .validation import ROTATIONS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import Context, HomeAssistant
@@ -71,6 +73,10 @@ def known_palette(color_scheme: Any) -> str | None:
     return PALETTE_BY_COLOR_SCHEME.get(str(getattr(color_scheme, "name", None)))
 
 
+# The configuration has 16 bits for the size of a panel.
+MOST_IN_CONFIGURATION: Final = 0xFFFF
+
+
 class _Panel(NamedTuple):
     """What the configuration of a display says about its panel."""
 
@@ -101,6 +107,21 @@ def _read_panel(runtime: Any) -> _Panel:
     # Its name is needed later.
     getattr(color_scheme, "name", None)
     return _Panel(width, height, color_scheme, getattr(panel, "rotation_enum", None))
+
+
+def _read_pixels_per_mm(runtime: Any) -> float | None:
+    """
+    Read how fine the pixels are, None for a panel without its size in millimeters.
+
+    That is measured along the diagonal, so it does not depend on which side is which.
+    """
+    panel = runtime.device_config.displays[0]
+    pixels = (panel.pixel_width, panel.pixel_height)
+    size = tuple(getattr(panel, f"active_{side}_mm", 0) for side in ("width", "height"))
+    # This also refuses what is no number.
+    if not all(0 < value <= MOST_IN_CONFIGURATION for value in (*pixels, *size)):
+        return None
+    return hypot(*pixels) / hypot(*size)
 
 
 def _read_power_mode(runtime: Any) -> object:
@@ -156,14 +177,9 @@ def _entry_device(
     return devices[0] if devices else None
 
 
-def _entry_name(entry: ConfigEntry, device: Any) -> str:
-    """
-    Return the name of an entry's device, or the title of the entry if it has none.
-
-    The registry of Home Assistant 2026.10 has a second type of device with the same
-    names. Older versions do not know that type, so it is not named here.
-    """
-    return str((device and (device.name_by_user or device.name)) or entry.title)
+def _entry_name(entry: ConfigEntry, device: dr.AnyDeviceEntry | None) -> str:
+    """Return the name of an entry's device, or the title of the entry without one."""
+    return (device and (device.name_by_user or device.name)) or entry.title
 
 
 def _loaded_data(entry: ConfigEntry) -> Any:
@@ -307,23 +323,22 @@ def list_known_displays(hass: HomeAssistant) -> list[dict[str, Any]]:
     return sorted(known, key=lambda display: str(display["name"]).casefold())
 
 
-def _entry_ids(device: Any) -> Iterable[str]:
+def entry_ids(device: dr.AnyDeviceEntry) -> set[str]:
     """
     Return the entries that a device belongs to.
 
-    Since Home Assistant 2026.8 that is one, and from 2026.10 on asking for more is
-    deprecated. Only the ID of a device that was split then still stands for several.
+    That is one, and asking for more is deprecated. Only the ID of a device that Home
+    Assistant has split still stands for several.
     """
-    if getattr(device, "is_composite_device", True):
-        entry_ids: set[str] = device.config_entries
-        return entry_ids
-    return (str(device.config_entry_id),)
+    if device.is_composite_device:
+        return device.config_entries
+    return {device.config_entry_id}
 
 
 def _display_entries(hass: HomeAssistant, device_id: str) -> Iterator[ConfigEntry]:
     """Go through the entries of a device that belong to OpenDisplay."""
     device = dr.async_get(hass).async_get(device_id)
-    for entry_id in _entry_ids(device) if device else ():
+    for entry_id in entry_ids(device) if device else ():
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None and entry.domain == OPENDISPLAY_DOMAIN:
             yield entry
@@ -393,6 +408,18 @@ def power_source(hass: HomeAssistant, device_id: str) -> Power:
         "SOLAR": "battery",
     }
     return sources.get(next(names, None), "unknown")
+
+
+def pixels_per_mm(hass: HomeAssistant, device_id: str) -> float | None:
+    """Return how fine the pixels of a display are, None if it does not say its size."""
+    entries = _display_entries(hass, device_id)
+    loaded = ((entry, _loaded_data(entry)) for entry in entries)
+    densities = (
+        _read_safely(hass, entry, runtime, _read_pixels_per_mm)
+        for entry, runtime in loaded
+        if runtime is not None
+    )
+    return next(densities, None)
 
 
 def png_digest(png: bytes) -> str:
@@ -516,9 +543,11 @@ async def async_upload(
         # does, and a picture that it queued before can land on this one later. Only its
         # image entity tells.
         is_certain = has_arrived and bool(states or not can_answer)
-    except Exception:  # noqa: BLE001
+    except Exception as err:  # noqa: BLE001
         # The upload itself has ended. Its picture is just not remembered.
-        LOGGER.exception("Could not note how an upload ended")
+        LOGGER.error(
+            "Could not note how an upload ended:\n%s", traceback_without_addresses(err)
+        )
     finally:
         # Other sends may wait for this.
         sent_pictures.finish(upload, states, has_arrived=is_certain)

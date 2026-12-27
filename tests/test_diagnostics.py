@@ -138,6 +138,7 @@ def private_primitive(primitive_type: str) -> dict[str, Any]:
     definition = DEFAULT_PRIMITIVES.definition(primitive_type)
     return {
         "id": marker(),
+        "touch": {"name": marker()},
         "name": marker(),
         "kind": "primitive",
         "primitive": {"type": primitive_type, **private_fields(definition["fields"])},
@@ -423,7 +424,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
 ) -> None:
     dashboard = dashboard_with(
         [
-            text("a", anchor="mm") | {"expressions": {"value": "{{ 1 }}"}},
+            text("a", anchor="mm")
+            | {"expressions": {"value": "{{ 1 }}"}, "touch": {"name": "Next"}},
             container("c", [text("b", x=3, y=4)], fillsWidth=True, fillsHeight=False)
             | {"hidden": True},
             widget_item("battery", frame={"x": 1, "y": 2, "width": 90, "height": 80})
@@ -448,6 +450,8 @@ async def test_the_outline_shows_the_structure_that_was_stored(
     assert label["anchor"] == "mm"
     assert label["font"] == "bundled"
     assert label["templates"] == ["value"]
+    assert label["isTouchArea"] is True
+    assert "isTouchArea" not in box
     assert box["kind"] == "container"
     assert box["hidden"] is True
     assert (box["fillsWidth"], box["fillsHeight"]) == (True, False)
@@ -1168,24 +1172,28 @@ async def test_a_missing_package_does_not_hide_the_other_versions(
     ("attribute", "part"),
     [("widgets", "inklets"), ("dashboards", "dashboards")],
 )
-async def test_a_part_that_fails_leaves_the_others(
+async def test_a_part_that_fails_leaves_the_others(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     entry: ConfigEntry,
     storage: dict[str, Any],
     attribute: str,
     part: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await load(hass, storage, advanced_dashboard(), automatic_dashboard())
 
     class Broken:
         def __getattr__(self, name: str) -> Any:
-            raise RuntimeError(marker())
+            message = f"{marker()} C4:DE:E2:01:02:AF"
+            raise RuntimeError(message)
 
     setattr(hass.data[DOMAIN], attribute, Broken())
 
     report = await async_get_config_entry_diagnostics(hass, entry)
 
     assert report[part]["error"]["kind"] == "RuntimeError"
+    assert "RuntimeError" in caplog.text
+    assert "01:02" not in caplog.text
     assert report["versions"]["studio"] == INTEGRATION_VERSION
     assert report["displays"]["count"] == 0
     if attribute == "widgets":

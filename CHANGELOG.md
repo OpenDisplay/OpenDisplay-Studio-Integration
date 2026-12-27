@@ -444,6 +444,10 @@
 - Copy the schedule of a display to another one of the same size. Press "Copy to another display" in
   its details. Studio shows what will change there before it replaces anything, and names each
   dashboard that does not fit. Afterwards you can change each display on its own.
+- An Image or an Inklet can no longer use an address of text to speech as its picture. It never gave
+  one, but its text went to the speech service. A warning says so now.
+- The log leaves out the Bluetooth address of a display in more errors, such as when Studio cannot
+  read its battery or signal.
 
 ## 0.3.0
 

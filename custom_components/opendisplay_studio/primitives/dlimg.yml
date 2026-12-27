@@ -6,6 +6,8 @@ icon: mdi:image-outline
 category: media
 geometry: image
 automaticPlacement: true
+# Made of dots in the colors of the display. Everything else has solid colors.
+dithering: true
 fields:
   - key: url
     label: Image
