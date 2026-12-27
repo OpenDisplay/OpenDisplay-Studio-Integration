@@ -4,7 +4,7 @@ The web addresses a dashboard loads, so an import can name them before it happen
 Studio and the renderer load only what an Image element points to. An Inklet draws
 Images too, from an address in its options or sources, so every text in there with a web
 address counts. An address that the code of an Inklet puts together itself cannot be
-found here.
+found here. A media source that may contact the internet counts as a web address.
 
 Nothing is loaded or evaluated: a template is listed as it is written.
 """
@@ -17,7 +17,7 @@ from hashlib import sha256
 from typing import Any, Final
 
 from .dashboard_files import DashboardFileError
-from .images import is_web_address
+from .images import OUTSIDE_MEDIA, may_use_web
 from .items import every_item
 from .validation import without_picture_data
 from .web_servers import (
@@ -58,7 +58,7 @@ def _image_sources(item: dict[str, Any]) -> list[tuple[str, bool]]:
     template = item.get("expressions", {}).get(IMAGE_FIELD)
     if template is not None:
         sources.append((template, True))
-    if is_web_address(primitive[IMAGE_FIELD]):
+    if may_use_web(primitive[IMAGE_FIELD]):
         sources.append((primitive[IMAGE_FIELD], False))
     return sources
 
@@ -94,7 +94,7 @@ def _widget_sources(item: dict[str, Any]) -> list[tuple[str, str]]:
         (text, place)
         for part in ("options", "sources")
         for text, place in _texts(widget[part], _inner_place(widget["type"], part))
-        if ADDRESS_IN_TEXT.search(text)
+        if ADDRESS_IN_TEXT.search(text) or OUTSIDE_MEDIA.search(text)
     ]
 
 

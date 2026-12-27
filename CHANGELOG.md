@@ -453,6 +453,9 @@
   one, but its text went to the speech service. A warning says so now.
 - The log leaves out the Bluetooth address of a display in more errors, such as when Studio cannot
   read its battery or signal.
+- See media sources that may contact the internet, such as internet radio, before you import a
+  dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
+  one. Your own media folders, uploaded images and cameras are not listed.
 
 ## 0.3.0
 

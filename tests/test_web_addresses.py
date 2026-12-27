@@ -566,6 +566,7 @@ class TestLoading:
         image(PHOTO, "a"),
         image("/local/a.png", "b", expressions={"url": TEMPLATE}),
         image("camera.door", "c"),
+        image("media-source://radio_browser/abc", "d"),
         text(value="now"),
     )
 
@@ -581,6 +582,7 @@ class TestLoading:
             patch.object(Template, "async_render_to_info") as render_to_info,
             patch.object(Template, "render") as render_in_thread,
             patch("homeassistant.components.camera.async_get_image") as camera,
+            patch("homeassistant.components.media_source.async_resolve_media") as media,
         ):
             read = await call("read_dashboard_file", file=self.FILE, choices=choices)
             prepared = await call(
@@ -593,7 +595,7 @@ class TestLoading:
 
         assert read["success"]
         assert prepared["success"]
-        for spy in (render, render_to_info, render_in_thread, camera):
+        for spy in (render, render_to_info, render_in_thread, camera, media):
             spy.assert_not_called()
         assert aioclient_mock.mock_calls == []
 

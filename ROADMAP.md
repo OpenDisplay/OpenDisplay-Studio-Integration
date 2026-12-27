@@ -2363,7 +2363,7 @@ Inklets, editing tools, package support, touch and optional AI assistance.
     container or as a group the switches go off and the size stays. A drag never turns one off.
   - Studio does not name a full container as moved or cut when the display changes, but still names
     an element in it that is.
-- [ ] **16.19 Media sources are named too.** Before importing, Studio also names the media sources
+- [x] **16.19 Media sources are named too.** Before importing, Studio also names the media sources
   that the dashboard would ask and that may contact the internet, such as internet radio, and each
   can be left out as in 16.3. Nothing is asked before the user agrees.
 

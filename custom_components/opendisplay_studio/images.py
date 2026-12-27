@@ -44,6 +44,12 @@ LOCAL_PREFIX: Final = "/local/"
 MEDIA_PREFIX: Final = "/media/"
 MEDIA_SOURCE_PREFIX: Final = "media-source://"
 SPEECH_PREFIX: Final = f"{MEDIA_SOURCE_PREFIX}tts/"
+# Any media source but the files and cameras of the home may contact the internet, also
+# one that Studio does not know. A text to speak is never loaded, see below.
+OUTSIDE_MEDIA: Final = re.compile(
+    rf"{MEDIA_SOURCE_PREFIX}(?!(?:media_source|image_upload|ai_task|camera|image|tts)/)",
+    re.IGNORECASE,
+)
 MAX_IMAGE_BYTES: Final = 16 * 1024 * 1024
 MAX_WEB_IMAGE_BYTES: Final = 32 * 1024 * 1024
 CHUNK_BYTES: Final = 64 * 1024
@@ -101,6 +107,11 @@ type Adjustments = tuple[float, float, float]
 def is_web_address(url: str) -> bool:
     """Return whether an image source is loaded from the network."""
     return url.startswith(WEB_PREFIXES)
+
+
+def may_use_web(url: str) -> bool:
+    """Return whether loading an image source may contact the internet."""
+    return is_web_address(url) or OUTSIDE_MEDIA.match(url) is not None
 
 
 class ImageSourceError(Exception):

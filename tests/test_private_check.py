@@ -954,12 +954,12 @@ class TestPictures:
             ("media-source://image_upload/abc", True),
             ("media-source://media_source/local/a.png", True),
             ("media-source://ai_task/image/a.png", True),
-            ("media-source://tts/cloud?message=hello", False),
+            ("media-source://camera/camera.door", True),
             ("media-source://image_uploads/abc", False),
             ("media-source://radio_browser/abc", False),
         ],
     )
-    async def test_only_media_that_are_files_here_are_resolved_for_the_review(
+    async def test_only_media_of_the_home_are_resolved_for_the_review(
         self,
         hass: HomeAssistant,
         studio: OpenDisplayStudioData,
@@ -976,11 +976,22 @@ class TestPictures:
             review = await draw(hass, studio, picture(url), access=Access.WITHOUT_WEB)
             assert resolve.await_count == loads
             await draw(hass, studio, picture(url), access=Access.FULL)
-            # A text to speak is never resolved, not even for a preview.
-            assert resolve.await_count == loads + ("://tts/" not in url)
+            assert resolve.await_count == loads + 1
 
         named = () if loads else (UnloadedPicture("picture", url),)
         assert review.compiled.unchecked.pictures == named
+
+    async def test_a_text_to_speak_is_refused_in_the_review_too(
+        self, hass: HomeAssistant, studio: OpenDisplayStudioData
+    ) -> None:
+        item = picture("media-source://tts/cloud?message=hello")
+        with patch(MEDIA) as resolve:
+            review = await draw(hass, studio, item, access=Access.WITHOUT_WEB)
+
+        assert resolve.call_count == 0
+        # Nobody can agree to it, so it is no picture that waits for that.
+        assert review.compiled.unchecked.pictures == ()
+        assert [one.code for one in review.compiled.warnings] == ["image_failed"]
 
     async def test_a_camera_is_only_in_the_review(
         self, hass: HomeAssistant, studio: OpenDisplayStudioData
