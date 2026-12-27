@@ -390,7 +390,7 @@ export const polish: StringsOverride = {
     quietFrom: "Od",
     quietTo: "Do",
     quietHelp:
-      "W tym czasie Studio samo nie aktualizuje wyświetlacza. To, co wyślesz Ty lub automatyzacja, i tak zostanie wysłane.",
+      "W tym czasie Studio nie odświeża treści. Reguły i zmiany dashboardów po kolei działają dalej. To, co wyślesz Ty lub automatyzacja, i tak zostanie wysłane.",
     quietSame: "Wybierz koniec inny niż początek.",
     studioOnly: "Tylko Studio",
     studioOnlyHelp:

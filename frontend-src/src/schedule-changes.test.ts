@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ScheduleChanges } from "./schedule-changes";
-import type { HomeAssistant, ScheduledDisplay } from "./types";
+import type { HomeAssistant, ListEntry, ScheduledDisplay } from "./types";
 
 const DISPLAY: ScheduledDisplay = {
   deviceId: "hall",
@@ -141,6 +141,38 @@ describe("the changes of a schedule", () => {
         },
       },
     ]);
+    expect(changes.failureOf("hall")).toBe("");
+  });
+
+  it("count a list as stored by its dashboards and times, whatever the IDs", async () => {
+    const list = [
+      { dashboardId: "weather", minutes: 30 },
+      { dashboardId: "day", minutes: null },
+    ] as ListEntry[];
+    const sending = changes.send(hass, DISPLAY, { dashboardId: null, list });
+    commands[0].fail({ code: 3, message: "Connection lost" });
+    await sending;
+    const tell = (first: number) =>
+      changes.noteDisplays([
+        {
+          ...DISPLAY,
+          schedule: {
+            dashboardId: null,
+            list: [
+              { id: "x", dashboardId: "weather", minutes: first },
+              { id: "y", dashboardId: "day", minutes: null },
+            ],
+            automatic: false,
+            minimumMinutes: null,
+            longestMinutes: null,
+            quietHours: null,
+          },
+        },
+      ]);
+
+    tell(20);
+    expect(changes.failureOf("hall")).not.toBe("");
+    tell(30);
     expect(changes.failureOf("hall")).toBe("");
   });
 });

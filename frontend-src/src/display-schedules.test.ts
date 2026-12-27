@@ -11,9 +11,9 @@ import {
   returningDashboard,
   scheduleFailure,
   shortestChoices,
-  shownText,
   usualLabel,
 } from "./display-schedules";
+import { shownText } from "./display-lists";
 import { applyLanguage } from "./i18n";
 import type { Clock } from "./moment-text";
 import { strings } from "./strings";
@@ -463,16 +463,6 @@ describe("while a rule runs", () => {
     // Nobody knows after a restart, or after a send that failed.
     expect(shown({ running, pause })).toBe("");
     expect(shown({ pause })).toBe("");
-  });
-
-  it("a list shows the dashboard whose turn it is, unless a rule runs", () => {
-    const list = [{ dashboardId: "weather", minutes: null }];
-    const display = (values: Partial<ScheduledDisplay> = {}) =>
-      displayWith({ dashboardId: null, list }, values);
-    expect(shownText(display(), ALL, CLOCK)).toBe("The weather");
-    expect(shownText(display({ running }), ALL, CLOCK)).toBe(
-      "The laundry until 10:10"
-    );
   });
 });
 

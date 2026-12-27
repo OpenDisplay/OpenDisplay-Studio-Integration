@@ -12,12 +12,11 @@ import {
   ruleSentence,
   usualHelp,
 } from "./display-rules";
-import { runningText } from "./display-schedules";
+import { hasUsual, runningText } from "./display-schedules";
 import { focusOnce } from "./dom";
 import { emit, type OdsEvent } from "./events";
 import { clockOf, serverClockOf, type Clock } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
-import { hasUsual } from "./rule-draft";
 import type { RuleSave } from "./rule-saves";
 import { startsText } from "./rule-triggers";
 import { strings } from "./strings";

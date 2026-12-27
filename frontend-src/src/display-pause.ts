@@ -3,6 +3,7 @@ import {
   ruleText,
   scheduleFailure,
   unitText,
+  usesList,
   type Choice,
   type TimeUnit,
 } from "./display-schedules";
@@ -81,5 +82,6 @@ export const afterSendText = (
   const rule = ruleText(display, dashboards, clock);
   if (rule) return rule;
   const name = returningDashboard(display, sentId);
-  return name && strings.displays.offer.returns(display.name, name);
+  const { returns, goesOn } = strings.displays.offer;
+  return name && (usesList(display) ? goesOn : returns)(display.name, name);
 };

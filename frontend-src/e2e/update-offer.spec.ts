@@ -129,6 +129,53 @@ test("the editor says that the usual dashboard comes back", async ({
   await expect(offer(page)).not.toContainText("Weather");
 });
 
+const inTurn = (dashboardIds: string[], automatic: boolean) => ({
+  schedule: {
+    ...SCHEDULE,
+    dashboardId: null,
+    list: dashboardIds.map((id) => ({ id, dashboardId: id, minutes: 30 })),
+    automatic,
+  },
+});
+
+test("the button does not stop a list that the dashboard is in", async ({
+  page,
+}) => {
+  await open(page);
+  await changeDisplay(page, "hallway", inTurn(["weather", "day"], false));
+  await send(page);
+  await expect(offer(page)).not.toContainText("place");
+  await offer(page)
+    .getByRole("button", { name: "Keep Hallway display up to date" })
+    .click();
+
+  await expect(offer(page)).toContainText("Studio now keeps Hallway display");
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    automatic: true,
+  });
+});
+
+test("before a list is replaced, the offer says so and that it is kept", async ({
+  page,
+}) => {
+  await open(page);
+  await changeDisplay(page, "hallway", inTurn(["weather", "laundry"], true));
+  await send(page);
+  await expect(offer(page)).toContainText(
+    "Hallway display shows 2 dashboards in turn. The button puts this one in their place. The list is kept."
+  );
+  await expect(offer(page)).not.toContainText("“Weather”");
+  expect(await callCount(page, SET)).toBe(0);
+
+  // It gets into the list meanwhile, so the button must not stop that any more.
+  await changeDisplay(page, "hallway", inTurn(["weather", "day"], true));
+  await expect(offer(page).getByRole("button", { name: /^Keep/ })).toHaveCount(
+    0
+  );
+});
+
 test("while a rule runs, that is told and no return of the usual dashboard", async ({
   page,
 }) => {

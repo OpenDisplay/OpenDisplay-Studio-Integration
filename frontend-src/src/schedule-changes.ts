@@ -19,15 +19,20 @@ interface Failure extends Change {
   isUnsure: boolean;
 }
 
+/** The backend gives the entries of a list their IDs, so those say nothing. */
+const contentOf = ({ list, ...others }: DisplaySchedule): string =>
+  JSON.stringify([
+    others,
+    list?.map(({ dashboardId, minutes }) => [dashboardId, minutes]) ?? [],
+  ]);
+
 /** Whether a display has everything that was to be changed. */
 const hasAll = (
   display: ScheduledDisplay,
   changes: Partial<DisplaySchedule>
 ): boolean => {
   const schedule = scheduleOf(display);
-  return (
-    JSON.stringify({ ...schedule, ...changes }) === JSON.stringify(schedule)
-  );
+  return contentOf({ ...schedule, ...changes }) === contentOf(schedule);
 };
 
 /**

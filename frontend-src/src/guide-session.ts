@@ -11,7 +11,7 @@ import {
   MaybeStoredError,
   messageFrom,
 } from "./error-message";
-import { scheduleFailure } from "./display-schedules";
+import { changesToKeep, scheduleFailure } from "./display-schedules";
 import {
   beginGuide,
   hasStarter,
@@ -418,7 +418,7 @@ export class GuideSession {
     if (!stored) return;
     const keepError = guide.isKept
       ? ""
-      : await this.keepUpToDate(guide.id, stored);
+      : await this.keepUpToDate(guide, stored);
     if (isSendMissing(guide)) await this.send(guide.id, stored, keepError);
     else if (this.isShown(guide.id)) this.change({ work: undefined });
     else if (keepError) {
@@ -436,15 +436,22 @@ export class GuideSession {
     return devices.find(({ id }) => id === display.deviceId)?.name ?? "";
   }
 
-  /** Makes it the usual dashboard of its display. Says why that did not work. */
-  private async keepUpToDate(id: number, stored: Dashboard): Promise<string> {
+  /**
+   * Makes it the usual dashboard of its display. Says why that did not work. One that was
+   * stored by an earlier try may take turns there by now, and then the list has to stay.
+   */
+  private async keepUpToDate(
+    { id, stored: before }: Guide,
+    stored: Dashboard
+  ): Promise<string> {
     const hass = this.owner.hass();
     const { deviceId } = stored.display;
     if (!hass || !deviceId) return "";
     if (this.isShown(id)) this.change({ work: "storing" });
     let keepError = "";
     try {
-      const changes = { dashboardId: stored.id, automatic: true };
+      const display = before && (await api.currentDisplay(hass, deviceId));
+      const changes = changesToKeep(display, stored.id);
       await api.setDisplaySchedule(hass, deviceId, changes);
     } catch (reason) {
       keepError = scheduleFailure(reason);

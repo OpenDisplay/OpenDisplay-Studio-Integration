@@ -9,10 +9,13 @@ import {
 import { customElement, property, query, state } from "lit/decorators.js";
 import { afterSendText } from "./display-pause";
 import {
+  changesToKeep,
   isKeptWith,
   replacedDashboard,
+  replacedInTurn,
   returningDashboard,
   scheduleFailure,
+  usesList,
 } from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
@@ -111,10 +114,11 @@ export class OdsUpdateOffer extends LitElement {
   /** Why the display is not kept up to date, if that failed. */
   private async keepOne(
     hass: HomeAssistant,
-    { deviceId, name }: ScheduledDisplay
+    display: ScheduledDisplay
   ): Promise<{ name: string; reason: string } | undefined> {
+    const { deviceId, name } = display;
     try {
-      const changes = { dashboardId: this.sent.id, automatic: true };
+      const changes = changesToKeep(display, this.sent.id);
       await api.setDisplaySchedule(hass, deviceId, changes);
       return undefined;
     } catch (error) {
@@ -185,7 +189,10 @@ export class OdsUpdateOffer extends LitElement {
   }
 
   private renderButton(displays: ScheduledDisplay[]): TemplateResult {
-    const { keep, keepSeveral } = strings.displays.offer;
+    const { keep, keepInTurn, keepSeveral } = strings.displays.offer;
+    const [first] = displays;
+    const isInTurn = usesList(first) && !replacedInTurn(first, this.sent.id);
+    const keepFirst = (isInTurn ? keepInTurn : keep)(first.name);
     return html`
       <div class="actions">
         <ha-button
@@ -194,7 +201,7 @@ export class OdsUpdateOffer extends LitElement {
           @click=${this.keep}
         >
           <span class="label">
-            ${displays.length > 1 ? keepSeveral : keep(displays[0].name)}
+            ${displays.length > 1 ? keepSeveral : keepFirst}
           </span>
         </ha-button>
       </div>
@@ -210,9 +217,13 @@ export class OdsUpdateOffer extends LitElement {
     // The usual one is named already if it is the one that returns.
     const isNamed = Boolean(following) && !display.pause && !display.running;
     const doesReplace = this.canKeep && replaced && !isNamed;
-    const { replaces } = strings.displays.offer;
+    const inTurn = this.canKeep ? replacedInTurn(display, this.sent.id) : 0;
+    const { replaces, replacesInTurn } = strings.displays.offer;
+    // What the button does to a list also says that there is one.
+    const isSaid = isTold || (inTurn > 0 && isNamed);
     return [
-      ...(following && !isTold ? [following] : []),
+      ...(following && !isSaid ? [following] : []),
+      ...(inTurn > 0 ? [replacesInTurn(display.name, inTurn)] : []),
       ...(doesReplace ? [replaces(display.name, replaced)] : []),
     ];
   }

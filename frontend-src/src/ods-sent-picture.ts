@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { DeliveryMessage } from "./delivery-status";
 import { DeliveryWatch } from "./delivery-watch";
 import { afterSendText } from "./display-pause";
+import { usesList } from "./display-schedules";
 import { emit } from "./events";
 import type { GuideNews } from "./guide-session";
 import { sendRow } from "./last-sends";
@@ -352,7 +353,8 @@ export class OdsSentPicture extends LitElement {
   private renderPlan(): TemplateResult | typeof nothing {
     const { shown, display, problem } = this;
     if (!shown || (problem && problem.next !== "again")) return nothing;
-    const { exact, returns, unreachable } = strings.displays.sentPicture;
+    const { exact, goesOn, returns, unreachable } =
+      strings.displays.sentPicture;
     if (!display.isLoaded) {
       return html`
         <p class="note">${unreachable}</p>
@@ -360,7 +362,8 @@ export class OdsSentPicture extends LitElement {
     }
     const time = momentText(shown.at, clockOf(this.hass));
     const next = this.outcome ? undefined : nextDashboard(display);
-    const texts = [exact(display.name, time), ...(next ? [returns(next)] : [])];
+    const following = usesList(display) ? goesOn : returns(next ?? "");
+    const texts = [exact(display.name, time), ...(next ? [following] : [])];
     return html`
       <p class="note">${texts.join(" ")}</p>
     `;

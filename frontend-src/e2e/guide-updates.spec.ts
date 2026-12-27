@@ -3,6 +3,7 @@ import {
   callCount,
   changeDisplay,
   finishCommands,
+  lastCall,
   onCommand,
   openWithDashboards,
   SCHEDULE,
@@ -167,6 +168,40 @@ test("the picture goes out although the display is not kept, and only that is tr
   await expect(button(page, "Try again")).toHaveCount(0);
   expect(await callCount(page, SEND)).toBe(1);
   expect(await callCount(page, CREATE)).toBe(1);
+});
+
+test("trying again does not stop a list that the dashboard is in by now", async ({
+  page,
+}) => {
+  await showSending(page);
+  const schedule = { ...SCHEDULE, dashboardId: null };
+  const entry = (dashboardId: string) => ({
+    id: dashboardId,
+    dashboardId,
+    minutes: 30,
+  });
+  await changeDisplay(page, "hallway", {
+    schedule: { ...schedule, list: [entry("weather"), entry("other")] },
+  });
+  await expect(updates(page)).toContainText(
+    "Hallway display shows 2 dashboards in turn. This one takes their place. The list is kept."
+  );
+  await onCommand(page, SET, "unconfirmed");
+  await send(page);
+  await expect(updates(page).getByRole("alert")).toBeVisible();
+  const sent = await lastCall(page, SEND);
+  const { id } = sent!.dashboard as { id: string };
+  await changeDisplay(page, "hallway", {
+    schedule: { ...schedule, list: [entry("weather"), entry(id)] },
+  });
+  await press(page, "Try again");
+
+  await expect(updates(page)).toContainText("Studio keeps Hallway display");
+  expect(await lastCall(page, SET)).toEqual({
+    type: SET,
+    device_id: "hallway",
+    automatic: true,
+  });
 });
 
 test("a lost answer does not hide that the display is kept", async ({

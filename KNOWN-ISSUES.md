@@ -466,3 +466,11 @@ button while it was down. The integration from HACS starts the rule at once. A w
 again.
 Accepted: That integration does not tell the begin of each press. No step removes it.
 Since: 15.2e
+
+## A broken dashboard of a list has no name in the details of the display
+While it is not its turn, the list names it "A deleted or broken dashboard", because the tab
+"Displays" gets only the dashboards that can be used. The same stands there for one that was made in
+another browser since the page was opened. A way around: reload the page, and look at the list of
+dashboards, which names broken ones.
+Accepted: Lists cannot be made in the panel yet. No step removes it yet.
+Since: 15.7c

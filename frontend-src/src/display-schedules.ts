@@ -40,6 +40,22 @@ const LONGEST_CHOICES = [5, 10, 15, 20, 30, 45].concat(
 export const scheduleOf = ({ schedule }: ScheduledDisplay): DisplaySchedule =>
   schedule ?? NO_SCHEDULE;
 
+/** Whether the dashboards of its list take turns. A list beside a usual dashboard is only kept. */
+export const usesList = (display: ScheduledDisplay): boolean => {
+  const { dashboardId, list } = scheduleOf(display);
+  return dashboardId === null && Boolean(list?.length);
+};
+
+/** Whether a display shows something by itself, one dashboard or several in turn. */
+export const hasUsual = (display: ScheduledDisplay): boolean =>
+  scheduleOf(display).dashboardId !== null || usesList(display);
+
+const isInList = (display: ScheduledDisplay, dashboardId: string): boolean =>
+  usesList(display) &&
+  Boolean(
+    scheduleOf(display).list?.some((entry) => entry.dashboardId === dashboardId)
+  );
+
 /** The intervals that apply, whether the user chose them or not. */
 export const intervalsOf = (
   display: ScheduledDisplay
@@ -67,8 +83,7 @@ export const changesToStore = (
 ): Partial<DisplaySchedule> => {
   const before = scheduleOf(display);
   const changes = { ...change };
-  const hadNone = before.dashboardId === null && !before.list?.length;
-  if (change.dashboardId && hadNone) {
+  if (change.dashboardId && !hasUsual(display)) {
     changes.automatic = true;
   }
   const { minimumMinutes } = change;
@@ -174,24 +189,8 @@ export const nameOf = (
   return dashboard?.id === dashboardId ? labelOf(dashboard.name) : undefined;
 };
 
-/** The usual dashboard of a display. One that was just chosen here is known from the list. */
-const usualOf = (
-  display: ScheduledDisplay,
-  dashboards: Dashboard[]
-): UsualDashboard | null => {
-  const { dashboardId } = scheduleOf(display);
-  if (dashboardId === null) return null;
-  if (display.dashboard?.id === dashboardId) return display.dashboard;
-  const chosen = dashboards.find(({ id }) => id === dashboardId);
-  return {
-    id: dashboardId,
-    name: chosen?.name ?? null,
-    state: chosen ? "ready" : "deleted",
-  };
-};
-
-/** The usual dashboard that another one would take the place of. */
-export const replacedDashboard = (
+/** The dashboard of now that another one is shown instead of. */
+const otherDashboard = (
   { dashboard }: ScheduledDisplay,
   newId: string
 ): string | undefined =>
@@ -209,10 +208,51 @@ const fits = (
   return hasSizeOf(display, { width, height });
 };
 
+/** The usual dashboard that another one would take the place of. */
+export const replacedDashboard = (
+  display: ScheduledDisplay,
+  newId: string
+): string | undefined =>
+  usesList(display) ? undefined : otherDashboard(display, newId);
+
+/** How many dashboards in turn another one would take the place of. */
+export const replacedInTurn = (
+  display: ScheduledDisplay,
+  newId: string
+): number =>
+  usesList(display) && !isInList(display, newId)
+    ? (scheduleOf(display).list?.length ?? 0)
+    : 0;
+
 export const canShow = (
   display: ScheduledDisplay,
   dashboard: Dashboard
 ): boolean => dashboard.status === "ready" && fits(dashboard, display);
+
+/** A dashboard with what is wrong with it. The backend knows best, but tells only one. */
+export const describedDashboard = (
+  id: string,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): UsualDashboard => {
+  if (display.dashboard?.id === id) return display.dashboard;
+  const known = dashboards.find((dashboard) => dashboard.id === id);
+  if (!known) return { id, name: null, state: "deleted" };
+  const { name, status } = known;
+  if (status !== "ready") return { id, name, state: "draft" };
+  const isOtherSize = display.width !== null && !fits(known, display);
+  return { id, name, state: isOtherSize ? "other_size" : "ready" };
+};
+
+const usualOf = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): UsualDashboard | null => {
+  const { dashboardId } = scheduleOf(display);
+  return dashboardId === null
+    ? null
+    : describedDashboard(dashboardId, display, dashboards);
+};
 
 /** The one that is chosen, with what is wrong with it. */
 export const chosenLabel = ({ name, state }: UsualDashboard): string => {
@@ -228,11 +268,14 @@ export const chosenLabel = ({ name, state }: UsualDashboard): string => {
   return labels[state];
 };
 
-/** The usual dashboard in a few words, or that there is none. */
+/** The usual dashboard in a few words, how many take turns, or that there is none. */
 export const usualLabel = (
   display: ScheduledDisplay,
   dashboards: Dashboard[]
 ): string => {
+  if (usesList(display)) {
+    return strings.displays.list.count(scheduleOf(display).list?.length ?? 0);
+  }
   const usual = usualOf(display, dashboards);
   return usual ? chosenLabel(usual) : strings.displays.noUsual;
 };
@@ -302,23 +345,6 @@ export const ruleText = (
   return rule ? strings.displays.rules.runs(rule.name ?? "", rule.end) : "";
 };
 
-/** What a display shows by itself, or because of a rule. Empty if nobody knows. */
-export const shownText = (
-  display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  clock: Clock
-): string => {
-  const { pause, running, lastDashboardId, dashboard } = display;
-  // It keeps its picture, whatever starts or ends meanwhile.
-  if (pause) return nameOf(lastDashboardId ?? "", display, dashboards) ?? "";
-  // Once the end is over, an earlier rule may run.
-  if (running) return runningText(display, dashboards, clock);
-  const isList = Boolean(scheduleOf(display).list?.length);
-  return isList && dashboard
-    ? chosenLabel(dashboard)
-    : usualLabel(display, dashboards);
-};
-
 /** Reasons that end at a time that nobody knows, or that is told elsewhere. */
 const WITHOUT_TIME = new Set<WaitingReason>([
   "uploading",
@@ -358,10 +384,12 @@ const updateText = (
 ): string | undefined => {
   const { pending } = display;
   const { dashboardId, automatic } = scheduleOf(display);
+  const { whenNeeded, whenNeededInTurn } = strings.displays;
+  const textFor = usesList(display) ? whenNeededInTurn : whenNeeded;
   const { shortest, longest } = intervalsOf(display);
   if (!pending) {
     return automatic
-      ? strings.displays.whenNeeded(durationText(longest, clock.language))
+      ? textFor(durationText(longest, clock.language))
       : undefined;
   }
   const { waiting } = strings.displays;
@@ -370,7 +398,7 @@ const updateText = (
     : momentText(pending.sendAt, clock);
   // An automation can ask for another dashboard than the usual one.
   const other =
-    pending.dashboardId === dashboardId
+    pending.dashboardId === (dashboardId ?? display.dashboard?.id)
       ? undefined
       : dashboards.find(({ id }) => id === pending.dashboardId)?.name;
   return [
@@ -394,7 +422,8 @@ export const nextUpdateText = (
 
 /**
  * The usual dashboard, if the next update brings it back after another one was sent. Not once
- * it is back, and not while a rule shows another one.
+ * it is back, and not while a rule shows another one. With a list it is the one of now, but by
+ * then it can be the turn of another one.
  */
 export const returningDashboard = (
   display: ScheduledDisplay,
@@ -405,7 +434,7 @@ export const returningDashboard = (
   const isBack = dashboard?.id === lastDashboardId;
   if (dashboard?.state !== "ready" || isBack) return undefined;
   return scheduleOf(display).automatic
-    ? replacedDashboard(display, sentId)
+    ? otherDashboard(display, sentId)
     : undefined;
 };
 
@@ -414,8 +443,19 @@ export const isKeptWith = (
   dashboardId: string
 ): boolean => {
   const schedule = scheduleOf(display);
-  return schedule.automatic && schedule.dashboardId === dashboardId;
+  const isShown =
+    schedule.dashboardId === dashboardId || isInList(display, dashboardId);
+  return schedule.automatic && isShown;
 };
+
+/** What keeps a display up to date with a dashboard. One of its list must not stop the list. */
+export const changesToKeep = (
+  display: ScheduledDisplay | undefined,
+  dashboardId: string
+): Partial<DisplaySchedule> =>
+  display && isInList(display, dashboardId)
+    ? { automatic: true }
+    : { dashboardId, automatic: true };
 
 const isKnownCode = (code: string): code is ScheduleErrorCode =>
   Object.hasOwn(strings.displays.failures, code);

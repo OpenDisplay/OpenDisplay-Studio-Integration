@@ -1,6 +1,10 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { isKeptWith, replacedDashboard } from "./display-schedules";
+import {
+  isKeptWith,
+  replacedDashboard,
+  replacedInTurn,
+} from "./display-schedules";
 import { DisplayWatch } from "./display-watch";
 import { emit } from "./events";
 import { strings } from "./strings";
@@ -65,15 +69,21 @@ export class OdsGuideUpdates extends LitElement {
   }
 
   /** One that is deleted needs no words, and before the answer nobody knows. */
-  private renderReplaced(): TemplateResult | typeof nothing {
-    const { replaces, mayReplace } = strings.displays.guide;
+  private get replacedText(): string {
+    const { replaces, replacesInTurn, mayReplace } = strings.displays.guide;
     const display = this.watch.find(this.deviceId);
-    const name = display && replacedDashboard(display, this.dashboardId);
-    if (display && !name) return nothing;
+    if (!display) return mayReplace(this.deviceName);
+    const inTurn = replacedInTurn(display, this.dashboardId);
+    if (inTurn > 0) return replacesInTurn(this.deviceName, inTurn);
+    const name = replacedDashboard(display, this.dashboardId);
+    return name ? replaces(this.deviceName, name) : "";
+  }
+
+  private renderReplaced(): TemplateResult | typeof nothing {
+    const text = this.replacedText;
+    if (!text) return nothing;
     return html`
-      <p class="replaces">
-        ${name ? replaces(this.deviceName, name) : mayReplace(this.deviceName)}
-      </p>
+      <p class="replaces">${text}</p>
     `;
   }
 

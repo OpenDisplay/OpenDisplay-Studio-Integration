@@ -4,6 +4,9 @@ import { timeAgo } from "./time-ago";
 /** The switch of a display. Other texts name it. */
 const keepUpToDate = "Aktuell halten";
 
+const inTurn = (count: number): string =>
+  `${count} ${count === 1 ? "Dashboard" : "Dashboards"} im Wechsel`;
+
 /**
  * The German text of the panel. Anything missing here is shown in English, so a
  * translator can finish it without breaking anything.
@@ -340,6 +343,23 @@ export const german: StringsOverride = {
     next: "Nächste Aktualisierung",
     whenNeeded: (longest: string): string =>
       `Wenn sich im Dashboard etwas ändert. Längster Abstand: ${longest}.`,
+    whenNeededInTurn: (longest: string): string =>
+      "Wenn sich im Dashboard etwas ändert oder ein anderes an der Reihe ist. " +
+      `Längster Abstand: ${longest}.`,
+    list: {
+      title: "Dashboards im Wechsel",
+      count: inTurn,
+      stays: "Bis eine Regel weiterschaltet",
+      now: (time: string): string => (time ? `Jetzt, bis ${time}` : "Jetzt"),
+      passedOver: "Dieses wird übersprungen.",
+      unknown: "Ein gelöschtes oder defektes Dashboard",
+      noneShown: "Keins davon kann gezeigt werden.",
+      showOne: "Nur eins zeigen",
+      showOneHelp:
+        "Die Liste bleibt erhalten, und du kannst sie wieder verwenden.",
+      kept: "Dieses Display hat auch eine Liste von Dashboards, die sich abwechseln. Sie bleibt erhalten.",
+      useAgain: "Liste wieder verwenden",
+    },
     more: "Mehr",
     shortest: "Kürzester Abstand",
     longest: "Längster Abstand",
@@ -393,7 +413,7 @@ export const german: StringsOverride = {
     quietFrom: "Von",
     quietTo: "Bis",
     quietHelp:
-      "In dieser Zeit aktualisiert Studio das Display nicht von selbst. Was du oder eine Automation sendet, geht trotzdem hinaus.",
+      "In dieser Zeit aktualisiert Studio den Inhalt nicht. Regeln und der Wechsel der Dashboards laufen weiter. Was du oder eine Automation sendet, geht trotzdem hinaus.",
     quietSame: "Wähle ein Ende, das nicht dem Beginn gleicht.",
     studioOnly: "Nur Studio",
     studioOnlyHelp:
@@ -623,6 +643,8 @@ export const german: StringsOverride = {
         `${display} bekommt genau dieses Bild, mit den Daten von ${time}.`,
       returns: (name: string): string =>
         `„${name}“ kommt mit der nächsten Aktualisierung zurück.`,
+      goesOn:
+        "Mit der nächsten Aktualisierung geht der Wechsel der Dashboards weiter.",
       unreachable:
         "Home Assistant muss das Display erst erreichen, bevor du etwas senden kannst.",
       gone: "Das Bild ist nicht mehr da.",
@@ -748,11 +770,18 @@ export const german: StringsOverride = {
         "Der Knopf setzt dieses hier an seine Stelle.",
       keep: (display: string): string =>
         `${display} mit diesem Dashboard aktuell halten`,
+      replacesInTurn: (display: string, count: number): string =>
+        `${display} zeigt ${inTurn(count)}. ` +
+        "Der Knopf setzt dieses hier an ihre Stelle. Die Liste bleibt erhalten.",
+      keepInTurn: (display: string): string => `${display} aktuell halten`,
       keepSeveral: "Diese Displays mit diesem Dashboard aktuell halten",
       ask: "Studio kann dieses Dashboard erneut senden, sobald sich darin etwas ändert.",
       returns: (display: string, name: string): string =>
         `${display} wird mit „${name}“ aktuell gehalten. ` +
         "Das kommt bei der nächsten Aktualisierung zurück.",
+      goesOn: (display: string): string =>
+        `${display} zeigt mehrere Dashboards im Wechsel. ` +
+        "Das geht bei der nächsten Aktualisierung weiter.",
       kept: (display: string): string =>
         `Studio hält ${display} jetzt mit diesem Dashboard aktuell. ` +
         "Ändern kannst du das in den Einstellungen unter Displays.",
@@ -763,6 +792,9 @@ export const german: StringsOverride = {
         "Es sendet das Dashboard erneut, wenn sich darin etwas ändert.",
       replaces: (display: string, name: string): string =>
         `Das übliche Dashboard von ${display} ist „${name}“. Dieses hier tritt an seine Stelle.`,
+      replacesInTurn: (display: string, count: number): string =>
+        `${display} zeigt ${inTurn(count)}. ` +
+        "Dieses hier tritt an ihre Stelle. Die Liste bleibt erhalten.",
       mayReplace: (display: string): string =>
         `Wenn ${display} ein anderes übliches Dashboard hat, tritt dieses hier an seine Stelle.`,
       kept: (display: string): string =>
