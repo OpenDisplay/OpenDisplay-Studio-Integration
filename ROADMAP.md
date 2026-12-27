@@ -2454,15 +2454,18 @@ the same display.
     its own. Dashboards that cannot be shown are passed over. Nothing that was missed moves the
     list. It counts from the dashboard whose turn it is, also if its picture has not arrived yet: if
     the display still shows A while it is the turn of B, "next" goes to C. Such rules cannot be made
-    in the panel before 15.7e.
+    in the panel before 15.7f.
   - [x] **15.7c** The panel understands a list: the details and the overview say what takes turns
     and until when. One dashboard can take its place and the list can come back. The offer after a
     send and the guide never stop a list by accident.
   - [x] **15.7d** A list is made and edited on a page of the tab `Displays`. A turn that is too
     short is named before saving.
-  - [ ] **15.7e** A turn that is too short is solved with one of two buttons. On battery the panel
-    says how many pictures a day the turns make. A rule for the next or the previous dashboard can
-    be made.
+  - [x] **15.7e** A turn that is too short is solved with one of two buttons: a shorter shortest
+    interval, stored together with the list, or a longer time. The same choice comes up when the
+    shortest interval gets longer than a turn.
+  - [ ] **15.7f** On battery the panel says about how many pictures a day a list costs. A rule for
+    the next or the previous dashboard can be made, and every dashboard of a list can stay until a
+    rule moves on. This ticks 15.7.
 - [ ] **15.8 What comes next.** For each display, the changes until midnight that are already known:
   time rules, the end of a running rule, and turns of a list.
   - [x] **15.8a** Studio works out which changes by rules and by a pause are still to come today, and
