@@ -1513,3 +1513,11 @@ anything.
 Accepted: only someone who disables that entity by hand gets there.
 
 Since: 21.3b
+
+## An older picture is sent again in the colors that the display had then
+
+"Send again" sends a picture as it was drawn. If the display has other colors or another display mode
+since then, colors that it lacks become the nearest ones, without dots.
+
+Accepted: only its size is checked, and a picture of long ago cannot be drawn again.
+Since: 17.2a-4
