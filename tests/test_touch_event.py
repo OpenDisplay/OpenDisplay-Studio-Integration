@@ -15,6 +15,7 @@ from opendisplay.models.advertisement import TouchTracker, parse_advertisement
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.opendisplay_studio.const import DOMAIN
+from custom_components.opendisplay_studio.dashboards import DashboardStore
 from custom_components.opendisplay_studio.rules import Rule
 from custom_components.opendisplay_studio.schedule_changes import async_change_schedule
 from custom_components.opendisplay_studio.touch_gesture import (
@@ -451,9 +452,9 @@ class TestTheEntity:
         small["display"] |= {"width": 400, "height": 300}
         await dashboards.async_create(small)
         assert finger.types() == [*SWIPES, "Door", "Lamp"]
-        # As at each start.
-        dashboards.revalidate(DEFAULT_REGISTRY)
-        assert finger.types() == [*SWIPES, "Door", "Lamp"]
+        read_again = DashboardStore(hass, DEFAULT_REGISTRY)
+        await read_again.async_load()
+        assert set(read_again.summaries()) == set(dashboards.summaries())
 
         # The picture is still there.
         await dashboards.async_delete(dashboard_id)

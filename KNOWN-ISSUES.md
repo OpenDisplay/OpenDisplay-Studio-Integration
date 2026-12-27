@@ -1326,6 +1326,7 @@ Assistant the event "Touch" still has the right area, but the name and the ID of
 
 Accepted: the file has the areas without their dashboard. The next send corrects it.
 Since: 21.3a
+
 ## Some costly SVG drawings are accepted when pasted and fail only when drawn
 
 Accepted: how long a drawing takes is only known when it is drawn. The limits of its time
