@@ -8,7 +8,13 @@ from typing import TYPE_CHECKING, Any, Final
 from .flatten import translate_elements, without_turn
 from .measure import primitive_box, union
 from .odl import Box
-from .pivots import PLACE_KEYS, async_ink, own_degrees, turning_point
+from .pivots import (
+    PLACE_KEYS,
+    UNMEASURED_TYPES,
+    async_ink,
+    own_degrees,
+    turning_point,
+)
 from .quarter_turn import (
     QUARTER,
     Turn,
@@ -165,9 +171,16 @@ class TurnedItems:
         return item_id in self._turns
 
     async def async_turned(
-        self, item_id: str, element: dict[str, Any]
+        self,
+        item_id: str,
+        element: dict[str, Any],
+        loaded: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Return an element of a turned item as it is drawn, with its own turn too."""
+        """
+        Return an element of a turned item as it is drawn, with its own turn too.
+
+        `loaded` is the same element with its picture, if `element` has only an address.
+        """
         turn, bounds = self._turns[item_id], self._bounds[item_id]
         if self._fit is not None:
             bounds = _with_parts(bounds, element)
@@ -178,7 +191,7 @@ class TurnedItems:
         if not own and not element.get("mirror"):
             return turned_element(element, turn, bounds, self._picture_size)
         given = _given_point(element)
-        point = given or await self._async_middle(element, bounds)
+        point = given or await self._async_middle(loaded or element, bounds)
         is_exact = (
             own % QUARTER == 0
             and not element.get("mirror")
@@ -208,12 +221,13 @@ class TurnedItems:
         """Return what an element without a point turns about, if it can be known."""
         if PLACE_KEYS.isdisjoint(element):
             return None
-        if element["type"] in TYPES_WITHOUT_INK:
-            ink = _measured_box(element)
-        else:
+        ink = None
+        if element["type"] not in TYPES_WITHOUT_INK:
             # All of it has to be in the picture that is measured.
             move = way_inside(bounds, self._picture_size)
             ink = await async_ink(element, self._measure, move)
+        if ink is None and element["type"] in UNMEASURED_TYPES:
+            ink = _measured_box(element)
         return ink and turning_point(element, ink)
 
     def _in_picture(self, point: Point) -> Point:

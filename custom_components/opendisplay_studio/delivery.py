@@ -18,6 +18,7 @@ from .items import every_item
 from .outside_access import Access
 from .palette import accent_color_for_palette
 from .pivots import async_find_pivots, async_sharp
+from .raw_yaml import TurnedCode
 from .render_warnings import WarningCode
 from .rendering import OdlRenderResult
 from .turned_items import margin_with_room
@@ -316,6 +317,12 @@ async def _async_compile(  # noqa: PLR0913
             async_sharp,
             measure=_measure_ink(hass, display, margin),
             margin=margin,
+        ),
+        # What draws the text of the Code view has no margin.
+        turned=partial(
+            TurnedCode,
+            size=(display["width"], display["height"]),
+            measure=_measure_ink(hass, display, 0),
         ),
         examples=examples,
         run_job=data.renderer.async_run_job,
