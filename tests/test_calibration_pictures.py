@@ -183,6 +183,8 @@ async def test_it_is_only_sent_when_asked_and_changes_nothing_of_studio(
 
     assert uploads.displays == [hall] * 2
     assert kept() == before
+    latest = studio.send_log.sends(hall)[0]
+    assert (latest.cause.kind, latest.is_of_studio) == ("calibration_picture", False)
     # The display shows something else now, so the unchanged dashboard goes out again.
     await send(hass, dashboard["id"])
     assert uploads.displays == [hall] * 3

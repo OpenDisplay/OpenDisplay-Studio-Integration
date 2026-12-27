@@ -1314,10 +1314,10 @@ the list is empty. Each has:
 - `at` and `endedAt`: when it began and when it ended (null while it is open). With a `count` above
   1 these are the first beginning and the last end.
 - `dashboardId` and `dashboardName`, the name as it was then. Both are empty for the card with the
-  four numbers, the ID for a dashboard that was never saved, the name for one that was deleted
-  while it waited.
-- `cause`: `person`, `orientation_card`, `automation`, or for a refresh `entity`, `content_time`,
-  `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
+  four numbers and a test picture, the ID for a dashboard that was never saved, the name for one
+  that was deleted while it waited.
+- `cause`: `person`, `orientation_card`, `calibration_picture` (a test picture), `automation`, or
+  for a refresh `entity`, `content_time`, `longest_interval`, `saved`, `margins`, `battery_mark` (the mark of a low battery was turned on or
   off), `reloaded` (the Inklets), `start`, `chosen`, `returned` (after another picture of Studio) or
   `retry`. `resent` is a person who sent an earlier picture again. `rule` and `rule_ended` are the
   start of a rule and the return after it or after a short message, `message` is such a message, and

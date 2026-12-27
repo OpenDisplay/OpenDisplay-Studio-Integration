@@ -33,7 +33,7 @@ import { refusal } from "./dev-refusal";
 import { MockTemplates } from "./dev-group-templates";
 import { MockPackages, type MockPackage } from "./dev-packages";
 import type { MockUpload } from "./dev-package-uploads";
-import { MockSends } from "./dev-sends";
+import { drawnPicture, MockSends } from "./dev-sends";
 import { takeEarlyProperties } from "./dev-entity-picker";
 import { evaluatedTemplate } from "./dev-template-editor";
 import "./dev-trigger-picker";
@@ -1849,6 +1849,14 @@ const hass: HomeAssistant = {
         message.dashboard as Dashboard,
         message.device_ids as string[]
       ) as T;
+    }
+    if (message.type === "opendisplay_studio/calibration_picture") {
+      if (!message.send) {
+        const picture = drawnPicture(0);
+        return { picture, rotation: 0, fullColor: null } as T;
+      }
+      if (refusesSend(message.device_id)) return refuse("send_failed", REFUSED);
+      return null as T;
     }
     if (message.type === "opendisplay_studio/send_orientation_card") {
       if (!displayDevices.some(({ id }) => id === message.device_id)) {

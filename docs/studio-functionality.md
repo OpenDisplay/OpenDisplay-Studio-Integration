@@ -1328,6 +1328,7 @@ dashboards. The list and the details follow every change, whoever makes it.
 | **Quiet hours** (More) | None at first. They hold only the updates that Studio makes by itself |
 | **Show when the battery is low** (More) | On at first. Whether the pictures for the display have the mark of a low battery. Only for a display with a battery that Home Assistant knows |
 | **Hidden by the frame** (More) | The pixels that the frame covers at each edge, none at first. They are stored with **Save** |
+| **Test pictures** (More) | Four pictures that show what the display can do: Colors, Shades, Text and Edges. See below |
 
 **Copy to another display** replaces the usual dashboard or list, the intervals, the quiet hours and
 the rules of the display that you choose. One of another or an unknown size cannot be chosen, and
@@ -1364,6 +1365,14 @@ On the canvas the hidden edges are hatched around the dashboard. What hangs out 
 shows through. Positions and sizes stay those of the dashboard, so everything is edited as on a
 display without a frame. After a save the dashboard that is open in the same window gets a new
 picture. It does not become unsaved, and there is nothing to undo.
+
+**Test pictures** draws the chosen picture once it is opened, and nothing is sent before the user
+presses **Send to …**. The command is `calibration_picture`. For Edges, **Beside the frame** fills
+only what the stored pixels leave free. The switch is there only if at least one edge has pixels that
+count. If the stored pixels change or the display can be reached again, the picture is drawn anew. If
+OpenDisplay makes the colors of the display, a sentence below the picture says why. While Home
+Assistant cannot reach the display, that is said instead of a picture. In the last sends the reason is
+that somebody wanted to see a test picture.
 
 When the battery of a display is low, its pictures have a small mark in the top right corner of the
 upright dashboard: from 15 % down, until it is 20 % or more. A display that sleeps since keeps it.

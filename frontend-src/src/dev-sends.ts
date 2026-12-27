@@ -20,7 +20,7 @@ const ENTRY: LastSend = {
 };
 
 /** A picture of 800 x 480 with an arrow that points up, turned as the backend turns it. */
-const drawnPicture = (rotation: number): string => {
+export const drawnPicture = (rotation: number): string => {
   const isOnSide = rotation % 180 !== 0;
   const [width, height] = isOnSide ? [480, 800] : [800, 480];
   const svg =
