@@ -96,7 +96,7 @@ class EntityPlaces:
                 fields = self._primitives.definition(primitive["type"])["fields"]
                 _visit_fields(fields, primitive, item, visit_entity)
             elif item["kind"] == "widget":
-                for fields, values in self._settings(item["widget"]):
+                for fields, values in self.settings(item["widget"]):
                     _visit_selectors(fields, values, item, visit_entity)
 
     def uses_other_things(self, item: Element) -> bool:
@@ -104,14 +104,18 @@ class EntityPlaces:
         return item["kind"] == "widget" and any(
             values.get(field["key"])
             and not field["selector"].keys() <= {ENTITY_SELECTOR, *_SAME_IN_EVERY_HOME}
-            for fields, values in self._settings(item["widget"])
+            for fields, values in self.settings(item["widget"])
             for field in fields
         )
 
-    def _settings(
+    def settings(
         self, widget: dict[str, Any]
     ) -> Iterator[tuple[list[dict[str, Any]], dict[str, Any]]]:
-        """Yield the options and each pick of an Inklet, with the fields they have."""
+        """
+        Yield the options and then each pick of an Inklet, with the fields they have.
+
+        One that is not installed has none that are known.
+        """
         if widget["type"] not in self._registry.widget_types:
             return
         definition = self._registry.definition(widget["type"])

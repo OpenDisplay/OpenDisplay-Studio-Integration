@@ -1328,11 +1328,23 @@ nor anything of `helpers.llm` is loaded.
   of Home Assistant itself, such as that of the Supervisor, are no persons.
 - An assistant that still has Studio selected after that cannot answer at all, because Home Assistant
   then refuses all of its tools. The page with the switch says so.
-- The tools in `assistant_tools.py` are `list_displays` and `list_dashboards`. They only read, and an
-  answer goes to the provider of the assistant. So it has only ids, names, sizes, palettes, the mode,
+- The tools in `assistant_tools.py` are `list_displays`, `list_dashboards` and `read_dashboard`. They
+  only read, and an answer goes to the provider of the assistant. So a list has only ids, names, sizes, palettes, the mode,
   the status and whether OpenDisplay has loaded a display. A name goes as the user typed it, except
   for what `hide_addresses` finds: Bluetooth addresses, and web addresses with `://`. An address
   without that, such as `nas.local/a.png`, stays in the name.
+- `read_dashboard` gives the design as an export has it, as YAML, up to 32 KB for the whole answer. A
+  longer one is refused and never cut. For a broken dashboard the reason is not told, because it can
+  quote a value.
+- `assistant_hiding.py` puts `(hidden)` in place of what is private. First by meaning, from the
+  definitions: an entity that does not exist here or is not shared under "Voice assistants", an image
+  that is no shared entity, what else of a home an Inklet names, and all settings of an Inklet that is
+  not installed. A template or a binding goes as a whole, with the value stored beside it. An Inklet
+  with a hidden entity loses the texts, attributes and states that may tell of it, and keeps colors,
+  numbers and choices. Then every text that is left, names and ids included: it is hidden as a whole
+  if it may have an address, a login, the data of a picture or an entity that is not shared.
+- Hiding reads no state. Home Assistant itself remembers its default for an entity the first time
+  anybody asks whether it is shared.
 - A refusal is an answer with a code and a sentence. An error that a tool raises would end the chat.
 - No file may be named `llm.py`: Home Assistant would add its tools to Assist.
 
