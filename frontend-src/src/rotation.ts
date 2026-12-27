@@ -69,11 +69,15 @@ export const turningPoint = (middle: Position, degrees: number): Position => {
   return { x: Math.floor(middle.x), y: Math.floor(middle.y) };
 };
 
+/** The middle of whole pixels is a whole or a half one. */
+const halfPixel = (value: number): number => Math.round(value * 2) / 2;
+
 /**
  * The point an item turns about. The renderer turns an element about the middle of what
  * it drew, which is not always the middle of its box (a line of text has room above
  * and below its letters); the backend reports where that is. The report is a little
- * old once the item has moved, so only its distance from the box's middle is kept.
+ * old once the item has moved, so only its distance from the box's middle is kept, which
+ * grows with the box.
  * `degrees` is the angle of the item itself.
  */
 export const pivotOf = (
@@ -83,12 +87,15 @@ export const pivotOf = (
 ): Position => {
   const center = centerOf(box);
   if (!reported) return center;
-  const pivot = turningPoint(reported.pivot, degrees);
-  const reportedCenter = centerOf(reported.box);
-  return {
-    x: center.x + pivot.x - reportedCenter.x,
-    y: center.y + pivot.y - reportedCenter.y,
+  const { pivot, box: drawn } = reported;
+  const reportedCenter = centerOf(drawn);
+  const grownX = box.width / Math.max(1, drawn.width);
+  const grownY = box.height / Math.max(1, drawn.height);
+  const middle = {
+    x: halfPixel(center.x + (pivot.x - reportedCenter.x) * grownX),
+    y: halfPixel(center.y + (pivot.y - reportedCenter.y) * grownY),
   };
+  return turningPoint(middle, degrees);
 };
 
 /** Where the pivot lies inside the box, in percent, for a CSS `transform-origin`. */

@@ -1,6 +1,5 @@
 import type { CommandId } from "./commands";
 import { isChildRule } from "./misplaced-rules";
-import { isTurned } from "./rotation";
 import { isAutomatic, isContainer, isGroup, locate, withOffsets } from "./tree";
 import type { ItemBounds, StudioItem } from "./types";
 
@@ -108,13 +107,9 @@ const nudges = new Set<Operation>([
 ]);
 
 /**
- * What does not work yet with a turned Inklet or container. Each step of 19.7c takes something
- * out here, and the reason that the user is told goes with the last of it. Single primitives
- * could be turned before, and are not concerned.
+ * What does not work yet with what is in something turned, at any depth. Each step of 19.7c takes
+ * something out here, and the reason that the user is told goes with the last of it.
  */
-const waitingItself = new Set<Operation>(["resize"]);
-
-/** The same for what is in something turned, at any depth. */
 const waitingInside = new Set<Operation>([
   "resize",
   "drag",
@@ -176,7 +171,7 @@ export const designPolicy = (
   /** Being locked keeps an element in its place, also when the order decides that. */
   const fixed = new Set<string>();
   const missing = new Set<string>();
-  const waiting = new Map<string, ReadonlySet<Operation>>();
+  const inTurned = new Set<string>();
   const refused: Record<FieldEdit, Set<string>> = {
     place: new Set(),
     align: new Set(),
@@ -194,10 +189,7 @@ export const designPolicy = (
     isInTurned,
     concealed,
   } of placed.reverse()) {
-    if (isInTurned) waiting.set(item.id, waitingInside);
-    else if (item.kind !== "primitive" && isTurned(item)) {
-      waiting.set(item.id, waitingItself);
-    }
+    if (isInTurned) inTurned.add(item.id);
     const automatic = isAutomatic(item);
     if (arranged) arrangedIds.add(item.id);
     if (arranged || automatic) {
@@ -245,15 +237,11 @@ export const designPolicy = (
     isInOrder: (id) => inOrder.has(id),
     isArranged,
     isAbsolute,
-    isHeldByRotation: (ids) =>
-      ids.some((id) =>
-        // Several elements have no squares anyway.
-        [...(waiting.get(id) ?? [])].some(
-          (operation) => ids.length === 1 || operation !== "resize"
-        )
-      ),
+    isHeldByRotation: (ids) => ids.some((id) => inTurned.has(id)),
     allows(operation, ids) {
-      if (ids.some((id) => waiting.get(id)?.has(operation))) return false;
+      if (waitingInside.has(operation) && ids.some((id) => inTurned.has(id))) {
+        return false;
+      }
       if (isFieldEdit(operation)) {
         return ids.every((id) => !refused[operation].has(id));
       }

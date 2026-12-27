@@ -925,3 +925,13 @@ with Snap turned off. A Text or another single element can have any angle.
 
 Accepted: their pictures stay sharp at quarter turns. 19.7 plans other angles, but has no step for it yet.
 Since: 19.7b
+
+## Some turned elements have no squares to resize them
+
+A turned Text, an element at any other angle than a quarter turn, and a turned one with a template for
+its place or its size have no squares. Neither do the points of a turned line or polygon have handles.
+Type the numbers in the properties, or set the rotation to 0 first.
+
+Accepted: only the picture knows the middle of a Text, and a template cannot follow the new place. No
+step changes it yet.
+Since: 19.7c

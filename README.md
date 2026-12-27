@@ -238,8 +238,10 @@ one step of the history.
 
 The frame turns with the element, about the point the renderer turns it about, so what you see
 is what the display shows. Text, icons, lines, shapes, QR codes and charts all turn, and a
-design made before keeps its look until you turn something. While an element is turned its
-frame has no resize handles; set the rotation back to 0 to resize it.
+design made before keeps its look until you turn something. At a quarter turn you still pull
+the squares of its frame to resize it, and the side across stays where it is. At any other
+angle, for a turned text and with a template for the place or the size there are no squares;
+type the size, or set the rotation back to 0.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Misiu/OpenDisplay-Studio-Integration/main/docs/images/rotation.webp" alt="A text, a rectangle, an icon, a QR code, a gauge, an arc and a line, each turned, with the text selected and its rotate handle above it" width="900">

@@ -344,7 +344,7 @@ test("a turned container does not take a new element yet, and says so", async ({
   await expect(refusal).toBeVisible();
   await expect(page.locator(".layer-row")).toHaveCount(4);
 
-  const reason = "Some things do not work yet with something rotated or in it.";
+  const reason = "Some things do not work yet in something rotated.";
   await row(page, "title").click();
   await expect(outline(page, "title").locator(".turned-lock")).toHaveAttribute(
     "title",
@@ -358,11 +358,9 @@ test("a turned container does not take a new element yet, and says so", async ({
   await page.keyboard.press("Control+d");
   await expect(page.locator(".layer-row")).toHaveCount(5);
 
-  // Together with others nothing is off for a turned Inklet.
+  // Nothing is off for a turned Inklet itself.
   await row(page, "clock").click();
-  await expect(page.locator(".turned-lock")).toHaveCount(1);
-  await row(page, "free").click({ modifiers: ["Shift"] });
-  await expect(selection(page)).toHaveCount(2);
+  await expect(selection(page).locator("[data-resize-handle]")).toHaveCount(8);
   await expect(page.locator(".turned-lock")).toHaveCount(0);
 });
 
@@ -393,6 +391,26 @@ test("the button turns an Inklet by 90 degrees, and one undo takes it back", asy
   await button(page, "Undo").click();
   await expect.poll(() => placeOf(frame)).toEqual([100, 100, 80, 40]);
   await expect(button(page, "Undo")).toBeDisabled();
+});
+
+test("a turned Inklet is resized by the square that is seen", async ({
+  page,
+}) => {
+  await selectUprightInklet(page);
+  await button(page, "Turn 90° to the right").click();
+  const frame = outline(page, "clock");
+  await expect.poll(() => placeOf(frame)).toEqual([120, 80, 40, 80]);
+
+  // What is its upper edge upright is seen on the right.
+  await frame.locator('[data-resize-handle="n"]').hover();
+  await page.mouse.down();
+  await pointAt(page, 220, 120);
+  await page.mouse.up();
+
+  await expect.poll(() => placeOf(frame)).toEqual([120, 80, 100, 80]);
+  const properties = page.locator("ods-inspector");
+  await expect(properties.getByLabel("Height")).toHaveValue("100");
+  await expect(properties.getByLabel("Width")).toHaveValue("80");
 });
 
 test("the properties turn an Inklet, and turn it back", async ({ page }) => {

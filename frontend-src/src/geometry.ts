@@ -11,7 +11,15 @@ import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
 import { ownSeenBox, seenBoxOf, type PicturedTurns } from "./seen-places";
 import { furthest, isStorable, wayBack } from "./stored-limits";
-import { ownRotation, swapsSides } from "./turned-space";
+import { moveBack, ownTurn, resizedBox } from "./turned-resize";
+import {
+  ownRotation,
+  swapsSides,
+  turnBack,
+  turnPoint,
+  type Turn,
+} from "./turned-space";
+import type { Position } from "./rotation";
 import type {
   Dashboard,
   ItemBounds,
@@ -125,11 +133,19 @@ export interface ResizeItemOptions {
   measured?: ItemBounds;
   /** What the last picture says about turns, for a move. */
   picture?: PicturedTurns;
+  /** The turn on the display that a turned element had when its resize began. */
+  turn?: Turn;
   /** The primitive definitions, which say how each field scales inside a group. */
   definitions?: PrimitiveDefinition[];
   /** Smallest size a widget may take; comes from its definition. */
   minSize?: { width: number; height: number };
 }
+
+/** Where the grid begins. For a turned element that is where it is upright. */
+const gridOrigin = (dashboard: Dashboard, turn?: Turn): Position => {
+  const area = workingArea(dashboard);
+  return turn ? turnPoint(turnBack(turn), area) : area;
+};
 
 const DEFAULT_WIDGET_MIN_SIZE = { width: 60, height: 48 };
 
@@ -198,7 +214,7 @@ export const resizeItem = (
     minimumWidth,
     minimumHeight,
     area: reachableArea(dashboard.display, before),
-    snapOrigin: workingArea(dashboard),
+    snapOrigin: gridOrigin(dashboard, options.turn),
     maximumSize: {
       width: sizeLimit(dashboard.display.width),
       height: sizeLimit(dashboard.display.height),
@@ -293,6 +309,12 @@ export const transformItem = (
     translateItem(item, offset.x, offset.y);
     applyGesture(item, gesture, x, y, dashboard, options);
     translateItem(item, -offset.x, -offset.y);
+    if (options.turn) {
+      const box = resizedBox(original, item, options.measured, offset);
+      const now = ownTurn(item, box, options.picture);
+      const move = moveBack(options.turn, now);
+      translateItem(item, move.x, move.y);
+    }
     return item;
   };
   if (gesture.mode === "move") return after(dx, dy);

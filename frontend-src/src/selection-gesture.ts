@@ -17,10 +17,10 @@ import {
   withEditablePoints,
   type Point,
 } from "./polygon-points";
-import { remeasured } from "./primitive-shape";
 import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
 import {
+  drawnRotation,
   ownSeenBox,
   seenPlaces,
   type PicturedTurns,
@@ -55,6 +55,8 @@ import {
   type SpacingMark,
   type StickyState,
 } from "./snapping";
+import { ownTurn, resizedBox, targetsBack, turnGuide } from "./turned-resize";
+import { turnBack, turnBox, turnVector } from "./turned-space";
 import type {
   Dashboard,
   ItemBounds,
@@ -219,20 +221,6 @@ export interface SnappedResize {
   guides: Guide[];
 }
 
-/** The box of `item` on the display; text and codes take the size they were measured at. */
-const resizedBox = (
-  original: StudioItem,
-  item: StudioItem,
-  measured: ItemBounds | undefined,
-  offset: Offset
-): ItemBounds => {
-  const size =
-    measured && original.kind === "primitive" && item.kind === "primitive"
-      ? remeasured(original.primitive, item.primitive, measured)
-      : measured;
-  return absoluteBox(itemBounds(item, size), offset);
-};
-
 /**
  * `original` resized by dragging `handle` by (dx, dy). With `targets`, the dragged edges
  * are pulled onto the lines of the siblings and the parent when they come close, and the
@@ -259,8 +247,13 @@ export const resizeWithSnapping = (
       dashboard,
       { ...options, snapEnabled }
     );
-  const boxOf = (item: StudioItem): ItemBounds =>
-    resizedBox(original, item, options.measured, offset);
+  const boxOf = (item: StudioItem): ItemBounds => {
+    const box = resizedBox(original, item, options.measured, offset);
+    if (!options.turn) return box;
+    // Where it would be upright if it still turned about the first point.
+    const seen = turnBox(ownTurn(item, box, options.picture), box);
+    return turnBox(turnBack(options.turn), seen);
+  };
   const guidesAt = (box: ItemBounds): Guide[] =>
     targets
       ? alignmentGuides(box, targets).filter(
@@ -283,6 +276,46 @@ export const resizeWithSnapping = (
     (draggedEdge(startBox, handle, axis) ?? 0);
   const pulled = run(moved("x") + pull.dx, moved("y") + pull.dy, false);
   return { item: pulled, guides: guidesAt(boxOf(pulled)) };
+};
+
+/**
+ * The same for an element as it is seen: `delta`, `targets` and the guides are those of the
+ * display. An upright one is resized as it is.
+ */
+export const resizeAsSeen = (
+  original: StudioItem,
+  handle: ResizeHandle,
+  shiftKey: boolean,
+  delta: { dx: number; dy: number },
+  dashboard: Dashboard,
+  options: ResizeItemOptions,
+  targets?: SnapTargets
+): SnappedResize => {
+  const { offset = { x: 0, y: 0 }, measured, picture } = options;
+  if (drawnRotation(original, picture) === 0) {
+    return resizeWithSnapping(
+      original,
+      handle,
+      shiftKey,
+      delta,
+      dashboard,
+      options,
+      targets
+    );
+  }
+  const box = absoluteBox(itemBounds(original, measured), offset);
+  const turn = ownTurn(original, box, picture);
+  const { x, y } = turnVector(turnBack(turn), { x: delta.dx, y: delta.dy });
+  const { item, guides } = resizeWithSnapping(
+    original,
+    handle,
+    shiftKey,
+    { dx: x, dy: y },
+    dashboard,
+    { ...options, turn },
+    targets && targetsBack(turn, targets)
+  );
+  return { item, guides: guides.map((guide) => turnGuide(turn, guide)) };
 };
 
 /**
