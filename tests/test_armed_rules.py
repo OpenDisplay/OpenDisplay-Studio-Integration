@@ -1108,59 +1108,62 @@ class TestAnotherTimeZone:
     async def test_it_changes_while_home_assistant_looks_at_a_rule(
         self, wall: Wall, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """
-        And once more, and then the older answer comes last.
-
-        In Helsinki it is past twelve already, but the rule was not missed there.
-        """
         await wall.show_normal(quietHours=QUIET)
         await wall.until(20)
-        gates: list[asyncio.Event] = []
+        may_go_on = asyncio.Event()
         listen = rule_triggers.async_initialize_triggers
+        begun = []
 
         async def answer_late(*args: Any, **more: Any) -> Any:
             stop = await listen(*args, **more)
-            gates.append(asyncio.Event())
-            await gates[-1].wait()
+            begun.append(1)
+            await may_go_on.wait()
             return stop
 
         monkeypatch.setattr(rule_triggers, "async_initialize_triggers", answer_late)
-        adding = wall.hass.async_create_task(wall.add("L", 30, triggers=at_time(120)))
-        await wall.home.wait_for(lambda: len(gates) == 1)
-        await wall.hass.config.async_update(time_zone="Europe/Helsinki")
-        gates[0].set()
-        await wall.home.wait_for(lambda: len(gates) == 2)
+        adding = wall.hass.async_create_task(wall.add("L", 5, triggers=at_time(120)))
+        await wall.home.wait_for(lambda: begun)
         await wall.hass.config.async_update(time_zone=self.BERLIN)
-        await wall.home.wait_for(lambda: len(gates) == 3)
-        gates[2].set()
-        await wall.home.settle_beside_uploads()
-        gates[1].set()
+        may_go_on.set()
         await adding
         await wall.until(3 * HOUR)
 
-        assert wall.times[1:] == [(60, "L"), (90, "N")]
-
-    async def test_a_time_comes_before_home_assistant_listens_again(
-        self, wall: Wall, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        await wall.show_normal(quietHours=QUIET)
-        await wall.add("L", 5, triggers=at_time(120))
-        await wall.until(HOUR - 1)
-        may_go_on = asyncio.Event()
-        listen = rule_triggers.async_initialize_triggers
-
-        async def wait(*args: Any, **more: Any) -> Any:
-            await may_go_on.wait()
-            return await listen(*args, **more)
-
-        monkeypatch.setattr(rule_triggers, "async_initialize_triggers", wait)
-        await wall.hass.config.async_update(time_zone=self.BERLIN)
-        go_to(wall, HOUR + SECOND)
-        may_go_on.set()
-        await wall.home.settle()
-        await wall.until(3 * HOUR)
-
         assert wall.times[1:] == [(60, "L"), (65, "N")]
+
+    async def test_home_assistant_refuses_it_then(self, wall: Wall) -> None:
+        """The old time starts nothing. The panel says why, and it is tried again."""
+        await wall.show_normal(quietHours=QUIET)
+        wall.hass.states.async_set(WASHER, "unknown")
+        await wall.add("L", 5, triggers=[*at_time(120, 240), *IS_READY])
+        await wall.until(20)
+        attach = "homeassistant.components.homeassistant.triggers.time"
+        with patch(f"{attach}.async_attach_trigger", side_effect=ValueError("why")):
+            await wall.hass.config.async_update(time_zone=self.BERLIN)
+            await wall.home.settle()
+        assert (await told(wall))[0]["problemText"] == "why"
+        await wall.until(130)
+        assert wall.times == [(0.1, "N")]
+
+        entry = entry_of(wall.hass, wall.hall)
+        for state in (ConfigEntryState.NOT_LOADED, ConfigEntryState.LOADED):
+            entry.mock_state(wall.hass, state)
+        await wall.until(131)
+        assert "problem" not in (await told(wall))[0]
+        await wall.until(4 * HOUR)
+
+        assert wall.times[1:] == [(180, "L"), (185, "N")]
+
+    async def test_a_rule_that_runs_ends_by_the_new_one(self, wall: Wall) -> None:
+        """Not only when Studio looks again, which it does after 15 minutes."""
+        await wall.show_normal(quietHours=QUIET)
+        await wall.add("L", until=at(93).time())
+        await wall.until(20)
+        await wall.fire("L")
+        await wall.until(22)
+        await wall.hass.config.async_update(time_zone=self.BERLIN)
+        await wall.until(HOUR)
+
+        assert wall.times[1:] == [(20, "L"), (33, "N")]
 
 
 @pytest.mark.usefixtures("uploads")

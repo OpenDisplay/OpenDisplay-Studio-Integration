@@ -88,11 +88,6 @@ def fixed_times(checked: Iterable[dict[str, Any]]) -> list[FixedTime]:
     ]
 
 
-def follows_the_clock(checked: dict[str, Any]) -> bool:
-    """Return whether Home Assistant plans a trigger ahead by the time of the day."""
-    return checked.get("platform") in ("time", "time_pattern")
-
-
 def _weekdays(value: str | list[str] | None) -> frozenset[int]:
     if value is None:
         return frozenset(range(7))

@@ -305,12 +305,15 @@ list of rules wins. It can be the other one, and then a display shows that.
 Accepted: Give the rules times that differ by a minute.
 Since: 15.8a
 
-## After the clock of the computer was set, a rule can start at another time than Studio foresees
-Home Assistant plans the next start of a fixed time and tells nothing when the clock is set. After
-it was put back, a rule that started today already is foreseen again, but starts tomorrow. After it
-was put forward, the next start comes later by as much. Then the times are right again. The same is
-so if `time_zone` in `configuration.yaml` is changed and only the core configuration is loaded again,
-until another setting is saved. A time zone that is chosen in the settings is followed at once.
+## After a change of the time zone or the clock, a rule can start at another time than Studio foresees
+Home Assistant plans the next start of a time ahead. Studio plans it anew when the time zone is changed
+in the settings, and a start in that very moment can be missed. Home Assistant plans some other things
+itself and follows the new zone late: the phase of the moon, an event for a whole day in a calendar if it
+is planned already, and the next change of a schedule helper.
+It tells nothing when the clock of the computer is set. After it was put back, a rule that started today
+already is foreseen again, but starts tomorrow. After it was put forward, the next start comes later by
+as much. Nor does it tell if `time_zone` in `configuration.yaml` is changed and only the core
+configuration is loaded again. Then the next start can still come at the old time.
 Accepted: Restart Home Assistant after such a change. To notice it, Studio would have to ask all the time.
 Since: 15.8a
 
