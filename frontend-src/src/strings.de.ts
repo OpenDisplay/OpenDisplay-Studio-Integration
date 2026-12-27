@@ -355,8 +355,9 @@ export const german: StringsOverride = {
         `An der Reihe: ${dashboard}${time ? ` bis ${time}` : ""}`,
       goesOn: "Mit der nächsten Aktualisierung geht die Liste weiter.",
       stopped: `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter.`,
-      passedOver: "Dieses wird übersprungen.",
-      unknown: "Ein gelöschtes oder defektes Dashboard",
+      passedOver:
+        "Dieses wird übersprungen, solange es nicht gezeigt werden kann.",
+      unknown: "Ein unbekanntes Dashboard (gelöscht, defekt oder neu)",
       noneShown: "Keins davon kann gezeigt werden.",
       showOne: "Nur eins zeigen",
       showOneHelp:
@@ -368,13 +369,14 @@ export const german: StringsOverride = {
       edit: "Liste bearbeiten",
       page: {
         help: "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Danach beginnt die Liste von vorn.",
+        helpStays:
+          "Jedes Dashboard wird so lange gezeigt, wie du angibst, von oben nach unten. Eins ohne Zeit bleibt, bis eine Regel weiterschaltet.",
         dashboard: (place: number): string => `Dashboard ${place}`,
         time: (dashboard: string): string => `Wie lange: ${dashboard}`,
         unit: (dashboard: string): string => `Einheit: ${dashboard}`,
         units: {
           minutes: "Minuten",
           hours: "Stunden",
-          stays: "Bis eine Regel weiterschaltet",
         },
         up: (dashboard: string): string => `Nach oben: ${dashboard}`,
         down: (dashboard: string): string => `Nach unten: ${dashboard}`,
@@ -382,13 +384,15 @@ export const german: StringsOverride = {
         add: "Dashboard hinzufügen",
         tooFew: "Eine Liste braucht mindestens 2 Dashboards.",
         full: "Eine Liste kann höchstens 20 Dashboards haben.",
+        tooMany:
+          "Eine Liste kann höchstens 20 Dashboards haben. Entferne einige davon.",
         wrongAmount: (first: string, last: string): string =>
           `Gib eine ganze Zahl von ${first} bis ${last} ein.`,
         tooShort: (dashboard: string, time: string, shortest: string): string =>
           `${dashboard}: Zu kurz (${time}). Der kürzeste Abstand dieses Displays: ${shortest}. ` +
           "Wähle eine längere Zeit.",
         missing:
-          "Dieses Dashboard wurde gelöscht oder ist defekt. Wähle ein anderes.",
+          "Dieses Dashboard ist hier nicht bekannt. Wähle ein anderes oder lade die Seite neu.",
         begins:
           "Wenn du speicherst, zeigt das Display diese Liste statt seines üblichen Dashboards.",
         endsRules:
@@ -397,7 +401,7 @@ export const german: StringsOverride = {
           `Solange „${keepUpToDate}“ aus ist, geht die Liste nicht von selbst weiter. ` +
           "Der Schalter ist auf der Seite dieses Displays.",
         changed:
-          "Diese Liste wurde anderswo geändert. Wenn du speicherst, gilt deine.",
+          "Das wurde inzwischen anderswo geändert. Wenn du speicherst, gilt deine Liste.",
         oneRefused: (text: string): string =>
           `Eins der Dashboards, die du hinzugefügt hast, geht nicht. ${text}`,
         notConnected:

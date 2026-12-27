@@ -40,11 +40,10 @@ export interface DraftRow {
 
 export interface ListDraft {
   rows: DraftRow[];
-  /** The rows before the user changed something. */
+  /** The rows before the user changed something. Those of a stored list have an entry. */
   first: DraftRow[];
-  /** The list as it was told then, and whether it was in use. */
-  before: ListEntry[];
-  wasUsed: boolean;
+  /** The dashboard that was usual then. Without one the list was in use, or nothing. */
+  usual: string | null;
 }
 
 const HOUR = 60;
@@ -68,9 +67,12 @@ const rowOf = ({ id, dashboardId, minutes }: ListEntry): DraftRow => {
   return { key: id, entryId: id, dashboardId, amount: time.amount, unit };
 };
 
-export const draftOf = (entries: ListEntry[], wasUsed = true): ListDraft => {
+export const draftOf = (
+  entries: ListEntry[],
+  usual: string | null = null
+): ListDraft => {
   const rows = entries.map(rowOf);
-  return { rows, first: rows, before: entries, wasUsed };
+  return { rows, first: rows, usual };
 };
 
 const newRow = (
@@ -91,14 +93,24 @@ const fittingIds = (
 /** A list that is not stored yet. It begins with the usual dashboard, if that can be shown. */
 export const newDraft = (
   display: ScheduledDisplay,
-  dashboards: Dashboard[],
-  key: string
+  dashboards: Dashboard[]
 ): ListDraft => {
   const fitting = fittingIds(display, dashboards);
   const usual = scheduleOf(display).dashboardId;
   const id = fitting.find((one) => one === usual) ?? fitting.at(0);
-  const rows = id === undefined ? [] : [newRow(key, id, display)];
-  return { rows, first: rows, before: [], wasUsed: false };
+  const rows = id === undefined ? [] : [newRow("first", id, display)];
+  return { rows, first: rows, usual };
+};
+
+/** The list as it is stored, whether it is in use or not, or a new one. */
+export const firstDraft = (
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
+): ListDraft => {
+  const { list, dashboardId } = scheduleOf(display);
+  return list?.length
+    ? draftOf(list, dashboardId)
+    : newDraft(display, dashboards);
 };
 
 /** One more row at the end, with a dashboard that is not in the list yet if there is one. */
@@ -164,21 +176,49 @@ const meaningOf = (rows: DraftRow[]): string =>
     })
   );
 
+const isSame = (one: DraftRow[], other: DraftRow[]): boolean =>
+  meaningOf(one) === meaningOf(other);
+
+const toldRows = (display: ScheduledDisplay): DraftRow[] =>
+  toldList(display).map(rowOf);
+
+/** The list as it was stored when the user began. A new one has none of these rows. */
+const storedRows = ({ first }: ListDraft): DraftRow[] =>
+  first.filter(({ entryId }) => entryId !== undefined);
+
+export const isNew = (draft: ListDraft): boolean =>
+  storedRows(draft).length === 0;
+
 export const isEdited = ({ rows, first }: ListDraft): boolean =>
-  meaningOf(rows) !== meaningOf(first);
+  !isSame(rows, first);
 
-const isSameList = (one: ListEntry[], other: ListEntry[]): boolean =>
-  meaningOf(one.map(rowOf)) === meaningOf(other.map(rowOf));
-
-/** What is told now takes the place of a list that the user did not change. */
-export const withNews = (
+/** Whether saving takes the place of something that somebody else changed meanwhile. */
+export const replacesChange = (
   draft: ListDraft,
   display: ScheduledDisplay
+): boolean => {
+  const { dashboardId } = scheduleOf(display);
+  if (dashboardId !== null && dashboardId !== draft.usual) return true;
+  const told = toldRows(display);
+  return !isSame(storedRows(draft), told) && !isSame(draft.rows, told);
+};
+
+/** Whether saving changes something: the list, or that it is in use at all. */
+export const hasNews = (draft: ListDraft, display: ScheduledDisplay): boolean =>
+  !usesList(display) || !isSame(draft.rows, toldRows(display));
+
+/** What is told now takes the place of what the user did not change. */
+export const withNews = (
+  draft: ListDraft,
+  display: ScheduledDisplay,
+  dashboards: Dashboard[]
 ): ListDraft => {
-  const told = toldList(display);
-  const isOld = told.length > 0 && !isSameList(draft.before, told);
-  if (!isOld || isEdited(draft)) return draft;
-  return draftOf(told, usesList(display));
+  const isListLost = !isNew(draft) && toldList(display).length === 0;
+  const isOld =
+    scheduleOf(display).dashboardId !== draft.usual ||
+    !isSame(storedRows(draft), toldRows(display));
+  if (!isOld || isListLost || isEdited(draft)) return draft;
+  return firstDraft(display, dashboards);
 };
 
 /**
@@ -229,25 +269,13 @@ export const sentList = (
 export const isAnyNew = (list: SentListEntry[] = []): boolean =>
   list.some(({ id }) => id === undefined);
 
-/** Whether saving takes the place of something that somebody else changed meanwhile. */
-export const replacesList = (
-  draft: ListDraft,
-  display: ScheduledDisplay
-): boolean => {
-  if (draft.wasUsed && !usesList(display)) return true;
-  const told = toldList(display);
-  const isSameAsHere = meaningOf(told.map(rowOf)) === meaningOf(draft.rows);
-  return !isSameList(draft.before, told) && !isSameAsHere;
-};
-
-/** Whether saving changes something: the list, or that it is in use at all. */
-export const hasNews = (draft: ListDraft, display: ScheduledDisplay): boolean =>
-  !usesList(display) ||
-  meaningOf(toldList(display).map(rowOf)) !== meaningOf(draft.rows);
-
 /** Why the list as a whole cannot be stored. */
-export const listProblem = ({ rows }: ListDraft): string =>
-  rows.length < LIST_LENGTH[0] ? strings.displays.list.page.tooFew : "";
+export const listProblem = ({ rows }: ListDraft): string => {
+  const [fewest, most] = LIST_LENGTH;
+  const { tooFew, tooMany } = strings.displays.list.page;
+  if (rows.length < fewest) return tooFew;
+  return rows.length > most ? tooMany : "";
+};
 
 const dashboardProblem = (
   id: string,
@@ -288,18 +316,24 @@ const timeProblem = (
   );
 };
 
+/** What is wrong with each part of a row. */
+export interface RowProblems {
+  dashboard: string;
+  time: string;
+}
+
 /** Why a row cannot be stored. An entry that is there already may be one that is passed over. */
-export const rowProblem = (
+export const rowProblems = (
   row: DraftRow,
   display: ScheduledDisplay,
   dashboards: Dashboard[],
   language: string
-): string => {
-  const problem = entryOf(row, display)
+): RowProblems => ({
+  dashboard: entryOf(row, display)
     ? ""
-    : dashboardProblem(row.dashboardId, display, dashboards);
-  return problem || timeProblem(row, display, dashboards, language);
-};
+    : dashboardProblem(row.dashboardId, display, dashboards),
+  time: timeProblem(row, display, dashboards, language),
+});
 
 /** Whether a row is an entry that the list can keep, but that is not shown. */
 export const isPassedOver = (
@@ -330,10 +364,8 @@ export const rowChoices = (
  */
 export const unitsOf = (
   { entryId }: DraftRow,
-  { before }: ListDraft
+  draft: ListDraft
 ): readonly TurnUnit[] => {
-  const entry = before.find(({ id }) => id === entryId);
-  return TURN_UNITS.filter(
-    (unit) => unit !== "stays" || entry?.minutes === null
-  );
+  const entry = storedRows(draft).find((row) => row.entryId === entryId);
+  return TURN_UNITS.filter((unit) => unit !== "stays" || entry?.unit === unit);
 };

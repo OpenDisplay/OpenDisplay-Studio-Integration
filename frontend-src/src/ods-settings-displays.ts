@@ -29,14 +29,15 @@ import type {
   ScheduledDisplay,
 } from "./types";
 
-/** The page that is open, of a rule or of the list. `start` is there if the rule is new. */
-interface OpenedPage {
-  part: "rule" | "list";
-  /** The rule, if it is the page of one. */
+/** The page of a rule. `start` is there if that is new. */
+interface OpenedRule {
+  part: "rule";
   id: string;
   start?: DisplayRule;
-  hasSent?: boolean;
 }
+
+/** The page that is open in place of the details. */
+type OpenedPage = (OpenedRule | { part: "list" }) & { hasSent?: boolean };
 
 /** A list of all displays, and everything about the one that is open. */
 @customElement("ods-settings-displays")
@@ -162,9 +163,9 @@ export class OdsSettingsDisplays extends LitElement {
 
   protected updated(): void {
     if (this.leftPage && this.details) {
-      const { part, id, start } = this.leftPage;
-      if (part === "list") void this.details.focusList();
-      else void this.details.focusRule(id, start !== undefined);
+      const { leftPage, details } = this;
+      if (leftPage.part === "list") void details.focusList();
+      else void details.focusRule(leftPage.id, leftPage.start !== undefined);
       this.leftPage = undefined;
       return;
     }
@@ -248,10 +249,9 @@ export class OdsSettingsDisplays extends LitElement {
   private get isSaving(): boolean {
     const { openedPage, openedId, ruleSaves, changes } = this;
     if (!openedPage?.hasSent) return false;
-    const { part, id } = openedPage;
-    return part === "list"
+    return openedPage.part === "list"
       ? changes.listSaveOf(openedId).isSaving
-      : ruleSaves.ofRule(openedId, id).isSaving;
+      : ruleSaves.ofRule(openedId, openedPage.id).isSaving;
   }
 
   private onEditRule(event: OdsEvent<"rule-edit">): void {
@@ -265,7 +265,7 @@ export class OdsSettingsDisplays extends LitElement {
   }
 
   private onEditList(): void {
-    this.openPage({ part: "list", id: "" });
+    this.openPage({ part: "list" });
   }
 
   private openPage(page: OpenedPage): void {
@@ -284,16 +284,17 @@ export class OdsSettingsDisplays extends LitElement {
 
   private closePage(): void {
     if (!this.openedPage) return;
-    const { part, id, hasSent } = this.openedPage;
+    const page = this.openedPage;
     // The page can close by itself while the user is somewhere else.
     const isHere = this.shadowRoot?.activeElement || hasNoFocus();
-    if (isHere) this.leftPage = this.openedPage;
+    if (isHere) this.leftPage = page;
     this.openedPage = undefined;
-    this.unsaved.delete(part);
-    if (!hasSent) return;
+    this.unsaved.delete(page.part);
+    if (!page.hasSent) return;
     // Nobody saw the others, and the user gave up only this one.
-    if (part === "rule") this.ruleSaves.forgetFailure(this.openedId, id);
-    else if (this.changes.listSaveOf(this.openedId).failure) {
+    if (page.part === "rule") {
+      this.ruleSaves.forgetFailure(this.openedId, page.id);
+    } else if (this.changes.listSaveOf(this.openedId).failure) {
       this.changes.forgetFailure(this.openedId);
     }
   }
@@ -565,7 +566,7 @@ export class OdsSettingsDisplays extends LitElement {
 
   private renderRulePage(
     display: ScheduledDisplay,
-    { id, start }: OpenedPage
+    { id, start }: OpenedRule
   ): TemplateResult {
     return html`
       <ods-rule-page

@@ -44,7 +44,7 @@ test("the details say what takes turns, what is shown now and what is passed ove
   const rows = list(page).getByRole("listitem");
   await expect(rows).toHaveText([
     /My day\s+30 minutes\s+Its turn now, until 18:40/,
-    /Half done \(draft\)\s+10 minutes\s+This one is passed over\./,
+    /Half done \(draft\)\s+10 minutes\s+This one is passed over while/,
     /Weather\s+Until a rule moves on/,
   ]);
   await expect(list(page).locator("[aria-current=true]")).toHaveCount(1);

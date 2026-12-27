@@ -7,13 +7,14 @@ import {
   moved,
   newDraft,
   removed,
-  replacesList,
-  rowProblem,
+  replacesChange,
+  rowProblems,
   sentList,
   withNews,
   withRow,
   withStored,
   type ListDraft,
+  type RowProblems,
 } from "./list-draft";
 import { NO_SCHEDULE } from "./display-schedules";
 import { dashboardWith } from "./test-support";
@@ -66,12 +67,12 @@ const displayWith = (
   pause: null,
   ...values,
 });
-const problemOf = (
+const problemsOf = (
   draft: ListDraft,
   key: string,
   display = displayWith()
-): string =>
-  rowProblem(
+): RowProblems =>
+  rowProblems(
     draft.rows.find((row) => row.key === key)!,
     display,
     ALL,
@@ -82,9 +83,9 @@ describe("a new list", () => {
   const display = displayWith({ dashboardId: "Day", list: undefined });
 
   it("begins with the usual dashboard for 30 minutes, and is not stored alone", () => {
-    const draft = newDraft(display, ALL, "k");
+    const draft = newDraft(display, ALL);
     expect(draft.rows).toEqual([
-      { key: "k", dashboardId: "Day", amount: "30", unit: "minutes" },
+      { key: "first", dashboardId: "Day", amount: "30", unit: "minutes" },
     ]);
     expect(isEdited(draft)).toBe(false);
     expect(listProblem(draft)).toContain("at least 2 dashboards");
@@ -92,13 +93,22 @@ describe("a new list", () => {
 
   it("gets a dashboard that it does not have yet, and a time that is long enough", () => {
     const slow = { ...display.schedule!, minimumMinutes: 60 };
-    const draft = newDraft({ ...display, schedule: slow }, ALL, "k");
+    const draft = newDraft({ ...display, schedule: slow }, ALL);
     const two = added(draft, { ...display, schedule: slow }, ALL, "l");
     expect(sentList(two, display)).toEqual([
       { dashboardId: "Day", minutes: 60 },
       { dashboardId: "Weather", minutes: 60 },
     ]);
   });
+});
+
+it("a stored list that is too long has to get shorter", () => {
+  const entries = Array.from({ length: 21 }, (_, place) => ({
+    ...LIST[0],
+    id: String(place),
+  }));
+  expect(listProblem(draftOf(entries))).toContain("Remove some");
+  expect(listProblem(draftOf(entries.slice(1)))).toBe("");
 });
 
 describe("the entries of an edited list", () => {
@@ -143,26 +153,30 @@ describe("a row", () => {
     ["169", "hours", "from 1 to 168"],
   ] as const)("says what is wrong with %j %s", (amount, unit, text) => {
     const draft = withRow(draftOf(LIST), "a", { amount, unit });
-    expect(problemOf(draft, "a")).toContain(text);
+    expect(problemsOf(draft, "a").time).toContain(text);
     expect(sentList(draft, displayWith())).toBeUndefined();
   });
 
   it("names a time that is shorter than the shortest interval, but not an equal one", () => {
     const ten = withRow(draftOf(LIST), "a", { amount: "10", unit: "minutes" });
-    expect(problemOf(ten, "a")).toBe(
+    expect(problemsOf(ten, "a").time).toBe(
       "Weather: 10 minutes is shorter than the shortest interval of this display, 15 minutes. Choose a longer time."
     );
-    expect(problemOf(ten, "a", displayWith({ minimumMinutes: 10 }))).toBe("");
+    expect(problemsOf(ten, "a", displayWith({ minimumMinutes: 10 })).time).toBe(
+      ""
+    );
   });
 
   it("can keep a dashboard that became a draft, but not get one", () => {
     const list = [{ ...LIST[0], dashboardId: "Half" }, LIST[1]];
-    expect(problemOf(draftOf(list), "a", displayWith({ list }))).toBe("");
+    expect(
+      problemsOf(draftOf(list), "a", displayWith({ list })).dashboard
+    ).toBe("");
     const change = (dashboardId: string) =>
-      problemOf(withRow(draftOf(LIST), "a", { dashboardId }), "a");
+      problemsOf(withRow(draftOf(LIST), "a", { dashboardId }), "a").dashboard;
     expect(change("Half")).toContain("is a draft");
     expect(change("Badge")).toContain("another size");
-    expect(change("Gone")).toContain("deleted or is broken");
+    expect(change("Gone")).toContain("not known here");
   });
 });
 
@@ -170,15 +184,33 @@ describe("news of a list", () => {
   const news = [LIST[1], LIST[0]];
 
   it("are taken over as long as nothing was changed here", () => {
-    const followed = withNews(draftOf(LIST), displayWith({ list: news }));
+    const followed = withNews(draftOf(LIST), displayWith({ list: news }), ALL);
     expect(followed.rows.map(({ key }) => key)).toEqual(["b", "a"]);
     const edited = removed(draftOf(LIST), "a");
-    expect(withNews(edited, displayWith({ list: news }))).toBe(edited);
-    expect(replacesList(edited, displayWith({ list: news }))).toBe(true);
-    expect(replacesList(edited, displayWith())).toBe(false);
+    expect(withNews(edited, displayWith({ list: news }), ALL)).toBe(edited);
+    expect(replacesChange(edited, displayWith({ list: news }))).toBe(true);
+    expect(replacesChange(edited, displayWith())).toBe(false);
     // Somebody chose a single dashboard, and saving brings the list back.
     const single = displayWith({ dashboardId: "Day" });
-    expect(replacesList(draftOf(LIST), single)).toBe(true);
+    expect(replacesChange(edited, single)).toBe(true);
+  });
+
+  it("of the usual dashboard are followed too, or named before it is replaced", () => {
+    const withUsual = (dashboardId: string, list?: ListEntry[]) =>
+      displayWith({ dashboardId, list });
+    const start = newDraft(withUsual("Day"), ALL);
+    const followed = withNews(start, withUsual("Weather"), ALL);
+    expect(followed.rows[0].dashboardId).toBe("Weather");
+    expect(replacesChange(followed, withUsual("Weather"))).toBe(false);
+
+    const typed = withRow(start, "first", { amount: "45" });
+    expect(withNews(typed, withUsual("Weather"), ALL)).toBe(typed);
+    expect(replacesChange(typed, withUsual("Day"))).toBe(false);
+    expect(replacesChange(typed, withUsual("Weather"))).toBe(true);
+    // The same with a list that is only kept.
+    const kept = removed(draftOf(LIST, "Day"), "a");
+    expect(replacesChange(kept, withUsual("Day", LIST))).toBe(false);
+    expect(replacesChange(kept, withUsual("Weather", LIST))).toBe(true);
   });
 
   it("give the rows that were stored their IDs, also after others were moved", () => {
@@ -196,6 +228,6 @@ describe("news of a list", () => {
     ]);
     expect(isEdited(adopted)).toBe(true);
     expect(isEdited(withStored(start, stored, keys))).toBe(false);
-    expect(replacesList(adopted, display)).toBe(false);
+    expect(replacesChange(adopted, display)).toBe(false);
   });
 });

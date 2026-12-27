@@ -32,19 +32,25 @@ const RUNNING = {
   dashboardId: "weather",
   endsAt: "2026-12-24T18:28:00+00:00",
 };
-const CHANGED = "This list was changed elsewhere.";
+const CHANGED = "This was changed elsewhere meanwhile.";
 const BEGINS = "shows this list instead of its usual dashboard";
 const ENDS_RULES = "all rules that run end";
 
 const editor = (page: Page) => page.locator("ods-list-page");
-const button = (page: Page, name: string) =>
-  editor(page).getByRole("button", { name, exact: true });
+/** A control of a row. Its name has the number of the row, whatever that is. */
+const named = (what: string, dashboard: string): RegExp =>
+  new RegExp(`^${what}: \\d+\\. ${dashboard.replace(/[()]/g, "\\$&")}$`);
+const button = (page: Page, name: string, of?: string) =>
+  editor(page).getByRole("button", {
+    name: of === undefined ? name : named(name, of),
+    exact: true,
+  });
 const dashboard = (page: Page, place: number) =>
   editor(page).getByRole("combobox", { name: `Dashboard ${place}` });
 const amount = (page: Page, name: string) =>
-  editor(page).getByRole("spinbutton", { name: `How long: ${name}` });
+  editor(page).getByRole("spinbutton", { name: named("How long", name) });
 const unit = (page: Page, name: string) =>
-  editor(page).getByRole("combobox", { name: `Unit: ${name}` });
+  editor(page).getByRole("combobox", { name: named("Unit", name) });
 const save = (page: Page) =>
   editor(page).locator("ha-button", { hasText: /^\s*Sav/ });
 const edit = (page: Page) =>
@@ -91,8 +97,8 @@ test("a list is made with the keyboard and stored with one command", async ({
     "hours",
   ]);
   // At the top only the way down is left.
-  await button(page, "Move up: Weather").press("Enter");
-  await expect(button(page, "Move down: Weather")).toBeFocused();
+  await button(page, "Move up", "Weather").press("Enter");
+  await expect(button(page, "Move down", "Weather")).toBeFocused();
   await expect(dashboard(page, 1)).toHaveValue("weather");
   await amount(page, "Weather").fill("20");
   expect(await callCount(page, SET)).toBe(0);
@@ -120,7 +126,7 @@ test("each row says what is wrong with it, and nothing is lost unasked", async (
   page,
 }) => {
   await openPage(page);
-  await expect(editor(page)).toContainText("This one is passed over.");
+  await expect(editor(page)).toContainText("This one is passed over while");
   // Only an entry that has no time already offers that.
   await expect(unit(page, "My day").getByRole("option")).toHaveCount(2);
   await expect(unit(page, "Weather").getByRole("option")).toHaveCount(3);
@@ -141,15 +147,23 @@ test("each row says what is wrong with it, and nothing is lost unasked", async (
   await expect(save(page)).not.toHaveAttribute("disabled");
 
   // The row that has the focus goes away, and in the end all of them.
-  await button(page, "Remove: Weather").press("Enter");
-  const removeDraft = button(page, "Remove: Half done (draft)");
+  await button(page, "Remove", "Weather").press("Enter");
+  const removeDraft = button(page, "Remove", "Half done (draft)");
   await expect(removeDraft).toBeFocused();
   await removeDraft.press("Enter");
-  await button(page, "Remove: My day").press("Enter");
+  await button(page, "Remove", "My day").press("Enter");
   await expect(button(page, "Add a dashboard")).toBeFocused();
-  for (let count = 0; count < 20; count += 1) {
-    await button(page, "Add a dashboard").click();
-  }
+  // With 19 entries there is room for one more.
+  const many = Array.from({ length: 19 }, (_, place) => ({
+    ...LIST[0],
+    id: `m${place}`,
+  }));
+  await leave(page, true);
+  await changeDisplay(page, "hallway", {
+    schedule: { ...IN_TURN, list: many },
+  });
+  await edit(page).click();
+  await button(page, "Add a dashboard").click();
   await expect(editor(page).getByRole("listitem")).toHaveCount(20);
   await expect(button(page, "Add a dashboard")).toHaveAccessibleDescription(
     "A list can have at most 20 dashboards."
@@ -254,7 +268,7 @@ test("a list without an answer is stored once, and what was typed since stays", 
   await onCommand(page, SET, "drop");
   await save(page).click();
   await expect(editor(page).getByRole("alert")).toContainText("No answer came");
-  await button(page, "Move up: My day").last().click();
+  await button(page, "Move up", "My day").last().click();
   await changeDisplay(page, "hallway", { schedule: stored });
   await expect(editor(page).getByRole("alert")).toHaveCount(0);
   await save(page).click();
@@ -267,7 +281,7 @@ test("a list without an answer is stored once, and what was typed since stays", 
 
   // Without anything typed since, the page is done as soon as the news come.
   await edit(page).click();
-  await button(page, "Remove: Weather").click();
+  await button(page, "Remove", "Weather").click();
   await onCommand(page, SET, "drop");
   await save(page).click();
   await expect(editor(page).getByRole("alert")).toContainText("No answer came");
@@ -301,6 +315,23 @@ test("a refused list says why until it is another one", async ({ page }) => {
   await expect(details(page).getByRole("alert")).toHaveCount(0);
 });
 
+test("a dashboard that begins anew is not taken for the old one when that is refused", async ({
+  page,
+}) => {
+  const list = [LIST[2], LIST[0]];
+  await openPage(page, { ...IN_TURN, list });
+  await changeDisplay(page, "hallway", { turn: { entryId: "a" } });
+  await button(page, "Remove", "My day").click();
+  await button(page, "Add a dashboard").click();
+  await expect(dashboard(page, 2)).toHaveValue("day");
+  await onCommand(page, SET, { code: "dashboard_broken" });
+  await save(page).click();
+  await expect(editor(page).getByRole("alert")).toContainText(
+    "This dashboard is broken and cannot be shown."
+  );
+  await expect(save(page)).toBeVisible();
+});
+
 test("the page of a list goes away with its display, and says what is lost", async ({
   page,
 }) => {
@@ -328,11 +359,11 @@ test("the page of a list fits a phone in German", async ({ page }) => {
   });
   await details(page).getByRole("button", { name: "Liste bearbeiten" }).click();
   await editor(page)
-    .getByRole("spinbutton", { name: "Wie lange: My day" })
+    .getByRole("spinbutton", { name: "Wie lange: 1. My day" })
     .fill("5");
   await expect(editor(page)).toContainText("My day: Zu kurz (5 Minuten).");
   await expect(editor(page)).toContainText("statt seines üblichen Dashboards");
-  const remove = button(page, `Entfernen: ${long.name}`);
+  const remove = button(page, "Entfernen", long.name);
   await remove.scrollIntoViewIfNeeded();
   await expect(remove).toBeInViewport({ ratio: 1 });
 

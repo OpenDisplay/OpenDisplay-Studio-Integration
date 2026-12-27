@@ -468,9 +468,28 @@ Accepted: That integration does not tell the begin of each press. No step remove
 Since: 15.2e
 
 ## A broken dashboard of a list has no name in the details of the display
-While it is not its turn, the list names it "A deleted or broken dashboard", because the tab
+While it is not its turn, the list names it "An unknown dashboard (deleted, broken or new)", because the tab
 "Displays" gets only the dashboards that can be used. The same stands there for one that was made in
 another browser since the page was opened. A way around: reload the page, and look at the list of
 dashboards, which names broken ones.
-Accepted: Lists cannot be made in the panel yet. No step removes it yet.
+Accepted: The rest of the list works, and that dashboard is passed over. No step removes it yet.
 Since: 15.7c
+
+## Two people save the same list of a display at the same moment
+The list that is stored last wins, and the other one is gone without a word. It only happens if both
+save before either page is told of the other change. A way around: open the list again and look at it.
+Accepted: It needs two people and a moment. No step removes it yet.
+Since: 15.7d
+
+## Back and Reload of the browser lose input that is not saved
+On the page of a rule or of a list, the buttons of the browser leave without a question. The way back
+in the page, Escape and the other tabs of the settings ask. A way around: save before.
+Accepted: Studio asks at its own ways out. No step removes it yet.
+Since: 15.2d
+
+## Saving a list again after a lost answer can begin a turn again
+If the first save worked but its answer was lost, and the page was not told of the list yet, a new
+dashboard in it gets another ID with the second save. If it was shown already, its time starts again.
+A way around: wait a moment before saving again; the page closes by itself if the list was stored.
+Accepted: The list is right, and only one turn is longer. No step removes it yet.
+Since: 15.7d

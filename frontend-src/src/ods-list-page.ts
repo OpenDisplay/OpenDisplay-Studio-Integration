@@ -24,19 +24,19 @@ import { emit } from "./events";
 import { createId } from "./ids";
 import {
   added,
-  draftOf,
   hasNews,
   isAnyNew,
   isEdited,
+  firstDraft,
   isFull,
+  isNew,
   isPassedOver,
   listProblem,
   moved,
-  newDraft,
   removed,
-  replacesList,
+  replacesChange,
   rowChoices,
-  rowProblem,
+  rowProblems,
   sentList,
   unitsOf,
   withNews,
@@ -44,13 +44,14 @@ import {
   withStored,
   type DraftRow,
   type ListDraft,
+  type RowProblems,
   type TurnUnit,
 } from "./list-draft";
 import { clockOf } from "./moment-text";
 import { MomentWatch } from "./moment-watch";
 import { renderAlert, renderHelp } from "./page-parts";
 import { isAboutDashboard } from "./rule-draft";
-import { hasAll } from "./schedule-changes";
+import { entryIdsOf, hasAll } from "./schedule-changes";
 import { strings } from "./strings";
 import {
   baseStyles,
@@ -71,6 +72,8 @@ import "./ods-settings-page";
 /** The list that was given away to be stored last. */
 interface SentList {
   changes: { list: SentListEntry[]; dashboardId: null };
+  /** The entries that the display had then. */
+  oldIds: string[];
   /** The rows that it was made of, in their order. */
   keys: string[];
 }
@@ -162,8 +165,9 @@ export class OdsListPage extends LitElement {
 
   protected willUpdate(changed: PropertyValues<this>): void {
     this.hadFocus = Boolean(this.shadowRoot?.activeElement);
-    if (!this.hasUpdated) this.draft = this.firstDraft();
-    else if (changed.has("display") || changed.has("save")) this.noteNews();
+    if (!this.hasUpdated) {
+      this.draft = firstDraft(this.display, this.dashboards);
+    } else if (changed.has("display") || changed.has("save")) this.noteNews();
   }
 
   protected updated(): void {
@@ -179,27 +183,23 @@ export class OdsListPage extends LitElement {
     this.keepFocus();
   }
 
-  private firstDraft(): ListDraft {
-    const { display, dashboards } = this;
-    const { list } = scheduleOf(display);
-    if (!list?.length) return newDraft(display, dashboards, createId());
-    return draftOf(list, usesList(display));
-  }
-
   /** Whether the display has the list as it was sent, also if no answer said so. */
   private get isStored(): boolean {
-    return this.sent !== undefined && hasAll(this.display, this.sent.changes);
+    const { sent, display } = this;
+    return !!sent && hasAll(display, sent.changes, sent.oldIds);
   }
 
   private noteNews(): void {
-    const { sent, display, draft } = this;
+    const { sent, display, dashboards, draft } = this;
     if (sent && this.isStored) {
       const { list = [] } = scheduleOf(display);
       this.draft = withStored(draft, list, sent.keys);
       return;
     }
     // One that got no answer may still be stored, so what is there now is not final.
-    if (!sent || this.save.code) this.draft = withNews(draft, display);
+    if (!sent || this.save.code) {
+      this.draft = withNews(draft, display, dashboards);
+    }
   }
 
   /** A row that moved, or the last one that was left, takes the focus with it. */
@@ -214,14 +214,15 @@ export class OdsListPage extends LitElement {
     return this.sent !== undefined && this.save.isSaving;
   }
 
-  private problemOf(row: DraftRow): string {
+  private problemsOf(row: DraftRow): RowProblems {
     const { display, dashboards, hass } = this;
-    return rowProblem(row, display, dashboards, hass.language);
+    return rowProblems(row, display, dashboards, hass.language);
   }
 
   private get canSave(): boolean {
     const { draft, display, isCurrent } = this;
-    const isWrong = draft.rows.some((row) => this.problemOf(row) !== "");
+    const problems = draft.rows.map((row) => this.problemsOf(row));
+    const isWrong = problems.some(({ dashboard, time }) => dashboard || time);
     const isComplete = !isWrong && !listProblem(draft);
     return isCurrent && isComplete && hasNews(draft, display);
   }
@@ -232,7 +233,11 @@ export class OdsListPage extends LitElement {
     if (!list) return;
     // Somebody may just have chosen a single dashboard, so it always says that the list is used.
     const changes = { list, dashboardId: null };
-    this.sent = { changes, keys: this.draft.rows.map(({ key }) => key) };
+    this.sent = {
+      changes,
+      oldIds: entryIdsOf(this.display),
+      keys: this.draft.rows.map(({ key }) => key),
+    };
     emit(this, "schedule-change", { changes });
   }
 
@@ -285,7 +290,8 @@ export class OdsListPage extends LitElement {
 
   /** Why nothing can be added. */
   private get addProblem(): string {
-    if (isFull(this.draft)) return strings.displays.list.page.full;
+    const { full } = strings.displays.list.page;
+    if (isFull(this.draft)) return listProblem(this.draft) || full;
     const { display, dashboards } = this;
     const isAnyThere = dashboards.some((one) => canShow(display, one));
     return isAnyThere ? "" : choicesHelp(display, dashboards);
@@ -303,7 +309,11 @@ export class OdsListPage extends LitElement {
     return isOfNew ? oneRefused(save.failure) : save.failure;
   }
 
-  private renderDashboard(row: DraftRow, place: number): TemplateResult {
+  private renderDashboard(
+    row: DraftRow,
+    place: number,
+    problem: string
+  ): TemplateResult {
     const { display, dashboards, isSaving } = this;
     const choices = rowChoices(row, display, dashboards);
     const label = strings.displays.list.page.dashboard(place + 1);
@@ -311,6 +321,8 @@ export class OdsListPage extends LitElement {
       <span class="box ${isSaving ? "disabled" : ""}">
         <select
           aria-label=${label}
+          aria-invalid=${problem ? "true" : "false"}
+          aria-describedby=${problem ? `dashboard-${row.key}` : nothing}
           .disabled=${isSaving}
           @change=${(event: Event) =>
             this.change(row, { dashboardId: inputValue(event) })}
@@ -343,7 +355,7 @@ export class OdsListPage extends LitElement {
           min="1"
           aria-label=${strings.displays.list.page.time(name)}
           aria-invalid=${problem ? "true" : "false"}
-          aria-describedby=${problem ? `problem-${row.key}` : nothing}
+          aria-describedby=${problem ? `time-${row.key}` : nothing}
           .value=${live(row.amount)}
           .readOnly=${this.isSaving}
           @input=${(event: Event) =>
@@ -355,11 +367,12 @@ export class OdsListPage extends LitElement {
   }
 
   private renderUnit(row: DraftRow, name: string): TemplateResult {
-    const { unit, units } = strings.displays.list.page;
+    const { stays, page } = strings.displays.list;
+    const labels = { ...page.units, stays };
     return html`
       <span class="box unit ${row.unit} ${this.isSaving ? "disabled" : ""}">
         <select
-          aria-label=${unit(name)}
+          aria-label=${page.unit(name)}
           .disabled=${this.isSaving}
           @change=${(event: Event) =>
             this.change(row, { unit: inputValue(event) as TurnUnit })}
@@ -367,7 +380,7 @@ export class OdsListPage extends LitElement {
           ${unitsOf(row, this.draft).map(
             (one) => html`
               <option value=${one} .selected=${live(one === row.unit)}>
-                ${units[one]}
+                ${labels[one]}
               </option>
             `
           )}
@@ -422,18 +435,21 @@ export class OdsListPage extends LitElement {
   private renderRow(row: DraftRow, place: number): TemplateResult {
     const { display, dashboards } = this;
     const { list } = strings.displays;
-    const name = entryLabel(row.dashboardId, display, dashboards);
-    const problem = this.problemOf(row);
+    // With the number, because the same dashboard can be there twice.
+    const label = entryLabel(row.dashboardId, display, dashboards);
+    const name = `${place + 1}. ${label}`;
+    const { dashboard, time } = this.problemsOf(row);
     const isUnseen = isPassedOver(row, display, dashboards);
     return html`
       <li data-key=${row.key}>
-        ${this.renderDashboard(row, place)}
+        ${this.renderDashboard(row, place, dashboard)}
+        ${renderAlert("error", dashboard, `dashboard-${row.key}`)}
         <div class="time">
-          ${this.renderAmount(row, name, problem)} ${this.renderUnit(row, name)}
+          ${this.renderAmount(row, name, time)} ${this.renderUnit(row, name)}
           ${this.renderButtons(row, place, name)}
         </div>
         ${renderHelp(isUnseen ? list.passedOver : "")}
-        ${renderAlert("error", problem, `problem-${row.key}`)}
+        ${renderAlert("error", time, `time-${row.key}`)}
       </li>
     `;
   }
@@ -453,7 +469,7 @@ export class OdsListPage extends LitElement {
         ${strings.displays.list.page.add}
       </button>
       <p id="add-problem" class="field-help" ?hidden=${!problem}>${problem}</p>
-      ${renderHelp(listProblem(this.draft))}
+      ${renderHelp(problem ? "" : listProblem(this.draft))}
     `;
   }
 
@@ -476,17 +492,20 @@ export class OdsListPage extends LitElement {
   protected render(): TemplateResult {
     const { list, rules } = strings.displays;
     const { display, draft, isCurrent } = this;
-    const isReplacing = !this.isSaving && replacesList(draft, display);
+    const doesStay = draft.rows.some(({ unit }) => unit === "stays");
+    const isReplacing = !this.isSaving && replacesChange(draft, display);
     return html`
       <ods-settings-page
         .back=${rules.page.back(display.name)}
-        .heading=${draft.before.length > 0 ? list.edit : list.makeNew}
+        .heading=${isNew(draft) ? list.makeNew : list.edit}
         .canSave=${this.canSave}
         .isSaving=${this.isSaving}
         @page-save=${this.store}
       >
         ${renderAlert("warning", isReplacing ? list.page.changed : "")}
-        <p class="field-help">${list.page.help}</p>
+        <p class="field-help">
+          ${doesStay ? list.page.helpStays : list.page.help}
+        </p>
         <ol>
           ${repeat(
             draft.rows,
