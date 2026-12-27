@@ -209,6 +209,17 @@ describe("pivotOf", () => {
     });
   });
 
+  it("is a whole pixel when a quarter turn would lie between two", () => {
+    const reported = { pivot: { x: 140.5, y: 76 }, box };
+
+    expect(pivotOf(box, reported, -90)).toEqual({ x: 140, y: 76 });
+    for (const degrees of [0, 45, 180]) {
+      expect(pivotOf(box, reported, degrees)).toEqual({ x: 140.5, y: 76 });
+    }
+    const between = { pivot: { x: 140.5, y: 76.5 }, box };
+    expect(pivotOf(box, between, 90)).toEqual(between.pivot);
+  });
+
   it("follows the box once the item has moved since the report", () => {
     const reported = { pivot: { x: 140, y: 76 }, box };
     const moved = { ...box, x: 130, y: 60 };

@@ -52,7 +52,7 @@ from .history import (
 )
 from .images import async_load_images, image_entities
 from .item_failures import FailureLog, ItemFailures
-from .items import every_item
+from .items import DEBUG_GRID, every_item
 from .next_change import ask_next_change, first_change
 from .odl import ITEM_MARK, Box, DisplayContext, WidgetContext
 from .outside_access import Access, Unchecked
@@ -129,7 +129,7 @@ class CompiledDashboard:
     example_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     source_prompts: dict[str, str] = field(default_factory=dict)
     history: RecordedHistory | None = None
-    # Turned primitives by item id, to find what they turn about.
+    # Primitives that are turned or in something turned, to find what they turn about.
     turned_primitives: dict[str, dict[str, Any]] = field(default_factory=dict)
     # The angle of each shown primitive that gets it from a template, 0 too.
     template_rotations: dict[str, int] = field(default_factory=dict)
@@ -321,13 +321,15 @@ def _shown_primitives(
 
 
 def _turned_primitives(
-    shown: dict[str, dict[str, Any]],
+    shown: dict[str, dict[str, Any]], placed_items: list[Placed]
 ) -> dict[str, dict[str, Any]]:
-    """Return the shown primitives that are turned."""
+    """Return the shown primitives that are turned or in something turned."""
+    inside = {placed.item["id"] for placed in placed_items if placed.turns}
     return {
         item_id: element
         for item_id, element in shown.items()
         if element.get("rotation")
+        or (item_id in inside and element["type"] != DEBUG_GRID)
     }
 
 
@@ -1067,7 +1069,7 @@ async def async_compile_dashboard(  # noqa: PLR0913 - independent editor outputs
         data_ms=round((data_done - started) * 1000, 2),
         compile_ms=round((compiled_done - data_done) * 1000, 2),
         history=history,
-        turned_primitives=_turned_primitives(shown_primitives),
+        turned_primitives=_turned_primitives(shown_primitives, placed_items),
         template_rotations=_template_rotations(dashboard["items"], shown_primitives),
         next_changes=_next_changes(
             [

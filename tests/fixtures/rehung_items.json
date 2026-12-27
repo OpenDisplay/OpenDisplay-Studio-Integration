@@ -1,0 +1,225 @@
+{
+  "ways": {
+    "out of 90": {
+      "from": [{ "width": 300, "height": 200, "rotation": 90 }],
+      "to": []
+    },
+    "out of 270 in 90": {
+      "from": [
+        { "width": 300, "height": 201, "rotation": 90 },
+        { "width": 241, "height": 180, "rotation": 270 }
+      ],
+      "to": []
+    },
+    "from 90 into 180": {
+      "from": [{ "width": 300, "height": 200, "rotation": 90 }],
+      "to": [{ "width": 261, "height": 210, "rotation": 180 }]
+    }
+  },
+  "items": {
+    "an Inklet": {
+      "before": {
+        "id": "item",
+        "name": "Item",
+        "kind": "widget",
+        "locked": false,
+        "hidden": false,
+        "widget": {
+          "type": "section-title",
+          "version": "1.1.0",
+          "sources": {},
+          "options": { "text": "Garden" }
+        },
+        "layout": { "padding": 0 },
+        "frame": { "x": 61, "y": 70, "width": 121, "height": 40 }
+      },
+      "after": {
+        "out of 90": {
+          "frame": { "x": 100, "y": 51, "width": 121, "height": 40 },
+          "rotation": 90
+        },
+        "out of 270 in 90": {
+          "frame": { "x": 101, "y": 50, "width": 121, "height": 40 }
+        },
+        "from 90 into 180": {
+          "frame": { "x": 40, "y": 119, "width": 121, "height": 40 },
+          "rotation": 270
+        }
+      }
+    },
+    "a text": {
+      "before": {
+        "id": "item",
+        "name": "Item",
+        "kind": "primitive",
+        "locked": false,
+        "hidden": false,
+        "primitive": {
+          "type": "text",
+          "value": "Hall",
+          "x": 60,
+          "y": 70,
+          "size": 20,
+          "rotation": null
+        }
+      },
+      "middle": { "x": 79.5, "y": 77 },
+      "after": {
+        "out of 90": {
+          "primitive": {
+            "type": "text",
+            "value": "Hall",
+            "x": 154,
+            "y": 22,
+            "size": 20,
+            "rotation": 90
+          }
+        },
+        "out of 270 in 90": {
+          "primitive": {
+            "type": "text",
+            "value": "Hall",
+            "x": 100,
+            "y": 50,
+            "size": 20,
+            "rotation": null
+          }
+        },
+        "from 90 into 180": {
+          "primitive": {
+            "type": "text",
+            "value": "Hall",
+            "x": 68,
+            "y": 174,
+            "size": 20,
+            "rotation": -90
+          }
+        }
+      }
+    },
+    "a shape with one odd side": {
+      "before": {
+        "id": "item",
+        "name": "Item",
+        "kind": "primitive",
+        "locked": false,
+        "hidden": false,
+        "primitive": {
+          "type": "rectangle",
+          "x_start": 60,
+          "y_start": 70,
+          "x_end": 100,
+          "y_end": 89,
+          "fill": "black",
+          "outline": "black",
+          "width": 1,
+          "rotation": null
+        }
+      },
+      "middle": { "x": 80.5, "y": 80 },
+      "after": {
+        "out of 90": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 150,
+            "y_start": 20,
+            "x_end": 190,
+            "y_end": 39,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": 90
+          }
+        },
+        "out of 270 in 90": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 100,
+            "y_start": 50,
+            "x_end": 140,
+            "y_end": 69,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": null
+          }
+        },
+        "from 90 into 180": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 70,
+            "y_start": 170,
+            "x_end": 110,
+            "y_end": 189,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": -90
+          }
+        }
+      }
+    },
+    "a turned shape with one odd side": {
+      "before": {
+        "id": "item",
+        "name": "Item",
+        "kind": "primitive",
+        "locked": false,
+        "hidden": false,
+        "primitive": {
+          "type": "rectangle",
+          "x_start": 60,
+          "y_start": 70,
+          "x_end": 100,
+          "y_end": 89,
+          "fill": "black",
+          "outline": "black",
+          "width": 1,
+          "rotation": 90
+        }
+      },
+      "middle": { "x": 80.5, "y": 80 },
+      "after": {
+        "out of 90": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 149,
+            "y_start": 20,
+            "x_end": 189,
+            "y_end": 39,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": 180
+          }
+        },
+        "out of 270 in 90": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 100,
+            "y_start": 50,
+            "x_end": 140,
+            "y_end": 69,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": 90
+          }
+        },
+        "from 90 into 180": {
+          "primitive": {
+            "type": "rectangle",
+            "x_start": 70,
+            "y_start": 170,
+            "x_end": 110,
+            "y_end": 189,
+            "fill": "black",
+            "outline": "black",
+            "width": 1,
+            "rotation": null
+          }
+        }
+      }
+    }
+  }
+}

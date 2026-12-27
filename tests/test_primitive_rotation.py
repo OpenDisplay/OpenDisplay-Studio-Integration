@@ -26,7 +26,7 @@ from custom_components.opendisplay_studio.fonts import STUDIO_FOLDER
 from custom_components.opendisplay_studio.margins import Margins, fit_between
 from custom_components.opendisplay_studio.pivots import (
     UNMEASURED_TYPES,
-    async_find_pivots,
+    async_find_middles,
 )
 from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.render_warnings import WarningCode
@@ -233,7 +233,7 @@ async def pivots_of(
         height=HEIGHT + 2 * margin,
         accent_color="red",
     )
-    return await async_find_pivots(turned, measure, margin)
+    return await async_find_middles(turned, measure, margin)
 
 
 async def pivot_of(turned: dict[str, Any]) -> dict[str, float]:
@@ -590,17 +590,18 @@ class TestTheCodeOfAQuarterTurn:
             assert colors_of(picture) == {(0, 0, 0), (255, 255, 255)}
             assert same(picture, await drawn(hass, value))
 
-    async def test_it_and_the_frame_have_the_middle_rounded_down(
+    async def test_its_point_is_whole_and_that_of_the_editor_is_exact(
         self, hass: HomeAssistant
     ) -> None:
         left, top, right, bottom = ink_box(await by_the_renderer([BLURRED_TEXT]))
-        x, y = (left + right) // 2, (top + bottom) // 2
+        assert (left + right + top + bottom) % 2 == 1
         turned = own({**BLURRED_TEXT, "rotation": 90})
 
         rendered, element = await self.in_code(hass, small_display([turned]))
 
-        assert element["pivot"] == [x, y]
-        assert rendered.item_pivots == {"own": {"x": x, "y": y}}
+        assert element["pivot"] == [(left + right) // 2, (top + bottom) // 2]
+        middle = {"x": (left + right) / 2, "y": (top + bottom) / 2}
+        assert rendered.item_pivots == {"own": middle}
 
     async def test_a_template_leaves_the_point_out_unless_it_only_hides(
         self, hass: HomeAssistant
