@@ -5,10 +5,15 @@ description: An image from a URL, a media file or a camera or image entity
 icon: mdi:image-outline
 category: media
 geometry: image
+automaticPlacement: true
+# Made of dots in the colors of the display. Everything else has solid colors.
+dithering: true
 fields:
   - key: url
     label: Image
     shape: image
+    # What an entity needs to have a picture (images.py).
+    domains: [camera, image]
     required: true
     maxLength: 2048
     default: /media/local/image.png
@@ -47,6 +52,31 @@ fields:
     options: [stretch, cover, contain, crop]
     default: stretch
     section: appearance
+  # Which part of a picture that is cut to its frame stays: how much of what is cut off
+  # goes on the left and at the top, in percent. Without one it is the middle.
+  - key: focus_x
+    label: Visible part, left to right
+    shape: number
+    decimal: true
+    min: 0
+    max: 100
+    optional: true
+    studio: true
+    # Chosen in a dialog (17.7b), not as a number.
+    visible: false
+    unit: "%"
+    section: appearance
+  - key: focus_y
+    label: Visible part, top to bottom
+    shape: number
+    decimal: true
+    min: 0
+    max: 100
+    optional: true
+    studio: true
+    visible: false
+    unit: "%"
+    section: appearance
   - key: rotate
     label: Rotate
     shape: number
@@ -54,6 +84,33 @@ fields:
     max: 360
     default: 0
     unit: "°"
+    section: appearance
+  # Done by Studio (images.py), in this order, once the picture has the size of its frame.
+  - key: brightness
+    label: Brightness
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    section: appearance
+  - key: contrast
+    label: Contrast
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    section: appearance
+  - key: color_strength
+    label: Color strength
+    shape: slider
+    min: -100
+    max: 100
+    optional: true
+    studio: true
+    # Not shown for a display that has only black, white and grays.
+    needsColors: true
     section: appearance
   - key: rotation
     label: Rotation

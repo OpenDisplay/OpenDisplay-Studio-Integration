@@ -1,0 +1,207 @@
+[
+  {
+    "case": "an Inklet with an odd side out of 90",
+    "from": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "to": [],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "widget",
+      "locked": false,
+      "hidden": false,
+      "widget": {
+        "type": "section-title",
+        "version": "1.1.0",
+        "sources": {},
+        "options": { "text": "Garden" }
+      },
+      "layout": { "padding": 0 },
+      "frame": { "x": 61, "y": 70, "width": 121, "height": 40 }
+    },
+    "after": {
+      "frame": { "x": 100, "y": 51, "width": 121, "height": 40 },
+      "rotation": 90
+    }
+  },
+  {
+    "case": "a text from the display into 90",
+    "from": [],
+    "to": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "text",
+        "value": "Hall",
+        "x": 60,
+        "y": 70,
+        "size": 20,
+        "rotation": null
+      }
+    },
+    "middle": { "x": 79.5, "y": 77 },
+    "after": {
+      "primitive": {
+        "type": "text",
+        "value": "Hall",
+        "x": 108,
+        "y": 164,
+        "size": 20,
+        "rotation": -90
+      }
+    },
+    "middleAfter": { "x": 127.5, "y": 171.0 }
+  },
+  {
+    "case": "a text out of 270 in 90, which is only a move",
+    "from": [
+      { "width": 300, "height": 201, "rotation": 90 },
+      { "width": 241, "height": 180, "rotation": 270 }
+    ],
+    "to": [],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "text",
+        "value": "Hall",
+        "x": 60,
+        "y": 70,
+        "size": 20,
+        "rotation": null
+      }
+    },
+    "middle": { "x": 79.5, "y": 77 },
+    "after": {
+      "primitive": {
+        "type": "text",
+        "value": "Hall",
+        "x": 100,
+        "y": 50,
+        "size": 20,
+        "rotation": null
+      }
+    },
+    "middleAfter": { "x": 119.5, "y": 57.0 }
+  },
+  {
+    "case": "an upright shape that gets a whole point, from 90 into 180",
+    "from": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "to": [{ "width": 261, "height": 210, "rotation": 180 }],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "rectangle",
+        "x_start": 60,
+        "y_start": 70,
+        "x_end": 100,
+        "y_end": 89,
+        "fill": "black",
+        "outline": "black",
+        "width": 1,
+        "rotation": null
+      }
+    },
+    "middle": { "x": 80.5, "y": 80 },
+    "after": {
+      "primitive": {
+        "type": "rectangle",
+        "x_start": 70,
+        "y_start": 170,
+        "x_end": 110,
+        "y_end": 189,
+        "fill": "black",
+        "outline": "black",
+        "width": 1,
+        "rotation": -90
+      }
+    },
+    "middleAfter": { "x": 90.5, "y": 180.0 }
+  },
+  {
+    "case": "a turned shape that loses its whole point, from 90 into 180",
+    "from": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "to": [{ "width": 261, "height": 210, "rotation": 180 }],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "rectangle",
+        "x_start": 60,
+        "y_start": 70,
+        "x_end": 100,
+        "y_end": 89,
+        "fill": "black",
+        "outline": "black",
+        "width": 1,
+        "rotation": 90
+      }
+    },
+    "middle": { "x": 80.5, "y": 80 },
+    "after": {
+      "primitive": {
+        "type": "rectangle",
+        "x_start": 70,
+        "y_start": 170,
+        "x_end": 110,
+        "y_end": 189,
+        "fill": "black",
+        "outline": "black",
+        "width": 1,
+        "rotation": null
+      }
+    },
+    "middleAfter": { "x": 90.5, "y": 180.0 }
+  },
+  {
+    "case": "a text with a box from the display into 90",
+    "from": [],
+    "to": [{ "width": 300, "height": 200, "rotation": 90 }],
+    "before": {
+      "id": "item",
+      "name": "Item",
+      "kind": "primitive",
+      "locked": false,
+      "hidden": false,
+      "primitive": {
+        "type": "text",
+        "value": "Hgj pq",
+        "x": 101,
+        "y": 73,
+        "size": 40,
+        "rotation": null,
+        "anchor": "mm",
+        "max_width": 101,
+        "fit_height": 40
+      }
+    },
+    "after": {
+      "primitive": {
+        "type": "text",
+        "value": "Hgj pq",
+        "x": 123,
+        "y": 149,
+        "size": 40,
+        "rotation": -90,
+        "anchor": "mm",
+        "max_width": 101,
+        "fit_height": 40
+      }
+    },
+    "middle": { "x": 101.5, "y": 76.0 },
+    "middleAfter": { "x": 123.5, "y": 152.0 }
+  }
+]

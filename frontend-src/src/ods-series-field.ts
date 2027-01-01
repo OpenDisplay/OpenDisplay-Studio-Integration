@@ -13,11 +13,8 @@ import {
   type Series,
 } from "./series";
 import { strings } from "./strings";
-import { baseStyles, fieldStyles } from "./studio-styles";
+import { baseStyles, fieldListStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
-
-/** The kinds of entity a history plot can draw: those with a number as their state. */
-const NUMERIC_DOMAINS = ["sensor", "input_number", "number", "counter"];
 
 interface FormEvent {
   detail: { value: Record<string, unknown> };
@@ -32,6 +29,7 @@ export class OdsSeriesField extends LitElement {
   static styles = [
     baseStyles,
     fieldStyles,
+    fieldListStyles,
     css`
       :host {
         display: block;
@@ -55,35 +53,9 @@ export class OdsSeriesField extends LitElement {
       .series-header ha-entity-picker {
         min-width: 0;
       }
-      .series button,
-      .add {
-        display: grid;
-        place-items: center;
-        height: 28px;
-        padding: 0;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--studio-muted);
-      }
-      .series button:hover:not(:disabled),
-      .add:hover:not(:disabled) {
-        background: var(--studio-accent-soft);
-        color: var(--studio-text);
-      }
-      button:disabled {
-        opacity: 0.4;
-      }
       .series details > summary {
         cursor: pointer;
         color: var(--studio-muted);
-        font-size: 11px;
-      }
-      .add {
-        grid-auto-flow: column;
-        gap: 4px;
-        width: 100%;
-        border: 1px dashed var(--studio-border);
         font-size: 11px;
       }
     `,
@@ -132,6 +104,11 @@ export class OdsSeriesField extends LitElement {
       .map((child) => fieldFormSchema(child, this.palette));
   }
 
+  /** The kinds of entity that can be drawn. */
+  private get entityDomains(): string[] | undefined {
+    return this.field.nested?.find(({ key }) => key === ENTITY_KEY)?.domains;
+  }
+
   private renderSeries(series: Series, index: number): TemplateResult {
     const label = strings.seriesField.remove(index + 1);
     return html`
@@ -141,13 +118,14 @@ export class OdsSeriesField extends LitElement {
             .hass=${this.hass}
             .value=${String(series[ENTITY_KEY] ?? "")}
             .label=${strings.seriesField.entity}
-            .includeDomains=${NUMERIC_DOMAINS}
+            .includeDomains=${this.entityDomains}
             .disabled=${this.disabled}
             @value-changed=${(event: CustomEvent<{ value: string }>) =>
               this.onEntityChange(index, event)}
           ></ha-entity-picker>
           <button
             type="button"
+            class="remove"
             title=${label}
             aria-label=${label}
             .disabled=${this.disabled || !canRemoveSeries(this.field, this.list)}

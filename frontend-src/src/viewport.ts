@@ -12,10 +12,15 @@ export interface Viewport {
   panY: number;
 }
 
+/** How far the user can zoom out. Only fitting goes further, for the low canvas of a phone. */
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 5;
 const FIT_SHARE = 0.95;
 const FIT_MARGIN = 32;
+/** A low or narrow stage has less to give away. */
+const FIT_MARGIN_SHARE = 0.1;
+/** Without any room there is still a view to go back from. */
+const MIN_FIT_ZOOM = 0.02;
 const BUTTON_ZOOM_FACTOR = 1.2;
 
 export const DEFAULT_VIEWPORT: Viewport = { zoom: 1, panX: 0, panY: 0 };
@@ -31,13 +36,17 @@ export interface StagePoint {
   y: number;
 }
 
-/** Zoom by `factor` and keep the display point under `point` where it is on screen. */
+/**
+ * Zoom by `factor` and keep the display point under `point` where it is on screen. From a fit
+ * below the minimum one can zoom in, but not further out.
+ */
 export const zoomAt = (
   viewport: Viewport,
   factor: number,
   point: StagePoint
 ): Viewport => {
-  const zoom = clamp(viewport.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  const smallest = Math.min(MIN_ZOOM, viewport.zoom);
+  const zoom = clamp(viewport.zoom * factor, smallest, MAX_ZOOM);
   const applied = zoom / viewport.zoom;
   return {
     zoom,
@@ -64,46 +73,102 @@ export const panBy = (
   panY: viewport.panY + dy,
 });
 
+/** The places of two fingers on the stage. */
+export type FingerPair = readonly [StagePoint, StagePoint];
+
+/** Fingers closer than this count as this far apart, or a small tremble would zoom a lot. */
+const CLOSEST_FINGERS = 20;
+
+const distanceOf = ([first, second]: FingerPair): number =>
+  Math.max(CLOSEST_FINGERS, Math.hypot(second.x - first.x, second.y - first.y));
+
+const middleOf = ([first, second]: FingerPair): StagePoint => ({
+  x: (first.x + second.x) / 2,
+  y: (first.y + second.y) / 2,
+});
+
+/**
+ * Two fingers zoom by how far they go apart. The display point that was between them at the
+ * `start` stays between them, wherever they go.
+ */
+export const pinchViewport = (
+  start: Viewport,
+  before: FingerPair,
+  now: FingerPair
+): Viewport => {
+  const from = middleOf(before);
+  const to = middleOf(now);
+  const zoomed = zoomAt(start, distanceOf(now) / distanceOf(before), from);
+  return panBy(zoomed, to.x - from.x, to.y - from.y);
+};
+
 interface Size {
   width: number;
   height: number;
 }
 
-/** Zoom so the display fills 95 % of the stage less a margin, centred. */
-export const fitViewport = (stage: Size, display: Size): Viewport => ({
-  zoom: clamp(
-    FIT_SHARE *
-      Math.min(
-        (stage.width - FIT_MARGIN) / display.width,
-        (stage.height - FIT_MARGIN) / display.height
-      ),
-    MIN_ZOOM,
+/** The room for the display, and what a fitted view leaves of it to the bars. */
+export interface Stage extends Size {
+  /** At the lower end. */
+  below?: number;
+  /** At each of the two sides, at least. */
+  beside?: number;
+}
+
+/** What is shown, and how far its middle is from the middle of the display. */
+export interface ShownArea extends Size {
+  offsetX?: number;
+  offsetY?: number;
+}
+
+const fitLength = (length: number): number =>
+  length - Math.min(FIT_MARGIN, FIT_MARGIN_SHARE * length);
+
+/** Zoom so the display fills 95 % of the stage less a margin, centred above the bars. */
+export const fitViewport = (stage: Stage, area: ShownArea): Viewport => {
+  const { below = 0, beside = 0 } = stage;
+  const { width, height, offsetX = 0, offsetY = 0 } = area;
+  const share = Math.min(
+    fitLength(stage.width) / width,
+    fitLength(Math.max(0, stage.height - below)) / height
+  );
+  const between = (stage.width - 2 * beside) / width;
+  const zoom = clamp(
+    Math.min(FIT_SHARE * share, between),
+    MIN_FIT_ZOOM,
     MAX_ZOOM
-  ),
-  panX: 0,
-  panY: 0,
-});
+  );
+  return {
+    zoom,
+    panX: 0 - zoom * offsetX,
+    panY: 0 - zoom * offsetY - below / 2,
+  };
+};
 
 const sameView = (first: Viewport, second: Viewport): boolean =>
   Math.abs(first.zoom - second.zoom) < 0.005 &&
   Math.abs(first.panX - second.panX) < 1 &&
   Math.abs(first.panY - second.panY) < 1;
 
+export const isFitted = (
+  viewport: Viewport,
+  stage: Stage,
+  area: ShownArea
+): boolean => sameView(viewport, fitViewport(stage, area));
+
 /** `Fit`: fit the display, or go back to 100 % when it is already fitted. */
 export const toggleFit = (
   viewport: Viewport,
-  stage: Size,
-  display: Size
-): Viewport => {
-  const fitted = fitViewport(stage, display);
-  return sameView(viewport, fitted) ? DEFAULT_VIEWPORT : fitted;
-};
+  stage: Stage,
+  area: ShownArea
+): Viewport =>
+  isFitted(viewport, stage, area) ? DEFAULT_VIEWPORT : fitViewport(stage, area);
 
 const LINE_HEIGHT = 16;
 const PAGE_HEIGHT = 800;
 
 /** Wheel deltas in pixels, whatever unit the browser reported them in. */
-const wheelPixels = (delta: number, mode: number): number => {
+export const wheelPixels = (delta: number, mode: number): number => {
   if (mode === 1) return delta * LINE_HEIGHT;
   if (mode === 2) return delta * PAGE_HEIGHT;
   return delta;

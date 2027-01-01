@@ -64,11 +64,16 @@
     ]
   },
   "format": {
+    "decimal": ".",
     "day_short": "{weekday}, {month} {day}",
     "day_full": "{weekday}, {day} {month}",
     "day_month": "{month} {day}",
     "long_date": "{day} {month}",
     "month_year": "{month} {year}"
+  },
+  "switch": {
+    "true": "Yes",
+    "false": "No"
   },
   "states": {
     "unavailable": "Unavailable",

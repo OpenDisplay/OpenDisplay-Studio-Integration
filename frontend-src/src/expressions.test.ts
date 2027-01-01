@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isExpressionValue, seedExpression } from "./expressions";
+import {
+  isExpressionValue,
+  isSingleExpression,
+  seedExpression,
+} from "./expressions";
 
 describe("isExpressionValue", () => {
   it("recognises both Jinja delimiters", () => {
@@ -15,6 +19,18 @@ describe("isExpressionValue", () => {
   });
 });
 
+describe("isSingleExpression", () => {
+  it("accepts one expression with space around it", () => {
+    expect(isSingleExpression(" {{ states('sensor.t') }} ")).toBe(true);
+  });
+
+  it("rejects a statement, two expressions and text beside one", () => {
+    expect(isSingleExpression("{% if x %}1{% endif %}")).toBe(false);
+    expect(isSingleExpression("{{ 1 }}{{ 2 }}")).toBe(false);
+    expect(isSingleExpression("{{ 1 }} px")).toBe(false);
+  });
+});
+
 describe("seedExpression", () => {
   it("yields the current value, so switching modes changes nothing", () => {
     expect(seedExpression(32)).toBe("{{ 32 }}");
@@ -25,6 +41,7 @@ describe("seedExpression", () => {
 
   it("escapes quotes in text", () => {
     expect(seedExpression("it's")).toBe(String.raw`{{ 'it\'s' }}`);
+    expect(seedExpression("{a}")).toBe("{{ '{a}' }}");
   });
 
   it("stands for no value with none", () => {

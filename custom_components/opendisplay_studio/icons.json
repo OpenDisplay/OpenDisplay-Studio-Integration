@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "button": {
+      "send_now": {
+        "default": "mdi:send"
+      }
+    },
+    "event": {
+      "touch": {
+        "default": "mdi:gesture-tap"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "default": "mdi:view-dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "default": "mdi:update"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "default": "mdi:autorenew"
+      },
+      "paused": {
+        "default": "mdi:pause-circle-outline"
+      }
+    }
+  }
+}

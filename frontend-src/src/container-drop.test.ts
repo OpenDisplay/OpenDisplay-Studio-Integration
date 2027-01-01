@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { settleDrop } from "./automatic-children";
 import {
   backgroundFormData,
   backgroundFromForm,
@@ -19,7 +20,9 @@ import {
   textItem,
 } from "./test-support";
 import { containerAt, locate, replaceItem, withOffsets } from "./tree";
-import type { StudioItem } from "./types";
+import type { ItemBounds, StudioItem } from "./types";
+
+const notMeasured = () => undefined;
 
 const ids = (items: StudioItem[]) => items.map((item) => item.id);
 
@@ -60,24 +63,27 @@ describe("withOffsets", () => {
 
 describe("containerAt", () => {
   it("finds the deepest container under a point", () => {
-    expect(containerAt(nested().items, 150, 100, [], undefined)?.id).toBe(
-      "inner"
-    );
-    expect(containerAt(nested().items, 350, 200, [], undefined)?.id).toBe(
-      "panel"
-    );
+    expect(
+      containerAt(nested().items, 150, 100, [], undefined, notMeasured)?.id
+    ).toBe("inner");
+    expect(
+      containerAt(nested().items, 350, 200, [], undefined, notMeasured)?.id
+    ).toBe("panel");
   });
 
   it("finds nothing outside every container", () => {
-    expect(containerAt(nested().items, 10, 10, [], undefined)).toBeUndefined();
+    expect(
+      containerAt(nested().items, 10, 10, [], undefined, notMeasured)
+    ).toBeUndefined();
   });
 
   it("skips what is being dragged and everything inside it", () => {
     expect(
-      containerAt(nested().items, 150, 100, ["inner"], undefined)?.id
+      containerAt(nested().items, 150, 100, ["inner"], undefined, notMeasured)
+        ?.id
     ).toBe("panel");
     expect(
-      containerAt(nested().items, 150, 100, ["panel"], undefined)
+      containerAt(nested().items, 150, 100, ["panel"], undefined, notMeasured)
     ).toBeUndefined();
   });
 
@@ -85,8 +91,12 @@ describe("containerAt", () => {
     const hidden = dashboardWith([containerItem("box", [], { hidden: true })]);
     const locked = dashboardWith([containerItem("box", [], { locked: true })]);
 
-    expect(containerAt(hidden.items, 150, 100, [], undefined)).toBeUndefined();
-    expect(containerAt(locked.items, 150, 100, [], undefined)).toBeUndefined();
+    expect(
+      containerAt(hidden.items, 150, 100, [], undefined, notMeasured)
+    ).toBeUndefined();
+    expect(
+      containerAt(locked.items, 150, 100, [], undefined, notMeasured)
+    ).toBeUndefined();
   });
 
   it("skips a group unless it was entered", () => {
@@ -94,8 +104,12 @@ describe("containerAt", () => {
       containerItem("group", [], { grouped: true }),
     ]);
 
-    expect(containerAt(grouped.items, 150, 100, [], undefined)).toBeUndefined();
-    expect(containerAt(grouped.items, 150, 100, [], "group")?.id).toBe("group");
+    expect(
+      containerAt(grouped.items, 150, 100, [], undefined, notMeasured)
+    ).toBeUndefined();
+    expect(
+      containerAt(grouped.items, 150, 100, [], "group", notMeasured)?.id
+    ).toBe("group");
   });
 
   it("prefers the container drawn on top of another", () => {
@@ -104,9 +118,31 @@ describe("containerAt", () => {
       containerItem("above"),
     ]);
 
-    expect(containerAt(overlapping.items, 150, 100, [], undefined)?.id).toBe(
-      "above"
-    );
+    expect(
+      containerAt(overlapping.items, 150, 100, [], undefined, notMeasured)?.id
+    ).toBe("above");
+  });
+});
+
+describe("containerAt in an automatic container", () => {
+  const items = [
+    containerItem("row", [containerItem("card", [], { x: 0, y: 0 })], {
+      layoutRules: { display: "flex" },
+    }),
+  ];
+  const at = (x: number, y: number, card?: ItemBounds) =>
+    containerAt(items, x, y, [], undefined, () => card)?.id;
+
+  it("finds a container where the backend placed it", () => {
+    const card = { x: 250, y: 100, width: 40, height: 40 };
+
+    expect(at(260, 110, card)).toBe("card");
+    expect(at(110, 60, card)).toBe("row");
+  });
+
+  it("does not find a container without a size or a place", () => {
+    expect(at(250, 100, { x: 250, y: 100, width: 0, height: 40 })).toBe("row");
+    expect(at(110, 60)).toBe("row");
   });
 });
 
@@ -127,7 +163,7 @@ describe("insertOnDisplay", () => {
   it("adds an item to the top level as it is", () => {
     const dashboard = dashboardWith();
 
-    insertOnDisplay(dashboard, textItem("a"), undefined);
+    insertOnDisplay(dashboard, textItem("a"), undefined, primitiveDefinitions);
 
     expect(textPosition(dashboard.items[0])).toEqual({ x: 10, y: 10 });
   });
@@ -135,7 +171,7 @@ describe("insertOnDisplay", () => {
   it("adds an item to a container, converting its position to the container's", () => {
     const dashboard = nested();
 
-    insertOnDisplay(dashboard, textItem("new"), "inner");
+    insertOnDisplay(dashboard, textItem("new"), "inner", primitiveDefinitions);
 
     const found = locate(dashboard.items, "new");
     expect(found?.parent?.id).toBe("inner");
@@ -183,6 +219,23 @@ describe("reparentByDrop", () => {
     reparentByDrop(dashboard, "a", "panel");
 
     expect(dashboard).toEqual(before);
+  });
+});
+
+describe("settleDrop", () => {
+  it("brings an item back to where its place in the container can be stored", () => {
+    const dashboard = dashboardWith([
+      containerItem("far", [containerItem("inner")], { x: -400, y: 0 }),
+      { ...containerItem("dragged"), x: 800, y: 20 },
+    ]);
+
+    settleDrop(dashboard, "dragged", "inner", primitiveDefinitions);
+
+    // At 1100 the backend would refuse to save it; it takes two displays.
+    expect(locate(dashboard.items, "dragged")?.item).toMatchObject({
+      x: 800,
+      y: -30,
+    });
   });
 });
 

@@ -5,6 +5,7 @@ description: Filled or outlined ellipse
 icon: mdi:ellipse-outline
 category: shapes
 geometry: box
+automaticPlacement: true
 extent:
   x: 160
   y: 90
@@ -36,6 +37,7 @@ fields:
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
     nullable: true
     section: appearance
   - key: outline

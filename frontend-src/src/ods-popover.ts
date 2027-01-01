@@ -1,8 +1,15 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { emit } from "./events";
+import { FloatingPart } from "./floating-part";
 import { strings } from "./strings";
 import { baseStyles } from "./studio-styles";
+
+/**
+ * A click on the control while the popover is open is a click outside it, which closes it.
+ * For this long after that, the control does not open it again.
+ */
+export const REOPEN_GUARD_MS = 250;
 
 const GAP = 6;
 const MARGIN = 8;
@@ -11,7 +18,9 @@ const MARGIN = 8;
  * A small panel that opens next to the control that asked for it, as the color and
  * anchor pickers of the reference designer do. It stays inside the window (below the control,
  * or above when there is no room) and closes on Escape, on a click outside it, or with
- * its close button, which it reports with `popover-close`.
+ * its close button, which it reports with `popover-close`. While it is open, keys do not reach
+ * the dashboard. The control gets the focus back, except after a click outside, which says
+ * itself where the focus goes.
  */
 @customElement("ods-popover")
 export class OdsPopover extends LitElement {
@@ -32,9 +41,13 @@ export class OdsPopover extends LitElement {
         padding: 10px 12px 12px;
         border: 1px solid var(--studio-border);
         border-radius: 12px;
+        /* The browser gives a part in the top layer its own black. */
+        color: var(--studio-text);
         background: var(--studio-surface);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
         user-select: none;
+        /* The bar with the button may keep its own texts in one line. */
+        white-space: normal;
       }
       header {
         display: flex;
@@ -74,16 +87,17 @@ export class OdsPopover extends LitElement {
   @property({ type: Number }) public width = 220;
 
   @query(".popover") private panel?: HTMLElement;
+  @query(".close") private closeButton?: HTMLElement;
+
+  private readonly floating = new FloatingPart(this, () => this.close());
 
   connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("pointerdown", this.onOutsidePointer, true);
-    window.addEventListener("keydown", this.onKey, true);
   }
 
   disconnectedCallback(): void {
     window.removeEventListener("pointerdown", this.onOutsidePointer, true);
-    window.removeEventListener("keydown", this.onKey, true);
     this.resizeObserver.disconnect();
     super.disconnectedCallback();
   }
@@ -103,15 +117,15 @@ export class OdsPopover extends LitElement {
   }
 
   private readonly onOutsidePointer = (event: PointerEvent): void => {
-    if (!event.composedPath().includes(this)) this.close();
+    if (event.composedPath().includes(this)) return;
+    this.floating.keepFocus();
+    this.close();
   };
 
-  private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      this.close();
-    }
-  };
+  /** For an owner whose content has nothing left that can have the focus. */
+  public focus(options?: FocusOptions): void {
+    this.closeButton?.focus(options);
+  }
 
   private close(): void {
     emit(this, "popover-close");

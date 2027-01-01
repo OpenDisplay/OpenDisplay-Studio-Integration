@@ -4,6 +4,7 @@ import {
   lastCall,
   openDashboard,
   openGallery,
+  pressAtOnce,
   openKitchen,
   withoutRandomUuid,
 } from "./helpers";
@@ -76,7 +77,7 @@ test.describe("ods-app", () => {
       page.locator("ods-canvas").locator("ods-zoom-bar")
     ).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await expect(page.locator("ods-code-view")).toHaveCount(1);
     for (const tag of ["ods-canvas", "ods-library", "ods-inspector"]) {
       await expect(page.locator(tag)).toHaveCount(0);
@@ -99,7 +100,7 @@ test.describe("ods-app", () => {
         .locator(".canvas-viewport")
         .evaluate((element) => (element as HTMLElement).style.transform);
     const before = await transform();
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await page.getByRole("button", { name: "Design", exact: true }).click();
     await expect.poll(transform).toBe(before);
     await expect(zoomReadout(page)).toHaveText("200%");
@@ -147,9 +148,9 @@ test.describe("ods-header", () => {
     await expect(
       page.getByRole("button", { name: "Design", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Code", exact: true })
+      page.getByRole("button", { name: "ODL", exact: true })
     ).toHaveAttribute("aria-pressed", "true");
     await expect(
       page.getByRole("button", { name: "Design", exact: true })
@@ -209,6 +210,14 @@ test.describe("ods-library", () => {
   test("adds an element with a click and selects it", async ({ page }) => {
     await openKitchen(page);
     await page.getByRole("button", { name: /^Circle$/ }).click();
+    for (const label of ["Center X", "Center Y", "Radius"]) {
+      await expect(
+        page.getByRole("spinbutton", { name: label, exact: true })
+      ).toBeVisible();
+    }
+    const names = await page.locator(".layer-row strong").allTextContents();
+    expect(names).toEqual(["circle_1", "Kitchen"]);
+
     await expect(
       page.getByRole("heading", { name: "circle_1", exact: true })
     ).toBeVisible();
@@ -238,13 +247,6 @@ test.describe("ods-structure", () => {
       page.getByText("Drag widgets or primitives onto the canvas.")
     ).toBeVisible();
     await expect(page.locator("ods-structure .count")).toHaveText("0");
-  });
-
-  test("lists the top layer first", async ({ page }) => {
-    await openKitchen(page);
-    await page.getByRole("button", { name: /^Circle$/ }).click();
-    const names = await page.locator(".layer-row strong").allTextContents();
-    expect(names).toEqual(["circle_1", "Kitchen"]);
   });
 
   test("asks before deleting and keeps the element when cancelled or dismissed", async ({
@@ -309,42 +311,6 @@ test.describe("ods-inspector", () => {
       page.getByRole("heading", { name: "Dashboard", exact: true })
     ).toBeVisible();
     await expect(page.getByText("Render diagnostics")).toBeVisible();
-    await kitchenWidget(page).click();
-    await expect(
-      page.getByRole("heading", { name: "Kitchen", exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("spinbutton", { name: "Inner padding" })
-    ).toBeVisible();
-    await page.locator(".canvas").click({ position: { x: 700, y: 400 } });
-    await expect(
-      page.getByRole("heading", { name: "Dashboard", exact: true })
-    ).toBeVisible();
-  });
-
-  test("offers the layout fields that belong to the selected primitive", async ({
-    page,
-  }) => {
-    await openKitchen(page);
-    await page.getByRole("button", { name: /^Circle$/ }).click();
-    for (const label of ["Center X", "Center Y", "Radius"]) {
-      await expect(
-        page.getByRole("spinbutton", { name: label, exact: true })
-      ).toBeVisible();
-    }
-    await page.getByRole("button", { name: /^QR code$/ }).click();
-    for (const label of ["X", "Y", "Module size"]) {
-      await expect(
-        page.getByRole("spinbutton", { name: label, exact: true })
-      ).toBeVisible();
-    }
-  });
-
-  test("offers the appearance of the dashboard; the display is edited in the gallery", async ({
-    page,
-  }) => {
-    await openKitchen(page);
-
     await expect(
       page.getByRole("button", { name: "Background", exact: true })
     ).toBeVisible();
@@ -360,6 +326,18 @@ test.describe("ods-inspector", () => {
     await expect(
       page.getByRole("button", { name: "Delete dashboard", exact: true })
     ).toHaveCount(0);
+
+    await kitchenWidget(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Kitchen", exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("spinbutton", { name: "Inner padding" })
+    ).toBeVisible();
+    await page.locator(".canvas").click({ position: { x: 700, y: 400 } });
+    await expect(
+      page.getByRole("heading", { name: "Dashboard", exact: true })
+    ).toBeVisible();
   });
 });
 
@@ -439,12 +417,6 @@ test.describe("ods-zoom-bar", () => {
 });
 
 test.describe("ods-canvas", () => {
-  test("starts with undo and redo disabled", async ({ page }) => {
-    await openKitchen(page);
-    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
-  });
-
   test("moves by the snap grid, or by single pixels when Snap is off, and undoes and redoes", async ({
     page,
   }) => {
@@ -475,6 +447,8 @@ test.describe("ods-canvas", () => {
     page,
   }) => {
     await openKitchen(page);
+    await expect(page.locator(".clip-frame")).toHaveCount(0);
+
     const area = page.locator(".working-area");
     const dots = () =>
       area.evaluate((element) => getComputedStyle(element).backgroundImage);
@@ -505,12 +479,6 @@ test.describe("ods-canvas", () => {
     expect((picture.width - canvas.width) / pixel).toBeCloseTo(96, 0);
     expect((canvas.x - picture.x) / pixel).toBeCloseTo(48, 0);
     await expect(page.locator(".clip-frame")).toBeVisible();
-  });
-
-  test("without a margin there is no frame to draw", async ({ page }) => {
-    await openKitchen(page);
-
-    await expect(page.locator(".clip-frame")).toHaveCount(0);
   });
 
   test("the lock badge stays where it is when a locked element is selected", async ({
@@ -547,6 +515,106 @@ test.describe("ods-canvas", () => {
 
     await expect(xField(page)).toHaveValue("40");
     expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+  });
+
+  test("Space and drag still moves the view after a toolbar button was clicked", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const snap = page.getByRole("button", { name: /^Snap/ });
+    await snap.click();
+    await expect(snap).toBeFocused();
+    const pressed = await snap.getAttribute("aria-pressed");
+    const viewport = page.locator(".canvas-viewport");
+    const transformBefore = await viewport.getAttribute("style");
+
+    await page.keyboard.down("Space");
+    // A key that is held repeats.
+    await page.keyboard.down("Space");
+    await dragBy(page, kitchenWidget(page), 50, 30);
+    await page.keyboard.up("Space");
+
+    expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+    expect(await snap.getAttribute("aria-pressed")).toBe(pressed);
+  });
+
+  test("Space and drag moves the view after a trip to the code view", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
+    await page.getByRole("button", { name: "Design", exact: true }).click();
+    const viewport = page.locator(".canvas-viewport");
+    const transformBefore = await viewport.getAttribute("style");
+
+    await page.keyboard.down("Space");
+    await dragBy(page, kitchenWidget(page), 50, 30);
+    await page.keyboard.up("Space");
+
+    expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+    await kitchenWidget(page).click();
+    await expect(xField(page)).toHaveValue("40");
+  });
+
+  for (const [name, layer] of [
+    ["a layer", ".layer-row"],
+    ["the root of the layers", ".root-row"],
+  ]) {
+    test(`Space and drag moves the view after a click on ${name}`, async ({
+      page,
+    }) => {
+      await openKitchen(page);
+      await kitchenWidget(page).click();
+      await expect(xField(page)).toHaveValue("40");
+      await page.locator(layer).click();
+      await expect(page.locator(layer)).toBeFocused();
+      const viewport = page.locator(".canvas-viewport");
+      const transformBefore = await viewport.getAttribute("style");
+
+      await page.keyboard.down("Space");
+      await page.keyboard.down("Space");
+      await dragBy(page, kitchenWidget(page), 50, 30);
+      await page.keyboard.up("Space");
+
+      expect(await viewport.getAttribute("style")).not.toBe(transformBefore);
+      await kitchenWidget(page).click();
+      await expect(xField(page)).toHaveValue("40");
+    });
+  }
+
+  test("Space selects a layer that was reached with the keyboard", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const layer = page.locator(".layer-row");
+    const root = page.locator(".root-row");
+    await root.focus();
+    await page.keyboard.press("Tab");
+    await expect(layer).toBeFocused();
+
+    await page.keyboard.press("Space");
+    await expect(layer).toHaveClass(/active/);
+
+    await page.keyboard.press("Shift+Tab");
+    await expect(root).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(layer).not.toHaveClass(/active/);
+  });
+
+  test("Space presses a button that was reached with the keyboard", async ({
+    page,
+  }) => {
+    await openKitchen(page);
+    const snap = page.getByRole("button", { name: /^Snap/ });
+    const pressed = await snap.getAttribute("aria-pressed");
+    await snap.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(snap).toBeFocused();
+
+    await page.keyboard.press("Space");
+
+    expect(await snap.getAttribute("aria-pressed")).not.toBe(pressed);
   });
 
   test("Ctrl and drag on the empty stage moves the view", async ({ page }) => {
@@ -612,9 +680,7 @@ test.describe("ods-canvas", () => {
     await kitchenWidget(page).click();
     await expect(xField(page)).toHaveValue("40");
 
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
+    await pressAtOnce(page, "ArrowRight", 3);
     await expect(xField(page)).toHaveValue("43");
 
     await page.getByRole("button", { name: "Undo" }).click();
@@ -797,6 +863,74 @@ test.describe("ods-new-dashboard-dialog", () => {
         .getByRole("textbox", { name: "Dashboard name" })
     ).toHaveValue("");
   });
+
+  for (const { source, name } of [
+    { source: /Custom size/, name: "a size of the user's own" },
+    { source: /Predefined display/, name: "a predefined display" },
+  ]) {
+    test(`leaves the device behind for ${name}`, async ({ page }) => {
+      await openGallery(page);
+      await page
+        .getByRole("button", { name: "New dashboard", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", { name: "New dashboard" });
+      await dialog
+        .getByRole("textbox", { name: "Dashboard name" })
+        .fill("Not for the hallway");
+      await dialog.getByRole("radio", { name: source }).click();
+      await dialog.getByRole("button", { name: "Create dashboard" }).click();
+
+      await expect(page.locator(".workspace-meta")).toBeVisible();
+      expect(
+        await lastCall(page, "opendisplay_studio/create_dashboard")
+      ).toMatchObject({ dashboard: { display: { deviceId: null } } });
+    });
+  }
+
+  test("leaves a predefined display behind for a size of the user's own", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await page
+      .getByRole("button", { name: "New dashboard", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "New dashboard" });
+    await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Own");
+    await dialog.getByRole("radio", { name: /Predefined display/ }).click();
+    const display = dialog.getByRole("combobox", { name: "Display" });
+    await display.selectOption({ index: 4 });
+    await dialog.getByRole("radio", { name: /Custom size/ }).click();
+    await dialog.getByRole("button", { name: "Create dashboard" }).click();
+
+    await expect(page.locator(".workspace-meta")).toBeVisible();
+    expect(
+      await lastCall(page, "opendisplay_studio/create_dashboard")
+    ).toMatchObject({
+      dashboard: { display: { profileId: "custom", deviceId: null } },
+    });
+  });
+
+  test("goes back to the device after a size of the user's own", async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await page
+      .getByRole("button", { name: "New dashboard", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "New dashboard" });
+    await dialog
+      .getByRole("combobox", { name: "Device" })
+      .selectOption({ label: "Kitchen e-paper · 296 × 128" });
+    await dialog.getByRole("textbox", { name: "Dashboard name" }).fill("Sign");
+    await dialog.getByRole("radio", { name: /Custom size/ }).click();
+    await dialog.getByRole("radio", { name: /From device/ }).click();
+    await dialog.getByRole("button", { name: "Create dashboard" }).click();
+
+    await expect(page.locator(".workspace-meta")).toBeVisible();
+    expect(
+      await lastCall(page, "opendisplay_studio/create_dashboard")
+    ).toMatchObject({ dashboard: { display: { deviceId: "kitchen" } } });
+  });
 });
 
 test.describe("ods-code-view", () => {
@@ -804,7 +938,7 @@ test.describe("ods-code-view", () => {
     page,
   }) => {
     await openKitchen(page);
-    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "ODL", exact: true }).click();
     const yaml = page.getByRole("textbox", { name: "Generated ODL YAML" });
     await expect(yaml).toHaveAttribute("readonly", "");
     await expect(yaml).not.toHaveValue("");

@@ -11,15 +11,142 @@
       "single_instance_allowed": "OpenDisplay Studio jest już skonfigurowane"
     }
   },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Wyślij teraz"
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Ostatnia aktualizacja"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatyczne odświeżanie"
+      },
+      "paused": {
+        "name": "Wstrzymaj aktualizacje Studio"
+      }
+    }
+  },
   "exceptions": {
+    "dashboard_broken": {
+      "message": "Ten dashboard jest uszkodzony i nie można go wyświetlić. Pozostaje zapisany bez zmian. Otwórz OpenDisplay Studio, aby zobaczyć, co jest nie tak i co możesz zrobić."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio nie mogło wygenerować tego ekranu."
+    },
+    "dashboard_unknown": {
+      "message": "Nie ma dashboardu o identyfikatorze {dashboard_id}. Mógł zostać usunięty. Wybierz inny w akcji."
+    },
+    "dashboard_draft": {
+      "message": "Dashboard „{dashboard}” jest wersją roboczą (Draft). Najpierw otwórz go w OpenDisplay Studio i ustaw stan Ready."
+    },
+    "no_own_display": {
+      "message": "Dashboard „{dashboard}” nie jest przypisany do wyświetlacza. Wybierz w akcji co najmniej jeden wyświetlacz."
+    },
+    "no_display_chosen": {
+      "message": "Lista wyświetlaczy jest pusta. Wybierz co najmniej jeden wyświetlacz albo pomiń to pole, aby użyć wyświetlacza dashboardu."
+    },
+    "display_unknown": {
+      "message": "Nie ma wyświetlacza OpenDisplay o identyfikatorze {device_id}."
+    },
+    "display_unavailable": {
+      "message": "Wyświetlacz „{display}” jest teraz niedostępny."
+    },
+    "display_size": {
+      "message": "Wyświetlacz „{display}” wymaga obrazu {display_size} pikseli, a dashboard „{dashboard}” daje obraz {picture_size}."
+    },
+    "display_changed": {
+      "message": "Wyświetlacz „{display}” wymaga teraz obrazu o innym rozmiarze, dlatego tego nie można wysłać ponownie."
+    },
+    "upload_failed": {
+      "message": "Nie udało się wysłać obrazu na wyświetlacz „{display}”. Przyczynę podaje dziennik Home Assistant."
+    },
+    "displays_failed": {
+      "message": "Nie udało się wysłać dashboardu do tych wyświetlaczy:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay nie mógł pobrać z Home Assistant obrazu dla wyświetlacza „{display}”. Przyczynę podaje dziennik Home Assistant."
+    },
+    "upload_stopped": {
+      "message": "Integracja OpenDisplay została wyłączona lub przeładowana podczas wysyłania obrazu na wyświetlacz „{display}”. Wyślij dashboard ponownie."
+    },
+    "display_failed": {
+      "message": "Wysyłanie na wyświetlacz „{display}” nie powiodło się: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant został zatrzymany, zanim obraz został wysłany na wyświetlacz „{display}”."
+    },
+    "not_loaded": {
+      "message": "Wyświetlacz „{display}” został niedawno zaktualizowany, a OpenDisplay Studio nie jest załadowane, więc nie można wysłać tego później. Włącz ponownie OpenDisplay Studio w sekcji Urządzenia oraz usługi."
+    },
+    "no_dashboard_chosen": {
+      "message": "Dla tego wyświetlacza nie wybrano dashboardu. Najpierw wybierz dashboard."
+    },
+    "schedule_not_saved": {
+      "message": "Nie udało się zapisać ustawień wyświetlacza „{display}”: {reason}"
+    }
+  },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay podaje: {words}\n\nSprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Więcej informacji jest na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Dashboard, który ma pokazywać, został usunięty. Wybierz inny w OpenDisplay Studio albo w swojej automatyzacji. Co pokazuje teraz, widać na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_not_drawn": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Nie można narysować dashboardu, który ma pokazywać. Otwórz ten dashboard w OpenDisplay Studio, aby zobaczyć, co jest nie tak. Szczegóły podaje dziennik Home Assistant. Sam wyświetlacz może być sprawny, zobacz [jego stronę]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay nie mógł go załadować. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Następnie załaduj go ponownie na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_not_reached": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. OpenDisplay przechowywał dla niego obraz, ale wyświetlacz go nie otrzymał. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Więcej informacji jest na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_unknown": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Wysyłanie obrazu się nie udaje, a przyczynę podaje dziennik Home Assistant. Sprawdź, czy wyświetlacz jest naładowany i czy znajduje się wystarczająco blisko Home Assistant lub proxy Bluetooth. Jeśli tak, załaduj go ponownie na [stronie wyświetlacza]({page})."
+    },
+    "cannot_update_wrong_size": {
+      "title": "Nie można zaktualizować wyświetlacza „{display}”",
+      "description": "Wyświetlacz „{display}” nie był aktualizowany od {since}. Dashboard, który ma pokazywać, ma inny rozmiar niż wyświetlacz. Zmień wyświetlacz dashboardu w OpenDisplay Studio albo wybierz inny dashboard. Więcej informacji jest na [stronie wyświetlacza]({page})."
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Przeładuj widżety",
       "description": "Ładuje ponownie pakiety widżetów z folderu widżetów OpenDisplay Studio, bez restartu Home Assistant."
+    },
+    "send_dashboard": {
+      "name": "Wyślij dashboard",
+      "description": "Rysuje dashboard w stanie Ready z bieżącymi danymi i wysyła go na jego własny wyświetlacz albo na wybrane wyświetlacze. Automatyzacja może aktualizować wyświetlacz co 15 minut, a przy zasilaniu z USB co minutę. Jeśli uruchomi się wcześniej, dashboard zostanie wysłany, gdy ten czas minie. Dopóki wyświetlacz jest wstrzymany, nic nie jest wysyłane. Nigdy nie zastępuje obrazu wysłanego przez osobę ze Studio, dopóki czeka on na uśpiony wyświetlacz.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "Dashboard do wysłania. Lista zawiera tylko dashboardy w stanie Ready."
+        },
+        "device_id": {
+          "name": "Wyświetlacze",
+          "description": "Wyświetlacze, na które wysłać dashboard zamiast na jego własny. Muszą mieć ten sam rozmiar. Pomiń to pole, aby użyć własnego wyświetlacza dashboardu."
+        },
+        "force": {
+          "name": "Wyślij także bez zmian",
+          "description": "Wysyła obraz także na wyświetlacz, który już go pokazuje. Użyj tego, jeśli wyświetlacz zmieniło coś, czego Home Assistant nie widzi."
+        }
+      }
     }
   }
 }

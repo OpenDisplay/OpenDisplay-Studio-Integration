@@ -1,7 +1,7 @@
 api: 1
 id: thermometer
 name: Thermometer
-version: 1.0.0
+version: 1.2.0
 description: A temperature on a classic round dial with a needle.
 icon: mdi:thermometer
 category: Sensors
@@ -15,7 +15,9 @@ sources:
   - key: entities
     label: Entity
     selector:
-      entity: { filter: { domain: [sensor, input_number, number] } }
+      entity:
+        filter:
+          domain: [sensor, input_number, number, climate, water_heater, humidifier, weather]
     required: true
     max: 1
     data: entity_state
@@ -23,6 +25,9 @@ sources:
       - key: label
         label: Label
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
 
 options:
   - section: content
@@ -83,6 +88,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black
@@ -91,7 +97,11 @@ options:
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf
         selector: { opendisplay_font: {} }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }

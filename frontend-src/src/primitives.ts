@@ -22,6 +22,15 @@ interface PrimitiveFactoryContext {
 /** The most an element may measure along a side: as far as it may reach beyond the display. */
 export const sizeLimit = (extent: number): number => 2 * extent;
 
+/**
+ * Where a stored position may lie along a side, as the backend checks it (`reach` in
+ * `validation.py`): one length of the display before it to one length after it.
+ */
+export const positionRange = (extent: number): [number, number] => [
+  -extent,
+  2 * extent,
+];
+
 /** A field limit as a number for a display of the given size, scaled by `scale`. */
 const limitFor = (
   limit: FieldLimit | undefined,
@@ -113,7 +122,7 @@ const place = (
 };
 
 /**
- * Build the primitive a definition describes, with every field at its default,
+ * Build the primitive a definition describes, with every field of ODL at its default,
  * placed at the given point. `undefined` when there is no definition, so an
  * unknown catalog entry never turns into some other element.
  */
@@ -129,7 +138,7 @@ export const createPrimitive = (
     height: context.displayHeight,
   };
   const values: Record<string, unknown> = { type: definition.type };
-  for (const field of definition.fields) {
+  for (const field of definition.fields.filter(({ studio }) => !studio)) {
     values[field.key] = startingValue(field, display);
   }
   place(definition, values, context);

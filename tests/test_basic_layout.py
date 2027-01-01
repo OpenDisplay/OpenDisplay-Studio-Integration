@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from copy import deepcopy
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -59,7 +61,9 @@ def in_region(region_id: str, **overrides: Any) -> dict[str, Any]:
     return {**item, "region": region_id, **overrides}
 
 
-def basic(items: list[dict[str, Any]], layout: dict[str, Any] | None = None) -> dict:
+def basic(
+    items: list[dict[str, Any]], layout: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {
         **dashboard(items),
         "mode": "basic",
@@ -204,6 +208,13 @@ def test_a_basic_dashboard_holds_one_widget_in_each_region_and_nothing_else(
 ) -> None:
     with pytest.raises(DashboardValidationError):
         validated(basic(items))
+
+
+def test_a_basic_dashboard_has_nothing_turned() -> None:
+    turned = {**in_region("a"), "rotation": 90, "name": "Weather"}
+
+    with pytest.raises(DashboardValidationError, match=r"^Weather\.rotation "):
+        validated(basic([turned]))
 
 
 def test_a_basic_dashboard_needs_a_layout() -> None:
@@ -355,3 +366,40 @@ def test_a_region_as_wide_as_the_grid_is_valid() -> None:
     }
 
     assert validate_layout(layout)["regions"][0]["columnSpan"] == 4
+
+
+# What the panel offers when a basic dashboard is made and on the Layout tab.
+READY_MADE_LAYOUTS = json.loads(
+    (
+        Path(__file__).parent.parent / "frontend-src/src/ready-made-layouts.json"
+    ).read_text(encoding="utf-8")
+)
+DISPLAY_SIZES = [(64, 64), (200, 200), (296, 160), (152, 522), (800, 480), (1200, 1600)]
+
+
+@pytest.mark.parametrize("size", DISPLAY_SIZES, ids=lambda size: f"{size[0]}x{size[1]}")
+@pytest.mark.parametrize("ready_made", READY_MADE_LAYOUTS, ids=lambda item: item["id"])
+def test_a_ready_made_layout_is_valid_and_fills_the_display(
+    ready_made: dict[str, Any], size: tuple[int, int]
+) -> None:
+    layout = {
+        "columns": ready_made["columns"],
+        "rows": ready_made["rows"],
+        "gap": 0,
+        "regions": [
+            {"id": f"region-{number}", **cells}
+            for number, cells in enumerate(ready_made["regions"], start=1)
+        ],
+    }
+    sent = {"x": 0, "y": 0, "width": 10, "height": 10}
+    items = [in_region(region["id"], frame=sent) for region in layout["regions"]]
+    value = basic(items, layout)
+    value["display"] |= {"width": size[0], "height": size[1]}
+
+    result = validated(value)
+
+    assert result["layout"] == layout
+    frames = [item["frame"] for item in result["items"]]
+    assert sum(frame["width"] * frame["height"] for frame in frames) == (
+        size[0] * size[1]
+    )

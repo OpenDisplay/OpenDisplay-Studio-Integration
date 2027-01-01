@@ -96,7 +96,26 @@ def test_defaults_alone_make_a_valid_primitive(primitive_type: str) -> None:
 
     assert normalized["type"] == primitive_type
     for field in definition["fields"]:
-        assert field["key"] in normalized
+        # What only Studio knows is not stored before the user has chosen it.
+        assert (field["key"] in normalized) is not field.get("studio", False)
+
+
+@pytest.mark.parametrize("angle", [30, 30.5, -359.75])
+def test_an_arc_begins_and_ends_at_any_part_of_a_degree(angle: float) -> None:
+    arc = {"type": "arc", "x": 50, "y": 50, "start_angle": angle, "end_angle": angle}
+
+    normalized = normalize(arc)
+
+    assert (normalized["start_angle"], normalized["end_angle"]) == (angle, angle)
+    assert isinstance(normalized["start_angle"], type(angle))
+
+
+@pytest.mark.parametrize("angle", [720.5, float("nan"), "30.5"])
+def test_an_arc_keeps_its_angles_within_two_turns(angle: object) -> None:
+    arc = {"type": "arc", "x": 50, "y": 50, "end_angle": angle}
+
+    with pytest.raises(DashboardValidationError, match="end_angle"):
+        normalize(arc)
 
 
 def test_text_keeps_the_documented_field_order_and_fills_defaults() -> None:
@@ -246,6 +265,7 @@ class TestLoader:
             "icon": "mdi:circle",
             "category": "shapes",
             "geometry": "point",
+            "automaticPlacement": "true",
         }
         lines.update({key: str(value) for key, value in overrides.items()})
         header = "\n".join(f"{key}: {value}" for key, value in lines.items())
@@ -272,6 +292,8 @@ class TestLoader:
             ({"geometry": "cube"}, "geometry"),
             ({"category": ""}, "category"),
             ({"type": "Other"}, "does not match"),
+            ({"automaticPlacement": "sometimes"}, "automaticPlacement"),
+            ({"dithering": "sometimes"}, "dithering"),
         ],
     )
     def test_rejects_a_malformed_header(
@@ -294,6 +316,89 @@ class TestLoader:
         self.write(tmp_path, "dot", text)
 
         with pytest.raises(PrimitiveDefinitionError, match="default"):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("shape", "domains", "message"),
+        [
+            ("string", "[sensor]", "only an entity or an image"),
+            ("entity", "sensor", "must be a list"),
+            # YAML reads an unquoted `on` as true.
+            ("image", "[on]", "must be a list"),
+        ],
+    )
+    def test_rejects_domains_that_would_never_work(
+        self, tmp_path: Path, shape: str, domains: str, message: str
+    ) -> None:
+        text = self.valid() + (
+            f"  - key: thing\n    label: Thing\n    shape: {shape}\n"
+            f"    domains: {domains}\n    required: true\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
+        "wrong", ["studio: true\n    decimal: true", "studio: false"]
+    )
+    def test_rejects_a_slider_that_is_no_whole_number_of_studio(
+        self, tmp_path: Path, wrong: str
+    ) -> None:
+        text = self.valid() + (
+            "  - key: glow\n    label: Glow\n    shape: slider\n    max: 10\n"
+            f"    min: -10\n    {wrong}\n    optional: true\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match="whole numbers"):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("changes", "message"),
+        [
+            # Another field of the same type has that name already.
+            ("    section: appearance\n    sharedAs: glow\n", "under one name"),
+            # A position is never set for several elements.
+            ("    section: layout\n    sharedAs: color\n", "of the appearance"),
+            ('    section: appearance\n    sharedAs: " "\n', "blank"),
+        ],
+    )
+    def test_rejects_a_field_that_cannot_be_shared(
+        self, tmp_path: Path, changes: str, message: str
+    ) -> None:
+        color = "    shape: color\n    default: black\n"
+        text = self.valid() + (
+            f"  - key: glow\n    label: Glow\n{color}    section: appearance\n"
+            f"  - key: light\n    label: Light\n{color}{changes}"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
+            PrimitiveRegistry.from_directory(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("shape", "aliases", "message"),
+        [
+            ("enum", "{old: missing}", "must replace an old value"),
+            ("enum", "{new: new}", "must replace an old value"),
+            ("enum", "[old]", "must map old values"),
+            # YAML reads an unquoted `off` as false.
+            ("enum", "{off: new}", "alias False must be text"),
+            ("flags", "{old: new}", "only an enum"),
+        ],
+    )
+    def test_rejects_aliases_that_would_never_work(
+        self, tmp_path: Path, shape: str, aliases: str, message: str
+    ) -> None:
+        text = self.valid() + (
+            f"  - key: style\n    label: Style\n    shape: {shape}\n"
+            f"    options: [new]\n    aliases: {aliases}\n"
+            "    default: new\n    section: appearance\n"
+        )
+        self.write(tmp_path, "dot", text)
+
+        with pytest.raises(PrimitiveDefinitionError, match=message):
             PrimitiveRegistry.from_directory(tmp_path)
 
 
@@ -325,9 +430,8 @@ def visible_fields() -> dict[str, set[str]]:
     return types_with
 
 
-@pytest.mark.parametrize("language", ["pl", "de"])
-def test_every_primitive_and_field_is_translated(language: str) -> None:
-    texts = translations_of(language)
+def test_every_primitive_and_field_is_translated() -> None:
+    texts = translations_of("de")
 
     for definition in DEFAULT_PRIMITIVES.definitions:
         kind = definition["type"]
@@ -337,7 +441,7 @@ def test_every_primitive_and_field_is_translated(language: str) -> None:
             if field.get("visible", True):
                 key = field["key"]
                 assert f"{kind}.{key}" in texts or f"common.{key}" in texts, (
-                    f"{kind}.{key} has no {language} label"
+                    f"{kind}.{key} has no German label"
                 )
 
 

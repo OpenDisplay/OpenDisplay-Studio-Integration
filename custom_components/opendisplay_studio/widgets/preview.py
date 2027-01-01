@@ -1,4 +1,4 @@
-"""The picture of a widget: `preview.png` in its folder, for the list of widgets."""
+"""The picture of a widget or a starter that a list shows, such as `preview.png`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Final
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 from custom_components.opendisplay_studio.const import LOGGER
 
@@ -17,35 +17,47 @@ MAX_PREVIEW_SIZE: Final = (400, 240)
 MAX_PREVIEW_BYTES: Final = 200 * 1024
 
 
-def _problem_with(data: bytes) -> str | None:
-    """Return why `data` cannot be a preview, or None when it can."""
+class PreviewError(ValueError):
+    """A picture cannot be shown in a list; the message says why."""
+
+
+def picture_url(data: bytes) -> str:
+    """Return the content of a picture as a data URL, or raise `PreviewError`."""
     if len(data) > MAX_PREVIEW_BYTES:
-        return f"it is larger than {MAX_PREVIEW_BYTES // 1024} KB"
+        message = f"it is larger than {MAX_PREVIEW_BYTES // 1024} KB"
+        raise PreviewError(message)
     try:
-        with Image.open(BytesIO(data)) as image:
-            picture_format, size = image.format, image.size
-    except UnidentifiedImageError, OSError:
-        return "it is not a picture"
-    if picture_format != "PNG":
-        return "it is not a PNG"
+        # The file may be from a stranger, so no other reader of Pillow gets it.
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            size = image.size
+    # Pillow has no common error for a damaged picture.
+    except Exception as err:
+        message = "it is not a PNG picture"
+        raise PreviewError(message) from err
     if size[0] > MAX_PREVIEW_SIZE[0] or size[1] > MAX_PREVIEW_SIZE[1]:
-        return f"it is larger than {MAX_PREVIEW_SIZE[0]} x {MAX_PREVIEW_SIZE[1]} pixels"
-    return None
+        message = (
+            f"it is larger than {MAX_PREVIEW_SIZE[0]} x {MAX_PREVIEW_SIZE[1]} pixels"
+        )
+        raise PreviewError(message)
+    return "data:image/png;base64," + b64encode(data).decode("ascii")
+
+
+def read_picture(path: Path) -> str | None:
+    """
+    Return a picture that a list shows as a data URL.
+
+    There is none when the file is missing or does not fit the area it is shown in.
+    Reads the disk: call it in an executor.
+    """
+    if not path.is_file():
+        return None
+    try:
+        return picture_url(path.read_bytes())
+    except PreviewError as err:
+        LOGGER.warning("%s/%s is not used: %s", path.parent.name, path.name, err)
+        return None
 
 
 def read_preview(directory: Path) -> str | None:
-    """
-    Return the preview of the widget in `directory` as a data URL.
-
-    A widget without a preview, or with one that does not fit the area it is shown in,
-    has none; the widget itself still loads. Reads the disk: call it in an executor.
-    """
-    path = directory / PREVIEW_FILE
-    if not path.is_file():
-        return None
-    data = path.read_bytes()
-    problem = _problem_with(data)
-    if problem:
-        LOGGER.warning("%s/%s is not used: %s", directory.name, PREVIEW_FILE, problem)
-        return None
-    return "data:image/png;base64," + b64encode(data).decode("ascii")
+    """Return the preview of the widget in `directory`; without one it still loads."""
+    return read_picture(directory / PREVIEW_FILE)

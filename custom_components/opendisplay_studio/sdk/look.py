@@ -5,11 +5,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
-from custom_components.opendisplay_studio.odl import Box, WidgetContext, clamp
+from custom_components.opendisplay_studio.missing_colors import is_readable
+from custom_components.opendisplay_studio.odl import (
+    Box,
+    DisplayContext,
+    WidgetContext,
+    clamp,
+)
 
+from .fitting import REACH, fit_text, text_width
+from .wrapping import one_line
+
+ACCENT: Final = "accent"
 BLACK: Final = "black"
 WHITE: Final = "white"
 DEFAULT_RADIUS: Final = 6
+MESSAGE_PADDING: Final = 4
+# How a row places its content for the choices of an alignment option.
+ALIGN_JUSTIFY: Final = {"left": "start", "center": "center", "right": "end"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,14 +62,41 @@ class Look:
             "radius": self.radius,
         }
 
+    def visible(self, color: str | None) -> str:
+        """Return a picked color, or the ink when none is picked or it is the paper."""
+        if color is None or (self.framed and color == self.paper):
+            return self.ink
+        return color
+
+    def highlight(self, color: str, display: DisplayContext) -> str:
+        """
+        Return the color picked for what needs attention, as the display can show it.
+
+        The renderer draws "accent" in red even on a display without colors, where red
+        text turns into a pattern of dots.
+        """
+        return self.visible(display.accent_color if color == ACCENT else color)
+
+    def text_on(self, fill: str, preferred: str, display: DisplayContext) -> str:
+        """Return `preferred` or, if that is hard to read on `fill`, another color."""
+        colors = dict.fromkeys((preferred, self.ink, self.paper, BLACK, WHITE))
+        accent, palette = display.accent_color, display.palette
+        readable = (c for c in colors if is_readable(c, fill, accent, palette))
+        return next(readable, preferred)
+
     def message(self, box: Box, message: str) -> dict[str, Any]:
         """Return the frame of a widget with one centered line, for a missing source."""
         size = clamp(min(box.height // 5, box.width // 14), 10, 22)
+        room = box.width - 2 * MESSAGE_PADDING + 2
+        size = fit_text(message, room, size)
+        if text_width(message, size) > room:
+            message = one_line(message, room - REACH, size)  # clear of the outline
         text = self.text(message, size=size, align="center", truncate=True)
         return {
             "type": "column",
             "justify": "center",
-            "padding": 4,
+            # The layout needs a little more width than the text, or it cuts the end.
+            "padding": [MESSAGE_PADDING, 1],
             **self.frame(),
             "children": [text],
         }

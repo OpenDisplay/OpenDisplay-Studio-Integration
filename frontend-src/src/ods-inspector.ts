@@ -1,4 +1,17 @@
 import {
+  columnLines,
+  defaultColumnGrid,
+  GRID_KEYS,
+  GRID_LIMITS,
+  sizeText,
+  withGridNumber,
+  type GridKey,
+} from "./column-grid";
+import { rotationNotice } from "./automatic-children";
+import { ownRotation, QUARTER_TURNS, ROTATION_KEY } from "./rotation";
+import { canTurn } from "./turn-items";
+import { fieldEdit, type DesignPolicy } from "./design-policy";
+import {
   css,
   html,
   LitElement,
@@ -7,34 +20,78 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
+import { focusPanelOf, isInside } from "./dom";
 import { emit, type OdsEvent } from "./events";
+import {
+  canFill,
+  FULL_SIDES,
+  isFull,
+  isFullSize,
+  type FullSide,
+} from "./display-fill";
+import { hasColors } from "./palettes";
 import { strings } from "./strings";
 import {
+  canShrink,
+  definitionFor,
   hasCornerFields,
   layoutFields,
   primitiveFields,
   type LayoutField,
 } from "./item-fields";
+import { isYamlOnly, layoutChoiceOf } from "./layout-controls";
 import { VISIBLE_KEY } from "./expressions";
+import { itemBounds } from "./item-box";
+import { boxAround, isBoxedText, NO_BOX } from "./text-box";
+import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
 import { changedFields, defaultValues } from "./section-defaults";
+import { mediaAddress, mediaFolder, mediaReference } from "./image-source";
 import { itemLocks } from "./locks";
+import { makesColors, usesNativeColors } from "./color-settings";
+import {
+  DITHERING_CHOICES,
+  ditheringField,
+  ditheringHelp,
+  ditheringOf,
+  offersFillShades,
+} from "./dithering";
+import { shades, type Shade } from "./shades";
 import { backgroundFields, backgroundFormData } from "./container-fields";
 import { selectionBox } from "./selection-gesture";
-import { findItem } from "./tree";
+import { sharedSettings, type SharedField } from "./shared-fields";
+import { sizeContext } from "./size-rules";
+import { findItem, isDebugGrid, locate } from "./tree";
 import { clamp } from "./math";
+import { keptSizeText } from "./kept-picture";
+import { drawnBox, measuredBox } from "./measured-box";
+import { photoToCut, pictureToKeep } from "./photo-target";
+import {
+  canAddArea,
+  firstTouchName,
+  MAX_TOUCH_AREAS,
+  MAX_TOUCH_NAME_LENGTH,
+} from "./touch-mark";
+import { areaNamesIn } from "./touch-starts";
 import { trackPointerGesture } from "./pointer-gesture";
-import { baseStyles, chromeStyles } from "./studio-styles";
+import { baseStyles, chromeStyles, settingsStyles } from "./studio-styles";
 import type {
-  ComposePreviewResponse,
+  ColumnGrid,
   Dashboard,
+  DisplayDevice,
   HaFormSchema,
   HomeAssistant,
+  ItemBounds,
   ContainerItem,
   PrimitiveDefinition,
   PrimitiveField,
+  PreviewState,
+  RenderWarning,
   PrimitiveItem,
   StudioItem,
+  WidgetConfig,
   WidgetDefinition,
   WidgetFieldDefinition,
   WidgetItem,
@@ -44,26 +101,107 @@ import type {
 } from "./types";
 import {
   formSelector,
+  shownOptions,
   idsFromPicks,
+  pickContext,
   picksFromIds,
   withPickFields,
   widgetFieldAsPrimitive,
 } from "./widget-fields";
+import { selectWarnedButton } from "./select-warned";
+import { warningText } from "./warning-text";
+import "./ods-entity-field";
 import "./ods-expression-field";
 import "./ods-anchor-picker";
+import "./ods-child-rules";
+import "./ods-layout-rules";
 import "./ods-property-field";
-import "./ods-value-field";
+import "./ods-rules-field";
+import { renderDashboardBackground } from "./ods-value-field";
+import type { OdsLayoutRules } from "./ods-layout-rules";
+import type { OdsStructure } from "./ods-structure";
 import "./ods-structure";
+import { WhenShown } from "./when-shown";
 
+/** The sheet of a narrow Studio shows the tree or the properties; the wide editor has both. */
+export type InspectorPart = "all" | "elements" | "properties";
+
+/** The data provider whose source is any picture in a folder of Home Assistant's media. */
+const MEDIA_FOLDER = "media_folder";
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 560;
-/** The dashboard's background, edited like any other color of a primitive. */
-const backgroundField = (): PrimitiveField => ({
-  key: "background",
-  label: strings.fields.background,
-  shape: "color",
-  section: "appearance",
+
+/** An Inklet and a container turn by quarters. */
+const rotationField = (): PrimitiveField => ({
+  key: ROTATION_KEY,
+  label: strings.inspector.rotation,
+  shape: "enum",
+  section: "layout",
+  options: [0, ...QUARTER_TURNS].map(String),
+  optionLabels: Object.fromEntries(
+    [0, ...QUARTER_TURNS].map((degrees) => [degrees, `${degrees}°`])
+  ),
 });
+
+const visibilityField = (): PrimitiveField => ({
+  key: VISIBLE_KEY,
+  label: strings.expression.visibleLabel,
+  shape: "boolean",
+  section: "layout",
+});
+
+/** Whether a text gets smaller until it fits into a box of its own. */
+const shrinkField = (): PrimitiveField => ({
+  key: "shrink",
+  label: strings.inspector.shrink,
+  shape: "boolean",
+  section: "layout",
+});
+
+const areaField = (): PrimitiveField => ({
+  key: "touch",
+  label: strings.touch.area,
+  shape: "boolean",
+  section: "layout",
+});
+
+const areaNameField = (): PrimitiveField => ({
+  key: "touchName",
+  label: strings.touch.name,
+  shape: "string",
+  section: "layout",
+  required: true,
+  maxLength: MAX_TOUCH_NAME_LENGTH,
+});
+
+/** What elements snap to: pixels, unless the dashboard has a column grid. */
+const snapToField = (): PrimitiveField => ({
+  key: "snapTo",
+  label: strings.columnGrid.snapTo,
+  shape: "enum",
+  section: "appearance",
+  options: ["pixels", "columns"],
+  optionLabels: {
+    pixels: strings.columnGrid.toPixels,
+    columns: strings.columnGrid.toColumns,
+  },
+});
+
+/** Beside the size of its frame, the size of a picture needs a name of its own. */
+const namedInFrame = (field: LayoutField): LayoutField => {
+  const { pictureWidth, pictureHeight } = strings.fields;
+  if (field.key === "xsize") return { ...field, label: pictureWidth };
+  if (field.key === "ysize") return { ...field, label: pictureHeight };
+  return field;
+};
+
+/** The axis of the fields that a full side of a container decides. */
+const AXIS_OF: Partial<Record<string, "x" | "y">> = {
+  x: "x",
+  width: "x",
+  y: "y",
+  height: "y",
+};
 
 const DISPLAY_KEYS = ["padding", "snapSize"] as const;
 type DisplayKey = (typeof DISPLAY_KEYS)[number];
@@ -79,6 +217,7 @@ export class OdsInspector extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    settingsStyles,
     css`
       :host {
         display: contents;
@@ -116,6 +255,9 @@ export class OdsInspector extends LitElement {
         letter-spacing: 0.12em;
         text-transform: uppercase;
       }
+      .rail-warning {
+        color: var(--warning-color, #ffa600);
+      }
       .panel-resizer {
         position: absolute;
         left: -4px;
@@ -127,6 +269,10 @@ export class OdsInspector extends LitElement {
       }
       .panel-resizer:hover {
         background: color-mix(in srgb, var(--studio-accent) 30%, transparent);
+      }
+      .battery-note {
+        margin: 0;
+        padding: 10px 14px;
       }
       .properties {
         min-height: 0;
@@ -188,8 +334,19 @@ export class OdsInspector extends LitElement {
       .inspector-section[open] > summary::before {
         transform: rotate(90deg);
       }
+      .unchanged {
+        margin: 4px 0;
+      }
       .section-body {
         padding: 0 14px 12px;
+      }
+      .example-hint {
+        margin: 0;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--studio-border);
+        color: var(--studio-muted);
+        font-size: 11px;
+        line-height: 1.45;
       }
       .changed-dot {
         flex: none;
@@ -218,49 +375,13 @@ export class OdsInspector extends LitElement {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
       }
-      .disclosure {
+      /* A line each, as the sizes above: some names leave no room for a number in half of one. */
+      ods-child-rules + .field-grid {
+        grid-template-columns: minmax(0, 1fr);
         margin-top: 10px;
-      }
-      .disclosure > summary {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        list-style: none;
-        color: var(--studio-muted);
-        font-size: 11px;
-        cursor: pointer;
-      }
-      .disclosure > summary::-webkit-details-marker {
-        display: none;
-      }
-      .disclosure > summary::before {
-        content: "";
-        flex: none;
-        border: 4px solid transparent;
-        border-left: 5px solid currentColor;
-        border-right: 0;
-        transition: transform 0.12s;
-      }
-      .disclosure[open] > summary::before {
-        transform: rotate(90deg);
       }
       .disclosure > ods-anchor-picker {
         margin-top: 6px;
-      }
-      .value-fields {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px 8px;
-        margin-top: 10px;
-      }
-      .value-fields:first-child {
-        margin-top: 0;
-      }
-      .value-field {
-        min-width: 0;
-      }
-      .value-field.wide {
-        grid-column: span 2;
       }
       .stack-field {
         display: grid;
@@ -284,22 +405,20 @@ export class OdsInspector extends LitElement {
       .section-body > .text-button {
         margin-top: 10px;
       }
-      .text-button {
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--primary-color);
-        font-size: 11px;
+      .keep-picture {
+        margin-top: 6px;
+      }
+      .text-button:disabled {
+        color: var(--studio-muted);
+        opacity: 0.6;
       }
       .field-grid + .field-grid,
+      .section-body > .field-grid + ods-value-field,
+      .section-body > ods-expression-field + ods-value-field,
+      .section-body > ods-value-field + .field-grid,
       .field-grid + .stack-field,
       .stack-field + .field-grid {
         margin-top: 10px;
-      }
-      .field-help {
-        color: var(--studio-muted);
-        font-size: 10px;
-        line-height: 1.45;
       }
       .metrics {
         display: grid;
@@ -352,40 +471,95 @@ export class OdsInspector extends LitElement {
         font-weight: 700;
         cursor: pointer;
       }
-      @media (max-width: 900px) {
-        .inspector,
-        .panel-rail {
-          display: none;
-        }
+      :host([shows="elements"]) .properties,
+      :host([shows="properties"]) ods-structure {
+        display: none;
+      }
+      :host(:not([shows="all"])) .inspector {
+        border-left: 0;
       }
     `,
   ];
 
+  @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboard!: Dashboard;
+  /** The same one as it is stored. */
+  @property({ attribute: false }) public stored?: Dashboard;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
+  /** What describes the settings of the selected widget; there may be nothing that does. */
+  @property({ attribute: false })
+  public widgetDefinition?: WidgetDefinition;
+  /** The same for each Inklet of a selection. */
+  @property({ attribute: false }) public definitionOf!: (
+    widget: WidgetConfig
+  ) => WidgetDefinition | undefined;
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
-  @property({ attribute: false }) public preview?: ComposePreviewResponse;
+  @property({ attribute: false }) public preview?: PreviewState;
+  /** The picture of an Image is on its way into the dashboard. */
+  @property({ type: Boolean }) public isKeepingPicture = false;
+  /** The name of the display that the picture was drawn for, if it is known. */
+  @property() public displayName = "";
+  /** Whether Studio can make the colors itself; `undefined` if it is not known. */
+  @property({ attribute: false }) public hasColorLibrary?: boolean;
+  @property({ attribute: false }) public devices: DisplayDevice[] = [];
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
+  @property({ attribute: false }) public focusSource!: FocusSource;
   @property() public renameRequestId = "";
   @property({ type: Boolean }) public collapsed = false;
   @property({ type: Number }) public width = 350;
+  /** What is not shown stays as it is, so that it comes back with its search and its rows. */
+  @property({ reflect: true }) public shows: InspectorPart = "all";
 
   /** A box or line shows its four stored corners instead of left, top and size. */
   @state() private showCorners = false;
+  /** The Inklet for which a picture of no folder was picked just now. */
+  @state() private refusedFor?: WidgetItem;
 
   @query(".properties") private propertiesPanel?: HTMLElement;
+  @query("ods-layout-rules") private layoutRules?: OdsLayoutRules;
+  @query("ods-structure") private structure?: OdsStructure;
   private stopGesture?: () => void;
 
+  /** The properties of another element begin at the top, also if they were hidden meanwhile. */
+  private readonly startAtTop = new WhenShown(
+    this,
+    () => this.propertiesPanel,
+    () => {
+      if (this.propertiesPanel) this.propertiesPanel.scrollTop = 0;
+    }
+  );
+
+  /** Ends a drag in the layers without moving anything. */
+  public cancelDrag(): void {
+    this.structure?.cancelDrag();
+  }
+
+  /** Whether an element is in the tree, and not in the properties. */
+  public isInTree(element: Element): boolean {
+    return this.structure ? isInside(this.structure, element) : false;
+  }
+
+  public get showsProperties(): boolean {
+    return Boolean(this.propertiesPanel?.getClientRects().length);
+  }
+
+  /** Puts the focus on the tree or the properties; on the rail if the panel is folded. */
+  public focusPart(part: "elements" | "properties"): void {
+    const panel = part === "elements" ? this.structure : this.propertiesPanel;
+    focusPanelOf(panel ?? this);
+  }
+
   protected willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("selectedItemId")) this.showCorners = false;
+    if (changed.has("selectedItemId")) {
+      this.showCorners = false;
+      this.refusedFor = undefined;
+    }
   }
   protected updated(changed: PropertyValues<this>): void {
-    if (changed.has("selectedItemId") && this.propertiesPanel) {
-      this.propertiesPanel.scrollTop = 0;
-    }
+    if (changed.has("selectedItemId")) this.startAtTop.ask();
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -413,8 +587,12 @@ export class OdsInspector extends LitElement {
 
   // --- reading what the user typed -------------------------------------------
 
-  private numberFrom(event: OdsEvent<"field-change">): number | undefined {
-    const value = Math.round(Number(event.detail.value));
+  private numberFrom(
+    event: OdsEvent<"field-change">,
+    decimal = false
+  ): number | undefined {
+    const typed = Number(event.detail.value);
+    const value = decimal ? typed : Math.round(typed);
     return Number.isFinite(value) ? value : undefined;
   }
 
@@ -423,7 +601,12 @@ export class OdsInspector extends LitElement {
     field: LayoutField
   ): void {
     event.stopPropagation();
-    const value = this.numberFrom(event);
+    if (field.whenEmpty && event.detail.value.trim() === "") {
+      if (field.whenEmpty === "kept") return;
+      emit(this, "primitive-change", { value: { [field.key]: null } });
+      return;
+    }
+    const value = this.numberFrom(event, field.decimal);
     if (value === undefined) return;
     if (field.stored && field.key.includes("_")) {
       emit(this, "primitive-change", { value: { [field.key]: value } });
@@ -447,10 +630,18 @@ export class OdsInspector extends LitElement {
     item: WidgetItem
   ): void {
     const previous = item.widget.sources[source.key] ?? [];
-    const chosen = event.detail.value[source.key];
+    let chosen = event.detail.value[source.key];
+    if (source.data === MEDIA_FOLDER) {
+      const address = mediaAddress(chosen);
+      const path = mediaReference(address) ?? "";
+      this.refusedFor =
+        address && mediaFolder(path) === undefined ? item : undefined;
+      if (this.refusedFor) return;
+      chosen = path;
+    }
     emit(this, "widget-picks-change", {
       sourceKey: source.key,
-      picks: picksFromIds(previous, chosen),
+      picks: picksFromIds(source, previous, chosen),
     });
   }
 
@@ -480,6 +671,47 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /** Whether a warning is about a selected item; those are shown above its settings. */
+  private isSelected(warning: RenderWarning): boolean {
+    return "itemId" in warning && this.selectedItemIds.includes(warning.itemId);
+  }
+
+  private readonly selectWarned = (itemId: string): void =>
+    emit(this, "warned-select", { itemId });
+
+  private renderWarnings(warnings: RenderWarning[]): TemplateResult[] {
+    return warnings.map(
+      (warning) => html`
+        <ha-alert class="warning" alert-type="warning">
+          ${warningText(warning)}
+          ${selectWarnedButton(warning, this.selectWarned, this.selectedItemIds)}
+        </ha-alert>
+      `
+    );
+  }
+
+  private renderSelectionWarnings(): TemplateResult[] {
+    const warnings = this.preview?.warnings ?? [];
+    return this.renderWarnings(warnings.filter((w) => this.isSelected(w)));
+  }
+
+  private renderOtherWarnings(): TemplateResult[] {
+    const warnings = this.preview?.warnings ?? [];
+    return this.renderWarnings(warnings.filter((w) => !this.isSelected(w)));
+  }
+
+  /** The mark is in the picture and nowhere in the dashboard, so nothing can select it. */
+  private renderBatteryNote({
+    batteryMark,
+  }: PreviewState): TemplateResult | typeof nothing {
+    if (!batteryMark) return nothing;
+    return html`
+      <p class="field-help battery-note">
+        ${strings.inspector.batteryMark(this.displayName)}
+      </p>
+    `;
+  }
+
   private renderMetrics(): TemplateResult | typeof nothing {
     const preview = this.preview;
     if (!preview) {
@@ -496,11 +728,7 @@ export class OdsInspector extends LitElement {
       [labels.total, timings.pipeline],
     ];
     return html`
-      ${preview.warnings.map(
-        (warning) => html`
-          <ha-alert class="warning" alert-type="warning">${warning}</ha-alert>
-        `
-      )}
+      ${this.renderOtherWarnings()} ${this.renderBatteryNote(preview)}
       <details class="inspector-section telemetry">
         <summary>${strings.inspector.diagnostics}</summary>
         <div class="section-body metrics">
@@ -535,36 +763,93 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private onDashboardBackgroundChange(
-    event: OdsEvent<"primitive-field-change">
-  ): void {
-    event.stopPropagation();
-    const color = event.detail.value;
-    if (typeof color === "string") {
-      emit(this, "display-background-change", { color });
-    }
+  /** Without only native colors, everything can have a color that the display lacks. */
+  private get offersAnyColor(): boolean {
+    return !usesNativeColors(this.dashboard.display, this.hasColorLibrary);
   }
 
-  private renderDashboardBackground(): TemplateResult {
+  private onSnapToChange(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const { display } = this.dashboard;
+    const hasColumns = event.detail.value === "columns";
+    if (hasColumns === (display.columnGrid !== undefined)) return;
+    const grid = hasColumns ? defaultColumnGrid(display) : undefined;
+    emit(this, "column-grid-change", { grid });
+  }
+
+  private onGridNumberChange(
+    event: OdsEvent<"field-change">,
+    grid: ColumnGrid,
+    key: GridKey
+  ): void {
+    event.stopPropagation();
+    const value = this.numberFrom(event);
+    if (value === undefined) return;
+    emit(this, "column-grid-change", {
+      grid: withGridNumber(grid, key, value),
+    });
+  }
+
+  private renderGridNumber(grid: ColumnGrid, key: GridKey): TemplateResult {
+    const [min, max] = GRID_LIMITS[key];
     return html`
-      <ods-value-field
-        .field=${backgroundField()}
-        .value=${this.dashboard.display.background}
-        .palette=${this.dashboard.display.palette}
-        .display=${this.dashboard.display}
-        @primitive-field-change=${this.onDashboardBackgroundChange}
-      ></ods-value-field>
+      <ods-property-field
+        .label=${strings.columnGrid[key]}
+        .fieldKey=${key}
+        .value=${grid[key]}
+        .min=${min}
+        .max=${max}
+        @field-change=${(event: OdsEvent<"field-change">) =>
+          this.onGridNumberChange(event, grid, key)}
+      ></ods-property-field>
+    `;
+  }
+
+  /** The columns to snap to, with how large a field of the grid is. */
+  private renderColumnGrid(grid: ColumnGrid): TemplateResult {
+    const text = strings.columnGrid;
+    const lines = columnLines(this.dashboard.display);
+    return html`
+      <div class="field-grid">
+        ${GRID_KEYS.map((key) => this.renderGridNumber(grid, key))}
+      </div>
+      ${
+        lines
+          ? html`
+              <p class="field-help grid-size">
+                ${text.size(sizeText(lines.x), sizeText(lines.y))}
+              </p>
+            `
+          : html`
+              <ha-alert alert-type="warning">${text.noRoom}</ha-alert>
+            `
+      }
+      <p class="field-help">${text.help}</p>
+    `;
+  }
+
+  private renderSnapSize(): TemplateResult {
+    return html`
+      <div class="field-grid">
+        ${this.renderDisplayField(strings.fields.snapSize, "snapSize", 1, 256)}
+      </div>
+      <p class="field-help">${strings.inspector.workingAreaHelp}</p>
     `;
   }
 
   /** Padding and snapping, for a dashboard whose elements are placed by hand. */
   private renderWorkingArea(): TemplateResult {
+    const { columnGrid } = this.dashboard.display;
     return html`
       <div class="field-grid">
         ${this.renderDisplayField(strings.fields.padding, "padding", 0, 1024)}
-        ${this.renderDisplayField(strings.fields.snapSize, "snapSize", 1, 256)}
       </div>
-      <p class="field-help">${strings.inspector.workingAreaHelp}</p>
+      <ods-value-field
+        .field=${snapToField()}
+        .value=${columnGrid ? "columns" : "pixels"}
+        @primitive-field-change=${this.onSnapToChange}
+      ></ods-value-field>
+      ${columnGrid ? this.renderColumnGrid(columnGrid) : this.renderSnapSize()}
     `;
   }
 
@@ -578,7 +863,9 @@ export class OdsInspector extends LitElement {
       <details class="inspector-section" open>
         <summary>${strings.inspector.appearance}</summary>
         <div class="section-body">
-          ${this.renderDashboardBackground()}
+          ${renderDashboardBackground(this.dashboard.display, this, (color) => {
+            emit(this, "display-background-change", { color });
+          })}
           ${this.isBasic ? nothing : this.renderWorkingArea()}
         </div>
       </details>
@@ -588,19 +875,30 @@ export class OdsInspector extends LitElement {
 
   // --- the selected item's settings ------------------------------------------
 
+  /** What applies while a number of a text with a box is unset: its letters, or the least. */
+  private valueWithout({ key, min }: LayoutField, item: StudioItem): string {
+    if (key !== "max_width") return String(min);
+    return String(Math.round(itemBounds(item, measuredBox(this, item)).width));
+  }
+
   private renderLayoutField(
     field: LayoutField,
     item: StudioItem
   ): TemplateResult {
+    const editable = this.policy.allows(fieldEdit(field.key), [item.id]);
+    const axis = AXIS_OF[field.key];
     const control = html`
       <ods-property-field
         .label=${field.label}
         .fieldKey=${field.key}
-        unit="px"
+        .unit=${field.unit}
+        .placeholder=${field.value === null ? this.valueWithout(field, item) : ""}
         .value=${field.value}
         .min=${field.min}
         .max=${field.max}
-        .disabled=${item.locked}
+        .decimal=${field.decimal}
+        .disabled=${item.locked || !editable}
+        .fixed=${axis !== undefined && isFull(item, axis)}
         @field-change=${(event: OdsEvent<"field-change">) =>
           this.onItemFieldChange(event, field)}
       ></ods-property-field>
@@ -619,6 +917,9 @@ export class OdsInspector extends LitElement {
   ): TemplateResult {
     return html`
       <ods-expression-field
+        .hass=${this.hass}
+        .dashboard=${this.dashboard}
+        .itemId=${item.id}
         .label=${label}
         .fieldKey=${key}
         .expression=${item.expressions?.[key]}
@@ -629,15 +930,113 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private renderVisibility(item: StudioItem): TemplateResult {
-    return this.renderExpressible(
-      item,
-      VISIBLE_KEY,
-      strings.expression.visibleLabel,
-      html`
-        <span class="field-help">${strings.expression.alwaysVisible}</span>
-      `
+  /**
+   * The rules that change a color, or whether an element is shown, with an entity. A template
+   * takes their place.
+   */
+  private renderRules(
+    item: StudioItem,
+    field: PrimitiveField,
+    normalColor?: unknown,
+    shades: Shade[] = []
+  ): TemplateResult | typeof nothing {
+    if (item.expressions?.[field.key] !== undefined) return nothing;
+    const binding = item.bindings?.[field.key];
+    const shown = Object.values(item.bindings ?? {}).find(
+      ({ kind }) => kind === "entity"
     );
+    return html`
+      <ods-rules-field
+        .hass=${this.hass}
+        .itemId=${item.id}
+        .field=${field}
+        .normalColor=${normalColor}
+        .shades=${shades}
+        .palette=${this.dashboard.display.palette}
+        .anyColor=${this.offersAnyColor}
+        .binding=${binding?.kind === "entity" ? undefined : binding}
+        .suggestedEntity=${shown?.entity ?? ""}
+        .disabled=${item.locked}
+      ></ods-rules-field>
+    `;
+  }
+
+  /** What the visibility of an element depends on, if an entity decides without a template. */
+  private conditionText(item: StudioItem): string | undefined {
+    const entity = item.bindings?.[VISIBLE_KEY]?.entity;
+    if (entity === undefined) return undefined;
+    const name = this.hass?.states?.[entity]?.attributes?.friendly_name;
+    return strings.entityRules.visible(
+      typeof name === "string" && name ? name : entity
+    );
+  }
+
+  /** The same, with the way to show the value of an entity as well. */
+  private renderEntityField(
+    item: StudioItem,
+    { key, label }: PrimitiveField,
+    control: TemplateResult
+  ): TemplateResult {
+    const binding = item.bindings?.[key];
+    return html`
+      <ods-entity-field
+        .hass=${this.hass}
+        .dashboard=${this.dashboard}
+        .itemId=${item.id}
+        .fieldKey=${key}
+        .label=${label}
+        .expression=${item.expressions?.[key]}
+        .binding=${binding?.kind === "entity" ? binding : undefined}
+        .disabled=${item.locked}
+      >
+        ${control}
+      </ods-entity-field>
+    `;
+  }
+
+  private renderVisibility(item: StudioItem): TemplateResult {
+    const field = visibilityField();
+    const state = this.conditionText(item) ?? strings.expression.alwaysVisible;
+    return html`
+      ${this.renderExpressible(
+        item,
+        field.key,
+        field.label,
+        html`
+          <span class="field-help">${state}</span>
+        `
+      )}
+      ${this.renderRules(item, field)}
+    `;
+  }
+
+  /** Basic offers no condition, but says why an Inklet comes and goes, and can remove it. */
+  private renderConditionNote(
+    item: StudioItem
+  ): TemplateResult | typeof nothing {
+    const state = this.conditionText(item);
+    if (state === undefined) return nothing;
+    const { named, remove } = strings.entityRules;
+    return html`
+      <section class="inspector-section">
+        <div class="section-body">
+          <p class="field-help">${state}</p>
+          <button
+            type="button"
+            class="text-button"
+            aria-label=${named(remove, strings.expression.visibleLabel)}
+            .disabled=${item.locked}
+            @click=${this.showAlways}
+          >
+            ${remove}
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  private showAlways(): void {
+    emit(this, "binding-change", { key: VISIBLE_KEY, binding: null });
   }
 
   private renderCornerToggle(
@@ -682,6 +1081,129 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  private onFullSideChoice(
+    event: OdsEvent<"primitive-field-change">,
+    side: FullSide
+  ): void {
+    event.stopPropagation();
+    emit(this, "full-side-change", {
+      side,
+      isFull: event.detail.value === true,
+    });
+  }
+
+  private renderFullSide(
+    item: ContainerItem,
+    side: FullSide,
+    label: string
+  ): TemplateResult {
+    const field: PrimitiveField = {
+      key: side,
+      label,
+      shape: "boolean",
+      section: "layout",
+    };
+    return html`
+      <div class="value-field wide">
+        <ods-value-field
+          .field=${field}
+          .value=${item[side] === true}
+          .disabled=${item.locked}
+          @primitive-field-change=${(
+            event: OdsEvent<"primitive-field-change">
+          ) => this.onFullSideChoice(event, side)}
+        ></ods-value-field>
+      </div>
+    `;
+  }
+
+  /** Lets a container directly on the display be as wide or as high as that. */
+  private renderFullSides(
+    item: StudioItem,
+    parent: ContainerItem | undefined
+  ): TemplateResult | typeof nothing {
+    if (!canFill(item, parent)) return nothing;
+    const text = strings.inspector;
+    return html`
+      <div class="value-fields">
+        ${this.renderFullSide(item, FULL_SIDES.x, text.fullWidth)}
+        ${this.renderFullSide(item, FULL_SIDES.y, text.fullHeight)}
+      </div>
+      <p class="field-help">${text.fullSideHelp}</p>
+    `;
+  }
+
+  private onShrinkChoice(
+    event: OdsEvent<"primitive-field-change">,
+    item: PrimitiveItem,
+    drawn?: ItemBounds
+  ): void {
+    event.stopPropagation();
+    if (event.detail.value !== true) {
+      emit(this, "primitive-fields-reset", { values: NO_BOX });
+      return;
+    }
+    const definition = definitionFor(item, this.primitives);
+    const box = drawn && definition && boxAround(item, drawn, definition);
+    if (box) emit(this, "primitive-change", { value: { ...box } });
+  }
+
+  /** Lets a text get smaller until it fits into its box. */
+  private renderShrinkSwitch(
+    item: StudioItem
+  ): TemplateResult | typeof nothing {
+    if (!canShrink(item, this.primitives)) return nothing;
+    const { shrinkHelp, notDrawn } = strings.inspector;
+    const isOn = isBoxedText(item);
+    const drawn = isOn
+      ? undefined
+      : drawnBox(this.dashboard, this.preview, item.id);
+    const isPossible = isOn || drawn !== undefined;
+    return html`
+      <ods-value-field
+        .field=${shrinkField()}
+        .value=${isOn}
+        .disabled=${item.locked || !isPossible}
+        @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
+          this.onShrinkChoice(event, item, drawn)}
+      ></ods-value-field>
+      ${this.renderHelp(isPossible ? shrinkHelp : notDrawn)}
+    `;
+  }
+
+  private onRotationChoice(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    emit(this, "rotation-change", { degrees: Number(event.detail.value) });
+  }
+
+  /** The angle of an Inklet or a container. A primitive has a number for it. */
+  private renderRotation(
+    item: StudioItem,
+    parent: ContainerItem | undefined
+  ): TemplateResult | typeof nothing {
+    if (item.kind === "primitive" || this.isBasic) return nothing;
+    const degrees = ownRotation(item);
+    const isPossible = canTurn(item, parent);
+    const help = degrees === 0 ? "" : strings.inspector.beforeTurning;
+    return html`
+      <ods-value-field
+        .field=${rotationField()}
+        .value=${String(degrees)}
+        .disabled=${!isPossible}
+        @primitive-field-change=${this.onRotationChoice}
+      ></ods-value-field>
+      ${this.renderHelp(isPossible ? "" : strings.commands.cannotTurn)}
+      ${this.renderHelp(help)}
+    `;
+  }
+
+  private renderHelp(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
+      <p class="field-help">${text}</p>
+    `;
+  }
+
   private onAlignChoice(event: OdsEvent<"anchor-change">): void {
     event.stopPropagation();
     emit(this, "align-in-parent", { place: event.detail.anchor });
@@ -690,7 +1212,8 @@ export class OdsInspector extends LitElement {
   /** The 3 x 3 grid that puts the element at a place of its parent, closed until asked for. */
   private renderAlignInParent(item: StudioItem): TemplateResult {
     const locks = itemLocks(item, this.primitives);
-    const blocked = item.locked || locks.position.length > 0;
+    const blocked =
+      item.locked || locks.position.length > 0 || isFullSize(item);
     return html`
       <details class="disclosure">
         <summary>${strings.inspector.alignInParent}</summary>
@@ -702,7 +1225,93 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private renderLayoutSection(item: StudioItem): TemplateResult {
+  /** Why an element, or a selection, cannot be moved: an automatic layout decides. */
+  private renderLayoutNotice(text: string, ids: string[]): TemplateResult {
+    return html`
+      ${this.renderNotice(text)} ${this.renderUnplacedNotice(ids)}
+    `;
+  }
+
+  private renderNotice(text: string): TemplateResult | typeof nothing {
+    if (!text) return nothing;
+    return html`
+      <div class="locked-notice">${text}</div>
+    `;
+  }
+
+  private renderUnplacedNotice(ids: string[]): TemplateResult | typeof nothing {
+    const isUnplaced = ids.some(this.policy.withoutFrame);
+    return this.renderNotice(isUnplaced ? strings.inspector.unplaced : "");
+  }
+
+  /** How a container arranges its elements, if it does. A group scales them instead. */
+  private renderLayoutRules(item: StudioItem): TemplateResult | typeof nothing {
+    if (item.kind !== "container" || !this.policy.allows("rules", [item.id])) {
+      return nothing;
+    }
+    return html`
+      <ods-layout-rules
+        .item=${item}
+        .primitives=${this.primitives}
+      ></ods-layout-rules>
+    `;
+  }
+
+  /** A rule that is taken out leaves no field, so the layout of the container is next. */
+  private onChildRuleChange(event: OdsEvent<"layout-rule-change">): void {
+    if (isYamlOnly(event.detail.key)) this.layoutRules?.focusLayout();
+  }
+
+  /** The size an element asks of its automatic container, and its other layout fields. */
+  private renderArranged(
+    item: StudioItem,
+    parent: ContainerItem
+  ): TemplateResult {
+    const isEditable = ({ key }: { key: string }): boolean =>
+      this.policy.allows(fieldEdit(key), [item.id]);
+    const { grid, extra } = layoutFields(item, this.dashboard, this.primitives);
+    const numbers = [...grid, ...extra].filter(isEditable).map(namedInFrame);
+    const context = sizeContext(
+      item,
+      parent,
+      layoutChoiceOf(parent.layoutRules ?? {}),
+      this.dashboard.display,
+      this.preview?.itemBounds
+    );
+    // A hidden element has no frame before the next picture is there.
+    if (this.policy.withoutFrame(item.id)) context.frame = undefined;
+    return html`
+      ${this.renderUnplacedNotice([item.id])}
+      <ods-child-rules
+        .item=${item}
+        .context=${context}
+        @layout-rule-change=${this.onChildRuleChange}
+      ></ods-child-rules>
+      ${
+        numbers.length > 0
+          ? html`
+              <div class="field-grid">
+                ${numbers.map((field) => this.renderLayoutField(field, item))}
+              </div>
+            `
+          : nothing
+      }
+      ${this.renderShrinkSwitch(item)}
+      ${item.kind === "primitive" ? this.renderValueFields(item, "layout", isEditable) : nothing}
+    `;
+  }
+
+  /** The place and size an element has itself, unless an automatic layout gives it both. */
+  private renderPlacement(item: StudioItem): TemplateResult {
+    const parent = locate(this.dashboard.items, item.id)?.parent;
+    if (parent && this.policy.allows("request", [item.id])) {
+      return this.renderArranged(item, parent);
+    }
+    if (!this.policy.allows("place", [item.id])) {
+      return this.renderLayoutNotice(strings.inspector.automaticLayout, [
+        item.id,
+      ]);
+    }
     const { grid, extra } = layoutFields(
       item,
       this.dashboard,
@@ -710,16 +1319,109 @@ export class OdsInspector extends LitElement {
       this.showCorners
     );
     return html`
+      ${this.renderUnplacedNotice([item.id])}
+      <div class="field-grid">
+        ${grid.map((field) => this.renderLayoutField(field, item))}
+      </div>
+      ${this.renderHelp(
+        this.policy.allows("size", [item.id])
+          ? ""
+          : strings.inspector.automaticInGroup
+      )}
+      ${this.renderFullSides(item, parent)} ${this.renderRotation(item, parent)}
+      ${extra.map((field) => this.renderLayoutField(field, item))}
+      ${this.renderShrinkSwitch(item)}
+      ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
+      ${this.renderCornerToggle(item)}
+      ${
+        this.policy.allows("align", [item.id])
+          ? this.renderAlignInParent(item)
+          : nothing
+      }
+    `;
+  }
+
+  private renderLayoutSection(item: StudioItem): TemplateResult {
+    return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.layout}</summary>
         <div class="section-body">
-          <div class="field-grid">
-            ${grid.map((field) => this.renderLayoutField(field, item))}
-          </div>
-          ${extra.map((field) => this.renderLayoutField(field, item))}
-          ${item.kind === "primitive" ? this.renderValueFields(item, "layout") : nothing}
-          ${this.renderCornerToggle(item)} ${this.renderAlignInParent(item)}
+          ${this.renderPlacement(item)} ${this.renderLayoutRules(item)}
           ${this.renderVisibility(item)}
+        </div>
+      </details>
+    `;
+  }
+
+  private onTouchChoice(
+    event: OdsEvent<"primitive-field-change">,
+    item: StudioItem
+  ): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    const name = value === true ? firstTouchName(item) : value || undefined;
+    emit(this, "touch-change", { name: name && String(name) });
+  }
+
+  private onTouchHover(event: PointerEvent): void {
+    emit(this, "touch-hover", { isOver: event.type === "pointerenter" });
+  }
+
+  private renderTouchField(
+    item: StudioItem,
+    field: PrimitiveField,
+    value: unknown,
+    disabled = false
+  ): TemplateResult {
+    return html`
+      <ods-value-field
+        .field=${field}
+        .value=${value}
+        .disabled=${item.locked || disabled}
+        @primitive-field-change=${(event: OdsEvent<"primitive-field-change">) =>
+          this.onTouchChoice(event, item)}
+      ></ods-value-field>
+    `;
+  }
+
+  /** A display knows only the areas that are saved. */
+  private renderTouchRule(name: string): TemplateResult {
+    const { stored } = this;
+    const isKnown = stored && areaNamesIn(stored).includes(name);
+    const area = isKnown ? { dashboard: stored, name } : undefined;
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        .disabled=${!area}
+        @click=${() => emit(this, "settings-open", { tab: "displays", area })}
+      >
+        ${strings.touch.makeRule}
+      </button>
+      ${this.renderHelp(isKnown ? "" : strings.touch.saveFirst)}
+    `;
+  }
+
+  /** Not for the debug grid, which only helps to place other elements. */
+  private renderTouch(item: StudioItem): TemplateResult | typeof nothing {
+    const { touch } = item;
+    if (isDebugGrid(item) && !touch) return nothing;
+    const text = strings.touch;
+    const hasRoom = touch !== undefined || canAddArea(this.dashboard);
+    return html`
+      <details
+        class="inspector-section"
+        open
+        @pointerenter=${this.onTouchHover}
+        @pointerleave=${this.onTouchHover}
+      >
+        <summary>${text.title}</summary>
+        <div class="section-body">
+          ${this.renderTouchField(item, areaField(), Boolean(touch), !hasRoom)}
+          ${touch ? this.renderTouchField(item, areaNameField(), touch.name) : nothing}
+          ${touch ? this.renderTouchRule(touch.name) : nothing}
+          ${this.renderHelp(touch ? text.help(MAX_TOUCH_NAME_LENGTH) : "")}
+          ${this.renderHelp(hasRoom ? "" : text.tooMany(MAX_TOUCH_AREAS))}
         </div>
       </details>
     `;
@@ -741,18 +1443,22 @@ export class OdsInspector extends LitElement {
   private renderWidgetField(
     field: WidgetFieldDefinition,
     value: unknown,
-    change: (key: string, value: unknown) => void
+    change: (key: string, value: unknown) => void,
+    pick?: WidgetPick,
+    optionOwner?: WidgetItem
   ): TemplateResult {
     const spec = widgetFieldAsPrimitive(field);
-    if (!spec) return this.renderFormField(field, value, change);
+    if (!spec) return this.renderFormField(field, value, change, pick);
     const wide = spec.shape === "number" ? "value-field" : "value-field wide";
     return html`
       <div class=${wide}>
         <ods-value-field
           .hass=${this.hass}
           .field=${spec}
+          .shades=${this.fillShades(optionOwner, spec)}
           .value=${value}
           .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
           .display=${this.dashboard.display}
           @primitive-field-change=${(
             event: OdsEvent<"primitive-field-change">
@@ -770,22 +1476,37 @@ export class OdsInspector extends LitElement {
     change(event.detail.key, event.detail.value);
   }
 
-  /** A field that needs one of Home Assistant's pickers keeps its own form. */
+  /**
+   * A field that needs one of Home Assistant's pickers keeps its own form. The lists of
+   * attributes and states are told of which entity they are.
+   */
   private renderFormField(
     field: WidgetFieldDefinition,
     value: unknown,
-    change: (key: string, value: unknown) => void
+    change: (key: string, value: unknown) => void,
+    pick?: WidgetPick
   ): TemplateResult {
+    const context = pickContext(field, pick);
+    const schema = { ...this.formSchema(field), context };
+    const known = context ? pick : undefined;
+    // A list that is given another entity drops a value that this one lacks. With a new
+    // list for each entity, selecting another widget changes nothing.
     return html`
       <div class="value-field wide">
-        <ha-form
-          .hass=${this.hass}
-          .data=${{ [field.key]: value }}
-          .schema=${[this.formSchema(field)]}
-          .computeLabel=${formFieldLabel}
-          @value-changed=${(event: OdsEvent<"widget-options-change">) =>
-            change(field.key, event.detail.value[field.key])}
-        ></ha-form>
+        ${keyed(
+          known?.id,
+          html`
+            <ha-form
+              .hass=${this.hass}
+              .data=${{ ...known, [field.key]: value }}
+              .schema=${[schema]}
+              .computeLabel=${formFieldLabel}
+              @value-changed=${(event: OdsEvent<"widget-options-change">) =>
+                // An emptied list has no value, which would change nothing.
+                change(field.key, event.detail.value[field.key] ?? "")}
+            ></ha-form>
+          `
+        )}
       </div>
     `;
   }
@@ -811,21 +1532,49 @@ export class OdsInspector extends LitElement {
   private renderPickFields(
     item: WidgetItem,
     source: WidgetSourceDefinition,
-    pick: WidgetPick
+    pick: WidgetPick,
+    index: number
   ): TemplateResult {
+    // The first pick shows that the source has more entities to choose than the picker.
+    const open =
+      index === 0 && source.perSource.some((field) => field.data !== undefined);
     const label =
       typeof pick.label === "string" && pick.label ? pick.label : pick.id;
     return html`
-      <details class="pick-fields" data-pick=${pick.id}>
+      <details class="pick-fields" data-pick=${pick.id} ?open=${open}>
         <summary>${label}</summary>
         <div class="value-fields">
           ${source.perSource.map((field) =>
-            this.renderWidgetField(field, pick[field.key], (key, value) =>
-              this.setPickField(item, source, pick.id, key, value)
+            this.renderWidgetField(
+              field,
+              pick[field.key],
+              (key, value) =>
+                this.setPickField(item, source, pick.id, key, value),
+              pick
             )
           )}
         </div>
       </details>
+    `;
+  }
+
+  /** Names the folder: Home Assistant's media field chooses only files. */
+  private renderFolder(
+    item: WidgetItem,
+    source: WidgetSourceDefinition
+  ): TemplateResult | typeof nothing {
+    if (source.data !== MEDIA_FOLDER) return nothing;
+    const folder = mediaFolder(item.widget.sources[source.key]?.[0]?.id ?? "");
+    const text = strings.mediaFolder;
+    return html`
+      ${this.renderHelp(folder === undefined ? "" : text.shows(folder))}
+      ${
+        this.refusedFor === item
+          ? html`
+              <ha-alert alert-type="warning">${text.ownMedia}</ha-alert>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -834,19 +1583,25 @@ export class OdsInspector extends LitElement {
     source: WidgetSourceDefinition
   ): TemplateResult {
     const picks = item.widget.sources[source.key] ?? [];
+    const ids = idsFromPicks(source, picks);
+    const isFolder = source.data === MEDIA_FOLDER && ids !== "";
+    const value = isFolder ? { media_content_id: ids } : ids;
     return html`
       <div class="widget-source" data-source=${source.key}>
         <ha-form
           .hass=${this.hass}
-          .data=${{ [source.key]: idsFromPicks(source, picks) }}
+          .data=${{ [source.key]: value }}
           .schema=${[this.formSchema(source, source.required)]}
           .computeLabel=${formFieldLabel}
           @value-changed=${(event: OdsEvent<"widget-options-change">) =>
             this.onPicksChange(event, source, item)}
         ></ha-form>
+        ${this.renderFolder(item, source)}
         ${
           source.perSource.length > 0
-            ? picks.map((pick) => this.renderPickFields(item, source, pick))
+            ? picks.map((pick, index) =>
+                this.renderPickFields(item, source, pick, index)
+              )
             : nothing
         }
       </div>
@@ -859,6 +1614,13 @@ export class OdsInspector extends LitElement {
   ): TemplateResult | typeof nothing {
     if (definition.sources.length === 0) return nothing;
     return html`
+      ${
+        this.preview?.exampleItems.includes(item.id)
+          ? html`
+              <p class="example-hint">${strings.inspector.exampleHint}</p>
+            `
+          : nothing
+      }
       <details class="inspector-section" open>
         <summary>${strings.inspector.dataSources}</summary>
         <div class="section-body">
@@ -908,28 +1670,44 @@ export class OdsInspector extends LitElement {
     `;
   }
 
+  /**
+   * The options that show now. The dot speaks only of them, but a reset puts back the hidden
+   * ones as well, because they belong to the section. A hidden option leaves its place empty:
+   * the others must stay the same elements, with their focus and what is typed in them.
+   */
   private renderOptionSection(
     item: WidgetItem,
     section: WidgetOptionSection,
-    open: boolean
-  ): TemplateResult {
-    const resettable = section.fields.filter(
-      (field) => field.default !== undefined
+    {
+      shown,
+      open,
+      pick,
+    }: { shown: Set<string>; open: boolean; pick?: WidgetPick }
+  ): TemplateResult | typeof nothing {
+    const { options } = item.widget;
+    const isShown = ({ key }: WidgetFieldDefinition): boolean => shown.has(key);
+    if (!section.fields.some(isShown)) return nothing;
+    const changed = changedFields(
+      section.fields.filter((field) => field.default !== undefined),
+      options
     );
-    const changed = changedFields(resettable, item.widget.options);
     const reset = (): void =>
       emit(this, "widget-options-change", { value: defaultValues(changed) });
     return html`
       <details class="inspector-section" ?open=${open}>
-        ${this.renderResettableSummary(section.section, changed.length > 0, reset)}
+        ${this.renderResettableSummary(section.section, changed.some(isShown), reset)}
         <div class="section-body">
           <div class="value-fields">
             ${section.fields.map((field) =>
-              this.renderWidgetField(
-                field,
-                item.widget.options[field.key],
-                (key, value) => this.setWidgetOption(key, value)
-              )
+              isShown(field)
+                ? this.renderWidgetField(
+                    field,
+                    options[field.key],
+                    (key, value) => this.setWidgetOption(key, value),
+                    pick,
+                    item
+                  )
+                : nothing
             )}
           </div>
         </div>
@@ -937,14 +1715,17 @@ export class OdsInspector extends LitElement {
     `;
   }
 
-  private renderMissingWidget(item: WidgetItem): TemplateResult {
+  /** Nothing tells what the settings of the widget mean, so none can be edited. */
+  private renderUnknownSettings({ widget }: WidgetItem): TemplateResult {
+    const isInstalled = this.widgets.some(({ id }) => id === widget.type);
+    const reason = isInstalled
+      ? strings.inspector.widgetNotConverted(widget.type)
+      : strings.inspector.widgetMissing(widget.type);
     return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.widgetSettings}</summary>
         <div class="section-body">
-          <ha-alert alert-type="warning">
-            ${strings.inspector.widgetMissing(item.widget.type)}
-          </ha-alert>
+          <ha-alert alert-type="warning">${reason}</ha-alert>
           <button
             type="button"
             class="text-button"
@@ -958,14 +1739,21 @@ export class OdsInspector extends LitElement {
   }
 
   private renderWidgetSettings(item: WidgetItem): TemplateResult {
-    const definition = this.widgets.find(
-      (widget) => widget.id === item.widget.type
-    );
-    if (!definition) return this.renderMissingWidget(item);
+    const { widgetDefinition: definition } = this;
+    if (!definition) return this.renderUnknownSettings(item);
+    const { options } = definition;
+    const { timeFormat } = this.dashboard;
+    const shown = shownOptions(options, item.widget.options, timeFormat);
+    // An option that lists states means those of what the widget is about.
+    const pick = item.widget.sources[definition.sources[0]?.key ?? ""]?.[0];
     return html`
       ${this.renderSources(item, definition)}
-      ${definition.options.map((section, index) =>
-        this.renderOptionSection(item, section, index === 0)
+      ${options.map((section, index) =>
+        this.renderOptionSection(item, section, {
+          shown,
+          open: index === 0,
+          pick,
+        })
       )}
     `;
   }
@@ -975,24 +1763,59 @@ export class OdsInspector extends LitElement {
     return field.shape === "number" ? "" : "wide";
   }
 
+  /** The control of a field, with the ways it has to get its value from somewhere else. */
+  private renderDrivable(
+    item: PrimitiveItem,
+    field: PrimitiveField,
+    control: TemplateResult
+  ): TemplateResult {
+    // A drag belongs to its element, also if another one is selected before it ends.
+    if (field.shape === "slider") {
+      return html`
+        ${keyed(`${item.id} ${field.key}`, control)}
+      `;
+    }
+    return field.entityValue
+      ? this.renderEntityField(item, field, control)
+      : this.renderExpressible(item, field.key, field.label, control);
+  }
+
+  private fillShades(
+    item: StudioItem | undefined,
+    field: PrimitiveField
+  ): Shade[] {
+    return item && offersFillShades(item, field, this)
+      ? shades(this.dashboard.display.palette)
+      : [];
+  }
+
   private renderValueField(
     item: PrimitiveItem,
     field: PrimitiveField
   ): TemplateResult {
     const values: Record<string, unknown> = { ...item.primitive };
+    const choices = this.fillShades(item, field);
     const control = html`
       <ods-value-field
         .hass=${this.hass}
         .field=${field}
         .value=${values[field.key]}
         .palette=${this.dashboard.display.palette}
+        .anyColor=${this.offersAnyColor}
+        .shades=${choices}
         .display=${this.dashboard.display}
         .disabled=${item.locked}
       ></ods-value-field>
     `;
     return html`
       <div class=${`value-field ${this.fieldSpan(field)}`}>
-        ${this.renderExpressible(item, field.key, field.label, control)}
+        ${this.renderDrivable(item, field, control)}
+        ${
+          field.shape === "color"
+            ? this.renderRules(item, field, values[field.key], choices)
+            : nothing
+        }
+        ${field.shape === "image" ? this.renderKeepPicture(item) : nothing}
       </div>
     `;
   }
@@ -1000,15 +1823,45 @@ export class OdsInspector extends LitElement {
   private renderValueFields(
     item: PrimitiveItem,
     section: PrimitiveField["section"],
-    advanced = false
+    isShown: (field: PrimitiveField) => boolean = (field) => !field.advanced
   ): TemplateResult {
+    const isColorful = hasColors(this.dashboard.display.palette);
     const fields = primitiveFields(item, this.primitives, section).filter(
-      (field) => Boolean(field.advanced) === advanced
+      (field) => isShown(field) && (isColorful || !field.needsColors)
     );
     return html`
       <div class="value-fields">
         ${fields.map((field) => this.renderValueField(item, field))}
       </div>
+    `;
+  }
+
+  private keepPicture(): void {
+    emit(this, "picture-keep");
+  }
+
+  /** Keeps the picture in the dashboard, or says why not, or how much room is left there. */
+  private renderKeepPicture(
+    item: PrimitiveItem
+  ): TemplateResult | typeof nothing {
+    const { dashboard, preview, primitives } = this;
+    const picture = pictureToKeep({ dashboard, preview, primitives }, item.id);
+    if (!picture) return this.renderHelp(keptSizeText(dashboard, item));
+    const { keep, help, loading } = strings.keptPicture;
+    const isRefused = typeof picture === "string";
+    return html`
+      <button
+        type="button"
+        class="text-button keep-picture"
+        aria-describedby="keep-picture-help"
+        .disabled=${isRefused}
+        @click=${this.keepPicture}
+      >
+        ${this.isKeepingPicture ? loading : keep}
+      </button>
+      <p id="keep-picture-help" class="field-help">
+        ${isRefused ? picture : help}
+      </p>
     `;
   }
 
@@ -1025,40 +1878,112 @@ export class OdsInspector extends LitElement {
     const changed = changedFields(
       advanced,
       { ...item.primitive },
-      item.expressions
+      item.expressions,
+      item.bindings
     );
     return html`
       <details class="disclosure" ?open=${changed.length > 0}>
         <summary>${strings.inspector.advanced}</summary>
-        ${this.renderValueFields(item, "appearance", true)}
+        ${this.renderValueFields(item, "appearance", ({ advanced }) => Boolean(advanced))}
       </details>
     `;
   }
 
+  private openPhotoPart(): void {
+    emit(this, "photo-part-open");
+  }
+
+  /** Opens the dialog for the part of a photo that stays, or says why there is no choice. */
+  private renderPhotoPart(
+    item: PrimitiveItem
+  ): TemplateResult | typeof nothing {
+    const { dashboard, preview, primitives } = this;
+    const photo = photoToCut({ dashboard, preview, primitives }, item.id);
+    if (!photo) return nothing;
+    const refusal = typeof photo === "string" ? photo : "";
+    return html`
+      <button
+        type="button"
+        class="text-button"
+        aria-haspopup="dialog"
+        aria-describedby="photo-part-refusal"
+        .disabled=${refusal !== ""}
+        @click=${this.openPhotoPart}
+      >
+        ${strings.photoPart.choose}
+      </button>
+      ${
+        refusal
+          ? html`
+              <p id="photo-part-refusal" class="field-help">${refusal}</p>
+            `
+          : nothing
+      }
+    `;
+  }
+
   private renderAppearance(item: PrimitiveItem): TemplateResult {
-    const resettable = primitiveFields(
-      item,
-      this.primitives,
-      "appearance"
-    ).filter((field) => !field.required || field.default !== undefined);
+    const resettable = primitiveFields(item, this.primitives, "appearance", {
+      withStudio: true,
+    }).filter((field) => !field.required || field.default !== undefined);
     const changed = changedFields(
       resettable,
       { ...item.primitive },
-      item.expressions
+      item.expressions,
+      item.bindings
     );
+    const start = ditheringOf({ ...item, dithering: undefined }, this);
+    const isDitheringChanged =
+      makesColors(this.hasColorLibrary) && ditheringOf(item, this) !== start;
     const reset = (): void =>
-      emit(this, "primitive-fields-reset", { values: defaultValues(changed) });
+      emit(this, "primitive-fields-reset", {
+        values: defaultValues(changed),
+        dithering: isDitheringChanged ? start : undefined,
+      });
     return html`
       <details class="inspector-section" open>
         ${this.renderResettableSummary(
           strings.inspector.appearance,
-          changed.length > 0,
+          changed.length > 0 || isDitheringChanged,
           reset
         )}
         <div class="section-body">
           ${this.renderValueFields(item, "appearance")}
-          ${this.renderAdvancedFields(item)}
+          ${this.renderPhotoPart(item)} ${this.renderAdvancedFields(item)}
+          ${this.renderDithering(item)}
         </div>
+      </details>
+    `;
+  }
+
+  private onDitheringChoice(event: OdsEvent<"primitive-field-change">): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    const choice = DITHERING_CHOICES.find((known) => known === value);
+    if (choice) emit(this, "dithering-change", { choice });
+  }
+
+  private renderDithering(item: StudioItem): TemplateResult {
+    return html`
+      <div class="value-fields">
+        <ods-value-field
+          class="value-field wide"
+          .field=${ditheringField()}
+          .value=${ditheringOf(item, this)}
+          .disabled=${item.locked || !makesColors(this.hasColorLibrary)}
+          @primitive-field-change=${this.onDitheringChoice}
+        ></ods-value-field>
+      </div>
+      ${this.renderHelp(ditheringHelp(item, this))}
+    `;
+  }
+
+  /** For what has no section with colors of its own. */
+  private renderColors(item: StudioItem): TemplateResult {
+    return html`
+      <details class="inspector-section" open>
+        <summary>${strings.colorSettings.title}</summary>
+        <div class="section-body">${this.renderDithering(item)}</div>
       </details>
     `;
   }
@@ -1088,6 +2013,8 @@ export class OdsInspector extends LitElement {
           .field=${field}
           .value=${values[field.key]}
           .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
+          .shades=${this.fillShades(item, field)}
           .display=${this.dashboard.display}
           .disabled=${item.locked}
           @primitive-field-change=${(
@@ -1102,7 +2029,7 @@ export class OdsInspector extends LitElement {
   private renderContainerBackground(
     item: ContainerItem
   ): TemplateResult | typeof nothing {
-    if (item.grouped) return nothing;
+    if (item.grouped) return this.renderColors(item);
     return html`
       <details class="inspector-section" open>
         <summary>${strings.inspector.background}</summary>
@@ -1112,27 +2039,34 @@ export class OdsInspector extends LitElement {
               this.renderBackgroundField(item, field)
             )}
           </div>
+          ${this.renderDithering(item)}
         </div>
       </details>
     `;
   }
 
-  /** A widget asks for its data first and its layout last; a primitive the other way. */
+  /** The layout comes first for every element. A region of Basic sets it for its widget. */
   private renderItemSections(item: StudioItem): TemplateResult {
     if (item.kind === "widget") {
       return html`
-        ${this.isBasic ? nothing : this.renderLayoutSection(item)}
-        ${this.renderWidgetSettings(item)}
+        ${
+          this.isBasic
+            ? this.renderConditionNote(item)
+            : this.renderLayoutSection(item)
+        }
+        ${this.renderTouch(item)} ${this.renderWidgetSettings(item)}
+        ${this.isBasic ? nothing : this.renderColors(item)}
       `;
     }
     if (item.kind === "container") {
       return html`
-        ${this.renderLayoutSection(item)}
+        ${this.renderLayoutSection(item)} ${this.renderTouch(item)}
         ${this.renderContainerBackground(item)}
       `;
     }
     return html`
-      ${this.renderLayoutSection(item)} ${this.renderAppearance(item)}
+      ${this.renderLayoutSection(item)} ${this.renderTouch(item)}
+      ${this.renderAppearance(item)}
     `;
   }
 
@@ -1165,8 +2099,9 @@ export class OdsInspector extends LitElement {
         strings.inspector.subtitle(this.kindOf(item), item.locked),
         itemIcon(item, this.widgets, this.primitives)
       )}
-      ${this.renderGroupedChip(item)} ${this.renderLockedNotice(item)}
-      ${this.renderItemSections(item)} ${this.renderMetrics()}
+      ${this.renderSelectionWarnings()} ${this.renderGroupedChip(item)}
+      ${this.renderLockedNotice(item)} ${this.renderItemSections(item)}
+      ${this.renderMetrics()}
     `;
   }
 
@@ -1176,7 +2111,8 @@ export class OdsInspector extends LitElement {
     const box = selectionBox(
       this.dashboard,
       this.selectedItemIds,
-      (item) => this.preview?.itemBounds[item.id]
+      (item, arranged) => measuredBox(this, item, arranged),
+      this.preview
     );
     return html`
       ${this.renderHeader(
@@ -1184,6 +2120,16 @@ export class OdsInspector extends LitElement {
         strings.inspector.selectionHint,
         "mdi:select-multiple"
       )}
+      ${this.renderSelectionWarnings()}
+      ${this.renderNotice(rotationNotice(this.policy, this.selectedItemIds))}
+      ${
+        this.selectedItemIds.every(this.policy.isAbsolute)
+          ? nothing
+          : this.renderLayoutNotice(
+              strings.inspector.automaticSelection,
+              this.selectedItemIds
+            )
+      }
       ${
         box
           ? html`
@@ -1201,6 +2147,96 @@ export class OdsInspector extends LitElement {
             `
           : nothing
       }
+      ${this.isBasic ? nothing : this.renderSharedSettings()}
+      ${this.renderOtherWarnings()}
+    `;
+  }
+
+  private onSharedFieldChange(
+    event: OdsEvent<"primitive-field-change">,
+    { targets }: SharedField
+  ): void {
+    event.stopPropagation();
+    const { value } = event.detail;
+    emit(this, "shared-field-change", { targets, value });
+  }
+
+  /** A whole row for each: half of one is too narrow for a name with "Mixed" behind it. */
+  private renderSharedField(shared: SharedField): TemplateResult {
+    const { field, value, isMixed, drivenCount, targets } = shared;
+    return html`
+      <div class="value-field wide">
+        <ods-value-field
+          .hass=${this.hass}
+          .field=${field}
+          .value=${value}
+          .mixed=${isMixed}
+          .shades=${shared.offersShades ? shades(this.dashboard.display.palette) : []}
+          .palette=${this.dashboard.display.palette}
+          .anyColor=${this.offersAnyColor}
+          .display=${this.dashboard.display}
+          .disabled=${targets.length === 0}
+          @primitive-field-change=${(
+            event: OdsEvent<"primitive-field-change">
+          ) => this.onSharedFieldChange(event, shared)}
+        ></ods-value-field>
+        ${
+          drivenCount > 0
+            ? html`
+                <p class="field-help unchanged">
+                  ${strings.inspector.drivenElements(drivenCount)}
+                </p>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
+  /** By name, so that the others keep the focus when an option comes or goes. */
+  private renderSharedFields(fields: SharedField[]): TemplateResult {
+    return html`
+      <div class="value-fields">
+        ${repeat(
+          fields,
+          ({ field }) => field.key,
+          (field) => this.renderSharedField(field)
+        )}
+      </div>
+    `;
+  }
+
+  /** What all selected elements can be told at once, such as their color. */
+  private renderSharedSettings(): TemplateResult | typeof nothing {
+    const { fields, lockedCount } = sharedSettings(this, this.selectedItemIds);
+    if (fields.length === 0) return nothing;
+    const advanced = fields.filter(({ field }) => field.advanced);
+    return html`
+      <details class="inspector-section" open>
+        <summary>${strings.inspector.sharedSettings}</summary>
+        <div class="section-body">
+          ${
+            lockedCount > 0
+              ? html`
+                  <p class="field-help unchanged">
+                    ${strings.inspector.lockedElements(lockedCount)}
+                  </p>
+                `
+              : nothing
+          }
+          ${this.renderSharedFields(fields.filter(({ field }) => !field.advanced))}
+          ${
+            advanced.length > 0
+              ? html`
+                  <details class="disclosure">
+                    <summary>${strings.inspector.advanced}</summary>
+                    ${this.renderSharedFields(advanced)}
+                  </details>
+                `
+              : nothing
+          }
+        </div>
+      </details>
     `;
   }
 
@@ -1217,6 +2253,18 @@ export class OdsInspector extends LitElement {
 
   // --- the panel -------------------------------------------------------------
 
+  /** Says on the closed panel that there is something to read in it. */
+  private renderRailWarning(): TemplateResult | typeof nothing {
+    const count = this.preview?.warnings.length ?? 0;
+    if (count === 0) return nothing;
+    const label = strings.warnings.count(count);
+    return html`
+      <span class="rail-warning" role="img" title=${label} aria-label=${label}>
+        <ha-icon icon="mdi:alert-outline"></ha-icon>
+      </span>
+    `;
+  }
+
   private renderRail(): TemplateResult {
     return html`
       <aside class="panel panel-rail right-rail">
@@ -1228,6 +2276,7 @@ export class OdsInspector extends LitElement {
         >
           <ha-icon icon="mdi:chevron-left"></ha-icon>
         </button>
+        ${this.renderRailWarning()}
         <span class="rail-label">${strings.inspector.rail}</span>
       </aside>
     `;
@@ -1249,13 +2298,30 @@ export class OdsInspector extends LitElement {
     return html`
       <ods-structure
         .items=${this.dashboard.items}
+        .policy=${this.policy}
         .widgets=${this.widgets}
         .primitives=${this.primitives}
         .selectedItemId=${this.selectedItemId}
         .selectedItemIds=${this.selectedItemIds}
         .enteredGroupId=${this.enteredGroupId}
+        .focusSource=${this.focusSource}
         .renameRequestId=${this.renameRequestId}
+        .inSheet=${this.shows !== "all"}
       ></ods-structure>
+    `;
+  }
+
+  /** The sheet is as wide as Studio, so there is nothing to change. */
+  private renderResizer(): TemplateResult | typeof nothing {
+    if (this.shows !== "all") return nothing;
+    return html`
+      <div
+        class="panel-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label=${strings.inspector.resize}
+        @pointerdown=${this.startResize}
+      ></div>
     `;
   }
 
@@ -1266,14 +2332,7 @@ export class OdsInspector extends LitElement {
     const item = findItem(this.dashboard.items, this.selectedItemId);
     return html`
       <aside class="panel inspector">
-        <div
-          class="panel-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label=${strings.inspector.resize}
-          @pointerdown=${this.startResize}
-        ></div>
-        ${this.renderStructure()}
+        ${this.renderResizer()} ${this.renderStructure()}
         <section class="properties">${this.renderProperties(item)}</section>
       </aside>
     `;

@@ -25,7 +25,7 @@ where it fits. The plan and the widgets they call for are in ROADMAP phase 9
    *group* of a background, a weather widget, a few sensor-card widgets and a title.
    A group is moved, duplicated and copied as one (ROADMAP 5.2 and 6), so a
    composition is built once and reused. Saving a group as a reusable *template*
-   (ROADMAP 9.13) lets a person share such a composition without code.
+   (ROADMAP 9.13f and 9.13g) lets a person share such a composition without code.
 3. **Backgrounds are primitives, not widget options.** An illustration behind a
    block is an `image` primitive (ROADMAP phase 4) at the back of a group, so any
    widget can sit on any background ("no forced widget backgrounds" in sheet 01).
@@ -36,6 +36,20 @@ where it fits. The plan and the widgets they call for are in ROADMAP phase 9
    dithering differ from these illustrations. We take the information design
    (what is shown, in which hierarchy), not the pixels.
 
+## Mockup 02, built with Studio
+
+The main dashboard of mockup 02 is rebuilt at 800 × 480 for a black, white, red and yellow display
+(9.13h). A test draws it and compares it with
+[its picture](../../../tests/fixtures/community_dashboard/picture.png).
+[The dashboard](../../../tests/fixtures/community_dashboard/dashboard.json) is a file that can be
+imported. The import does not bring the background: first copy
+[landscape.png](../../../tests/fixtures/community_dashboard/landscape.png) to the folder `www` in the
+configuration folder of Home Assistant (`config/www`). The dashboard has a Clock, a Hero weather, an Agenda and eight Sensor cards. The four
+status cards have the structure of one group template. ROADMAP 9.13h says what differs from the mockup.
+
+The landscape is made for Studio by `scripts/community_landscape.py`, from polygons and dots. The
+drawings in the mockups are not ours, so do not copy them into a dashboard.
+
 ## What they ask for
 
 Mapped to the widgets of ROADMAP phase 9 and what is missing. "Options" means an
@@ -43,20 +57,20 @@ option of an existing widget, not a new one.
 
 | Need in the mockups | Where it lives |
 |---|---|
-| Hero weather: big temperature, condition, min/max, illustration | Weather (9.3) with a hero layout, or 9.4; illustration is a background primitive |
-| Metric strip / small metrics: icon, label, value, unit in a row | Sensor card, layout `strip` (option), or a group of sensor cards |
-| Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card options: secondary text, sparkline, colour by state |
+| Hero weather: big temperature, condition, min/max, illustration | Hero weather (9.4, done); illustration is an `image` primitive at the back |
+| Metric strip / small metrics: icon, label, value, unit in a row | A container that arranges a row of sensor cards, each at least 80 px high |
+| Status card: icon, label, big value, secondary text, min/max range, state colour, "all good" line | Sensor card, with a second line and colours by state (9.13c, done). Sensor chart has the sparkline and min/max |
 | Entity tile shapes (square, wide, tall; with/without icon, name, unit) | Already the adaptive Sensor card |
-| Entity list (rows, separators, max rows) | Sensor card layout `list` (done) and Status list (9.7) |
-| Progress bar and gauge (bar, ring, thresholds, orientation) | New: **Gauge card** (9.13) |
-| Agenda / events with icons and "+N more events" | Agenda (9.2), options: category icons, overflow line |
+| Entity list (rows, separators, max rows) | Sensor list (done) and Status list (9.7) |
+| Progress bar and gauge (bar, ring, thresholds, orientation) | Gauge and Thermometer (done): ring, arc, bar, thresholds and orientation. Sensor list has bars for several values (9.13d, done) |
+| Agenda / events with icons and "+N more events" | Agenda (9.2, done): an icon for each calendar and a last line with the number left out (9.13a) |
 | Clock and date, sunrise / sunset, uptime | Clock & date (9.6) |
 | Section title, divider / spacer | Section title (9.5); divider is the `line` primitive |
-| History sparkline and 24 h chart with min / max / avg | History chart (9.10), plus a sparkline option on Sensor card |
-| Energy bars (per hour), monthly consumption bars | History chart (9.10) bar type; progress list = Gauge card list |
-| Table (room status, power by room) | New: **Table** (9.13) |
+| History sparkline and 24 h chart with min / max / avg | History chart (9.10) compares recorded values as steps. Sensor chart shows a single reading with its minimum and maximum. |
+| Energy bars (per hour), monthly consumption bars | History chart with amounts as bars (18.8, done) |
+| Table (room status, power by room) | Table (9.13b, done) |
 | Batteries with progress bars | Battery overview (9.9) |
 | Device list with state | Status list (9.7) |
-| Icon value (2×1) | Sensor card, layout `single` without name |
-| Background images | `image` primitive (phase 4), group background |
-| 12 × 8 grid with margin and gutter for snapping | Editor grid preset (9.13) |
+| Icon value (2×1) | Sensor card without name |
+| Background images | `image` primitive (phase 4, done) at the back of a group |
+| 12 × 8 grid with margin and gutter for snapping | Column grid in the editor (9.13e, done) |

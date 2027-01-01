@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -16,10 +18,12 @@ from custom_components.opendisplay_studio.const import DOMAIN
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
 from custom_components.opendisplay_studio.delivery import async_render_dashboard
 from custom_components.opendisplay_studio.devices import async_send_to_device
+from custom_components.opendisplay_studio.display_battery import DisplayBatteries
 from custom_components.opendisplay_studio.media_source import (
     OpenDisplayStudioMediaSource,
 )
 from custom_components.opendisplay_studio.rendering import OdlRenderService
+from custom_components.opendisplay_studio.sent_pictures import SentPictures
 from custom_components.opendisplay_studio.validation import DashboardValidationError
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
@@ -27,6 +31,12 @@ from .test_items import dashboard as dashboard_with
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+# The corner of the display that shows the top left of a dashboard. The drawings of the
+# panel are tested with the same file.
+TURNED_CORNERS = json.loads(
+    (Path(__file__).parent / "fixtures" / "turned_corners.json").read_text("utf-8")
+)
 
 SQUARE = {
     "id": "square",
@@ -54,6 +64,8 @@ def use_services(hass: HomeAssistant) -> None:
         widgets=DEFAULT_REGISTRY,
         renderer=OdlRenderService(cast("Any", None), concurrency=1),
         cache=RenderCache(ttl_seconds=60, max_items=8),
+        sent_pictures=SentPictures(),
+        display_batteries=DisplayBatteries(hass),
     )
 
 
@@ -101,12 +113,12 @@ class TestValidation:
 
 class TestTurningThePicture:
     @pytest.mark.parametrize(
-        ("rotation", "size", "corner"),
+        ("rotation", "size"),
         [
-            (0, (480, 800), "top-left"),
-            (90, (800, 480), "top-right"),
-            (180, (480, 800), "bottom-right"),
-            (270, (800, 480), "bottom-left"),
+            (0, (480, 800)),
+            (90, (800, 480)),
+            (180, (480, 800)),
+            (270, (800, 480)),
         ],
     )
     async def test_the_picture_for_a_device_is_turned_clockwise(
@@ -114,7 +126,6 @@ class TestTurningThePicture:
         hass: HomeAssistant,
         rotation: int,
         size: tuple[int, int],
-        corner: str,
     ) -> None:
         use_services(hass)
 
@@ -122,6 +133,7 @@ class TestTurningThePicture:
             hass, design(rotation=rotation), for_device=True
         )
 
+        corner = TURNED_CORNERS[str(rotation)]
         assert black_corner(rendered.picture.png) == (size, corner)
 
     async def test_the_editor_picture_shows_what_hangs_out_of_the_display(
@@ -194,7 +206,7 @@ class TestSending:
         self, hass: HomeAssistant
     ) -> None:
         use_services(hass)
-        token = hass.data[DOMAIN].cache.put(b"png-bytes")
+        token = hass.data[DOMAIN].cache.put(b"png-bytes", sent=True)
         source = OpenDisplayStudioMediaSource(hass)
 
         media = await source.async_resolve_media(

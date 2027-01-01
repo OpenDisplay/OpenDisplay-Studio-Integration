@@ -1,0 +1,433 @@
+"""
+Listens to the triggers of the rules, with the means of Home Assistant.
+
+A trigger that fires starts its rule in `RunningRules`, and does nothing else: Studio
+runs no action, and looks at nothing that the trigger brings along but which entity it
+was.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from datetime import timedelta
+from functools import partial
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
+
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryState
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import Context, CoreState, HassJob, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN, LOGGER
+from .devices import display_name
+from .listeners import Listeners
+from .rule_clock import (
+    LOOK_BACK,
+    ClockTimes,
+    FixedTime,
+    by_minute,
+    fixed_times,
+    last_time,
+)
+from .rule_triggers import (
+    Steps,
+    async_listen_to,
+    async_validated,
+    follows_the_clock,
+    press_in,
+    single_triggers,
+    stop_trigger,
+)
+from .rules import Rule, RuleRefusedError, is_same_json
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
+
+    from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
+    from homeassistant.core import CALLBACK_TYPE, Event
+
+    from . import OpenDisplayStudioData
+
+    type RuleKey = tuple[str, str]
+
+# How long after the last integration was loaded refused triggers are tried again.
+RETRY_DELAY: Final = timedelta(seconds=5)
+# How long the start of Home Assistant waits for the triggers. The rest goes on alone.
+START_SECONDS: Final = 10
+
+
+class _Listening(NamedTuple):
+    """A trigger that works, what stops it, and which fixed times it has."""
+
+    trigger: dict[str, Any]
+    stops: list[CALLBACK_TYPE]
+    times: list[FixedTime]
+
+
+@dataclass(eq=False, slots=True)
+class _ArmedRule:
+    """A rule whose triggers Studio listens to, or tries to."""
+
+    # The triggers that Home Assistant refused so far, all of them at first.
+    refused: list[dict[str, Any]]
+    # What it said about one of them.
+    error: str | None = None
+    # Those that work, and their fixed times by the minute.
+    listening: list[_Listening] = field(default_factory=list)
+    by_minute: ClockTimes = field(default_factory=dict)
+    # Which times that they fire move a list, if the rule does that.
+    steps: Steps = field(default_factory=Steps)
+    # Whether each trigger was tried once.
+    is_ready: bool = False
+    is_logged: bool = False
+
+    @property
+    def times(self) -> list[FixedTime]:
+        """The fixed times at which it starts."""
+        return [fixed for one in self.listening for fixed in one.times]
+
+
+class ArmedRules:
+    """
+    Has the triggers of each rule that is turned on, as long as Studio is loaded.
+
+    One that Home Assistant refuses harms no other one. It is tried again when an
+    integration was loaded and when the rule is saved. A rule is armed anew only if its
+    triggers change, because a "for 5 minutes" begins again then. In another time zone
+    those for a time are, because Home Assistant plans them ahead.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Listen to nothing yet."""
+        self._hass = hass
+        self._armed: dict[RuleKey, _ArmedRule] = {}
+        # The rules that are turned on, as of the last look at each display.
+        self._known: dict[str, dict[str, Rule]] = {}
+        # Whether the triggers were armed since Studio was loaded.
+        self._is_begun = False
+        self._zone = hass.config.time_zone
+        # How often it changed, for a trigger that is armed at that moment.
+        self._zone_changes = 0
+        self._stops: list[CALLBACK_TYPE] = []
+        self._cancel_retry: CALLBACK_TYPE | None = None
+        self._listeners = Listeners[str]("Could not tell whether a trigger works")
+
+    @property
+    def _studio(self) -> OpenDisplayStudioData:
+        return cast("OpenDisplayStudioData", self._hass.data[DOMAIN])
+
+    def async_listen(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
+        """Call `listener` with a display if a `problem` or `fixed_times` change."""
+        return self._listeners.add(listener)
+
+    def problem(self, device_id: str, rule_id: str) -> str | None:
+        """Return why a trigger of a rule does not work, in Home Assistant's words."""
+        armed = self._armed.get((device_id, rule_id))
+        return armed.error if armed else None
+
+    def fixed_times(self, device_id: str, rule_id: str) -> ClockTimes:
+        """Return the times of the day at which Home Assistant will start a rule."""
+        armed = self._armed.get((device_id, rule_id))
+        return armed.by_minute if armed else {}
+
+    @callback
+    def start(self) -> None:
+        """Listen to the triggers, or do so once Home Assistant starts."""
+        self._zone = self._hass.config.time_zone
+        self._stops = [
+            self._studio.schedules.async_listen(self._look_again),
+            self._hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self._note_config),
+            async_dispatcher_connect(
+                self._hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._note_entry
+            ),
+            self._hass.bus.async_listen(
+                dr.EVENT_DEVICE_REGISTRY_UPDATED, self._note_device
+            ),
+        ]
+        if self._hass.state is not CoreState.running:
+            self._stops.append(async_at_started(self._hass, self._plan_retry))
+        if self._hass.state is not CoreState.not_running:
+            self._begin()
+        else:
+            # Before the event of the start, so that a trigger can hear that.
+            begin = HassJob(self._async_begin)
+            self._stops.append(self._hass.async_add_startup_job(begin))
+
+    @callback
+    def stop(self) -> None:
+        """Listen to nothing any more, and leave no timer."""
+        for stop in self._stops:
+            stop()
+        self._stops = []
+        self._stop_retry()
+        for key in list(self._armed):
+            self._disarm(key)
+        for device_id in self._known:
+            self._studio.running_rules.note_watched(device_id, is_watched=False)
+        self._known.clear()
+        self._is_begun = False
+
+    async def _async_begin(self) -> None:
+        tasks = self._begin()
+        if tasks:
+            # One that takes longer goes on, but the start does not wait for it.
+            await asyncio.wait(tasks, timeout=START_SECONDS)
+
+    def _begin(self) -> list[asyncio.Task[None]]:
+        """Arm all rules, and make up for the fixed times since Studio last did so."""
+        self._is_begun = True
+        return [
+            task
+            for device_id in self._studio.schedules.all()
+            for task in self._look(device_id, is_first=True)
+        ]
+
+    @callback
+    def _note_device(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        """Listen no longer for a display that was removed."""
+        self._look_again(event.data["device_id"])
+
+    @callback
+    def _look_again(self, device_id: str) -> None:
+        """Take in what the user changed, or that the display is gone."""
+        if self._is_begun and self._studio.schedules.get(device_id) is not None:
+            self._look(device_id)
+
+    def _look(
+        self, device_id: str, *, is_first: bool = False
+    ) -> list[asyncio.Task[None]]:
+        """Arm the rules that are new or do not work, and disarm the others."""
+        known = self._known.get(device_id, {})
+        rules = self._known[device_id] = self._rules_of(device_id)
+        for rule_id, rule in known.items():
+            now = rules.get(rule_id)
+            if now is None or not is_same_json(now.triggers, rule.triggers):
+                self._disarm((device_id, rule_id))
+        tasks = []
+        for rule in rules.values():
+            key = (device_id, rule.id)
+            since = None
+            if is_first:
+                since = self._studio.running_rules.checked_at(device_id)
+            elif _may_run_now(known.get(rule.id), rule):
+                # Morning, made at seven, is meant for today already.
+                since = dt_util.utcnow() - LOOK_BACK
+            if key not in self._armed:
+                self._armed[key] = _ArmedRule(refused=single_triggers(rule.triggers))
+            if self._armed[key].refused:
+                tasks.append(self._try(key, rule.name, since))
+            elif since is not None:
+                self._make_up(key, since)
+        self._note_watched(device_id)
+        return tasks
+
+    def _rules_of(self, device_id: str) -> dict[str, Rule]:
+        """Return the rules of a display that can start, by ID."""
+        schedule = self._studio.schedules.get(device_id)
+        if schedule is None or display_name(self._hass, device_id) is None:
+            return {}
+        return {rule.id: rule for rule in schedule.enabled_rules}
+
+    def _disarm(self, key: RuleKey) -> None:
+        for one in self._armed.pop(key).listening:
+            _stop_all(one.stops)
+
+    @callback
+    def _note_config(self, _event: Event) -> None:
+        """
+        Arm the triggers for a time again in another time zone, as if they were new.
+
+        Home Assistant would start them once more at the time of the old one.
+        """
+        zone = self._hass.config.time_zone
+        if zone == self._zone:
+            return
+        self._zone = zone
+        self._zone_changes += 1
+        for key, armed in self._armed.items():
+            planned = [one for one in armed.listening if follows_the_clock(one.trigger)]
+            for one in planned:
+                _stop_all(one.stops)
+                armed.listening.remove(one)
+                armed.refused.append(one.trigger)
+            armed.by_minute = by_minute(armed.times)
+            # Else the first try still runs, and is followed by another one.
+            if planned and armed.is_ready:
+                self._try(key, self._known[key[0]][key[1]].name)
+
+    def _note_watched(self, device_id: str) -> None:
+        """Tell whether no start can be missed, because all triggers were tried."""
+        is_ready = all(
+            armed.is_ready for key, armed in self._armed.items() if key[0] == device_id
+        )
+        self._studio.running_rules.note_watched(device_id, is_watched=is_ready)
+
+    def _try(
+        self,
+        key: RuleKey,
+        name: str,
+        since: datetime | None = None,
+    ) -> asyncio.Task[None]:
+        """Arm the triggers of a rule that do not work so far."""
+        return self._hass.async_create_background_task(
+            self._async_try(key, name, since),
+            "Listen to the triggers of a rule",
+        )
+
+    async def _async_try(self, key: RuleKey, name: str, since: datetime | None) -> None:
+        armed = self._armed.get(key)
+        if armed is None:
+            return
+        # Meanwhile nobody else tries the same ones.
+        triggers, armed.refused = armed.refused, []
+        known = (armed.error, len(armed.times))
+        zone_changes = self._zone_changes
+        # All at once, so that one that hangs holds up no other.
+        errors = await asyncio.gather(
+            *(self._async_arm(key, armed, trigger, name) for trigger in triggers)
+        )
+        if self._armed.get(key) is not armed:
+            # The rule was changed meanwhile, or Studio was unloaded.
+            return
+        armed.refused += [
+            trigger
+            for trigger, error in zip(triggers, errors, strict=True)
+            if error is not None
+        ]
+        # Another try at the same time may have left something refused.
+        other = armed.error if armed.refused else None
+        armed.error = next((error for error in errors if error is not None), other)
+        armed.is_ready = True
+        if since is not None:
+            self._make_up(key, since)
+        self._note_watched(key[0])
+        if armed.error is not None:
+            self._log(key[0], name, armed)
+        if (armed.error, len(armed.times)) != known:
+            self._listeners.tell(key[0])
+        if armed.refused and zone_changes != self._zone_changes:
+            self._try(key, name)
+
+    async def _async_arm(
+        self,
+        key: RuleKey,
+        armed: _ArmedRule,
+        trigger: dict[str, Any],
+        name: str,
+    ) -> str | None:
+        """Listen to one trigger. Return why that is not possible, or None."""
+        stops: list[CALLBACK_TYPE] = []
+        zone_changes = self._zone_changes
+        try:
+            # A trigger can hold a list of others.
+            checked = await async_validated(self._hass, [trigger])
+            action = partial(self._note_fired, key, armed)
+            for one in checked:
+                stop = await async_listen_to(self._hass, one, action, name)
+                stops.append(stop)
+        except RuleRefusedError as err:
+            _stop_all(stops)
+            return str(err)
+        if self._armed.get(key) is not armed:
+            _stop_all(stops)
+        elif zone_changes != self._zone_changes and follows_the_clock(trigger):
+            # Nobody knows for which time zone it was planned.
+            _stop_all(stops)
+            armed.refused.append(trigger)
+        else:
+            armed.listening.append(_Listening(trigger, stops, fixed_times(checked)))
+            armed.by_minute = by_minute(armed.times)
+        return None
+
+    @callback
+    def _note_fired(
+        self,
+        key: RuleKey,
+        armed: _ArmedRule,
+        variables: dict[str, Any],
+        context: Context | None = None,
+    ) -> None:
+        """Start a rule, as an automation would run."""
+        if self._armed.get(key) is not armed:
+            return
+        press = press_in(variables)
+        if press == "came_back":
+            return
+        moves_list = self._known[key[0]][key[1]].move is not None
+        if moves_list and not armed.steps.is_one(variables):
+            return
+        self._studio.running_rules.start(
+            *key,
+            is_press=press == "pressed",
+            context=Context(parent_id=context.id if context else None),
+        )
+
+    def _make_up(self, key: RuleKey, since: datetime) -> None:
+        """Start a rule whose fixed time came after a moment, as if it did so then."""
+        times = self._armed[key].times
+        zone = dt_util.get_default_time_zone()
+        moment = last_time(times, since, dt_util.utcnow(), zone)
+        if moment is not None:
+            self._studio.running_rules.start(*key, at=moment)
+
+    def _log(self, device_id: str, name: str, armed: _ArmedRule) -> None:
+        """
+        Say once that a rule does not work, unless its integration may only be late.
+
+        What Home Assistant said can have parts of a template in it, so that is told in
+        the panel only.
+        """
+        if armed.is_logged or self._hass.state is not CoreState.running:
+            return
+        armed.is_logged = True
+        LOGGER.warning(
+            'Home Assistant refuses a trigger of the rule "%s" for the display "%s". '
+            "Studio tries again when an integration was loaded",
+            name,
+            display_name(self._hass, device_id) or device_id,
+        )
+
+    @callback
+    def _note_entry(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        if entry.state is ConfigEntryState.LOADED:
+            self._plan_retry(self._hass)
+
+    @callback
+    def _plan_retry(self, _hass: HomeAssistant) -> None:
+        """Try again what does not work, once no more integrations are loaded."""
+        self._stop_retry()
+        if all(rule.is_ready and not rule.refused for rule in self._armed.values()):
+            return
+
+        @callback
+        def retry(_now: datetime) -> None:
+            self._cancel_retry = None
+            for key, armed in self._armed.items():
+                if armed.refused:
+                    self._try(key, self._known[key[0]][key[1]].name)
+
+        job = HassJob(retry, cancel_on_shutdown=True)
+        self._cancel_retry = async_call_later(self._hass, RETRY_DELAY, job)
+
+    def _stop_retry(self) -> None:
+        if self._cancel_retry is not None:
+            self._cancel_retry()
+            self._cancel_retry = None
+
+
+def _stop_all(stops: list[CALLBACK_TYPE]) -> None:
+    for stop in stops:
+        stop_trigger(stop)
+
+
+def _may_run_now(before: Rule | None, now: Rule) -> bool:
+    """Return whether a rule that was saved may have begun today already."""
+    if not now.has_end:
+        return False
+    return before is None or not now.runs_like(before)

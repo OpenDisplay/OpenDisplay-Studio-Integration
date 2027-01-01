@@ -1,15 +1,34 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import { limitedTextFrom } from "./dom";
+import { isAnchorField } from "./anchor";
 import { emit, type OdsEvent } from "./events";
 import { isSeriesField } from "./series";
 import { UNCHANGED, valueForForm, valueFromForm } from "./field-codecs";
 import { fieldFormSchema } from "./item-fields";
-import { colorHex, colorLabel, PALETTE_SWATCHES } from "./palettes";
+import {
+  colorHex,
+  colorLabel,
+  lackingColorLabel,
+  PALETTE_SWATCHES,
+  sourceColorHex,
+} from "./palettes";
 import { resolveLimit } from "./primitives";
+import { usesNativeColors } from "./color-settings";
+import { displayOffersShades } from "./dithering";
+import { shades, type Shade } from "./shades";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
-import type { HomeAssistant, PaletteId, PrimitiveField } from "./types";
+import type {
+  Display,
+  DisplayDevice,
+  HomeAssistant,
+  PaletteId,
+  PrimitiveField,
+} from "./types";
 import "./ods-property-field";
+import "./ods-slider-field";
 import { ANCHOR_POSITIONS, isAnchorPosition } from "./ods-anchor-picker";
 import "./ods-color-picker";
 import "./ods-icon-field";
@@ -18,10 +37,43 @@ import "./ods-series-field";
 import "./ods-font-field";
 import "./ods-ranges-field";
 import "./ods-image-field";
-import "./ods-popover";
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
-/** How soon after a popover closed a click on its trigger is the click that closed it. */
-const REOPEN_GUARD_MS = 250;
+/** Dashboard settings use the draft display, the inspector uses the open dashboard. */
+export const renderDashboardBackground = (
+  display: Display,
+  context: {
+    hass?: HomeAssistant;
+    devices?: DisplayDevice[];
+    hasColorLibrary?: boolean;
+  },
+  change: (color: string) => void
+): TemplateResult => {
+  const field: PrimitiveField = {
+    key: "background",
+    label: strings.fields.background,
+    shape: "color",
+    section: "appearance",
+  };
+  const onChange = (event: OdsEvent<"primitive-field-change">) => {
+    event.stopPropagation();
+    const { value } = event.detail;
+    if (typeof value === "string") change(value);
+  };
+  return html`
+    <ods-value-field
+      .hass=${context.hass}
+      .field=${field}
+      .value=${display.background}
+      .palette=${display.palette}
+      .anyColor=${!usesNativeColors(display, context.hasColorLibrary)}
+      .shades=${displayOffersShades(display, context) ? shades(display.palette) : []}
+      .display=${display}
+      @primitive-field-change=${onChange}
+    ></ods-value-field>
+  `;
+};
+
 const SEGMENTED_MAXIMUM = 4;
 
 /** The anchor the renderer uses when none is set: the top left of the text. */
@@ -76,6 +128,22 @@ export class OdsValueField extends LitElement {
       .swatch.none {
         background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 8px
           8px;
+      }
+      .number {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .number ods-property-field {
+        flex: 1;
+      }
+      .swatch.mixed {
+        border: 1px dashed var(--studio-muted);
+      }
+      .mixed-label {
+        color: var(--studio-muted);
+        font-size: 11px;
+        font-weight: 400;
       }
       .clear {
         display: grid;
@@ -143,12 +211,50 @@ export class OdsValueField extends LitElement {
   @property({ attribute: false }) public value: unknown;
   @property() public palette: PaletteId = "bw";
   @property({ attribute: false }) public display = { width: 800, height: 480 };
+  /** Whether a color of any code can be picked, and not only those of the display. */
+  @property({ type: Boolean }) public anyColor = false;
+  @property({ attribute: false }) public shades: Shade[] = [];
   @property({ type: Boolean }) public disabled = false;
+  /**
+   * The value stands for several elements that do not all have it, which the control says. A switch
+   * and chips still show what the changeable ones have in common.
+   */
+  @property({ type: Boolean }) public mixed = false;
   /** Draw no label above the control; its name is still read out by assistive technology. */
   @property({ type: Boolean }) public compact = false;
 
   @state() private picker?: { kind: Picker; anchor: DOMRect };
   private closedAt = 0;
+
+  /** Puts the focus in the control, once it is drawn. */
+  public async focusControl(): Promise<void> {
+    await this.updateComplete;
+    const number = this.renderRoot.querySelector("ods-property-field");
+    if (number) return number.focusControl();
+    const control =
+      this.renderRoot.querySelector<HTMLElement>("[aria-pressed='true']") ??
+      this.renderRoot.querySelector<HTMLElement>(
+        "select, input, textarea, button"
+      );
+    control?.focus();
+  }
+
+  /** The value to show where "Mixed" would take its place. */
+  private get plainValue(): unknown {
+    return this.mixed ? undefined : this.value;
+  }
+
+  /** What the field is without a value. */
+  private get emptyName(): string {
+    const { emptyLabel, placeholder } = this.field;
+    return emptyLabel ?? placeholder ?? strings.colors.none;
+  }
+
+  /** What a control without a text of its own is called. */
+  private get spokenLabel(): string {
+    const { label } = this.field;
+    return this.mixed ? strings.inspector.mixedField(label) : label;
+  }
 
   private change(value: unknown): void {
     emit(this, "primitive-field-change", { key: this.field.key, value });
@@ -197,6 +303,7 @@ export class OdsValueField extends LitElement {
   private onNumberChange(event: OdsEvent<"field-change">): void {
     event.stopPropagation();
     const text = event.detail.value.trim();
+    if (text === "" && this.mixed) return;
     if (text === "") {
       this.change(this.field.optional ? null : this.field.default);
       return;
@@ -208,6 +315,49 @@ export class OdsValueField extends LitElement {
     this.change(Math.min(maximum, Math.max(minimum, value)));
   }
 
+  /** An emptied box cannot say this for different values: it is empty already. */
+  private clearNumber(): void {
+    this.change(null);
+    void this.focusControl();
+  }
+
+  private renderNumberClear(): TemplateResult | typeof nothing {
+    if (!this.mixed || !this.field.optional || this.disabled) return nothing;
+    const text = strings.inspector.setTo(this.field.label, this.emptyName);
+    return html`
+      <button
+        type="button"
+        class="clear"
+        aria-label=${text}
+        title=${text}
+        @click=${this.clearNumber}
+      >
+        <ha-icon icon="mdi:close"></ha-icon>
+      </button>
+    `;
+  }
+
+  /** Not `maxlength`: the browser counts some characters twice, and the backend does not. */
+  private onTyping(event: Event): void {
+    const { maxLength } = this.field;
+    if (maxLength !== undefined) limitedTextFrom(event, maxLength);
+  }
+
+  /**
+   * A text that has to be there comes back when it is emptied: it could not be saved. A new one
+   * shows once its owner has it, which may refuse it.
+   */
+  private onTypedTextChange(event: Event): void {
+    if (!this.field.required) {
+      this.onTextChange(event);
+      return;
+    }
+    const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const { value } = input;
+    input.value = String(this.value ?? "");
+    if (value.trim() !== "") this.change(value);
+  }
+
   private onTextChange(event: Event): void {
     const target = event.target;
     if (
@@ -217,6 +367,12 @@ export class OdsValueField extends LitElement {
     ) {
       this.change(target.value);
     }
+  }
+
+  /** Shows the stored option again until the owner has taken the new one, or refused it. */
+  private onSelectChange(event: Event): void {
+    this.onTextChange(event);
+    this.requestUpdate();
   }
 
   private onSwitchChange(event: Event): void {
@@ -249,31 +405,49 @@ export class OdsValueField extends LitElement {
 
   private renderNumber(): TemplateResult {
     const { label, unit, key } = this.field;
-    const empty = this.value === null || this.value === undefined;
+    const value = this.plainValue;
+    const placeholder = this.mixed
+      ? strings.inspector.mixed
+      : (this.field.placeholder ?? "");
     return html`
-      <ods-property-field
-        .label=${label}
-        .fieldKey=${`value-${key}`}
-        .unit=${unit ?? ""}
-        .placeholder=${this.field.placeholder ?? ""}
-        .value=${empty ? null : Number(this.value)}
-        .min=${resolveLimit(this.field.min, this.display, -Infinity)}
-        .max=${resolveLimit(this.field.max, this.display, Infinity)}
+      <div class="number">
+        <ods-property-field
+          .label=${label}
+          .fieldKey=${`value-${key}`}
+          .unit=${unit ?? ""}
+          .placeholder=${placeholder}
+          .value=${value === null || value === undefined ? null : Number(value)}
+          .mixed=${this.mixed}
+          .min=${resolveLimit(this.field.min, this.display, -Infinity)}
+          .max=${resolveLimit(this.field.max, this.display, Infinity)}
+          .decimal=${Boolean(this.field.decimal)}
+          .disabled=${this.disabled}
+          @field-change=${this.onNumberChange}
+        ></ods-property-field>
+        ${this.renderNumberClear()}
+      </div>
+    `;
+  }
+
+  private renderSlider(): TemplateResult {
+    return html`
+      <ods-slider-field
+        .field=${this.field}
+        .value=${Number(this.value ?? 0)}
         .disabled=${this.disabled}
-        @field-change=${this.onNumberChange}
-      ></ods-property-field>
+      ></ods-slider-field>
     `;
   }
 
   private renderBoolean(): TemplateResult {
     return html`
       <label class="switch-row">
-        <span>${this.field.label}</span>
+        <span>${this.field.label} ${this.renderMixed()}</span>
         <input
           type="checkbox"
           role="switch"
           aria-checked=${this.value ? "true" : "false"}
-          aria-label=${this.field.label}
+          aria-label=${this.spokenLabel}
           .checked=${Boolean(this.value)}
           .disabled=${this.disabled}
           @change=${this.onSwitchChange}
@@ -288,7 +462,7 @@ export class OdsValueField extends LitElement {
 
   private renderSegmented(options: string[]): TemplateResult {
     return html`
-      <div class="segmented" role="group" aria-label=${this.field.label}>
+      <div class="segmented" role="group" aria-label=${this.spokenLabel}>
         ${options.map(
           (option) => html`
             <button
@@ -306,7 +480,7 @@ export class OdsValueField extends LitElement {
   }
 
   private renderSelect(options: string[], custom = false): TemplateResult {
-    const current = String(this.value ?? "");
+    const current = String(this.plainValue ?? "");
     const shown =
       custom && !options.includes(current) ? [...options, current] : options;
     return html`
@@ -314,11 +488,20 @@ export class OdsValueField extends LitElement {
         <select
           aria-label=${this.field.label}
           .disabled=${this.disabled}
-          @change=${this.onTextChange}
+          @change=${this.onSelectChange}
         >
+          ${
+            this.mixed
+              ? html`
+                  <option value="" disabled .selected=${live(true)}>
+                    ${strings.inspector.mixed}
+                  </option>
+                `
+              : nothing
+          }
           ${shown.map(
             (option) => html`
-              <option value=${option} ?selected=${option === current}>
+              <option value=${option} .selected=${live(option === current)}>
                 ${this.optionLabel(option)}
               </option>
             `
@@ -359,45 +542,61 @@ export class OdsValueField extends LitElement {
     `;
   }
 
-  private renderEnum(): TemplateResult {
-    const options = this.field.options ?? [];
-    if (this.field.key === "anchor") return this.renderAnchor();
-    const short =
+  /** Whether a choice is short enough to have all its options beside each other. */
+  private isSegmented(): boolean {
+    const { shape, options = [] } = this.field;
+    return (
+      shape === "enum" &&
       options.length <= SEGMENTED_MAXIMUM &&
-      options.every((option) => this.optionLabel(option).length <= 10);
-    return short ? this.renderSegmented(options) : this.renderSelect(options);
+      options.every((option) => this.optionLabel(option).length <= 10)
+    );
   }
 
-  private colorName(): string {
+  private renderEnum(): TemplateResult {
+    const options = this.field.options ?? [];
+    if (isAnchorField(this.field)) return this.renderAnchor();
+    return this.isSegmented()
+      ? this.renderSegmented(options)
+      : this.renderSelect(options);
+  }
+
+  private colorName(shade?: Shade): string {
+    if (shade) return colorLabel(shade.id);
     const value = String(this.value ?? "");
     const found = PALETTE_SWATCHES[this.palette].find(
       (color) => color.value === value
     );
-    return colorLabel(found?.id ?? value);
+    return found ? colorLabel(found.id) : lackingColorLabel(value);
   }
 
   private renderColor(): TemplateResult {
-    const value =
-      this.value === null || this.value === undefined ? "" : String(this.value);
-    const hex = value ? colorHex(value, this.palette) : undefined;
+    const value = String(this.plainValue ?? "");
+    const empty = this.mixed ? strings.inspector.mixed : this.emptyName;
+    const shade = this.shades.find((choice) => choice.value === value);
+    const background =
+      shade?.background ??
+      colorHex(value, this.palette) ??
+      sourceColorHex(value);
     const clearable = this.field.nullable && value !== "" && !this.disabled;
     return html`
       <div
         class="box picker-trigger color ${this.disabled ? "disabled" : ""}"
         role="button"
         tabindex="0"
-        aria-label=${this.field.label}
+        aria-label=${this.spokenLabel}
         aria-haspopup="dialog"
+        aria-describedby="color-name"
+        aria-expanded=${String(this.picker?.kind === "color")}
         data-value-field=${this.field.key}
         @click=${this.openColorPicker}
         @keydown=${this.onTriggerKey}
       >
         <span
-          class="swatch ${hex ? "" : "none"}"
-          style=${hex ? `background:${hex}` : ""}
+          class="swatch ${this.mixed ? "mixed" : ""} ${background || this.mixed ? "" : "none"}"
+          style=${background ? `background:${background}` : ""}
         ></span>
-        <span class="value">
-          ${value ? this.colorName() : (this.field.emptyLabel ?? strings.colors.none)}
+        <span class="value" id="color-name">
+          ${value ? this.colorName(shade) : empty}
         </span>
         ${
           clearable
@@ -418,6 +617,8 @@ export class OdsValueField extends LitElement {
   }
 
   private onTriggerKey(event: KeyboardEvent): void {
+    // The button to clear it is inside, and has keys of its own.
+    if (event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       this.openColorPicker(event);
@@ -433,7 +634,9 @@ export class OdsValueField extends LitElement {
           aria-label=${this.field.label}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
-          @change=${this.onTextChange}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
+          @change=${this.onTypedTextChange}
         ></textarea>
       `;
     }
@@ -444,7 +647,9 @@ export class OdsValueField extends LitElement {
           aria-label=${this.field.label}
           .value=${String(this.value ?? "")}
           .disabled=${this.disabled}
-          @change=${this.onTextChange}
+          @input=${this.onTyping}
+          @compositionend=${this.onTyping}
+          @change=${this.onTypedTextChange}
         />
       </div>
     `;
@@ -487,7 +692,7 @@ export class OdsValueField extends LitElement {
   private renderFlags(): TemplateResult {
     const chosen = new Set(String(this.value ?? "").split(","));
     return html`
-      <div class="chips" role="group" aria-label=${this.field.label}>
+      <div class="chips" role="group" aria-label=${this.spokenLabel}>
         ${(this.field.options ?? []).map(
           (option) => html`
             <button
@@ -524,6 +729,7 @@ export class OdsValueField extends LitElement {
         .hass=${this.hass}
         .field=${this.field}
         .value=${this.value}
+        .mixed=${this.mixed}
         .disabled=${this.disabled}
       ></ods-font-field>
     `;
@@ -537,6 +743,7 @@ export class OdsValueField extends LitElement {
         .field=${this.field}
         .value=${this.value}
         .palette=${this.palette}
+        .anyColor=${this.anyColor}
         .disabled=${this.disabled}
       ></ods-ranges-field>
     `;
@@ -556,6 +763,14 @@ export class OdsValueField extends LitElement {
     `;
   }
 
+  /** "Mixed" beside the label, for a control that has no place for it. */
+  private renderMixed(): TemplateResult | typeof nothing {
+    if (!this.mixed) return nothing;
+    return html`
+      <span class="mixed-label">${strings.inspector.mixed}</span>
+    `;
+  }
+
   /** Short controls carry their label inside; the rest have it above. */
   private isLabelledInside(): boolean {
     return (
@@ -565,6 +780,7 @@ export class OdsValueField extends LitElement {
       this.field.shape === "font" ||
       this.field.shape === "image" ||
       this.field.shape === "number" ||
+      this.field.shape === "slider" ||
       this.field.shape === "coordinate" ||
       this.field.shape === "boolean" ||
       this.field.shape === "object" ||
@@ -577,6 +793,8 @@ export class OdsValueField extends LitElement {
       case "number":
       case "coordinate":
         return this.renderNumber();
+      case "slider":
+        return this.renderSlider();
       case "boolean":
         return this.renderBoolean();
       case "enum":
@@ -619,9 +837,13 @@ export class OdsValueField extends LitElement {
           isColor
             ? html`
                 <ods-color-picker
+                  .shades=${this.shades}
+                  .hass=${this.hass}
                   .palette=${this.palette}
-                  .value=${String(this.value ?? "")}
+                  .anyColor=${this.anyColor}
+                  .value=${this.mixed ? undefined : String(this.value ?? "")}
                   .nullable=${Boolean(this.field.nullable)}
+                  .emptyLabel=${this.emptyName}
                   @color-change=${this.onColorChange}
                 ></ods-color-picker>
               `
@@ -637,10 +859,13 @@ export class OdsValueField extends LitElement {
   }
 
   protected render(): TemplateResult {
+    const hasButtons = this.field.shape === "flags" || this.isSegmented();
     const label = this.isLabelledInside()
       ? nothing
       : html`
-          <span class="field-label">${this.field.label}</span>
+          <span class="field-label">
+            ${this.field.label} ${hasButtons ? this.renderMixed() : nothing}
+          </span>
         `;
     return html`
       ${label} ${this.renderControl()} ${this.renderPicker()}

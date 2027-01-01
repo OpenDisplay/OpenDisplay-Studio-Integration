@@ -11,7 +11,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import lru_cache
 from math import ceil
-from typing import Any, Final
+from pathlib import Path
+from typing import Any, Final, NamedTuple
 
 import qrcode  # type: ignore[import-untyped]
 from odl_renderer import FontManager, measure_text  # type: ignore[import-untyped]
@@ -20,20 +21,81 @@ from PIL import Image, ImageDraw, ImageFont
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT
 from custom_components.opendisplay_studio.odl import Box
 
+# What tells two versions of a font file apart: path, time of change, size and inode.
+type FontVersion = tuple[str, int, int, int]
+
+_VERSION_LOOKUP_SIZE: Final = 20
+
+
+class _FontFiles:
+    """The fonts as their files are now; a file that changes later is not noticed."""
+
+    def __init__(self, directories: list[str]) -> None:
+        self._directories = directories
+        self._manager = FontManager(directories)
+        self._versions: dict[str, FontVersion] = {}
+
+    def version(self, name: str) -> FontVersion:
+        """Return which file `name` stands for, and which version of it."""
+        if name not in self._versions:
+            # Another manager finds the file, so that `_manager` only loads fonts whose
+            # version is known. They are then never older than that version.
+            finder = FontManager(self._directories)
+            path = Path(finder.get_font(name, _VERSION_LOOKUP_SIZE).path)
+            stat = path.stat()
+            version = (str(path), stat.st_mtime_ns, stat.st_size, stat.st_ino)
+            # Another render may have been first, and `_manager` may hold its font.
+            return self._versions.setdefault(name, version)
+        return self._versions[name]
+
+    def font(self, name: str, size: int) -> ImageFont.FreeTypeFont:
+        """Return the font the renderer draws `name` with."""
+        self.version(name)
+        font: ImageFont.FreeTypeFont = self._manager.get_font(name, size)
+        return font
+
+
 # The fonts are looked up in the same folders the renderer searches, so a text is
 # measured with the font it is drawn with.
-_FONTS: Final[dict[str, FontManager]] = {"manager": FontManager()}
+_FONTS: Final[dict[str, _FontFiles]] = {"files": _FontFiles([])}
+_FONT_DIRECTORIES: Final[list[str]] = []
+
+
+def font_version(name: str, directories: list[str]) -> FontVersion:
+    """Return which version of a font the renderer finds in these folders now."""
+    return _FontFiles(directories).version(name)
 
 
 def use_font_directories(directories: list[str]) -> None:
-    """Search `directories` for fonts by name; forget sizes measured without them."""
-    _FONTS["manager"] = FontManager(directories)
-    text_size.cache_clear()
+    """Search `directories` for fonts by name."""
+    _FONT_DIRECTORIES[:] = directories
+    refresh_fonts()
+
+
+def refresh_fonts() -> None:
+    """
+    Notice font files that changed, as the renderer does for every picture.
+
+    Call it before each render. Texts in other fonts keep their measured sizes.
+    """
+    _FONTS["files"] = _FontFiles(font_directories_in_use())
+
+
+def font_directories_in_use() -> list[str]:
+    """Return the folders that are searched for fonts by name."""
+    return list(_FONT_DIRECTORIES)
 
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    font: ImageFont.FreeTypeFont = _FONTS["manager"].get_font(name, size)
-    return font
+    return _FONTS["files"].font(name, size)
+
+
+class TextExtent(NamedTuple):
+    """How much of a text is drawn, and how wide its widest line is."""
+
+    lines: int
+    characters: int
+    width: int
 
 
 @lru_cache(maxsize=64)
@@ -71,6 +133,33 @@ def _ink_right(line: str, font: ImageFont.FreeTypeFont, height: int) -> int:
 
 
 @lru_cache(maxsize=8192)
+def _measured_size(  # noqa: PLR0913
+    value: str,
+    size: int,
+    font_name: str,
+    font_version: FontVersion,
+    *,
+    spacing: int,
+    stroke_width: int,
+    max_width: int | None,
+    truncate: bool,
+    parse_colors: bool,
+) -> tuple[int, int]:
+    """Return the size of a text block, see `text_size`."""
+    font = _font(font_name, size)
+    metrics = measure_text(
+        value,
+        font,
+        max_width,
+        truncate=truncate,
+        spacing=spacing,
+        stroke_width=stroke_width,
+        parse_colors=parse_colors,
+    )
+    width = max(_ink_right(line, font, metrics.height) for line in metrics.lines)
+    return max(1, width + stroke_width), max(1, metrics.height)
+
+
 def text_size(  # noqa: PLR0913
     value: str,
     size: int,
@@ -88,18 +177,108 @@ def text_size(  # noqa: PLR0913
     The height is the font's ascent plus descent for every line, so it always
     contains the glyphs. The width ends exactly where the widest line's ink ends.
     """
-    font = _font(font_name, size)
-    metrics = measure_text(
+    return _measured_size(
         value,
-        font,
-        max_width,
-        truncate=truncate,
+        size,
+        font_name,
+        _FONTS["files"].version(font_name),
         spacing=spacing,
         stroke_width=stroke_width,
+        max_width=max_width,
+        truncate=truncate,
         parse_colors=parse_colors,
     )
-    width = max(_ink_right(line, font, metrics.height) for line in metrics.lines)
-    return max(1, width + stroke_width), max(1, metrics.height)
+
+
+@lru_cache(maxsize=8192)
+def _broken_lines(  # noqa: PLR0913
+    value: str,
+    size: int,
+    font_name: str,
+    font_version: FontVersion,
+    max_width: int,
+    *,
+    truncate: bool,
+    parse_colors: bool,
+) -> tuple[str, ...]:
+    metrics = measure_text(
+        value,
+        _font(font_name, size),
+        max_width,
+        truncate=truncate,
+        parse_colors=parse_colors,
+    )
+    return tuple(metrics.lines)
+
+
+def text_lines(primitive: dict[str, Any]) -> tuple[str, ...]:
+    """Return the lines of a `text` element, broken as the renderer does by default."""
+    max_width = primitive.get("max_width")
+    if max_width is None:
+        return tuple(primitive["value"].split("\n"))
+    font_name = primitive.get("font", DEFAULT_FONT)
+    return _broken_lines(
+        primitive["value"],
+        primitive["size"],
+        font_name,
+        _FONTS["files"].version(font_name),
+        max_width,
+        truncate=bool(primitive.get("truncate")),
+        parse_colors=bool(primitive.get("parse_colors")),
+    )
+
+
+@lru_cache(maxsize=8192)
+def _text_extent(  # noqa: PLR0913
+    value: str,
+    size: int,
+    font_name: str,
+    font_version: FontVersion,
+    *,
+    max_width: int | None,
+    truncate: bool,
+    max_lines: int | None,
+    stroke_width: int,
+    parse_colors: bool,
+    exact_layout: bool,
+) -> TextExtent:
+    metrics = measure_text(
+        value,
+        _font(font_name, size),
+        max_width,
+        truncate=truncate,
+        max_lines=max_lines,
+        stroke_width=stroke_width,
+        parse_colors=parse_colors,
+        exact_layout=exact_layout,
+    )
+    characters = sum(len(line) for line in metrics.lines)
+    return TextExtent(len(metrics.lines), characters, metrics.width)
+
+
+def text_extent(element: dict[str, Any], size: int) -> TextExtent:
+    """
+    Return how much a `text` or `multiline` element shows in another font size.
+
+    It counts as the renderer breaks the text, with exact text layout or without.
+    """
+    value = str(element["value"])
+    is_text = element["type"] == "text"
+    if not is_text:
+        value = value.replace("\n", "").replace(element["delimiter"], "\n")
+    font_name = element.get("font", DEFAULT_FONT)
+    return _text_extent(
+        value,
+        size,
+        font_name,
+        _FONTS["files"].version(font_name),
+        max_width=element.get("max_width") if is_text else None,
+        truncate=bool(element.get("truncate")),
+        max_lines=element.get("max_lines"),
+        stroke_width=element.get("stroke_width", 0),
+        parse_colors=bool(element.get("parse_colors")),
+        exact_layout=bool(element.get("exact_layout")),
+    )
 
 
 _HORIZONTAL_ANCHOR: Final = {"l": 0.0, "m": 0.5, "r": 1.0}
@@ -128,7 +307,8 @@ def anchored_box(
     return Box(left, top, width, height)
 
 
-def _union(boxes: list[Box]) -> Box:
+def union(boxes: list[Box]) -> Box:
+    """Return the smallest box around all of these."""
     left = min(box.x for box in boxes)
     top = min(box.y for box in boxes)
     right = max(box.x + box.width for box in boxes)
@@ -176,7 +356,7 @@ def _multiline_box(primitive: dict[str, Any]) -> Box:
         )
         for index, line in enumerate(lines)
     ]
-    return _union(boxes)
+    return union(boxes)
 
 
 def _icon_box(primitive: dict[str, Any]) -> Box:
@@ -195,7 +375,7 @@ def _icon_sequence_box(primitive: dict[str, Any]) -> Box:
         primitive.get("direction", "right")
     ]
     anchor = primitive.get("anchor", "la")
-    return _union(
+    return union(
         [
             anchored_box(
                 primitive["x"] + dx * step * index,

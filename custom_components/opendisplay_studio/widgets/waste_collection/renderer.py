@@ -7,12 +7,16 @@ from datetime import datetime
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
+    REACH,
     Look,
     WidgetContext,
     clamp,
     compose,
     fit_text,
     line_height,
+    next_midnight,
+    show_old_data,
+    text_width,
 )
 
 MIN_TEXT: Final = 10
@@ -126,12 +130,13 @@ def _text_sizes(
     room = max(MIN_TEXT, width - 2 * PADDING - reserved)
     ceiling = _tallest_pair(height - 2 * PADDING)
     name_size = min(fit_text(bin_.name, room, ceiling, MIN_TEXT) for bin_ in bins)
-    widest = max(
-        (_due_text(context, days) for days in (0, 1, WIDEST_DAYS)),
-        key=len,
-    )
-    due_size = fit_text(widest, room, ceiling, MIN_TEXT, steady_digits=True)
+    due_texts = [_due_text(context, days) for days in (0, 1, WIDEST_DAYS)]
+    longest = max(due_texts, key=len)
+    due_size = fit_text(longest, room, ceiling, MIN_TEXT, steady_digits=True)
     size = min(name_size, due_size)
+    # The text with the most letters is not always the widest one.
+    if any(text_width(text, size) > width - 2 * PADDING + REACH for text in due_texts):
+        size = min(fit_text(text, room, size, MIN_TEXT) for text in due_texts)
     return size, size
 
 
@@ -140,17 +145,20 @@ def _cell(
     look: Look,
     bin_: Bin | None,
     sizes: tuple[int, int],
+    padding: int,
 ) -> dict[str, Any]:
     """One cell: the name over the date, filled with the highlight when due soon."""
     name_size, due_size = sizes
-    soon = bin_ is not None and bin_.due_soon(context.options["highlightDays"])
-    ink = look.paper if soon else look.ink
+    ink, background = look.ink, look.paper
+    if bin_ is not None and bin_.due_soon(context.options["highlightDays"]):
+        background = bin_.color
+        ink = look.text_on(background, look.paper, context.display)
     cell: dict[str, Any] = {
         "type": "column",
         "justify": "center",
         "gap": LINE_GAP,
-        "padding": PADDING,
-        "background": bin_.color if soon and bin_ else look.paper,
+        "padding": padding,
+        "background": background,
         "children": [],
     }
     if bin_ is None:
@@ -189,6 +197,7 @@ def _bin_icon(look: Look, color: str, side: int) -> list[dict[str, Any]]:
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the bins as cells of a grid, or say that no calendar is picked."""
     look = Look.of(context)
@@ -208,8 +217,13 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     with_icon = context.options["showIcon"] and (columns, rows) == (2, 2)
     icon_side = _icon_side(cell_size) if with_icon else 0
     sizes = _text_sizes(context, bins, cell_size, round(icon_side * ICON_CLEARANCE))
+    # The warning strip can leave less than two padded lines at minimum size.
+    padding = PADDING
+    if context.old_data_from("bins"):
+        spare = cell_size[1] - sum(line_height(size) for size in sizes) - LINE_GAP
+        padding = clamp(spare // 2, 0, PADDING)
     cells = [
-        _cell(context, look, bin_, sizes)
+        _cell(context, look, bin_, sizes, padding)
         for bin_ in [*bins, *[None] * (columns * rows - len(bins))]
     ]
     # Cells of whole pixels: what is left over stays outside the grid, so the color of
@@ -239,4 +253,11 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     )
 
 
+def next_change(context: WidgetContext) -> datetime | None:
+    """Return midnight when a bin has a date, because the days to it are counted."""
+    has_date = any(bin_.days is not None for bin_ in _bins(context))
+    return next_midnight(context) if has_date else None
+
+
 RENDERER = render
+NEXT_CHANGE = next_change

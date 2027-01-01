@@ -7,14 +7,17 @@ import {
   groupItems,
   ungroupItem,
 } from "./container-ops";
+import { itemBounds } from "./geometry";
+import { seenPlaces } from "./seen-places";
 import {
   circleItem,
   containerItem,
   dashboardWith,
   rectangleItem,
   textItem,
+  widgetItem,
 } from "./test-support";
-import { locate } from "./tree";
+import { absoluteBox, locate } from "./tree";
 import type { Dashboard, StudioItem } from "./types";
 
 const ids = (items: StudioItem[]) => items.map((item) => item.id);
@@ -134,6 +137,41 @@ describe("groupItems", () => {
     const found = locate(dashboard.items, id ?? "");
     expect(found?.parent?.id).toBe("outer");
     expect(found?.offset).toEqual({ x: 50, y: 60 });
+  });
+
+  it("goes around what is seen, in the coordinates of a turned container", () => {
+    const inklet = {
+      ...widgetItem("inklet"),
+      frame: { x: 20, y: 30, width: 40, height: 20 },
+      ...{ rotation: 90 },
+    };
+    const shape = rectangleItem("shape", {
+      x_start: 60,
+      y_start: 30,
+      x_end: 69,
+      y_end: 39,
+    });
+    const outer = containerItem("outer", [inklet, shape], { x: 50, y: 60 });
+    const dashboard = dashboardWith([{ ...outer, ...{ rotation: 90 } }]);
+    const seenAt = (id: string) => {
+      const found = locate(dashboard.items, id);
+      if (!found) throw new Error(id);
+      const { item, offset } = found;
+      const box = absoluteBox(itemBounds(item), offset);
+      return seenPlaces(dashboard.items).boxOf(item, box);
+    };
+    const before = [seenAt("inklet"), seenAt("shape")];
+
+    const id = groupItems(dashboard, ["inklet", "shape"]) ?? "";
+
+    // The Inklet is seen at (30, 20) with 20 x 40 pixels there.
+    expect(locate(dashboard.items, id)?.item).toMatchObject({
+      x: 30,
+      y: 20,
+      width: 40,
+      height: 40,
+    });
+    expect([seenAt("inklet"), seenAt("shape")]).toEqual(before);
   });
 
   it("measures text and QR codes with what the backend reported", () => {

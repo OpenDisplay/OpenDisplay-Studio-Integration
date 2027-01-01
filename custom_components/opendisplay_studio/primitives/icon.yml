@@ -5,6 +5,7 @@ description: Material Design icon from the bundled ODL font
 icon: mdi:star-outline
 category: media
 geometry: point
+automaticPlacement: true
 fields:
   - key: value
     label: "MDI icon name"
@@ -36,6 +37,7 @@ fields:
   - key: fill
     label: Color
     shape: color
+    sharedAs: color
     default: black
     section: appearance
   - key: anchor

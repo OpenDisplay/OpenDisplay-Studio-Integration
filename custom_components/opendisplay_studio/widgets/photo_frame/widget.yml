@@ -1,0 +1,48 @@
+api: 1
+id: photo-frame
+name: Photo frame
+version: 1.0.0
+description: Shows the pictures of a folder, one after another.
+icon: mdi:image-frame
+category: General
+author: OpenDisplay Studio
+
+layout:
+  defaultSize: { width: 320, height: 240 }
+  minSize: { width: 160, height: 80 }
+
+sources:
+  # Home Assistant's media field chooses only files, so any picture stands for its folder.
+  - key: folder
+    label: Any picture in the folder
+    selector: { media: { accept: ["image/*"], clearable: true } }
+    required: true
+    max: 1
+    data: media_folder
+
+options:
+  - section: content
+    fields:
+      - key: change
+        label: Change
+        default: day
+        selector:
+          select:
+            options: [hour, 6_hours, day, week]
+      - key: order
+        label: Order
+        default: name
+        selector:
+          select:
+            options: [name, mixed]
+      - key: fit
+        label: Picture
+        default: fill
+        selector:
+          select:
+            options: [fill, whole]
+
+data:
+  media_folder:
+    change: "@options.change"
+    order: "@options.order"

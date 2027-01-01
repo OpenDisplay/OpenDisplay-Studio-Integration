@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  builtinWidgetCount,
   lastCall,
   libraryItem,
   openKitchen,
+  onCommand,
+  openDashboard,
   withoutRandomUuid,
 } from "./helpers";
 
@@ -43,35 +46,67 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("the library", () => {
-  test("groups the widgets by category", async ({ page }) => {
-    const categories = page.locator(".catalog-category");
+  test("lists widgets by category and finds them by purpose", async ({
+    page,
+  }) => {
+    await test.step("lists the widget categories", async () => {
+      const categories = page.locator(".catalog-category");
 
-    await expect(categories).toHaveText(["Calendar", "Sensors", "Weather"]);
-    await expect(page.locator(".user-badge")).toHaveCount(0);
-  });
+      await expect(categories).toHaveText([
+        "Calendar",
+        "Sensors",
+        "Weather",
+        "General",
+      ]);
+      await expect(page.locator(".user-badge")).toHaveCount(0);
+    });
 
-  test("finds a widget by what it does", async ({ page }) => {
-    await page.locator("ods-library").getByRole("searchbox").fill("forecast");
+    await test.step("finds a widget by purpose", async () => {
+      await page.locator("ods-library").getByRole("searchbox").fill("forecast");
 
-    await expect(libraryItem(page, "Weather")).toBeVisible();
-    await expect(libraryItem(page, "Agenda")).toHaveCount(0);
+      await expect(libraryItem(page, "Weather")).toBeVisible();
+      await expect(libraryItem(page, "Agenda")).toHaveCount(0);
+    });
   });
 });
 
 test.describe("a new widget", () => {
-  test("asks for its data sources first, then its options in sections", async ({
+  test("shows the data sources, options and controls of a new agenda", async ({
     page,
   }) => {
     await addAgenda(page);
 
-    const sections = page.locator(".inspector-section > summary");
-    // The layout comes first for every element, then what the widget asks for.
-    await expect(sections.nth(0)).toHaveText("Layout");
-    await expect(sections.nth(1)).toHaveText("Data sources");
-    await expect(sections.nth(2)).toHaveText("Content");
-    await expect(sections.nth(3)).toHaveText("Presentation");
-    await expect(page.getByLabel("Calendars", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Number of events")).toHaveValue("5");
+    await test.step("lists sources before options", async () => {
+      const sections = page.locator(".inspector-section > summary");
+      // The layout and touch come first for every element, then what the widget asks for.
+      await expect(sections.nth(0)).toHaveText("Layout");
+      await expect(sections.nth(1)).toHaveText("Touch");
+      await expect(sections.nth(2)).toHaveText("Data sources");
+      await expect(sections.nth(3)).toHaveText("Content");
+      await expect(sections.nth(4)).toHaveText("Presentation");
+      await expect(page.getByLabel("Calendars", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Number of events")).toHaveValue("5");
+    });
+
+    await test.step("uses the package labels and defaults", async () => {
+      await expect(page.getByLabel("Look ahead (days)")).toBeVisible();
+      await expect(page.getByLabel("Group by day")).toBeChecked();
+    });
+
+    await test.step("uses compact fields and one Home Assistant picker", async () => {
+      const properties = page.locator(".properties");
+      // Switches, numbers and short choices are our own fields; only the pickers of Home
+      // Assistant (the calendars) keep its form.
+      await expect(properties.locator("ods-value-field").first()).toBeVisible();
+      await expect(properties.locator("ha-form")).toHaveCount(1);
+      await properties.getByText("Presentation", { exact: true }).click();
+      await expect(
+        properties.getByRole("switch", { name: "Group by day" })
+      ).toBeVisible();
+      await expect(
+        properties.getByRole("spinbutton", { name: "Number of events" })
+      ).toHaveValue("5");
+    });
   });
 
   test("starts with the defaults of its package and no picks", async ({
@@ -120,15 +155,61 @@ test.describe("a new widget", () => {
     await page.keyboard.press("Control+z");
     await expect(page.getByLabel("Number of events")).toHaveValue("5");
   });
+});
 
-  test("has options a person can read in the language of the package", async ({
-    page,
-  }) => {
-    await addAgenda(page);
+test("a table opens its first row, where the entities of the other columns are", async ({
+  page,
+}) => {
+  await libraryItem(page, "Table").click();
+  await page
+    .getByLabel("First column, one entity per row")
+    .fill("sensor.kitchen_temperature, sensor.kitchen_power");
 
-    await expect(page.getByLabel("Look ahead (days)")).toBeVisible();
-    await expect(page.getByLabel("Group by day")).toBeChecked();
-  });
+  const rows = page.locator("details.pick-fields");
+  const second = rows.first().getByRole("button", { name: "Second column" });
+  await expect(second).toBeVisible();
+  await expect(rows.last().getByLabel("Name")).toBeHidden();
+
+  await second.click();
+  await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+  await expect(second).toHaveText("sensor.kitchen_power");
+  await rows.first().getByLabel("Name").fill("Kitchen");
+
+  const widgets = await savedWidgets(page);
+  expect(widgets.at(-1)?.sources.rows).toEqual([
+    {
+      id: "sensor.kitchen_temperature",
+      label: "Kitchen",
+      value2: "sensor.kitchen_power",
+    },
+    { id: "sensor.kitchen_power" },
+  ]);
+});
+
+test("a row of a table keeps its name and other columns when its entity changes", async ({
+  page,
+}) => {
+  await libraryItem(page, "Table").click();
+  const entities = page.getByLabel("First column, one entity per row");
+  await entities.fill("sensor.kitchen_temperature, sensor.kitchen_power");
+  const row = page.locator("details.pick-fields").first();
+  await row.getByLabel("Name").fill("Kitchen");
+  await row.getByRole("button", { name: "Second column" }).click();
+  await page.getByRole("option", { name: "sensor.kitchen_power" }).click();
+
+  // Home Assistant's picker also reports the whole list with one entity replaced.
+  await entities.fill("sensor.hall_temperature, sensor.kitchen_power");
+
+  await expect(row.getByLabel("Name")).toHaveValue("Kitchen");
+  const widgets = await savedWidgets(page);
+  expect(widgets.at(-1)?.sources.rows).toEqual([
+    {
+      id: "sensor.hall_temperature",
+      label: "Kitchen",
+      value2: "sensor.kitchen_power",
+    },
+    { id: "sensor.kitchen_power" },
+  ]);
 });
 
 test("the kitchen sensor card shows the entity it was given", async ({
@@ -136,7 +217,7 @@ test("the kitchen sensor card shows the entity it was given", async ({
 }) => {
   await page.locator(".layer-row").filter({ hasText: "Kitchen" }).click();
 
-  await expect(page.getByLabel("Entity", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Entity", { exact: true })).toHaveText(
     "sensor.kitchen_temperature"
   );
 });
@@ -163,7 +244,9 @@ test.describe("reloading widgets", () => {
     await expect(libraryItem(page, "Hello world")).toBeVisible();
     await expect(libraryItem(page, "Hello world")).toContainText("user");
     await expect(page.locator(".catalog-category")).toContainText(["Examples"]);
-    await expect(page.getByText("Widgets reloaded — 12 loaded")).toBeVisible();
+    await expect(
+      page.getByText(`Widgets reloaded — ${builtinWidgetCount() + 1} loaded`)
+    ).toBeVisible();
   });
 
   test("a broken package is reported and the other widgets keep working", async ({
@@ -180,7 +263,9 @@ test.describe("reloading widgets", () => {
     await expect(page.getByText("unsupported widget API 2")).toBeVisible();
     await expect(libraryItem(page, "Agenda")).toBeVisible();
     await expect(
-      page.getByText("Widgets reloaded — 11 loaded, 1 failed")
+      page.getByText(
+        `Widgets reloaded — ${builtinWidgetCount()} loaded, 1 failed`
+      )
     ).toBeVisible();
   });
 
@@ -217,25 +302,6 @@ test("a widget whose package is gone keeps its place and says so", async ({
 });
 
 test.describe("the properties of a widget", () => {
-  test("are edited with the same controls as those of any other element", async ({
-    page,
-  }) => {
-    await addAgenda(page);
-
-    const properties = page.locator(".properties");
-    // Switches, numbers and short choices are our own fields; only the pickers of Home
-    // Assistant (the calendars) keep its form.
-    await expect(properties.locator("ods-value-field").first()).toBeVisible();
-    await expect(properties.locator("ha-form")).toHaveCount(1);
-    await properties.getByText("Presentation", { exact: true }).click();
-    await expect(
-      properties.getByRole("switch", { name: "Group by day" })
-    ).toBeVisible();
-    await expect(
-      properties.getByRole("spinbutton", { name: "Number of events" })
-    ).toHaveValue("5");
-  });
-
   test("change an option through the compact control", async ({ page }) => {
     await addAgenda(page);
 
@@ -246,4 +312,128 @@ test.describe("the properties of a widget", () => {
     const widgets = await savedWidgets(page);
     expect(widgets.at(-1)).toMatchObject({ options: { days: 7 } });
   });
+});
+
+test("the clock says in its properties that it does not show live time", async ({
+  page,
+}) => {
+  await libraryItem(page, "Clock and date").click();
+  await expect(
+    page.getByRole("heading", { name: "clock_1", exact: true })
+  ).toBeVisible();
+
+  await expect(
+    page
+      .locator("ods-inspector summary")
+      .filter({ hasText: "Shows the last refresh, not live time" })
+  ).toBeVisible();
+});
+
+test("a section title takes a text and an icon, and gives the icon up again", async ({
+  page,
+}) => {
+  await libraryItem(page, "Section title").click();
+  await expect(
+    page.getByRole("heading", { name: "section-title_1", exact: true })
+  ).toBeVisible();
+  const inspector = page.locator("ods-inspector");
+  const icon = inspector.getByLabel("Icon", { exact: true });
+
+  await inspector.getByLabel("Text", { exact: true }).fill("Living room");
+  await inspector.getByLabel("Text", { exact: true }).press("Enter");
+  await icon.fill("mdi:sofa");
+  const withIcon = await savedWidgets(page);
+  await icon.fill("");
+  const withoutIcon = await savedWidgets(page);
+
+  expect(withIcon.at(-1)?.options).toMatchObject({
+    text: "Living room",
+    icon: "mdi:sofa",
+  });
+  expect(withoutIcon.at(-1)?.options).toMatchObject({
+    text: "Living room",
+    icon: "",
+  });
+});
+
+test("example data is marked until a calendar is chosen", async ({ page }) => {
+  await addAgenda(page);
+  const badge = page.locator("ods-canvas ods-example-badge");
+  await expect(badge).toHaveText("Example data");
+  await expect(page.locator("ods-inspector")).toContainText("Example data");
+  await page.getByLabel("Calendars", { exact: true }).fill("calendar.ola");
+  await expect(badge).toHaveCount(0);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(badge).toBeVisible();
+});
+
+test("sending immediately names widgets that still need sources", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  await page.getByRole("button", { name: "Send to device" }).click();
+  await expect(
+    page.getByText("The display asks for sources for: agenda_1")
+  ).toBeVisible();
+});
+
+test("a failed preview after deletion keeps the previous picture labeled", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  const label = page.locator("ods-canvas ods-example-badge");
+  await expect(label).toBeVisible();
+  await onCommand(page, "opendisplay_studio/compose_preview", "refuse");
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Delete element" }).click();
+  await expect(page.getByRole("treeitem", { name: "agenda_1" })).toHaveCount(0);
+  await expect(page.getByText("dashboard limit reached")).toBeVisible();
+  await expect(label).toBeVisible();
+});
+
+test("a delayed preview of another dashboard cannot show the last example", async ({
+  page,
+}) => {
+  await addAgenda(page);
+  const label = page.locator("ods-canvas ods-example-badge");
+  await expect(label).toBeVisible();
+  await savedWidgets(page);
+  await page.getByRole("button", { name: "Dashboards", exact: true }).click();
+  await onCommand(page, "opendisplay_studio/compose_preview", "wait");
+  await openDashboard(page, "Hallway overview");
+  await expect(page.locator("ods-canvas img")).toHaveCount(0);
+});
+
+test("any picture chooses a media folder, but not one of another media source", async ({
+  page,
+}) => {
+  await libraryItem(page, "Photo frame").click();
+  const picture = page.getByLabel("Any picture in the folder");
+  const folder = page.getByText("Selected folder: “our family”");
+  const refusal = page.getByText(
+    "Choose a picture from Home Assistant's own media."
+  );
+
+  await picture.fill("media-source://media_source/local/our%20family/a.jpg");
+  await expect(folder).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+
+  await picture.fill("media-source://image_upload/0123abcd");
+  await expect(refusal).toBeVisible();
+  await expect(folder).toBeVisible();
+
+  const savedFolder = async () =>
+    (await savedWidgets(page)).find(({ type }) => type === "photo-frame")
+      ?.sources.folder;
+  expect(await savedFolder()).toEqual([
+    { id: "/media/local/our family/a.jpg" },
+  ]);
+
+  await page.getByRole("treeitem", { name: /Kitchen/ }).click();
+  await page.getByRole("treeitem", { name: "photo-frame_1" }).click();
+  await expect(refusal).toHaveCount(0);
+  await page.locator(".widget-source button").click();
+  await expect(refusal).toHaveCount(0);
+  await expect(folder).toHaveCount(0);
+  expect(await savedFolder()).toEqual([]);
 });

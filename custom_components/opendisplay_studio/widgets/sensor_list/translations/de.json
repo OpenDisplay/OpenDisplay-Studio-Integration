@@ -5,6 +5,7 @@
   "name": "Sensorliste",
   "description": "Die Werte mehrerer Entitäten, eine Zeile pro Entität.",
   "sources.entities": "Entitäten",
-  "options.showDividers": "Trennlinien zeigen",
-  "runtime.choose_entities": "Entitäten wählen"
+  "options.showBars": "Balken anzeigen",
+  "options.min": "Minimum der Balken",
+  "options.max": "Maximum der Balken"
 }

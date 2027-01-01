@@ -1,0 +1,345 @@
+name: Integration
+
+# Tests Studio with development wheels of all three libraries. On studio_v2 it
+# replaces the check against the released libraries in validate.yml.
+on:
+  push:
+    branches: [studio_v2]
+    paths-ignore: &docs
+      - "*.md"
+      - "docs/*.md"
+      - "docs/*.sha256"
+      - "docs/design/**"
+      - "docs/ha-frontend/**"
+      - "docs/images/**"
+      - ".claude/**"
+      - "LICENSE"
+      - "licenses/**"
+  pull_request:
+    branches: [studio_v2]
+    paths-ignore: *docs
+  # GitHub offers this only once the file is on the default branch. Then a run can be
+  # started for any branch that has this file.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request replaces its older run. Every other run finishes.
+  group: integration-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  # The only job that looks up revisions and versions. The others use its results.
+  build:
+    name: Build the library wheels
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      studio: ${{ steps.studio.outputs.commit }}
+      odl-taffy: ${{ steps.odl-taffy.outputs.commit }}
+      odl-layout: ${{ steps.odl-layout.outputs.commit }}
+      tested: ${{ steps.home-assistant.outputs.tested }}
+      latest: ${{ steps.home-assistant.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        id: studio
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        id: odl-taffy
+        with:
+          repository: OpenDisplay/odl-taffy
+          ref: studio_v2
+          path: build/libraries/odl-taffy
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        id: odl-layout
+        with:
+          repository: OpenDisplay/odl-layout
+          ref: studio_v2
+          path: build/libraries/odl-layout
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-renderer
+          ref: studio_v2
+          path: build/libraries/odl-renderer
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install the Rust version of odl-taffy
+        # It is in rust-toolchain.toml. Later calls of Rust no longer install it.
+        working-directory: build/libraries/odl-taffy
+        run: rustup toolchain install --no-self-update
+      - name: Build
+        env:
+          # The commit of a pull request run is a merge that GitHub made for it.
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python -m scripts.integration.wheels build/wheels
+          --odl-taffy build/libraries/odl-taffy
+          --odl-layout build/libraries/odl-layout
+          --odl-renderer build/libraries/odl-renderer
+      - name: Choose the Home Assistant version
+        id: home-assistant
+        run: python -m scripts.integration.home_assistant >> "$GITHUB_OUTPUT"
+      - name: Record the machine
+        if: ${{ !cancelled() }}
+        run: python -m scripts.integration.record build/wheels
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: wheels
+          path: build/wheels
+          retention-days: 30
+
+  # Two jobs share the test suite. scripts/integration/suite_parts.py divides it. They are
+  # no matrix, because that has only one result, which can hide a job that never started.
+  tests-1:
+    name: Tests (1/2)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PART: 1
+    steps: &test-steps
+      - &checkout-studio
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - &setup-python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - &download-wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - &install-wheels
+        name: Install the wheels in a clean environment
+        id: install
+        env:
+          HOME_ASSISTANT: ${{ needs.build.outputs.tested }}
+        run: |
+          python -m scripts.integration.environment build/environment \
+            --home-assistant "$HOME_ASSISTANT" --wheels build/wheels
+          echo "$PWD/build/environment/bin" >> "$GITHUB_PATH"
+      # Every check runs, also after another one failed. Those before the tests run once.
+      - run: ruff check .
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
+      - run: ruff format --check .
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
+      - run: mypy custom_components/opendisplay_studio scripts
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
+      - name: Check the layout schema
+        if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m scripts.layout_schema --check
+      - name: Test
+        id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          selection=$(python -m scripts.integration.suite_parts "$PART")
+          echo "The coverage below is that of part $PART alone. The other job may reach more."
+          python -m pytest $selection -n 4 --dist worksteal \
+            --basetemp=build/pytest --junitxml=build/results/pytest.xml \
+            --cov=custom_components.opendisplay_studio --cov-report=term-missing
+      - name: Refuse skipped tests
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        run: python -m scripts.integration.skipped_tests build/results/pytest.xml
+      - name: Record the environment
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/results
+          --environment build/environment
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ env.PART }}
+          # The pictures show golden images that failed: expected, drawn and marked.
+          path: |
+            build/results
+            build/pytest/**/golden-*.png
+          retention-days: 30
+
+  tests-2:
+    name: Tests (2/2)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PART: 2
+    steps: *test-steps
+
+  # The other jobs have the color library of Home Assistant's own OpenDisplay, which is too
+  # old for Studio. There these tests are left out, and Studio draws in full color.
+  colors:
+    name: Test the colors of displays
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout-studio
+      - *setup-python
+      - *download-wheels
+      - *install-wheels
+      - name: Exchange the color library
+        run: python -m pip install -r requirements_colors.txt
+      - name: Test
+        # It fails if it finds no test.
+        run: python -m pytest tests/colors --junitxml=build/results/pytest.xml
+      - name: Refuse skipped tests
+        run: python -m scripts.integration.skipped_tests build/results/pytest.xml
+
+  missing-wheel:
+    name: Set up Studio without a wheel of odl-taffy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-taffy
+          ref: ${{ needs.build.outputs.odl-taffy }}
+          path: build/libraries/odl-taffy
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: OpenDisplay/odl-layout
+          ref: ${{ needs.build.outputs.odl-layout }}
+          path: build/libraries/odl-layout
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - name: Install the Rust version of odl-taffy
+        # Only for building a test version. Home Assistant does not see it.
+        working-directory: build/libraries/odl-taffy
+        run: rustup toolchain install --no-self-update
+      - name: Install Home Assistant
+        env:
+          HOME_ASSISTANT: ${{ needs.build.outputs.latest }}
+        run: >-
+          python -m scripts.integration.environment build/environment
+          --home-assistant "$HOME_ASSISTANT" --without-test-plugin --wheels build/wheels
+      - name: Start Home Assistant without the wheel and with it
+        run: >-
+          python -m scripts.integration.missing_wheel
+          build/environment build/missing-wheel
+          --odl-taffy build/libraries/odl-taffy
+          --odl-layout build/libraries/odl-layout --wheels build/wheels
+      - name: Record the environment
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/missing-wheel/results
+          --environment build/environment
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: missing-wheel
+          path: build/missing-wheel/results
+          retention-days: 30
+
+  legacy-dashboards:
+    name: Compare legacy dashboards with the approved Studio and renderer
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOME_ASSISTANT: ${{ needs.build.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.studio }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: build/wheels
+      - name: Look up the approved Studio revision
+        id: approved
+        run: >-
+          python -c "import scripts.render_comparison as approved;
+          print(f'studio={approved.APPROVED_STUDIO}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.approved.outputs.studio }}
+          path: build/approved
+          persist-credentials: false
+      - name: Install the approved libraries
+        run: >-
+          python -m scripts.integration.environment build/baseline
+          --home-assistant "$HOME_ASSISTANT" --without-test-plugin --baseline
+      - name: Draw with the approved Studio and libraries
+        # Python takes the code and the fixtures from the folder it starts in.
+        working-directory: build/approved
+        run: ../baseline/bin/python -m scripts.render_comparison.render ../expected
+      - name: Draw with this Studio and the wheels
+        run: |
+          python -m scripts.integration.environment build/candidate \
+            --home-assistant "$HOME_ASSISTANT" --without-test-plugin --wheels build/wheels
+          build/candidate/bin/python -m scripts.render_comparison.render build/actual
+      - name: Compare
+        env:
+          APPROVED_STUDIO: ${{ steps.approved.outputs.studio }}
+          THIS_STUDIO: ${{ needs.build.outputs.studio }}
+        run: >-
+          build/candidate/bin/python -m scripts.render_comparison.compare
+          build/expected build/actual build/results --exact
+          --old-studio "$APPROVED_STUDIO" --new-studio "$THIS_STUDIO"
+      - name: Record the environments
+        if: ${{ !cancelled() }}
+        run: >-
+          python -m scripts.integration.record build/results
+          --environment build/baseline --environment build/candidate
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: legacy-dashboards
+          path: build/results
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: legacy-dashboards-pictures
+          path: |
+            build/expected
+            build/actual
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The scripts that merge pull requests look for this name. A job that is skipped counts
+  # as passed on GitHub, so this one always runs and fails unless all others succeeded.
+  checks:
+    name: Checks
+    needs: [build, tests-1, tests-2, colors, missing-wheel, legacy-dashboards]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that all other jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            test "$result" = success
+          done

@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from math import isfinite
+from typing import Any, Final
 
 from custom_components.opendisplay_studio.odl import WidgetContext
+from custom_components.opendisplay_studio.sdk.locale import DEFAULT_LANGUAGE, locale
+
+# Entities whose state is always a word, and that have numbers as attributes.
+WORD_DOMAINS: Final = frozenset({"climate", "humidifier", "water_heater", "weather"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +22,8 @@ class Reading:
     value: str
     unit: str
     color: str
+    # An attribute can be a long list or text, unlike what a sensor measures.
+    is_attribute: bool = False
 
     @property
     def text(self) -> str:
@@ -32,19 +39,67 @@ def number_of(value: str) -> float | None:
         return None
 
 
-def format_value(state: str, display_state: str, decimals: str) -> str:
+def needs_number(data: dict[str, Any]) -> bool:
+    """
+    Return whether a dial has a word where another attribute would be a number.
+
+    That is so for a thermostat without an attribute, whose state is a word, and for an
+    attribute that is one. A sensor without a number has no other choice.
+    """
+    if data["missing"] or number_of(data["state"]) is not None:
+        return False
+    if data.get("attribute"):
+        return bool(data["available"])
+    return data["id"].partition(".")[0] in WORD_DOMAINS
+
+
+def number_text(text: str, language: str) -> str:
+    """Write a numeric string with the decimal sign of the dashboard."""
+    return text.replace(".", locale(language)["format"]["decimal"])
+
+
+def format_value(
+    state: str, display_state: str, decimals: str, language: str = DEFAULT_LANGUAGE
+) -> str:
     """
     Return the value of a sensor as it is shown.
 
     A state that is not a number is shown as Home Assistant words it. A number is shown
     as reported, with `decimals` as "auto", or rounded to that many places.
+    A text such as "7e1234567" is no number, because none is that large.
     """
     number = number_of(state)
     if number is None:
         return display_state
-    if decimals == "auto":
-        return state
-    return f"{number:.{int(decimals)}f}"
+    as_reported = decimals == "auto" or not isfinite(number)
+    text = state if as_reported else f"{number:.{int(decimals)}f}"
+    return number_text(text, language)
+
+
+def value_of(
+    data: dict[str, Any], decimals: str, language: str = DEFAULT_LANGUAGE
+) -> str:
+    """Return the state in the data of an entity, or its attribute, as it is shown."""
+    # An attribute is a number with all its digits, unlike a state.
+    is_rounded = data.get("attribute") and decimals == "auto"
+    state = data["display_state"] if is_rounded else data["state"]
+    return format_value(state, data["display_state"], decimals, language)
+
+
+def format_temperature(
+    value: object, unit: str, decimals: str, language: str = DEFAULT_LANGUAGE
+) -> str:
+    """
+    Return a temperature with its unit as `format_value` does, "—" without one.
+
+    One that rounds to zero has no minus sign.
+    """
+    if not isinstance(value, int | float):
+        return "—"
+    number = format_value(str(value), "", decimals)
+    if number_of(number) == 0:
+        number = number.removeprefix("-")
+    return f"{number_text(number, language)}{unit or '°'}"
 
 
 def limit_of(options: dict[str, Any], key: str) -> float | None:
@@ -81,11 +136,10 @@ def readings_of(context: WidgetContext, ink: str) -> list[Reading]:
             Reading(
                 name=pick.get("label") or data["name"],
                 icon=pick.get("icon") or data["icon"],
-                value=format_value(
-                    data["state"], data["display_state"], options["decimals"]
-                ),
+                value=value_of(data, options["decimals"], context.language),
                 unit=data["unit"] if options["showUnit"] else "",
                 color=options["alertColor"] if alert else ink,
+                is_attribute=bool(data.get("attribute")),
             )
         )
     return found

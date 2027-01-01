@@ -1,35 +1,47 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import { inputValue } from "./dom";
-import { emit } from "./events";
+import { css, html, LitElement, type TemplateResult } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+import { nameFrom } from "./dom";
+import { emit, type EditorTab } from "./events";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
-import type { Dashboard } from "./types";
+import type { Dashboard, DisplayDevice } from "./types";
+import "./ods-export-button";
+import "./ods-send-button";
 
-/** The editor's top bar: breadcrumb, Design/Code switch, status and save. */
+/** The editor's top bar: breadcrumb, the tabs of the editor, status and save. */
 @customElement("ods-header")
 export class OdsHeader extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
     css`
+      /* The bar follows the room of the page, beside the sidebar of Home Assistant or not. */
       :host {
-        display: contents;
+        display: block;
+        flex: none;
+        position: relative;
+        z-index: 5;
+        container-type: inline-size;
       }
       .topbar {
-        flex: none;
         height: calc(
           var(--header-height, 56px) + var(--safe-area-inset-top, 0px)
         );
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        /* The buttons keep their width; the name of the dashboard gives way. */
+        grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
         align-items: center;
         gap: 14px;
         padding: var(--safe-area-inset-top, 0px) 14px 0;
         border-bottom: 1px solid var(--studio-border);
         background: var(--studio-surface);
-        z-index: 5;
+      }
+      .editor-title {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
       .editor-breadcrumb {
         min-width: 0;
@@ -79,6 +91,37 @@ export class OdsHeader extends LitElement {
         background: var(--secondary-background-color, #f3f5f6);
         outline: 0;
       }
+      .display-button {
+        min-width: 0;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        color: var(--studio-muted);
+        background: transparent;
+        font-size: 11px;
+      }
+      .display-button:hover,
+      .display-button:focus-visible {
+        border-color: var(--studio-border);
+        color: var(--studio-text);
+        background: var(--secondary-background-color, #f3f5f6);
+        outline: 0;
+      }
+      .display-button ha-icon {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        --mdc-icon-size: 15px;
+      }
+      .display-button span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .view-switch {
         display: inline-flex;
         align-items: center;
@@ -116,8 +159,30 @@ export class OdsHeader extends LitElement {
         justify-content: flex-end;
         align-items: center;
         gap: 4px;
+        white-space: nowrap;
       }
-      @media (max-width: 900px) {
+      .editor-actions .icon-button {
+        flex: none;
+      }
+      @container (max-width: 1420px) {
+        .studio-name,
+        .studio-name + .breadcrumb-divider {
+          display: none;
+        }
+      }
+      @container (max-width: 1260px) {
+        .display-button {
+          flex: none;
+          width: 32px;
+          justify-content: center;
+          padding: 0;
+        }
+        .display-button span,
+        .editor-actions .status {
+          display: none;
+        }
+      }
+      @container (max-width: 1080px) {
         .topbar {
           height: auto;
           min-height: calc(
@@ -128,15 +193,20 @@ export class OdsHeader extends LitElement {
           gap: 5px 10px;
           padding: calc(var(--safe-area-inset-top, 0px) + 6px) 9px 6px;
         }
+        .editor-title {
+          display: contents;
+        }
         .editor-breadcrumb {
           grid-area: breadcrumb;
         }
-        .studio-name,
-        .editor-actions .status {
-          display: none;
-        }
         .dashboard-name {
           width: min(180px, 36vw);
+        }
+        /* Beside the tabs, because the first row can be full. */
+        .display-button {
+          grid-area: switch;
+          justify-self: start;
+          z-index: 1;
         }
         .view-switch {
           grid-area: switch;
@@ -146,11 +216,32 @@ export class OdsHeader extends LitElement {
           grid-area: actions;
         }
       }
-      @media (max-width: 600px) {
-        .breadcrumb-divider:first-of-type {
-          display: none;
+      @container (max-width: 840px) {
+        .topbar {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "breadcrumb" "actions" "switch";
         }
-        .editor-actions ha-button:first-of-type {
+        .dashboard-name {
+          flex: 1;
+        }
+        .editor-actions {
+          flex-wrap: wrap;
+        }
+      }
+      /* A phone held sideways has the width, but not the height for a third row. */
+      @media (max-height: 500px) {
+        @container (min-width: 520px) and (max-width: 840px) {
+          .topbar {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas: "breadcrumb switch" "actions actions";
+          }
+          .display-button {
+            grid-area: actions;
+          }
+        }
+      }
+      @container (max-width: 600px) {
+        ods-export-button {
           display: none;
         }
       }
@@ -158,13 +249,28 @@ export class OdsHeader extends LitElement {
   ];
 
   @property({ attribute: false }) public dashboard!: Dashboard;
-  @property() public view: "design" | "code" = "design";
+  /** The name of the device the dashboard is linked to, when it is known. */
+  @property() public deviceName = "";
+  @property() public view: EditorTab = "design";
   @property({ type: Boolean }) public dirty = false;
   @property({ type: Boolean }) public saving = false;
   @property({ type: Boolean }) public sending = false;
+  /** For the menu of the Send button; see `ods-send-button`. */
+  @property({ attribute: false }) public devices: DisplayDevice[] = [];
+  @property({ attribute: false }) public unavailable: string[] = [];
+  @property({ attribute: false }) public sendChoice?: string[];
+  @property() public language = "en";
+
+  @query(".display-button") private displayButton?: HTMLElement;
+
+  /** Puts the focus on the button of the settings, after their dialog was closed. */
+  public focusSettings(): void {
+    this.displayButton?.focus({ preventScroll: true });
+  }
 
   private onNameInput(event: Event): void {
-    emit(this, "dashboard-name-change", { name: inputValue(event) });
+    const name = nameFrom(event);
+    if (name !== undefined) emit(this, "dashboard-name-change", { name });
   }
 
   private get statusToggleLabel(): string {
@@ -173,43 +279,66 @@ export class OdsHeader extends LitElement {
       : strings.header.setReady;
   }
 
-  private sendToDevice(): void {
-    emit(this, "send-to-device");
-  }
-
-  private renderFileButtons(): TemplateResult {
+  /** Shows the display of the dashboard, and opens the settings that change it. */
+  private renderDisplayButton(): TemplateResult {
+    const { width, height } = this.dashboard.display;
+    const display = [strings.common.size(width, height), this.deviceName]
+      .filter(Boolean)
+      .join(" · ");
+    const label = strings.header.settings(display);
     return html`
-      <ha-button
-        appearance="plain"
-        title=${strings.header.exportTitle}
-        @click=${() => emit(this, "dashboard-export")}
+      <button
+        class="display-button"
+        type="button"
+        title=${label}
+        aria-label=${label}
+        @click=${() => emit(this, "dashboard-settings-open")}
       >
-        <ha-icon slot="start" icon="mdi:download"></ha-icon>
-        ${strings.header.exportDashboard}
-      </ha-button>
-      <ha-button
-        appearance="plain"
-        title=${strings.header.importTitle}
-        @click=${() => emit(this, "dashboard-import")}
-      >
-        <ha-icon slot="start" icon="mdi:upload"></ha-icon>
-        ${strings.header.importDashboard}
-      </ha-button>
+        <ha-icon icon="mdi:monitor"></ha-icon>
+        <span>${display}</span>
+      </button>
     `;
   }
 
-  /** The button that tries the design on the device the dashboard is made for. */
-  private renderSendButton(): TemplateResult | typeof nothing {
-    if (!this.dashboard.display.deviceId) return nothing;
+  /** Only icons, so that the bar has room for what is used more. */
+  private renderFileButtons(): TemplateResult {
     return html`
-      <ha-button
-        appearance="plain"
-        .disabled=${this.sending}
-        @click=${this.sendToDevice}
+      <ods-export-button></ods-export-button>
+      <button
+        class="icon-button"
+        title=${strings.header.importTitle}
+        aria-label=${strings.header.importDashboard}
+        @click=${() => emit(this, "dashboard-import")}
       >
-        <ha-icon slot="start" icon="mdi:send"></ha-icon>
-        ${this.sending ? strings.header.sendingToDevice : strings.header.sendToDevice}
-      </ha-button>
+        <ha-icon icon="mdi:upload"></ha-icon>
+      </button>
+    `;
+  }
+
+  private renderSendButton(): TemplateResult {
+    return html`
+      <ods-send-button
+        .dashboard=${this.dashboard}
+        .devices=${this.devices}
+        .unavailable=${this.unavailable}
+        .chosen=${this.sendChoice}
+        .language=${this.language}
+        .sending=${this.sending}
+      ></ods-send-button>
+    `;
+  }
+
+  private renderTab(tab: EditorTab, icon: string): TemplateResult {
+    const isActive = this.view === tab;
+    return html`
+      <button
+        class=${isActive ? "active" : ""}
+        aria-pressed=${isActive}
+        @click=${() => emit(this, "view-change", { view: tab })}
+      >
+        <ha-icon icon=${icon}></ha-icon>
+        ${strings.header[tab]}
+      </button>
     `;
   }
 
@@ -217,40 +346,32 @@ export class OdsHeader extends LitElement {
     const dashboard = this.dashboard;
     return html`
       <header class="topbar">
-        <div class="editor-breadcrumb">
-          <strong class="studio-name">${strings.header.studio}</strong>
-          <span class="breadcrumb-divider">/</span>
-          <button
-            class="breadcrumb-link"
-            @click=${() => emit(this, "show-dashboards")}
-          >
-            ${strings.header.dashboards}
-          </button>
-          <span class="breadcrumb-divider">/</span>
-          <input
-            class="dashboard-name"
-            aria-label=${strings.header.name}
-            .value=${dashboard.name}
-            @input=${this.onNameInput}
-          />
+        <div class="editor-title">
+          <div class="editor-breadcrumb">
+            <ha-menu-button></ha-menu-button>
+            <strong class="studio-name">${strings.header.studio}</strong>
+            <span class="breadcrumb-divider">/</span>
+            <button
+              class="breadcrumb-link"
+              @click=${() => emit(this, "show-dashboards")}
+            >
+              ${strings.header.dashboards}
+            </button>
+            <span class="breadcrumb-divider">/</span>
+            <input
+              class="dashboard-name"
+              aria-label=${strings.header.name}
+              .value=${dashboard.name}
+              @input=${this.onNameInput}
+              @compositionend=${this.onNameInput}
+            />
+          </div>
+          ${this.renderDisplayButton()}
         </div>
         <nav class="view-switch" aria-label=${strings.header.view}>
-          <button
-            class=${this.view === "design" ? "active" : ""}
-            aria-pressed=${this.view === "design"}
-            @click=${() => emit(this, "view-change", { view: "design" })}
-          >
-            <ha-icon icon="mdi:tools"></ha-icon>
-            ${strings.header.design}
-          </button>
-          <button
-            class=${this.view === "code" ? "active" : ""}
-            aria-pressed=${this.view === "code"}
-            @click=${() => emit(this, "view-change", { view: "code" })}
-          >
-            <ha-icon icon="mdi:code-tags"></ha-icon>
-            ${strings.header.code}
-          </button>
+          ${this.renderTab("design", "mdi:tools")}
+          ${this.renderTab("yaml", "mdi:file-document-edit-outline")}
+          ${this.renderTab("code", "mdi:code-tags")}
         </nav>
         <div class="editor-actions">
           ${this.renderFileButtons()} ${this.renderSendButton()}
@@ -276,7 +397,7 @@ export class OdsHeader extends LitElement {
             .disabled=${!this.dirty || this.saving}
             @click=${() => emit(this, "dashboard-save")}
           >
-            ${this.saving ? strings.header.saving : strings.header.save}
+            ${this.saving ? strings.common.saving : strings.common.save}
           </ha-button>
         </div>
       </header>

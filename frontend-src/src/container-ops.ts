@@ -1,20 +1,32 @@
 import { defaultItemName } from "./item-names";
 import { createId } from "./ids";
-import { itemBounds, translateItem } from "./geometry";
+import {
+  constrainItem,
+  itemBounds,
+  keepInReach,
+  translateItem,
+} from "./geometry";
+import { centerOf, type Position } from "./rotation";
+import { ownSeenBox, wayOut, type PicturedTurns } from "./seen-places";
 import {
   allItems,
   ancestors,
   commonParent,
   inDrawingOrder,
+  insertItem,
+  isAutomatic,
   isContainer,
   locate,
   moveItem,
+  type Translate,
 } from "./tree";
+import { swapsSides, turnBack, turnPoint } from "./turned-space";
 import type {
   ContainerBackground,
   ContainerItem,
   Dashboard,
   ItemBounds,
+  PrimitiveDefinition,
   StudioItem,
 } from "./types";
 
@@ -60,12 +72,17 @@ export const boundingBox = (boxes: ItemBounds[]): ItemBounds => {
 /** What the backend measured for an item, if it has rendered it. */
 export type Measure = (item: StudioItem) => ItemBounds | undefined;
 
-/** Whether `Make group` applies: items of one parent, or one plain container. */
+/**
+ * Whether `Make group` applies: items of one parent, or one plain container that does
+ * not arrange its children. A group is as large as its members, so it cannot.
+ */
 export const canGroup = (dashboard: Dashboard, ids: string[]): boolean => {
   if (!commonParent(dashboard.items, ids)) return false;
   const [only] = ids;
   const item = only ? locate(dashboard.items, only)?.item : undefined;
-  if (ids.length === 1 && item && isContainer(item)) return !item.grouped;
+  if (ids.length === 1 && item && isContainer(item)) {
+    return !item.grouped && !isAutomatic(item);
+  }
   return ids.every((id) => !locate(dashboard.items, id)?.item.locked);
 };
 
@@ -75,15 +92,17 @@ export const canUngroup = (dashboard: Dashboard, id: string): boolean => {
 };
 
 /**
- * Makes a group. Several items of one parent are wrapped in a new group the size of
- * their bounding box, placed where the topmost of them was; each keeps its place on
- * screen. A single plain container becomes a group and ungrouping makes it a container again.
+ * Makes a group. Several items of one parent are wrapped in a new group the size of the
+ * box around them as they are seen, placed where the topmost of them was; each keeps its
+ * place on screen. A single plain container becomes a group and ungrouping makes it a
+ * container again.
  * Returns the id of the group, or undefined when nothing could be grouped.
  */
 export const groupItems = (
   dashboard: Dashboard,
   ids: string[],
-  measure: Measure = () => undefined
+  measure: Measure = () => undefined,
+  picture?: PicturedTurns
 ): string | undefined => {
   if (!canGroup(dashboard, ids)) return undefined;
   const [only] = ids;
@@ -99,7 +118,9 @@ export const groupItems = (
     (id) => locate(dashboard.items, id)?.item ?? []
   );
   const box = boundingBox(
-    members.map((item) => itemBounds(item, measure(item)))
+    members.map((item) =>
+      ownSeenBox(item, itemBounds(item, measure(item)), picture)
+    )
   );
   const first = locate(dashboard.items, ordered[0] ?? "");
   const last = locate(dashboard.items, ordered[ordered.length - 1] ?? "");
@@ -131,9 +152,14 @@ export const groupItems = (
 
 /**
  * Dissolves a group: its children move to the group's parent, at the group's place and
- * in the same order, and stay where they are on screen. Returns their ids.
+ * in the same order, and stay where they are on screen. `turn` gives them what a turn of the
+ * group did. Returns their ids.
  */
-export const ungroupItem = (dashboard: Dashboard, id: string): string[] => {
+export const ungroupItem = (
+  dashboard: Dashboard,
+  id: string,
+  turn = (child: StudioItem): StudioItem => child
+): string[] => {
   const found = locate(dashboard.items, id);
   if (!found || !isContainer(found.item) || !found.item.grouped) return [];
   const group = found.item;
@@ -145,33 +171,54 @@ export const ungroupItem = (dashboard: Dashboard, id: string): string[] => {
     return [group.id];
   }
   for (const child of group.children) translateItem(child, group.x, group.y);
-  found.siblings.splice(found.index, 1, ...group.children);
-  return group.children.map((child) => child.id);
+  const freed = group.children.map(turn);
+  found.siblings.splice(found.index, 1, ...freed);
+  return freed.map((child) => child.id);
 };
 
-/** Adds `dx`/`dy` to the coordinates an item stores. */
-const shift = translateItem;
+const centerOn = (item: StudioItem, { x, y }: Position): void => {
+  const middle = centerOf(itemBounds(item));
+  translateItem(item, Math.round(x - middle.x), Math.round(y - middle.y));
+};
+
+/**
+ * Centres a new item once more on the point where it was let go, if it lies across in its
+ * container. It is held in the working area as it is seen there: upright, in one with its sides
+ * swapped. A container can hang out.
+ */
+export const centerInTurned = (
+  { items, display }: Dashboard,
+  item: StudioItem,
+  parentId: string | undefined,
+  { x, y }: Position,
+  bounds: Record<string, ItemBounds> = {}
+): void => {
+  const { degrees } = wayOut(items, parentId, { itemBounds: bounds });
+  if (!swapsSides(degrees) || isContainer(item)) return;
+  const { width: height, height: width } = display;
+  centerOn(item, { x: y, y: x });
+  constrainItem(item, { display: { ...display, width, height } });
+  const held = centerOf(itemBounds(item));
+  centerOn(item, { x: held.y, y: held.x });
+};
 
 /**
  * Puts a new item, whose coordinates are display coordinates, into a container (the top
- * level when `parentId` is undefined) as its last child and keeps it where it is on screen.
+ * level when `parentId` is undefined) as its last child and keeps its middle where it is on
+ * screen. In something turned it is turned with that, as everything there. `bounds` says where
+ * a layout has put that container.
  */
 export const insertOnDisplay = (
   dashboard: Dashboard,
   item: StudioItem,
-  parentId: string | undefined
+  parentId: string | undefined,
+  definitions: PrimitiveDefinition[],
+  bounds: Record<string, ItemBounds> = {}
 ): void => {
-  const found = parentId ? locate(dashboard.items, parentId) : undefined;
-  if (!found || !isContainer(found.item)) {
-    dashboard.items.push(item);
-    return;
-  }
-  shift(
-    item,
-    -(found.offset.x + found.item.x),
-    -(found.offset.y + found.item.y)
-  );
-  found.item.children.push(item);
+  const way = wayOut(dashboard.items, parentId, { itemBounds: bounds });
+  centerOn(item, turnPoint(turnBack(way), centerOf(itemBounds(item))));
+  keepInReach(item, dashboard.display, definitions);
+  insertItem(dashboard, item, parentId);
 };
 
 /**
@@ -182,7 +229,8 @@ export const insertOnDisplay = (
 export const reparentByDrop = (
   dashboard: Dashboard,
   id: string,
-  parentId: string | undefined
+  parentId: string | undefined,
+  translate: Translate = translateItem
 ): void => {
   const from = locate(dashboard.items, id);
   if (!from || from.parent?.id === parentId) return;
@@ -190,7 +238,7 @@ export const reparentByDrop = (
     parentId === undefined
       ? topLevelAncestor(dashboard, id)
       : ancestorChildOf(dashboard, id, parentId);
-  moveItem(dashboard, id, parentId, shift);
+  moveItem(dashboard, id, parentId, translate);
   if (!leaving) return;
   const placed = locate(dashboard.items, id);
   const anchor = locate(dashboard.items, leaving.id);

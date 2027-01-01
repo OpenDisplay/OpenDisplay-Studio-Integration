@@ -50,8 +50,8 @@ Home Assistant theme tokens. This is the reference for `ods-property-field`,
 - Taken as measured: the 28 px short boxes with inner label and unit, the 10 px / 8 px grid
   gaps, the 38 px section headers, the 3 × 3 grid with 24 px cells, the popover with a titled
   header and close button, the panel-colours grid, the clear button.
-- Different: only the colors of the display can be chosen (no free color), because a
-  display cannot show others. The accent is offered as a color of its own. Every field has the
-  24 px `{}` expression toggle beside it, which the LVGL editor has no use for.
+- Different: while a dashboard uses only native colors, which is the default, only the colors of the
+  display can be chosen, because a display cannot show others. Every field has the 24 px `{}`
+  expression toggle beside it, which the LVGL editor has no use for.
 - The anchor picker is also meant for position editing later ("Align in Parent"): it takes a
   value and reports one of nine places, and does not care what the place is used for.

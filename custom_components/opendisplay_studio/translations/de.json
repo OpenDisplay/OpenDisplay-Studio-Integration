@@ -11,15 +11,210 @@
       "single_instance_allowed": "OpenDisplay Studio ist bereits eingerichtet"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "KI-Assistenten",
+        "description": "Solange dies eingeschaltet ist, können Assistenten, die du mit Home Assistant verbindest, Dashboards und Änderungen vorschlagen, und du prüfst sie in Studio. Sie können kein Dashboard speichern, senden oder löschen. Nur angemeldete Administratoren können dies nutzen, ein Sprachlautsprecher also nicht.\n\nAssistenten können deine gespeicherten Dashboards lesen, auch Texte, Vorlagen und IDs von Entitäten, die du unter „Sprachassistenten“ nicht freigegeben hast. Sie können auch die Namen und Größen deiner Displays lesen sowie die Namen und Bereiche der Entitäten, die du dort freigibst. Diese Informationen gehen möglicherweise an einen Cloud-Anbieter. Studio sendet keine aktuellen Werte und keine Bilder, und es blendet Webadressen, Passwörter und Tokens aus, die es erkennt. Es kann nicht alle erkennen. Schreibe also keine Geheimnisse in Dashboards.\n\nWähle nach dem Einschalten „OpenDisplay Studio“ in den Einstellungen deines Assistenten. Der MCP-Server von Home Assistant bietet es möglicherweise sofort allen seinen Clients an.\n\nWähle „OpenDisplay Studio“ in den Einstellungen jedes Assistenten ab, der es nutzt, bevor du dies ausschaltest. Sonst kann dieser Assistent gar nicht mehr funktionieren, bis du das nachholst.",
+        "data": {
+          "assistants": "KI-Assistenten dürfen OpenDisplay Studio nutzen"
+        },
+        "data_description": {
+          "assistants": "Aus, solange du es nicht einschaltest. Du kannst es jederzeit wieder ausschalten."
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Jetzt senden"
+      }
+    },
+    "event": {
+      "touch": {
+        "name": "Touch",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "swipe_left": "Nach links wischen",
+              "swipe_right": "Nach rechts wischen",
+              "swipe_up": "Nach oben wischen",
+              "swipe_down": "Nach unten wischen"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Letzte Aktualisierung"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatisch aktualisieren"
+      },
+      "paused": {
+        "name": "Studio-Updates pausieren"
+      }
+    }
+  },
   "exceptions": {
+    "reload_hangs": {
+      "message": "Das Paket „{folder}“ war nach {seconds} Sekunden nicht fertig geladen. Kein Widget wurde geändert. Repariere oder lösche den Ordner {path} von Hand und lade die Widgets dann neu."
+    },
+    "reload_busy": {
+      "message": "Die Widgets wurden nicht innerhalb von {seconds} Sekunden neu geladen. Home Assistant war zu beschäftigt oder der Datenträger zu langsam. Kein Widget wurde geändert. Versuche es noch einmal, oder starte Home Assistant neu, wenn das nicht hilft."
+    },
+    "reload_failed": {
+      "message": "Die Widgets konnten nicht neu geladen werden. Die bisherigen werden weiter verwendet. Den Grund nennt das Protokoll von Home Assistant."
+    },
+    "dashboard_broken": {
+      "message": "Dieses Dashboard ist defekt und kann nicht angezeigt werden. Es bleibt unverändert gespeichert. Öffne OpenDisplay Studio, um zu sehen, was nicht stimmt und was du tun kannst."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio konnte diesen Bildschirm nicht erzeugen."
+    },
+    "dashboard_unknown": {
+      "message": "Es gibt kein Dashboard mit der ID {dashboard_id}. Vielleicht wurde es gelöscht. Wähle in der Aktion ein anderes aus."
+    },
+    "dashboard_draft": {
+      "message": "Das Dashboard „{dashboard}“ ist ein Entwurf (Draft). Öffne es in OpenDisplay Studio und setze es zuerst auf Ready."
+    },
+    "no_own_display": {
+      "message": "Das Dashboard „{dashboard}“ ist keinem Display zugeordnet. Wähle in der Aktion mindestens ein Display aus."
+    },
+    "no_display_chosen": {
+      "message": "Die Liste der Displays ist leer. Wähle mindestens ein Display aus oder lasse das Feld weg, um das Display des Dashboards zu verwenden."
+    },
+    "display_unknown": {
+      "message": "Es gibt kein OpenDisplay-Display mit der ID {device_id}."
+    },
+    "display_unavailable": {
+      "message": "Das Display „{display}“ ist im Moment nicht verfügbar."
+    },
+    "display_size": {
+      "message": "Das Display „{display}“ braucht ein Bild mit {display_size} Pixeln, aber das Dashboard „{dashboard}“ ergibt eines mit {picture_size}."
+    },
+    "display_changed": {
+      "message": "Das Display „{display}“ braucht jetzt ein Bild in einer anderen Größe. Dieses kann deshalb nicht erneut gesendet werden."
+    },
+    "upload_failed": {
+      "message": "Das Bild konnte nicht an das Display „{display}“ gesendet werden. Der Grund steht im Protokoll von Home Assistant."
+    },
+    "displays_failed": {
+      "message": "Das Dashboard konnte nicht an diese Displays gesendet werden:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay konnte das Bild für das Display „{display}“ nicht von Home Assistant abrufen. Der Grund steht im Protokoll von Home Assistant."
+    },
+    "upload_stopped": {
+      "message": "OpenDisplay wurde entladen oder neu geladen, während es das Bild an das Display „{display}“ gesendet hat. Sende das Dashboard noch einmal."
+    },
+    "display_failed": {
+      "message": "Das Senden an das Display „{display}“ ist fehlgeschlagen: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant wurde beendet, bevor das Bild an das Display „{display}“ gesendet war."
+    },
+    "not_loaded": {
+      "message": "Das Display „{display}“ wurde vor Kurzem aktualisiert. OpenDisplay Studio ist nicht geladen und kann das Dashboard deshalb auch nicht später senden. Aktiviere OpenDisplay Studio wieder unter Geräte & Dienste."
+    },
+    "no_dashboard_chosen": {
+      "message": "Für dieses Display ist kein Dashboard ausgewählt. Wähle zuerst ein Dashboard aus."
+    },
+    "schedule_not_saved": {
+      "message": "Die Einstellungen des Displays „{display}“ konnten nicht gespeichert werden: {reason}"
+    },
+    "messages_failed": {
+      "message": "Die Nachricht konnte auf diesen Displays nicht gezeigt werden:\n{reasons}"
+    },
+    "no_usual_dashboard": {
+      "message": "Wähle zuerst ein übliches Dashboard für das Display „{display}“, damit Studio es nach der Nachricht wieder zeigen kann."
+    },
+    "too_many_messages": {
+      "message": "Das Display „{display}“ hat innerhalb einer Stunde 12 Nachrichten angenommen. Um die Batterie zu schonen, nimmt es die nächste um {time} Uhr an."
+    },
+    "studio_not_running": {
+      "message": "OpenDisplay Studio läuft nicht und kann deshalb keine Nachricht zeigen. Vielleicht startet es noch. Wenn es ausgeschaltet ist, aktiviere es unter Geräte & Dienste."
+    }
+  },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay meldet: {words}\n\nPrüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, wurde gelöscht. Wähle in OpenDisplay Studio oder in deiner Automation ein anderes. Was es jetzt zeigt, steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_not_drawn": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, kann nicht gezeichnet werden. Öffne dieses Dashboard in OpenDisplay Studio, um zu sehen, was nicht stimmt. Einzelheiten stehen im Protokoll von Home Assistant. Das Display selbst kann in Ordnung sein, siehe [seine Seite]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay konnte es nicht laden. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Lade es dann auf [der Seite des Displays]({page}) neu."
+    },
+    "cannot_update_not_reached": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. OpenDisplay hat ein Bild dafür aufgehoben, aber das Display hat es nicht bekommen. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Mehr dazu steht auf [der Seite des Displays]({page})."
+    },
+    "cannot_update_unknown": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Senden des Bildes schlägt fehl. Der Grund steht im Protokoll von Home Assistant. Prüfe, ob das Display aufgeladen ist und nahe genug bei Home Assistant oder einem Bluetooth-Proxy hängt. Wenn ja, lade es auf [der Seite des Displays]({page}) neu."
+    },
+    "cannot_update_wrong_size": {
+      "title": "Das Display „{display}“ kann nicht aktualisiert werden",
+      "description": "Das Display „{display}“ wurde seit {since} nicht aktualisiert. Das Dashboard, das es zeigen soll, hat eine andere Größe als das Display. Ändere in OpenDisplay Studio das Display des Dashboards oder wähle ein anderes Dashboard. Mehr dazu steht auf [der Seite des Displays]({page})."
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Widgets neu laden",
       "description": "Lädt die Widget-Pakete im Widget-Ordner von OpenDisplay Studio neu, ohne Home Assistant neu zu starten."
+    },
+    "send_dashboard": {
+      "name": "Dashboard senden",
+      "description": "Zeichnet ein Dashboard im Status Ready mit aktuellen Daten und sendet es an sein eigenes Display oder an die ausgewählten Displays. Eine Automation kann ein Display alle 15 Minuten aktualisieren, bei USB-Versorgung jede Minute. Kommt sie früher, wird das Dashboard gesendet, sobald diese Zeit vorbei ist. Solange das Display pausiert ist, wird nichts gesendet. Ein Bild, das eine Person aus Studio gesendet hat, ersetzt sie nie, solange es auf ein schlafendes Display wartet.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "Das Dashboard, das gesendet wird. Nur Dashboards im Status Ready stehen zur Auswahl."
+        },
+        "device_id": {
+          "name": "Displays",
+          "description": "Die Displays, an die statt an das eigene Display des Dashboards gesendet wird. Sie müssen dieselbe Größe haben. Lasse das Feld weg, um das eigene Display des Dashboards zu verwenden."
+        },
+        "force": {
+          "name": "Auch unverändert senden",
+          "description": "Sendet das Bild auch an ein Display, das es schon zeigt. Verwende dies, wenn etwas das Display geändert hat, das Home Assistant nicht sieht."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Nachricht zeigen",
+      "description": "Sendet einen kurzen Text an Displays, so groß wie er passt. Nach seiner Zeit zeigt das Display wieder, was es zeigen soll. Er wird sofort gesendet, auch während der Ruhezeit, aber nicht, solange das Display pausiert ist. Ein Display, das schläft, bekommt ihn, wenn es in dieser Zeit aufwacht.",
+      "fields": {
+        "device_id": {
+          "name": "Displays",
+          "description": "Die Displays, die die Nachricht zeigen. Jedes braucht ein übliches Dashboard."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Der Text, bis zu 500 Zeichen. Er kann mehrere Zeilen haben."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Wie lange die Nachricht ab dem Aufruf der Aktion gilt, von 1 Minute bis 7 Tage. Ohne Angabe 10 Minuten."
+        }
+      }
     }
   }
 }

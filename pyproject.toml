@@ -4,12 +4,15 @@ version = "0.3.0"
 requires-python = ">=3.14.2"
 
 [tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config --cov=custom_components.opendisplay_studio --cov-report=term-missing"
+addopts = "--strict-markers --strict-config"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
+# The devkit also loads built-in widgets under temporary module names. Trace their
+# files even when a worker encounters the devkit import before the package import.
+source_dirs = ["custom_components/opendisplay_studio/widgets"]
 
 [tool.ruff]
 target-version = "py314"
@@ -40,6 +43,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "examples/**" = ["INP001"]
+"examples/custom_components/**" = ["ARG001", "ARG002"]
 "tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
 "custom_components/opendisplay_studio/compiler.py" = ["E501", "EM102"]
 "custom_components/opendisplay_studio/media_source.py" = ["D103", "D107"]
@@ -56,6 +60,8 @@ disallow_any_generics = true
 disallow_incomplete_defs = true
 disallow_untyped_defs = true
 explicit_package_bases = true
+# Home Assistant replaces voluptuous, and this tells of it.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/typings"
 no_implicit_optional = true
 show_error_codes = true
 strict_equality = true

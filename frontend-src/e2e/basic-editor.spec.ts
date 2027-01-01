@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openGallery } from "./helpers";
+import {
+  importFile,
+  lastCall,
+  openGallery,
+  skipEntities,
+  storedDashboardFile,
+} from "./helpers";
 
 /** The basic editor: choose it when a dashboard is created, cut the screen, fill the regions. */
 
@@ -28,6 +34,10 @@ const cell = (page: Page, row: number, column: number) =>
     name: `Cell in row ${row} and column ${column}`,
   });
 
+/** What to do next while a region is being drawn. */
+const hint = (page: Page) =>
+  page.locator("ods-region-layer").getByRole("status");
+
 test.beforeEach(async ({ page }) => {
   await openGallery(page);
 });
@@ -44,19 +54,12 @@ test("a new dashboard is advanced unless the basic editor is chosen", async ({
   await expect(dialog.getByRole("radio", { name: /Basic/ })).not.toBeChecked();
 });
 
-test("the basic editor starts with a grid of four cells and no structure tree", async ({
-  page,
-}) => {
+test("changing the columns and rows redraws the grid", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
-
   await expect(page.locator("ods-region-layer .cell")).toHaveCount(4);
   await expect(page.locator("ods-structure")).toHaveCount(0);
   await expect(page.locator(".arrange-bar")).toHaveCount(0);
   await expect(page.locator("ods-zoom-bar").getByText("Fit")).toBeVisible();
-});
-
-test("changing the columns and rows redraws the grid", async ({ page }) => {
-  await createBasicDashboard(page, "Basic board");
 
   await setNumber(page, "Columns", "3");
   await setNumber(page, "Rows", "2");
@@ -79,6 +82,18 @@ test("two clicks join the cells between them into one region, and a double click
   await expect(page.locator("ods-region-layer .outline")).toHaveCount(4);
 });
 
+test("after the first region the hint says what the next click does", async ({
+  page,
+}) => {
+  await createBasicDashboard(page, "Basic board");
+
+  await cell(page, 1, 1).click();
+
+  await expect(hint(page)).toHaveText(
+    "Click another region to join it with A."
+  );
+});
+
 test("a joined region cannot be cut by another one", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
   await setNumber(page, "Columns", "3");
@@ -89,7 +104,7 @@ test("a joined region cannot be cut by another one", async ({ page }) => {
 
   await cell(page, 1, 2).click();
   await cell(page, 1, 3).hover();
-  await expect(page.getByRole("status")).toContainText("cut a region in two");
+  await expect(hint(page)).toContainText("cut a region in two");
   await cell(page, 1, 3).click();
 
   await expect(regions).toHaveCount(before);
@@ -321,28 +336,168 @@ test("an empty region selected is let go of the same way", async ({ page }) => {
   await expect(page.locator("ods-region-layer .slot.selected")).toHaveCount(0);
 });
 
-test("only empty regions are drawn with a dashed border", async ({ page }) => {
+test("distinguishes selected, filled and empty regions", async ({ page }) => {
   await createBasicDashboard(page, "Basic board");
   await addWidgetToFirstRegion(page);
-  await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
-  await page.mouse.move(5, 5);
 
-  const slots = page.locator("ods-region-layer .slot");
-  await expect(slots.nth(0)).toHaveClass(/slot(?!.*empty)/);
-  expect(await borderStyleOf(slots.nth(0))).toBe("none");
-  expect(await borderStyleOf(slots.nth(1))).toBe("dashed");
+  await test.step("outlines a selection without tinting its picture", async () => {
+    const selected = page.locator("ods-region-layer .slot.selected");
+    expect(await borderStyleOf(selected)).toBe("solid");
+    const tint = await selected.evaluate(
+      (element) => getComputedStyle(element).backgroundColor
+    );
+    expect(tint).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  await test.step("dashes only the empty regions", async () => {
+    await page.locator(".canvas-stage").click({ position: { x: 20, y: 20 } });
+    await page.mouse.move(5, 5);
+
+    const slots = page.locator("ods-region-layer .slot");
+    await expect(slots.nth(0)).toHaveClass(/slot(?!.*empty)/);
+    expect(await borderStyleOf(slots.nth(0))).toBe("none");
+    expect(await borderStyleOf(slots.nth(1))).toBe("dashed");
+  });
 });
 
-test("a selected region with a widget is outlined, so its picture stays in view", async ({
+test.describe("a layout that does not fit the display", () => {
+  const MESSAGE = "The layout does not fit the display.";
+
+  /** Twelve regions side by side, with a widget in the last one. */
+  const openWithWidgetAtTheEnd = async (page: Page) => {
+    await createBasicDashboard(page, "Basic board");
+    await setNumber(page, "Rows", "1");
+    await setNumber(page, "Columns", "12");
+    await page.getByRole("button", { name: "Widgets", exact: true }).click();
+    await page.getByRole("button", { name: "Region L", exact: true }).click();
+    await page
+      .locator("ods-library .catalog-item")
+      .filter({ hasText: "Sensor card" })
+      .click();
+    await page.getByRole("button", { name: "Layout", exact: true }).click();
+    await setNumber(page, "Gap", "40");
+  };
+
+  /** The widget starts at pixel 440 or later, more than twice the new width. */
+  const makeDisplaySmall = async (page: Page) => {
+    await page
+      .locator("ods-header")
+      .getByRole("button", { name: "Dashboard settings" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Dashboard settings" });
+    await dialog.getByRole("radio", { name: /Custom size/ }).click();
+    await dialog.getByRole("spinbutton", { name: /width/i }).fill("200");
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    return dialog;
+  };
+
+  /** The layout still fits, with a gap of 8 pixels. */
+  const openOnSmallDisplay = async (page: Page) => {
+    await openWithWidgetAtTheEnd(page);
+    await setNumber(page, "Gap", "8");
+    const dialog = await makeDisplaySmall(page);
+    await expect(dialog).toHaveCount(0);
+  };
+
+  test("is not saved, and stays open until it fits", async ({ page }) => {
+    await openOnSmallDisplay(page);
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    const alert = page.locator("ods-app ha-alert[alert-type='error']");
+
+    await setNumber(page, "Gap", "64");
+    await expect(alert).toContainText(MESSAGE);
+    await save.click();
+
+    await expect(alert).toContainText(MESSAGE);
+    await expect(save).toBeEnabled();
+    await expect(
+      page.locator("ods-layout-panel").getByRole("spinbutton", { name: "Gap" })
+    ).toHaveValue("64");
+
+    // The regions still reach over the edge, but not too far.
+    await setNumber(page, "Gap", "20");
+    await expect(alert).toHaveCount(0);
+    await save.click();
+    await expect(save).toBeDisabled();
+    const sent = await lastCall(page, "opendisplay_studio/update_dashboard");
+    expect(sent?.dashboard).toMatchObject({ layout: { gap: 20 } });
+  });
+
+  test("is told in the display settings too, which stay open", async ({
+    page,
+  }) => {
+    await openWithWidgetAtTheEnd(page);
+
+    const dialog = await makeDisplaySmall(page);
+
+    await expect(dialog).toContainText(MESSAGE);
+    await expect(
+      dialog.getByRole("spinbutton", { name: /width/i })
+    ).toHaveValue("200");
+  });
+
+  test("is told in the language of the user: de", async ({ page }) => {
+    const message = "Das Layout passt nicht auf das Display.";
+    await openOnSmallDisplay(page);
+    await page.evaluate((lang) => {
+      const panel = document.querySelector("ods-app") as HTMLElement & {
+        hass: { language: string };
+      };
+      panel.hass = { ...panel.hass, language: lang };
+    }, "de");
+
+    const gap = page.locator("ods-layout-panel").getByRole("spinbutton").nth(2);
+    await gap.fill("64");
+    await gap.press("Enter");
+
+    await expect(
+      page.locator("ods-app ha-alert[alert-type='error']")
+    ).toContainText(message);
+  });
+});
+
+test("the basic editor marks example data even after deselection", async ({
   page,
 }) => {
-  await createBasicDashboard(page, "Basic board");
+  await createBasicDashboard(page, "Examples");
   await addWidgetToFirstRegion(page);
+  const hint = page.locator("ods-inspector .example-hint");
+  await expect(hint).toHaveCSS("font-size", "11px");
+  await expect(hint).toHaveCSS("padding-left", "14px");
+  await page.locator("ods-region-layer .slot").nth(1).click();
+  const badge = page.locator("ods-canvas ods-example-badge");
+  await expect(badge).toBeVisible();
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  await expect(badge).toBeVisible();
+});
 
-  const selected = page.locator("ods-region-layer .slot.selected");
-  expect(await borderStyleOf(selected)).toBe("solid");
-  const tint = await selected.evaluate(
-    (element) => getComputedStyle(element).backgroundColor
+test("an Inklet that depends on an entity says so, and can always be shown again", async ({
+  page,
+}) => {
+  const file = JSON.parse(storedDashboardFile("version-2-basic"));
+  file.dashboard.items[0].bindings = {
+    visible: {
+      kind: "condition",
+      entity: "binary_sensor.door",
+      when: { is: "equal", value: "on" },
+    },
+  };
+  await importFile(page, JSON.stringify(file));
+  await skipEntities(page);
+  await page.getByRole("button", { name: "Region A" }).click();
+  const note = page.getByText(
+    "Only shown in some states of binary_sensor.door"
   );
-  expect(tint).toBe("rgba(0, 0, 0, 0)");
+  await expect(note).toBeVisible();
+  // Only what is there can be taken away.
+  await expect(page.locator('[data-toggle="visible"]')).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Remove rules: Visible" }).click();
+
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Remove rules/ })).toHaveCount(
+    0
+  );
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(note).toBeVisible();
 });

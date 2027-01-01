@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any, Final
 
-from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry
+from .const import DITHERING
+from .odl import Box
+from .primitives import DEFAULT_PRIMITIVES, PrimitiveRegistry, is_photo
 from .validation import single_expression_body
+
+if TYPE_CHECKING:
+    from .quarter_turn import FrameTurn
+
+_IS_DITHERED: Final = dict[str, bool | None]({"on": True, "off": False})
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +26,21 @@ class Placed:
     hidden: bool
     # `visible` templates of the containers above, each the inside of a `{{ }}`.
     conditions: tuple[str, ...] = ()
+    # Its own turn and those of the containers above, the outermost first. All places
+    # are still the upright ones.
+    turns: tuple[FrameTurn, ...] = ()
+    # Whether it is made of dots: the closest setting, None if only the dashboard says.
+    is_dithered: bool | None = None
+
+    def dithers(self, element: dict[str, Any]) -> bool | None:
+        """
+        Return whether an element that the item draws is made of dots, None as above.
+
+        A photo is, unless the item has a setting, which then counts for all it draws.
+        """
+        if DITHERING not in self.item and is_photo(element):
+            return True
+        return self.is_dithered
 
 
 def flatten_items(items: list[dict[str, Any]]) -> list[Placed]:
@@ -33,15 +55,26 @@ def flatten_items(items: list[dict[str, Any]]) -> list[Placed]:
     return placed
 
 
+def frame_box(item: dict[str, Any], x: int, y: int) -> Box:
+    """Return where a container or an Inklet is, inside of containers at `x` and `y`."""
+    frame = item if item["kind"] == "container" else item["frame"]
+    return Box(x + frame["x"], y + frame["y"], frame["width"], frame["height"])
+
+
 def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> None:
     """Place `items` inside `parent`, which supplies the offset and inherited state."""
     for item in items:
+        turns = parent.turns
+        if degrees := item.get("rotation"):
+            turns = (*turns, (frame_box(item, parent.x, parent.y), degrees))
         placed = Placed(
             item,
             parent.x,
             parent.y,
             parent.hidden or item.get("hidden", False),
             parent.conditions,
+            turns,
+            _IS_DITHERED.get(item.get(DITHERING, ""), parent.is_dithered),
         )
         into.append(placed)
         if item["kind"] == "container":
@@ -53,6 +86,8 @@ def _place(items: list[dict[str, Any]], parent: Placed, into: list[Placed]) -> N
                 parent.y + item["y"],
                 placed.hidden,
                 (*parent.conditions, body) if body else parent.conditions,
+                turns,
+                placed.is_dithered,
             )
             _place(item["children"], inside, into)
 
@@ -105,8 +140,20 @@ def translate_elements(
                 copy[key] += offset_y
         if "points" in copy:
             copy["points"] = [[x + offset_x, y + offset_y] for x, y in copy["points"]]
+        if _is_point(copy.get("pivot")):
+            x, y = copy["pivot"]
+            copy["pivot"] = [x + offset_x, y + offset_y]
         moved.append(copy)
     return moved
+
+
+def _is_point(pivot: Any) -> bool:
+    """Whether an element turns about a place in pixels, not in percent or a corner."""
+    return (
+        isinstance(pivot, list | tuple)
+        and len(pivot) == 2
+        and all(type(value) in {int, float} for value in pivot)
+    )
 
 
 def background_element(container: dict[str, Any], x: int, y: int) -> dict[str, Any]:

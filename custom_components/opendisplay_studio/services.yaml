@@ -1,1 +1,38 @@
 reload_widgets:
+
+send_dashboard:
+  fields:
+    dashboard_id:
+      required: true
+      # Studio offers the Ready dashboards instead once it runs, see send_action.py.
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          integration: opendisplay
+          multiple: true
+    force:
+      default: false
+      selector:
+        boolean:
+
+show_message:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: opendisplay
+          multiple: true
+    message:
+      required: true
+      selector:
+        text:
+          multiline: true
+    duration:
+      default:
+        minutes: 10
+      selector:
+        duration:
+          enable_day: true

@@ -1,3 +1,4 @@
+import type { DesignPolicy } from "./design-policy";
 import {
   MINIMUM_ITEMS,
   alignTargetFor,
@@ -5,16 +6,17 @@ import {
   type AlignTarget,
   type DistributeAxis,
 } from "./align-selection";
+import type { MatchedSide, SizeMatching } from "./match-size";
+import type { Direction } from "./region-splits";
+import type { SplitChoice } from "./split-room";
 import { strings } from "./strings";
-import type { StudioItem } from "./types";
+import type { CutDirection, GroupTemplate, StudioItem } from "./types";
 
 /**
  * Every action a user can take, defined once. Buttons, the keyboard handler, context
  * menus and the shortcuts dialog all read their label, icon, shortcut and availability
  * from here, so nothing is implemented, or described, twice.
  */
-
-type Direction = "left" | "right" | "up" | "down";
 
 export type CommandId =
   | "undo"
@@ -26,7 +28,15 @@ export type CommandId =
   | "ungroup"
   | "enter-group"
   | "exit-group"
+  | "convert-widget"
+  | "save-template"
+  | "export-group"
+  | "insert-group"
+  | "rename-template"
+  | "export-template"
+  | "delete-template"
   | "deselect"
+  | "select-all"
   | "copy"
   | "cut"
   | "paste"
@@ -38,9 +48,13 @@ export type CommandId =
   | "move-down"
   | `align-${AlignEdge}`
   | `distribute-${DistributeAxis}`
+  | `match-${MatchedSide}`
+  | `split-${CutDirection}`
+  | "turn-right"
   | "rename"
   | "save"
   | "toggle-code"
+  | "try-display"
   | "zoom-in"
   | "zoom-out"
   | "zoom-reset"
@@ -52,6 +66,7 @@ export type ItemFlag = "locked" | "hidden";
 
 /** What decides whether a command can run and how it is described. */
 export interface CommandContext {
+  policy?: DesignPolicy;
   canUndo: boolean;
   canRedo: boolean;
   /** The item the command is about: the selection, or the row whose button was used. */
@@ -64,14 +79,28 @@ export interface CommandContext {
   /** Whether the item is a group that can be entered, and whether one is entered now. */
   canEnter?: boolean;
   entered?: boolean;
+  /** Whether the item is an Inklet that is installed and has the sources it needs. */
+  canConvert?: boolean;
   /** What aligning and spacing out measure against: the selection, or the parent. */
   alignTo?: AlignTarget;
+  /** What the selection can be matched to in size, if there is something. */
+  matching?: SizeMatching;
+  /** Whether something of the selection can be turned. */
+  isTurnable?: boolean;
+  /** Whether there is something that can be seen where the user edits. */
+  canSelectAll?: boolean;
   /** Whether something is on the clipboard. */
   canPaste?: boolean;
   /** Whether the dashboard has unsaved changes. */
   dirty?: boolean;
   /** Whether the dashboard is edited by regions, which leaves out most editing commands. */
   basic?: boolean;
+  /** Whether the regions of a basic dashboard are being filled, on its Widgets tab. */
+  fillingRegions?: boolean;
+  /** The group template of the library that a menu is about. */
+  template?: GroupTemplate;
+  /** The region that can be split, on the Layout tab of a basic dashboard. */
+  splitting?: SplitChoice;
 }
 
 /** The effects a command can have; the shell provides them. */
@@ -84,7 +113,19 @@ export interface CommandActions {
   ungroup(itemId: string): void;
   enterGroup(itemId: string): void;
   exitGroup(): void;
+  /** Asks whether an Inklet may become the elements that it draws now. */
+  convertWidget(itemId: string): void;
+  /** Asks for the name of a new template that is a copy of a group or a container. */
+  saveTemplate(itemId: string): void;
+  renameTemplate(template: GroupTemplate): void;
+  exportTemplate(template: GroupTemplate): void;
+  deleteTemplate(template: GroupTemplate): void;
+  /** Downloads a group or a container as a file. */
+  exportGroup(itemId: string): void;
+  /** Asks for the file of a group and puts the group in the dashboard. */
+  insertGroup(): void;
   deselect(): void;
+  selectAll(): void;
   copy(itemIds: string[]): void;
   cut(itemIds: string[]): void;
   paste(): void;
@@ -93,12 +134,21 @@ export interface CommandActions {
   arrange(itemIds: string[], how: "front" | "back" | "up" | "down"): void;
   align(itemIds: string[], edge: AlignEdge): void;
   distribute(itemIds: string[], direction: DistributeAxis): void;
+  /** Gives the items the width or the height of the first one. */
+  matchSize(itemIds: string[], side: MatchedSide): void;
+  turnRight(itemIds: string[]): void;
   rename(itemId: string): void;
   save(): void;
   toggleCode(): void;
+  tryDisplay(): void;
   zoom(how: "in" | "out" | "reset"): void;
-  /** Moves the items by one step in a direction; `snapped` steps by the snap size. */
+  /**
+   * Moves the items by one step in a direction. `snapped` steps by the snap size, or to the
+   * next column or row where the dashboard has them.
+   */
   nudge(itemIds: string[], direction: Direction, snapped: boolean): void;
+  /** Splits the selected region of a basic dashboard in two. */
+  split(direction: CutDirection): void;
   showShortcuts(): void;
 }
 
@@ -107,6 +157,7 @@ export interface Shortcut {
   key: string;
   mod?: boolean;
   shift?: boolean;
+  alt?: boolean;
 }
 
 /** The heading a command has in the shortcuts dialog. */
@@ -118,13 +169,19 @@ export interface Command {
   /** The verb shown on a button or menu item. */
   label(context: CommandContext): string;
   icon(context: CommandContext): string;
+  /** What a tooltip says in place of the label, if it can say more. */
+  tooltip?(context: CommandContext): string | undefined;
   /** The first one is shown in tooltips. */
   shortcuts: Shortcut[];
   isEnabled(context: CommandContext): boolean;
   /** Whether a menu should offer the command at all; defaults to always. */
   isRelevant?(context: CommandContext): boolean;
-  /** Whether the shortcut also works in the code view. */
+  /** Whether the shortcut also works in the ODL and YAML tabs. */
   anywhere?: boolean;
+  /** Whether its key is kept from the browser on the canvas also when the command cannot run. */
+  keepsKey?: boolean;
+  /** Whether holding the key does no more than pressing it once. */
+  ignoresRepeat?(context: CommandContext): boolean;
   run(context: CommandContext, actions: CommandActions): void;
 }
 
@@ -154,6 +211,10 @@ const targetsOf = (context: CommandContext): StudioItem[] =>
 const hasTargets = (context: CommandContext): boolean =>
   targetsOf(context).length > 0;
 
+/** Whether the layout of a container takes the item in the order of its elements. */
+const isInOrder = ({ item, policy }: CommandContext): boolean =>
+  item !== undefined && Boolean(policy?.isInOrder(item.id));
+
 /** The items an alignment can move: a locked item stays where it is and is not counted. */
 const movableCount = (context: CommandContext): number =>
   targetsOf(context).filter((item) => !item.locked).length;
@@ -167,6 +228,22 @@ const canAlign = (context: CommandContext): boolean => {
 const canDistribute = (context: CommandContext): boolean =>
   movableCount(context) >=
   MINIMUM_ITEMS.distribute[context.alignTo ?? "selection"];
+
+const isOneAdvancedWidget = (context: CommandContext): boolean =>
+  !context.basic &&
+  context.item?.kind === "widget" &&
+  targetsOf(context).length === 1;
+
+const isOneAdvancedContainer = (context: CommandContext): boolean =>
+  !context.basic &&
+  context.item?.kind === "container" &&
+  targetsOf(context).length === 1;
+
+const hasTemplate = ({ basic, template }: CommandContext): boolean =>
+  !basic && template !== undefined;
+
+const hasUsableTemplate = (context: CommandContext): boolean =>
+  hasTemplate(context) && context.template?.error === undefined;
 
 /** Runs `run` with the ids of the targets, unless there are none. */
 const withTargets = (
@@ -184,16 +261,25 @@ const DIRECTIONS: Record<Direction, { key: string; icon: string }> = {
   down: { key: "ArrowDown", icon: "mdi:arrow-down" },
 };
 
-/** One nudge command per direction and step: 1 px, or the snap size with Shift. */
+/**
+ * One nudge command per direction and step: 1 px, or with Shift the snap size or as far as the
+ * next column. In a basic dashboard the arrow keys move the widget to the next region instead.
+ */
 const nudgeCommands = (): Command[] =>
   (Object.keys(DIRECTIONS) as Direction[]).flatMap((direction) =>
     [false, true].map((snapped): Command => ({
       id: snapped ? `nudge-${direction}-snap` : `nudge-${direction}`,
       group: "arrange",
-      label: () => strings.commands.nudge[direction],
+      label: ({ basic }) =>
+        basic && !snapped
+          ? strings.commands.moveToRegion[direction]
+          : strings.commands.nudge[direction],
       icon: () => DIRECTIONS[direction].icon,
       shortcuts: [{ key: DIRECTIONS[direction].key, shift: snapped }],
-      isEnabled: hasTargets,
+      isEnabled: (context) =>
+        hasTargets(context) &&
+        (!context.basic || Boolean(context.fillingRegions)),
+      ignoresRepeat: ({ basic }) => Boolean(basic),
       isRelevant: () => false,
       run: (context, actions) =>
         withTargets(context, (ids) => actions.nudge(ids, direction, snapped)),
@@ -241,6 +327,46 @@ const distributeCommands = (): Command[] =>
         withTargets(context, (ids) => actions.distribute(ids, direction)),
     })
   );
+
+const MATCH_ICONS: Record<MatchedSide, string> = {
+  width: "mdi:table-column-width",
+  height: "mdi:table-row-height",
+};
+
+/** Give the selection the width or the height of the element that was selected first. */
+const matchCommands = (): Command[] =>
+  (Object.keys(MATCH_ICONS) as MatchedSide[]).map((side): Command => ({
+    id: `match-${side}`,
+    group: "arrange",
+    label: () => strings.commands.matchSize[side],
+    tooltip: ({ matching }) =>
+      matching?.isPossible(side)
+        ? strings.commands.matchSizeOf[side](matching.modelName)
+        : undefined,
+    icon: () => MATCH_ICONS[side],
+    shortcuts: [],
+    isEnabled: ({ matching }) =>
+      matching !== undefined && matching.plan(side).length > 0,
+    run: (context, actions) =>
+      withTargets(context, (ids) => actions.matchSize(ids, side)),
+  }));
+
+const SPLIT_ICONS: Record<CutDirection, string> = {
+  columns: "mdi:view-split-vertical",
+  rows: "mdi:view-split-horizontal",
+};
+
+const splitCommands = (): Command[] =>
+  (Object.keys(SPLIT_ICONS) as CutDirection[]).map((direction): Command => ({
+    id: `split-${direction}`,
+    group: "arrange",
+    label: () => strings.commands.split[direction],
+    icon: () => SPLIT_ICONS[direction],
+    shortcuts: [],
+    isEnabled: ({ splitting }) =>
+      splitting !== undefined && !splitting.refusals[direction],
+    run: (_context, actions) => actions.split(direction),
+  }));
 
 const EDITOR_COMMANDS: Command[] = [
   {
@@ -358,8 +484,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "bring-to-front",
     group: "arrange",
-    label: () => strings.commands.bringToFront,
-    icon: () => "mdi:arrange-bring-to-front",
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveToEnd
+        : strings.commands.bringToFront,
+    icon: (context) =>
+      isInOrder(context) ? "mdi:page-last" : "mdi:arrange-bring-to-front",
     shortcuts: [],
     isEnabled: hasTargets,
     run: (context, actions) =>
@@ -368,8 +498,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "send-to-back",
     group: "arrange",
-    label: () => strings.commands.sendToBack,
-    icon: () => "mdi:arrange-send-to-back",
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveToStart
+        : strings.commands.sendToBack,
+    icon: (context) =>
+      isInOrder(context) ? "mdi:page-first" : "mdi:arrange-send-to-back",
     shortcuts: [],
     isEnabled: hasTargets,
     run: (context, actions) =>
@@ -378,9 +512,12 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "move-up",
     group: "arrange",
-    label: () => strings.commands.moveUp,
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveUpInOrder
+        : strings.commands.moveUp,
     icon: () => "mdi:arrow-up",
-    shortcuts: [],
+    shortcuts: [{ key: "ArrowUp", alt: true }],
     isEnabled: hasTargets,
     run: (context, actions) =>
       withTargets(context, (ids) => actions.arrange(ids, "up")),
@@ -388,16 +525,35 @@ const EDITOR_COMMANDS: Command[] = [
   {
     id: "move-down",
     group: "arrange",
-    label: () => strings.commands.moveDown,
+    label: (context) =>
+      isInOrder(context)
+        ? strings.commands.moveDownInOrder
+        : strings.commands.moveDown,
     icon: () => "mdi:arrow-down",
-    shortcuts: [],
+    shortcuts: [{ key: "ArrowDown", alt: true }],
     isEnabled: hasTargets,
     run: (context, actions) =>
       withTargets(context, (ids) => actions.arrange(ids, "down")),
   },
   ...alignCommands(),
   ...distributeCommands(),
+  ...matchCommands(),
   ...nudgeCommands(),
+  ...splitCommands(),
+  {
+    id: "turn-right",
+    group: "arrange",
+    label: () => strings.common.turnRight,
+    tooltip: (context) =>
+      hasTargets(context) && !context.isTurnable
+        ? strings.commands.cannotTurn
+        : undefined,
+    icon: () => "mdi:rotate-right",
+    shortcuts: [],
+    isEnabled: (context) => Boolean(context.isTurnable),
+    run: (context, actions) =>
+      withTargets(context, (ids) => actions.turnRight(ids)),
+  },
   {
     id: "group",
     group: "group",
@@ -444,6 +600,88 @@ const EDITOR_COMMANDS: Command[] = [
     run: (_context, actions) => actions.exitGroup(),
   },
   {
+    id: "convert-widget",
+    group: "group",
+    label: () => strings.commands.convertWidget,
+    icon: () => "mdi:puzzle-remove-outline",
+    shortcuts: [],
+    isEnabled: (context) =>
+      isOneAdvancedWidget(context) && Boolean(context.canConvert),
+    isRelevant: isOneAdvancedWidget,
+    run: ({ item }, actions) => {
+      if (item) actions.convertWidget(item.id);
+    },
+  },
+  {
+    id: "save-template",
+    group: "group",
+    label: () => strings.commands.saveTemplate,
+    icon: () => "mdi:bookmark-plus-outline",
+    shortcuts: [],
+    isEnabled: isOneAdvancedContainer,
+    isRelevant: isOneAdvancedContainer,
+    run: ({ item }, actions) => {
+      if (item) actions.saveTemplate(item.id);
+    },
+  },
+  {
+    id: "export-group",
+    group: "group",
+    label: () => strings.commands.exportGroup,
+    icon: () => "mdi:file-export-outline",
+    shortcuts: [],
+    isEnabled: isOneAdvancedContainer,
+    isRelevant: isOneAdvancedContainer,
+    run: ({ item }, actions) => {
+      if (item) actions.exportGroup(item.id);
+    },
+  },
+  {
+    id: "insert-group",
+    group: "group",
+    label: () => strings.commands.insertGroup,
+    icon: () => "mdi:file-import-outline",
+    shortcuts: [],
+    isEnabled: () => true,
+    run: (_context, actions) => actions.insertGroup(),
+  },
+  {
+    id: "rename-template",
+    group: "group",
+    label: () => strings.commands.renameTemplate,
+    icon: () => "mdi:pencil-outline",
+    shortcuts: [],
+    isEnabled: hasUsableTemplate,
+    isRelevant: hasUsableTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.renameTemplate(template);
+    },
+  },
+  {
+    id: "export-template",
+    group: "group",
+    label: () => strings.commands.exportGroup,
+    icon: () => "mdi:file-export-outline",
+    shortcuts: [],
+    isEnabled: hasTemplate,
+    isRelevant: hasTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.exportTemplate(template);
+    },
+  },
+  {
+    id: "delete-template",
+    group: "group",
+    label: () => strings.commands.deleteTemplate,
+    icon: () => "mdi:delete-outline",
+    shortcuts: [],
+    isEnabled: hasTemplate,
+    isRelevant: hasTemplate,
+    run: ({ template }, actions) => {
+      if (template) actions.deleteTemplate(template);
+    },
+  },
+  {
     id: "deselect",
     group: "edit",
     label: () => strings.commands.deselect,
@@ -452,6 +690,16 @@ const EDITOR_COMMANDS: Command[] = [
     isEnabled: hasTargets,
     isRelevant: () => false,
     run: (_context, actions) => actions.deselect(),
+  },
+  {
+    id: "select-all",
+    group: "edit",
+    label: () => strings.commands.selectAll,
+    icon: () => "mdi:select-all",
+    shortcuts: [{ key: "a", mod: true }],
+    keepsKey: true,
+    isEnabled: (context) => Boolean(context.canSelectAll),
+    run: (_context, actions) => actions.selectAll(),
   },
   {
     id: "save",
@@ -472,6 +720,15 @@ const EDITOR_COMMANDS: Command[] = [
     anywhere: true,
     isEnabled: () => true,
     run: (_context, actions) => actions.toggleCode(),
+  },
+  {
+    id: "try-display",
+    group: "view",
+    label: () => strings.commands.tryDisplay,
+    icon: () => "mdi:monitor-eye",
+    shortcuts: [],
+    isEnabled: () => true,
+    run: (_context, actions) => actions.tryDisplay(),
   },
   {
     id: "zoom-in",
@@ -516,7 +773,7 @@ const EDITOR_COMMANDS: Command[] = [
 ];
 
 /**
- * What a basic dashboard still allows. The rest moves, copies or regroups elements, and
+ * What a basic dashboard still allows. The rest places, copies or regroups elements, and
  * in a basic dashboard a widget goes where its region is and nowhere else.
  */
 const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
@@ -526,21 +783,37 @@ const BASIC_COMMAND_IDS: ReadonlySet<CommandId> = new Set<CommandId>([
   "deselect",
   "save",
   "toggle-code",
+  "try-display",
   "zoom-in",
   "zoom-out",
   "zoom-reset",
   "show-shortcuts",
+  "nudge-left",
+  "nudge-right",
+  "nudge-up",
+  "nudge-down",
+  "split-columns",
+  "split-rows",
 ]);
 
-const forDashboardMode = (command: Command): Command => {
-  if (BASIC_COMMAND_IDS.has(command.id)) return command;
-  return {
-    ...command,
-    isEnabled: (context) => !context.basic && command.isEnabled(context),
-  };
+const permitted = (id: CommandId, context: CommandContext): boolean => {
+  if (context.basic) return BASIC_COMMAND_IDS.has(id);
+  return (
+    context.policy?.allows(
+      id,
+      targetsOf(context).map((item) => item.id)
+    ) ?? true
+  );
 };
 
-export const COMMANDS: Command[] = EDITOR_COMMANDS.map(forDashboardMode);
+export const COMMANDS: Command[] = EDITOR_COMMANDS.map((command) => ({
+  ...command,
+  isEnabled: (context) =>
+    permitted(command.id, context) && command.isEnabled(context),
+  run: (context, actions) => {
+    if (permitted(command.id, context)) command.run(context, actions);
+  },
+}));
 
 /** Whether a string is the id of a registered command. */
 export const isCommandId = (id: string): id is CommandId =>
@@ -561,7 +834,7 @@ const matches = (shortcut: Shortcut, input: KeyInput): boolean => {
     mod === Boolean(shortcut.mod) &&
     // Symbols such as "?" and "+" need Shift on most keyboards; it is part of the key.
     (input.shiftKey === Boolean(shortcut.shift) || isShiftedSymbol(shortcut)) &&
-    !input.altKey
+    input.altKey === Boolean(shortcut.alt)
   );
 };
 
@@ -597,10 +870,12 @@ const KEY_NAMES: Record<string, string> = {
 export const formatShortcut = (shortcut: Shortcut, mac: boolean): string => {
   const key = KEY_NAMES[shortcut.key] ?? shortcut.key.toUpperCase();
   if (mac) {
-    return `${shortcut.mod ? "⌘" : ""}${shortcut.shift ? "⇧" : ""}${key}`;
+    const option = shortcut.alt ? "⌥" : "";
+    return `${option}${shortcut.mod ? "⌘" : ""}${shortcut.shift ? "⇧" : ""}${key}`;
   }
   const parts = [
     shortcut.mod ? "Ctrl" : "",
+    shortcut.alt ? "Alt" : "",
     shortcut.shift ? "Shift" : "",
     key,
   ].filter(Boolean);
@@ -611,7 +886,7 @@ export const formatShortcut = (shortcut: Shortcut, mac: boolean): string => {
 export interface CommandView {
   label: string;
   icon: string;
-  /** The label, with the first shortcut when there is one. */
+  /** The tooltip, or else the label, with the first shortcut when there is one. */
   title: string;
   /** The first shortcut as the platform writes it, or an empty string. */
   shortcut: string;
@@ -626,10 +901,11 @@ export const commandView = (
   const label = command.label(context);
   const [first] = command.shortcuts;
   const shortcut = first ? formatShortcut(first, mac) : "";
+  const tooltip = command.tooltip?.(context) ?? label;
   return {
     label,
     icon: command.icon(context),
-    title: shortcut ? `${label} (${shortcut})` : label,
+    title: shortcut ? `${tooltip} (${shortcut})` : tooltip,
     shortcut,
     enabled: command.isEnabled(context),
   };
@@ -638,23 +914,51 @@ export const commandView = (
 /** Groups of commands for a menu; a separator is drawn between groups. */
 export type MenuLayout = CommandId[][];
 
+const GROUP_MENU: CommandId[] = [
+  "group",
+  "ungroup",
+  "enter-group",
+  "exit-group",
+  "convert-widget",
+  "save-template",
+  "export-group",
+];
+
 export const CANVAS_MENU: MenuLayout = [
   ["copy", "cut", "paste", "duplicate"],
+  // A full display has no empty place to open the other menu on.
+  ["select-all"],
   ["delete-item"],
   ["bring-to-front", "send-to-back"],
-  ["group", "ungroup", "enter-group", "exit-group"],
+  ["turn-right"],
+  GROUP_MENU,
 ];
 
 export const TREE_MENU: MenuLayout = [
   ["copy", "cut", "paste"],
   ["move-up", "move-down"],
+  ["turn-right"],
   ["toggle-hidden", "toggle-locked"],
   ["delete-item"],
   ["rename"],
-  ["group", "ungroup", "enter-group", "exit-group"],
+  GROUP_MENU,
 ];
 
-export const EMPTY_CANVAS_MENU: MenuLayout = [["paste", "paste-here"]];
+export const TEMPLATE_MENU: MenuLayout = [
+  ["rename-template", "export-template"],
+  ["delete-template"],
+];
+
+export const EMPTY_CANVAS_MENU: MenuLayout = [
+  ["paste", "paste-here"],
+  ["select-all"],
+];
+
+/** What takes something away. */
+const DANGEROUS: ReadonlySet<CommandId> = new Set<CommandId>([
+  "delete-item",
+  "delete-template",
+]);
 
 /** One line of a menu. */
 export interface MenuEntry {
@@ -686,7 +990,7 @@ export const menuEntries = (
           icon: view.icon,
           shortcut: view.shortcut,
           disabled: !view.enabled,
-          danger: command.id === "delete-item",
+          danger: DANGEROUS.has(command.id),
           separatorBefore: index === 0 && sectionIndex > 0,
         };
       });

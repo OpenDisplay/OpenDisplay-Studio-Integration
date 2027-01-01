@@ -1,60 +1,61 @@
-import { css, html, LitElement, type TemplateResult } from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { emit } from "./events";
+import { dialogStyles, ModalDialog, modalStyles } from "./modal-dialog";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 
-/** A modal asking the user to confirm an action; clicking outside it cancels. */
+/**
+ * A modal asking the user to confirm an action; clicking outside it cancels. With a
+ * `discardLabel` there is a third way out, and that one loses something, not confirming.
+ * More to look at goes into its slot. Without a `confirmLabel` nothing can be confirmed.
+ */
 @customElement("ods-confirm-dialog")
 export class OdsConfirmDialog extends LitElement {
   static styles = [
     baseStyles,
     chromeStyles,
+    modalStyles,
+    dialogStyles,
     css`
-      :host {
-        display: contents;
-      }
-      .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 1000;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        background: rgba(8, 15, 24, 0.62);
-        backdrop-filter: blur(3px);
-      }
       .dialog {
-        width: min(430px, 100%);
-        max-height: calc(100vh - 40px);
-        overflow: auto;
-        border-radius: 14px;
-        background: var(--studio-surface);
-        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+        display: flex;
+        flex-direction: column;
+        width: min(var(--confirm-width, 430px), 100%);
+        overflow: hidden;
       }
       .dialog > header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 18px 20px 12px;
+        padding-bottom: 12px;
       }
-      .dialog h2 {
-        margin: 3px 0 0;
-        font-size: 21px;
+      .dialog > header > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
-      .dialog > p {
+      /* Only the text scrolls, so the title and the buttons are always there. */
+      .content {
+        min-height: 0;
+        overflow: auto;
+      }
+      .content > p {
         margin: 0;
         padding: 4px 20px 18px;
         color: var(--studio-muted);
         font-size: 13px;
         line-height: 1.5;
+        overflow-wrap: anywhere;
       }
-      .dialog footer {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        padding: 14px 20px;
-        border-top: 1px solid var(--studio-border);
+      .content > ha-alert {
+        display: block;
+        margin: 0 20px 18px;
+      }
+      .names {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 0 20px 18px 38px;
+        font-size: 13px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
     `,
   ];
@@ -63,31 +64,93 @@ export class OdsConfirmDialog extends LitElement {
   @property() public heading = "";
   @property() public body = "";
   @property() public confirmLabel = "";
+  @property() public discardLabel = "";
+  @property() public cancelLabel = "";
+  /** What the action is about, one line each. */
+  @property({ attribute: false }) public names: string[] = [];
+
+  /** The action is on its way, so there is nothing to choose. */
+  @property({ type: Boolean }) public busy = false;
+  /** Why the action failed; the question stays. */
+  @property() public error = "";
+
+  protected readonly modal = new ModalDialog(this, () => this.cancel());
 
   private cancel(): void {
+    if (this.busy) return;
     emit(this, "confirm-cancel");
+  }
+
+  /** Starts at the top again, for when what had the focus went away. */
+  public focus(): void {
+    this.modal.focus();
   }
 
   private accept(): void {
     emit(this, "confirm-accept");
   }
 
-  /** Only a click on the backdrop itself cancels, not one that bubbles up from the dialog. */
-  private onScrimClick(event: Event): void {
-    if (event.target === event.currentTarget) {
-      this.cancel();
-    }
+  private discard(): void {
+    emit(this, "confirm-discard");
+  }
+
+  private renderDiscard(): TemplateResult | typeof nothing {
+    if (!this.discardLabel) return nothing;
+    return html`
+      <ha-button
+        variant="danger"
+        appearance="plain"
+        .disabled=${this.busy}
+        @click=${this.discard}
+      >
+        ${this.discardLabel}
+      </ha-button>
+    `;
+  }
+
+  private renderConfirm(): TemplateResult | typeof nothing {
+    if (!this.confirmLabel) return nothing;
+    return html`
+      <ha-button
+        variant=${this.discardLabel ? "brand" : "danger"}
+        appearance="filled"
+        .disabled=${this.busy}
+        @click=${this.accept}
+      >
+        ${this.confirmLabel}
+      </ha-button>
+    `;
+  }
+
+  private renderError(): TemplateResult | typeof nothing {
+    if (!this.error) return nothing;
+    return html`
+      <ha-alert alert-type="error" role="alert">${this.error}</ha-alert>
+    `;
+  }
+
+  private renderNames(): TemplateResult | typeof nothing {
+    if (this.names.length === 0) return nothing;
+    return html`
+      <ul class="names">
+        ${this.names.map(
+          (name) => html`
+            <li>${name}</li>
+          `
+        )}
+      </ul>
+    `;
   }
 
   protected render(): TemplateResult {
     return html`
-      <div class="scrim" role="presentation" @click=${this.onScrimClick}>
-        <section
-          class="dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-title"
-        >
+      <dialog
+        class="scrim"
+        tabindex="-1"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-content"
+      >
+        <section class="dialog">
           <header>
             <div>
               <span class="eyebrow">${this.eyebrow}</span>
@@ -101,21 +164,23 @@ export class OdsConfirmDialog extends LitElement {
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
           </header>
-          <p>${this.body}</p>
+          <div id="confirm-content" class="content">
+            <p ?hidden=${!this.body}>${this.body}</p>
+            ${this.renderNames()} ${this.renderError()}
+            <slot></slot>
+          </div>
           <footer>
-            <ha-button appearance="plain" @click=${this.cancel}>
-              ${strings.common.cancel}
-            </ha-button>
             <ha-button
-              variant="danger"
-              appearance="filled"
-              @click=${this.accept}
+              appearance="plain"
+              .disabled=${this.busy}
+              @click=${this.cancel}
             >
-              ${this.confirmLabel}
+              ${this.cancelLabel || strings.common.cancel}
             </ha-button>
+            ${this.renderDiscard()} ${this.renderConfirm()}
           </footer>
         </section>
-      </div>
+      </dialog>
     `;
   }
 }

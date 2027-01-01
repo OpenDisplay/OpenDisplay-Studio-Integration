@@ -13,10 +13,17 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
 
+from .contained_reading import ReadError, async_read
+from .item_failures import FailureLog
+from .odl import one_line_time_format
+from .render_warnings import RenderWarning, WarningCode
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 DEFAULT_DURATION: Final = 24 * 60 * 60
+# Made-up values, evenly spread over the time of a plot.
+EXAMPLE_VALUES: Final = (18, 21, 20, 24, 27, 23, 25, 19)
 
 
 class RecordedHistory:
@@ -67,35 +74,107 @@ def _has_numbers(records: list[dict[str, str]]) -> bool:
     return False
 
 
+def _with_one_line_labels(plot: dict[str, Any]) -> dict[str, Any]:
+    """
+    Return the plot with a space for each line break in the format of its times.
+
+    The renderer cannot draw a time label with several lines and would fail the whole
+    picture.
+    """
+    legend = plot.get("xlegend")
+    if not isinstance(legend, dict) or not isinstance(legend.get("format"), str):
+        return plot
+    return {
+        **plot,
+        "xlegend": {**legend, "format": one_line_time_format(legend["format"])},
+    }
+
+
 def _series_entities(plot: dict[str, Any]) -> list[str]:
     return [series["entity"] for series in plot["data"]]
 
 
+def plot_entities(elements: list[dict[str, Any]]) -> set[str]:
+    """Return every entity in the plots among `elements`."""
+    return {
+        entity_id
+        for element in elements
+        if element.get("type") == "plot"
+        for entity_id in _series_entities(element)
+    }
+
+
 async def async_prefetch_history(
-    hass: HomeAssistant, elements: list[dict[str, Any]], warnings: list[str]
+    hass: HomeAssistant,
+    elements: list[dict[str, Any]],
+    warnings: list[RenderWarning],
+    log: FailureLog | None = None,
 ) -> tuple[list[dict[str, Any]], RecordedHistory | None]:
     """
     Return `elements` without the plots that have nothing to draw, and the history.
 
     A plot is dropped, and reported, when the recorder is not running or holds no
-    numeric state for any of its entities in the plot's time span.
+    numeric state for any of its entities in the plot's time span. When the recorder
+    fails or hangs, all plots are dropped with one warning.
     """
     plots = [element for element in elements if element.get("type") == "plot"]
     if not plots:
         return elements, None
-    records = await _async_fetch(hass, plots)
+    try:
+        records = await async_read(lambda: _async_fetch(hass, plots))
+    except ReadError as err:
+        err.log(log or FailureLog(), ("history",), "read the history of a plot")
+        warnings.append(
+            RenderWarning(WarningCode.HISTORY_FAILED, details={"message": str(err)})
+        )
+        return [element for element in elements if element.get("type") != "plot"], None
+    return _with_records(elements, records, warnings), RecordedHistory(records or {})
+
+
+def _with_records(
+    elements: list[dict[str, Any]],
+    records: dict[str, list[dict[str, str]]] | None,
+    warnings: list[RenderWarning],
+) -> list[dict[str, Any]]:
+    """Return `elements` without the plots that have no numbers in their records."""
     kept: list[dict[str, Any]] = []
     for element in elements:
         if element.get("type") != "plot":
             kept.append(element)
         elif records is None:
-            warnings.append("History plot: the recorder is not running")
+            warnings.append(RenderWarning(WarningCode.RECORDER_NOT_RUNNING))
         elif any(_has_numbers(records.get(e, [])) for e in _series_entities(element)):
-            kept.append(element)
+            kept.append(_with_one_line_labels(element))
         else:
             entities = ", ".join(_series_entities(element))
-            warnings.append(f"History plot: no numeric history for {entities}")
-    return kept, RecordedHistory(records or {})
+            warnings.append(
+                RenderWarning(WarningCode.HISTORY_EMPTY, details={"entities": entities})
+            )
+    return kept
+
+
+def with_example_history(
+    elements: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], RecordedHistory]:
+    """Return `elements` and made-up values for their plots, without the recorder."""
+    now = dt_util.utcnow()
+    times: dict[str, dict[str, str]] = {}
+    for element in elements:
+        if element.get("type") != "plot":
+            continue
+        step = element.get("duration", DEFAULT_DURATION) / len(EXAMPLE_VALUES)
+        for entity_id in _series_entities(element):
+            for position, value in enumerate(reversed(EXAMPLE_VALUES)):
+                moment = (now - timedelta(seconds=position * step)).isoformat()
+                times.setdefault(entity_id, {})[moment] = str(value)
+    records = {
+        entity_id: [
+            {"state": state, "last_changed": moment}
+            for moment, state in sorted(values.items())
+        ]
+        for entity_id, values in times.items()
+    }
+    return _with_records(elements, records, []), RecordedHistory(records)
 
 
 async def _async_fetch(

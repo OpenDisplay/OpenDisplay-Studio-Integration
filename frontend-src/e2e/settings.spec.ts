@@ -2,9 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   lastCall,
   libraryItem,
+  onCommand,
   openDashboard,
   openGallery,
   openKitchen,
+  openSection,
 } from "./helpers";
 
 /**
@@ -17,6 +19,22 @@ const LORA = {
   mimeType: "font/ttf",
   buffer: Buffer.from("not really a font, the harness does not read it"),
 };
+
+const ASSISTANTS = "opendisplay_studio/assistant_access";
+
+/** From now on the backend says that AI assistants may use Studio. */
+const turnAssistantsOn = (page: Page) =>
+  page.evaluate((command) => {
+    const panel = document.querySelector("ods-app") as HTMLElement & {
+      hass: { callWS: (message: { type: string }) => Promise<unknown> };
+    };
+    const { hass } = panel;
+    const callWS = (message: { type: string }): Promise<unknown> =>
+      message.type === command
+        ? Promise.resolve({ isOn: true })
+        : hass.callWS(message);
+    panel.hass = { ...hass, callWS };
+  }, ASSISTANTS);
 
 const settingsButton = (page: Page) =>
   page.getByRole("button", { name: "Open settings" });
@@ -44,54 +62,117 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test("the list of dashboards has a Settings button that opens the settings and back", async ({
+test("shows the settings overview and returns to the dashboard list", async ({
   page,
 }) => {
   await openSettings(page);
 
-  await page.getByRole("button", { name: "Back to dashboards" }).click();
+  await test.step("counts dashboards and installed fonts", async () => {
+    const tiles = page.locator("ods-settings-overview .tile");
+    await expect(tiles).toHaveCount(4);
+    await expect(tiles.filter({ hasText: "Dashboards" })).toContainText("3");
+    await expect(tiles.filter({ hasText: "Fonts installed" })).toContainText(
+      "9"
+    );
+  });
 
-  await expect(
-    page.getByRole("heading", { name: "Dashboards", exact: true })
-  ).toBeVisible();
+  await test.step("says that assistants are off, and where to change it", async () => {
+    const line = page.locator("ods-settings-overview .assistants");
+    await expect(line).toContainText("AI assistants: off");
+    await expect(line.getByRole("link")).toHaveAttribute(
+      "href",
+      "/config/integrations/integration/opendisplay_studio"
+    );
+  });
+
+  await test.step("asks again when the overview opens again", async () => {
+    const line = page.locator("ods-settings-overview .assistants");
+    await turnAssistantsOn(page);
+    await openTab(page, "Fonts");
+    await openTab(page, "Overview");
+    await expect(line).toContainText("AI assistants: on");
+
+    // An old answer does not stay while there is no new one.
+    await onCommand(page, ASSISTANTS, "wait");
+    await openTab(page, "Fonts");
+    await openTab(page, "Overview");
+    await expect(page.locator("ods-settings-overview .tile")).toHaveCount(4);
+    await expect(line).toHaveCount(0);
+  });
+
+  await test.step("returns to the dashboard list", async () => {
+    await page.getByRole("button", { name: "Back to dashboards" }).click();
+
+    await expect(
+      page.getByRole("heading", { name: "Dashboards", exact: true })
+    ).toBeVisible();
+  });
 });
 
-test("the overview counts dashboards, elements, widgets and fonts", async ({
+test("lists built-in fonts with a sample that follows the theme", async ({
   page,
 }) => {
-  await openSettings(page);
-
-  const tiles = page.locator("ods-settings-overview .tile");
-  await expect(tiles).toHaveCount(4);
-  await expect(tiles.filter({ hasText: "Dashboards" })).toContainText("3");
-  await expect(tiles.filter({ hasText: "Fonts installed" })).toContainText("9");
-});
-
-test("the fonts that come with OpenDisplay are listed and cannot be removed", async ({
-  page,
-}) => {
-  // Two of the renderer and four of the integration: Carlito and Atkinson Hyperlegible.
   await openSettings(page);
   await openTab(page, "Fonts");
 
-  for (const name of [
-    "Carlito-Regular.ttf",
-    "Carlito-Bold.ttf",
-    "AtkinsonHyperlegible-Regular.ttf",
-    "AtkinsonHyperlegible-Bold.ttf",
-    "Inter-SemiBold.ttf",
-    "IBMPlexMono-Medium.ttf",
-    "BarlowCondensed-Bold.ttf",
-  ]) {
-    await expect(fontRow(page, name)).toContainText("Comes with OpenDisplay");
+  await test.step("explains what the Fonts tab offers", async () => {
+    const about = page.locator("ods-settings .about");
+    await expect(about).toContainText("Fonts decide how every text is drawn");
+    await expect(about.locator("li")).toHaveText([
+      /Install/,
+      /Preview/,
+      /Remove/,
+    ]);
+  });
+  await test.step("lists built-in fonts without a remove button", async () => {
+    for (const name of [
+      "Carlito-Regular.ttf",
+      "Carlito-Bold.ttf",
+      "AtkinsonHyperlegible-Regular.ttf",
+      "AtkinsonHyperlegible-Bold.ttf",
+      "Inter-SemiBold.ttf",
+      "IBMPlexMono-Medium.ttf",
+      "BarlowCondensed-Bold.ttf",
+    ]) {
+      await expect(fontRow(page, name)).toContainText("Comes with OpenDisplay");
+      await expect(
+        fontRow(page, name).getByRole("button", { name: /Remove/ })
+      ).toHaveCount(0);
+    }
+    const bundled = fontRow(page, "ppb.ttf");
+    await expect(bundled).toContainText("Comes with OpenDisplay");
+    await expect(bundled.getByRole("button", { name: /Remove/ })).toHaveCount(
+      0
+    );
+    await expect(bundled.locator("ods-font-sample .sample")).toBeVisible();
+  });
+
+  await test.step("loads the sample in its own font", async () => {
+    const sample = fontRow(page, "ppb.ttf").locator("ods-font-sample .sample");
+
+    await expect(sample).toHaveText("Aa Zażółć gęślą 0123");
+    await expect(sample).toHaveCSS("font-family", /ods-font-ppb_ttf-1/);
+    await expect
+      .poll(() =>
+        page.evaluate(() => [...document.fonts].map((face) => face.family))
+      )
+      .toContain("ods-font-ppb_ttf-1");
+  });
+
+  await test.step("uses the theme text color", async () => {
+    await page.evaluate(() =>
+      document
+        .querySelector("ods-app")
+        ?.style.setProperty("--primary-text-color", "rgb(240, 240, 240)")
+    );
+
+    const sample = fontRow(page, "ppb.ttf").locator("ods-font-sample .sample");
+
+    await expect(sample).toHaveCSS("color", "rgb(240, 240, 240)");
     await expect(
-      fontRow(page, name).getByRole("button", { name: /Remove/ })
+      fontRow(page, "ppb.ttf").locator("ods-font-sample img")
     ).toHaveCount(0);
-  }
-  const bundled = fontRow(page, "ppb.ttf");
-  await expect(bundled).toContainText("Comes with OpenDisplay");
-  await expect(bundled.getByRole("button", { name: /Remove/ })).toHaveCount(0);
-  await expect(bundled.locator("ods-font-sample .sample")).toBeVisible();
+  });
 });
 
 test("an installed font is listed with its picture and is not used yet", async ({
@@ -302,17 +383,6 @@ test("the widgets tab lists every widget and picks up a package after a reload",
   ).toContainText("Yours");
 });
 
-/** A section of the inspector, opened and scrolled to. */
-const openSection = async (page: Page, name: RegExp) => {
-  const section = page.locator("details.inspector-section", {
-    has: page.locator("summary", { hasText: name }),
-  });
-  await section.scrollIntoViewIfNeeded();
-  if ((await section.getAttribute("open")) === null) {
-    await section.locator("summary").click();
-  }
-};
-
 test("a widget has a font and a text size that is automatic until a size is typed", async ({
   page,
 }) => {
@@ -347,51 +417,26 @@ test("a widget has a font and a text size that is automatic until a size is type
   expect(list?.widget?.options.font).toBe("ppb.ttf");
 });
 
-test("each tab says what it is for and what can be done there", async ({
+test("a widget that comes with Studio cannot be removed, and its card has no footer", async ({
   page,
 }) => {
   await openSettings(page);
-  await openTab(page, "Fonts");
+  await openTab(page, "Widgets");
   const about = page.locator("ods-settings .about");
-  await expect(about).toContainText("Fonts decide how every text is drawn");
+  await expect(about).toContainText("Widgets read your entities");
   await expect(about.locator("li")).toHaveText([
-    /Install/,
-    /Preview/,
+    /Add a package/,
     /Remove/,
+    /Reload/,
   ]);
 
-  await openTab(page, "Widgets");
-
-  await expect(about).toContainText("Widgets read your entities");
-  await expect(about.locator("li.soon")).toHaveCount(3);
-  await expect(about.locator("li.soon").first()).toContainText("Coming soon");
-});
-
-test("a widget in the list has a picture of it", async ({ page }) => {
-  await openSettings(page);
-  await openTab(page, "Widgets");
-
+  await expect(page.getByText("Coming soon")).toHaveCount(0);
   const gauge = page.locator("ods-settings-widgets li[data-widget=gauge]");
-
   await expect(gauge.locator(".picture img")).toBeVisible();
   await expect(gauge.locator(".picture img")).toHaveAttribute("alt", "Gauge");
-});
 
-test("adding a package is shown but not yet possible, and a widget card has no footer", async ({
-  page,
-}) => {
-  await openSettings(page);
-  await openTab(page, "Widgets");
-
-  await expect(
-    page.locator("ods-settings-widgets .toolbar ha-button[disabled]")
-  ).toContainText("Add package");
-  await expect(
-    page.locator("ods-settings-widgets .toolbar .soon")
-  ).toContainText("Coming soon");
-  const gauge = page.locator("ods-settings-widgets li[data-widget=gauge]");
   await expect(gauge.getByRole("switch")).toHaveCount(0);
-  await expect(gauge.locator("ha-button")).toHaveCount(0);
+  await expect(gauge.getByRole("button")).toHaveCount(0);
 });
 
 test("the properties of an element have no Hidden switch and no remove button", async ({
@@ -411,49 +456,13 @@ test("the Calendar has a text size that is automatic until a size is typed", asy
 }) => {
   await openKitchen(page);
   await libraryItem(page, "Calendar").click();
-  await openSection(page, /Upcoming and agenda/);
+  await openSection(page, /Content/);
 
   const size = page.getByRole("spinbutton", { name: "Text size" });
 
   await size.scrollIntoViewIfNeeded();
   await expect(size).toHaveValue("");
   await expect(size).toHaveAttribute("placeholder", "Auto");
-});
-
-test("a font is shown in its own letters, loaded by the browser from the integration", async ({
-  page,
-}) => {
-  await openSettings(page);
-  await openTab(page, "Fonts");
-
-  const sample = fontRow(page, "ppb.ttf").locator("ods-font-sample .sample");
-
-  await expect(sample).toHaveText("Aa Zażółć gęślą 0123");
-  await expect(sample).toHaveCSS("font-family", /ods-font-ppb_ttf-1/);
-  await expect
-    .poll(() =>
-      page.evaluate(() => [...document.fonts].map((face) => face.family))
-    )
-    .toContain("ods-font-ppb_ttf-1");
-});
-
-test("the sample takes the color of the text, so it follows a dark theme", async ({
-  page,
-}) => {
-  await openSettings(page);
-  await openTab(page, "Fonts");
-  await page.evaluate(() =>
-    document
-      .querySelector("ods-app")
-      ?.style.setProperty("--primary-text-color", "rgb(240, 240, 240)")
-  );
-
-  const sample = fontRow(page, "ppb.ttf").locator("ods-font-sample .sample");
-
-  await expect(sample).toHaveCSS("color", "rgb(240, 240, 240)");
-  await expect(
-    fontRow(page, "ppb.ttf").locator("ods-font-sample img")
-  ).toHaveCount(0);
 });
 
 test("the icon picker lists the icons with their names", async ({ page }) => {

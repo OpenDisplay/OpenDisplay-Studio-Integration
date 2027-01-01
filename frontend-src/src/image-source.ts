@@ -19,6 +19,16 @@ export const imageKind = (value: string): ImageKind => {
   return "other";
 };
 
+/** The name of the folder a file of Home Assistant's own media is in. */
+export const mediaFolder = (path: string): string | undefined =>
+  /^\/media\/(?:.+\/)?([^/]+)\/[^/]+$/.exec(path)?.[1];
+
+/** The address in what the media field of Home Assistant reports, `{ media_content_id }`. */
+export const mediaAddress = (chosen: unknown): string =>
+  typeof chosen === "object" && chosen !== null && "media_content_id" in chosen
+    ? String(chosen.media_content_id)
+    : String(chosen ?? "");
+
 /**
  * What to store for an item chosen in Home Assistant's media browser. A file of a local
  * media source is stored as its path, which also reads well; any other source (Image
@@ -27,7 +37,14 @@ export const imageKind = (value: string): ImageKind => {
  */
 export const mediaReference = (mediaContentId: string): string | undefined => {
   const local = LOCAL_MEDIA.exec(mediaContentId);
-  if (local) return `/media/${local[1]}/${decodeURIComponent(local[2])}`;
+  if (local) {
+    const prefix = `/media/${local[1]}/`;
+    try {
+      return prefix + decodeURIComponent(local[2]);
+    } catch {
+      return prefix + local[2];
+    }
+  }
   return mediaContentId.startsWith(MEDIA_SOURCE_PREFIX)
     ? mediaContentId
     : undefined;

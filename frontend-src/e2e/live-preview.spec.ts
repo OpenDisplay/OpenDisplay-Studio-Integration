@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { callCount, openDashboard, openGallery } from "./helpers";
+import {
+  callCount,
+  finishCommands,
+  onCommand,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * A preview that reads Home Assistant entities is composed again, after a short wait, when
@@ -26,6 +32,26 @@ test("composes again when an entity the expressions read changes", async ({
   );
 
   await expect.poll(() => callCount(page, COMPOSE)).toBe(before + 1);
+});
+
+test("composes again when an entity changed before the picture that reads it came", async ({
+  page,
+}) => {
+  await page.locator(".layer-row").filter({ hasText: "Reading" }).click();
+  const before = await callCount(page, COMPOSE);
+  await onCommand(page, COMPOSE, "wait");
+  const value = page.locator('ods-inspector textarea[data-expression="value"]');
+  await value.fill("{{ states('sensor.other') }}");
+  await value.blur();
+  // The command is on its way, and counts when it is finished.
+  await page.waitForTimeout(600);
+
+  await page.evaluate(() => window.__ODS_E2E__.setState("sensor.other", "1"));
+  await finishCommands(page);
+
+  await expect.poll(() => callCount(page, COMPOSE)).toBe(before + 2);
+  await page.waitForTimeout(900);
+  expect(await callCount(page, COMPOSE)).toBe(before + 2);
 });
 
 test("ignores changes to entities nothing reads", async ({ page }) => {

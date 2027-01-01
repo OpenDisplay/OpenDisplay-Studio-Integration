@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import Callable
 from copy import deepcopy
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Final, NoReturn
 
@@ -21,7 +22,10 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.opendisplay_studio.fonts import FONT_PATTERN
 from custom_components.opendisplay_studio.icons import ICON_NAMES, icon_name
 from custom_components.opendisplay_studio.validation import (
+    LONG_ADDRESS,
+    MAX_EMBEDDED_LENGTH,
     MAX_TEXT_LENGTH,
+    DashboardValidationError,
     boolean,
     color,
     decimal,
@@ -39,6 +43,9 @@ COMMON: Final = "common"
 SHAPES: Final = frozenset(
     {
         "number",
+        # A whole number around 0, which changes nothing and is not stored. The user
+        # moves it by eye, so it has no template.
+        "slider",
         "coordinate",
         "boolean",
         "enum",
@@ -56,13 +63,21 @@ SHAPES: Final = frozenset(
         "objects",
     }
 )
+# A field of these shapes can hold the id of an entity.
+ENTITY_SHAPES: Final = frozenset({"entity", "image"})
 SECTIONS: Final = frozenset({"layout", "appearance"})
+# What is drawn instead of a color that a display lacks depends on its `colorUse`.
+# Without one it is ink: text, icons and lines. Paper is what ink must be readable on.
+INK: Final = "ink"
+FILL: Final = "fill"
+PAPER: Final = "paper"
 GEOMETRIES: Final = frozenset(
     {"point", "box", "line", "radial", "points", "pattern", "image", "canvas"}
 )
 BOXED_GEOMETRIES: Final = frozenset({"box", "line"})
 ENTITY_ID_PATTERN: Final = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 ENTITY_ID_LENGTH: Final = 255
+MIN_POINTS: Final = 3
 MAX_POINTS: Final = 256
 MAX_ICONS: Final = 64
 MAX_SERIES: Final = 4
@@ -108,12 +123,31 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         _malformed(f"{where}: needs required, a default, nullable or optional")
     if shape == "coordinate" and field.get("axis") not in {"x", "y"}:
         _malformed(f"{where}: a coordinate needs axis x or y")
-    if shape == "number":
+    if shape in {"number", "slider"}:
         _check_number_limits(field, where)
     if shape in {"enum", "flags"} and not (
         isinstance(field.get("options"), list) and field["options"]
     ):
         _malformed(f"{where}: {shape} needs options")
+    if "aliases" in field:
+        _check_aliases(field, where)
+    if "domains" in field:
+        _check_domains(field, where)
+    if shape == "slider" and (field.get("studio") is not True or "decimal" in field):
+        _malformed(f"{where}: a slider must be a field of Studio with whole numbers")
+    if "studio" in field and (nested or field.get("optional") is not True):
+        _malformed(f"{where}: a field of Studio must be optional and not nested")
+    if "entityValue" in field and (nested or shape != "text"):
+        _malformed(f"{where}: only a text that is not nested may show an entity")
+    # `colorUseWith` has another use for while a switch of the element is on.
+    uses = {field.get("colorUse", INK), *field.get("colorUseWith", {}).values()}
+    if not uses <= ({INK, FILL, PAPER} if shape == "color" else {INK}):
+        _malformed(f"{where}: only a color is {INK}, {FILL} or {PAPER}")
+    if "sharedAs" in field:
+        if nested or field["section"] != "appearance":
+            _malformed(f"{where}: only a field of the appearance may have sharedAs")
+        if not _require_text(field, "sharedAs", where).strip():
+            _malformed(f"{where}: sharedAs must not be blank")
     if shape in {"object", "objects"}:
         children = field.get("nested")
         if not isinstance(children, list) or not children:
@@ -121,6 +155,28 @@ def _check_field(field: object, where: str, *, nested: bool = False) -> dict[str
         for child in children:
             _check_field(child, where, nested=True)
     return field
+
+
+def _check_domains(field: dict[str, Any], where: str) -> None:
+    """Check which entities a field is for, where it may or must name one."""
+    if field["shape"] not in ENTITY_SHAPES:
+        _malformed(f"{where}: only an entity or an image may have domains")
+    domains = field["domains"]
+    if not isinstance(domains, list) or not all(isinstance(d, str) for d in domains):
+        _malformed(f"{where}: domains must be a list of text")
+
+
+def _check_aliases(field: dict[str, Any], where: str) -> None:
+    if field["shape"] != "enum":
+        _malformed(f"{where}: only an enum may have aliases")
+    aliases = field["aliases"]
+    if not isinstance(aliases, dict):
+        _malformed(f"{where}: aliases must map old values to options")
+    for old, option in aliases.items():
+        if not isinstance(old, str):
+            _malformed(f"{where}: alias {old!r} must be text")
+        if old in field["options"] or option not in field["options"]:
+            _malformed(f"{where}: alias {old!r} must replace an old value by an option")
 
 
 def _check_number_limits(field: dict[str, Any], where: str) -> None:
@@ -143,12 +199,23 @@ def _check_definition(raw: object, path: Path) -> dict[str, Any]:
         _malformed(f"{where} requires an integer order")
     if raw.get("geometry") not in GEOMETRIES:
         _malformed(f"{where}: unknown geometry {raw.get('geometry')!r}")
+    if not isinstance(raw.get("automaticPlacement"), bool):
+        _malformed(f"{where}: automaticPlacement must be true or false")
+    if not isinstance(raw.get("dithering", False), bool):
+        _malformed(f"{where}: dithering must be true or false")
     fields = raw.get("fields")
     if not isinstance(fields, list) or not fields:
         _malformed(f"{where} requires fields")
     keys = [_check_field(field, where)["key"] for field in fields]
     if len(keys) != len(set(keys)):
         _malformed(f"{where}: field keys must be unique")
+    shared = [
+        field.get("sharedAs", field["key"])
+        for field in fields
+        if field["section"] == "appearance"
+    ]
+    if len(shared) != len(set(shared)):
+        _malformed(f"{where}: two fields are shared under one name")
     if raw["geometry"] in BOXED_GEOMETRIES and not isinstance(raw.get("extent"), dict):
         _malformed(f"{where}: box and line need an extent")
     return raw
@@ -202,29 +269,65 @@ class PrimitiveRegistry:
         """Every definition in library order, as JSON-serializable copies."""
         return deepcopy(list(self._definitions.values()))
 
+    @property
+    def types(self) -> frozenset[str]:
+        """Return the name of every primitive type."""
+        return frozenset(self._definitions)
+
     def definition(self, primitive_type: str) -> dict[str, Any]:
         """One definition; raises `KeyError` for an unknown type."""
         return deepcopy(self._definitions[primitive_type])
 
     def field_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of the fields a type defines; none for an unknown type."""
-        definition = self._definitions.get(primitive_type)
-        if definition is None:
-            return frozenset()
-        return frozenset(field["key"] for field in definition["fields"])
+        return self._keys(primitive_type, lambda _field: True)
+
+    def template_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of the fields of a type that a template can give."""
+        return self._keys(primitive_type, lambda field: field["shape"] != "slider")
 
     def keys_of_shape(self, primitive_type: str, shape: str) -> frozenset[str]:
         """Return the keys of a type's fields of one shape; none for an unknown type."""
+        return self._keys(primitive_type, lambda field: field["shape"] == shape)
+
+    def pixel_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's sizes in pixels; none for an unknown type."""
+        return self._keys(primitive_type, lambda field: field.get("unit") == "px")
+
+    def nullable_keys(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's fields that can be none, as an empty fill."""
+        return self._keys(primitive_type, lambda field: field.get("nullable", False))
+
+    def keys_with_entity_value(self, primitive_type: str) -> frozenset[str]:
+        """Return the keys of a type's fields that can show the value of an entity."""
+        return self._keys(primitive_type, lambda field: field.get("entityValue", False))
+
+    def _keys(
+        self, primitive_type: str, is_wanted: Callable[[dict[str, Any]], bool]
+    ) -> frozenset[str]:
         definition = self._definitions.get(primitive_type)
         if definition is None:
             return frozenset()
         return frozenset(
-            field["key"] for field in definition["fields"] if field["shape"] == shape
+            field["key"] for field in definition["fields"] if is_wanted(field)
         )
 
     def coordinate_keys(self, primitive_type: str) -> frozenset[str]:
         """Return the keys of a type's position fields; none for an unknown type."""
         return self.keys_of_shape(primitive_type, "coordinate")
+
+    @cached_property
+    def dithered_types(self) -> frozenset[str]:
+        """Return the types that start with dots, such as photos."""
+        return frozenset(
+            primitive_type
+            for primitive_type, definition in self._definitions.items()
+            if definition.get("dithering", False)
+        )
+
+    def allows_automatic_placement(self, primitive_type: str) -> bool:
+        """Return whether an automatic container can place a type directly."""
+        return bool(self._definitions[primitive_type]["automaticPlacement"])
 
     def normalize(
         self,
@@ -247,15 +350,25 @@ class PrimitiveRegistry:
             not isinstance(primitive_type, str)
             or primitive_type not in self._definitions
         ):
-            fail(f"Unsupported primitive type: {primitive_type}")
+            fail(f"primitive.type: Unsupported primitive type: {primitive_type}")
         definition = self._definitions[primitive_type]
         normalized: dict[str, Any] = {"type": primitive_type}
         for field in definition["fields"]:
-            normalized[field["key"]] = self._normalize_field(
-                field, primitive, (width, height), relative=relative
-            )
+            try:
+                value = self._normalize_field(
+                    field, primitive, (width, height), relative=relative
+                )
+            except DashboardValidationError as err:
+                err.field = field["key"]
+                raise
+            # Older dashboards stay as they are: an unset field of Studio is not stored.
+            if value is not None or not field.get("studio"):
+                normalized[field["key"]] = value
         if not expressed & self.coordinate_keys(primitive_type):
-            self.check_geometry(normalized)
+            try:
+                self.check_geometry(normalized)
+            except DashboardValidationError as err:
+                fail(f"primitive: {err}")
         return normalized
 
     def normalize_field(
@@ -282,7 +395,8 @@ class PrimitiveRegistry:
 
     def field(self, primitive_type: str, key: str) -> dict[str, Any]:
         """One field definition; raises `KeyError` for an unknown type or field."""
-        for field in self._definitions[primitive_type]["fields"]:
+        fields: list[dict[str, Any]] = self._definitions[primitive_type]["fields"]
+        for field in fields:
             if field["key"] == key:
                 return deepcopy(field)
         raise KeyError(key)
@@ -366,6 +480,11 @@ class PrimitiveRegistry:
         definition = self._definitions[primitive["type"]]
         return _without_unset(definition["fields"], primitive)
 
+    def without_studio_fields(self, element: dict[str, Any]) -> dict[str, Any]:
+        """Return an element without the fields that only Studio knows, not ODL."""
+        own = self._keys(element["type"], lambda field: field.get("studio", False))
+        return {key: value for key, value in element.items() if key not in own}
+
     def check_geometry(self, value: dict[str, Any]) -> None:
         """Reject a box or line whose fields, taken together, draw nothing."""
         primitive_type = value["type"]
@@ -402,6 +521,16 @@ def _check_number(
     return integer(value, name, minimum, maximum)
 
 
+def _check_slider(
+    field: dict[str, Any],
+    value: object,
+    name: str,
+    display: tuple[int, int],
+    relative: bool,  # noqa: FBT001
+) -> float | None:
+    return _check_number(field, value, name, display, relative) or None
+
+
 def _check_coordinate(
     field: dict[str, Any],
     value: object,
@@ -420,6 +549,9 @@ def _check_enum(
     _display: tuple[int, int],
     _relative: bool,  # noqa: FBT001
 ) -> Any:
+    if isinstance(value, str):
+        # Older dashboards and files may hold a value the field used to offer.
+        value = field.get("aliases", {}).get(value, value)
     if value not in field["options"]:
         fail(f"{name} is invalid")
     return value
@@ -435,8 +567,21 @@ def _check_color(
     return color(value, name, allow_none=bool(field.get("nullable")))
 
 
+def _check_image(
+    field: dict[str, Any],
+    value: object,
+    name: str,
+    _display: tuple[int, int],
+    _relative: bool,  # noqa: FBT001
+) -> str:
+    if isinstance(value, str) and LONG_ADDRESS.match(value):
+        return string(value, name, MAX_EMBEDDED_LENGTH)
+    return _normalize_text(field, value, name)
+
+
 _CHECKS: dict[str, Check] = {
     "number": _check_number,
+    "slider": _check_slider,
     "coordinate": _check_coordinate,
     "boolean": lambda _f, value, name, _d, _r: boolean(value, name),
     "enum": _check_enum,
@@ -444,11 +589,12 @@ _CHECKS: dict[str, Check] = {
     "flags": lambda field, value, name, _d, _r: _flags(value, field["options"], name),
     "font": lambda _f, value, name, _d, _r: _font(value, name),
     "icon": lambda _f, value, name, _d, _r: _icon(value, name),
+    "image": _check_image,
     "points": lambda _f, value, name, display, relative: _points(
         value, name, display, relative=relative
     ),
     "icons": lambda _f, value, name, _d, _r: _icons(value, name),
-    "entity": lambda _f, value, name, _d, _r: _entity_id(value, name),
+    "entity": lambda _f, value, name, _d, _r: entity_id(value, name),
 }
 
 
@@ -483,7 +629,8 @@ def _flags(value: object, options: list[str], name: str) -> str:
     return ",".join(option for option in options if option in chosen)
 
 
-def _entity_id(value: object, name: str) -> str:
+def entity_id(value: object, name: str) -> str:
+    """Return the id of an entity, which Home Assistant need not have."""
     text = string(value, name, ENTITY_ID_LENGTH)
     if ENTITY_ID_PATTERN.fullmatch(text) is None:
         fail(f"{name} must be an entity id such as sensor.temperature")
@@ -499,9 +646,9 @@ def _font(value: object, name: str) -> str:
 def _points(
     value: object, name: str, display: tuple[int, int], *, relative: bool
 ) -> list[list[int]]:
-    """Return a list of at least three [x, y] pairs."""
-    if not isinstance(value, list) or not 3 <= len(value) <= MAX_POINTS:
-        fail(f"{name} must have between 3 and {MAX_POINTS} points")
+    """Return a list of enough [x, y] pairs."""
+    if not isinstance(value, list) or not MIN_POINTS <= len(value) <= MAX_POINTS:
+        fail(f"{name} must have between {MIN_POINTS} and {MAX_POINTS} points")
     points: list[list[int]] = []
     for index, pair in enumerate(value):
         if not isinstance(pair, list | tuple) or len(pair) != 2:
@@ -559,3 +706,8 @@ def _normalize_text(field: dict[str, Any], value: object, name: str) -> str:
 DEFAULT_PRIMITIVES: Final = PrimitiveRegistry.from_directory(
     BUILTIN_PRIMITIVE_DIRECTORY
 )
+
+
+def is_photo(element: dict[str, Any]) -> bool:
+    """Return whether an ODL element starts with dots."""
+    return element.get("type") in DEFAULT_PRIMITIVES.dithered_types

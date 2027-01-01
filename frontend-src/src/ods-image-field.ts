@@ -2,13 +2,14 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { emit, type OdsEvent } from "./events";
 import { imageKind } from "./image-source";
+import { isKeptPicture } from "./kept-picture";
+import { PHOTO_ACCEPT } from "./photo-file";
 import { strings } from "./strings";
 import { baseStyles, fieldStyles } from "./studio-styles";
 import type { HomeAssistant, PrimitiveField } from "./types";
+import "./ods-file-drop";
 import "./ods-image-picker";
-import "./ods-popover";
-
-const REOPEN_GUARD_MS = 250;
+import { REOPEN_GUARD_MS } from "./ods-popover";
 
 const KIND_ICONS = {
   entity: "mdi:cctv",
@@ -20,7 +21,7 @@ const KIND_ICONS = {
 /**
  * The picture of an image element: the source it has, which opens the picker with the
  * media browser, the camera and image entities and a field for an address. It reports the
- * stored source with `primitive-field-change`.
+ * stored source with `primitive-field-change`, and a photo to upload with `photo-pick`.
  */
 @customElement("ods-image-field")
 export class OdsImageField extends LitElement {
@@ -85,6 +86,11 @@ export class OdsImageField extends LitElement {
     this.close();
   }
 
+  private onFiles(event: OdsEvent<"files-pick">): void {
+    event.stopPropagation();
+    emit(this, "photo-pick", { files: event.detail.files });
+  }
+
   private renderPicker(): TemplateResult | typeof nothing {
     if (!this.anchor) return nothing;
     return html`
@@ -104,20 +110,30 @@ export class OdsImageField extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const kind = imageKind(this.value);
+    const { value } = this;
+    const kind = imageKind(value);
+    const shown = isKeptPicture(value) ? strings.keptPicture.place : value;
     return html`
-      <span class="field-label">${this.field.label}</span>
-      <button
-        type="button"
-        class="box trigger ${this.disabled ? "disabled" : ""}"
-        aria-label=${this.field.label}
-        aria-haspopup="dialog"
-        title=${this.value}
-        @click=${this.openPicker}
+      <ods-file-drop
+        compact
+        .label=${strings.photo.upload}
+        .accept=${PHOTO_ACCEPT}
+        .disabled=${this.disabled}
+        @files-pick=${this.onFiles}
       >
-        <ha-icon icon=${KIND_ICONS[kind]}></ha-icon>
-        <span class="name">${this.value || strings.imagePicker.empty}</span>
-      </button>
+        <span class="field-label" slot="label">${this.field.label}</span>
+        <button
+          type="button"
+          class="box trigger ${this.disabled ? "disabled" : ""}"
+          aria-label=${this.field.label}
+          aria-haspopup="dialog"
+          title=${shown}
+          @click=${this.openPicker}
+        >
+          <ha-icon icon=${KIND_ICONS[kind]}></ha-icon>
+          <span class="name">${shown || strings.imagePicker.empty}</span>
+        </button>
+      </ods-file-drop>
       ${this.renderPicker()}
     `;
   }

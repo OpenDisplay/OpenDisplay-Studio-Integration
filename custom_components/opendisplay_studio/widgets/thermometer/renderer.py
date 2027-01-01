@@ -17,8 +17,12 @@ from custom_components.opendisplay_studio.sdk import (
     dial,
     fit_text,
     line_height,
+    needs_number,
     number_of,
+    number_text,
     readings_of,
+    scale_of,
+    show_old_data,
     spans_of,
 )
 
@@ -61,11 +65,6 @@ class Plan:
     radius: int
     center: tuple[int, int]
     texts: Texts
-
-
-def _scale(options: dict[str, Any]) -> tuple[float, float]:
-    low, high = float(options["min"]), float(options["max"])
-    return (low, high) if high > low else (low, low + 1)
 
 
 def _texts(radius: int, reading: Reading, *, show_name: bool) -> Texts:
@@ -173,7 +172,9 @@ def _ticks(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, Any
     return elements
 
 
-def _labels(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, Any]]:
+def _labels(
+    plan: Plan, scale: Dial, step: float, ink: str, language: str
+) -> list[dict[str, Any]]:
     if scale.radius < LABELS_FROM_RADIUS:
         return []
     size = clamp(round(scale.radius * 0.11), MIN_TEXT, 16)
@@ -184,7 +185,7 @@ def _labels(plan: Plan, scale: Dial, step: float, ink: str) -> list[dict[str, An
         labels.append(
             {
                 "type": "text",
-                "value": f"{value:g}",
+                "value": number_text(f"{value:g}", language),
                 "x": x,
                 "y": y,
                 "size": size,
@@ -242,18 +243,24 @@ def _needle(
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the thermometer of the picked entity, or say that none is picked."""
     look = Look.of(context)
     if not context.sources["entities"]:
         return compose(context, look.message(context.box, context.t("choose_entity")))
+    entity = context.data["entities"][0]
+    if needs_number(entity):
+        return compose(
+            context, look.message(context.box, context.t("choose_attribute"))
+        )
     options = context.options
     reading = readings_of(context, look.ink)[0]
     plan = _plan(context, reading)
     elements = compose(context, {"type": "column", **look.frame(), "children": []})
     if plan.radius < MIN_RADIUS:
         return elements
-    low, high = _scale(options)
+    low, high = scale_of(options)
     outer = Dial(*plan.center, plan.radius, START, SWEEP, low, high)
     spans = spans_of(options["ranges"], low, high)
     band_width = clamp(round(plan.radius * 0.06), 3, 8) if spans else 0
@@ -270,8 +277,8 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     elements += dial.band(scale, scale.start, scale.end, thickness=RING, color=look.ink)
     elements += _ticks(plan, scale, step, look.ink)
     if options["showLabels"]:
-        elements += _labels(plan, scale, step, look.ink)
-    number = number_of(context.data["entities"][0]["state"])
+        elements += _labels(plan, scale, step, look.ink, context.language)
+    number = number_of(entity["state"])
     if number is not None:
         elements += _needle(plan, scale, number, options["needleColor"], look.ink)
     if options["showValue"]:

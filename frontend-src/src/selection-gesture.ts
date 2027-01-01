@@ -1,49 +1,83 @@
+import { columnLines } from "./column-grid";
 import { boundingBox } from "./container-ops";
+import { freeStep, hasFullSide, isFull } from "./display-fill";
 import {
   itemBounds,
+  snapToGrid,
   transformItem,
   translateItem,
   workingArea,
   type ResizeItemOptions,
 } from "./geometry";
-import { remeasured } from "./primitive-shape";
+import { clamp } from "./math";
+import {
+  editablePoints,
+  movePoint,
+  pointsBeside,
+  withEditablePoints,
+  type Point,
+} from "./polygon-points";
+import { positionRange } from "./primitives";
 import type { ResizeHandle } from "./resize";
 import {
+  drawnRotation,
+  ownSeenBox,
+  seenPlaces,
+  turnAround,
+  type PicturedTurns,
+  type SeenPlaces,
+} from "./seen-places";
+import { isStorable, roomFor, stepWithin, type Room } from "./stored-limits";
+import {
   absoluteBox,
-  containerBox,
+  arrangedBox,
   intersects,
   isContainer,
+  isDebugGrid,
   locate,
   withOffsets,
+  type MeasuredBounds,
+  type MeasuredBox,
   type Offset,
+  type Placed,
 } from "./tree";
 import {
   alignmentGuides,
+  columnAdjustment,
   draggedEdge,
+  pointOnColumns,
   resizeSnapAdjustment,
   snapAdjustment,
   spacingMarks,
+  type Axis,
+  type ColumnLines,
   type Guide,
   type SnapTargets,
   type SpacingMark,
   type StickyState,
 } from "./snapping";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
-
-/**
- * What the backend measured for an item. `absolute` marks a box whose place, not only
- * whose size, is the backend's: an element positioned by an expression is where the
- * expression put it, which the panel cannot work out from the stored literal.
- */
-export interface MeasuredBox extends ItemBounds {
-  absolute?: boolean;
-}
-
-/** What the backend measured for an item, if it has rendered it. */
-export type MeasuredBounds = (item: StudioItem) => MeasuredBox | undefined;
+import { ownTurn, resizedBox, targetsBack, turnGuide } from "./turned-resize";
+import {
+  after,
+  seenFrom,
+  seenStep,
+  storedStep,
+  turnBack,
+  turnBox,
+  turnPoint,
+  turnVector,
+  type Turn,
+} from "./turned-space";
+import type {
+  Dashboard,
+  ItemBounds,
+  PrimitiveDefinition,
+  PrimitiveItem,
+  StudioItem,
+} from "./types";
 
 /** The box of an item on the display, from its fields or, where it is driven, the backend's. */
-export const displayBoxOf = (
+const displayBoxOf = (
   item: StudioItem,
   offset: Offset,
   measured?: MeasuredBox
@@ -56,8 +90,36 @@ export const displayBoxOf = (
       height: measured.height,
     };
   }
-  return absoluteBox(itemBounds(item, measured), offset);
+  const box = itemBounds(item, measured);
+  // The debug grid covers the display, whatever it is in.
+  return isDebugGrid(item) ? box : absoluteBox(box, offset);
 };
+
+/**
+ * Where an item is on the canvas. An item in an automatic container is where the backend
+ * put it, and nowhere without a frame.
+ */
+export const placedBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined =>
+  placed.arranged
+    ? arrangedBox(placed, measure)
+    : displayBoxOf(placed.item, placed.offset, measure(placed.item));
+
+/** The same for where it is seen, which is another place when it or a container is turned. */
+export const seenBox = (
+  placed: Placed,
+  measure: MeasuredBounds,
+  seen: SeenPlaces
+): ItemBounds | undefined => {
+  const box = placedBox(placed, measure);
+  return box && seen.boxOf(placed.item, box);
+};
+
+/** Whether the backend left an item no room: it draws nothing and cannot be pointed at. */
+export const isZeroSized = (placed: Placed, box: ItemBounds): boolean =>
+  placed.arranged && (box.width <= 0 || box.height <= 0);
 
 /** One item taking part in a drag, as it was when the drag began. */
 export interface MoveTarget {
@@ -65,13 +127,21 @@ export interface MoveTarget {
   /** Where the origin of the container it is in lies on the display. */
   offset: Offset;
   measured?: ItemBounds;
+  /** The picture that it was in then, which says how it was turned. */
+  picture?: PicturedTurns;
+  /** The turns of the containers around it, the same for all targets. */
+  around?: Turn;
+  /** How far it can go before the backend refuses its place. */
+  room: Room;
 }
 
 /** The targets of a drag: each selected item with where it sits. */
 export const moveTargets = (
   dashboard: Dashboard,
   ids: string[],
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): MoveTarget[] =>
   ids.flatMap((id) => {
     const found = locate(dashboard.items, id);
@@ -81,17 +151,83 @@ export const moveTargets = (
         original: structuredClone(found.item),
         offset: found.offset,
         measured: measure(found.item),
+        picture,
+        around: turnAround(dashboard.items, id, picture),
+        room: roomFor(found.item, dashboard.display, definitions),
       },
     ];
   });
 
-/** The box around the targets as they were when the drag began, on the display. */
-const targetsBox = (targets: MoveTarget[]): ItemBounds =>
-  boundingBox(
-    targets.map((target) =>
-      absoluteBox(itemBounds(target.original, target.measured), target.offset)
-    )
+/**
+ * One point of a polygon or a line dragged by `by` display pixels, as far as it can be stored;
+ * the others stay where they are. Nothing where the two ends of a line would meet. With
+ * `columns` it snaps to them, and to the level of the points beside it, instead of the snap
+ * size.
+ */
+export const dragPoint = (
+  item: PrimitiveItem,
+  index: number,
+  by: Offset,
+  dashboard: Dashboard,
+  options: ResizeItemOptions,
+  columns?: ColumnLines
+): PrimitiveItem | undefined => {
+  const { offset = { x: 0, y: 0 }, snapEnabled, definitions = [] } = options;
+  const { display } = dashboard;
+  const points = editablePoints(item.primitive);
+  if (!points) return undefined;
+  const [x, y] = points[index];
+  const beside = pointsBeside(points, index);
+  const placed = (axis: Axis, value: number): number => {
+    const shift = offset[axis];
+    const onDisplay = value + by[axis] + shift;
+    if (!snapEnabled || !columns) {
+      return snapToGrid(onDisplay, dashboard, snapEnabled) - shift;
+    }
+    const levels = beside.map((point) => point[axis === "x" ? 0 : 1] + shift);
+    return pointOnColumns(onDisplay, by[axis], columns[axis], levels) - shift;
+  };
+  const target: Point = [
+    clamp(placed("x", x), ...positionRange(display.width)),
+    clamp(placed("y", y), ...positionRange(display.height)),
+  ];
+  const primitive = withEditablePoints(
+    item.primitive,
+    movePoint(points, index, target)
   );
+  const moved = { ...item, primitive };
+  return isStorable(moved, display, definitions) ? moved : undefined;
+};
+
+/** The targets that a drag can move along an axis. */
+const freeAlong = (targets: MoveTarget[], axis: Axis): MoveTarget[] =>
+  targets.filter(({ original }) => !isFull(original, axis));
+
+/**
+ * The box around the targets as they are seen on the display, as `items` or else as they
+ * were when the drag began. What is as long as the display along an axis does not count
+ * there, unless all are.
+ */
+const targetsBox = (
+  targets: MoveTarget[],
+  items: StudioItem[] = targets.map(({ original }) => original)
+): ItemBounds => {
+  const around = (axis: Axis): ItemBounds => {
+    const free = freeAlong(targets, axis);
+    const counting = free.length > 0 ? free : targets;
+    return boundingBox(
+      counting.flatMap(({ original, measured, offset, picture, around }) => {
+        const item = items.find(({ id }) => id === original.id);
+        if (!item) return [];
+        const seen = ownSeenBox(item, itemBounds(item, measured), picture);
+        return [seenFrom(around, absoluteBox(seen, offset))];
+      })
+    );
+  };
+  const { x, width } = around("x");
+  const { y, height } = around("y");
+  return { x, y, width, height };
+};
 
 export interface SnappedResize {
   item: StudioItem;
@@ -99,24 +235,11 @@ export interface SnappedResize {
   guides: Guide[];
 }
 
-/** The box of `item` on the display; text and codes take the size they were measured at. */
-const resizedBox = (
-  original: StudioItem,
-  item: StudioItem,
-  measured: ItemBounds | undefined,
-  offset: Offset
-): ItemBounds => {
-  const size =
-    measured && original.kind === "primitive" && item.kind === "primitive"
-      ? remeasured(original.primitive, item.primitive, measured)
-      : measured;
-  return absoluteBox(itemBounds(item, size), offset);
-};
-
 /**
  * `original` resized by dragging `handle` by (dx, dy). With `targets`, the dragged edges
  * are pulled onto the lines of the siblings and the parent when they come close, and the
- * lines they then share are returned as guides. Without them it is the plain resize.
+ * lines they then share are returned as guides. Without them it is the plain resize. A full
+ * side of a container stays as it is, so there are no proportions to keep and no guides along it.
  */
 export const resizeWithSnapping = (
   original: StudioItem,
@@ -128,23 +251,36 @@ export const resizeWithSnapping = (
   targets?: SnapTargets
 ): SnappedResize => {
   const offset = options.offset ?? { x: 0, y: 0 };
+  const keepsAspect = shiftKey && !hasFullSide(original);
   const run = (dx: number, dy: number, snapEnabled: boolean): StudioItem =>
     transformItem(
       original,
-      { mode: "resize", handle, shiftKey },
+      { mode: "resize", handle, shiftKey: keepsAspect },
       dx,
       dy,
       dashboard,
       { ...options, snapEnabled }
     );
-  const boxOf = (item: StudioItem): ItemBounds =>
-    resizedBox(original, item, options.measured, offset);
-  const first = run(delta.dx, delta.dy, options.snapEnabled);
+  const boxOf = (item: StudioItem): ItemBounds => {
+    const box = resizedBox(original, item, options.measured, offset);
+    if (!options.turn) return box;
+    // Where it would be upright if it still turned about the first point.
+    const seen = turnBox(ownTurn(item, box, options.picture), box);
+    return turnBox(turnBack(options.turn), seen);
+  };
+  const guidesAt = (box: ItemBounds): Guide[] =>
+    targets
+      ? alignmentGuides(box, targets).filter(
+          ({ axis }) => !isFull(original, axis)
+        )
+      : [];
+  const isRounded = options.snapEnabled && !targets?.columns;
+  const first = run(delta.dx, delta.dy, isRounded);
   if (!targets || !options.snapEnabled) return { item: first, guides: [] };
   const firstBox = boxOf(first);
   const pull = resizeSnapAdjustment(firstBox, handle, targets);
   if (pull.dx === 0 && pull.dy === 0) {
-    return { item: first, guides: alignmentGuides(firstBox, targets) };
+    return { item: first, guides: guidesAt(firstBox) };
   }
   // The grid has already rounded the edges; ask for them where they are, plus the pull,
   // and without the grid so it does not round the pull away.
@@ -153,56 +289,112 @@ export const resizeWithSnapping = (
     (draggedEdge(firstBox, handle, axis) ?? 0) -
     (draggedEdge(startBox, handle, axis) ?? 0);
   const pulled = run(moved("x") + pull.dx, moved("y") + pull.dy, false);
-  return { item: pulled, guides: alignmentGuides(boxOf(pulled), targets) };
+  return { item: pulled, guides: guidesAt(boxOf(pulled)) };
+};
+
+/**
+ * The same for an element as it is seen: `delta`, `targets` and the guides are those of the
+ * display. An upright one is resized as it is.
+ */
+export const resizeAsSeen = (
+  original: StudioItem,
+  handle: ResizeHandle,
+  shiftKey: boolean,
+  delta: { dx: number; dy: number },
+  dashboard: Dashboard,
+  options: ResizeItemOptions,
+  targets?: SnapTargets
+): SnappedResize => {
+  const { offset = { x: 0, y: 0 }, measured, picture, around } = options;
+  if (drawnRotation(original, picture) === 0 && !around) {
+    return resizeWithSnapping(
+      original,
+      handle,
+      shiftKey,
+      delta,
+      dashboard,
+      options,
+      targets
+    );
+  }
+  const box = absoluteBox(itemBounds(original, measured), offset);
+  const own = ownTurn(original, box, picture);
+  const turn = around ? after(around, own) : own;
+  const back = turnBack(turn);
+  const { x, y } = turnVector(back, { x: delta.dx, y: delta.dy });
+  const gridOrigin = turnPoint(back, workingArea(dashboard));
+  const { item, guides } = resizeWithSnapping(
+    original,
+    handle,
+    shiftKey,
+    { dx: x, dy: y },
+    dashboard,
+    { ...options, turn: own, gridOrigin },
+    targets && targetsBack(turn, targets)
+  );
+  return { item, guides: guides.map((guide) => turnGuide(turn, guide)) };
 };
 
 /**
  * What the moved items snap to: the visible siblings of the main item and the box they
- * live in, a container or the working area, all on the display.
+ * live in, a container or the working area, all where they are seen on the display. Directly on
+ * the display that includes the column grid.
  */
 export const snapTargetsFor = (
   dashboard: Dashboard,
   movingIds: string[],
   primaryId: string,
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
 ): SnapTargets | undefined => {
   const primary = locate(dashboard.items, primaryId);
   if (!primary) return undefined;
+  const seen = seenPlaces(dashboard.items, picture);
   const parentId = primary.parent?.id;
   const siblings = withOffsets(dashboard.items)
     .filter((placed) => placed.parent?.id === parentId)
     .filter((placed) => !placed.item.hidden)
     .filter((placed) => !movingIds.includes(placed.item.id))
-    .flatMap((placed) => {
-      const box = isContainer(placed.item)
-        ? containerBox(placed)
-        : absoluteBox(
-            itemBounds(placed.item, measure(placed.item)),
-            placed.offset
-          );
-      return box ? [box] : [];
-    });
+    .flatMap((placed) => seenBox(placed, measure, seen) ?? []);
   const parent = primary.parent
-    ? parentBox(dashboard, primary.parent.id)
+    ? parentBox(dashboard, primary.parent.id, seen)
     : workingArea(dashboard);
-  return parent ? { siblings, parent } : undefined;
+  const columns = primary.parent ? undefined : columnLines(dashboard.display);
+  return parent ? { siblings, parent, columns } : undefined;
 };
 
 const parentBox = (
   dashboard: Dashboard,
-  id: string
+  id: string,
+  seen: SeenPlaces
 ): ItemBounds | undefined => {
   const found = locate(dashboard.items, id);
-  return found && isContainer(found.item)
-    ? absoluteBox(itemBounds(found.item), found.offset)
-    : undefined;
+  if (!found || !isContainer(found.item)) return undefined;
+  const { item, offset } = found;
+  return seen.boxOf(item, absoluteBox(itemBounds(item), offset));
 };
 
 /**
- * The selection `dx`/`dy` display pixels into a drag. The main item snaps to the grid
+ * Moves a new element, directly on the display, to a column and a row that are close. Nobody
+ * has placed it yet, so it begins at them and never hangs out of the working area for it.
+ */
+export const pullToColumns = (item: StudioItem, dashboard: Dashboard): void => {
+  const columns = columnLines(dashboard.display);
+  if (!columns) return;
+  const area = workingArea(dashboard);
+  const { dx, dy } = columnAdjustment(itemBounds(item), columns, area);
+  translateItem(item, dx, dy);
+};
+
+/**
+ * The selection `dx`/`dy` display pixels into a drag. The main item snaps to the snap size
  * and stays in the working area; every other item moves by exactly as much as it did,
- * so a selection keeps its shape. With `snap`, the selection is pulled to the lines of its
- * siblings and parent that come within reach, which takes the place of the grid there.
+ * so a selection keeps its shape. Only a full side of a container stays where it is. With
+ * `snap`, the selection as a whole is pulled to the lines of its siblings, its parent and the
+ * columns that come within reach, which takes the place of the snap size there. Where there
+ * are columns, the snap size does not count at all. A selection stops where a place in it
+ * could not be stored. An element alone can still leave its container, whose limits are not
+ * those of the next one, so `settleDrop` limits it at the end.
  */
 export const moveSelection = (
   targets: MoveTarget[],
@@ -216,38 +408,47 @@ export const moveSelection = (
 ): StudioItem[] => {
   const primary = targets.find((target) => target.original.id === primaryId);
   if (!primary) return [];
-  const moved = transformItem(
-    primary.original,
-    { mode: "move" },
-    dx,
-    dy,
-    dashboard,
-    { snapEnabled, offset: primary.offset, measured: primary.measured }
-  );
-  const before = itemBounds(primary.original, primary.measured);
-  const after = itemBounds(moved, primary.measured);
-  let actualX = after.x - before.x;
-  let actualY = after.y - before.y;
+  const { original, offset, measured, picture, around } = primary;
+  const before = itemBounds(original, measured);
+  const stepOf = (isOnGrid: boolean): Offset => {
+    const options = {
+      snapEnabled: isOnGrid,
+      offset,
+      measured,
+      picture,
+      around,
+    };
+    const move = { mode: "move" } as const;
+    const item = transformItem(original, move, dx, dy, dashboard, options);
+    const moved = itemBounds(item, measured);
+    return seenStep(around, { x: moved.x - before.x, y: moved.y - before.y });
+  };
+  let { x: actualX, y: actualY } = stepOf(snapEnabled && !snap?.columns);
   if (snap && snapEnabled && !primary.original.locked) {
     const box = targetsBox(targets);
     const pull = snapAdjustment(
       { ...box, x: box.x + dx, y: box.y + dy },
       snap,
-      sticky
+      sticky,
+      { dx: actualX - dx, dy: actualY - dy }
     );
-    if (pull.dx !== 0) actualX = dx + pull.dx;
-    if (pull.dy !== 0) actualY = dy + pull.dy;
+    // Where nothing pulls it, it goes no farther than any element can.
+    const free = stepOf(false);
+    actualX = pull.dx === 0 ? free.x : dx + pull.dx;
+    actualY = pull.dy === 0 ? free.y : dy + pull.dy;
   }
-  return targets.map((target) => {
-    if (
-      target.original.id === primaryId &&
-      actualX === after.x - before.x &&
-      actualY === after.y - before.y
-    ) {
-      return moved;
-    }
-    const copy = structuredClone(target.original);
-    if (!copy.locked) translateItem(copy, actualX, actualY);
+  const roomsAlong = (axis: Axis): Room[] =>
+    freeAlong(targets, axis)
+      .filter(({ original }) => targets.length > 1 && !original.locked)
+      .map(({ room }) => room);
+  const wanted = storedStep(around, { x: actualX, y: actualY });
+  const step = freeStep(primary.original, wanted);
+  const { x } = stepWithin(step, roomsAlong("x"));
+  const { y } = stepWithin(step, roomsAlong("y"));
+  return targets.map(({ original }) => {
+    const copy = structuredClone(original);
+    const own = freeStep(copy, { x, y });
+    if (!copy.locked) translateItem(copy, own.x, own.y);
     return copy;
   });
 };
@@ -258,13 +459,10 @@ export const movedGuides = (
   moved: StudioItem[],
   snap: SnapTargets
 ): Guide[] => {
-  const boxes = targets.flatMap((target) => {
-    const item = moved.find((entry) => entry.id === target.original.id);
-    return item
-      ? [absoluteBox(itemBounds(item, target.measured), target.offset)]
-      : [];
-  });
-  return boxes.length > 0 ? alignmentGuides(boundingBox(boxes), snap) : [];
+  if (moved.length === 0) return [];
+  return alignmentGuides(targetsBox(targets, moved), snap).filter(
+    ({ axis }) => freeAlong(targets, axis).length > 0
+  );
 };
 
 /** The badges for the equal gaps between the moved items and their siblings. */
@@ -273,60 +471,75 @@ export const movedSpacing = (
   moved: StudioItem[],
   snap: SnapTargets
 ): SpacingMark[] => {
-  const boxes = targets.flatMap((target) => {
-    const item = moved.find((entry) => entry.id === target.original.id);
-    return item
-      ? [absoluteBox(itemBounds(item, target.measured), target.offset)]
-      : [];
-  });
-  return boxes.length > 0
-    ? spacingMarks(boundingBox(boxes), snap.siblings)
-    : [];
+  if (moved.length === 0) return [];
+  return spacingMarks(targetsBox(targets, moved), snap.siblings).filter(
+    ({ axis }) => freeAlong(targets, axis).length > 0
+  );
 };
 
-/** The box of an item on the display. */
+/** The upright box of an item on the display. */
 export const displayBox = (
   dashboard: Dashboard,
   id: string,
   measure: MeasuredBounds
 ): ItemBounds | undefined => {
-  const found = locate(dashboard.items, id);
-  if (!found) return undefined;
-  return displayBoxOf(found.item, found.offset, measure(found.item));
+  const placed = withOffsets(dashboard.items).find(
+    (entry) => entry.item.id === id
+  );
+  return placed && placedBox(placed, measure);
 };
 
-/** One box around all the items, on the display. */
+/** One box around all the items as they are seen, on the display. */
 export const selectionBox = (
-  dashboard: Dashboard,
+  { items }: Dashboard,
   ids: string[],
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
 ): ItemBounds | undefined => {
-  const boxes = ids.flatMap((id) => displayBox(dashboard, id, measure) ?? []);
+  const seen = seenPlaces(items, picture);
+  const boxes = withOffsets(items)
+    .filter(({ item }) => ids.includes(item.id))
+    .flatMap((placed) => seenBox(placed, measure, seen) ?? []);
   return boxes.length > 0 ? boundingBox(boxes) : undefined;
 };
 
 /**
- * The items a marquee touches at the level being edited: the top level, or the children
- * of the group that was entered. A group or container counts as one item.
+ * What can be seen at the level being edited: the top level, or the children of the group that
+ * was entered. A group or container counts as one item.
  */
+const selectable = (
+  { items }: Dashboard,
+  enteredGroupId: string | undefined
+): Placed[] => {
+  const entered = enteredGroupId
+    ? locate(items, enteredGroupId)?.item
+    : undefined;
+  const level = entered && isContainer(entered) ? entered.id : undefined;
+  return withOffsets(items).filter(
+    ({ parent, concealed }) => parent?.id === level && !concealed
+  );
+};
+
+/** Everything that can be selected together, the lowest layer first. */
+export const selectableIds = (
+  dashboard: Dashboard,
+  enteredGroupId: string | undefined
+): string[] => selectable(dashboard, enteredGroupId).map(({ item }) => item.id);
+
+/** The items a marquee touches at the level being edited. */
 export const marqueeSelection = (
   dashboard: Dashboard,
   marquee: ItemBounds,
   enteredGroupId: string | undefined,
-  measure: MeasuredBounds
+  measure: MeasuredBounds,
+  picture?: PicturedTurns
 ): string[] => {
-  const entered = enteredGroupId
-    ? locate(dashboard.items, enteredGroupId)?.item
-    : undefined;
-  const level = entered && isContainer(entered) ? entered.id : undefined;
-  return withOffsets(dashboard.items)
-    .filter((placed) => (placed.parent?.id ?? undefined) === level)
-    .filter((placed) => !placed.item.hidden)
+  const seen = seenPlaces(dashboard.items, picture);
+  return selectable(dashboard, enteredGroupId)
     .filter((placed) => {
-      const box = isContainer(placed.item)
-        ? containerBox(placed)
-        : displayBoxOf(placed.item, placed.offset, measure(placed.item));
-      return box !== undefined && intersects(box, marquee);
+      const box = seenBox(placed, measure, seen);
+      if (!box || isZeroSized(placed, box)) return false;
+      return intersects(box, marquee);
     })
     .map((placed) => placed.item.id);
 };

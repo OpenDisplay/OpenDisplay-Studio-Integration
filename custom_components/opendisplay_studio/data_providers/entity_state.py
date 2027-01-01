@@ -10,9 +10,12 @@ from custom_components.opendisplay_studio.sdk.formatting import entity_icon
 from custom_components.opendisplay_studio.sdk.locale import state_word
 
 from . import DataProvider
+from .entity_attribute import async_with_attribute
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+    from . import IncompleteData
 
 
 def display_state(raw_state: str, language: str) -> str:
@@ -21,7 +24,11 @@ def display_state(raw_state: str, language: str) -> str:
 
 
 class EntityStateProvider(DataProvider):
-    """Current state, name, unit and icon of an entity."""
+    """
+    Current state, name, unit and icon of an entity.
+
+    With the parameter `attribute` it is the value of that attribute instead.
+    """
 
     name = "entity_state"
 
@@ -32,8 +39,18 @@ class EntityStateProvider(DataProvider):
         source_id: str,
         params: dict[str, Any],
         language: str,
+    ) -> dict[str, Any] | IncompleteData:
+        entity = self.current(hass, source_id, language)
+        attribute = params.get("attribute")
+        state = hass.states.get(source_id)
+        if state is None or not attribute:
+            return entity
+        return await async_with_attribute(hass, state, attribute, language, entity)
+
+    def current(
+        self, hass: HomeAssistant, source_id: str, language: str
     ) -> dict[str, Any]:
-        del params
+        """Return what Home Assistant knows now, without waiting for anything."""
         state = hass.states.get(source_id)
         if state is None:
             return self.placeholder(source_id)

@@ -5,6 +5,7 @@ description: A row or column of icons
 icon: mdi:dots-horizontal-circle-outline
 category: media
 geometry: point
+automaticPlacement: true
 fields:
   - key: icons
     label: Icons
@@ -41,6 +42,7 @@ fields:
   - key: spacing
     label: Spacing
     shape: number
+    sharedAs: icon_spacing
     min: 0
     max: 256
     optional: true
@@ -49,6 +51,7 @@ fields:
   - key: fill
     label: Color
     shape: color
+    sharedAs: color
     default: black
     section: appearance
   - key: anchor

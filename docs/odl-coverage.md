@@ -1,7 +1,9 @@
 # ODL coverage and renderer deltas
 
 Which ODL draw types the editor offers, and where the editor deliberately
-differs from `odl-renderer` (pinned in `manifest.json`, currently 0.5.13). The
+differs from `odl-renderer`. Studio's manifest allows `>=0.5.13`. The test requirements
+pin 0.5.13. The [baseline review](../ROADMAP.md#milestone-0--lean-taffy) compared that
+version with 0.5.19: only icons differ, and the maintainer approved the changes. The
 renderer is the truth: when its behaviour and the ODL documentation disagree,
 this file records the difference.
 
@@ -14,22 +16,35 @@ the backend validates from the same data.
 
 | Type | Geometry | Position and size | Other fields |
 |---|---|---|---|
-| `text` | point | x, y, size | value, color, anchor, max_width, truncate, font, align, spacing, stroke_width, stroke_fill, parse_colors |
+| `text` | point | x, y, size | value, color, anchor, max_width, truncate, font, align, spacing, stroke_width, stroke_fill, parse_colors; only in Studio: fit_height, min_size |
 | `multiline` | point | x, y, size, offset_y | value, delimiter, color, anchor, font, align, spacing, stroke_width, stroke_fill, parse_colors |
 | `rectangle` | box | x_start, y_start, x_end, y_end | fill, outline, width, radius, corners |
 | `rectangle_pattern` | pattern | x_start, y_start, x_size, y_size, x_offset, y_offset, x_repeat, y_repeat | fill, outline, width, radius, corners |
 | `line` | line | x_start, y_start, x_end, y_end | fill, width, dashed, dash_length, space_length |
 | `polygon` | points | points | fill, outline |
 | `circle` | point | x, y, radius | fill, outline, width |
-| `arc` | radial | x, y, radius, start_angle, end_angle | fill (pie slice), outline, width |
+| `arc` | radial | x, y, radius, start_angle, end_angle (degrees, also with a fraction) | fill (pie slice), outline, width |
 | `ellipse` | box | x_start, y_start, x_end, y_end | fill, outline, width |
 | `icon` | point | x, y, size | value, fill, anchor, stroke_width, stroke_fill |
 | `icon_sequence` | point | x, y, size | icons, direction, spacing, fill, anchor, stroke_width, stroke_fill |
 | `qrcode` | point | x, y, boxsize | data, border, color, bgcolor |
-| `dlimg` | image | x, y, xsize, ysize | url, resize_method, rotate |
+| `dlimg` | image | x, y, xsize, ysize | url, resize_method, rotate; only in Studio: focus_x, focus_y, brightness, contrast, color_strength |
 | `progress_bar` | box | x_start, y_start, x_end, y_end | progress, direction, background, fill, outline, width, show_percentage, font_name |
 | `plot` | box | x_start, y_start, x_end, y_end | data (1-4 series), duration, low, high, round_values, font, debug, ylegend, yaxis, xlegend, xaxis |
 | `debug_grid` | canvas | none | spacing, line_color, dashed, dash_length, space_length, show_labels, label_step, label_color, label_font_size, font |
+
+### In an automatic container
+
+A container that arranges its elements decides the position of a primitive, and often its
+size. LAYOUT.md has the [rules for each type](../LAYOUT.md#automatic-primitive-placement).
+Studio then sends absolute ODL as always, with these differences from the stored fields:
+
+- `text` and `multiline` get `exact_layout: true`, a `max_width` from their frame (`text`
+  only) and an anchor that starts at the top.
+- `icon` and `icon_sequence` get the anchor `la`.
+- A `rectangle` too small for its outline is filled with the color of the outline, and one with
+  single round corners gets a radius that fits.
+- A `progress_bar` or `plot` leaves out its percentage, labels or axes when they have no room.
 
 ### Rotation
 
@@ -38,23 +53,40 @@ in the Layout section). Left empty, it is not sent to the renderer, so a dashboa
 before the field existed is drawn exactly as it was.
 
 The renderer draws the element upright on a transparent layer the size of the canvas and
-turns that layer about the middle of what was drawn, so the pivot is the middle of the ink,
-not of the box the editor measures: a line of text has room above and below its letters,
+turns that layer about its `pivot`. Without one that is the middle of what was drawn, so of the
+ink, not of the box the editor measures: a line of text has room above and below its letters,
 and an arc has empty room in the quarter it does not cover. The backend therefore draws
-each turned primitive upright, finds its ink, and reports that point as `itemPivots` in
-`compose_preview` for the editor's frame to turn about. `dlimg` and `plot` are not measured
-this way (their ink depends on a download or on recorded history), so their frame turns
-about the middle of the box. `dlimg` also keeps its own `rotate`, which turns the picture
-inside its frame, not the element.
+each turned primitive upright, or every one if a container is turned, finds its ink, and reports its
+middle as `itemPivots` in `compose_preview` for the editor's frame to turn about.
+
+**Quarter turns are sharp.** At 90 or 270 degrees the renderer mixes colors if exactly one side
+of the ink is an odd number of pixels, because the middle then lies half a pixel off. For these
+elements Studio sends the middle rounded down to whole pixels as `pivot` (`pivots.py`). It
+measures the ink in the picture that is drawn, after the element was made smaller for the frame of
+a display. Everything that is sharp without a `pivot` gets none. This holds for every
+primitive and for the elements of Inklets, but not for one with a `mirror` or a `pivot` of its
+own, or one without `y` that lies below the element before it. The Code view shows the `pivot`
+too, unless a template can change more than whether the element is shown.
+
+`dlimg` and `plot` are not measured (their ink depends on a download or on recorded history).
+Their frame turns about the middle of the box, and a quarter turn can be a little soft. `dlimg`
+also keeps its own `rotate`, which turns the picture inside its frame, not the element.
+
+An Inklet can give an element a `pivot`. Two numbers are a point on the display, like `x` and `y`,
+and move with the margin of the picture.
 
 A turned element is drawn clipped by the display like any other, so one that is turned
 partly out of the picture shows only what is in view.
 
-### Not in the editor (yet)
+### Not in the editor
 
-- `diagram`, `mirror` and `pivot`: out of scope (ROADMAP phase 4).
-- Percentage coordinates (`"50%"`): every element is created with pixel
-  coordinates, and the validator rejects percentages.
+- `diagram` and `mirror`: out of scope (ROADMAP phase 4). `pivot` is not a field either: Studio
+  sets it by itself, see [Rotation](#rotation).
+- Percentage coordinates (`"50%"`): positions and sizes of an element are whole pixels, and the
+  validator rejects percentages, also from a template or an Inklet. The ODL tab always shows pixels.
+  For shares of the display, put the elements in a Row, Column or Grid as large as the display
+  (ROADMAP 16.18) and give them a size in percent.
+  In the renderer `100%` is one pixel past the last one.
 - Expressions inside a plot's series and axes: they are edited as literals. A
   template can drive any top-level field.
 - The `points` of a polygon cannot be an expression inside a container: the
@@ -90,6 +122,25 @@ renderer's own code paths:
   the anchor puts it: the first letter of a Pillow anchor is horizontal (left,
   middle, right), the second vertical (ascender or top, middle, baseline, bottom
   or descender). A multiline box is the union of its lines, `offset_y` apart.
+- **Text with several lines at a top or bottom anchor** (`lt`, `mt`, `rt`, `lb`, `mb` or
+  `rb`), typed or wrapped and without color markup. The renderer fails on these unless
+  the element has `exact_layout: true`, so the backend adds it (`exact_text.py`) and the
+  ODL tab shows it. Typed line breaks then stay when the text also wraps. The box is
+  the one the renderer places the text by: as wide as the widest line, spacing after its
+  last glyph included. Studio does not start with an `odl-renderer` that has no `exact_layout`,
+  such as the pinned 0.5.13 (`compat.py`).
+
+  The ODL tab shows `exact_layout` when the text has several lines at that moment. If a
+  template sets `value`, `size` or `max_width`, a text with one line now is shown without
+  it. ODL copied from there fails in the renderer once the text gets a second line. Add
+  `exact_layout: true` to such a copy, or use the anchor `lm`, `mm` or `rm`. Studio itself
+  checks the text at every render.
+- **Text that shrinks to its box** (`fit_height`). Its box is `max_width` by `fit_height`, placed by
+  the anchor. `exact_text.py` looks for the largest size from `size` down to `min_size` with which
+  all of it fits, and the ODL tab shows that size as `size`. One line is drawn as without a box.
+  Several lines, and color markup with a `max_width`, get `exact_layout: true`. With an angle of its
+  own, the text turns about the middle of the box, which the ODL tab shows as `pivot`. Text that is
+  too large at `min_size` hangs out, with a warning. In an automatic layout its frame is the box.
 - **QR code.** The renderer builds the code with `version=1` and `fit=True`, so
   the number of modules grows with the data (21 modules for a few bytes, 37 for a
   36-byte address, ...). The side in pixels is
@@ -115,14 +166,33 @@ arrives, and to move an element smoothly during a drag.
   which would read any file the process can and block the event loop. The
   backend (`images.py`) resolves `camera.*` and `image.*` entities, `/local/...`
   and `/media/<source>/...` to bytes (read in the executor, only inside the folders
-  Home Assistant serves, at most 16 MB) and leaves `http(s)://` addresses and
-  data URIs to the renderer. An image that cannot be loaded is left out and
-  reported as a warning; the renderer would fail the whole picture.
+  Home Assistant serves, at most 16 MB), reads `http(s)://` addresses (at most 32 MB)
+  and base64 data URIs, and gives the renderer the image data. All images load at
+  the same time, each for at most 10 s. An image that cannot be loaded or decoded is left
+  out and reported as a warning; the renderer would fail the whole picture. It also fails
+  for `cover` and `crop` when the image is smaller than its frame on both axes, so the
+  backend enlarges the middle of such an image to fill the frame. The renderer ignores the EXIF
+  mark that says how a camera was held. The backend adds the turn it asks for to `rotate`, and
+  mirrors the picture itself for the four marks that need it. The ODL tab shows the `rotate` of
+  the element, so another program that draws this ODL can show such a photo on its side.
+  `focus_x` and `focus_y` are not ODL. They say in percent how much of what `cover` and `crop` cut
+  off goes on the left and at the top; the renderer always keeps the middle. With one of them the
+  backend turns the picture, cuts it to the frame and hands that over. The ODL tab leaves them out,
+  so another program that draws this ODL shows the middle.
+  `brightness`, `contrast` and `color_strength` are not ODL either. With one of them the backend scales
+  the picture to its frame, changes its look and hands that over. The ODL tab leaves them out.
+  ODL has no SVG. The backend draws an SVG in a base64 data URI as a PNG for its frame, and the ODL tab
+  has that PNG. A template that gives an SVG stays as it was written.
 - **`plot`.** The renderer asks a `DataProvider` for history while it draws.
   The backend (`history.py`) reads the recorder once per compile, for the longest
   span any plot asks for, and hands the renderer that history. A plot without
   numeric history, or without a running recorder, is left out with a warning
-  instead of failing the picture.
+  instead of failing the picture. When the recorder fails or takes longer than 10 s,
+  all plots are left out with one warning. The renderer cannot draw a time label with
+  several lines, so a line break in `xlegend.format` is drawn as a space.
+  The grid styles of `yaxis` and `xaxis` are `dotted`, `dashed` and `lines`, which the
+  inspector calls Solid. The renderer draws no grid for any other style. Studio used to
+  offer `solid`; a stored or imported `solid` is read as `lines`.
 - **Fonts.** A font is a file name, never a path. The renderer searches
   `<config>/opendisplay_studio/fonts` (passed as `font_dirs`, and used for measuring too)
   before the fonts that come with it: `ppb.ttf` and `rbm.ttf` of the renderer, and Carlito,

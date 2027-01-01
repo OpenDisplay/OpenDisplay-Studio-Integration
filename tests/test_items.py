@@ -111,8 +111,51 @@ class TestNames:
         assert items[1]["children"][0]["name"] == "text_2"
 
     def test_a_name_that_is_too_long_is_rejected(self) -> None:
-        with pytest.raises(DashboardValidationError, match=r"item\.name"):
+        with pytest.raises(DashboardValidationError, match=r"^t\.name"):
             validated([{**text(), "name": "x" * 101}])
+
+
+class TestTouchAreas:
+    def test_every_kind_of_item_keeps_its_name(self) -> None:
+        inklet = {
+            "id": "w",
+            "kind": "widget",
+            "widget": {"type": "clock"},
+            "frame": {"x": 0, "y": 0, "width": 200, "height": 100},
+        }
+        marked = [
+            {**item, "touch": {"name": " Next "}}
+            for item in (text(), inklet, container("inner"))
+        ]
+
+        [box, plain] = validated([container("outer", marked), text("plain")])
+
+        assert [item["touch"] for item in box["children"]] == [{"name": "Next"}] * 3
+        assert "touch" not in box
+        assert "touch" not in plain
+
+    @pytest.mark.parametrize(
+        ("touch", "message"),
+        [
+            (None, r"^t\.touch must be an object"),
+            ({}, r"^t\.touch\.name must be a string"),
+            ({"name": "x" * 51}, r"^t\.touch\.name must contain 1-50"),
+            # These names are the events of a swipe, or states of an entity.
+            ({"name": "SWIPE_left"}, r"^t\.touch\.name .*SWIPE_left"),
+            ({"name": "unavailable"}, r"^t\.touch\.name .*unavailable"),
+            ({"name": "a\0b"}, r"^t\.touch\.name has characters"),
+        ],
+    )
+    def test_a_wrong_one_is_refused(self, touch: Any, message: str) -> None:
+        with pytest.raises(DashboardValidationError, match=message):
+            validated([{**text(), "touch": touch}])
+
+    def test_a_dashboard_has_at_most_50(self) -> None:
+        areas = [{**text(f"t{n}"), "touch": {"name": "Next"}} for n in range(51)]
+
+        assert len(validated(areas[:50])) == 50
+        with pytest.raises(DashboardValidationError, match=r"^t50\.touch"):
+            validated(areas)
 
 
 class TestContainers:
@@ -159,12 +202,12 @@ class TestContainers:
     @pytest.mark.parametrize(
         ("overrides", "message"),
         [
-            ({"width": 0}, r"container\.width"),
-            ({"height": 5000}, r"container\.height"),
-            ({"x": 2 * WIDTH + 1}, r"container\.x"),
-            ({"grouped": "yes"}, r"container\.grouped"),
-            ({"background": {"fill": "pink"}}, r"background\.fill"),
-            ({"background": "white"}, r"container\.background"),
+            ({"width": 0}, r"^c\.width"),
+            ({"height": 5000}, r"^c\.height"),
+            ({"x": 2 * WIDTH + 1}, r"^c\.x"),
+            ({"grouped": "yes"}, r"^c\.grouped"),
+            ({"background": {"fill": "pink"}}, r"^c\.background\.fill"),
+            ({"background": "white"}, r"^c\.background"),
         ],
     )
     def test_invalid_containers_name_the_field(
@@ -207,6 +250,92 @@ class TestContainers:
     def test_only_a_container_has_children(self) -> None:
         with pytest.raises(DashboardValidationError, match="children"):
             validated([{**text(), "children": []}])
+
+
+def turnable(kind: str, **fields: Any) -> dict[str, Any]:
+    """Return an Inklet or a container that can be turned."""
+    if kind == "container":
+        return container("w", **fields)
+    frame = {"x": 5, "y": 5, "width": 100, "height": 60}
+    widget = {"type": "not-installed", "version": "1.0.0"}
+    return {"id": "w", "kind": "widget", "widget": widget, "frame": frame, **fields}
+
+
+# What Studio stored before anything could be turned.
+STORED_UPRIGHT: dict[str, dict[str, Any]] = {
+    "widget": {
+        "id": "w",
+        "name": "not-installed_1",
+        "kind": "widget",
+        "locked": False,
+        "hidden": False,
+        "widget": {
+            "type": "not-installed",
+            "version": "1.0.0",
+            "sources": {},
+            "options": {},
+        },
+        "frame": {"x": 5, "y": 5, "width": 100, "height": 60},
+        "layout": {"padding": 0},
+    },
+    "container": {
+        "id": "w",
+        "name": "container_1",
+        "kind": "container",
+        "locked": False,
+        "hidden": False,
+        "x": 100,
+        "y": 50,
+        "width": 200,
+        "height": 120,
+        "grouped": False,
+        "background": None,
+        "children": [],
+    },
+}
+
+
+@pytest.mark.parametrize("kind", ["widget", "container"])
+class TestTurning:
+    def test_a_quarter_turn_is_stored_in_and_outside_of_a_container(
+        self, kind: str
+    ) -> None:
+        for rotation in (90, 180, 270):
+            turned = turnable(kind, rotation=rotation)
+
+            [alone] = validated([turned])
+            [outer] = validated([container("c", [turned])])
+
+            assert alone["rotation"] == rotation
+            assert outer["children"][0]["rotation"] == rotation
+            assert "rotation" not in outer
+
+    def test_an_upright_one_is_stored_as_before(self, kind: str) -> None:
+        for angle in ({}, {"rotation": None}, {"rotation": 0}):
+            [stored] = validated([turnable(kind, **angle)])
+
+            assert stored == STORED_UPRIGHT[kind]
+
+    def test_any_other_turn_is_refused_by_name(self, kind: str) -> None:
+        for rotation in (45, -90, 360, True, False, "90"):
+            with pytest.raises(DashboardValidationError, match=r"^w\.rotation must be"):
+                validated([turnable(kind, rotation=rotation)])
+
+    def test_a_row_cannot_place_a_turned_one_itself(self, kind: str) -> None:
+        turned = turnable(kind, rotation=90)
+        rules = {"layoutRules": {"display": "flex"}}
+
+        with pytest.raises(DashboardValidationError) as refused:
+            validated([container("row", [turned], **rules)])
+
+        assert str(refused.value) == (
+            "w.rotation cannot be used directly in an automatic container; put it in "
+            "an absolute container there"
+        )
+        around = container("c", [turned], rotation=0)
+        [row] = validated([container("row", [around], rotation=90, **rules)])
+        assert row["rotation"] == 90
+        assert row["children"][0]["children"][0]["rotation"] == 90
 
 
 class TestDebugGrid:
@@ -363,5 +492,7 @@ class TestGroupedContainers:
         assert "savedBackground" not in item
 
     def test_the_remembered_background_is_validated_like_any_other(self) -> None:
-        with pytest.raises(DashboardValidationError, match="background"):
+        with pytest.raises(
+            DashboardValidationError, match=r"^c\.savedBackground\.fill"
+        ):
             validated([container(grouped=True, savedBackground={"fill": "pink"})])

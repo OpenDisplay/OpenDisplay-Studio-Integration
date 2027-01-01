@@ -1,0 +1,2484 @@
+one-temperature:
+  name: One temperature
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Kitchen
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 20
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 21.5
+      id: sensor.room_1
+temperature-and-humidity:
+  name: Temperature and humidity
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+      color: red
+    - id: sensor.room_2
+      color: blue
+  data:
+    entities:
+    - name: Kitchen
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 20
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 21.5
+      id: sensor.room_1
+    - name: Humidity
+      unit: '%'
+      state: '46'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 42
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 44
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 45
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 44
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 43
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 45
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 47
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 51
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 50
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 48
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 47
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 46
+      id: sensor.room_2
+four-rooms:
+  name: Four rooms
+  language: de
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+    - id: sensor.room_2
+    - id: sensor.room_3
+    - id: sensor.room_4
+  data:
+    entities:
+    - name: Schlafzimmer im Obergeschoss
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 22.0
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23.0
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 22.0
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 20.0
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 21.5
+      id: sensor.room_1
+    - name: Wohnzimmer im Erdgeschoss
+      unit: °C
+      state: '22.4'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 23.4
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 23.9
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 24.4
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23.4
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 21.9
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 20.4
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19.9
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 20.4
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 21.4
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 22.4
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 22.9
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 22.4
+      id: sensor.room_2
+    - name: Kinderzimmer neben dem Bad
+      unit: °C
+      state: '24.8'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 25.3
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 25.8
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 24.8
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23.3
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 21.8
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 21.3
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 21.8
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 22.8
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 23.8
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 24.3
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 23.8
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 24.8
+      id: sensor.room_3
+    - name: Arbeitszimmer im Dachgeschoss
+      unit: °C
+      state: '26.7'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 27.2
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 26.2
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 24.7
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23.2
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 22.7
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 23.2
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 24.2
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 25.2
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 25.7
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 25.2
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 26.2
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 26.7
+      id: sensor.room_4
+power:
+  name: Power
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    low: 0
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Power
+      unit: W
+      state: '30'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 0
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 45
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 50
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 2000
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 55
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 150
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 25
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 0
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 400
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 50
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 450
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 30
+      id: sensor.room_1
+outage:
+  name: Outage
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Kitchen
+      unit: °C
+      state: '22'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 22
+      - []
+      - - datetime: '2026-09-30T00:00:00+02:00'
+          value: 18
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 17
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 18
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 20
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 22
+      id: sensor.room_1
+week-polish:
+  name: Week polish
+  language: pl
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    hours: 168
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Ogród
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-23T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-24T02:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-24T16:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-25T06:00:00+02:00'
+          value: 23
+        - datetime: '2026-09-25T20:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-26T10:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-27T00:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-27T14:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-28T04:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-28T18:00:00+02:00'
+          value: 20
+        - datetime: '2026-09-29T08:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 21.5
+      id: sensor.room_1
+flat:
+  name: Flat
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Counter
+      unit: ''
+      state: '8'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 8
+      id: sensor.room_1
+one-without-history:
+  name: One without history
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+      color: red
+    - id: sensor.room_2
+      color: blue
+  data:
+    entities:
+    - name: Hall
+      unit: °C
+      state: unavailable
+      available: false
+      runs: []
+      id: sensor.room_1
+    - name: Kitchen
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T14:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T16:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 23
+        - datetime: '2026-09-29T20:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T22:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T02:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-30T04:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T06:00:00+02:00'
+          value: 20
+        - datetime: '2026-09-30T08:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-30T10:00:00+02:00'
+          value: 21.5
+      id: sensor.room_2
+old-data:
+  name: Old data
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  old_data:
+    entities: ["2026-09-30T06:00:00+02:00"]
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Kitchen
+      unit: °C
+      state: '21.5'
+      available: true
+      runs:
+      - - datetime: '2026-09-29T12:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-29T13:30:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T15:00:00+02:00'
+          value: 22.5
+        - datetime: '2026-09-29T16:30:00+02:00'
+          value: 23
+        - datetime: '2026-09-29T18:00:00+02:00'
+          value: 22
+        - datetime: '2026-09-29T19:30:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-29T21:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-29T22:30:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19
+        - datetime: '2026-09-30T01:30:00+02:00'
+          value: 20
+        - datetime: '2026-09-30T03:00:00+02:00'
+          value: 21
+        - datetime: '2026-09-30T04:30:00+02:00'
+          value: 21.5
+      id: sensor.room_1
+no-history:
+  name: No history
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Kitchen
+      unit: °C
+      state: unavailable
+      available: false
+      runs: []
+      id: sensor.room_1
+four-weeks:
+  name: Four weeks
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 4-weeks
+  sources:
+    entities:
+    - id: sensor.room_1
+      color: red
+    - id: sensor.room_2
+      color: blue
+  data:
+    entities:
+    - name: Living room
+      unit: °C
+      state_unit: °C
+      state: '21.4'
+      available: true
+      runs:
+      - - datetime: '2026-09-02T00:00:00+02:00'
+          value: 24.0
+        - datetime: '2026-09-03T00:00:00+02:00'
+          value: 24.5
+        - datetime: '2026-09-04T00:00:00+02:00'
+          value: 23.7
+        - datetime: '2026-09-05T00:00:00+02:00'
+          value: 23.0
+        - datetime: '2026-09-06T00:00:00+02:00'
+          value: 23.3
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 23.2
+        - datetime: '2026-09-08T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-09-09T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-09-10T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-09-11T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-09-12T00:00:00+02:00'
+          value: 22.6
+        - datetime: '2026-09-13T00:00:00+02:00'
+          value: 23.0
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 23.5
+        - datetime: '2026-09-15T00:00:00+02:00'
+          value: 22.6
+        - datetime: '2026-09-16T00:00:00+02:00'
+          value: 21.8
+        - datetime: '2026-09-17T00:00:00+02:00'
+          value: 22.1
+        - datetime: '2026-09-18T00:00:00+02:00'
+          value: 22.1
+        - datetime: '2026-09-19T00:00:00+02:00'
+          value: 21.3
+        - datetime: '2026-09-20T00:00:00+02:00'
+          value: 21.3
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 22.3
+        - datetime: '2026-09-22T00:00:00+02:00'
+          value: 22.4
+        - datetime: '2026-09-23T00:00:00+02:00'
+          value: 21.7
+        - datetime: '2026-09-24T00:00:00+02:00'
+          value: 22.0
+        - datetime: '2026-09-25T00:00:00+02:00'
+          value: 22.3
+        - datetime: '2026-09-26T00:00:00+02:00'
+          value: 21.5
+        - datetime: '2026-09-27T00:00:00+02:00'
+          value: 20.6
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 20.9
+        - datetime: '2026-09-29T00:00:00+02:00'
+          value: 21.1
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 20.5
+      id: sensor.room_1
+    - name: Bedroom
+      unit: °C
+      state_unit: °C
+      state: '18.9'
+      available: true
+      runs:
+      - - datetime: '2026-09-02T00:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-03T00:00:00+02:00'
+          value: 19.9
+        - datetime: '2026-09-04T00:00:00+02:00'
+          value: 20.0
+        - datetime: '2026-09-05T00:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-06T00:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-08T00:00:00+02:00'
+          value: 21.0
+        - datetime: '2026-09-09T00:00:00+02:00'
+          value: 21.6
+        - datetime: '2026-09-10T00:00:00+02:00'
+          value: 20.6
+        - datetime: '2026-09-11T00:00:00+02:00'
+          value: 19.6
+        - datetime: '2026-09-12T00:00:00+02:00'
+          value: 20.0
+        - datetime: '2026-09-13T00:00:00+02:00'
+          value: 20.1
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 19.1
+        - datetime: '2026-09-15T00:00:00+02:00'
+          value: 19.2
+        - datetime: '2026-09-16T00:00:00+02:00'
+          value: 20.4
+        - datetime: '2026-09-17T00:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-18T00:00:00+02:00'
+          value: 19.7
+        - datetime: '2026-09-19T00:00:00+02:00'
+          value: 20.0
+        - datetime: '2026-09-20T00:00:00+02:00'
+          value: 20.5
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 19.5
+        - datetime: '2026-09-22T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-23T00:00:00+02:00'
+          value: 18.9
+        - datetime: '2026-09-24T00:00:00+02:00'
+          value: 19.2
+        - datetime: '2026-09-25T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-26T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-09-27T00:00:00+02:00'
+          value: 19.7
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 19.8
+        - datetime: '2026-09-29T00:00:00+02:00'
+          value: 18.9
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 19.0
+      id: sensor.room_2
+three-months:
+  name: Three months
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 3-months
+  sources:
+    entities:
+    - id: sensor.room_1
+  data:
+    entities:
+    - name: Cellar humidity
+      unit: '%'
+      state_unit: '%'
+      state: '66'
+      available: true
+      runs:
+      - - datetime: '2026-07-01T00:00:00+02:00'
+          value: 73.1
+        - datetime: '2026-07-02T00:00:00+02:00'
+          value: 75.9
+        - datetime: '2026-07-03T00:00:00+02:00'
+          value: 72.2
+        - datetime: '2026-07-04T00:00:00+02:00'
+          value: 69.3
+        - datetime: '2026-07-05T00:00:00+02:00'
+          value: 71.3
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 70.7
+        - datetime: '2026-07-07T00:00:00+02:00'
+          value: 66.4
+        - datetime: '2026-07-08T00:00:00+02:00'
+          value: 66.9
+        - datetime: '2026-07-09T00:00:00+02:00'
+          value: 71.7
+        - datetime: '2026-07-10T00:00:00+02:00'
+          value: 72.0
+        - datetime: '2026-07-11T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-07-12T00:00:00+02:00'
+          value: 72.4
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 75.0
+        - datetime: '2026-07-14T00:00:00+02:00'
+          value: 71.1
+        - datetime: '2026-07-15T00:00:00+02:00'
+          value: 67.4
+        - datetime: '2026-07-16T00:00:00+02:00'
+          value: 69.3
+        - datetime: '2026-07-17T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-07-18T00:00:00+02:00'
+          value: 66.2
+        - datetime: '2026-07-19T00:00:00+02:00'
+          value: 66.7
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 71.9
+        - datetime: '2026-07-21T00:00:00+02:00'
+          value: 72.6
+        - datetime: '2026-07-22T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-07-23T00:00:00+02:00'
+          value: 71.3
+        - datetime: '2026-07-24T00:00:00+02:00'
+          value: 73.7
+        - datetime: '2026-07-25T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-07-26T00:00:00+02:00'
+          value: 65.7
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 67.7
+        - datetime: '2026-07-28T00:00:00+02:00'
+          value: 69.3
+        - datetime: '2026-07-29T00:00:00+02:00'
+          value: 66.4
+        - datetime: '2026-07-30T00:00:00+02:00'
+          value: 66.8
+        - datetime: '2026-07-31T00:00:00+02:00'
+          value: 72.0
+        - datetime: '2026-08-01T00:00:00+02:00'
+          value: 72.9
+        - datetime: '2026-08-02T00:00:00+02:00'
+          value: 69.5
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-08-04T00:00:00+02:00'
+          value: 72.0
+        - datetime: '2026-08-05T00:00:00+02:00'
+          value: 68.5
+        - datetime: '2026-08-06T00:00:00+02:00'
+          value: 64.3
+        - datetime: '2026-08-07T00:00:00+02:00'
+          value: 66.5
+        - datetime: '2026-08-08T00:00:00+02:00'
+          value: 69.1
+        - datetime: '2026-08-09T00:00:00+02:00'
+          value: 67.0
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 67.0
+        - datetime: '2026-08-11T00:00:00+02:00'
+          value: 71.8
+        - datetime: '2026-08-12T00:00:00+02:00'
+          value: 72.9
+        - datetime: '2026-08-13T00:00:00+02:00'
+          value: 68.7
+        - datetime: '2026-08-14T00:00:00+02:00'
+          value: 68.0
+        - datetime: '2026-08-15T00:00:00+02:00'
+          value: 70.1
+        - datetime: '2026-08-16T00:00:00+02:00'
+          value: 67.3
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 63.3
+        - datetime: '2026-08-18T00:00:00+02:00'
+          value: 65.6
+        - datetime: '2026-08-19T00:00:00+02:00'
+          value: 69.3
+        - datetime: '2026-08-20T00:00:00+02:00'
+          value: 67.8
+        - datetime: '2026-08-21T00:00:00+02:00'
+          value: 67.2
+        - datetime: '2026-08-22T00:00:00+02:00'
+          value: 71.3
+        - datetime: '2026-08-23T00:00:00+02:00'
+          value: 72.3
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 67.6
+        - datetime: '2026-08-25T00:00:00+02:00'
+          value: 66.0
+        - datetime: '2026-08-26T00:00:00+02:00'
+          value: 68.3
+        - datetime: '2026-08-27T00:00:00+02:00'
+          value: 66.4
+        - datetime: '2026-08-28T00:00:00+02:00'
+          value: 62.8
+        - datetime: '2026-08-29T00:00:00+02:00'
+          value: 65.3
+        - datetime: '2026-08-30T00:00:00+02:00'
+          value: 69.6
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 68.5
+        - datetime: '2026-09-01T00:00:00+02:00'
+          value: 67.1
+        - datetime: '2026-09-02T00:00:00+02:00'
+          value: 70.4
+        - datetime: '2026-09-03T00:00:00+02:00'
+          value: 71.2
+        - datetime: '2026-09-04T00:00:00+02:00'
+          value: 66.3
+        - datetime: '2026-09-05T00:00:00+02:00'
+          value: 64.1
+        - datetime: '2026-09-06T00:00:00+02:00'
+          value: 66.6
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 65.9
+        - datetime: '2026-09-08T00:00:00+02:00'
+          value: 62.7
+        - datetime: '2026-09-09T00:00:00+02:00'
+          value: 65.2
+        - datetime: '2026-09-10T00:00:00+02:00'
+          value: 70.0
+        - datetime: '2026-09-11T00:00:00+02:00'
+          value: 69.0
+        - datetime: '2026-09-12T00:00:00+02:00'
+          value: 66.6
+        - datetime: '2026-09-13T00:00:00+02:00'
+          value: 69.0
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 69.8
+        - datetime: '2026-09-15T00:00:00+02:00'
+          value: 64.9
+        - datetime: '2026-09-16T00:00:00+02:00'
+          value: 62.3
+        - datetime: '2026-09-17T00:00:00+02:00'
+          value: 65.4
+        - datetime: '2026-09-18T00:00:00+02:00'
+          value: 65.8
+        - datetime: '2026-09-19T00:00:00+02:00'
+          value: 63.1
+        - datetime: '2026-09-20T00:00:00+02:00'
+          value: 65.2
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 70.1
+        - datetime: '2026-09-22T00:00:00+02:00'
+          value: 69.1
+        - datetime: '2026-09-23T00:00:00+02:00'
+          value: 65.8
+        - datetime: '2026-09-24T00:00:00+02:00'
+          value: 67.2
+        - datetime: '2026-09-25T00:00:00+02:00'
+          value: 68.2
+        - datetime: '2026-09-26T00:00:00+02:00'
+          value: 63.6
+        - datetime: '2026-09-27T00:00:00+02:00'
+          value: 61.0
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 64.5
+        - datetime: '2026-09-29T00:00:00+02:00'
+          value: 66.1
+        - datetime: '2026-09-30T00:00:00+02:00'
+          value: 63.7
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 63.7
+      id: sensor.room_1
+year-two-scales:
+  name: A year with two scales
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 12-months
+  sources:
+    entities:
+    - id: sensor.outdoor
+      color: red
+    - id: sensor.humidity
+      color: blue
+  data:
+    entities:
+    - name: Outdoor
+      unit: °C
+      state_unit: °C
+      state: '13.8'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 14.8
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 15.6
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 11.8
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 8.6
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 8.7
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 7.1
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 2.9
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 2.2
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 4.5
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 3.7
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 1.3
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 2.4
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 0.4
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: -2.6
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: -1.4
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: -1.2
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: -3.6
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: -3.0
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 1.0
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 2.1
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 0.8
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 2.7
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 5.2
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 1.8
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 4.4
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 6.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 6.0
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 7.6
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 12.5
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 14.4
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 13.3
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 14.7
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 17.4
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 16.0
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 14.0
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 16.4
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 18.1
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 20.2
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 19.5
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 20.7
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 18.3
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 14.9
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 15.8
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 17.6
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 15.5
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 14.1
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 15.9
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 15.9
+      id: sensor.outdoor
+    - name: Humidity
+      unit: '%'
+      state_unit: '%'
+      state: '71'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 68.9
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 72.3
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 72.8
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 68.8
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 70.6
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 77.4
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 78.9
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 77.4
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 81.5
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 85.5
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 81.7
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 78.1
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 81.0
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 82.1
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: 78.2
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: 79.1
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: 85.4
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: 86.3
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: 82.9
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 84.5
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 86.9
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 81.8
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 76.3
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 78.0
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 79.1
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 74.9
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 74.4
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 79.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 79.8
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 74.7
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 74.1
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 75.6
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 70.5
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 64.5
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 66.3
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 68.7
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 65.4
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 64.8
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 70.1
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 70.9
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 65.7
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 64.7
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 67.2
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 63.9
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 59.3
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 62.5
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 67.4
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 66.2
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 66.2
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 72.0
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 74.0
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 69.4
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 68.5
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 68.5
+      id: sensor.humidity
+five-years-meter:
+  name: Five years of a meter
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 5-years
+  sources:
+    entities:
+    - id: sensor.energy
+  data:
+    entities:
+    - name: Electricity
+      unit: kWh
+      state_unit: kWh
+      state: '16204.9'
+      available: true
+      runs:
+      - - datetime: '2021-09-01T00:00:00+02:00'
+          value: 1516.1
+        - datetime: '2021-10-01T00:00:00+02:00'
+          value: 1821.8
+        - datetime: '2021-11-01T00:00:00+01:00'
+          value: 2007.7
+        - datetime: '2021-12-01T00:00:00+01:00'
+          value: 2115.3
+        - datetime: '2022-01-01T00:00:00+01:00'
+          value: 2195.8
+        - datetime: '2022-02-01T00:00:00+01:00'
+          value: 2266.2
+        - datetime: '2022-03-01T00:00:00+01:00'
+          value: 2368.3
+        - datetime: '2022-04-01T00:00:00+02:00'
+          value: 2571.0
+        - datetime: '2022-05-01T00:00:00+02:00'
+          value: 2884.6
+        - datetime: '2022-06-01T00:00:00+02:00'
+          value: 3261.3
+        - datetime: '2022-07-01T00:00:00+02:00'
+          value: 3675.3
+        - datetime: '2022-08-01T00:00:00+02:00'
+          value: 4108.3
+        - datetime: '2022-09-01T00:00:00+02:00'
+          value: 4494.2
+        - datetime: '2022-10-01T00:00:00+02:00'
+          value: 4773.2
+        - datetime: '2022-11-01T00:00:00+01:00'
+          value: 4959.0
+        - datetime: '2022-12-01T00:00:00+01:00'
+          value: 5086.1
+        - datetime: '2023-01-01T00:00:00+01:00'
+          value: 5160.5
+        - datetime: '2023-02-01T00:00:00+01:00'
+          value: 5218.5
+        - datetime: '2023-03-01T00:00:00+01:00'
+          value: 5340.1
+        - datetime: '2023-04-01T00:00:00+02:00'
+          value: 5561.3
+        - datetime: '2023-05-01T00:00:00+02:00'
+          value: 5858.7
+        - datetime: '2023-06-01T00:00:00+02:00'
+          value: 6223.3
+        - datetime: '2023-07-01T00:00:00+02:00'
+          value: 6651.9
+        - datetime: '2023-08-01T00:00:00+02:00'
+          value: 7083.6
+        - datetime: '2023-09-01T00:00:00+02:00'
+          value: 7444.0
+        - datetime: '2023-10-01T00:00:00+02:00'
+          value: 7722.0
+        - datetime: '2023-11-01T00:00:00+01:00'
+          value: 7930.5
+        - datetime: '2023-12-01T00:00:00+01:00'
+          value: 8056.3
+        - datetime: '2024-01-01T00:00:00+01:00'
+          value: 8117.5
+        - datetime: '2024-02-01T00:00:00+01:00'
+          value: 8191.5
+        - datetime: '2024-03-01T00:00:00+01:00'
+          value: 8331.5
+        - datetime: '2024-04-01T00:00:00+02:00'
+          value: 8536.1
+        - datetime: '2024-05-01T00:00:00+02:00'
+          value: 8816.7
+        - datetime: '2024-06-01T00:00:00+02:00'
+          value: 9193.7
+        - datetime: '2024-07-01T00:00:00+02:00'
+          value: 9624.8
+        - datetime: '2024-08-01T00:00:00+02:00'
+          value: 10033.5
+        - datetime: '2024-09-01T00:00:00+02:00'
+          value: 10392.3
+        - datetime: '2024-10-01T00:00:00+02:00'
+          value: 10695.4
+        - datetime: '2024-11-01T00:00:00+01:00'
+          value: 10906.8
+        - datetime: '2024-12-01T00:00:00+01:00'
+          value: 11017.7
+        - datetime: '2025-01-01T00:00:00+01:00'
+          value: 11090.3
+        - datetime: '2025-02-01T00:00:00+01:00'
+          value: 11182.1
+        - datetime: '2025-03-01T00:00:00+01:00'
+          value: 11305.6
+        - datetime: '2025-04-01T00:00:00+02:00'
+          value: 11489.7
+        - datetime: '2025-05-01T00:00:00+02:00'
+          value: 11781.3
+        - datetime: '2025-06-01T00:00:00+02:00'
+          value: 12165.3
+        - datetime: '2025-07-01T00:00:00+02:00'
+          value: 12576.7
+        - datetime: '2025-08-01T00:00:00+02:00'
+          value: 12983.1
+        - datetime: '2025-09-01T00:00:00+02:00'
+          value: 13368.2
+        - datetime: '2025-10-01T00:00:00+02:00'
+          value: 13677.3
+        - datetime: '2025-11-01T00:00:00+01:00'
+          value: 13871.8
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 13988.8
+        - datetime: '2026-01-01T00:00:00+01:00'
+          value: 14078.1
+        - datetime: '2026-02-01T00:00:00+01:00'
+          value: 14154.4
+        - datetime: '2026-03-01T00:00:00+01:00'
+          value: 14255.1
+        - datetime: '2026-04-01T00:00:00+02:00'
+          value: 14449.4
+        - datetime: '2026-05-01T00:00:00+02:00'
+          value: 14752.8
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 15121.0
+        - datetime: '2026-07-01T00:00:00+02:00'
+          value: 15529.0
+        - datetime: '2026-08-01T00:00:00+02:00'
+          value: 15961.5
+        - datetime: '2026-09-01T00:00:00+02:00'
+          value: 16354.7
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 16354.7
+      id: sensor.energy
+year-polish:
+  name: A year in Polish
+  language: pl
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 12-months
+  sources:
+    entities:
+    - id: sensor.outdoor
+  data:
+    entities:
+    - name: Na zewnątrz
+      unit: °C
+      state_unit: °C
+      state: '13.8'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 14.8
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 15.6
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 11.8
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 8.6
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 8.7
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 7.1
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 2.9
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 2.2
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 4.5
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 3.7
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 1.3
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 2.4
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 0.4
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: -2.6
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: -1.4
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: -1.2
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: -3.6
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: -3.0
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 1.0
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 2.1
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 0.8
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 2.7
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 5.2
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 1.8
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 4.4
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 6.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 6.0
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 7.6
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 12.5
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 14.4
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 13.3
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 14.7
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 17.4
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 16.0
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 14.0
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 16.4
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 18.1
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 20.2
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 19.5
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 20.7
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 18.3
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 14.9
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 15.8
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 17.6
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 15.5
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 14.1
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 15.9
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 15.9
+      id: sensor.outdoor
+year-german:
+  name: A year in German
+  language: de
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 12-months
+  sources:
+    entities:
+    - id: sensor.outdoor
+    - id: sensor.room_2
+    - id: sensor.room_3
+    - id: sensor.humidity
+  data:
+    entities:
+    - name: Garten
+      unit: °C
+      state_unit: °C
+      state: '13.8'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 14.8
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 15.6
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 11.8
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 8.6
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 8.7
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 7.1
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 2.9
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 2.2
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 4.5
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 3.7
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 1.3
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 2.4
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 0.4
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: -2.6
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: -1.4
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: -1.2
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: -3.6
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: -3.0
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 1.0
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 2.1
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 0.8
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 2.7
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 5.2
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 3.6
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 1.8
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 4.4
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 6.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 6.0
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 7.6
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 12.5
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 14.4
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 13.3
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 14.7
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 17.4
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 16.0
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 14.0
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 16.4
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 18.1
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 18.5
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 20.2
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 19.5
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 20.7
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 18.3
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 14.9
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 15.8
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 17.6
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 15.5
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 14.1
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 15.9
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 15.9
+      id: sensor.outdoor
+    - name: Wintergarten
+      unit: °C
+      state_unit: °C
+      state: '17.2'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 20.4
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 17.8
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 18.2
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 17.1
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 13.7
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 13.2
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 15.3
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 14.7
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 12.8
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 13.7
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 14.7
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 11.9
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 9.2
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 10.0
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: 10.1
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: 7.8
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: 8.1
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: 11.2
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: 11.9
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 10.5
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 11.7
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 13.6
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 11.8
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 10.0
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 11.9
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 13.6
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 12.7
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 13.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 17.7
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 19.1
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 17.9
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 19.0
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 21.1
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 19.9
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 18.1
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 20.1
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 22.4
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 21.7
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 25.5
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 26.4
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 24.1
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 23.8
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 25.0
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 23.3
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 20.7
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 21.8
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 23.6
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 22.2
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 21.3
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 23.2
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 23.1
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 19.6
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 19.6
+      id: sensor.room_2
+    - name: Gewächshaus
+      unit: °C
+      state_unit: °C
+      state: '19.6'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 22.6
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 21.3
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 17.6
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 16.9
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 18.7
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 17.9
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 15.6
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 16.2
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 16.8
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 13.7
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 10.7
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 11.2
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 11.0
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 8.4
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: 8.4
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: 11.3
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: 11.7
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: 10.1
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: 11.2
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 12.9
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 11.1
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 9.2
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 11.1
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 12.8
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 12.0
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 13.2
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 17.3
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 18.9
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 18.0
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 19.3
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 21.7
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 20.7
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 19.3
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 21.6
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 24.2
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 23.8
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 24.6
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 28.3
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 29.5
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 27.5
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 27.5
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 29.0
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 27.4
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 25.0
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 26.3
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 28.2
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 26.9
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 26.1
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 28.0
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 27.8
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 24.2
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 22.4
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 22.8
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 22.8
+      id: sensor.room_3
+    - name: Luftfeuchtigkeit
+      unit: '%'
+      state_unit: '%'
+      state: '71'
+      available: true
+      runs:
+      - - datetime: '2025-09-29T00:00:00+02:00'
+          value: 68.9
+        - datetime: '2025-10-06T00:00:00+02:00'
+          value: 72.3
+        - datetime: '2025-10-13T00:00:00+02:00'
+          value: 72.8
+        - datetime: '2025-10-20T00:00:00+02:00'
+          value: 68.8
+        - datetime: '2025-10-27T00:00:00+01:00'
+          value: 70.6
+        - datetime: '2025-11-03T00:00:00+01:00'
+          value: 77.4
+        - datetime: '2025-11-10T00:00:00+01:00'
+          value: 78.9
+        - datetime: '2025-11-17T00:00:00+01:00'
+          value: 77.4
+        - datetime: '2025-11-24T00:00:00+01:00'
+          value: 81.5
+        - datetime: '2025-12-01T00:00:00+01:00'
+          value: 85.5
+        - datetime: '2025-12-08T00:00:00+01:00'
+          value: 81.7
+        - datetime: '2025-12-15T00:00:00+01:00'
+          value: 78.1
+        - datetime: '2025-12-22T00:00:00+01:00'
+          value: 81.0
+        - datetime: '2025-12-29T00:00:00+01:00'
+          value: 82.1
+        - datetime: '2026-01-05T00:00:00+01:00'
+          value: 78.2
+        - datetime: '2026-01-12T00:00:00+01:00'
+          value: 79.1
+        - datetime: '2026-01-19T00:00:00+01:00'
+          value: 85.4
+        - datetime: '2026-01-26T00:00:00+01:00'
+          value: 86.3
+        - datetime: '2026-02-02T00:00:00+01:00'
+          value: 82.9
+        - datetime: '2026-02-09T00:00:00+01:00'
+          value: 84.5
+        - datetime: '2026-02-16T00:00:00+01:00'
+          value: 86.9
+        - datetime: '2026-02-23T00:00:00+01:00'
+          value: 81.8
+        - datetime: '2026-03-02T00:00:00+01:00'
+          value: 76.3
+        - datetime: '2026-03-09T00:00:00+01:00'
+          value: 78.0
+        - datetime: '2026-03-16T00:00:00+01:00'
+          value: 79.1
+        - datetime: '2026-03-23T00:00:00+01:00'
+          value: 74.9
+        - datetime: '2026-03-30T00:00:00+02:00'
+          value: 74.4
+        - datetime: '2026-04-06T00:00:00+02:00'
+          value: 79.7
+        - datetime: '2026-04-13T00:00:00+02:00'
+          value: 79.8
+        - datetime: '2026-04-20T00:00:00+02:00'
+          value: 74.7
+        - datetime: '2026-04-27T00:00:00+02:00'
+          value: 74.1
+        - datetime: '2026-05-04T00:00:00+02:00'
+          value: 75.6
+        - datetime: '2026-05-11T00:00:00+02:00'
+          value: 70.5
+        - datetime: '2026-05-18T00:00:00+02:00'
+          value: 64.5
+        - datetime: '2026-05-25T00:00:00+02:00'
+          value: 66.3
+        - datetime: '2026-06-01T00:00:00+02:00'
+          value: 68.7
+        - datetime: '2026-06-08T00:00:00+02:00'
+          value: 65.4
+        - datetime: '2026-06-15T00:00:00+02:00'
+          value: 64.8
+        - datetime: '2026-06-22T00:00:00+02:00'
+          value: 70.1
+        - datetime: '2026-06-29T00:00:00+02:00'
+          value: 70.9
+        - datetime: '2026-07-06T00:00:00+02:00'
+          value: 65.7
+        - datetime: '2026-07-13T00:00:00+02:00'
+          value: 64.7
+        - datetime: '2026-07-20T00:00:00+02:00'
+          value: 67.2
+        - datetime: '2026-07-27T00:00:00+02:00'
+          value: 63.9
+        - datetime: '2026-08-03T00:00:00+02:00'
+          value: 59.3
+        - datetime: '2026-08-10T00:00:00+02:00'
+          value: 62.5
+        - datetime: '2026-08-17T00:00:00+02:00'
+          value: 67.4
+        - datetime: '2026-08-24T00:00:00+02:00'
+          value: 66.2
+        - datetime: '2026-08-31T00:00:00+02:00'
+          value: 66.2
+        - datetime: '2026-09-07T00:00:00+02:00'
+          value: 72.0
+        - datetime: '2026-09-14T00:00:00+02:00'
+          value: 74.0
+        - datetime: '2026-09-21T00:00:00+02:00'
+          value: 69.4
+        - datetime: '2026-09-28T00:00:00+02:00'
+          value: 68.5
+        - datetime: '2026-09-30T12:00:00+02:00'
+          value: 68.5
+      id: sensor.humidity
+no-statistics:
+  name: No statistics
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    span: 12-months
+  sources:
+    entities:
+    - id: input_number.target
+  data:
+    entities:
+    - name: Target temperature
+      unit: °C
+      state_unit: °C
+      state: '21.0'
+      available: true
+      runs: []
+      id: input_number.target
+energy-by-hour:
+  name: Energy in each hour
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+  sources:
+    entities:
+    - id: sensor.meter_1
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Electricity
+      unit: kWh
+      state_unit: kWh
+      state: '14988.3'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-09-29T12:00:00+02:00', end: '2026-09-29T13:00:00+02:00', value: 1.32}
+      - {start: '2026-09-29T13:00:00+02:00', end: '2026-09-29T14:00:00+02:00', value: 0.9}
+      - {start: '2026-09-29T14:00:00+02:00', end: '2026-09-29T15:00:00+02:00', value: 0.44}
+      - {start: '2026-09-29T15:00:00+02:00', end: '2026-09-29T16:00:00+02:00', value: 0.4}
+      - {start: '2026-09-29T16:00:00+02:00', end: '2026-09-29T17:00:00+02:00', value: 0.52}
+      - {start: '2026-09-29T17:00:00+02:00', end: '2026-09-29T18:00:00+02:00', value: 0.98}
+      - {start: '2026-09-29T18:00:00+02:00', end: '2026-09-29T19:00:00+02:00', value: 1.41}
+      - {start: '2026-09-29T19:00:00+02:00', end: '2026-09-29T20:00:00+02:00', value: 1.2}
+      - {start: '2026-09-29T20:00:00+02:00', end: '2026-09-29T21:00:00+02:00', value: 0.85}
+      - {start: '2026-09-29T21:00:00+02:00', end: '2026-09-29T22:00:00+02:00', value: 0.6}
+      - {start: '2026-09-29T22:00:00+02:00', end: '2026-09-29T23:00:00+02:00', value: 0.31}
+      - {start: '2026-09-29T23:00:00+02:00', end: '2026-09-30T00:00:00+02:00', value: 0.16}
+      - {start: '2026-09-30T00:00:00+02:00', end: '2026-09-30T01:00:00+02:00', value: 0.12}
+      - {start: '2026-09-30T01:00:00+02:00', end: '2026-09-30T02:00:00+02:00', value: 0.1}
+      - {start: '2026-09-30T02:00:00+02:00', end: '2026-09-30T03:00:00+02:00', value: 0.11}
+      - {start: '2026-09-30T03:00:00+02:00', end: '2026-09-30T04:00:00+02:00', value: 0.1}
+      - {start: '2026-09-30T04:00:00+02:00', end: '2026-09-30T05:00:00+02:00', value: 0.13}
+      - {start: '2026-09-30T05:00:00+02:00', end: '2026-09-30T06:00:00+02:00', value: 0.35}
+      - {start: '2026-09-30T06:00:00+02:00', end: '2026-09-30T07:00:00+02:00', value: 0.82}
+      - {start: '2026-09-30T07:00:00+02:00', end: '2026-09-30T08:00:00+02:00', value: 1.1}
+      - {start: '2026-09-30T08:00:00+02:00', end: '2026-09-30T09:00:00+02:00', value: 0.6}
+      - {start: '2026-09-30T09:00:00+02:00', end: '2026-09-30T10:00:00+02:00', value: 0.4}
+      - {start: '2026-09-30T10:00:00+02:00', end: '2026-09-30T11:00:00+02:00', value: 0.38}
+      - {start: '2026-09-30T11:00:00+02:00', end: '2026-09-30T12:00:00+02:00', value: 0.75}
+rain-for-7-days:
+  name: Rain on each day
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    hours: 168
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Rain
+      unit: mm
+      state_unit: mm
+      state: '612.4'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-09-23T00:00:00+02:00', end: '2026-09-24T00:00:00+02:00', value: 4.2}
+      - {start: '2026-09-24T00:00:00+02:00', end: '2026-09-25T00:00:00+02:00', value: 0}
+      - {start: '2026-09-25T00:00:00+02:00', end: '2026-09-26T00:00:00+02:00', value: 0}
+      - {start: '2026-09-27T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 11.6}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-09-29T00:00:00+02:00', value: 2.4}
+      - {start: '2026-09-29T00:00:00+02:00', end: '2026-09-30T00:00:00+02:00', value: 0}
+      - {start: '2026-09-30T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 0.8}
+energy-four-weeks:
+  name: Energy on each day
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 4-weeks
+  sources:
+    entities:
+    - id: sensor.meter_1
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Electricity
+      unit: kWh
+      state_unit: kWh
+      state: '14988.3'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-09-02T00:00:00+02:00', end: '2026-09-03T00:00:00+02:00', value: 10.3}
+      - {start: '2026-09-03T00:00:00+02:00', end: '2026-09-04T00:00:00+02:00', value: 10.54}
+      - {start: '2026-09-04T00:00:00+02:00', end: '2026-09-05T00:00:00+02:00', value: 7.75}
+      - {start: '2026-09-05T00:00:00+02:00', end: '2026-09-06T00:00:00+02:00', value: 14.67}
+      - {start: '2026-09-06T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 10.58}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-08T00:00:00+02:00', value: 9.86}
+      - {start: '2026-09-08T00:00:00+02:00', end: '2026-09-09T00:00:00+02:00', value: 8.51}
+      - {start: '2026-09-09T00:00:00+02:00', end: '2026-09-10T00:00:00+02:00', value: 10.81}
+      - {start: '2026-09-10T00:00:00+02:00', end: '2026-09-11T00:00:00+02:00', value: 8.1}
+      - {start: '2026-09-11T00:00:00+02:00', end: '2026-09-12T00:00:00+02:00', value: 11.17}
+      - {start: '2026-09-12T00:00:00+02:00', end: '2026-09-13T00:00:00+02:00', value: 9.77}
+      - {start: '2026-09-13T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 13.32}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-15T00:00:00+02:00', value: 9.98}
+      - {start: '2026-09-15T00:00:00+02:00', end: '2026-09-16T00:00:00+02:00', value: 8.88}
+      - {start: '2026-09-16T00:00:00+02:00', end: '2026-09-17T00:00:00+02:00', value: 7.25}
+      - {start: '2026-09-17T00:00:00+02:00', end: '2026-09-18T00:00:00+02:00', value: 7.94}
+      - {start: '2026-09-18T00:00:00+02:00', end: '2026-09-19T00:00:00+02:00', value: 10.43}
+      - {start: '2026-09-19T00:00:00+02:00', end: '2026-09-20T00:00:00+02:00', value: 11.01}
+      - {start: '2026-09-20T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 10.36}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-22T00:00:00+02:00', value: 8.89}
+      - {start: '2026-09-22T00:00:00+02:00', end: '2026-09-23T00:00:00+02:00', value: 10.74}
+      - {start: '2026-09-23T00:00:00+02:00', end: '2026-09-24T00:00:00+02:00', value: 9.42}
+      - {start: '2026-09-24T00:00:00+02:00', end: '2026-09-25T00:00:00+02:00', value: 7.64}
+      - {start: '2026-09-25T00:00:00+02:00', end: '2026-09-26T00:00:00+02:00', value: 10.94}
+      - {start: '2026-09-26T00:00:00+02:00', end: '2026-09-27T00:00:00+02:00', value: 14.21}
+      - {start: '2026-09-27T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 10.27}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-09-29T00:00:00+02:00', value: 8.28}
+      - {start: '2026-09-29T00:00:00+02:00', end: '2026-09-30T00:00:00+02:00', value: 9.32}
+      - {start: '2026-09-30T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 3.663}
+water-three-months:
+  name: Water in each week
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 3-months
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Water
+      unit: m³
+      state_unit: m³
+      state: '318.2'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 2.96}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 2}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 2.18}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 3.01}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 3.07}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 3.05}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 2.23}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 3.12}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 3.25}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 2.98}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 2.81}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 2.07}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 2.26}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 1.108}
+water-three-months-polish:
+  name: Water in Polish
+  language: pl
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 3-months
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Woda
+      unit: m³
+      state_unit: m³
+      state: '318.2'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 2.95}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 2.54}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 2.86}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 2.49}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 1.87}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 3.22}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 3.3}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 2.82}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 1.9}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 2.79}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 3.02}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 2.21}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 3.06}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 1.332}
+energy-and-temperature:
+  name: Energy and temperature
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 12-months
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: red
+    - id: sensor.outdoor
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Heating
+      unit: kWh
+      state_unit: kWh
+      state: '41250'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2025-09-01T00:00:00+02:00', end: '2025-10-01T00:00:00+02:00', value: 190}
+      - {start: '2025-10-01T00:00:00+02:00', end: '2025-11-01T00:00:00+02:00', value: 420}
+      - {start: '2025-11-01T00:00:00+02:00', end: '2025-12-01T00:00:00+02:00', value: 760}
+      - {start: '2025-12-01T00:00:00+02:00', end: '2026-01-01T00:00:00+02:00', value: 1080}
+      - {start: '2026-01-01T00:00:00+02:00', end: '2026-02-01T00:00:00+02:00', value: 1240}
+      - {start: '2026-02-01T00:00:00+02:00', end: '2026-03-01T00:00:00+02:00', value: 1010}
+      - {start: '2026-03-01T00:00:00+02:00', end: '2026-04-01T00:00:00+02:00', value: 790}
+      - {start: '2026-04-01T00:00:00+02:00', end: '2026-05-01T00:00:00+02:00', value: 430}
+      - {start: '2026-05-01T00:00:00+02:00', end: '2026-06-01T00:00:00+02:00', value: 170}
+      - {start: '2026-06-01T00:00:00+02:00', end: '2026-07-01T00:00:00+02:00', value: 60}
+      - {start: '2026-07-01T00:00:00+02:00', end: '2026-08-01T00:00:00+02:00', value: 45}
+      - {start: '2026-08-01T00:00:00+02:00', end: '2026-09-01T00:00:00+02:00', value: 50}
+      - {start: '2026-09-01T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 150}
+    - id: sensor.outdoor
+      name: Outdoor
+      unit: °C
+      state_unit: °C
+      state: '13.8'
+      available: true
+      points: []
+      runs:
+      - - {datetime: '2025-09-01T00:00:00+02:00', value: 18.9}
+        - {datetime: '2025-09-08T00:00:00+02:00', value: 17.8}
+        - {datetime: '2025-09-15T00:00:00+02:00', value: 16.9}
+        - {datetime: '2025-09-22T00:00:00+02:00', value: 15.3}
+        - {datetime: '2025-09-29T00:00:00+02:00', value: 14.8}
+        - {datetime: '2025-10-06T00:00:00+02:00', value: 15.6}
+        - {datetime: '2025-10-13T00:00:00+02:00', value: 11.8}
+        - {datetime: '2025-10-20T00:00:00+02:00', value: 8.6}
+        - {datetime: '2025-10-27T00:00:00+01:00', value: 8.7}
+        - {datetime: '2025-11-03T00:00:00+01:00', value: 7.1}
+        - {datetime: '2025-11-10T00:00:00+01:00', value: 2.9}
+        - {datetime: '2025-11-17T00:00:00+01:00', value: 2.2}
+        - {datetime: '2025-11-24T00:00:00+01:00', value: 4.5}
+        - {datetime: '2025-12-01T00:00:00+01:00', value: 3.7}
+        - {datetime: '2025-12-08T00:00:00+01:00', value: 1.3}
+        - {datetime: '2025-12-15T00:00:00+01:00', value: 2.4}
+        - {datetime: '2025-12-22T00:00:00+01:00', value: 3.6}
+        - {datetime: '2025-12-29T00:00:00+01:00', value: 0.4}
+        - {datetime: '2026-01-05T00:00:00+01:00', value: -2.6}
+        - {datetime: '2026-01-12T00:00:00+01:00', value: -1.4}
+        - {datetime: '2026-01-19T00:00:00+01:00', value: -1.2}
+        - {datetime: '2026-01-26T00:00:00+01:00', value: -3.6}
+        - {datetime: '2026-02-02T00:00:00+01:00', value: -3}
+        - {datetime: '2026-02-09T00:00:00+01:00', value: 1}
+        - {datetime: '2026-02-16T00:00:00+01:00', value: 2.1}
+        - {datetime: '2026-02-23T00:00:00+01:00', value: 0.8}
+        - {datetime: '2026-03-02T00:00:00+01:00', value: 2.7}
+        - {datetime: '2026-03-09T00:00:00+01:00', value: 5.2}
+        - {datetime: '2026-03-16T00:00:00+01:00', value: 3.6}
+        - {datetime: '2026-03-23T00:00:00+01:00', value: 1.8}
+        - {datetime: '2026-03-30T00:00:00+02:00', value: 4.4}
+        - {datetime: '2026-04-06T00:00:00+02:00', value: 6.7}
+        - {datetime: '2026-04-13T00:00:00+02:00', value: 6}
+        - {datetime: '2026-04-20T00:00:00+02:00', value: 7.6}
+        - {datetime: '2026-04-27T00:00:00+02:00', value: 12.5}
+        - {datetime: '2026-05-04T00:00:00+02:00', value: 14.4}
+        - {datetime: '2026-05-11T00:00:00+02:00', value: 13.3}
+        - {datetime: '2026-05-18T00:00:00+02:00', value: 14.7}
+        - {datetime: '2026-05-25T00:00:00+02:00', value: 17.4}
+        - {datetime: '2026-06-01T00:00:00+02:00', value: 16}
+        - {datetime: '2026-06-08T00:00:00+02:00', value: 14}
+        - {datetime: '2026-06-15T00:00:00+02:00', value: 16.4}
+        - {datetime: '2026-06-22T00:00:00+02:00', value: 19}
+        - {datetime: '2026-06-29T00:00:00+02:00', value: 18.1}
+        - {datetime: '2026-07-06T00:00:00+02:00', value: 18.5}
+        - {datetime: '2026-07-13T00:00:00+02:00', value: 22.2}
+        - {datetime: '2026-07-20T00:00:00+02:00', value: 23.1}
+        - {datetime: '2026-07-27T00:00:00+02:00', value: 20.2}
+        - {datetime: '2026-08-03T00:00:00+02:00', value: 19.5}
+        - {datetime: '2026-08-10T00:00:00+02:00', value: 20.7}
+        - {datetime: '2026-08-17T00:00:00+02:00', value: 18.3}
+        - {datetime: '2026-08-24T00:00:00+02:00', value: 14.9}
+        - {datetime: '2026-08-31T00:00:00+02:00', value: 15.8}
+        - {datetime: '2026-09-07T00:00:00+02:00', value: 17.6}
+        - {datetime: '2026-09-14T00:00:00+02:00', value: 15.5}
+        - {datetime: '2026-09-21T00:00:00+02:00', value: 14.1}
+        - {datetime: '2026-09-28T00:00:00+02:00', value: 15.9}
+        - {datetime: '2026-09-30T12:00:00+02:00', value: 15.9}
+energy-and-temperature-german:
+  name: Energy and temperature in German
+  language: de
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 12-months
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: red
+    - id: sensor.outdoor
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Heizung
+      unit: kWh
+      state_unit: kWh
+      state: '41250'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2025-09-01T00:00:00+02:00', end: '2025-10-01T00:00:00+02:00', value: 190}
+      - {start: '2025-10-01T00:00:00+02:00', end: '2025-11-01T00:00:00+02:00', value: 420}
+      - {start: '2025-11-01T00:00:00+02:00', end: '2025-12-01T00:00:00+02:00', value: 760}
+      - {start: '2025-12-01T00:00:00+02:00', end: '2026-01-01T00:00:00+02:00', value: 1080}
+      - {start: '2026-01-01T00:00:00+02:00', end: '2026-02-01T00:00:00+02:00', value: 1240}
+      - {start: '2026-02-01T00:00:00+02:00', end: '2026-03-01T00:00:00+02:00', value: 1010}
+      - {start: '2026-03-01T00:00:00+02:00', end: '2026-04-01T00:00:00+02:00', value: 790}
+      - {start: '2026-04-01T00:00:00+02:00', end: '2026-05-01T00:00:00+02:00', value: 430}
+      - {start: '2026-05-01T00:00:00+02:00', end: '2026-06-01T00:00:00+02:00', value: 170}
+      - {start: '2026-06-01T00:00:00+02:00', end: '2026-07-01T00:00:00+02:00', value: 60}
+      - {start: '2026-07-01T00:00:00+02:00', end: '2026-08-01T00:00:00+02:00', value: 45}
+      - {start: '2026-08-01T00:00:00+02:00', end: '2026-09-01T00:00:00+02:00', value: 50}
+      - {start: '2026-09-01T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 150}
+    - id: sensor.outdoor
+      name: Außen
+      unit: °C
+      state_unit: °C
+      state: '13.8'
+      available: true
+      points: []
+      runs:
+      - - {datetime: '2025-09-01T00:00:00+02:00', value: 18.9}
+        - {datetime: '2025-09-08T00:00:00+02:00', value: 17.8}
+        - {datetime: '2025-09-15T00:00:00+02:00', value: 16.9}
+        - {datetime: '2025-09-22T00:00:00+02:00', value: 15.3}
+        - {datetime: '2025-09-29T00:00:00+02:00', value: 14.8}
+        - {datetime: '2025-10-06T00:00:00+02:00', value: 15.6}
+        - {datetime: '2025-10-13T00:00:00+02:00', value: 11.8}
+        - {datetime: '2025-10-20T00:00:00+02:00', value: 8.6}
+        - {datetime: '2025-10-27T00:00:00+01:00', value: 8.7}
+        - {datetime: '2025-11-03T00:00:00+01:00', value: 7.1}
+        - {datetime: '2025-11-10T00:00:00+01:00', value: 2.9}
+        - {datetime: '2025-11-17T00:00:00+01:00', value: 2.2}
+        - {datetime: '2025-11-24T00:00:00+01:00', value: 4.5}
+        - {datetime: '2025-12-01T00:00:00+01:00', value: 3.7}
+        - {datetime: '2025-12-08T00:00:00+01:00', value: 1.3}
+        - {datetime: '2025-12-15T00:00:00+01:00', value: 2.4}
+        - {datetime: '2025-12-22T00:00:00+01:00', value: 3.6}
+        - {datetime: '2025-12-29T00:00:00+01:00', value: 0.4}
+        - {datetime: '2026-01-05T00:00:00+01:00', value: -2.6}
+        - {datetime: '2026-01-12T00:00:00+01:00', value: -1.4}
+        - {datetime: '2026-01-19T00:00:00+01:00', value: -1.2}
+        - {datetime: '2026-01-26T00:00:00+01:00', value: -3.6}
+        - {datetime: '2026-02-02T00:00:00+01:00', value: -3}
+        - {datetime: '2026-02-09T00:00:00+01:00', value: 1}
+        - {datetime: '2026-02-16T00:00:00+01:00', value: 2.1}
+        - {datetime: '2026-02-23T00:00:00+01:00', value: 0.8}
+        - {datetime: '2026-03-02T00:00:00+01:00', value: 2.7}
+        - {datetime: '2026-03-09T00:00:00+01:00', value: 5.2}
+        - {datetime: '2026-03-16T00:00:00+01:00', value: 3.6}
+        - {datetime: '2026-03-23T00:00:00+01:00', value: 1.8}
+        - {datetime: '2026-03-30T00:00:00+02:00', value: 4.4}
+        - {datetime: '2026-04-06T00:00:00+02:00', value: 6.7}
+        - {datetime: '2026-04-13T00:00:00+02:00', value: 6}
+        - {datetime: '2026-04-20T00:00:00+02:00', value: 7.6}
+        - {datetime: '2026-04-27T00:00:00+02:00', value: 12.5}
+        - {datetime: '2026-05-04T00:00:00+02:00', value: 14.4}
+        - {datetime: '2026-05-11T00:00:00+02:00', value: 13.3}
+        - {datetime: '2026-05-18T00:00:00+02:00', value: 14.7}
+        - {datetime: '2026-05-25T00:00:00+02:00', value: 17.4}
+        - {datetime: '2026-06-01T00:00:00+02:00', value: 16}
+        - {datetime: '2026-06-08T00:00:00+02:00', value: 14}
+        - {datetime: '2026-06-15T00:00:00+02:00', value: 16.4}
+        - {datetime: '2026-06-22T00:00:00+02:00', value: 19}
+        - {datetime: '2026-06-29T00:00:00+02:00', value: 18.1}
+        - {datetime: '2026-07-06T00:00:00+02:00', value: 18.5}
+        - {datetime: '2026-07-13T00:00:00+02:00', value: 22.2}
+        - {datetime: '2026-07-20T00:00:00+02:00', value: 23.1}
+        - {datetime: '2026-07-27T00:00:00+02:00', value: 20.2}
+        - {datetime: '2026-08-03T00:00:00+02:00', value: 19.5}
+        - {datetime: '2026-08-10T00:00:00+02:00', value: 20.7}
+        - {datetime: '2026-08-17T00:00:00+02:00', value: 18.3}
+        - {datetime: '2026-08-24T00:00:00+02:00', value: 14.9}
+        - {datetime: '2026-08-31T00:00:00+02:00', value: 15.8}
+        - {datetime: '2026-09-07T00:00:00+02:00', value: 17.6}
+        - {datetime: '2026-09-14T00:00:00+02:00', value: 15.5}
+        - {datetime: '2026-09-21T00:00:00+02:00', value: 14.1}
+        - {datetime: '2026-09-28T00:00:00+02:00', value: 15.9}
+        - {datetime: '2026-09-30T12:00:00+02:00', value: 15.9}
+energy-five-years:
+  name: Energy in each year
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 5-years
+  sources:
+    entities:
+    - id: sensor.meter_1
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Electricity
+      unit: kWh
+      state_unit: kWh
+      state: '14988.3'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2021-01-01T00:00:00+02:00', end: '2022-01-01T00:00:00+02:00', value: 3420}
+      - {start: '2022-01-01T00:00:00+02:00', end: '2023-01-01T00:00:00+02:00', value: 3310}
+      - {start: '2023-01-01T00:00:00+02:00', end: '2024-01-01T00:00:00+02:00', value: 3105}
+      - {start: '2024-01-01T00:00:00+02:00', end: '2025-01-01T00:00:00+02:00', value: 2980}
+      - {start: '2025-01-01T00:00:00+02:00', end: '2026-01-01T00:00:00+02:00', value: 2890}
+      - {start: '2026-01-01T00:00:00+02:00', end: '2027-01-01T00:00:00+02:00', value: 2010}
+a-meter-that-counts-back:
+  name: A meter that counts back
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 4-weeks
+  sources:
+    entities:
+    - id: sensor.meter_1
+    - id: sensor.meter_2
+      color: blue
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Grid
+      unit: kWh
+      state_unit: kWh
+      state: '2104.6'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-09-02T00:00:00+02:00', end: '2026-09-03T00:00:00+02:00', value: 0.75}
+      - {start: '2026-09-03T00:00:00+02:00', end: '2026-09-04T00:00:00+02:00', value: 0.03}
+      - {start: '2026-09-04T00:00:00+02:00', end: '2026-09-05T00:00:00+02:00', value: 4.88}
+      - {start: '2026-09-05T00:00:00+02:00', end: '2026-09-06T00:00:00+02:00', value: 5.95}
+      - {start: '2026-09-06T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 6.59}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-08T00:00:00+02:00', value: 5.08}
+      - {start: '2026-09-08T00:00:00+02:00', end: '2026-09-09T00:00:00+02:00', value: 7.32}
+      - {start: '2026-09-09T00:00:00+02:00', end: '2026-09-10T00:00:00+02:00', value: 4.92}
+      - {start: '2026-09-10T00:00:00+02:00', end: '2026-09-11T00:00:00+02:00', value: 4.82}
+      - {start: '2026-09-11T00:00:00+02:00', end: '2026-09-12T00:00:00+02:00', value: 3.69}
+      - {start: '2026-09-12T00:00:00+02:00', end: '2026-09-13T00:00:00+02:00', value: 1.49}
+      - {start: '2026-09-13T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 0.09}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-15T00:00:00+02:00', value: -4.21}
+      - {start: '2026-09-15T00:00:00+02:00', end: '2026-09-16T00:00:00+02:00', value: -3.6}
+      - {start: '2026-09-16T00:00:00+02:00', end: '2026-09-17T00:00:00+02:00', value: -2.98}
+      - {start: '2026-09-17T00:00:00+02:00', end: '2026-09-18T00:00:00+02:00', value: -2.71}
+      - {start: '2026-09-18T00:00:00+02:00', end: '2026-09-19T00:00:00+02:00', value: -1.66}
+      - {start: '2026-09-19T00:00:00+02:00', end: '2026-09-20T00:00:00+02:00', value: -4.84}
+      - {start: '2026-09-20T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: -1.6}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-22T00:00:00+02:00', value: 0.97}
+      - {start: '2026-09-22T00:00:00+02:00', end: '2026-09-23T00:00:00+02:00', value: 1.84}
+      - {start: '2026-09-23T00:00:00+02:00', end: '2026-09-24T00:00:00+02:00', value: 3}
+      - {start: '2026-09-24T00:00:00+02:00', end: '2026-09-25T00:00:00+02:00', value: 3.62}
+      - {start: '2026-09-25T00:00:00+02:00', end: '2026-09-26T00:00:00+02:00', value: 4.72}
+      - {start: '2026-09-26T00:00:00+02:00', end: '2026-09-27T00:00:00+02:00', value: 7.86}
+      - {start: '2026-09-27T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 5.47}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-09-29T00:00:00+02:00', value: 3.33}
+      - {start: '2026-09-29T00:00:00+02:00', end: '2026-09-30T00:00:00+02:00', value: 4.97}
+      - {start: '2026-09-30T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 0.87}
+    - id: sensor.meter_2
+      name: Water
+      unit: m³
+      state_unit: m³
+      state: '318.2'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-09-02T00:00:00+02:00', end: '2026-09-03T00:00:00+02:00', value: 0.36}
+      - {start: '2026-09-03T00:00:00+02:00', end: '2026-09-04T00:00:00+02:00', value: 0.24}
+      - {start: '2026-09-04T00:00:00+02:00', end: '2026-09-05T00:00:00+02:00', value: 0.27}
+      - {start: '2026-09-05T00:00:00+02:00', end: '2026-09-06T00:00:00+02:00', value: 0.35}
+      - {start: '2026-09-06T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 0.41}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-08T00:00:00+02:00', value: 0.26}
+      - {start: '2026-09-08T00:00:00+02:00', end: '2026-09-09T00:00:00+02:00', value: 0.39}
+      - {start: '2026-09-09T00:00:00+02:00', end: '2026-09-10T00:00:00+02:00', value: 0.52}
+      - {start: '2026-09-10T00:00:00+02:00', end: '2026-09-11T00:00:00+02:00', value: 0.42}
+      - {start: '2026-09-11T00:00:00+02:00', end: '2026-09-12T00:00:00+02:00', value: 0.35}
+      - {start: '2026-09-12T00:00:00+02:00', end: '2026-09-13T00:00:00+02:00', value: 0.34}
+      - {start: '2026-09-13T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 0.51}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-15T00:00:00+02:00', value: 0.51}
+      - {start: '2026-09-15T00:00:00+02:00', end: '2026-09-16T00:00:00+02:00', value: 0.49}
+      - {start: '2026-09-16T00:00:00+02:00', end: '2026-09-17T00:00:00+02:00', value: 0.49}
+      - {start: '2026-09-17T00:00:00+02:00', end: '2026-09-18T00:00:00+02:00', value: 0.46}
+      - {start: '2026-09-18T00:00:00+02:00', end: '2026-09-19T00:00:00+02:00', value: 0.47}
+      - {start: '2026-09-19T00:00:00+02:00', end: '2026-09-20T00:00:00+02:00', value: 0.26}
+      - {start: '2026-09-20T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 0.52}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-22T00:00:00+02:00', value: 0.49}
+      - {start: '2026-09-22T00:00:00+02:00', end: '2026-09-23T00:00:00+02:00', value: 0.41}
+      - {start: '2026-09-23T00:00:00+02:00', end: '2026-09-24T00:00:00+02:00', value: 0.46}
+      - {start: '2026-09-24T00:00:00+02:00', end: '2026-09-25T00:00:00+02:00', value: 0.46}
+      - {start: '2026-09-25T00:00:00+02:00', end: '2026-09-26T00:00:00+02:00', value: 0.24}
+      - {start: '2026-09-26T00:00:00+02:00', end: '2026-09-27T00:00:00+02:00', value: 0.48}
+      - {start: '2026-09-27T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 0.46}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-09-29T00:00:00+02:00', value: 0.38}
+      - {start: '2026-09-29T00:00:00+02:00', end: '2026-09-30T00:00:00+02:00', value: 0.43}
+      - {start: '2026-09-30T00:00:00+02:00', end: '2026-10-01T00:00:00+02:00', value: 0.43}
+four-meters:
+  name: Four meters
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options:
+    bars: true
+    span: 3-months
+  sources:
+    entities:
+    - id: sensor.meter_1
+      color: red
+    - id: sensor.meter_2
+      color: blue
+    - id: sensor.meter_3
+      color: green
+    - id: sensor.meter_4
+      color: yellow
+  data:
+    entities:
+    - id: sensor.meter_1
+      name: Heating
+      unit: kWh
+      state_unit: kWh
+      state: '8210'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 49.84}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 32.57}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 51.35}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 45.82}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 54.39}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 29.56}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 38.76}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 40.21}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 34.18}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 38.6}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 38.68}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 37.7}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 40.45}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 14.64}
+    - id: sensor.meter_2
+      name: Hot water
+      unit: kWh
+      state_unit: kWh
+      state: '5122'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 27.01}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 23.05}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 35.8}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 26.17}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 36.11}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 21.33}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 31.38}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 23.84}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 27.35}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 32.62}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 30.42}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 33.96}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 23.96}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 13.056}
+    - id: sensor.meter_3
+      name: Washing
+      unit: kWh
+      state_unit: kWh
+      state: '1204'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 11.17}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 9.51}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 12.88}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 8.48}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 12.43}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 13.13}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 14.78}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 10.31}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 14.85}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 14.52}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 8.88}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 14.65}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 12.39}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 5.344}
+    - id: sensor.meter_4
+      name: Gas
+      unit: m³
+      state_unit: m³
+      state: '2311'
+      available: true
+      points: []
+      runs: []
+      amounts:
+      - {start: '2026-06-29T00:00:00+02:00', end: '2026-07-06T00:00:00+02:00', value: 7.54}
+      - {start: '2026-07-06T00:00:00+02:00', end: '2026-07-13T00:00:00+02:00', value: 6.35}
+      - {start: '2026-07-13T00:00:00+02:00', end: '2026-07-20T00:00:00+02:00', value: 8.62}
+      - {start: '2026-07-20T00:00:00+02:00', end: '2026-07-27T00:00:00+02:00', value: 11.31}
+      - {start: '2026-07-27T00:00:00+02:00', end: '2026-08-03T00:00:00+02:00', value: 9.21}
+      - {start: '2026-08-03T00:00:00+02:00', end: '2026-08-10T00:00:00+02:00', value: 8.76}
+      - {start: '2026-08-10T00:00:00+02:00', end: '2026-08-17T00:00:00+02:00', value: 11.13}
+      - {start: '2026-08-17T00:00:00+02:00', end: '2026-08-24T00:00:00+02:00', value: 7.57}
+      - {start: '2026-08-24T00:00:00+02:00', end: '2026-08-31T00:00:00+02:00', value: 10.79}
+      - {start: '2026-08-31T00:00:00+02:00', end: '2026-09-07T00:00:00+02:00', value: 9.34}
+      - {start: '2026-09-07T00:00:00+02:00', end: '2026-09-14T00:00:00+02:00', value: 7.81}
+      - {start: '2026-09-14T00:00:00+02:00', end: '2026-09-21T00:00:00+02:00', value: 9.5}
+      - {start: '2026-09-21T00:00:00+02:00', end: '2026-09-28T00:00:00+02:00', value: 9.26}
+      - {start: '2026-09-28T00:00:00+02:00', end: '2026-10-05T00:00:00+02:00', value: 3.088}
+missing-sources:
+  name: Missing sources
+  language: en
+  now: '2026-09-30T12:00:00+02:00'
+  options: {}
+  sources:
+    entities: []
+  data:
+    entities: []

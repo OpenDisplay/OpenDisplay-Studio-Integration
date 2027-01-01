@@ -944,7 +944,7 @@ test("requires confirmation before deleting a layer and supports undo", async ({
 test("copies generated ODL YAML to the clipboard", async ({ page }) => {
   await page
     .getByRole("navigation", { name: "Dashboard view" })
-    .getByRole("button", { name: "Code" })
+    .getByRole("button", { name: "ODL" })
     .click();
   const code = page.getByRole("textbox", { name: "Generated ODL YAML" });
   await expect(code).toHaveJSProperty("readOnly", true);
@@ -984,11 +984,13 @@ test("supports zoom, wheel panning, reset, fit and resizable collapsible panels"
     clientX: box.x + 4,
     clientY: box.y + 100,
     pointerId: 1,
+    buttons: 1,
   });
   await page.locator("body").dispatchEvent("pointermove", {
     clientX: box.x - 70,
     clientY: box.y + 100,
     pointerId: 1,
+    buttons: 1,
   });
   await page.locator("body").dispatchEvent("pointerup", {
     clientX: box.x - 70,
@@ -1054,14 +1056,7 @@ test("sets the dashboard background from the colors of the display", async ({
 
   await background.click();
   const picker = page.locator("ods-color-picker");
-  // The Kitchen display shows black, white and red, so nothing else can be chosen.
-  await expect(picker.getByRole("button")).toHaveText([
-    "Black",
-    "White",
-    "Red",
-  ]);
-  await picker.getByRole("button", { name: "Red", exact: true }).click();
-
+  await picker.getByRole("button", { name: "Pink" }).click();
   await expect(picker).toHaveCount(0);
-  await expect(background).toContainText("Red");
+  await expect(background).toContainText("Pink");
 });

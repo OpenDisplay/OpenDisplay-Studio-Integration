@@ -2,6 +2,529 @@
 
 ## Unreleased
 
+- If the dashboard is invalid, the warning clears when you fix it. Other save errors, including
+  an unconfirmed save, stay visible until you try saving again or open another dashboard.
+- Show pictures from a Home Assistant media folder with Photo frame. Pick any picture in the
+  folder. The next one appears every day by default. You can change the interval, mix the order
+  and choose whether to crop. Automatic updates know when the next picture is due.
+
+- This version needs Home Assistant 2026.10 or newer. HACS offers it only then.
+- Show the value of an entity in a text without a template. Choose "Show an entity" below the text in
+  its properties and pick one. You can set the decimals and the unit, and write something before and
+  after the value, such as "Kitchen: ". A space at the end counts. "Write text instead" brings your
+  text back, and `{}` makes a template from the entity.
+- Write a template with suggestions. The field behind `{}` is now the template editor of Home
+  Assistant. Type part of a name or ID inside quotes, as in `states('kitchen')`, and pick the entity
+  with Enter. Ctrl+Enter draws it without leaving the field, and Escape leaves it.
+- See what a template gives while you write it. Below the field it says "Now: 21.5", or "Now: hidden"
+  for the visibility, or what is wrong. It changes with your entities. Your dashboard changes only
+  when you leave the field.
+- Let a color or the visibility follow an entity without a template. Choose "Change with an entity"
+  below a color of an element and add up to four rules, such as "is above 25" with red. The normal
+  color stays there for when no rule fits. "Show only when …" below the visibility shows an element,
+  a container or an Inklet of an Advanced dashboard only in one state, such as while a door is open.
+- Let a text get smaller when its value gets longer. Turn on "Shrink to fit" in the properties of a
+  Text in an Advanced dashboard. It gets a box around what it shows now, and its squares change the
+  box instead of the letters. The letters are always as large as they fit, between the smallest and
+  the largest size. In a row, a column, a grid or a masonry the text also shrinks to its place there.
+  If it does not fit in its smallest size, Studio says how many pixels are missing.
+- A number or a text that you typed in the properties counts for its element when you press another
+  one on the canvas. It was given to the other element, or was lost.
+- The lesson in progress in the School timetable can be read on a black and white display. It was
+  black on black. In the Waste collection the text on a yellow bin is black, no longer white.
+- A text with a template that gives something like `[21.5]` or `21,5` is drawn now. It was left out,
+  because Home Assistant takes that for a list.
+- An emptied text, multiline text or QR code gets its last content back, because without any the
+  dashboard could not be saved.
+- Select everything with Ctrl+A or "Select all" in the menu of the canvas. In a group that you
+  opened, it selects what is in the group. "Same width" and "Same height" beside the align buttons
+  give all selected elements the size of the one you selected first. It has a stronger frame, and
+  the tooltip names it. Icons and QR codes keep their proportions. Texts, turned and locked elements
+  stay as they are. One undo takes it back.
+- Change several elements at once. Select them, and below their box the properties show the settings
+  that all of them have, such as the color of texts and icons or the font and frame of Inklets. Where
+  they differ it says "Mixed". Choose a color and all get it; one undo takes it back. Locked elements
+  and those whose value comes from a template or a rule stay as they are, and a line says how many.
+- Upload a photo from Studio. Choose "Upload a photo" above the picture of an Image element, also on
+  a phone, or drop a file on that field, on an Image element or on the empty canvas of an Advanced
+  dashboard, which makes a new Image there. Studio saves it in the media of Home Assistant, in the
+  folder "opendisplay_studio" under My media, and gives each file a name of its own. It takes JPEG,
+  PNG, WebP, GIF and BMP files up to 16 MB.
+- Choose which part of a photo stays when it is cut to fill its frame. Press "Choose the visible part"
+  below a photo that is set to cover or crop. You see the whole photo and drag on it to move
+  the bright part, or use the arrow keys. The choice stays when you change the size of the element. Another photo
+  begins in the middle again.
+- Make a photo look better on your display. An Image element has the sliders Brightness, Contrast and
+  Color strength in its properties, from -100 to 100. The arrow beside a slider goes back to 0, and
+  another photo starts at 0 again, but not with a template for the picture. A display without colors has no slider for the color strength.
+- Keep a picture in the dashboard itself. Press "Keep in the dashboard" below the picture of an Image
+  element. Studio makes it as small as it is shown and stores it with the dashboard, so it is still
+  there after an export to another Home Assistant, or when the file is gone. All pictures of a
+  dashboard have 400 KB together, and the properties say how much is left. For a larger element, undo
+  it or choose the picture again. The button does not work with "crop"; use "cover".
+- Put a logo or another SVG drawing on an Advanced dashboard. Choose "SVG drawing" in the Library,
+  paste its text or choose its file, and press Check. Studio shows the drawing and says what it left
+  out, such as text, which it cannot draw. It becomes an Image element, is drawn anew for each size
+  and is stored with the dashboard. An older Studio refuses the file of a dashboard with such a drawing
+  if the drawing is long.
+- Photos stand upright. A phone often stores a photo on its side and notes how it was held. Studio
+  now follows that note for every picture, wherever it comes from, also in your existing dashboards.
+  If you turned such a photo by hand in Studio, set "Rotate" back once.
+- Add widgets that other people made, without copying folders by hand. Open the settings, choose
+  Widgets and Add package, or drop the ZIP file there. Studio shows what the file says about itself,
+  and what it would replace, and installs it after you confirm. If dashboards would stop working, it
+  names them and asks once more. The bin on a card removes a package again. Only install packages
+  from people you trust: they are programs, and Studio cannot check what they do.
+- Get Inklets with other integrations. An integration for Home Assistant can bring its own, and they
+  are in the Library as soon as it is loaded. They go when you disable or remove it; your dashboards
+  keep their settings and show a placeholder until it is back. The settings say on each card where an
+  Inklet comes from: built in, yours or the name of the integration, also for one that did not load.
+  Authors find an example and a guide in "Writing a widget".
+- A mistake in one Inklet no longer stops the others. If its conversion for a new version never ends,
+  only the dashboards that need it are shown as broken, and Home Assistant goes on. A text or number
+  that cannot be sent, or a file that nobody can read, leaves out only that package, and the settings
+  say which one it is. A message about a folder names the place where it really is.
+- Keep a group for later. "Save as template…" in the context menu of a group or a container puts a
+  copy under Templates in the Library, for every Advanced dashboard. Click or tap it to add it,
+  or drag it to the display with a mouse. It has the entities it had. You can rename, export and
+  delete each template, and your dashboards stay as they are. Studio keeps up to 100 of them.
+- Line up your elements on columns. With nothing selected, choose "Columns" under "Snap to" in the
+  properties. The canvas then shows 12 columns and 8 rows, and what you move or resize is pulled to
+  their edges, also with a finger. A new element goes to a column that is close. Change the number of
+  columns and rows, the margin and the gap as you like. The spaces begin at 8 pixels, and at 4 on a
+  display with a side under 200 pixels. Shift and an arrow key go to the next column and stop at the
+  last one. The columns are kept with the dashboard, and no display shows them. Only in Advanced
+  dashboards.
+- Use a group in another dashboard, or give it to somebody else. "Export as file" in the context menu
+  of a group or a container saves it as a file, and "Insert from file…" in the Library puts it in an
+  Advanced dashboard. As in an import, Studio first tells what is missing, which web addresses it
+  uses and which entities and colors to replace. A group made for a larger display is made smaller to
+  fit. One undo removes it.
+- Use the canvas with your fingers, on a tablet or a phone. One finger moves the view and two fingers
+  zoom it. Tap an element to select it, then drag it with one finger. In Basic, tap a region and then
+  drag its widget. A second finger on the canvas takes back a drag that has begun. Mouse, pen and
+  keyboard work as before.
+- Fix a drag that was left unfinished when you opened the YAML or ODL tab. The element stayed where it
+  was dragged and could not be moved back with undo. Now it goes back to where it was.
+- Use the whole editor on a phone, on a tablet and beside an open Home Assistant sidebar. When there
+  is little room, the picture has the full width, and a bar at the bottom opens Add, Elements and
+  Properties, in Basic Layout, Widgets and Properties. Before, the properties could not be opened
+  there at all. A new button at the top left opens the menu of Home Assistant where it is hidden.
+  Drag the line at the top of an open panel to change its height. While no panel is open, a bar below
+  the picture edits, deletes or lets go of what is selected.
+- Scroll the list of elements to add and the tree with a finger, also over their entries. A tap adds
+  or selects. A finger no longer drags an entry out of a list; a mouse still does.
+- Fix the letters of the regions in the Layout step of Basic, which were hard to read in a dark
+  theme, and the large text above the properties of an Inklet with example data.
+- Change what an Inklet draws, piece by piece. "Convert to elements…" in its context menu turns it
+  into a group of texts, icons and shapes that look the same, with the values of that moment. They
+  no longer get new values. Studio asks first, and one undo brings the Inklet back. If it cannot be
+  done, Studio tells the reason. Only in Advanced dashboards.
+- Move small elements on the canvas. Drag a selected icon, a short text or a thin rectangle by its
+  middle and it moves, at every zoom and also with a finger. Before, it often became larger instead.
+  The squares that change the size now stand further out on a small element. A short line and a small
+  polygon keep their points, so with a mouse drag them beside the points.
+- The frame, the handles and the guides on the canvas have the colors of your Home Assistant theme.
+  Beside the main color is a black or white line, so that the frame shows on every picture.
+- Show a value as a bar. The Gauge has the new style "Bar", lying or standing, with its minimum and
+  maximum and the colors of its ranges. A Sensor list can show a bar beside each value with "Show
+  bars", all on one scale, to compare the temperatures of rooms. Gauges and lists you already have do
+  not change.
+- Give a Sensor card a second line, such as "Feels like 18.2 °C" under the temperature. Pick a second
+  entity, write a text, or do both. Without a text the entity shows its name.
+- Color a Sensor card by its state, such as red for "Unlocked" and green for "Locked". Choose how many
+  states get a color, up to four, and pick them from Home Assistant's list. "Alert below" and "Alert
+  above" still come first. Cards you already have do not change.
+- Make a container as large as the display. Turn on "Full width", "Full height" or both in the
+  properties of a container that is directly on the display. It then follows when you turn the
+  display, choose another one or change the outer padding, also in "Try another display". A row,
+  column or grid in which the elements have a size in percent or "Fill the rest" adapts as a whole.
+- Compare your rooms in a table. The new widget Table has a row for each room or thing, with a name
+  and up to four values, such as the temperature, the humidity and the battery. Name the columns, add
+  icons, and let it add up a column, such as the power of all rooms. When space is short, a number is
+  never cut: names get shorter first, then the columns on the right go.
+- Change an entity of an Inklet and keep its settings. A new entity in the place of another one takes
+  over the name, the icon, the color and the other columns of a table. Before, they were lost.
+- Show an attribute of an entity, such as the target temperature of a thermostat. Sensor card, Sensor
+  list, Gauge and Thermometer have the new field "Attribute" for each entity, with Home Assistant's
+  own list. The value has Home Assistant's word for it, or the usual unit, where Studio knows it. Web
+  addresses and secrets are not shown. Gauge and Thermometer now also accept thermostats, water
+  heaters, humidifiers and the weather.
+- The start and end angle of an arc can have a fraction, such as 22.5 degrees, also from a template.
+  Their fields say "°" instead of "px", and the repeats of a pattern no longer say "px".
+- Keep dashboards clear of the frame around a display. Enter how many pixels the frame hides at each
+  edge, in the settings under Displays, and every dashboard on that display gets a little smaller, so
+  that nothing is behind the frame. Text stays as sharp as before. The editor shows the hidden edges
+  around the dashboard.
+- Fix the arrows that turn a display. "Turn 90° to the right" now means a display that hangs turned to
+  the right. Before, a display turned a quarter that way showed the dashboard upside down. The light
+  and the button in the drawing are now where they are on the display. Dashboards you already have
+  and their rotation do not change.
+- Send the open dashboard to several displays at once. When other displays have the same size, a
+  small arrow beside "Send to device" opens a list of them. Tick those you want, and Studio tells the
+  result for each. A dashboard without a display can be sent this way too.
+- Find your displays at a glance. The tab Displays of the settings now begins with a short list: what
+  each display shows, its last update, and whether it is paused, has a low battery or cannot be
+  reached. Choose one to see and change everything about it. With a single display, that is open at
+  once.
+- Look at the pictures that Studio sent last, and send one again exactly as it was, with the data of
+  then. "Show the picture" is in the last sends of each display, in the settings under Displays. The
+  pictures stay in the memory of Home Assistant until it restarts, and Studio never writes them to a
+  file. "Last sends" also keeps the last update that is known to have reached the display, however
+  many failed since.
+- See at a glance which displays need your attention. The list of displays puts them first and says
+  why, such as a deleted dashboard, an update that failed or a low battery, beside a small copy
+  of the last picture. In the list of dashboards the new button "Displays" leads there and
+  counts them. Displays that are set up but were never reached are named too.
+- Check the condition of a display. Its details begin with the last picture that is known to have
+  arrived, when that was, and apart from it what waits or did not get there. Below that they say how
+  full the battery is, whether Bluetooth reaches the display, its signal and last contact, its
+  firmware, and what it has. What nobody knows is called unknown.
+- See on the display itself that its battery is low. From 15 % on, a small battery appears in the top
+  right corner of the picture, until the battery has 20 % again. It comes with the next update, so it
+  costs one more picture when the battery gets low and one after charging. You can turn it off for
+  each display, in the settings under Displays, which also says when the battery is low. The
+  editor says whose battery it is.
+- See on the display when its picture was made, with the battery and signal of that display. The new
+  widget Status strip needs no setup. When you send one dashboard to several displays, each shows its
+  own battery and signal. What a display does not report is left out. A new
+  time or signal alone does not update a display, a new battery level does.
+- One display whose own configuration is damaged no longer stops the others. The list of displays in
+  the settings did not load then, and "Send to displays" and automations failed for all of them. Now
+  only that display cannot get pictures, and it is shown as not available. The log of Home Assistant
+  says so once.
+- The buttons at the top of the editor no longer cover the tabs in a window of medium width. Export
+  and Import are icons now, and on a phone the buttons no longer run off the screen. There Export is
+  not offered.
+- Agenda says how many events it leaves out, with "+3 more" as its last line. It counts the events
+  that have no room and those after "Number of events", within the days that Agenda looks ahead. An
+  Agenda that already leaves out events gets this line too, so its text can become smaller, or the
+  last event gives way to it. When there is room for only one event, that event stays. The display
+  also refreshes when an event ends that is only counted, so that the number stays right.
+- See only the options that matter. An Inklet hides an option while it changes nothing: Calendar
+  shows the settings of the view you chose, and History chart asks for hours only when it shows
+  hours. A hidden option keeps its value and comes back with it. Your own widgets can do the same
+  with `showWhen` in `widget.yml`.
+- For authors of Inklets: a field of a pick can hold an entity whose data your Inklet gets too. Give
+  the field `data` in `widget.yml`. The docs for authors tell how.
+- See the energy of your home at a glance. The new widget Energy overview shows solar, grid, battery
+  and home, now and today. It takes the sources of Home Assistant's energy dashboard, so there is
+  nothing to pick.
+- Let Studio keep your displays up to date. Choose the usual dashboard of a display in the new tab
+  Displays of the settings, and Studio sends it again when something in it changes. You need no
+  automation. The tab shows the last update, what waits and why, and the last sends to each display,
+  with what caused them and why one did not go out. You can set the shortest and the longest interval
+  and quiet hours. After you send a saved Ready dashboard, the editor offers the same with one
+  button.
+- Give the regions of a Basic dashboard the sizes you want. On the Layout tab, drag the line between
+  two regions, or select it with the Tab key and use the arrow keys. The regions show their size in
+  pixels. The line is pulled to easy parts, such as a third or a half, and stops where a widget
+  would become too small. On another display the proportions stay the same.
+- Split any region of a Basic dashboard in two. Select it on the Layout tab and choose "Side by side"
+  or "One above the other". The widget stays in the left or top part. Double-click a part to undo the
+  split. When a region is too small, Studio says how much room it needs.
+- Get to your first dashboard in three steps. When you have none yet, a guide lets you pick your
+  display, what it shows and your own calendars and sensors, and shows the picture with your data
+  before you send it. One press saves the dashboard, sends it and keeps the display up to date with
+  it. You can skip any step or keep a draft. When no display is found, the guide helps you to add
+  one and names those that Home Assistant cannot reach. "Guide me" in New dashboard opens it again.
+- Begin with a ready-made dashboard. New dashboard offers those that fit your display, such as My
+  day, Weather, Family board or Home overview, each with a picture of example data. Pick one, choose
+  your own calendars, sensors and lists, and it opens as a draft. You can leave any of them empty.
+  An empty dashboard is still the first choice.
+- A new dashboard is no longer linked to a device or a predefined display after you switch from it to
+  a custom size.
+- When the connection breaks while a dashboard is made, Studio loads the list again and asks you to
+  look there first, so that you do not make it twice.
+- See what is on each dashboard in the list of dashboards. Every card shows the picture of its saved
+  dashboard, drawn with the data of now. The pictures appear one after another, only for the cards
+  on the screen. Nothing new is stored.
+- Change the display of a dashboard at any time. The new button in the header shows its size and
+  device and opens Dashboard settings: pick another device, a predefined display or a custom size.
+  Everything in the dialog is one step you can undo, stored with Save. Older dashboards can be
+  linked to a device this way. When a display was turned or has another size now, its dashboards
+  say that they no longer fit.
+- See your dashboard on another display before you decide. "Try another display" above the canvas
+  shows it with its size, colors and rotation, with your unsaved changes. It names what would be cut
+  or moved. Nothing changes, and nothing is saved or sent.
+- Find out which way up your display hangs. Studio sends a card with a number in each corner, you
+  say which one is at the top left, and Studio sets the rotation. The button is in New dashboard
+  and in Dashboard settings. The card stays on the display until you send a dashboard.
+- Before a dashboard gets another display, Studio asks which colors to use for those the new display
+  lacks, as the import does. In an Advanced dashboard it also names the elements that the new display
+  cuts, leaves outside or has to move. You can go back or cancel without changing anything.
+- Colors written in a text, such as `[red]Hot[/red]`, are now part of that question, also when you
+  import a file.
+- Import a dashboard made for a larger display even when a rectangle, ellipse, plot, progress bar or
+  line lies far outside yours. It arrives at the edge with its size. Before, the import was refused.
+- Show the last 4 weeks, 3 months, 12 months or 5 years in History chart. It uses Home
+  Assistant's long-term statistics, with one value for each day, week or month.
+- Show how much a meter counted as bars in History chart: energy, gas, water or rain per hour, day,
+  week, month or year. Turn on "Amounts as bars". A temperature stays a line over them.
+- Find out when a display is no longer updated. After 24 hours in which nothing got there, a message
+  under Settings → Repairs names the display and the reason, and says what you can check. It goes
+  away by itself once a picture gets there.
+- Send a Ready dashboard from an automation with the action `opendisplay_studio.send_dashboard`.
+  Pick the dashboard by name. It goes to its own display, or to one or more others of the same
+  size.
+- Show a short message on a display from an automation, such as "The laundry is done". The action
+  `opendisplay_studio.show_message` writes it as large as it fits, for 10 minutes or from 1 minute to
+  7 days. Then the display goes back to what it should show. Studio never stores or logs the text.
+- Automations spare the battery: they update a display every 15 minutes at most, or every minute if
+  it runs on USB. A call of the action that comes earlier answers `waiting` with `send_at`, and
+  Studio sends the latest one with current data when the time is over. What you send from the editor
+  goes at once, and no automation replaces it while it waits for a sleeping display.
+- Control each display from Home Assistant. Its device has five new entities: choose its dashboard,
+  send it now, turn automatic refreshing on or off, pause it, and see when it was last updated. Use
+  them on Home Assistant dashboards and in automations. What you choose there goes out at once. By
+  voice you can switch the refreshing, and use scripts for the rest. A voice satellite waits like an
+  automation.
+- Pause a display for 1 hour, 4 hours, 1 day, 1 week or until you resume, in the settings under
+  Displays. Studio says until when. "Change" makes the pause longer or shorter, and "Resume" goes
+  on. The switch "Pause Studio updates" in Home Assistant pauses until you turn it off. The picture
+  then stays: Studio sends nothing by itself, and automations that use Studio get the answer
+  `paused`. What you send yourself still goes out at once. A pause survives a restart.
+- A display with automatic refreshing on stays up to date by itself: Studio sends its dashboard
+  again when something in it changed, and checks it at least every hour.
+- A display that already shows exactly this picture is skipped by that action. Set `force` to send
+  the picture anyway. The button in the editor always sends.
+- The answer of `opendisplay_studio.send_dashboard` has `next_change_at`, the time at which the
+  dashboard goes out of date, such as the end of a meeting. An automation can send it again then.
+  The widgets for calendars, to-do lists, waste collection, weather, the sun and the date report
+  a time.
+- The answer of `opendisplay_studio.send_dashboard` says for each display whether the picture was
+  `delivered` or is `queued` for a display that is asleep, and until when it waits. This needs
+  OpenDisplay from HACS; otherwise the answer stays `unconfirmed`. Once a queued picture has
+  arrived, repeats of it are skipped too.
+- See in the editor whether a picture you sent is on the display. When the display is asleep, the
+  editor says until when the picture waits, and later that it arrived or why it did not. This needs
+  OpenDisplay from HACS; Home Assistant's own integration does not report it, and the editor says so.
+- An older picture never replaces a newer one. When a dashboard goes to several displays, or takes
+  long to draw, a display that got something newer from Studio meanwhile keeps it. The answer of
+  `opendisplay_studio.send_dashboard` then says `replaced`.
+- The preview also follows the entities of plots and of camera and image pictures, even when a plot
+  has no data yet.
+- Pictures that are drawn at the same time share two places for all their work, so Home Assistant
+  stays responsive while several dashboards are drawn.
+- A widget of your own that never finishes drawing no longer stops all pictures until Home Assistant
+  restarts. After 30 seconds its place says that it could not be drawn, and everything else goes on:
+  the editor, sends, the list of dashboards and Browse media. Studio starts it again when it has
+  finished after all or when you reload widgets with a corrected version.
+- For authors of Inklets: say when an Inklet changes with a function `NEXT_CHANGE` in
+  `renderer.py`, or `next_change` of a provider. The SDK has `earliest`, `next_midnight` and
+  `next_hour`, and `widget_devkit check` tests the result.
+- Choose for each dashboard how its colors are made and how the display refreshes, in Dashboard
+  settings or in the YAML tab. Under "Colors", turn off "Use only native colors", and everything the
+  display lacks is made of dots, also text and lines. "How dots are placed" chooses the method. If
+  OpenDisplay makes the colors instead of Studio, the switch says why. "Refresh mode" is under
+  "Sending". Without them the defaults apply.
+- Compare the picture with what your display makes of it. The button "Show without color handling"
+  above the canvas shows it in full color until you press it again. Only the view changes. This needs
+  OpenDisplay from HACS.
+- See when a text or icon is hard to read on your display. Studio says so in the editor and in "Try
+  another display" if its color is too close to what is behind it, such as yellow on white, or
+  almost the same, such as red on black on a black and white display. Press "Select" beside the
+  warning to go to the element or Inklet. Studio does not change your colors.
+- Give an element, a container, a rule or the background any color. Turn off "Use only native colors"
+  and choose "Custom color…" in the color picker. The display shows it as dots of its own colors.
+  The color stays stored if you turn the switch on again. The color picker now also shows a color
+  that the display lacks. An older version of Studio refuses a dashboard file with such a color.
+- Keep the colors when you change a dashboard to a display that lacks some of them, or import into
+  one. "Keep" is chosen for each color, and the display shows something similar. Change back, and
+  everything is as before. The background is asked about too. You can still replace a color. Without
+  OpenDisplay from HACS, Studio suggests the nearest color as before. "Try another display" keeps
+  them too. Colors that no display has, written in a text such as `[gray]Warm[/gray]`, are listed
+  too.
+- Choose **Made of dots** in the color picker for shape fills, rules that set a fill, and the
+  backgrounds of containers, Inklets and dashboards. With native colors on, look for the shades
+  on parts with dithering off. Each shade shows its name and the pattern it keeps even
+  when you choose "None" for dithering.
+- Fills in a shade such as gray or pink have even dots on displays that lack the color. That is so
+  for colors exactly a quarter, a half or three quarters between two colors of the display. Areas
+  next to each other match.
+- Choose what is made of dots. In an Advanced dashboard the properties of an element, an Inklet or a
+  container have **Dithering**, also for what is in it. The closest one wins. Photos start with
+  "On". In the YAML tab it is `dithering`. An older version of Studio refuses a dashboard file with
+  it.
+- Edit the whole dashboard as text in the new YAML tab. Apply checks it and updates Design in one
+  step you can undo, and Cancel discards it. Studio shows the line of a mistake, or its element and
+  field, and asks about new web addresses first. The Code view is now called ODL.
+- Choose the language and a 12- or 24-hour clock for all widgets in Dashboard settings.
+  New dashboards start with the clock in your Home Assistant profile. German and Polish
+  dashboards use a comma for decimals.
+- For authors of Inklets: rename, remove or change options and sources in a new version. A
+  `migrations.py` converts older dashboards. Studio changes a stored dashboard only when it is
+  saved, and keeps the original as an earlier version.
+- For authors of Inklets: name the oldest Studio version your Inklet needs with `minStudioVersion` in
+  `widget.yml`. An older Studio skips the Inklet and says which version it needs.
+- Reload widgets while a dashboard is open, and go on where you were. Studio brings the open
+  dashboard, its undo steps and copied widgets to the new version, and no edit is lost.
+- See labeled example data before picking a widget's sources in either editor. After sending,
+  Studio names widgets that show a prompt on the display until you choose sources.
+- Add Device card. Pick one device to see its state, temperature, humidity, power and battery
+  level when available. The card adds other readings as space allows.
+- Compare up to four entities in History chart. Temperature and humidity can share the same
+  hours with a scale on each side. Different line styles work on black and white displays.
+- Draw containers that arrange their elements themselves, in a row, a column, a grid or a
+  masonry. A hidden element makes room for the others, and a hint names what does not fit.
+- Choose the layout of a container in its properties. The elements go in the order in which they
+  lie on the display and start with the size they have. Back to Absolute, they stay
+  where they are and look the same where that is possible, and Studio names the others.
+- Change the gaps, padding, alignment and columns of such a container in its
+  properties. Settings that only YAML can write are shown as custom and stay until you replace
+  them, and Studio asks before another layout drops one.
+- Change the size of an element in such a container in its properties: in pixels, in percent or
+  automatically, with a smallest and a largest size. In a grid it can cover several columns and
+  rows, and in a row or a column it can fill the rest.
+- Change the order of the elements in such a container with the arrow keys or in the tree, where
+  the first element is on top. Add, copy, cut, paste and delete elements there too. An element that
+  you drag out of it in the tree starts where it was on the display. Studio asks before a move or a
+  paste loses a setting that only YAML can write.
+- Drag the elements of such a container on the canvas: to another place in it, into it, out of it or
+  into another one, also from the library. A line shows where the element goes, and everything else
+  stays as it is until you let go. The container itself can be dragged and nudged too.
+- Resize an element in such a container with a handle on its right or lower side, where the layout
+  leaves the size to it. The container itself has all handles, and so has a group around it.
+- Places, sizes and names no longer make Save fail. Moving, resizing, aligning and number fields
+  stop at the farthest place that can be saved, also in containers and groups. When elements lie too
+  far out or too far apart for a group, or containers would be nested too deep, the editor says so
+  and changes nothing. A name can have at most 100 characters in every field.
+- A size in pixels that you set by hand along a row or a column holds exactly, also when there is too
+  little space. The other elements make room.
+- Move any layer in the tree with `Alt` and an up or down arrow.
+- For authors of Inklets: `python -m scripts.widget_devkit check` says what is wrong with an
+  Inklet: errors, text that is cut off, drawing outside the frame and missing translations, each
+  with the state, size and language.
+- Add the To-do list: what is left to do on one or more to-do lists of Home Assistant, the first
+  due on top, with a warning for what is overdue. It never changes a list, and it says so when a
+  list cannot be read.
+- Add Room status, a sign for the door of a meeting room or a home office: free or busy, until
+  when, and what is next, from a calendar. The titles of events are hidden unless you turn them on.
+- Add two views to the Calendar: one day and one week by the hour. Events are blocks at their
+  time, side by side when they overlap, with all-day events on top. You set the first and last
+  hour, and events outside them are named above or below.
+- Add Sun and moon: sunrise, sunset, day length and the phase of the moon, calculated for the
+  location in Home Assistant without a web service.
+- Add the Countdown: the days until a date, which can repeat every year, or until the next
+  event of a calendar, as one large number.
+- Add the Status list: doors, windows, lights, locks and more, one line each with an icon that
+  follows the state, the name and the state in words. It can show only what is active.
+- Add Clock and date: the time, the date or both, as they were when the display was last
+  refreshed, written the way of your language and as large as the frame allows.
+- Add the Battery overview: all your batteries in one list with a small bar and the percentage,
+  the lowest first, and a warning for those that are low.
+- Add Hero weather: the temperature as one large number with the icon and name of the condition,
+  and today's lowest and highest, to read from across the room.
+- Copy a Basic dashboard as an Advanced one that looks exactly the same, to go on without the
+  grid. "Copy as Advanced" is in the menu of the dashboard in the list; the Basic one stays.
+- Add the Hourly weather chart: the temperature of the next hours as a curve, with the amount or the
+  chance of rain as bars below it.
+- Keep the rest of a dashboard when a widget fails: a frame with its name takes its place on the
+  display, and the editor and the log say what went wrong. An element that cannot be drawn is
+  left out with a warning.
+- Keep the picture when a source of data fails or does not answer. The widget shows the last data
+  of that source, up to 24 hours old, and the editor says how old it is. A value that Home
+  Assistant knows now, such as the temperature beside a missing forecast, is always the current
+  one. Each source, and the history of a plot, has 10 seconds.
+- Mark old data on the display with a clock and an exclamation mark below the affected
+  widget. Where space allows, it also says “Some data is old” in the dashboard language.
+- Draw pictures for displays faster, most of all for dashboards with many elements. The text of
+  the Code view is now written only for the editor.
+- Keep keyboard shortcuts away from the dashboard while a picker of the properties, the list
+  of export formats or a context menu is open. Delete, the arrow keys or Ctrl+D no longer
+  change the selected element behind it. The arrow keys now walk through a context menu.
+- Fix two ways to change an element by accident in the layers panel. Space and drag moves the
+  view again after a click on a layer. A layer that is let go behind a question stays where
+  it was.
+- Fix dashboards arriving as a narrow strip on a display that is configured with a rotation of
+  90 or 270 degrees. A new dashboard for such a display now has the right size. One you already
+  have keeps its size: make a new one for the display.
+- Add the Section title: a heading for a part of a dashboard, with an icon and a line if you
+  like. A long title gets smaller before it is cut.
+- Fit text that contains square brackets, such as `[red]`, in every widget. It could be wider
+  than its room.
+- Show everything in small frames: Battery, Calendar, Sensor card, Sensor chart, Sensor list,
+  Waste collection and Weather no longer cut off or cover a text below their usual size.
+- Write a message such as "Choose a weather entity" smaller before cutting it off.
+- Draw an event of the Agenda on one line when its title or location has line breaks.
+- Show "Unknown" for a Battery whose sensor reports an infinite level.
+- Leave out the words of an unknown weather condition, and write 0° instead of -0°.
+- Refuse a Basic layout that does not fit its display, and say what to change. Before, a grid with
+  large gaps on a small display could be saved but not opened again. A Basic dashboard can now
+  also be given a much smaller display.
+- Leave out only the picture that cannot be loaded, with a warning, and draw the rest. A web
+  address that failed, or a file that was no picture, stopped the whole dashboard. All pictures
+  now load at the same time, each for at most 10 seconds.
+- Enlarge a picture that is smaller than its frame when it is set to cover or crop, and draw a
+  line break in the times of a history plot as a space. Both stopped the whole dashboard.
+- For authors of Inklets: `sdk.text` draws several lines for a text with line breaks or one that is
+  wider than its `max_width`. Before, a long name or state replaced the whole Inklet by an error. An
+  older Studio still does that.
+- Reload the widgets in one window, or with the action, and every open window of Studio has the new
+  ones. An open dashboard goes on with its unsaved changes and undo steps. Studio waits until you
+  have ended a drag, closed a dialog or finished a text. Several reloads at the same time no longer
+  lose a widget that was just added. If a package hangs, Studio names it after 60 seconds.
+- For authors of Inklets: `renderer` and `provider` in `widget.yml` have to be paths inside the folder
+  of the package, without `..`. A package that ran a file outside its folder is no longer loaded, and
+  Studio lists it with the reason.
+- Show another dashboard at a time or when something happens. In the settings under **Displays**, add
+  a rule to a display: choose what starts it from Home Assistant's own list of triggers, the
+  dashboard, and how long it stays. Then the usual dashboard returns. Rules can be edited, turned off
+  and deleted.
+- Show several dashboards in turn. In the settings under **Displays**, press "Show several in turn",
+  choose the dashboards and how long each is shown, such as the weather for 30 minutes and the
+  calendar for 20. The display then goes through the list by itself. If a time is shorter than
+  the display may be updated, one of two buttons solves it: allow updates more often, or show the
+  dashboard for longer. "Show only one" lets one dashboard take the place of the list, which is kept
+  for later. Unless the display is on a cable, Studio says about how many pictures a day the turns
+  cost.
+- Go through your dashboards with the buttons of the display. A rule can show the next or the previous
+  dashboard of the list. A dashboard can also stay until such a rule moves on. If there is none yet,
+  the details of the display say so and have a link that adds it.
+- See what a display will show later today. Its details list the changes until midnight, such as
+  "18:00 Evening (rule Evening)", "20:00 back to Weather" and "about 14:30 Calendar" for a list, and
+  the list of displays names the next one. Rules that wait for something other than a time are not
+  listed.
+- Follow another time zone at once. When you change it in the settings of Home Assistant, rules that
+  start at a time or by a time pattern use the new one, and so does the end of a rule that runs.
+- A time and a button of the display have shortcuts in a rule. The list of displays and the messages
+  after a send name the dashboard of the rule that runs, and until when it does.
+- Copy the schedule of a display to another one of the same size. Press "Copy to another display" in
+  its details. Studio shows what will change there before it replaces anything, and names each
+  dashboard that does not fit. Afterwards you can change each display on its own.
+- An Image or an Inklet can no longer use an address of text to speech as its picture. It never gave
+  one, but its text went to the speech service. A warning says so now.
+- The log leaves out the Bluetooth address of a display in more errors, such as when Studio cannot
+  read its battery or signal.
+- An Image or an Inklet can no longer use the media source of a Studio dashboard as its picture. It
+  never gave one, but the dashboard was drawn for nothing. A warning says so now.
+- See media sources that may contact the internet, such as internet radio, before you import a
+  dashboard or apply its YAML. Studio lists them with the web addresses, and you can leave out each
+  one. Your own media folders and uploaded images are not listed.
+- See a dashboard in the colors of its display. With OpenDisplay from HACS (4.1 or newer), the
+  editor, the Media Source and every send show photos as dots, as the display does. Text, icons and
+  lines stay solid: a color that the display lacks becomes a close one or black, so red text no longer
+  disappears on black and white. Fills in such a color become dots, or black if they are dark. On a
+  display with grays a color becomes the gray that is as dark as it looks. Short messages have the
+  colors of the display too. With the OpenDisplay that comes with Home Assistant nothing changes.
+- Mark an element, an Inklet or a container as a touch area. Turn on "Touch area" in its properties
+  and give it a name. If the display has touch and is set up with OpenDisplay from HACS, each tap on
+  it is an event in Home Assistant that can start an automation. "Show touch areas" above the canvas
+  shows where they are.
+- Start a rule of a display with a tap or a swipe. Choose "A touch area" or "A swipe" when you make
+  a rule, or "Make a rule for it" at a touch area in the editor. A swipe can turn the pages of a
+  list of dashboards.
+- Let an AI assistant of Home Assistant propose a new dashboard or changes to one you have. Turn it
+  on under "Configure" of the integration; it is off at first. You review each proposal in Studio,
+  with a preview and a summary of the changes, and apply or discard it. Apply saves nothing, and a
+  new dashboard becomes a Draft. Before you save changes to a Ready dashboard, Studio names the
+  displays that show it. Earlier versions say which were saved with changes of an assistant. Studio
+  has no AI of its own.
+- See what a display can do with test pictures. Under "Displays", choose the display, open "More" and
+  then "Test pictures": all its colors, the shades from black to white, text at several sizes, and
+  numbered marks at the edges. The marks tell about how many pixels the frame hides. Studio sends a picture
+  only when you press the button, and it stays until the next update.
+
 ## 0.3.0
 
 - Add the Basic editor. When you create a dashboard you choose the editor: Advanced is the

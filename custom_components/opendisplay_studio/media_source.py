@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from .compiler import DashboardCompileError
 from .const import DOMAIN, LOGGER, RENDER_HTTP_PATH, SENT_PREFIX
 from .delivery import async_render_dashboard
+from .private_errors import without_addresses
 from .rendering import OdlRenderError
 
 
@@ -39,6 +40,10 @@ class OpenDisplayStudioMediaSource(MediaSource):
         if item.identifier.startswith(SENT_PREFIX):
             return self._resolve_sent(item.identifier.removeprefix(SENT_PREFIX))
         dashboard = data.dashboards.get(item.identifier)
+        if dashboard is None and data.dashboards.is_broken(item.identifier):
+            raise Unresolvable(
+                translation_domain=DOMAIN, translation_key="dashboard_broken"
+            )
         if dashboard is None or dashboard["status"] != "ready":
             raise Unresolvable("Unknown or Draft OpenDisplay Studio dashboard")
         try:
@@ -50,7 +55,9 @@ class OpenDisplayStudioMediaSource(MediaSource):
                 for_device=not dashboard["display"].get("mediaAsDesigned", False),
             )
         except (DashboardCompileError, OdlRenderError) as err:
-            LOGGER.error("Could not render %s: %s", item.identifier, err)
+            LOGGER.error(
+                "Could not render %s: %s", item.identifier, without_addresses(err)
+            )
             raise Unresolvable(
                 translation_domain=DOMAIN, translation_key="render_failed"
             ) from err
@@ -59,7 +66,7 @@ class OpenDisplayStudioMediaSource(MediaSource):
 
     def _resolve_sent(self, token: str) -> PlayMedia:
         """Resolve a picture an administrator is sending to a device from the editor."""
-        if self.hass.data[DOMAIN].cache.get(token) is None:
+        if self.hass.data[DOMAIN].cache.get(token, sent_only=True) is None:
             raise Unresolvable("The picture is no longer available")
         return PlayMedia(RENDER_HTTP_PATH.replace("{token}", token), "image/png")
 

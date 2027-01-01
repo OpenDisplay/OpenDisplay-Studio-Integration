@@ -1,38 +1,86 @@
+import { designPolicy, fieldEdit } from "./design-policy";
+import { conditionTemplate, rulesTemplate } from "./entity-rules";
+import { entityTemplate } from "./entity-value";
 import { seedExpression, VISIBLE_KEY } from "./expressions";
-import { optionDefaults } from "./widget-fields";
+import { isWidgetValue, optionDefaults } from "./widget-fields";
 import { scaleChildren } from "./scale";
 import { defaultItemName } from "./item-names";
 import {
   allItems,
   findItem,
+  isAutomatic,
+  isContainer,
+  isGroup,
   locate,
   moveItem,
   moveRelative,
+  type Translate,
   removeFromTree,
 } from "./tree";
+import { sameValue } from "./section-defaults";
+import type { FieldTarget } from "./shared-fields";
+import { canFill, type FullSide } from "./display-fill";
 import {
   constrainItem,
   itemBounds,
+  keepInReach,
   outwardRange,
   snapToGrid,
   translateItem,
   workingArea,
 } from "./geometry";
+import {
+  arrangeElements,
+  keepSize,
+  refusedElement,
+} from "./becoming-automatic";
+import type { PicturedTurns } from "./seen-places";
 import { createId } from "./ids";
-import { PALETTE_COLORS } from "./palettes";
+import { pointsOf } from "./polygon-points";
+import { isStorableColor } from "./palettes";
 import { clamp } from "./math";
 import { definitionFor, primitiveValuesFromForm } from "./item-fields";
+import { storePart, type PhotoPart } from "./photo-part";
+import { PICTURE_KEY } from "./photo-target";
 import {
   isBoxPrimitive,
   reanchored,
   type CornerPrimitive,
 } from "./primitive-shape";
-import { createPrimitive, resolveLimit, sizeLimit } from "./primitives";
+import {
+  containerLayoutOf,
+  planLayoutChange,
+  releaseSize,
+  setRuleByHand,
+  type ContainerLayout,
+  type LayoutChoice,
+} from "./layout-controls";
+import type { LayoutRuleValues } from "./layout-schema";
+import {
+  createPrimitive,
+  positionRange,
+  resolveLimit,
+  sizeLimit,
+} from "./primitives";
+import {
+  furthest,
+  hasStoredLimits,
+  isStorable,
+  isTemplateTooLong,
+  keepCornersApart,
+  MAX_WIDGET_PADDING,
+  MAX_NAME_LENGTH,
+  shortText,
+} from "./stored-limits";
 import type {
+  Binding,
+  ColumnGrid,
+  ContainerItem,
   Dashboard,
   ItemBounds,
   Primitive,
   PrimitiveDefinition,
+  PrimitiveField,
   PrimitiveItem,
   StudioItem,
   WidgetDefinition,
@@ -42,14 +90,52 @@ import type {
 } from "./types";
 
 /**
- * Edit one numeric field a primitive stores itself: a coordinate keeps the whole
- * element inside the working area, any other field stays within its definition's limits.
+ * Where a coordinate may lie along each side, for an element that is `size` long and begins
+ * `before` pixels after that coordinate.
+ */
+type PlaceLimits = Record<
+  "x" | "y",
+  (size: number, before?: number) => [number, number]
+>;
+
+/** An element can leave the display, but goes no farther. */
+const besideDisplay = (dashboard: Dashboard): PlaceLimits => {
+  const { x, y, width, height } = workingArea(dashboard);
+  return {
+    x: (size, before = 0) => outwardRange(x - before, width, size),
+    y: (size, before = 0) => outwardRange(y - before, height, size),
+  };
+};
+
+const storedPlaces = ({
+  width,
+  height,
+}: Dashboard["display"]): PlaceLimits => ({
+  x: () => positionRange(width),
+  y: () => positionRange(height),
+});
+
+/** A number that the definition of its field accepts. */
+const withinLimits = (
+  field: PrimitiveField,
+  value: number,
+  display: Dashboard["display"]
+): number =>
+  clamp(
+    value,
+    resolveLimit(field.min, display, value),
+    resolveLimit(field.max, display, value)
+  );
+
+/**
+ * Edit one numeric field a primitive stores itself: a coordinate stays within `places`,
+ * any other field within its definition's limits.
  */
 const setStoredField = (
   item: PrimitiveItem,
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"],
   definition: PrimitiveDefinition | undefined
 ): void => {
@@ -59,21 +145,15 @@ const setStoredField = (
     const bounds = itemBounds(item);
     const stored = { ...primitive };
     const current = Number(Reflect.get(stored, key));
-    const horizontal = field.axis === "x";
-    const offset = (horizontal ? bounds.x : bounds.y) - current;
-    const start = horizontal ? area.x : area.y;
-    const extent = horizontal ? area.width : area.height;
-    const size = horizontal ? bounds.width : bounds.height;
-    const [lowest, highest] = outwardRange(start, extent, size);
-    Object.assign(primitive, {
-      [key]: clamp(value, lowest - offset, highest - offset),
-    });
+    const range =
+      field.axis === "x"
+        ? places.x(bounds.width, bounds.x - current)
+        : places.y(bounds.height, bounds.y - current);
+    Object.assign(primitive, { [key]: clamp(value, ...range) });
     return;
   }
   if (field?.shape === "number" && field.section === "layout") {
-    const minimum = resolveLimit(field.min, display, value);
-    const maximum = resolveLimit(field.max, display, value);
-    Object.assign(primitive, { [key]: clamp(value, minimum, maximum) });
+    Object.assign(primitive, { [key]: withinLimits(field, value, display) });
   }
 };
 
@@ -82,14 +162,14 @@ const setBoxField = (
   box: { x: number; y: number; width: number; height: number },
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"]
 ): void => {
   if (key === "x") {
-    box.x = clamp(value, ...outwardRange(area.x, area.width, box.width));
+    box.x = clamp(value, ...places.x(box.width));
   }
   if (key === "y") {
-    box.y = clamp(value, ...outwardRange(area.y, area.height, box.height));
+    box.y = clamp(value, ...places.y(box.height));
   }
   if (key === "width") box.width = clamp(value, 1, sizeLimit(display.width));
   if (key === "height") box.height = clamp(value, 1, sizeLimit(display.height));
@@ -99,39 +179,62 @@ const setBoxPrimitiveField = (
   primitive: CornerPrimitive,
   key: string,
   value: number,
-  area: ItemBounds,
+  places: PlaceLimits,
   display: Dashboard["display"]
 ): void => {
   if (key === "x") {
     const width = primitive.x_end - primitive.x_start;
-    primitive.x_start = clamp(
-      value,
-      ...outwardRange(area.x, area.width, width + 1)
-    );
+    primitive.x_start = clamp(value, ...places.x(width + 1));
     primitive.x_end = primitive.x_start + width;
   }
   if (key === "y") {
     const height = primitive.y_end - primitive.y_start;
-    primitive.y_start = clamp(
-      value,
-      ...outwardRange(area.y, area.height, height + 1)
-    );
+    primitive.y_start = clamp(value, ...places.y(height + 1));
     primitive.y_end = primitive.y_start + height;
   }
   if (key === "width") {
     primitive.x_end = clamp(
       primitive.x_start + Math.max(1, value) - 1,
       primitive.x_start + 1,
-      primitive.x_start + sizeLimit(display.width) - 1
+      Math.min(
+        primitive.x_start + sizeLimit(display.width) - 1,
+        positionRange(display.width)[1]
+      )
     );
   }
   if (key === "height") {
     primitive.y_end = clamp(
       primitive.y_start + Math.max(1, value) - 1,
       primitive.y_start + 1,
-      primitive.y_start + sizeLimit(display.height) - 1
+      Math.min(
+        primitive.y_start + sizeLimit(display.height) - 1,
+        positionRange(display.height)[1]
+      )
     );
   }
+};
+
+/** A group scales its elements, and stops where one of them could not be stored. */
+const setGroupSize = (
+  group: ContainerItem,
+  side: "width" | "height",
+  value: number,
+  display: Dashboard["display"],
+  definitions: PrimitiveDefinition[]
+): void => {
+  const resized = (change: number): ContainerItem => {
+    const copy = structuredClone(group);
+    copy[side] += change;
+    const factor = copy[side] / Math.max(1, group[side]);
+    const [sx, sy] = side === "width" ? [factor, 1] : [1, factor];
+    scaleChildren(copy, sx, sy, definitions, display);
+    return copy;
+  };
+  const wanted = clamp(value, 1, sizeLimit(display[side])) - group[side];
+  const change = furthest(wanted, (part) =>
+    isStorable(resized(part), display, definitions)
+  );
+  Object.assign(group, resized(change));
 };
 
 /** The field edit itself, for an item whose coordinates are display coordinates. */
@@ -139,39 +242,35 @@ const applyNumber = (
   item: StudioItem,
   key: string,
   value: number,
-  dashboard: Dashboard,
+  { display }: Dashboard,
+  places: PlaceLimits,
   definitions: PrimitiveDefinition[]
 ): void => {
-  const area = workingArea(dashboard);
   if (item.kind === "widget") {
-    if (key === "padding") item.layout.padding = clamp(value, 0, 128);
-    setBoxField(item.frame, key, value, area, dashboard.display);
+    if (key === "padding") {
+      item.layout.padding = clamp(value, 0, MAX_WIDGET_PADDING);
+    }
+    setBoxField(item.frame, key, value, places, display);
     return;
   }
   if (item.kind === "container") {
-    const before = { width: item.width, height: item.height };
-    setBoxField(item, key, value, area, dashboard.display);
-    if (item.grouped) {
-      scaleChildren(
-        item,
-        item.width / Math.max(1, before.width),
-        item.height / Math.max(1, before.height),
-        definitions,
-        dashboard.display
-      );
+    if (item.grouped && (key === "width" || key === "height")) {
+      setGroupSize(item, key, value, display, definitions);
+    } else {
+      setBoxField(item, key, value, places, display);
     }
     return;
   }
   const primitive = item.primitive;
   if (isBoxPrimitive(primitive)) {
-    setBoxPrimitiveField(primitive, key, value, area, dashboard.display);
+    setBoxPrimitiveField(primitive, key, value, places, display);
   } else {
     setStoredField(
       item,
       key,
       value,
-      area,
-      dashboard.display,
+      places,
+      display,
       definitionFor(item, definitions)
     );
   }
@@ -180,7 +279,8 @@ const applyNumber = (
 /**
  * Edit one numeric layout field of an item, keeping it inside the working area. Inside
  * a container the item stores relative coordinates, so the edit is made where the item
- * really is on the display and converted back.
+ * really is on the display and converted back. With `hasStoredLimits` the place is stored as
+ * it was typed, within what the backend accepts.
  */
 export const setItemNumber = (
   dashboard: Dashboard,
@@ -191,16 +291,22 @@ export const setItemNumber = (
 ): void => {
   const found = locate(dashboard.items, itemId);
   if (!found || found.item.locked) return;
-  const { item, offset } = found;
+  const { item } = found;
+  const isStored = hasStoredLimits(dashboard.items, item);
+  // Only a place is limited where it is on the display. A size has the limits of what is stored.
+  const isOnDisplay = fieldEdit(key) === "place" && !isStored;
+  const offset = isOnDisplay ? found.offset : { x: 0, y: 0 };
   translateItem(item, offset.x, offset.y);
   applyNumber(
     item,
     key,
     displayValue(key, value, offset),
     dashboard,
+    isStored ? storedPlaces(dashboard.display) : besideDisplay(dashboard),
     definitions
   );
   translateItem(item, -offset.x, -offset.y);
+  keepInReach(item, dashboard.display, definitions);
 };
 
 /** A stored position is relative to the container; limits are checked on the display. */
@@ -214,35 +320,63 @@ const displayValue = (
   return value;
 };
 
-const constrainAll = (dashboard: Dashboard): void =>
-  dashboard.items.forEach((item) => constrainItem(item, dashboard));
-
 export const setDisplayNumber = (
   dashboard: Dashboard,
   key: "padding" | "snapSize",
-  value: number
+  value: number,
+  definitions: PrimitiveDefinition[],
+  picture?: PicturedTurns
 ): void => {
+  const whole = Math.round(value);
   if (key === "padding") {
     dashboard.display.padding = clamp(
-      value,
+      whole,
       0,
       Math.floor(
         (Math.min(dashboard.display.width, dashboard.display.height) - 1) / 2
       )
     );
   }
-  if (key === "snapSize") dashboard.display.snapSize = clamp(value, 1, 256);
-  constrainAll(dashboard);
+  if (key === "snapSize") dashboard.display.snapSize = clamp(whole, 1, 256);
+  // The padding moves what has a place of its own, and leaves automatic layouts alone.
+  const policy = designPolicy(dashboard.items);
+  for (const item of dashboard.items) {
+    if (!policy.isAbsolute(item.id)) continue;
+    constrainItem(item, dashboard, picture);
+    keepInReach(item, dashboard.display, definitions);
+  }
 };
 
-/** Sets the background to a color of the display's palette; any other value is ignored. */
+/** Snaps to columns from now on, or to the snap size without a grid. It moves nothing. */
+export const setColumnGrid = (
+  dashboard: Dashboard,
+  grid: ColumnGrid | undefined
+): void => {
+  if (grid) dashboard.display.columnGrid = grid;
+  else delete dashboard.display.columnGrid;
+};
+
+/** Sets the background to any color that can be stored; another value is ignored. */
 export const setDisplayBackground = (
   dashboard: Dashboard,
   color: string
 ): void => {
-  if (PALETTE_COLORS[dashboard.display.palette].includes(color)) {
+  if (isStorableColor(color)) {
     dashboard.display.background = color;
   }
+};
+
+/** Gives a container its full width or height, or lets it keep the size it has. */
+export const setFullSide = (
+  dashboard: Dashboard,
+  itemId: string,
+  side: FullSide,
+  isFull: boolean
+): void => {
+  const found = locate(dashboard.items, itemId);
+  if (!found || found.item.locked || !canFill(found.item, found.parent)) return;
+  if (isFull) found.item[side] = true;
+  else delete found.item[side];
 };
 
 export const toggleItemState = (
@@ -259,21 +393,21 @@ export const removeItem = (dashboard: Dashboard, itemId: string): void => {
 };
 
 /**
- * Move a layer next to another, in the same container or in the target's. The layer
- * list shows the top item first, so `before` means above. The layer keeps its place
- * on the display.
+ * Move a layer next to another, in the same container or in the target's: `before` means
+ * above it in the layer list. `translate` keeps its place on the display.
  */
 export const moveLayer = (
   dashboard: Dashboard,
   itemId: string,
   targetId: string,
-  edge: "before" | "after" | "inside"
+  edge: "before" | "after" | "inside",
+  translate: Translate = translateItem
 ): void => {
   if (edge === "inside") {
-    moveItem(dashboard, itemId, targetId || undefined, translateItem);
+    moveItem(dashboard, itemId, targetId || undefined, translate);
     return;
   }
-  moveRelative(dashboard, itemId, targetId, edge, translateItem);
+  moveRelative(dashboard, itemId, targetId, edge, translate);
 };
 
 /** Gives an item a new name; an empty one is ignored. */
@@ -284,7 +418,7 @@ export const renameItem = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   const trimmed = name.trim();
-  if (item && trimmed) item.name = trimmed.slice(0, 100);
+  if (item && trimmed) item.name = shortText(trimmed, MAX_NAME_LENGTH);
 };
 
 export const setWidgetOptions = (
@@ -310,45 +444,179 @@ export const setWidgetPicks = (
   }
 };
 
+/** A value that the backend accepts for its field. */
+const limitedValue = (
+  field: PrimitiveField,
+  value: unknown,
+  display: Dashboard["display"]
+): unknown => {
+  const rangeX = positionRange(display.width);
+  const rangeY = positionRange(display.height);
+  if (field.shape === "points") {
+    return pointsOf(value).map(([x, y]) => [
+      clamp(x, ...rangeX),
+      clamp(y, ...rangeY),
+    ]);
+  }
+  if (typeof value !== "number") return value;
+  if (field.shape === "coordinate") {
+    return clamp(value, ...(field.axis === "x" ? rangeX : rangeY));
+  }
+  return field.shape === "number" ? withinLimits(field, value, display) : value;
+};
+
+/** Drop what drives some fields of an item, and the map once nothing is left in it. */
+const dropDriven = (
+  item: StudioItem,
+  name: "expressions" | "bindings",
+  keys: string[]
+): void => {
+  const driven = item[name];
+  if (!driven) return;
+  for (const key of keys) delete driven[key];
+  if (Object.keys(driven).length === 0) delete item[name];
+};
+
+/**
+ * Gives a primitive other values. What only Studio knows is missing while it has no value. With
+ * another photo all of that goes: a part and a look that suited one photo mean nothing in another.
+ */
+const mergeValues = (
+  item: PrimitiveItem,
+  values: Record<string, unknown>,
+  definitions: PrimitiveDefinition[],
+  isAnotherPhoto = false
+): void => {
+  const merged: Record<string, unknown> = { ...item.primitive, ...values };
+  const fields = definitionFor(item, definitions)?.fields ?? [];
+  for (const { key } of fields.filter(({ studio }) => studio)) {
+    if (isAnotherPhoto || merged[key] === null) delete merged[key];
+  }
+  // The values are typed loosely; the definition already decided what they may hold.
+  item.primitive = merged as unknown as Primitive;
+};
+
+/**
+ * Sets fields of a primitive, each within its limits. A new text replaces the entity that was
+ * shown instead of it. A new color is the one without a rule that fits, so the rules stay.
+ */
+const setValues = (
+  item: PrimitiveItem,
+  values: Record<string, unknown>,
+  display: Dashboard["display"],
+  definitions: PrimitiveDefinition[]
+): void => {
+  const limited = { ...values };
+  for (const field of definitionFor(item, definitions)?.fields ?? []) {
+    if (field.key in limited) {
+      limited[field.key] = limitedValue(field, limited[field.key], display);
+    }
+  }
+  const before: Record<string, unknown> = { ...item.primitive };
+  const changed = Object.keys(limited).filter(
+    (key) => !sameValue(before[key], limited[key])
+  );
+  const replaced = changed.filter(
+    (key) => item.bindings?.[key]?.kind === "entity"
+  );
+  dropDriven(item, "bindings", replaced);
+  mergeValues(item, limited, definitions, changed.includes(PICTURE_KEY));
+  keepCornersApart(item, Object.keys(values), display);
+};
+
 /**
  * Set one field of a primitive to a stored value. A new anchor keeps the element where it
- * is drawn, unless its position is an expression, which would put it back.
+ * is drawn, unless its position is an expression, which would put it back, or the container
+ * decides where it is.
  */
 export const setPrimitiveField = (
   dashboard: Dashboard,
   itemId: string,
   key: string,
   value: unknown,
+  definitions: PrimitiveDefinition[],
   measured?: ItemBounds
 ): void => {
   const found = locate(dashboard.items, itemId);
   if (found?.item.kind !== "primitive" || found.item.locked) return;
   const item = found.item;
   const positionDriven = ["x", "y"].some((name) => item.expressions?.[name]);
-  if (key === "anchor" && typeof value === "string" && !positionDriven) {
+  const isArranged = found.parent !== undefined && isAutomatic(found.parent);
+  if (
+    key === "anchor" &&
+    typeof value === "string" &&
+    !positionDriven &&
+    !isArranged
+  ) {
     reanchored(item.primitive, value, measured);
+    keepInReach(item, dashboard.display, definitions);
     return;
   }
-  // The definitions decide what a field may hold; the panel only sends what they allow.
-  item.primitive = { ...item.primitive, [key]: value } as Primitive;
+  setValues(item, { [key]: value }, dashboard.display, definitions);
 };
 
 /**
- * Put fields of a primitive back to `values`, their defaults, and drop the expressions that
- * drove them: a reset is a plain value again.
+ * Gives several elements one value for a setting that they share, each under its own key. Without
+ * a value each goes back to its own default.
+ */
+export const setSharedField = (
+  dashboard: Dashboard,
+  targets: FieldTarget[],
+  value: unknown,
+  definitions: PrimitiveDefinition[]
+): void => {
+  for (const { itemId, key, ownDefault } of targets) {
+    const item = findItem(dashboard.items, itemId);
+    const next = value === undefined ? ownDefault : value;
+    if (!item || item.locked || next === undefined) continue;
+    if (item.kind === "primitive") {
+      setValues(item, { [key]: next }, dashboard.display, definitions);
+    }
+    if (item.kind === "widget" && (next === null || isWidgetValue(next))) {
+      item.widget.options = { ...item.widget.options, [key]: next };
+    }
+  }
+};
+
+/**
+ * Put fields of a primitive back to `values`, their defaults, and drop the expressions and
+ * entities that drove them: a reset is a plain value again.
  */
 export const resetPrimitiveFields = (
   dashboard: Dashboard,
   itemId: string,
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  definitions: PrimitiveDefinition[]
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive" || item.locked) return;
-  // The values are the defaults of the definition, which decided what a field may hold.
-  item.primitive = { ...item.primitive, ...values } as Primitive;
+  mergeValues(item, values, definitions);
+  dropDriven(item, "bindings", Object.keys(values));
   if (!item.expressions) return;
-  for (const key of Object.keys(values)) delete item.expressions[key];
-  if (Object.keys(item.expressions).length === 0) delete item.expressions;
+  dropDriven(item, "expressions", Object.keys(values));
+  keepCornersApart(item, Object.keys(values), dashboard.display);
+};
+
+/** Chooses which part of a photo stays when it is cut to its frame; without one the middle. */
+export const setPhotoPart = (
+  dashboard: Dashboard,
+  itemId: string,
+  part?: PhotoPart
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (item?.kind !== "primitive" || item.locked) return;
+  if (item.primitive.type === "dlimg") storePart(item.primitive, part);
+};
+
+/** Puts the picture itself into its element. It is the same photo, so its part and look stay. */
+export const keepPicture = (
+  dashboard: Dashboard,
+  itemId: string,
+  picture: string
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (item?.kind !== "primitive" || item.locked) return;
+  if (item.primitive.type === "dlimg") item.primitive.url = picture;
 };
 
 export const updatePrimitiveFields = (
@@ -359,12 +627,9 @@ export const updatePrimitiveFields = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (item?.kind !== "primitive") return;
-  const values = primitiveValuesFromForm(
-    fields,
-    definitionFor(item, definitions)
-  );
-  // Form values are typed loosely; the definition already decided what they may hold.
-  item.primitive = { ...item.primitive, ...values } as Primitive;
+  const definition = definitionFor(item, definitions);
+  const values = primitiveValuesFromForm(fields, definition);
+  setValues(item, values, dashboard.display, definitions);
 };
 
 /** A widget of its default size, centred on (x, y) and kept inside the working area. */
@@ -473,6 +738,78 @@ export const catalogCascadePosition = (
   };
 };
 
+/** The container a rule is set on, unless it is locked. */
+const unlockedContainer = (
+  dashboard: Dashboard,
+  itemId: string
+): ContainerItem | undefined => {
+  const item = findItem(dashboard.items, itemId);
+  return item && isContainer(item) && !item.locked ? item : undefined;
+};
+
+/** Changes one layout rule of an item that is not locked by hand; `null` takes it out. */
+export const changeLayoutRule = (
+  dashboard: Dashboard,
+  itemId: string,
+  key: keyof LayoutRuleValues,
+  value: unknown
+): void => {
+  const found = locate(dashboard.items, itemId);
+  if (!found || found.item.locked) return;
+  const around = containerLayoutOf(found.parent?.layoutRules ?? {});
+  setRuleByHand(found.item, key, value, around);
+};
+
+/** Gives a container another layout and leaves its elements to that. */
+const setLayout = (container: ContainerItem, layout: ContainerLayout): void => {
+  const before = containerLayoutOf(container.layoutRules ?? {});
+  for (const child of container.children) releaseSize(child, before, layout);
+  const { rules } = planLayoutChange(container, layout);
+  if (rules) container.layoutRules = rules;
+  else delete container.layoutRules;
+};
+
+/**
+ * Makes a container arrange its elements in another way. One that was absolute takes them in
+ * the order in which they lie on the display, unless one of them cannot be arranged. `bounds`
+ * is where the last picture has them.
+ */
+export const changeLayout = (
+  dashboard: Dashboard,
+  itemId: string,
+  choice: LayoutChoice,
+  definitions: PrimitiveDefinition[],
+  bounds?: Record<string, ItemBounds>
+): void => {
+  const container = unlockedContainer(dashboard, itemId);
+  if (!container || isGroup(container)) return;
+  const { children } = container;
+  if (!isAutomatic(container)) {
+    if (refusedElement(children, definitions)) return;
+    arrangeElements(container, choice, definitions, dashboard.display, bounds);
+    const parent = locate(dashboard.items, itemId)?.parent;
+    if (parent && isAutomatic(parent)) {
+      // Without this it would have the size of its content from now on.
+      const size = bounds?.[itemId] ?? container;
+      const layout = containerLayoutOf(parent.layoutRules ?? {});
+      keepSize(container, size, layout, dashboard.display);
+    }
+  }
+  setLayout(container, choice);
+};
+
+/** Makes a container absolute. `freed` has its elements where its layout has put them. */
+export const makeAbsolute = (
+  dashboard: Dashboard,
+  freed: ContainerItem
+): void => {
+  const container = unlockedContainer(dashboard, freed.id);
+  if (!container) return;
+  const { x, y, width, height, children } = freed;
+  Object.assign(container, { x, y, width, height, children });
+  setLayout(container, "absolute");
+};
+
 /** The current literal of a field, which a new expression starts from. */
 const literalOf = (item: StudioItem, key: string): unknown => {
   if (key === VISIBLE_KEY) return !item.hidden;
@@ -480,10 +817,55 @@ const literalOf = (item: StudioItem, key: string): unknown => {
   return Object.entries(item.primitive).find(([name]) => name === key)?.[1];
 };
 
+const templateFor = (item: StudioItem, key: string): string => {
+  const binding = item.bindings?.[key];
+  switch (binding?.kind) {
+    case "entity":
+      return entityTemplate(binding);
+    case "rules":
+      return rulesTemplate(binding, literalOf(item, key));
+    case "condition":
+      return conditionTemplate(binding);
+    default:
+      return seedExpression(literalOf(item, key));
+  }
+};
+
+/** The template a field starts with, or `undefined` if it would be too long to be stored. */
+export const startingExpression = (
+  item: StudioItem,
+  key: string
+): string | undefined => {
+  const template = templateFor(item, key);
+  return isTemplateTooLong(template) ? undefined : template;
+};
+
+/**
+ * Let a field depend on an entity, or with `null` take it back to its literal, which stays in
+ * the item either way. The entity replaces an expression.
+ */
+export const setItemBinding = (
+  dashboard: Dashboard,
+  itemId: string,
+  key: string,
+  binding: Binding | null
+): void => {
+  const item = findItem(dashboard.items, itemId);
+  if (!item || item.locked) return;
+  if (binding === null) {
+    dropDriven(item, "bindings", [key]);
+    return;
+  }
+  item.bindings = { ...item.bindings, [key]: binding };
+  dropDriven(item, "expressions", [key]);
+};
+
 /**
  * Give a field an expression, or with `null` take it back to its literal. The literal
  * stays in the item either way. With `undefined` the field starts from an expression
- * that yields its current value.
+ * that yields its current value, or does the same as the entity it depends on. A field has
+ * an expression or a binding, never both, so an expression replaces the binding. Without a
+ * `startingExpression` nothing changes.
  */
 export const setItemExpression = (
   dashboard: Dashboard,
@@ -493,15 +875,16 @@ export const setItemExpression = (
 ): void => {
   const item = findItem(dashboard.items, itemId);
   if (!item || item.locked) return;
-  const expressions = { ...item.expressions };
   if (template === null) {
-    delete expressions[key];
+    dropDriven(item, "expressions", [key]);
   } else {
-    expressions[key] = template ?? seedExpression(literalOf(item, key));
+    const expression = template ?? startingExpression(item, key);
+    if (expression === undefined) return;
+    item.expressions = { ...item.expressions, [key]: expression };
+    dropDriven(item, "bindings", [key]);
   }
-  if (Object.keys(expressions).length === 0) {
-    delete item.expressions;
-  } else {
-    item.expressions = expressions;
+  // Literals that a template stood for were not compared with each other.
+  if (item.kind === "primitive" && template === null) {
+    keepCornersApart(item, [key], dashboard.display);
   }
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setItemNumber } from "./dashboard-ops";
 import {
   hasCornerFields,
   layoutFields,
@@ -7,6 +8,7 @@ import {
 } from "./item-fields";
 import {
   circleItem,
+  containerItem,
   primitiveItem,
   dashboardWith,
   rectangleItem,
@@ -14,10 +16,46 @@ import {
   widgetItem,
   primitiveDefinitions,
 } from "./test-support";
-import type { PrimitiveDefinition, PrimitiveItem } from "./types";
+import { findItem } from "./tree";
+import type {
+  ContainerItem,
+  PrimitiveDefinition,
+  PrimitiveItem,
+} from "./types";
 
 const dashboard = dashboardWith();
 const keys = (fields: { key: string }[]) => fields.map((field) => field.key);
+
+describe("the step buttons of a container", () => {
+  // The display is 400 by 300, and both containers are at or past its edge already.
+  const box = { x: 400, y: 300, width: 400, height: 300 };
+  const limits = (container: ContainerItem) =>
+    layoutFields(container, dashboard, primitiveDefinitions).grid.map(
+      ({ key, min, max }) => [key, min, max]
+    );
+
+  it("reach as far as the backend accepts for an automatic one", () => {
+    const automatic = containerItem("row", [], {
+      ...box,
+      layoutRules: { display: "flex" },
+    });
+    expect(limits(automatic)).toEqual([
+      ["x", -400, 800],
+      ["y", -300, 600],
+      ["width", 1, 800],
+      ["height", 1, 600],
+    ]);
+  });
+
+  it("stop at the display for an absolute one, as before", () => {
+    expect(limits(containerItem("box", [], box))).toEqual([
+      ["x", -400, 400],
+      ["y", -300, 300],
+      ["width", 1, 400],
+      ["height", 1, 300],
+    ]);
+  });
+});
 
 describe("layoutFields", () => {
   it("gives widgets position, size and a separate inner padding field", () => {
@@ -146,6 +184,31 @@ describe("primitiveFields", () => {
       "outline",
       "width",
     ]);
+    // The part of a photo that stays is not chosen as two numbers.
+    expect(names(primitiveItem("dlimg", "i"), "appearance")).toEqual([
+      "url",
+      "resize_method",
+      "rotate",
+      "brightness",
+      "contrast",
+      "color_strength",
+    ]);
+  });
+
+  it("puts the size and the box of a text that shrinks into the layout", () => {
+    const text = primitiveItem("text", "t", { max_width: 101, fit_height: 41 });
+    const { grid, extra } = layoutFields(text, dashboard, primitiveDefinitions);
+
+    expect(grid.map(({ key }) => key)).toEqual(["x", "y"]);
+    expect(extra.map(({ key, label, value }) => [key, label, value])).toEqual([
+      ["max_width", "Box width", 101],
+      ["fit_height", "Box height", 41],
+      ["size", "Largest size", 32],
+      ["min_size", "Smallest size", null],
+    ]);
+    // "Reset" and the settings of several elements would take away the width of the box.
+    expect(names(text, "appearance")).not.toContain("max_width");
+    expect(names(text, "layout")).toEqual(["anchor", "rotation"]);
   });
 
   it("lists what is not a number in the layout section with the layout, the anchor first", () => {
@@ -237,6 +300,59 @@ describe("fieldFormSchema", () => {
     expect(series.object.fields.value_scale.selector.number.step).toBe("any");
   });
 
+  it.each(["start_angle", "end_angle"])(
+    "lets the %s of an arc have a fraction",
+    (key) => {
+      const arc = primitiveItem("arc", "arc");
+      const { grid } = layoutFields(arc, dashboard, primitiveDefinitions);
+      const decimal = grid.filter((field) => field.decimal);
+
+      expect(keys(decimal)).toContain(key);
+      expect(keys(decimal)).not.toContain("radius");
+    }
+  );
+
+  it("shows the unit of each number of an element", () => {
+    const unitsOf = (type: "arc" | "rectangle_pattern") => {
+      const { grid } = layoutFields(
+        primitiveItem(type, type),
+        dashboard,
+        primitiveDefinitions
+      );
+      return Object.fromEntries(grid.map(({ key, unit }) => [key, unit]));
+    };
+
+    expect(unitsOf("arc")).toEqual({
+      x: "px",
+      y: "px",
+      radius: "px",
+      start_angle: "°",
+      end_angle: "°",
+    });
+    // How often it is repeated is a count.
+    expect(unitsOf("rectangle_pattern")).toMatchObject({
+      x_size: "px",
+      x_repeat: "",
+    });
+  });
+
+  it.each(["yaxis", "xaxis"])(
+    "calls the renderer's `lines` grid of %s Solid",
+    (key) => {
+      const axis = schemaOf("plot", key).selector as {
+        object: {
+          fields: {
+            grid_style: { selector: { select: { options: object[] } } };
+          };
+        };
+      };
+
+      expect(
+        axis.object.fields.grid_style.selector.select.options
+      ).toContainEqual({ value: "lines", label: "Solid" });
+    }
+  );
+
   it("limits the colors inside nested settings to the palette plus accent", () => {
     const series = schemaOf("plot", "data").selector as {
       object: {
@@ -288,5 +404,75 @@ describe("the shapes with several points or nested settings", () => {
     expect(
       hasCornerFields(primitiveItem("plot", "p"), primitiveDefinitions)
     ).toBe(true);
+  });
+});
+
+describe("the numbers of something turned", () => {
+  const narrow = { x: 60, y: 0, width: 20, height: 100 };
+  const inklet = { ...widgetItem("inklet"), frame: narrow };
+  const shape = rectangleItem("shape");
+  const shown = { width: 100, height: 200 };
+
+  it("have the limits of what is stored, and so do typed places", () => {
+    const box = containerItem("box", [shape], { x: 50, y: 0 });
+    const turned = dashboardWith(
+      [
+        { ...inklet, ...{ rotation: 90 } },
+        { ...box, ...{ rotation: 270 } },
+      ],
+      shown
+    );
+    const limitsOf = (id: string) => {
+      const item = findItem(turned.items, id);
+      if (!item) throw new Error(id);
+      return layoutFields(item, turned, primitiveDefinitions).grid.map(
+        ({ min, max }) => [min, max]
+      );
+    };
+    const stored = [
+      [-100, 200],
+      [-200, 400],
+      [1, 200],
+      [1, 400],
+    ];
+    expect(limitsOf("inklet")).toEqual(stored);
+    expect(limitsOf("shape")).toEqual(stored);
+
+    // As it is seen, 100 pixels wide, a part of it is still on the display.
+    setItemNumber(turned, "inklet", "x", 120, primitiveDefinitions);
+    // Upright it would be beside the display.
+    setItemNumber(turned, "shape", "y", -190, primitiveDefinitions);
+
+    expect(findItem(turned.items, "inklet")).toMatchObject({
+      frame: { x: 120 },
+    });
+    expect(findItem(turned.items, "shape")).toMatchObject({
+      primitive: { y_start: -190 },
+    });
+  });
+
+  it.each([null, 37])(
+    "have those limits with a template for the angle beside %s",
+    (rotation) => {
+      const driven = {
+        ...rectangleItem("driven", { rotation }),
+        expressions: { rotation: "{{ 90 }}" },
+      };
+      const { grid } = layoutFields(
+        driven,
+        dashboardWith([driven], shown),
+        primitiveDefinitions
+      );
+
+      expect([grid[0].min, grid[0].max]).toEqual([-100, 200]);
+    }
+  );
+
+  it("stay as they are for an upright one", () => {
+    const upright = dashboardWith([structuredClone(inklet)], shown);
+
+    setItemNumber(upright, "inklet", "x", 120, primitiveDefinitions);
+
+    expect(upright.items[0]).toMatchObject({ frame: { x: 100 } });
   });
 });

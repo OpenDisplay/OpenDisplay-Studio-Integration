@@ -11,15 +11,210 @@
       "single_instance_allowed": "OpenDisplay Studio is already configured"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI assistants",
+        "description": "Assistants that you connect to Home Assistant can propose dashboards and changes while this is on, and you review them in Studio. They cannot save, send or delete a dashboard. Only administrators who are signed in can use this, so a voice speaker cannot.\n\nAssistants can read your saved dashboards, including texts, templates and IDs of entities that you have not shared under \"Voice assistants\". They can also read the names and sizes of your displays, and the names and areas of the entities that you share there. This information may go to a cloud provider. Studio does not send live values or pictures, and it hides web addresses, passwords and tokens that it recognizes. It cannot recognize all of them, so do not put secrets in dashboards.\n\nAfter you turn this on, choose \"OpenDisplay Studio\" in the settings of your assistant. The MCP Server of Home Assistant may offer it to all its clients at once.\n\nBefore you turn this off, deselect \"OpenDisplay Studio\" in the settings of each assistant that uses it. Otherwise that assistant can stop working completely until you do.",
+        "data": {
+          "assistants": "Let AI assistants use OpenDisplay Studio"
+        },
+        "data_description": {
+          "assistants": "Off unless you turn it on. You can turn it off again at any time."
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "send_now": {
+        "name": "Send now"
+      }
+    },
+    "event": {
+      "touch": {
+        "name": "Touch",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "swipe_left": "Swipe left",
+              "swipe_right": "Swipe right",
+              "swipe_up": "Swipe up",
+              "swipe_down": "Swipe down"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    },
+    "sensor": {
+      "last_update": {
+        "name": "Last update"
+      }
+    },
+    "switch": {
+      "automatic_refreshing": {
+        "name": "Automatic refreshing"
+      },
+      "paused": {
+        "name": "Pause Studio updates"
+      }
+    }
+  },
   "exceptions": {
+    "reload_hangs": {
+      "message": "The package \"{folder}\" did not finish loading within {seconds} seconds. No widget was changed. Repair or delete the folder {path} by hand, then reload the widgets."
+    },
+    "reload_busy": {
+      "message": "The widgets were not loaded again within {seconds} seconds. Home Assistant was too busy or its disk too slow. No widget was changed. Try again, or restart Home Assistant if this does not help."
+    },
+    "reload_failed": {
+      "message": "The widgets could not be loaded again. The ones from before are still used. The log of Home Assistant says why."
+    },
+    "dashboard_broken": {
+      "message": "This dashboard is broken and cannot be shown. It is kept as it was. Open OpenDisplay Studio to see what is wrong and what you can do."
+    },
     "render_failed": {
       "message": "OpenDisplay Studio could not generate this screen."
+    },
+    "dashboard_unknown": {
+      "message": "There is no dashboard with the ID {dashboard_id}. It may have been deleted. Pick another one in the action."
+    },
+    "dashboard_draft": {
+      "message": "The dashboard \"{dashboard}\" is a Draft. Open it in OpenDisplay Studio and set it to Ready first."
+    },
+    "no_own_display": {
+      "message": "The dashboard \"{dashboard}\" is not made for a display. Choose at least one display in the action."
+    },
+    "no_display_chosen": {
+      "message": "The list of displays is empty. Choose at least one display, or leave the field out to use the display of the dashboard."
+    },
+    "display_unknown": {
+      "message": "There is no OpenDisplay display with the ID {device_id}."
+    },
+    "display_unavailable": {
+      "message": "The display \"{display}\" is not available right now."
+    },
+    "display_size": {
+      "message": "The display \"{display}\" needs a picture of {display_size} pixels, but the dashboard \"{dashboard}\" gives one of {picture_size}."
+    },
+    "display_changed": {
+      "message": "The display \"{display}\" now needs a picture of another size, so this one cannot be sent again."
+    },
+    "upload_failed": {
+      "message": "The picture could not be sent to the display \"{display}\". The log of Home Assistant says why."
+    },
+    "displays_failed": {
+      "message": "The dashboard could not be sent to these displays:\n{reasons}"
+    },
+    "picture_not_read": {
+      "message": "OpenDisplay could not read the picture for the display \"{display}\" from Home Assistant. The log of Home Assistant says why."
+    },
+    "upload_stopped": {
+      "message": "OpenDisplay was unloaded or reloaded while it was sending the picture to the display \"{display}\". Send the dashboard again."
+    },
+    "display_failed": {
+      "message": "Sending to the display \"{display}\" failed: {reason}"
+    },
+    "home_assistant_stopped": {
+      "message": "Home Assistant stopped before the picture was sent to the display \"{display}\"."
+    },
+    "not_loaded": {
+      "message": "The display \"{display}\" was updated a short time ago, and OpenDisplay Studio is not loaded, so this cannot be sent later. Enable OpenDisplay Studio again under Devices & services."
+    },
+    "no_dashboard_chosen": {
+      "message": "No dashboard is chosen for this display. Choose a dashboard first."
+    },
+    "schedule_not_saved": {
+      "message": "The settings of the display \"{display}\" could not be saved: {reason}"
+    },
+    "messages_failed": {
+      "message": "The message could not be shown on these displays:\n{reasons}"
+    },
+    "no_usual_dashboard": {
+      "message": "Choose a usual dashboard for the display \"{display}\" first, so that Studio can show it again after the message."
+    },
+    "too_many_messages": {
+      "message": "The display \"{display}\" took 12 messages within an hour. To spare the battery it takes the next one at {time}."
+    },
+    "studio_not_running": {
+      "message": "OpenDisplay Studio is not running, so it cannot show a message. It may still be starting. If it is turned off, enable it under Devices & services."
+    }
+  },
+  "issues": {
+    "cannot_update_failed": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay says: {words}\n\nCheck that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
+    },
+    "cannot_update_no_dashboard": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show was deleted. Choose another one in OpenDisplay Studio, or in your automation. [The page of the display]({page}) shows what it has now."
+    },
+    "cannot_update_not_drawn": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show cannot be drawn. Open that dashboard in OpenDisplay Studio to see what is wrong. The log of Home Assistant has the details. The display itself may be fine, see [its page]({page})."
+    },
+    "cannot_update_not_loaded": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay could not load it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. Then reload it on [the page of the display]({page})."
+    },
+    "cannot_update_not_reached": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. OpenDisplay kept a picture for it, but the display did not get it. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. [The page of the display]({page}) has more about it."
+    },
+    "cannot_update_unknown": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. Sending the picture fails, and the log of Home Assistant says why. Check that the display is charged and near enough to Home Assistant or a Bluetooth proxy. If it is, reload it on [the page of the display]({page})."
+    },
+    "cannot_update_wrong_size": {
+      "title": "The display \"{display}\" cannot be updated",
+      "description": "The display \"{display}\" has not been updated since {since}. The dashboard that it should show has another size than the display. Change the display of the dashboard in OpenDisplay Studio, or choose another dashboard. [The page of the display]({page}) has more about it."
     }
   },
   "services": {
     "reload_widgets": {
       "name": "Reload widgets",
       "description": "Loads the widget packages in the OpenDisplay Studio widgets folder again, without restarting Home Assistant."
+    },
+    "send_dashboard": {
+      "name": "Send dashboard",
+      "description": "Draws a Ready dashboard with current data and sends it to its own display, or to the displays you choose. An automation can update a display every 15 minutes, or every minute on USB. If it comes earlier, the dashboard is sent when that time is over. While the display is paused, nothing is sent. It never replaces a picture that a person sent from Studio while that waits for a sleeping display.",
+      "fields": {
+        "dashboard_id": {
+          "name": "Dashboard",
+          "description": "The dashboard to send. Only Ready dashboards are listed."
+        },
+        "device_id": {
+          "name": "Displays",
+          "description": "The displays to send to instead of the dashboard's own one. They need the same size. Leave this out to use the dashboard's own display."
+        },
+        "force": {
+          "name": "Send even if unchanged",
+          "description": "Send the picture even to a display that already shows it. Use this if something that Home Assistant does not see changed the display."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Show message",
+      "description": "Sends a short text to displays, as large as it fits. After its time the display goes back to what it should show. It is sent at once, also during quiet hours, but not while the display is paused. A display that is asleep gets it if it wakes up in that time.",
+      "fields": {
+        "device_id": {
+          "name": "Displays",
+          "description": "The displays that show the message. Each one needs a usual dashboard."
+        },
+        "message": {
+          "name": "Message",
+          "description": "The text, up to 500 characters. It can have several lines."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the message lasts from the call of the action on, from 1 minute to 7 days. Without it, 10 minutes."
+        }
+      }
     }
   }
 }

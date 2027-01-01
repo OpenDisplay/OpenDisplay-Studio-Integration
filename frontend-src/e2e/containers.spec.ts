@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, libraryItem, openDashboard, openGallery } from "./helpers";
+import {
+  cancelPointer,
+  lastCall,
+  libraryItem,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * The layer tree, containers and groups. The Hallway dashboard holds a text, a plain
@@ -87,6 +93,8 @@ test.describe("the layer tree", () => {
   test("starts with the root, and shows containers with their child count and groups with a badge", async ({
     page,
   }) => {
+    await expect(page.locator("ods-structure .count")).toHaveText("7");
+
     await expect(page.locator(".root-row")).toContainText("Root (3 widgets)");
     await expect(row(page, "panel")).toContainText("(2)");
     await expect(row(page, "panel")).not.toContainText("Group");
@@ -94,15 +102,7 @@ test.describe("the layer tree", () => {
     await expect(row(page, "cluster").locator(".badge")).toHaveText("Group");
   });
 
-  test("counts every element in the header, nested ones included", async ({
-    page,
-  }) => {
-    await expect(page.locator("ods-structure .count")).toHaveText("7");
-  });
-
-  test("lists the top item first, and the children of a container right below it", async ({
-    page,
-  }) => {
+  test("closes and opens a container with its chevron", async ({ page }) => {
     await expect(rowNames(page)).toHaveText([
       "Cluster",
       "Right",
@@ -114,9 +114,7 @@ test.describe("the layer tree", () => {
     ]);
     await expect(row(page, "panel")).toHaveAttribute("data-depth", "0");
     await expect(row(page, "chip")).toHaveAttribute("data-depth", "1");
-  });
 
-  test("closes and opens a container with its chevron", async ({ page }) => {
     await page.getByRole("button", { name: "Collapse Panel" }).click();
 
     await expect(row(page, "chip")).toHaveCount(0);
@@ -271,8 +269,17 @@ test.describe("containers", () => {
   }) => {
     const source = await centerOf(libraryItem(page, "Circle"));
     const target = await displayPoint(page, 1000, 300);
+    const beside = await displayPoint(page, 400, 300);
 
-    await dragBetween(page, source, target);
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 10 });
+    await expect(item(page, "panel")).toHaveClass(/drop-target/);
+    await page.mouse.move(beside.x, beside.y);
+    await expect(page.locator(".drop-target")).toHaveCount(0);
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.up();
+    await expect(page.locator(".drop-target")).toHaveCount(0);
 
     const panel = find(await saved(page), "panel");
     expect(panel?.children).toHaveLength(3);
@@ -368,6 +375,82 @@ test.describe("containers", () => {
     await page.mouse.up();
 
     await expect(row(page, "reading")).toHaveAttribute("data-depth", "1");
+  });
+
+  for (const move of ["", " after a move"]) {
+    test(`do not take a row that is let go behind a question${move}`, async ({
+      page,
+    }) => {
+      await row(page, "reading").click();
+      const source = await centerOf(row(page, "reading").locator("strong"));
+      const target = await centerOf(row(page, "panel"));
+      await page.mouse.move(source.x, source.y);
+      await page.mouse.down();
+      await page.mouse.move(target.x, target.y, { steps: 8 });
+      await expect(row(page, "panel")).toHaveClass(/drop-inside/);
+
+      await page.keyboard.press("Delete");
+      const question = page.locator("ods-confirm-dialog");
+      await expect(question).toHaveCount(1);
+      if (move) await page.mouse.move(target.x + 3, target.y);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+
+      await expect(question).toHaveCount(0);
+      await expect(row(page, "reading")).toHaveAttribute("data-depth", "0");
+      await expect(row(page, "panel")).not.toHaveClass(/drop-/);
+      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+      // The next click on a row selects it again.
+      await row(page, "panel").click();
+      await expect(row(page, "panel")).toHaveClass(/active/);
+    });
+  }
+
+  test("take a row that is let go after scrolling where the mark is", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const cluster = row(page, "cluster");
+    const source = await centerOf(row(page, "dot").locator("strong"));
+    const target = await centerOf(cluster);
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect(cluster).toHaveClass(/drop-inside/);
+
+    await page.mouse.wheel(0, 60);
+    await expect
+      .poll(async () => (await centerOf(cluster)).y)
+      .toBeLessThanOrEqual(target.y - 60);
+    await expect(cluster).toHaveClass(/drop-inside/);
+    await page.mouse.up();
+
+    await expect(rowNames(page)).toHaveText([
+      "Cluster",
+      "Dot",
+      "Right",
+      "Left",
+      "Panel",
+      "Chip",
+      "Reading",
+    ]);
+  });
+
+  test("let a row be selected after a drag that the browser cancelled", async ({
+    page,
+  }) => {
+    const source = await centerOf(row(page, "reading").locator("strong"));
+    const target = await centerOf(row(page, "panel"));
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect(row(page, "panel")).toHaveClass(/drop-inside/);
+    await cancelPointer(page);
+    await page.mouse.up();
+    await expect(row(page, "reading")).toHaveAttribute("data-depth", "0");
+
+    await row(page, "chip").click();
+    await expect(row(page, "chip")).toHaveClass(/active/);
   });
 
   test("keep an element dropped above or below one of their rows inside them", async ({
@@ -626,6 +709,25 @@ test.describe("groups", () => {
     const after = await item(page, "left").boundingBox();
     expect(after).toEqual(before);
     await expect(page.locator(".selection.selected")).toHaveCount(2);
+
+    // Those of a turned group are turned themselves then.
+    await page.keyboard.press("Control+z");
+    await row(page, "cluster").click();
+    const turnRight = { name: "Turn 90° to the right" };
+    await page.getByRole("button", turnRight).click();
+    const placeOfLeft = async () => {
+      const box = await item(page, "left").boundingBox();
+      if (!box) throw new Error("It is not on the canvas");
+      const { x, y, width, height } = box;
+      return [x, y, width, height].map(Math.round);
+    };
+    await expect
+      .poll(async () => (await placeOfLeft())[3])
+      .toBeGreaterThan(before?.height ?? 0);
+    const turned = await placeOfLeft();
+    await page.keyboard.press("Control+Shift+g");
+    await expect(row(page, "left")).toHaveAttribute("data-depth", "0");
+    await expect.poll(placeOfLeft).toEqual(turned);
   });
 
   test("are selected as a whole when one of their children is clicked", async ({

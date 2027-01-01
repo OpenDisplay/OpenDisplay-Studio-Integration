@@ -1,0 +1,4 @@
+# Installed over the usual test environment for `tests/colors` alone. These are what OpenDisplay from
+# HACS uses. Home Assistant's own OpenDisplay pins older ones, and both sets cannot be there at once.
+epaper-dithering==7.1.0
+py-opendisplay==8.16.0

@@ -1,7 +1,20 @@
 import { boundingBox, type Measure } from "./container-ops";
-import { itemBounds, translateItem, workingArea } from "./geometry";
+import { isFull } from "./display-fill";
+import {
+  itemBounds,
+  keepInReach,
+  translateItem,
+  workingArea,
+} from "./geometry";
+import { ownSeenBox, turnAround, type PicturedTurns } from "./seen-places";
 import { absoluteBox, locate } from "./tree";
-import type { Dashboard, ItemBounds, StudioItem } from "./types";
+import { seenFrom, storedStep, type Turn } from "./turned-space";
+import type {
+  Dashboard,
+  ItemBounds,
+  PrimitiveDefinition,
+  StudioItem,
+} from "./types";
 
 /**
  * Aligning and spacing out a selection, as the Align panel of a vector editor does.
@@ -26,10 +39,13 @@ export interface ArrangeOptions {
   target: AlignTarget;
   /** What the backend measured for an item; text and QR codes need it to know their size. */
   measure: Measure;
+  /** The last picture, which says what a template turns, and about which point. */
+  picture?: PicturedTurns;
   /** Whether an item may be moved: not pinned by an expression. */
   movable: (item: StudioItem) => boolean;
 }
 
+/** A move of an item in the coordinates that it stores. */
 export interface Move {
   id: string;
   dx: number;
@@ -38,11 +54,13 @@ export interface Move {
 
 type Axis = "x" | "y";
 
-/** An item that takes part, with its box on the display and the box it lives in. */
+/** An item that takes part, with its box as it is seen on the display and the box it lives in. */
 interface Participant {
   id: string;
   box: ItemBounds;
   area: ItemBounds;
+  /** The turns of the containers around it. */
+  around?: Turn;
 }
 
 /** How many items an operation needs before it can change anything. */
@@ -79,11 +97,15 @@ const sizeOf = (box: ItemBounds, axis: Axis): number =>
 const endOf = (box: ItemBounds, axis: Axis): number =>
   startOf(box, axis) + sizeOf(box, axis);
 
-const moveAlong = (id: string, axis: Axis, delta: number): Move => ({
-  id,
-  dx: axis === "x" ? delta : 0,
-  dy: axis === "y" ? delta : 0,
-});
+/** A step along an axis of the display. */
+const moveAlong = (
+  { id, around }: Participant,
+  axis: Axis,
+  delta: number
+): Move => {
+  const { x, y } = storedStep(around, { x: 0, y: 0, [axis]: delta });
+  return { id, dx: x, dy: y };
+};
 
 /** The box an item lives in, on the display: its container, or the working area. */
 const areaOf = (
@@ -101,25 +123,30 @@ const areaOf = (
 };
 
 /**
- * The items that take part: each once, not locked, not pinned, and not inside another item
- * of the selection (which moves them along with it).
+ * The items that take part: each once, not locked, not pinned, not as long as the display
+ * along the axis, and not inside another item of the selection (which moves them along with it).
  */
-const participants = (
+export const participants = (
   dashboard: Dashboard,
   ids: string[],
-  options: ArrangeOptions
+  axis: Axis,
+  options: Pick<ArrangeOptions, "measure" | "movable" | "picture">
 ): Participant[] => {
   const chosen = new Set(ids);
   return [...chosen].flatMap((id) => {
     const found = locate(dashboard.items, id);
     if (!found || found.item.locked || !options.movable(found.item)) return [];
+    if (isFull(found.item, axis)) return [];
     if (hasChosenAncestor(dashboard, id, chosen)) return [];
-    const local = itemBounds(found.item, options.measure(found.item));
+    const upright = itemBounds(found.item, options.measure(found.item));
+    const around = turnAround(dashboard.items, id, options.picture);
+    const local = ownSeenBox(found.item, upright, options.picture);
     return [
       {
         id,
-        box: absoluteBox(local, found.offset),
-        area: areaOf(dashboard, found),
+        box: seenFrom(around, absoluteBox(local, found.offset)),
+        area: seenFrom(around, areaOf(dashboard, found)),
+        around,
       },
     ];
   });
@@ -148,10 +175,10 @@ export const planAlign = (
   edge: AlignEdge,
   options: ArrangeOptions
 ): Move[] => {
-  const items = participants(dashboard, ids, options);
+  const { axis, fraction } = EDGES[edge];
+  const items = participants(dashboard, ids, axis, options);
   const target = alignTargetFor(options.target, items.length);
   if (items.length < MINIMUM_ITEMS.align[target]) return [];
-  const { axis, fraction } = EDGES[edge];
   const shared = boundingBox(items.map((item) => item.box));
   return nonZero(
     items.map((item) => {
@@ -159,7 +186,7 @@ export const planAlign = (
       const free = sizeOf(area, axis) - sizeOf(item.box, axis);
       const wanted = startOf(area, axis) + free * fraction;
       return moveAlong(
-        item.id,
+        item,
         axis,
         Math.round(wanted - startOf(item.box, axis))
       );
@@ -191,9 +218,9 @@ export const planDistribute = (
   direction: DistributeAxis,
   options: ArrangeOptions
 ): Move[] => {
-  const items = participants(dashboard, ids, options);
-  if (items.length < MINIMUM_ITEMS.distribute[options.target]) return [];
   const axis: Axis = direction === "horizontal" ? "x" : "y";
+  const items = participants(dashboard, ids, axis, options);
+  if (items.length < MINIMUM_ITEMS.distribute[options.target]) return [];
   const ordered = [...items].sort(
     (first, second) =>
       startOf(first.box, axis) - startOf(second.box, axis) ||
@@ -209,15 +236,21 @@ export const planDistribute = (
   const moves = ordered.map((item, index) => {
     const wanted = Math.round(startOf(span, axis) + covered + gap * index);
     covered += sizeOf(item.box, axis);
-    return moveAlong(item.id, axis, wanted - startOf(item.box, axis));
+    return moveAlong(item, axis, wanted - startOf(item.box, axis));
   });
   return nonZero(moves);
 };
 
-/** Carry out planned moves. */
-export const applyMoves = (dashboard: Dashboard, moves: Move[]): void => {
+/** Carry out planned moves, each as far as the place of its item can be stored. */
+export const applyMoves = (
+  dashboard: Dashboard,
+  moves: Move[],
+  definitions: PrimitiveDefinition[]
+): void => {
   for (const move of moves) {
     const found = locate(dashboard.items, move.id);
-    if (found) translateItem(found.item, move.dx, move.dy);
+    if (!found) continue;
+    translateItem(found.item, move.dx, move.dy);
+    keepInReach(found.item, dashboard.display, definitions);
   }
 };

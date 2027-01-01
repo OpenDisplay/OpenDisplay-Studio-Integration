@@ -5,6 +5,7 @@ description: An arc, or a pie slice when filled
 icon: mdi:circle-slice-3
 category: shapes
 geometry: radial
+automaticPlacement: true
 fields:
   - key: x
     label: "Center X"
@@ -31,6 +32,7 @@ fields:
     shape: number
     min: -360
     max: 720
+    decimal: true
     default: 0
     unit: "°"
     section: layout
@@ -39,12 +41,14 @@ fields:
     shape: number
     min: -360
     max: 720
+    decimal: true
     default: 270
     unit: "°"
     section: layout
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
     nullable: true
     section: appearance
   - key: outline

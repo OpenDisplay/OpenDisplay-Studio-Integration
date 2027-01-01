@@ -1,23 +1,40 @@
 import { describe, expect, it } from "vitest";
 import {
+  advancedIsWrong,
   copyName,
   dashboardAccent,
   dashboardDate,
+  dashboardTime,
+  draftCopy,
+  freeName,
+  hasSameContent,
+  paddingProblem,
   dashboardFormData,
   dashboardFormHelper,
   dashboardFormLabel,
-  dashboardFormSchema,
-  dashboardFromDevice,
+  dashboardFromFile,
   dashboardFromForm,
-  dashboardFromProfile,
-  PRESET_PROFILES,
+  languageChoices,
+  profileTimeFormat,
   dashboardIsValid,
-  settingsFormFields,
+  drawingFields,
+  generalFields,
+  largestPadding,
+  leavesWorkingArea,
+  settingsOf,
+  paletteFields,
+  sizeFields,
   freshDashboard,
   listDashboards,
+  rotationForNumber,
+  turnedRotation,
 } from "./dashboards";
-import { dashboardWith } from "./test-support";
-import type { DisplayDevice } from "./types";
+import { applyLanguage } from "./i18n";
+import { colorLabel, PALETTE_SWATCHES } from "./palettes";
+import { colorFields } from "./color-settings";
+import { sendingFields } from "./sending-settings";
+import { dashboardWith, textItem } from "./test-support";
+import type { Dashboard, StudioFormSchema } from "./types";
 
 describe("freshDashboard", () => {
   it("is an empty draft sized from the chosen display profile", () => {
@@ -61,7 +78,9 @@ describe("the Media Source picture of a dashboard", () => {
   });
 
   it("is offered in the display settings", () => {
-    const names = dashboardFormSchema().map((entry) => entry.name);
+    const names = drawingFields(dashboardWith().display).map(
+      (entry) => entry.name
+    );
 
     expect(names).toContain("mediaAsDesigned");
   });
@@ -111,10 +130,36 @@ describe("dashboard form", () => {
     expect(dashboard.display.width).toBe(400);
   });
 
-  it("resets an unsupported palette to black and white and a foreign background to white", () => {
+  it("resets an unsupported palette to black and white", () => {
     const dashboard = dashboardWith([], { palette: "bwr", background: "red" });
-    const next = dashboardFromForm(dashboard, { palette: "bw" });
-    expect(next.display).toMatchObject({ palette: "bw", background: "white" });
+    const next = dashboardFromForm(dashboard, { palette: "pink" as PaletteId });
+    expect(next.display).toMatchObject({ palette: "bw", background: "red" });
+  });
+
+  it.each(["accent", "yellow"])(
+    "keeps the background %s through an edit of something else",
+    (background) => {
+      const dashboard = dashboardWith([], { palette: "bwr", background });
+      const form = dashboardFormData(dashboard);
+
+      for (const edit of [
+        { name: "Other" },
+        { language: "de" },
+        { padding: 4 },
+      ]) {
+        const next = dashboardFromForm(dashboard, { ...form, ...edit });
+        expect(next.display.background).toBe(background);
+      }
+    }
+  );
+
+  it("keeps the accent color as the background with other colors", () => {
+    const dashboard = dashboardWith([], {
+      palette: "bwr",
+      background: "accent",
+    });
+    const next = dashboardFromForm(dashboard, { palette: "bwy" });
+    expect(next.display.background).toBe("accent");
   });
 
   it("validates name, size, padding and snap size", () => {
@@ -163,6 +208,65 @@ describe("gallery list", () => {
   });
 });
 
+describe("freeName", () => {
+  it("keeps a name that no other dashboard has", () => {
+    expect(freeName({ name: "Hall" }, [{ name: "Kitchen" }], "en")).toBe(
+      "Hall"
+    );
+  });
+
+  it("names a copy when the name is in use", () => {
+    expect(freeName({ name: "Hall" }, [{ name: "hall" }], "en")).toBe(
+      "Hall copy"
+    );
+  });
+});
+
+describe("draftCopy", () => {
+  it("is a new draft with the same content", () => {
+    const original: Dashboard = {
+      ...dashboardWith(),
+      id: "hall",
+      status: "ready",
+      createdAt: "sunday",
+      updatedAt: "monday",
+    };
+
+    expect(draftCopy(original, "Hall copy")).toEqual({
+      ...original,
+      id: "",
+      name: "Hall copy",
+      status: "draft",
+      createdAt: "",
+      updatedAt: "",
+    });
+  });
+});
+
+describe("hasSameContent", () => {
+  it("looks at everything but the time of the save", () => {
+    const before = { ...freshDashboard("en"), id: "hall", updatedAt: "monday" };
+    const after = { ...before, updatedAt: "tuesday" };
+    const broken = { id: "hall", name: before.name, updatedAt: "", error: "x" };
+
+    expect(hasSameContent(before, after)).toBe(true);
+    expect(hasSameContent(before, { ...after, status: "ready" })).toBe(false);
+    expect(hasSameContent(before, { ...after, items: [textItem()] })).toBe(
+      false
+    );
+    expect(hasSameContent(broken, after)).toBe(false);
+  });
+});
+
+describe("dashboardTime", () => {
+  it("has the date and the time, or nothing for no date", () => {
+    const at = { updatedAt: "2026-07-27T09:00:00+00:00" };
+
+    expect(dashboardTime(at, "en")).toMatch(/Jul 2[678], 2026, \d+:\d\d/);
+    expect(dashboardTime({ updatedAt: "" }, "en")).toBe("");
+  });
+});
+
 describe("copyName", () => {
   it('appends "copy" and then a counter until the name is free', () => {
     const list = [{ ...dashboardWith(), name: "Kitchen" }];
@@ -174,6 +278,50 @@ describe("copyName", () => {
         "en"
       )
     ).toBe("Kitchen copy 2");
+  });
+
+  it("shortens a long name, and the copies still differ", () => {
+    const named = (name: string) => ({ ...dashboardWith(), name });
+    const original = named(`${"é".repeat(94)}🏠🏠🏠🏠🏠🏠`);
+    const first = copyName(original, [original], "en");
+    const second = copyName(original, [original, named(first)], "en");
+
+    expect(first).toBe(`${"é".repeat(94)}🏠 copy`);
+    expect(second).toBe(`${"é".repeat(93)} copy 2`);
+    expect(Array.from(first)).toHaveLength(100);
+  });
+});
+
+describe("dashboardFromFile", () => {
+  const { mode, display, items } = dashboardWith();
+  const design = { name: "Kitchen", mode, display, items };
+
+  it("is a new draft with the name, display and elements of the file", () => {
+    expect(dashboardFromFile(design, [], "pl")).toEqual({
+      ...freshDashboard("pl"),
+      ...design,
+    });
+  });
+
+  it("takes the language and the grid of the file, if it has them", () => {
+    const layout = { columns: 1, rows: 1, gap: 0, regions: [] };
+    const basic = { ...design, mode: "basic" as const, language: "de", layout };
+
+    expect(dashboardFromFile(basic, [], "pl")).toMatchObject({
+      mode: "basic",
+      language: "de",
+      layout,
+    });
+  });
+
+  it("is named as a copy only when a dashboard already has the name", () => {
+    const named = (name: string) => ({ ...dashboardWith(), name });
+    const nameIn = (...names: string[]) =>
+      dashboardFromFile(design, names.map(named), "en").name;
+
+    expect(nameIn("Hall")).toBe("Kitchen");
+    expect(nameIn("kitchen")).toBe("Kitchen copy");
+    expect(nameIn("Kitchen", "Kitchen copy")).toBe("Kitchen copy 2");
   });
 });
 
@@ -195,213 +343,167 @@ describe("gallery presentation", () => {
   });
 });
 
-describe("dashboardFormSchema", () => {
-  it("lists every field the form data carries, so nothing is silently dropped", () => {
+describe("the forms of the settings", () => {
+  it("cover all form data except the separate rotation and background controls", () => {
     const names: string[] = [];
-    const collect = (entries: ReturnType<typeof dashboardFormSchema>): void =>
+    const collect = (entries: StudioFormSchema[]): void =>
       entries.forEach((entry) =>
         "schema" in entry ? collect(entry.schema) : names.push(entry.name)
       );
-    collect(dashboardFormSchema(settingsFormFields(dashboardWith())));
+    collect(generalFields([], "en"));
+    collect(sizeFields());
+    collect(paletteFields(["bw"]));
+    collect(drawingFields(dashboardWith().display));
+    collect(colorFields(dashboardWith().display));
+    collect(sendingFields(dashboardWith().display));
+    names.push("rotation", "background");
     expect(names.sort()).toEqual(
       Object.keys(dashboardFormData(dashboardWith())).sort()
     );
   });
 
-  it("labels fields and sections", () => {
-    const [name, dimensions] = dashboardFormSchema();
+  it("label fields and sections", () => {
+    const [name] = generalFields([], "en");
+    const [dimensions] = sizeFields();
     expect(dashboardFormLabel(name)).toBe("Dashboard name");
     expect(dashboardFormLabel({ ...dimensions, title: "Section" })).toBe(
       "Section"
     );
   });
+
+  it.each([
+    ["en", ["White", "Black", "Red"]],
+    ["pl", ["Biały", "Czarny", "Czerwony"]],
+  ])(
+    "name the background colors in the language of the user: %s",
+    (language, names) => {
+      applyLanguage(language);
+      const fields = PALETTE_SWATCHES.bwr.map(({ id }) => colorLabel(id));
+      applyLanguage("en");
+
+      expect(fields).toEqual(expect.arrayContaining(names));
+    }
+  );
+
+  it("show the padding at once when the display has no room for it", () => {
+    const isShown = (padding: number): boolean =>
+      JSON.stringify(
+        drawingFields(
+          dashboardWith([], { width: 296, height: 128, padding }).display
+        )
+      ).includes('"expanded":true');
+
+    expect(isShown(63)).toBe(false);
+    expect(isShown(64)).toBe(true);
+  });
 });
 
-describe("starting from a display", () => {
-  const device: DisplayDevice = {
-    id: "d1",
-    name: "Hall",
-    manufacturer: "Seeed",
-    model: '7.5" BWR',
-    width: 296,
-    height: 128,
-    palette: "bwr",
-    colors: ["black", "white", "red"],
-  };
+describe("largestPadding", () => {
+  it.each([128, 129])(
+    "is the last one that leaves room in %i pixels",
+    (height) => {
+      const size = { width: 400, height };
+      const largest = largestPadding(size);
 
-  it("takes the size and the colors of an OpenDisplay device", () => {
-    const dashboard = dashboardWith([], { background: "white" });
-    dashboard.name = "Mine";
+      expect(leavesWorkingArea(size, largest)).toBe(true);
+      expect(leavesWorkingArea(size, largest + 1)).toBe(false);
+    }
+  );
+});
 
-    const next = dashboardFromDevice(dashboard, device);
+describe("the settings of a dashboard", () => {
+  it("change nothing when they are put back as they are", () => {
+    for (const dashboard of [
+      dashboardWith([textItem()]),
+      { ...dashboardWith([textItem()]), timeFormat: "24" as const },
+    ]) {
+      const settings = dashboardFromForm(settingsOf(dashboard), {});
 
-    expect(next.display).toMatchObject({
-      width: 296,
-      height: 128,
-      palette: "bwr",
-    });
-    expect(next.name).toBe("Mine");
-    expect(dashboard.display.width).toBe(400);
-  });
-
-  it("falls back to a white background the new colors do not have", () => {
-    const dashboard = dashboardWith([], { palette: "bwr", background: "red" });
-
-    const next = dashboardFromDevice(dashboard, { ...device, palette: "bw" });
-
-    expect(next.display.background).toBe("white");
-  });
-
-  it("takes the size of a predefined display and its default colors", () => {
-    const profile = PRESET_PROFILES.find((entry) => entry.palettes.length > 1);
-    if (!profile) throw new Error("No profile offers a choice of colors");
-
-    const next = dashboardFromProfile(dashboardWith(), profile);
-
-    expect(next.display).toMatchObject({
-      profileId: profile.id,
-      width: profile.width,
-      height: profile.height,
-      palette: profile.defaultPalette,
-    });
-  });
-
-  it("only offers a predefined display the colors it can show", () => {
-    const profile = PRESET_PROFILES.find(
-      (entry) => entry.palettes.length === 1
-    );
-    if (!profile) throw new Error("No monochrome profile");
-
-    const next = dashboardFromProfile(dashboardWith(), profile, "spectra6");
-
-    expect(next.display.palette).toBe(profile.palettes[0]);
-  });
-
-  it("lists the predefined displays without the custom one", () => {
-    expect(PRESET_PROFILES.length).toBeGreaterThan(10);
-    expect(PRESET_PROFILES.some((profile) => profile.id === "custom")).toBe(
-      false
-    );
-  });
-
-  it("keeps the chosen display while only its colors or the name change", () => {
-    const dashboard = dashboardWith([], { profileId: "solum-7-5" });
-
-    const next = dashboardFromForm(dashboard, {
-      name: "Renamed",
-      palette: "bw",
-    });
-
-    expect(next.display.profileId).toBe("solum-7-5");
-  });
-
-  it("offers a size and colors only where the source leaves them open", () => {
-    const names = (fields: Parameters<typeof dashboardFormSchema>[0]) =>
-      dashboardFormSchema(fields).flatMap((entry) =>
-        "name" in entry ? [entry.name] : []
+      expect(JSON.stringify({ ...dashboard, ...settings })).toBe(
+        JSON.stringify(dashboard)
       );
-
-    expect(names({ size: false, palettes: [], backgrounds: [] })).toEqual([
-      "name",
-      "rotation",
-      "mediaAsDesigned",
-      "advanced",
-    ]);
-    expect(
-      names({ size: false, palettes: ["bw", "bwr"], backgrounds: [] })
-    ).toEqual(["name", "palette", "rotation", "mediaAsDesigned", "advanced"]);
-    expect(
-      names({ size: false, palettes: ["bw"], backgrounds: [] })
-    ).not.toContain("palette");
-    expect(names(undefined)).toEqual([
-      "name",
-      "dimensions",
-      "palette",
-      "rotation",
-      "mediaAsDesigned",
-      "advanced",
-    ]);
+    }
   });
 });
 
-describe("rotation", () => {
-  const device: DisplayDevice = {
-    id: "d1",
-    name: "Hall",
-    manufacturer: null,
-    model: null,
-    width: 800,
-    height: 480,
-    palette: "bw",
-    colors: ["black", "white"],
-  };
-
-  it("sizes the canvas of a device for the way it is turned", () => {
-    const upright = dashboardFromDevice(dashboardWith(), device);
-    const turned = dashboardFromDevice(
-      dashboardWith([], { rotation: 90 }),
-      device
-    );
-
-    expect(upright.display).toMatchObject({ width: 800, height: 480 });
-    expect(turned.display).toMatchObject({ width: 480, height: 800 });
-  });
-
-  it("links the dashboard to the device it was made from", () => {
-    expect(dashboardFromDevice(dashboardWith(), device).display.deviceId).toBe(
-      "d1"
-    );
-    const profile = PRESET_PROFILES[0];
-    const linked = dashboardWith([], { deviceId: "d1" });
-    expect(dashboardFromProfile(linked, profile).display.deviceId).toBeNull();
-  });
-
-  it("turns the canvas when the form changes the rotation, and not when it also changes the size", () => {
-    const dashboard = dashboardWith([], { width: 800, height: 480 });
-
-    const turned = dashboardFromForm(dashboard, { rotation: "90" });
-    const sized = dashboardFromForm(dashboard, {
-      rotation: "90",
-      width: 500,
-      height: 300,
-    });
-
-    expect(turned.display).toMatchObject({
-      rotation: 90,
-      width: 480,
-      height: 800,
-    });
-    expect(sized.display).toMatchObject({
-      rotation: 90,
-      width: 500,
-      height: 300,
-    });
-  });
-
-  it("keeps the device when the rotation changes and drops it when the size does", () => {
-    const dashboard = dashboardWith([], { deviceId: "d1" });
-
+describe("dashboard language and time format", () => {
+  it("follows the profile on creation, leaving older files alone", () => {
     expect(
-      dashboardFromForm(dashboard, { rotation: "180" }).display.deviceId
-    ).toBe("d1");
-    expect(
-      dashboardFromForm(dashboard, { width: 500 }).display.deviceId
-    ).toBeNull();
-  });
-
-  it("ignores a rotation that is not a quarter turn", () => {
-    const dashboard = dashboardWith([], { rotation: 90 });
-
-    expect(
-      dashboardFromForm(dashboard, { rotation: "45" }).display.rotation
-    ).toBe(90);
-  });
-
-  it("offers the four rotations in the settings form", () => {
-    const rotation = dashboardFormSchema().find(
-      (entry) => "name" in entry && entry.name === "rotation"
+      profileTimeFormat({ time_format: "language", language: "en-US" })
+    ).toBe("12");
+    expect(profileTimeFormat({ time_format: "language", language: "de" })).toBe(
+      "24"
     );
+    expect(profileTimeFormat({ time_format: "24", language: "en-US" })).toBe(
+      "24"
+    );
+    expect(profileTimeFormat({ time_format: "12", language: "de" })).toBe("12");
+    const original = freshDashboard("pl", "custom", "12");
+    expect(original.timeFormat).toBe("12");
+    expect(dashboardFromFile(original, [], "en").timeFormat).toBe("12");
+    delete original.timeFormat;
+    expect(dashboardFromFile(original, [], "en")).not.toHaveProperty(
+      "timeFormat"
+    );
+  });
 
-    expect(JSON.stringify(rotation)).toContain('"value":"270"');
+  it("keeps each original language available by its own name", () => {
+    for (const code of ["en-GB", "fr", "de"]) {
+      const choices = languageChoices(["de", "en", "pl"], code);
+      expect(choices.map(({ value }) => value)).toEqual([
+        ...new Set(["de", "en", "pl", code]),
+      ]);
+      expect(choices[0].label).toBe("Deutsch");
+    }
+  });
+
+  it("applies both settings and never clears a chosen time format", () => {
+    const before = dashboardWith();
+    const saved = dashboardFromForm(before, {
+      language: "pl",
+      timeFormat: "12",
+    });
+    expect(dashboardFormData(saved)).toMatchObject({
+      language: "pl",
+      timeFormat: "12",
+    });
+    expect(dashboardFromForm(saved, { timeFormat: undefined }).timeFormat).toBe(
+      "12"
+    );
+  });
+});
+
+describe("which way up a display hangs", () => {
+  // `tests/test_orientation_card.py` proves these four with pixels.
+  it.each([
+    [1, 0],
+    [2, 90],
+    [3, 180],
+    [4, 270],
+  ] as const)("the number %i at the top left means %i°", (number, rotation) => {
+    expect(rotationForNumber(number)).toBe(rotation);
+  });
+
+  it("changes as the arrows turn it", () => {
+    // Turned to the right, the corner with the 4 comes to the top left, then that with the 3.
+    const right = turnedRotation(rotationForNumber(1), 1);
+    expect(right).toBe(rotationForNumber(4));
+    expect(turnedRotation(right, 1)).toBe(rotationForNumber(3));
+    expect(turnedRotation(rotationForNumber(1), -1)).toBe(rotationForNumber(2));
+  });
+});
+
+describe("what is wrong with a display", () => {
+  const display = { ...freshDashboard("en").display, width: 296, height: 128 };
+
+  it.each([
+    { wrong: { padding: 64 }, isWrong: true, says: true },
+    { wrong: { snapSize: 0 }, isWrong: true, says: false },
+    { wrong: { padding: 63 }, isWrong: false, says: false },
+    { wrong: { width: 6, padding: 10 }, isWrong: false, says: true },
+  ])("is told apart for $wrong", ({ wrong, isWrong, says }) => {
+    const changed = { ...display, ...wrong };
+    expect(advancedIsWrong(changed)).toBe(isWrong);
+    expect(paddingProblem(changed) !== "").toBe(says);
   });
 });

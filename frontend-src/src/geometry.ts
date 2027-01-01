@@ -6,43 +6,34 @@ import {
   resizePrimitive,
   type ResizeConstraints,
 } from "./primitive-resize";
-import {
-  isMeasured,
-  primitiveBounds,
-  translatePrimitive,
-} from "./primitive-shape";
-import { sizeLimit } from "./primitives";
+import { itemBounds, translateItem } from "./item-box";
+import { positionRange, sizeLimit } from "./primitives";
 import { scaleChildren } from "./scale";
+import { ownSeenBox, seenBoxOf, type PicturedTurns } from "./seen-places";
+import { furthest, isStorable, wayBack } from "./stored-limits";
+import { moveBack, ownTurn, resizedBox } from "./turned-resize";
+import {
+  ownRotation,
+  seenFrom,
+  storedStep,
+  swapsSides,
+  type Turn,
+} from "./turned-space";
+import type { Position } from "./rotation";
 import type {
   Dashboard,
   ItemBounds,
   PrimitiveDefinition,
   StudioItem,
+  WidgetDefinition,
 } from "./types";
 
-/**
- * Where an item is drawn. Text and QR codes take their size from `measured`, what the
- * backend reports for the last render; until there is one, or for shapes whose size
- * follows from their fields, the panel works it out itself.
- */
-export const itemBounds = (
-  item: StudioItem,
-  measured?: ItemBounds
-): ItemBounds => {
-  if (item.kind === "widget") {
-    return item.frame;
-  }
-  if (item.kind === "container") {
-    return { x: item.x, y: item.y, width: item.width, height: item.height };
-  }
-  return primitiveBounds(
-    item.primitive,
-    isMeasured(item.primitive) ? measured : undefined
-  );
-};
+export { itemBounds, translateItem };
 
 /** The editable area: the display minus its padding on every side. */
-export const workingArea = (dashboard: Dashboard): ItemBounds => {
+export const workingArea = (
+  dashboard: Pick<Dashboard, "display">
+): ItemBounds => {
   const padding = dashboard.display.padding;
   return {
     x: padding,
@@ -61,53 +52,45 @@ export const snapToGrid = (
     ? snap(value, dashboard.display.snapSize, dashboard.display.padding)
     : Math.round(value);
 
-export const translateItem = (
-  item: StudioItem,
-  dx: number,
-  dy: number
-): void => {
-  if (item.kind === "widget") {
-    item.frame.x += dx;
-    item.frame.y += dy;
-    return;
-  }
-  if (item.kind === "container") {
-    item.x += dx;
-    item.y += dy;
-    return;
-  }
-  translatePrimitive(item.primitive, dx, dy);
+/** Makes an Inklet or a container no larger than the working area, as it is seen. */
+const shrinkInto = (area: ItemBounds, item: StudioItem): void => {
+  if (item.kind === "primitive") return;
+  const box = item.kind === "widget" ? item.frame : item;
+  const isAcross = swapsSides(ownRotation(item));
+  box.width = Math.min(box.width, isAcross ? area.height : area.width);
+  box.height = Math.min(box.height, isAcross ? area.width : area.height);
 };
 
-/** Move an item back inside the working area; widgets larger than it are shrunk. */
+/**
+ * Move an item back inside the working area as it is seen; Inklets and containers larger than
+ * it are shrunk, and begin where they did.
+ */
 export const constrainItem = (
   item: StudioItem,
-  dashboard: Dashboard,
-  measured?: ItemBounds
+  dashboard: Pick<Dashboard, "display">,
+  picture?: PicturedTurns
 ): void => {
   const area = workingArea(dashboard);
-  const bounds = itemBounds(item, measured);
+  const { x, y } = seenBoxOf(item, picture);
+  shrinkInto(area, item);
+  const bounds = seenBoxOf(item, picture);
   const dx =
-    clamp(
-      bounds.x,
-      area.x,
-      Math.max(area.x, area.x + area.width - bounds.width)
-    ) - bounds.x;
+    clamp(x, area.x, Math.max(area.x, area.x + area.width - bounds.width)) -
+    bounds.x;
   const dy =
-    clamp(
-      bounds.y,
-      area.y,
-      Math.max(area.y, area.y + area.height - bounds.height)
-    ) - bounds.y;
+    clamp(y, area.y, Math.max(area.y, area.y + area.height - bounds.height)) -
+    bounds.y;
   translateItem(item, dx, dy);
-  if (item.kind === "widget") {
-    item.frame.width = Math.min(item.frame.width, area.width);
-    item.frame.height = Math.min(item.frame.height, area.height);
-  }
-  if (item.kind === "container") {
-    item.width = Math.min(item.width, area.width);
-    item.height = Math.min(item.height, area.height);
-  }
+};
+
+/** Moves an element back to where the backend accepts it, as far as it has to. */
+export const keepInReach = (
+  item: StudioItem,
+  display: Dashboard["display"],
+  definitions: PrimitiveDefinition[]
+): void => {
+  const { x, y } = wayBack(item, display, definitions);
+  translateItem(item, x, y);
 };
 
 /**
@@ -130,10 +113,12 @@ const reachableArea = (
   display: Dashboard["display"],
   bounds: ItemBounds
 ): ItemBounds => {
-  const left = Math.min(-display.width, bounds.x);
-  const top = Math.min(-display.height, bounds.y);
-  const right = Math.max(2 * display.width, bounds.x + bounds.width);
-  const bottom = Math.max(2 * display.height, bounds.y + bounds.height);
+  const [minX, maxX] = positionRange(display.width);
+  const [minY, maxY] = positionRange(display.height);
+  const left = Math.min(minX, bounds.x);
+  const top = Math.min(minY, bounds.y);
+  const right = Math.max(maxX, bounds.x + bounds.width);
+  const bottom = Math.max(maxY, bounds.y + bounds.height);
   return { x: left, y: top, width: right - left, height: bottom - top };
 };
 
@@ -146,17 +131,46 @@ export interface ResizeItemOptions {
   snapEnabled: boolean;
   /** What the backend measured for this item, if it has rendered it. */
   measured?: ItemBounds;
+  /** What the last picture says about turns, for a move. */
+  picture?: PicturedTurns;
+  /** The turns of the containers around the item when the drag began. */
+  around?: Turn;
+  /** The turn of its own that an element had when its resize as it is seen began. */
+  turn?: Turn;
+  /** Where the grid begins for that, in the upright space of the element. */
+  gridOrigin?: Position;
   /** The primitive definitions, which say how each field scales inside a group. */
   definitions?: PrimitiveDefinition[];
   /** Smallest size a widget may take; comes from its definition. */
   minSize?: { width: number; height: number };
 }
 
+/** As far as the size limits let any edge go, so that they alone decide. */
+const unlimitedArea = (
+  { width, height }: Dashboard["display"],
+  bounds: ItemBounds
+): ItemBounds => ({
+  x: bounds.x - sizeLimit(width),
+  y: bounds.y - sizeLimit(height),
+  width: bounds.width + 2 * sizeLimit(width),
+  height: bounds.height + 2 * sizeLimit(height),
+});
+
 const DEFAULT_WIDGET_MIN_SIZE = { width: 60, height: 48 };
 
-const resizeConstraints = (
+/** The smallest size of an Inklet, which its package gives. */
+export const packageMinSize = (
   item: StudioItem,
-  minSize: { width: number; height: number },
+  widgets: WidgetDefinition[]
+): { width: number; height: number } | undefined => {
+  if (item.kind !== "widget") return undefined;
+  return widgets.find(({ id }) => id === item.widget.type)?.layout.minSize;
+};
+
+/** How small dragging a handle can make an item; `minSize` is that of its package. */
+export const resizeConstraints = (
+  item: StudioItem,
+  minSize = DEFAULT_WIDGET_MIN_SIZE,
   measured?: ItemBounds
 ): ResizeConstraints => {
   if (item.kind === "widget") {
@@ -195,12 +209,14 @@ export const resizeItem = (
   const before = itemBounds(item, options.measured);
   const { minimumWidth, minimumHeight, intrinsicAspect } = resizeConstraints(
     item,
-    options.minSize ?? DEFAULT_WIDGET_MIN_SIZE,
+    options.minSize,
     options.measured
   );
   const geometryHandle: ResizeHandle = intrinsicAspect
     ? (INTRINSIC_HANDLE[handle] ?? handle)
     : handle;
+  // The place of a turned element changes once more, and `transformItem` checks where it ends.
+  const areaFor = options.turn ? unlimitedArea : reachableArea;
   const requested = resizeBounds({
     bounds: before,
     handle: geometryHandle,
@@ -208,8 +224,8 @@ export const resizeItem = (
     deltaY: dy,
     minimumWidth,
     minimumHeight,
-    area: reachableArea(dashboard.display, before),
-    snapOrigin: workingArea(dashboard),
+    area: areaFor(dashboard.display, before),
+    snapOrigin: options.gridOrigin ?? workingArea(dashboard),
     maximumSize: {
       width: sizeLimit(dashboard.display.width),
       height: sizeLimit(dashboard.display.height),
@@ -258,9 +274,36 @@ export type ItemGesture =
   | { mode: "move" }
   | { mode: "resize"; handle: ResizeHandle; shiftKey: boolean };
 
+type IsAllowed = (x: number, y: number) => boolean;
+
+/** Each side goes as far as it can. */
+const furthestApart = (
+  dx: number,
+  dy: number,
+  isAllowed: IsAllowed
+): [number, number] => {
+  const x = furthest(dx, (part) => isAllowed(part, 0));
+  return [x, furthest(dy, (part) => isAllowed(x, part))];
+};
+
+/** With a fixed aspect the longer way decides the size, so both get shorter together. */
+const furthestTogether = (
+  dx: number,
+  dy: number,
+  isAllowed: IsAllowed
+): [number, number] => {
+  const longest = Math.max(1, Math.abs(dx), Math.abs(dy));
+  const partOf = (part: number): [number, number] => [
+    (dx * part) / longest,
+    (dy * part) / longest,
+  ];
+  return partOf(furthest(longest, (part) => isAllowed(...partOf(part))));
+};
+
 /**
  * The item as it looks `dx`/`dy` display pixels into a gesture that started on `original`.
  * Locked items come back unchanged. Moves snap to the grid and stay inside the working area.
+ * A resize stops where the backend would refuse the item or something in it.
  */
 export const transformItem = (
   original: StudioItem,
@@ -270,13 +313,38 @@ export const transformItem = (
   dashboard: Dashboard,
   options: ResizeItemOptions
 ): StudioItem => {
-  const item = structuredClone(original);
-  if (item.locked) return item;
+  if (original.locked) return structuredClone(original);
   const offset = options.offset ?? { x: 0, y: 0 };
-  translateItem(item, offset.x, offset.y);
-  applyGesture(item, gesture, dx, dy, dashboard, options);
-  translateItem(item, -offset.x, -offset.y);
-  return item;
+  const after = (x: number, y: number): StudioItem => {
+    const item = structuredClone(original);
+    translateItem(item, offset.x, offset.y);
+    applyGesture(item, gesture, x, y, dashboard, options);
+    translateItem(item, -offset.x, -offset.y);
+    if (options.turn) {
+      const box = resizedBox(original, item, options.measured, offset);
+      const now = ownTurn(item, box, options.picture);
+      const move = moveBack(options.turn, now);
+      translateItem(item, move.x, move.y);
+    }
+    return item;
+  };
+  if (gesture.mode === "move") return after(dx, dy);
+  const { display } = dashboard;
+  const { definitions = [] } = options;
+  const isAllowed = (x: number, y: number): boolean =>
+    isStorable(after(x, y), display, definitions);
+  // One that could not be saved before can still be made smaller, or larger.
+  if (isAllowed(dx, dy) || !isStorable(original, display, definitions)) {
+    return after(dx, dy);
+  }
+  const { shiftKey } = gesture;
+  const { intrinsicAspect } = resizeConstraints(original);
+  const [x, y] =
+    shiftKey || intrinsicAspect
+      ? furthestTogether(dx, dy, isAllowed)
+      : furthestApart(dx, dy, isAllowed);
+  // The grid can take an edge too far even without a move.
+  return isAllowed(x, y) ? after(x, y) : structuredClone(original);
 };
 
 const applyGesture = (
@@ -299,7 +367,10 @@ const applyGesture = (
     );
     return;
   }
-  const before = itemBounds(item, options.measured);
+  const upright = itemBounds(item, options.measured);
+  // The step is a whole number, and the same for the upright box.
+  const own = ownSeenBox(item, upright, options.picture);
+  const before = seenFrom(options.around, own);
   const area = workingArea(dashboard);
   const nextX = clamp(
     snapToGrid(before.x + dx, dashboard, options.snapEnabled),
@@ -309,5 +380,9 @@ const applyGesture = (
     snapToGrid(before.y + dy, dashboard, options.snapEnabled),
     ...outwardRange(area.y, area.height, before.height)
   );
-  translateItem(item, nextX - before.x, nextY - before.y);
+  const { x, y } = storedStep(options.around, {
+    x: nextX - before.x,
+    y: nextY - before.y,
+  });
+  translateItem(item, x, y);
 };

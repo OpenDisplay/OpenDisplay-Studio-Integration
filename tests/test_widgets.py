@@ -2,25 +2,41 @@
 
 from __future__ import annotations
 
+import io
 import json
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
 from homeassistant.core import ServiceCall, SupportsResponse
+from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from PIL import Image
 
+from custom_components.opendisplay_studio import widgets
 from custom_components.opendisplay_studio.compiler import (
     CompiledDashboard,
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.const import DOMAIN
-from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.dashboards import (
+    DashboardStore,
+    validate_dashboard,
+)
+from custom_components.opendisplay_studio.group_templates import GroupTemplates
+from custom_components.opendisplay_studio.strangers_text import (
+    MAX_DESCRIPTION_SHOWN,
+    MAX_NAME_SHOWN,
+)
 from custom_components.opendisplay_studio.validation import DashboardValidationError
-from custom_components.opendisplay_studio.widget_reload import async_reload_widgets
+from custom_components.opendisplay_studio.widget_platforms import WidgetPlatforms
+from custom_components.opendisplay_studio.widget_reload import (
+    WidgetReloads,
+    async_reload_widgets,
+)
 from custom_components.opendisplay_studio.widgets import (
     BUILTIN_WIDGET_DIRECTORY,
     DEFAULT_REGISTRY,
@@ -30,12 +46,17 @@ from custom_components.opendisplay_studio.widgets.manifest import (
     ManifestError,
     parse_manifest,
 )
+from custom_components.opendisplay_studio.widgets.options import normalize_options
+from scripts.widget_devkit.check import missing_translations
 
 from .test_items import dashboard
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
+GERMAN = "translations/de.json"
 FRAME = {"x": 20, "y": 20, "width": 360, "height": 240}
 
 
@@ -56,7 +77,8 @@ def widget_item(
             "sources": sources or {},
             "options": options or {},
         },
-        "frame": frame or FRAME,
+        # A copy: a test may move its widget, but not those of the other tests.
+        "frame": dict(frame or FRAME),
     }
 
 
@@ -116,9 +138,12 @@ class TestBuiltInCatalog:
         assert DEFAULT_REGISTRY.errors == []
         assert DEFAULT_REGISTRY.widget_types == {
             "calendar",
+            "clock",
             "sensor-card",
             "sensor-chart",
+            "history-chart",
             "sensor-list",
+            "table",
             "agenda",
             "weather",
             "school-timetable",
@@ -126,6 +151,19 @@ class TestBuiltInCatalog:
             "battery",
             "gauge",
             "thermometer",
+            "countdown",
+            "status-list",
+            "battery-overview",
+            "section-title",
+            "sun-and-moon",
+            "hero-weather",
+            "hourly-weather-chart",
+            "photo-frame",
+            "room-status",
+            "device-card",
+            "todo-list",
+            "energy-overview",
+            "status-strip",
         }
 
     def test_labels_come_in_the_dashboard_language(self) -> None:
@@ -147,52 +185,11 @@ class TestBuiltInCatalog:
 
         assert names["sensor-card"] == "Sensor card"
 
-    @pytest.mark.parametrize("language", ["pl", "de"])
-    @pytest.mark.parametrize(
-        "widget_id",
-        [
-            "sensor-card",
-            "sensor-chart",
-            "sensor-list",
-            "agenda",
-            "weather",
-            "school-timetable",
-            "waste-collection",
-            "battery",
-        ],
-    )
-    def test_every_language_translates_everything_english_does(
-        self, widget_id: str, language: str
-    ) -> None:
-        translations = DEFAULT_REGISTRY.package(widget_id).translations
+    @pytest.mark.parametrize("widget_id", sorted(DEFAULT_REGISTRY.widget_types))
+    def test_every_label_and_text_is_translated(self, widget_id: str) -> None:
+        package = DEFAULT_REGISTRY.package(widget_id)
 
-        assert set(translations["en"]) <= set(translations[language])
-
-    @pytest.mark.parametrize(
-        "widget_id",
-        [
-            "sensor-card",
-            "sensor-chart",
-            "sensor-list",
-            "agenda",
-            "weather",
-            "school-timetable",
-            "waste-collection",
-            "battery",
-        ],
-    )
-    def test_every_label_the_panel_shows_is_translated(self, widget_id: str) -> None:
-        manifest = DEFAULT_REGISTRY.definition(widget_id)
-        translations = DEFAULT_REGISTRY.package(widget_id).translations["en"]
-        keys = {"name", "description"}
-        for source in manifest["sources"]:
-            keys.add(f"sources.{source['key']}")
-            keys |= {f"sources.{source['key']}.{x['key']}" for x in source["perSource"]}
-        for section in manifest["options"]:
-            keys.add(f"sections.{section['section']}")
-            keys |= {f"options.{option['key']}" for option in section["fields"]}
-
-        assert keys <= set(translations)
+        assert missing_translations(package, ["de", "en"]) == []
 
 
 class TestManifest:
@@ -205,6 +202,17 @@ class TestManifest:
         assert manifest["category"] == "General"
         assert manifest["sources"] == []
         assert manifest["renderer"] == "renderer.py"
+
+    @pytest.mark.parametrize("size", ["defaultSize", "minSize"])
+    @pytest.mark.parametrize("axis", ["width", "height"])
+    def test_an_inklet_size_cannot_be_a_boolean(self, size: str, axis: str) -> None:
+        manifest = yaml.safe_load(HELLO_MANIFEST.format(widget_id="hello"))
+        manifest["layout"][size][axis] = True
+
+        with pytest.raises(ManifestError) as caught:
+            parse_manifest(manifest, "hello")
+
+        assert caught.value.field == f"layout.{size}.{axis}"
 
     def test_an_unknown_api_major_is_rejected_with_the_file_and_field(self) -> None:
         text = HELLO_MANIFEST.format(widget_id="hello").replace("api: 1", "api: 2")
@@ -231,6 +239,118 @@ class TestManifest:
     def test_the_id_must_be_kebab_case(self) -> None:
         with pytest.raises(ManifestError, match=r"hello/widget\.yml: id:"):
             self.parse(HELLO_MANIFEST.format(widget_id="Hello_World"))
+
+
+FORMAT = {
+    "key": "format",
+    "label": "Show",
+    "selector": {"select": {"options": ["both", "time", "date"]}},
+}
+SWITCH = {"label": "Switch", "selector": {"boolean": {}}}
+
+
+class TestShowWhen:
+    """An option that shows only while another one has a certain value."""
+
+    def parse(self, *fields: dict[str, Any]) -> list[dict[str, Any]]:
+        manifest = yaml.safe_load(HELLO_MANIFEST.format(widget_id="hello"))
+        manifest["options"] = [
+            {"section": "content", "fields": [FORMAT]},
+            {"section": "more", "fields": list(fields)},
+        ]
+        fields = parse_manifest(manifest, "hello")["options"][1]["fields"]
+        return cast("list[dict[str, Any]]", fields)
+
+    def test_names_one_option_and_its_values(self) -> None:
+        fields = self.parse(
+            {**SWITCH, "key": "one", "showWhen": {"format": "time"}},
+            {**SWITCH, "key": "several", "showWhen": {"format": ["both", "date"]}},
+            {**SWITCH, "key": "chained", "showWhen": {"one": True}},
+            {**SWITCH, "key": "always"},
+        )
+
+        assert [field.get("showWhen") for field in fields] == [
+            {"format": ["time"]},
+            {"format": ["both", "date"]},
+            {"one": [True]},
+            None,
+        ]
+
+    @pytest.mark.parametrize(
+        ("show_when", "reason"),
+        [
+            ("format", "must name exactly one option and its value"),
+            ({}, "must name exactly one option and its value"),
+            ({"format": "time", "one": True}, "must name exactly one option"),
+            ({"format": []}, "must name at least one value"),
+            ({"nothing": "time"}, "unknown option nothing"),
+            ({"format": "week"}, "format is not one of the allowed values"),
+            ({"format": ["time", "week"]}, "format is not one of the allowed values"),
+            ({"use24h": True}, "use24h can be set by the dashboard"),
+            ({"one": True}, "one cannot depend on itself"),
+            ({"two": True}, "one depends on itself through other options"),
+            ({"many": "sensor.a"}, "many has no single simple value"),
+            ({"ranges": [[]]}, "ranges has no single simple value"),
+            ({"number": float("nan")}, "number can never be nan"),
+        ],
+    )
+    def test_a_mistake_is_reported_with_its_place(
+        self, show_when: object, reason: str
+    ) -> None:
+        with pytest.raises(ManifestError) as caught:
+            self.parse(
+                {**SWITCH, "key": "one", "showWhen": show_when},
+                {**SWITCH, "key": "two", "showWhen": {"three": True}},
+                {**SWITCH, "key": "three", "showWhen": {"one": True}},
+                {**SWITCH, "key": "use24h"},
+                {**SWITCH, "key": "many", "selector": {"entity": {"multiple": True}}},
+                {**SWITCH, "key": "ranges", "selector": {"opendisplay_ranges": {}}},
+                {**SWITCH, "key": "number", "selector": {"number": {}}},
+            )
+
+        place = "options[1].fields[0].showWhen"
+        assert str(caught.value).startswith(f"hello/widget.yml: {place}: ")
+        assert reason in str(caught.value)
+        assert caught.value.field == place
+
+    def test_reaches_the_panel_with_a_user_package(self, tmp_path: Path) -> None:
+        options = yaml.safe_dump(
+            {
+                "options": [
+                    {
+                        "section": "content",
+                        "fields": [
+                            FORMAT,
+                            {
+                                **SWITCH,
+                                "key": "weekday",
+                                "default": True,
+                                "showWhen": {"format": "date"},
+                            },
+                        ],
+                    }
+                ]
+            }
+        )
+        package(
+            tmp_path,
+            "timely",
+            HELLO_MANIFEST.format(widget_id="timely") + options,
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert registry.errors == []
+        definition = {item["id"]: item for item in registry.definitions()}["timely"]
+        assert definition["options"][0]["fields"][1]["showWhen"] == {"format": ["date"]}
+        # A hidden option keeps its value, and a wrong one is still an error.
+        stored = {"format": "time", "weekday": False}
+        assert normalize_options(registry.definition("timely"), stored) == stored
+        with pytest.raises(DashboardValidationError, match=r"options\.weekday"):
+            normalize_options(
+                registry.definition("timely"), {"format": "time", "weekday": "no"}
+            )
 
 
 class TestLoading:
@@ -315,6 +435,58 @@ class TestLoading:
         assert definitions["pictured"]["preview"].startswith("data:image/png;base64,")
         assert definitions["plain"]["preview"] is None
 
+    def test_texts_of_a_stranger_are_shown_as_in_the_review(
+        self, tmp_path: Path
+    ) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="loud")
+        manifest = manifest.replace("name: Hello", f"name: {'Wash ' * 400}")
+        manifest = manifest.replace("Says hello.", "word " * 3000)
+        directory = package(
+            tmp_path,
+            "loud",
+            f'{manifest}author: "Jane\\u202E Doe{" and me" * 50}"\n',
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+        for language, texts in {
+            "de": {"name": "Uhr\u202e " * 100, "description": "Wort\n" * 500},
+            "fr": {"name": "\u200b", "description": 7},
+        }.items():
+            (directory / "translations" / f"{language}.json").write_text(
+                json.dumps(texts), encoding="utf-8"
+            )
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        def shown(language: str) -> dict[str, Any]:
+            definitions = registry.definitions(language)
+            return next(entry for entry in definitions if entry["id"] == "loud")
+
+        english = shown("en")
+        german = shown("de")
+        assert len(english["name"]) == MAX_NAME_SHOWN
+        assert len(english["description"]) == MAX_DESCRIPTION_SHOWN
+        assert english["author"].startswith("Jane Doe and me")
+        assert len(english["author"]) == MAX_NAME_SHOWN
+        assert german["name"] == ("Uhr " * 25)[:99] + "…"
+        assert german["description"].startswith("Wort Wort")
+        assert len(german["description"]) == MAX_DESCRIPTION_SHOWN
+        # A name that shows nothing would leave a card without one.
+        assert shown("fr")["name"] == "loud"
+        assert shown("fr")["description"] == "7"
+
+    def test_built_in_texts_are_shown_as_they_are(self) -> None:
+        for widget_id in DEFAULT_REGISTRY.widget_types:
+            found = DEFAULT_REGISTRY.package(widget_id)
+            for language, texts in found.translations.items():
+                shown = next(
+                    entry
+                    for entry in DEFAULT_REGISTRY.definitions(language)
+                    if entry["id"] == widget_id
+                )
+                for key in ("name", "description"):
+                    english = found.translations["en"].get(key, found.manifest[key])
+                    assert shown[key] == texts.get(key, english)
+                assert shown["author"] == found.manifest["author"]
+
     def test_a_package_may_say_a_shared_word_its_own_way(self, tmp_path: Path) -> None:
         directory = package(
             tmp_path,
@@ -344,6 +516,88 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert "en.json" in registry.errors[0].message
+
+    @pytest.mark.parametrize(
+        ("file", "content", "reason"),
+        [
+            (GERMAN, r'{"runtime.now": "\ud800"}', "runtime.now: has a value that"),
+            (GERMAN, '{"runtime.now": NaN}', "runtime.now: has a value that"),
+            (GERMAN, "[]", "must contain an object"),
+            ("widget.yml", "default: 1" + "0" * 30, "options: has a value that"),
+            ("widget.yml", "default: .inf", "options: has a value that"),
+            ("widget.yml", r'default: "\ud800"', "options: has a value that"),
+        ],
+        ids=["half a pair", "no number", "a list", "huge", "infinite", "a default"],
+    )
+    def test_what_cannot_be_sent_harms_only_its_package(
+        self, tmp_path: Path, file: str, content: str, reason: str
+    ) -> None:
+        """One such value would keep the panel from getting any Inklet."""
+        for widget_id in ("good", "bad"):
+            manifest = HELLO_MANIFEST.format(widget_id=widget_id)
+            directory = package(tmp_path, widget_id, manifest, HELLO_RENDERER)
+        if file == "widget.yml":
+            option = "{ key: size, label: Size, selector: { text: {} }, " + content
+            content = (
+                f"{manifest}options:\n  - {{ section: x, fields: [{option} }}] }}\n"
+            )
+        (directory / file).write_text(content, "utf-8")
+
+        registry = WidgetRegistry.from_directories(tmp_path / "none", tmp_path)
+
+        assert registry.widget_types == {"good"}
+        [error] = [entry.as_dict() for entry in registry.errors]
+        assert error["folder"] == "bad"
+        assert f"{file}: {reason}" in error["message"]
+        assert json_bytes([registry.definitions("de"), error])
+
+    @pytest.mark.parametrize(
+        "name", ["widget.yml", "helper.py", GERMAN, "states.yml", "preview.png"]
+    )
+    def test_a_file_that_is_none_is_reported_and_never_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+    ) -> None:
+        """Reading a pipe waits for ever, and reading `/dev/zero` never ends."""
+        manifest = HELLO_MANIFEST.format(widget_id="hello")
+        path = package(tmp_path, "hello", manifest, HELLO_RENDERER) / name
+        path.write_text("", "utf-8")
+        is_file, open_file = Path.is_file, io.open
+
+        def refuse(file: Any, *fields: Any, **named: Any) -> Any:
+            assert file != path, f"{name} was read"
+            return open_file(file, *fields, **named)
+
+        monkeypatch.setattr(io, "open", refuse)
+        monkeypatch.setattr(Path, "is_file", lambda at: at != path and is_file(at))
+
+        [error] = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        assert (error.folder, error.message) == (
+            "hello",
+            f"{name} is not a regular file",
+        )
+
+    def test_a_folder_that_the_panel_cannot_name_has_to_be_deleted_by_hand(
+        self, tmp_path: Path
+    ) -> None:
+        manifest = HELLO_MANIFEST.format(widget_id="other")
+        for folder in ("bad\n", r"'bad\n'", "half\udcff", "👩\u200d💻"):
+            package(tmp_path, folder, manifest, HELLO_RENDERER)
+
+        errors = WidgetRegistry.from_directories(tmp_path / "none", tmp_path).errors
+
+        told = [error.as_dict() for error in errors]
+        assert json_bytes(told)
+        by_hand = "Studio cannot remove this folder, delete it by hand"
+        assert sorted(
+            (entry["folder"], "cannotRemove" in entry, by_hand in entry["message"])
+            for entry in told
+        ) == [
+            (r"'bad\n'", False, False),
+            (r"'bad\n'", True, True),
+            (r"'half\udcff'", True, True),
+            ("👩\u200d💻", False, False),
+        ]
 
     def test_changed_code_is_really_loaded_again(self, tmp_path: Path) -> None:
         directory = package(
@@ -378,6 +632,36 @@ class TestLoading:
         registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
 
         assert "unknown data provider nothing" in registry.errors[0].message
+
+    @pytest.mark.parametrize(
+        ("home_data", "message"),
+        [
+            ("  sky: nothing\n", "unknown data provider nothing"),
+            ("  sky: entity_state\n  2: entity_state\n", "homeData"),
+        ],
+    )
+    def test_a_package_may_ask_for_data_about_the_home(
+        self, tmp_path: Path, home_data: str, message: str
+    ) -> None:
+        text = HELLO_MANIFEST.format(widget_id="reader") + "homeData:\n" + home_data
+        package(tmp_path, "reader", text, HELLO_RENDERER.format(greeting="Hi"))
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert message in registry.errors[0].message
+        assert "widget.yml: homeData" in registry.errors[0].message
+
+    def test_data_about_the_home_needs_a_name_of_its_own(self, tmp_path: Path) -> None:
+        text = HELLO_MANIFEST.format(widget_id="reader") + (
+            "sources:\n  - key: things\n    label: Things\n"
+            "    selector: { entity: {} }\n    data: entity_state\n"
+            "homeData:\n  things: entity_state\n"
+        )
+        package(tmp_path, "reader", text, HELLO_RENDERER.format(greeting="Hi"))
+
+        registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        assert "homeData: duplicate key things" in registry.errors[0].message
 
 
 class TestStoredWidgets:
@@ -418,6 +702,35 @@ class TestStoredWidgets:
         with pytest.raises(DashboardValidationError, match=message):
             self.validated(widget_item("agenda", options=options))
 
+    @pytest.mark.parametrize("day", ["", "2026-12-24", "2028-02-29", "0001-01-01"])
+    def test_a_date_option_takes_a_day_or_nothing(self, day: str) -> None:
+        widget = self.validated(widget_item("countdown", options={"date": day}))
+
+        assert widget["options"]["date"] == day
+
+    @pytest.mark.parametrize(
+        "day",
+        [
+            ["2026-12-24"],
+            None,
+            20261224,
+            "24.12.2026",
+            "20261224",
+            "2026-W52-4",
+            "2026-02-30",
+            "0000-01-01",
+            "2026-12-24 ",
+            "2026-12-24\n",
+            "2026-12-24T10:00",
+            "\uff12\uff10\uff12\uff16-12-24",
+        ],
+    )
+    def test_a_date_option_the_date_picker_cannot_show_is_rejected(
+        self, day: object
+    ) -> None:
+        with pytest.raises(DashboardValidationError, match=r"widget\.options\.date"):
+            self.validated(widget_item("countdown", options={"date": day}))
+
     def test_a_select_option_only_takes_its_choices(self) -> None:
         with pytest.raises(DashboardValidationError, match="forecastType"):
             self.validated(widget_item("weather", options={"forecastType": "monthly"}))
@@ -455,7 +768,14 @@ async def test_a_missing_widget_is_drawn_as_a_placeholder_with_a_warning(
 
     assert "gone" in texts(compiled)
     assert any(element["type"] == "line" for element in compiled.elements)
-    assert compiled.warnings == ["gone_1: widget gone is not installed"]
+    assert [warning.as_dict() for warning in compiled.warnings] == [
+        {
+            "code": "widget_not_installed",
+            "itemId": "w",
+            "itemName": "gone_1",
+            "widget": "gone",
+        }
+    ]
     assert compiled.item_bounds["w"] == FRAME
 
 
@@ -464,11 +784,14 @@ async def test_reloading_swaps_the_registry_for_every_user(
 ) -> None:
     hass.config.config_dir = str(tmp_path)
 
-    class Data:
-        widgets = DEFAULT_REGISTRY
-        dashboards = type("Store", (), {"registry": DEFAULT_REGISTRY})()
-
-    hass.data[DOMAIN] = Data()
+    dashboards = DashboardStore(hass, DEFAULT_REGISTRY)
+    hass.data[DOMAIN] = SimpleNamespace(
+        widgets=DEFAULT_REGISTRY,
+        dashboards=dashboards,
+        group_templates=GroupTemplates(hass, DEFAULT_REGISTRY),
+        widget_reloads=WidgetReloads(),
+        widget_platforms=WidgetPlatforms(),
+    )
     installed = Path(hass.config.path(DOMAIN, "widgets"))
     package(
         installed,
@@ -481,7 +804,127 @@ async def test_reloading_swaps_the_registry_for_every_user(
 
     assert "hello" in registry.widget_types
     assert hass.data[DOMAIN].widgets is registry
-    assert hass.data[DOMAIN].dashboards.registry is registry
+    # Options of a widget that is not installed are not checked; those of hello now are.
+    with pytest.raises(DashboardValidationError, match="is not an option of hello"):
+        await dashboards.async_create(
+            dashboard([widget_item("hello", options={"unknown": 1})])
+        )
+
+
+class TestStudioVersion:
+    """An Inklet can name the oldest version of Studio that it works with."""
+
+    @pytest.fixture
+    def load(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> Callable[..., WidgetRegistry]:
+        """Install an Inklet that needs a version, and load it with that of Studio."""
+
+        def run(
+            studio: str, needed: str, old: str = "", new: str = "", code: str = ""
+        ) -> WidgetRegistry:
+            monkeypatch.setattr(widgets, "INTEGRATION_VERSION", studio)
+            manifest = HELLO_MANIFEST.format(widget_id="demanding").replace(old, new)
+            package(
+                tmp_path,
+                "demanding",
+                f"{manifest}minStudioVersion: {needed}\n",
+                code or HELLO_RENDERER.format(greeting="Hi"),
+            )
+            return WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+
+        return run
+
+    @pytest.mark.parametrize(
+        ("old", "new"),
+        [
+            ("api: 1", "api: 1"),
+            ("api: 1", "api: 2"),
+            ("api: 1", "api: 1\nfuture: true"),
+        ],
+        ids=["same-format", "newer-api", "unknown-key"],
+    )
+    def test_a_package_for_a_newer_studio_is_skipped_before_its_code_runs(
+        self,
+        tmp_path: Path,
+        load: Callable[..., WidgetRegistry],
+        old: str,
+        new: str,
+    ) -> None:
+        package(
+            tmp_path,
+            "good",
+            HELLO_MANIFEST.format(widget_id="good"),
+            HELLO_RENDERER.format(greeting="Hi"),
+        )
+        trace = tmp_path / "ran"
+        code = (
+            "from pathlib import Path\n"
+            f"Path({str(trace)!r}).touch()\n"
+            "raise ValueError('for a newer Studio')\n"
+        )
+
+        registry = load("0.4.0", "0.5.0", old, new, code)
+
+        (error,) = registry.errors
+        assert error.as_dict() == {
+            "folder": "demanding",
+            "message": "needs OpenDisplay Studio 0.5.0 or newer; this is 0.4.0",
+            "origin": "user",
+        }
+        assert not trace.exists()
+        assert "demanding" not in registry.widget_types
+        assert "good" in registry.widget_types
+
+    @pytest.mark.parametrize(
+        ("studio", "needed", "loads"),
+        [
+            ("0.4.0", "0.4.0", True),
+            ("0.4.0", "0.3.9", True),
+            ("0.10.0", "0.9.0", True),
+            ("0.9.0", "0.10.0", False),
+            ("0.4.0", "0.4.0-beta.1", True),
+            ("0.4.0-beta.1", "0.4.0", False),
+            ("0.4.0-beta.1", "0.4.0-beta.1", True),
+        ],
+    )
+    def test_versions_are_compared_and_not_their_texts(
+        self,
+        load: Callable[..., WidgetRegistry],
+        studio: str,
+        needed: str,
+        *,
+        loads: bool,
+    ) -> None:
+        registry = load(studio, needed)
+
+        messages = [error.message for error in registry.errors]
+        assert ("demanding" in registry.widget_types) is loads
+        assert messages == (
+            []
+            if loads
+            else [f"needs OpenDisplay Studio {needed} or newer; this is {studio}"]
+        )
+        # What the panel gets has only what it shows.
+        for definition in registry.definitions():
+            assert "minStudioVersion" not in definition
+
+    @pytest.mark.parametrize(
+        ("needed", "problem"),
+        [
+            ("0.4", "must be a semantic version"),
+            ('""', "must be a semantic version"),
+            ("latest", "must be a semantic version"),
+            ("9.0.0-" + "a" * 64, "must have at most 64 characters"),
+        ],
+        ids=["number", "empty", "word", "long"],
+    )
+    def test_a_needed_version_that_is_none_is_refused(
+        self, load: Callable[..., WidgetRegistry], needed: str, problem: str
+    ) -> None:
+        (error,) = load("0.4.0", needed).errors
+
+        assert error.message == f"demanding/widget.yml: minStudioVersion: {problem}"
 
 
 class TestSensorCard:
@@ -523,6 +966,23 @@ class TestSensorCard:
         compiled = await compile_widget(hass, item)
 
         assert texts(compiled) == ["21.5"]
+
+    async def test_a_stored_card_has_no_second_line_and_no_color_by_state(
+        self, hass: HomeAssistant
+    ) -> None:
+        self.states(hass)
+        stored = widget_item(
+            "sensor-card", sources={"entities": [{"id": "sensor.kitchen"}]}
+        )
+        stored["widget"]["version"] = "2.2.0"
+
+        item = validate_dashboard(dashboard([stored]), DEFAULT_REGISTRY)["items"][0]
+        compiled = await compile_widget(hass, stored)
+
+        assert item["widget"]["sources"]["secondary"] == []
+        assert item["widget"]["options"]["secondaryText"] == ""
+        assert item["widget"]["options"]["coloredStates"] == "none"
+        assert texts(compiled) == ["Kitchen", "21.456", "°C"]
 
     async def test_a_label_overrides_the_entity_name(self, hass: HomeAssistant) -> None:
         self.states(hass)
@@ -712,7 +1172,7 @@ class TestAgenda:
         label = next(e for e in compiled.elements if e.get("value") == "Jan")
         assert label["x"] > title["x"]
 
-    async def test_only_the_first_events_up_to_the_limit_are_shown(
+    async def test_the_events_after_the_limit_are_only_counted(
         self, hass: HomeAssistant
     ) -> None:
         events = [
@@ -727,7 +1187,7 @@ class TestAgenda:
             hass, widget_item("agenda", sources=picks, options=options)
         )
 
-        assert texts(compiled) == ["Event 0", "Event 1", "Event 2"]
+        assert texts(compiled) == ["Event 0", "Event 1", "Event 2", "+5 more"]
 
     async def test_finished_events_are_left_out(self, hass: HomeAssistant) -> None:
         serve_calendars(
@@ -1102,3 +1562,27 @@ async def test_a_package_can_ship_its_own_provider(
 
     assert registry.errors == []
     assert texts(compiled) == ["DUNE, EMMA"]
+
+
+@pytest.mark.parametrize(
+    "hook", ['return {None, "sensor.temp"}', 'return "sensor.temp"', "raise ValueError"]
+)
+async def test_invalid_dependencies_do_not_spoil_other_providers(
+    hass: HomeAssistant, tmp_path: Path, hook: str
+) -> None:
+    directory = package(tmp_path, "shelf", PROVIDER_MANIFEST, PROVIDER_RENDERER)
+    code = PROVIDER_CODE.replace(
+        "    async def async_fetch",
+        "    def entities_read(self, source_id, value):\n"
+        f"        {hook}\n\n    async def async_fetch",
+    )
+    (directory / "provider.py").write_text(code, encoding="utf-8")
+    registry = WidgetRegistry.from_directories(BUILTIN_WIDGET_DIRECTORY, tmp_path)
+    shelf = widget_item("shelf", sources={"books": [{"id": "dune"}]})
+    sensor = widget_item(
+        "sensor-card", sources={"entities": [{"id": "sensor.hall"}]}, item_id="hall"
+    )
+    validated = validate_dashboard(dashboard([shelf, sensor]), registry)
+    compiled = await async_compile_dashboard(hass, validated, registry)
+    assert "DUNE" in texts(compiled)
+    assert compiled.dependencies.entities == {"dune", "sensor.hall"}

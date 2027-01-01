@@ -1,3 +1,4 @@
+import { isTurned } from "./rotation";
 import type { ContainerItem, Dashboard, ItemBounds, StudioItem } from "./types";
 
 /**
@@ -19,6 +20,26 @@ export const isContainer = (item: StudioItem): item is ContainerItem =>
 
 export const isGroup = (item: StudioItem): item is ContainerItem =>
   item.kind === "container" && item.grouped;
+
+/** Whether a container arranges its children, so that the backend decides where they are. */
+export const isAutomatic = (item: StudioItem): boolean =>
+  isContainer(item) &&
+  item.layoutRules !== undefined &&
+  "display" in item.layoutRules;
+
+/**
+ * Whether the layer list shows the first item of a list on top. An automatic container puts
+ * its first element first, so the list and the picture run the same way. Everywhere else the
+ * items are layers, and the last one lies on top.
+ */
+const showsFirstOnTop = (parent: ContainerItem | undefined): boolean =>
+  parent !== undefined && isAutomatic(parent);
+
+/** The items of a container, or of the top level, from top to bottom in the layer list. */
+export const inListOrder = (
+  siblings: StudioItem[],
+  parent?: ContainerItem
+): StudioItem[] => (showsFirstOnTop(parent) ? siblings : siblings.toReversed());
 
 /** Where an item sits in the tree. */
 export interface Location {
@@ -77,6 +98,17 @@ export const ancestors = (items: StudioItem[], id: string): ContainerItem[] => {
     current = locate(items, current.id)?.parent;
   }
   return found;
+};
+
+/** The outermost element that `matches`, of `id` and the containers around it. */
+export const outermost = (
+  items: StudioItem[],
+  id: string,
+  matches: (item: StudioItem) => boolean
+): StudioItem | undefined => {
+  const { item } = locate(items, id) ?? {};
+  const inward = item ? [item, ...ancestors(items, id)].reverse() : [];
+  return inward.find(matches);
 };
 
 /** Whether `id` is `ancestorId` or lies anywhere below it. */
@@ -183,6 +215,15 @@ export const inDrawingOrder = (
     .map((item) => item.id);
 };
 
+/** The selected items that are not inside another selected item, in drawing order. */
+export const topmost = (dashboard: Dashboard, ids: string[]): string[] =>
+  inDrawingOrder(dashboard.items, ids).filter(
+    (id) =>
+      !ancestors(dashboard.items, id).some((container) =>
+        ids.includes(container.id)
+      )
+  );
+
 /** The item to select when the user clicks on `id`: its outermost group, unless entered. */
 export const selectionTarget = (
   items: StudioItem[],
@@ -202,11 +243,22 @@ export const selectionTarget = (
   return outermost?.id ?? id;
 };
 
+/** The place in a list that is above (`before`) or below (`after`) an item in the layer list. */
+export const slotBeside = (
+  items: StudioItem[],
+  targetId: string,
+  edge: "before" | "after"
+): { target: Location; index: number } | undefined => {
+  const target = locate(items, targetId);
+  if (!target) return undefined;
+  const isLater = showsFirstOnTop(target.parent) === (edge === "after");
+  return { target, index: isLater ? target.index + 1 : target.index };
+};
+
 /**
- * Puts an item next to another: `before` above it and `after` below it in the layer
- * list, which shows the top item first. The item is re-parented if the target is in
- * another container, and stays where it is on screen. Does nothing if the target is
- * inside the item.
+ * Puts an item next to another: `before` above it and `after` below it in the layer list.
+ * The item is re-parented if the target is in another container, and stays where it is on
+ * screen. Does nothing if the target is inside the item.
  */
 export const moveRelative = (
   dashboard: Dashboard,
@@ -219,16 +271,13 @@ export const moveRelative = (
   const from = locate(dashboard.items, id);
   if (!from || !locate(dashboard.items, targetId)) return;
   from.siblings.splice(from.index, 1);
-  const target = locate(dashboard.items, targetId);
-  if (!target) return;
+  const slot = slotBeside(dashboard.items, targetId, edge);
+  if (!slot) return;
+  const { target, index } = slot;
   // A location's offset is already the origin of the list the item is in.
   const origin = target.offset;
   translate(from.item, from.offset.x - origin.x, from.offset.y - origin.y);
-  target.siblings.splice(
-    edge === "before" ? target.index + 1 : target.index,
-    0,
-    from.item
-  );
+  target.siblings.splice(index, 0, from.item);
 };
 
 /** An item with the origin its coordinates are relative to, and the container above it. */
@@ -237,51 +286,139 @@ export interface Placed {
   offset: Offset;
   parent?: ContainerItem;
   depth: number;
+  /** An automatic container above it, at any depth, decides where it is. */
+  arranged: boolean;
+  /** The closest container above it that is turned. What has the same one is turned alike. */
+  turnedBy?: string;
+  /** It is hidden itself, or a container above it is. */
+  concealed: boolean;
 }
 
 /** Every item in drawing order with its offset: what the canvas overlay is built from. */
-export const withOffsets = (
+export const withOffsets = (items: StudioItem[]): Placed[] =>
+  items.flatMap((item) =>
+    withDescendants({
+      item,
+      offset: ORIGIN,
+      depth: 0,
+      arranged: false,
+      concealed: item.hidden,
+    })
+  );
+
+const withDescendants = (placed: Placed): Placed[] => {
+  const { item, offset, depth, arranged, turnedBy, concealed } = placed;
+  if (!isContainer(item)) return [placed];
+  const inside = item.children.flatMap((child) =>
+    withDescendants({
+      item: child,
+      offset: { x: offset.x + item.x, y: offset.y + item.y },
+      parent: item,
+      depth: depth + 1,
+      arranged: arranged || isAutomatic(item),
+      turnedBy: isTurned(item) ? item.id : turnedBy,
+      concealed: concealed || child.hidden,
+    })
+  );
+  return [placed, ...inside];
+};
+
+/**
+ * What the backend measured for an item. `absolute` marks a box whose place, not only
+ * whose size, is the backend's: an element positioned by an expression is where the
+ * expression put it, which the panel cannot work out from the stored literal.
+ */
+export interface MeasuredBox extends ItemBounds {
+  absolute?: boolean;
+}
+
+/**
+ * What the backend measured for an item, if it has rendered it. For an `arranged` item it
+ * is the frame of the last render as it is.
+ */
+export type MeasuredBounds = (
+  item: StudioItem,
+  arranged?: boolean
+) => MeasuredBox | undefined;
+
+/**
+ * The frame of an item in an automatic container on the display. Without one the item is
+ * not on the canvas: the backend did not place it, or it was hidden since the last render.
+ */
+export const arrangedBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined =>
+  placed.concealed ? undefined : measure(placed.item, true);
+
+/** Where on the display the places in a container begin; those of the top level at 0, 0. */
+export const displayOrigin = (
   items: StudioItem[],
-  offset: Offset = ORIGIN,
-  parent?: ContainerItem,
-  depth = 0
-): Placed[] =>
-  items.flatMap((item) => {
-    const placed: Placed = { item, offset, parent, depth };
-    if (!isContainer(item)) return [placed];
-    return [
-      placed,
-      ...withOffsets(
-        item.children,
-        { x: offset.x + item.x, y: offset.y + item.y },
-        item,
-        depth + 1
-      ),
-    ];
-  });
+  containerId: string | undefined,
+  bounds: Record<string, ItemBounds>
+): Offset => {
+  const found = containerId ? locate(items, containerId) : undefined;
+  if (!found || !isContainer(found.item)) return { x: 0, y: 0 };
+  const frame = ancestors(items, found.item.id).some(isAutomatic)
+    ? bounds[found.item.id]
+    : undefined;
+  if (frame) return { x: frame.x, y: frame.y };
+  const { x, y } = displayOrigin(items, found.parent?.id, bounds);
+  return { x: x + found.item.x, y: y + found.item.y };
+};
 
 /** A container's box on the display. */
-export const containerBox = (placed: Placed): ItemBounds | undefined =>
-  isContainer(placed.item)
-    ? {
-        x: placed.offset.x + placed.item.x,
-        y: placed.offset.y + placed.item.y,
-        width: placed.item.width,
-        height: placed.item.height,
-      }
-    : undefined;
+const containerBox = (
+  placed: Placed,
+  measure: MeasuredBounds
+): ItemBounds | undefined => {
+  if (!isContainer(placed.item)) return undefined;
+  if (placed.arranged) return arrangedBox(placed, measure);
+  return {
+    x: placed.offset.x + placed.item.x,
+    y: placed.offset.y + placed.item.y,
+    width: placed.item.width,
+    height: placed.item.height,
+  };
+};
+
+/**
+ * A box without the edges that face the elements beside it in an automatic container. There a
+ * pointer means the space beside it, or two containers in a row could not trade places.
+ */
+const withoutEdges = (
+  box: ItemBounds,
+  parent: ContainerItem | undefined,
+  edge: number
+): ItemBounds => {
+  const rules = parent?.layoutRules;
+  if (!rules || !("display" in rules)) return box;
+  const isColumn = "direction" in rules && rules.direction === "column";
+  if (rules.display === "masonry" || isColumn) {
+    const inset = Math.min(edge, box.height / 4);
+    return { ...box, y: box.y + inset, height: box.height - 2 * inset };
+  }
+  const inset = Math.min(edge, box.width / 4);
+  return { ...box, x: box.x + inset, width: box.width - 2 * inset };
+};
 
 /**
  * The container an item dropped at (x, y) would go into: the deepest, topmost one under
- * the point. Not the items being dragged or anything inside them, not a locked or hidden
- * container, and not a group unless it is entered.
+ * the point. Not the items being dragged or anything inside them, not a hidden container,
+ * and not a group unless it is entered. A locked one takes nothing, but what a locked
+ * automatic container has in it can change its order. `edge` is how much at the sides of a
+ * container counts as beside it in the automatic one around it. `seen` gives where a turned
+ * container is seen.
  */
 export const containerAt = (
   items: StudioItem[],
   x: number,
   y: number,
   dragged: string[],
-  enteredGroupId: string | undefined
+  enteredGroupId: string | undefined,
+  measure: MeasuredBounds,
+  edge = 0,
+  seen = (_item: StudioItem, box: ItemBounds): ItemBounds => box
 ): ContainerItem | undefined => {
   const entered = new Set(
     enteredGroupId
@@ -289,12 +426,17 @@ export const containerAt = (
       : []
   );
   const candidates = withOffsets(items).filter((placed) => {
-    const box = containerBox(placed);
+    const box = containerBox(placed, measure);
     if (!box || !isContainer(placed.item)) return false;
-    if (placed.item.hidden || placed.item.locked) return false;
+    if (placed.concealed) return false;
+    const isOwnLayout =
+      isAutomatic(placed.item) &&
+      placed.item.children.some(({ id }) => dragged.includes(id));
+    if (placed.item.locked && !isOwnLayout) return false;
     if (placed.item.grouped && !entered.has(placed.item.id)) return false;
     if (dragged.some((id) => isWithin(items, placed.item.id, id))) return false;
-    return contains(box, x, y);
+    const inner = withoutEdges(box, placed.parent, edge);
+    return contains(seen(placed.item, inner), x, y);
   });
   const found = candidates[candidates.length - 1]?.item;
   return found && isContainer(found) ? found : undefined;
@@ -310,12 +452,15 @@ export const replaceItem = (dashboard: Dashboard, item: StudioItem): void => {
 const inList = (siblings: StudioItem[], wanted: Set<string>): StudioItem[] =>
   siblings.filter((item) => wanted.has(item.id));
 
-/** The lists the given items sit in, each once. */
-const listsOf = (dashboard: Dashboard, ids: string[]): Set<StudioItem[]> =>
-  new Set(
+/** The lists the given items sit in, each once, with the container they belong to. */
+const listsOf = (
+  dashboard: Dashboard,
+  ids: string[]
+): Map<StudioItem[], ContainerItem | undefined> =>
+  new Map(
     ids.flatMap((id) => {
-      const siblings = locate(dashboard.items, id)?.siblings;
-      return siblings ? [siblings] : [];
+      const found = locate(dashboard.items, id);
+      return found ? [[found.siblings, found.parent]] : [];
     })
   );
 
@@ -323,14 +468,14 @@ const listsOf = (dashboard: Dashboard, ids: string[]): Set<StudioItem[]> =>
 export const bringToFront = (dashboard: Dashboard, ids: string[]): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) reorder(siblings, wanted, "end");
+  for (const siblings of lists.keys()) reorder(siblings, wanted, "end");
 };
 
 /** Moves every selected item to the bottom of its list: drawn first, so at the back. */
 export const sendToBack = (dashboard: Dashboard, ids: string[]): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) reorder(siblings, wanted, "start");
+  for (const siblings of lists.keys()) reorder(siblings, wanted, "start");
 };
 
 const reorder = (
@@ -348,8 +493,8 @@ const reorder = (
 };
 
 /**
- * Moves each selected item one place up (toward the top of the layer list, drawn later)
- * or down, swapping with its neighbour unless that neighbour is selected as well.
+ * Moves each selected item one place up or down in the layer list, swapping with its
+ * neighbour unless that neighbour is selected as well.
  */
 export const stepItems = (
   dashboard: Dashboard,
@@ -358,18 +503,34 @@ export const stepItems = (
 ): void => {
   const wanted = new Set(ids);
   const lists = listsOf(dashboard, ids);
-  for (const siblings of lists) {
-    const order =
-      direction === "up"
-        ? siblings.map((_, index) => siblings.length - 1 - index)
-        : siblings.map((_, index) => index);
-    for (const index of order) {
+  for (const [siblings, parent] of lists) {
+    const isLater = showsFirstOnTop(parent) === (direction === "down");
+    const step = isLater ? 1 : -1;
+    const places = siblings.map((_, index) => index);
+    // The one that is ahead goes first, so that selected neighbours move together.
+    for (const index of isLater ? places.reverse() : places) {
       const item = siblings[index];
-      const next = siblings[index + (direction === "up" ? 1 : -1)];
+      const next = siblings[index + step];
       if (item && next && wanted.has(item.id) && !wanted.has(next.id)) {
         siblings[index] = next;
-        siblings[index + (direction === "up" ? 1 : -1)] = item;
+        siblings[index + step] = item;
       }
     }
   }
 };
+
+/** Which place an item has among its siblings, from the top of the layer list. */
+export const listPosition = (
+  items: StudioItem[],
+  id: string
+): { place: number; count: number } | undefined => {
+  const found = locate(items, id);
+  if (!found) return undefined;
+  const { siblings, parent, item } = found;
+  const place = inListOrder(siblings, parent).indexOf(item) + 1;
+  return { place, count: siblings.length };
+};
+
+/** The debug grid covers any display as a whole, and a dashboard has at most one. */
+export const isDebugGrid = (item: StudioItem): boolean =>
+  item.kind === "primitive" && item.primitive.type === "debug_grid";

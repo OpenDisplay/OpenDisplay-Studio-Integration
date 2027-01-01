@@ -1,9 +1,9 @@
-"""Gauge: the value of a sensor on a half dial, with a marker or a filled arc."""
+"""Gauge: the value of a sensor on a half dial, or as a bar."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import sqrt
+from math import isfinite, sqrt
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.sdk import (
@@ -18,11 +18,16 @@ from custom_components.opendisplay_studio.sdk import (
     compose,
     dial,
     line_height,
+    needs_number,
     number_of,
+    number_text,
     readings_of,
+    scale_of,
+    show_old_data,
     spans_of,
     text_width,
 )
+from custom_components.opendisplay_studio.widgets.gauge.bar import BarGauge, bar_nodes
 
 MIN_TEXT: Final = 10
 MAX_TEXT: Final = 72
@@ -35,6 +40,7 @@ TICK_COUNT: Final = 10
 MIN_RADIUS: Final = 24
 BAND_SHARE: Final = 0.22
 NEEDLE = "needle"
+BAR = "bar"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,16 +63,6 @@ class Plan:
     tick: int
     center: tuple[int, int]
     label_size: int
-
-
-def _scale(options: dict[str, Any]) -> tuple[float, float]:
-    """Return the lowest and highest value; a scale with no length is one unit long."""
-    low, high = float(options["min"]), float(options["max"])
-    return (low, high) if high > low else (low, low + 1)
-
-
-def _number_text(value: float) -> str:
-    return f"{value:g}"
 
 
 def _plan(box: Box, reading: Reading, shown: Shown) -> Plan:
@@ -159,14 +155,20 @@ def _ticks(plan: Plan, scale: Dial, ink: str) -> list[dict[str, Any]]:
     return marks
 
 
-def _limits(plan: Plan, scale: Dial, thickness: int, ink: str) -> list[dict[str, Any]]:
+def _limit_text(value: float, language: str) -> str:
+    return number_text(f"{value:g}", language)
+
+
+def _limits(
+    plan: Plan, scale: Dial, thickness: int, ink: str, language: str
+) -> list[dict[str, Any]]:
     """Return the lowest and the highest value, under the two ends of the arc."""
     middle = scale.radius - thickness / 2
     y = plan.center[1] + 3
     return [
         {
             "type": "text",
-            "value": _number_text(value),
+            "value": _limit_text(value, language),
             "x": scale.point(angle, middle)[0],
             "y": y,
             "size": plan.label_size,
@@ -242,21 +244,45 @@ def _name_text(plan: Plan, look: Look) -> dict[str, Any]:
     }
 
 
+def _as_bar(
+    context: WidgetContext, look: Look, reading: Reading, state: str
+) -> list[dict[str, Any]]:
+    """Return the gauge in the style "Bar"."""
+    low, high = scale = scale_of(context.options)
+    number = number_of(state)
+    gauge = BarGauge(
+        reading=reading,
+        value=number if number is not None and isfinite(number) else None,
+        scale=scale,
+        spans=spans_of(context.options["ranges"], low, high),
+        ends=(_limit_text(low, context.language), _limit_text(high, context.language)),
+    )
+    return compose(context, bar_nodes(context, look, gauge))
+
+
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the gauge of the picked entity, or say that none is picked."""
     look = Look.of(context)
     if not context.sources["entities"]:
         return compose(context, look.message(context.box, context.t("choose_entity")))
+    entity = context.data["entities"][0]
+    if needs_number(entity):
+        return compose(
+            context, look.message(context.box, context.t("choose_attribute"))
+        )
     options = context.options
     reading = readings_of(context, look.ink)[0]
+    if options["style"] == BAR:
+        return _as_bar(context, look, reading, entity["state"])
     plan = _fitted_plan(context, reading)
-    low, high = _scale(options)
+    low, high = scale_of(options)
     scale = Dial(*plan.center, plan.radius, START, SWEEP, low, high)
     thickness = clamp(round(plan.radius * BAND_SHARE), 4, 40)
     elements = compose(context, {"type": "column", **look.frame(), "children": []})
     if plan.radius < 1:
         return elements
-    number = number_of(context.data["entities"][0]["state"])
+    number = number_of(entity["state"])
     track = Stroke(look.ink, 2)
     elements += dial.outline_band(
         scale, scale.start, scale.end, thickness=thickness, stroke=track
@@ -266,7 +292,7 @@ def render(context: WidgetContext) -> list[dict[str, Any]]:
     if plan.shown.ticks:
         elements += _ticks(plan, scale, look.ink)
     if plan.shown.limits:
-        elements += _limits(plan, scale, thickness, look.ink)
+        elements += _limits(plan, scale, thickness, look.ink, context.language)
     if options["showValue"]:
         elements.append(_value_text(plan, thickness))
     if plan.shown.name:

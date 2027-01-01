@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import shared from "../../tests/fixtures/scaled_groups.json";
 import { scaleChildren } from "./scale";
 import {
   circleItem,
@@ -9,6 +10,7 @@ import {
   textItem,
   widgetItem,
 } from "./test-support";
+import { allItems } from "./tree";
 import type { ContainerItem, StudioItem } from "./types";
 
 const display = { width: 800, height: 480 };
@@ -45,7 +47,7 @@ describe("scaleChildren", () => {
     });
   });
 
-  it("scales a font size and an outline width, never to less than 1", () => {
+  it("scales a font size and an outline width, never to less than they can be", () => {
     const text = textItem("t");
     const group = containerItem("g", [text, rectangleItem("r")], {
       grouped: true,
@@ -53,8 +55,28 @@ describe("scaleChildren", () => {
 
     scale(group, 0.1, 0.1);
 
-    expect(primitiveOf(group.children[0]).size).toBe(3);
+    expect(primitiveOf(group.children[0]).size).toBe(6);
     expect(primitiveOf(group.children[1]).width).toBe(1);
+  });
+
+  it("scales the box of an automatic container and leaves the rest to its layout", () => {
+    const child = { ...widgetItem(), layoutRules: { w: 40, h: 30 } };
+    const row = containerItem("row", [child, textItem("t")], {
+      layoutRules: { display: "flex", gap: 8 },
+    });
+    const { x, y, width, height } = row;
+    const before = structuredClone(row);
+    const group = containerItem("g", [row], { grouped: true });
+
+    scale(group, 2, 0.5);
+
+    expect(row).toEqual({
+      ...before,
+      x: x * 2,
+      y: y / 2,
+      width: width * 2,
+      height: height / 2,
+    });
   });
 
   it("keeps an outline of zero at zero", () => {
@@ -181,5 +203,120 @@ describe("scaleChildren", () => {
       x_size: 40,
       x_offset: 8,
     });
+  });
+});
+
+describe("the shared cases of a group that gets smaller", () => {
+  /** The numbers of an element, as the fixture names them. */
+  const numbersOf = (item: StudioItem): Record<string, unknown> => {
+    if (item.kind === "primitive") return { ...item.primitive };
+    if (item.kind === "widget") return { ...item.frame, ...item.layout };
+    return { ...item };
+  };
+
+  it.each(shared)("$case", ({ factor, display: smaller, group, scaled }) => {
+    const copy = structuredClone(group) as unknown as ContainerItem;
+
+    scaleChildren(copy, factor, factor, primitiveDefinitions, smaller);
+
+    const expected = Object.entries(scaled).filter(([id]) => id !== copy.id);
+    for (const [id, numbers] of expected) {
+      const item = allItems([copy]).find((candidate) => candidate.id === id);
+      if (!item) throw new Error(`${id} is missing`);
+      expect(numbersOf(item), id).toMatchObject(numbers);
+    }
+  });
+});
+
+describe("a container that arranges its elements, in a group that is resized", () => {
+  it("gets another box, but its elements, rules and background stay", () => {
+    const row = containerItem("row", [textItem("t")], {
+      layoutRules: { display: "flex", gap: 8, padding: 12 },
+      background: { fill: null, outline: "black", width: 4, radius: 6 },
+    });
+    const group = containerItem("g", [structuredClone(row)], { grouped: true });
+
+    scale(group, 0.5, 0.5);
+
+    const width = Math.round(row.width / 2);
+    expect(group.children[0]).toMatchObject({
+      width,
+      children: row.children,
+      layoutRules: row.layoutRules,
+      background: row.background,
+    });
+  });
+});
+
+describe("a turned text in a group that gets half as large", () => {
+  it("has the coordinates of the backend, which does not know its size either", () => {
+    const text = primitiveItem("text", "t", {
+      value: "x".repeat(40),
+      x: 100,
+      y: 60,
+      size: 15,
+      rotation: 90,
+    });
+    const group = containerItem("g", [text], { grouped: true });
+
+    scale(group, 0.5, 0.5);
+
+    expect(primitiveOf(text)).toMatchObject({ x: 50, y: 30, size: 8 });
+  });
+});
+
+describe("something turned in a group that gets three times as wide", () => {
+  const turned = { rotation: 90 };
+
+  it("gets longer along the side that is seen as its width", () => {
+    // It is seen at (10, 40) with 20 x 40 pixels.
+    const inklet = {
+      ...widgetItem(),
+      frame: { x: 0, y: 50, width: 40, height: 20 },
+      ...turned,
+    };
+    const shape = rectangleItem("shape", {
+      x_start: 0,
+      y_start: 50,
+      x_end: 39,
+      y_end: 69,
+      ...turned,
+    });
+    const group = containerItem("g", [inklet, shape], { grouped: true });
+
+    scale(group, 3, 1);
+
+    // They are seen at (30, 40) with 60 x 40 pixels. Corners make a rectangle 58 wide.
+    expect(inklet.frame).toEqual({ x: 40, y: 30, width: 40, height: 60 });
+    expect(primitiveOf(shape)).toMatchObject({
+      x_start: 39,
+      y_start: 31,
+      x_end: 78,
+      y_end: 88,
+    });
+  });
+
+  it("changes the factors over for what is in it, and back in the next turn", () => {
+    const frame = { x: 10, y: 10, width: 40, height: 20 };
+    const upright = { ...widgetItem("upright"), frame: { ...frame } };
+    const back = { ...widgetItem("back"), frame: { ...frame }, ...turned };
+    const box = {
+      ...containerItem("box", [upright, back], {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 60,
+      }),
+      ...turned,
+    };
+    const group = containerItem("g", [box], { grouped: true });
+
+    scale(group, 3, 1);
+
+    // It is seen at (20, -20), and then at (60, -20) with 180 x 100 pixels.
+    expect(box).toMatchObject({ x: 100, y: -60, width: 100, height: 180 });
+    expect(upright.frame).toEqual({ x: 10, y: 30, width: 40, height: 60 });
+    // In the box it is seen at (20, 0), and then at (20, 0) with 20 x 120 pixels.
+    expect(back.frame).toEqual({ x: -30, y: 50, width: 120, height: 20 });
   });
 });

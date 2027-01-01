@@ -5,6 +5,7 @@ description: A chart of the history of one or more entities
 icon: mdi:chart-line
 category: data
 geometry: box
+automaticPlacement: true
 extent:
   x: 320
   y: 160
@@ -44,6 +45,8 @@ fields:
       - key: entity
         label: Entity
         shape: entity
+        # Those with a number as their state; only such a history can be drawn.
+        domains: [sensor, input_number, number, counter]
         required: true
       - key: color
         label: Color
@@ -200,7 +203,9 @@ fields:
       - key: grid_style
         label: "Grid style"
         shape: enum
-        options: [dotted, dashed, solid]
+        options: [dotted, dashed, lines]
+        optionLabels: {dotted: Dotted, dashed: Dashed, lines: Solid}
+        aliases: {solid: lines}
         default: dotted
     section: appearance
   - key: xlegend
@@ -283,7 +288,9 @@ fields:
       - key: grid_style
         label: "Grid style"
         shape: enum
-        options: [dotted, dashed, solid]
+        options: [dotted, dashed, lines]
+        optionLabels: {dotted: Dotted, dashed: Dashed, lines: Solid}
+        aliases: {solid: lines}
         default: dotted
     section: appearance
   - key: rotation

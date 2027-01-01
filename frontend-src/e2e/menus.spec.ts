@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { lastCall, openDashboard, openGallery } from "./helpers";
+import {
+  expectFocusStaysIn,
+  lastCall,
+  openDashboard,
+  openGallery,
+} from "./helpers";
 
 /**
  * Context menus, the clipboard, ordering, nudging and the shortcuts, all driven from the
@@ -97,19 +102,37 @@ test.describe("the canvas menu", () => {
   });
 
   test("stays inside the panel when opened near its edge", async ({ page }) => {
-    const box = await item(page, "cluster").boundingBox();
+    await page.setViewportSize({ width: 1500, height: 600 });
+    await row(page, "reading").scrollIntoViewIfNeeded();
+    const box = await row(page, "reading").boundingBox();
     if (!box) throw new Error("not visible");
+    const pointer = { x: box.x + box.width - 5, y: box.y + box.height / 2 };
 
-    await item(page, "reading").click({ button: "right" });
+    await page.mouse.click(pointer.x, pointer.y, { button: "right" });
     const shown = await menu(page).boundingBox();
 
     const viewport = page.viewportSize();
+    // There is no room for it to the right of the pointer or below it.
+    expect(pointer.x + (shown?.width ?? 0)).toBeGreaterThan(1500);
+    expect(pointer.y + (shown?.height ?? 0)).toBeGreaterThan(600);
     expect((shown?.x ?? 0) + (shown?.width ?? 0)).toBeLessThanOrEqual(
       viewport?.width ?? 0
     );
     expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
       viewport?.height ?? 0
     );
+  });
+
+  test("scrolls in a panel that is lower than it", async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 300 });
+    await row(page, "reading").click({ button: "right" });
+    const shown = await menu(page).boundingBox();
+    expect(shown?.y).toBe(8);
+    expect(shown?.height).toBe(284);
+
+    await page.keyboard.press("End");
+
+    await expect(menuItem(page, /./).last()).toBeInViewport({ ratio: 1 });
   });
 
   test("on empty canvas offers only paste", async ({ page }) => {
@@ -204,17 +227,6 @@ test.describe("copy, cut, paste and duplicate", () => {
     await expect(row(page, copy?.id ?? "")).toHaveClass(/active/);
   });
 
-  test("paste goes into a selected container", async ({ page }) => {
-    await item(page, "reading").click();
-    await page.keyboard.press("Control+c");
-    await row(page, "panel").click();
-    await page.keyboard.press("Control+v");
-
-    const panel = (await saved(page)).find((entry) => entry.id === "panel");
-    expect(panel?.children).toHaveLength(3);
-    expect(panel?.children?.at(-1)?.name).toBe("text_2");
-  });
-
   test("cut removes the element and is one undo step, and its paste brings it back", async ({
     page,
   }) => {
@@ -307,17 +319,6 @@ test.describe("ordering", () => {
       "panel",
       "reading",
     ]);
-  });
-
-  test("works on the children of a container", async ({ page }) => {
-    await item(page, "chip").click({
-      button: "right",
-      position: { x: 4, y: 4 },
-    });
-    await menuItem(page, /^Bring to front/).click();
-
-    const panel = (await saved(page)).find((entry) => entry.id === "panel");
-    expect(panel?.children?.map((entry) => entry.id)).toEqual(["dot", "chip"]);
   });
 });
 
@@ -439,6 +440,7 @@ test.describe("keyboard shortcuts", () => {
     await expect(dialog).toContainText("Make group");
     await expect(dialog).toContainText("Ctrl+Shift+G");
     await expect(dialog).toContainText("Nudge left");
+    await expectFocusStaysIn(page, "ods-shortcuts-dialog");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 

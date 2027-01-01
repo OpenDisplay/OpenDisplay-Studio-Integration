@@ -1,4 +1,17 @@
-import { css } from "lit";
+import { css, unsafeCSS, type CSSResult } from "lit";
+
+/**
+ * Black or white, whichever stands out from a color that only the theme knows. It is white up
+ * to a luminance of `lightest`, and black above it. Never translucent, as colors of a theme
+ * can be. Browsers that cannot work it out drop the declaration, so put it in `@supports`.
+ */
+export const blackOrWhiteOn = (color: string, lightest: number): CSSResult => {
+  const luminance = "0.2126 * r + 0.7152 * g + 0.0722 * b";
+  const channel = `clamp(0, (${lightest} - (${luminance})) * 10000, 1)`;
+  return unsafeCSS(
+    `color(from ${color} srgb-linear ${channel} ${channel} ${channel} / 1)`
+  );
+};
 
 /** Reset and controls every element needs: each element has its own shadow root. */
 export const baseStyles = css`
@@ -24,6 +37,15 @@ export const baseStyles = css`
     color: currentColor;
     line-height: 1;
   }
+  /* A message for screen readers; the picture shows the same. */
+  .only-spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 `;
 
 /** Small pieces used by more than one element. */
@@ -43,6 +65,14 @@ export const chromeStyles = css`
   .status.draft {
     color: #635b00;
     background: #f7efc3;
+  }
+  .status.broken {
+    color: var(--studio-text);
+    background: color-mix(
+      in srgb,
+      var(--error-color, #db4437) 22%,
+      transparent
+    );
   }
   .eyebrow {
     display: block;
@@ -65,6 +95,14 @@ export const chromeStyles = css`
     background: var(--studio-accent-soft);
     color: var(--studio-accent);
   }
+  /**
+   * Home Assistant shows it only while its sidebar is hidden. It is a large button, so the gap
+   * of the row beside it is left out, which is there without it too.
+   */
+  ha-menu-button {
+    flex: none;
+    margin-inline-end: calc(-1 * var(--menu-button-gap, 8px));
+  }
   .count {
     min-width: 22px;
     padding: 2px 6px;
@@ -74,6 +112,51 @@ export const chromeStyles = css`
   }
   ha-dialog {
     --dialog-content-padding: 0;
+  }
+`;
+
+/** One of a few actions in a popover, below each other. */
+export const popoverEntryStyles = css`
+  .popover-entry {
+    width: 100%;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--studio-text);
+    font-size: 13px;
+    text-align: start;
+  }
+  .popover-entry:hover,
+  .popover-entry:focus-visible {
+    background: var(--studio-accent-soft);
+    outline: 0;
+  }
+  .popover-entry ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--studio-muted);
+  }
+`;
+
+/** A hint over the editor. A long text scrolls, and Close stays in sight. */
+export const hintStyles = css`
+  .hint {
+    pointer-events: auto;
+    border-radius: 8px;
+    background: var(--studio-surface);
+    box-shadow: 0 8px 24px rgba(28, 38, 48, 0.14);
+  }
+  ha-alert.hint {
+    max-width: 560px;
+  }
+  .hint-text {
+    max-height: 4.5em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
   }
 `;
 
@@ -105,6 +188,72 @@ export const tileStyles = css`
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.09);
     outline: 0;
     transform: translateY(-1px);
+  }
+`;
+
+/** The parts of a card in the gallery: its picture, its lines of text and the whole as a button. */
+export const cardStyles = css`
+  .dashboard-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: 150px auto;
+  }
+  .dashboard-card-open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+  }
+  .dashboard-card-open:focus-visible {
+    outline: 2px solid var(--studio-accent);
+    outline-offset: 2px;
+  }
+  .dashboard-card-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: 35px 23px 23px;
+    border-radius: 12px 12px 0 0;
+    background: color-mix(
+      in srgb,
+      var(--primary-background-color, #f5f7f8) 70%,
+      var(--studio-surface)
+    );
+    pointer-events: none;
+  }
+  .dashboard-card-copy {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    padding: 13px 15px 15px;
+    border-radius: 0 0 12px 12px;
+    pointer-events: none;
+  }
+  .dashboard-card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard-card-title strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .dashboard-card-title .status {
+    flex: none;
+    padding: 3px 7px;
+    font-size: 8px;
+  }
+  .dashboard-card-copy small {
+    color: var(--studio-muted);
+    font-size: 10px;
   }
 `;
 
@@ -144,6 +293,12 @@ export const fieldStyles = css`
     flex: none;
     color: var(--studio-muted);
     font-size: 10px;
+  }
+  .box .unit {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .box input,
   .box select {
@@ -206,5 +361,286 @@ export const fieldStyles = css`
   .segmented button[aria-pressed="true"] {
     background: var(--primary-color);
     color: var(--text-primary-color, #fff);
+  }
+`;
+
+/** Lists of a field, such as ranges and rules: rows, what removes one, and what adds one. */
+export const fieldListStyles = css`
+  .field-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 6px;
+  }
+  .remove,
+  .add {
+    display: grid;
+    place-items: center;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--studio-muted);
+  }
+  .remove:hover:not(:disabled),
+  .add:hover:not(:disabled) {
+    background: var(--studio-accent-soft);
+    color: var(--studio-text);
+  }
+  .add {
+    grid-auto-flow: column;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    border: 1px dashed var(--studio-border);
+    font-size: 11px;
+  }
+  button:disabled {
+    opacity: 0.4;
+  }
+`;
+
+/** The layout of the settings in a section of the properties: fields, help and more fields. */
+export const settingsStyles = css`
+  .disclosure {
+    margin-top: 10px;
+  }
+  .disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    list-style: none;
+    color: var(--studio-muted);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::before {
+    content: "";
+    flex: none;
+    border: 4px solid transparent;
+    border-left: 5px solid currentColor;
+    border-right: 0;
+    transition: transform 0.12s;
+  }
+  .disclosure[open] > summary::before {
+    transform: rotate(90deg);
+  }
+  .value-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+    margin-top: 10px;
+  }
+  .value-fields:first-child {
+    margin-top: 0;
+  }
+  .value-field {
+    min-width: 0;
+  }
+  .value-field.wide {
+    grid-column: span 2;
+  }
+  .text-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary-color);
+    font-size: 11px;
+  }
+  .field-help {
+    overflow-wrap: anywhere;
+    color: var(--studio-muted);
+    font-size: 10px;
+    line-height: 1.45;
+  }
+`;
+
+/** Short facts beside each other, each below what it is about. */
+export const factStyles = css`
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 8px 16px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  dt {
+    color: var(--studio-muted);
+    font-size: 11px;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** What became of a send to a display. */
+export const sendStyles = css`
+  .what {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard {
+    min-width: 0;
+    font-weight: 600;
+  }
+  time {
+    flex: none;
+  }
+  time,
+  .note {
+    color: var(--studio-muted);
+    font-size: 11px;
+  }
+`;
+
+/** What is on a page inside the settings of a display. */
+export const pageStyles = css`
+  :host {
+    display: block;
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .box {
+    height: 34px;
+  }
+  ha-alert {
+    display: block;
+  }
+`;
+
+/** What a display does for a while, with the buttons that change that. */
+export const stateStyles = css`
+  .state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .state.marked {
+    padding: 8px 8px 8px 12px;
+    border-radius: 10px;
+    background: var(--studio-accent-soft);
+  }
+  .state p {
+    flex: 1 1 140px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .state p:empty {
+    position: absolute;
+  }
+  .change {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--studio-border);
+    border-radius: 999px;
+    background: var(--studio-surface);
+    color: var(--studio-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .change:hover {
+    border-color: var(--studio-accent);
+  }
+  .change[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .change ha-icon {
+    --mdc-icon-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+`;
+
+/** The look of a view that is one large text: the YAML and the ODL of the dashboard. */
+export const codePanelStyles = css`
+  .code-workspace {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: clamp(18px, 3vw, 36px);
+    background: var(--primary-background-color, #f5f7f8);
+  }
+  .code-panel {
+    width: min(1080px, 100%);
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-inline: auto;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--studio-border);
+    border-radius: 12px;
+    background: var(--studio-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+  .code-panel > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .code-panel h1 {
+    margin: 4px 0 0;
+    font-size: 20px;
+  }
+  .code-panel p {
+    margin: 5px 0 0;
+    color: var(--studio-muted);
+    font-size: 12px;
+  }
+  .code-panel textarea {
+    flex: 1;
+    min-height: 420px;
+    width: 100%;
+    resize: none;
+    padding: 15px;
+    border: 1px solid var(--studio-border);
+    border-radius: 9px;
+    outline: 0;
+    color: #d9e4ee;
+    background: #121a24;
+    font: 12px/1.55 var(--code-font-family, monospace);
+    white-space: pre;
+    tab-size: 2;
+  }
+  .code-panel textarea:focus {
+    border-color: var(--studio-accent);
+    box-shadow: 0 0 0 1px var(--studio-accent);
+  }
+  .code-status {
+    min-height: 16px;
+    color: var(--studio-muted);
+    font-size: 11px;
+    text-align: end;
+  }
+  @media (max-width: 600px) {
+    .code-workspace {
+      padding: 10px;
+    }
+    .code-panel {
+      padding: 13px;
+    }
+    .code-panel > header {
+      align-items: stretch;
+      flex-direction: column;
+    }
   }
 `;

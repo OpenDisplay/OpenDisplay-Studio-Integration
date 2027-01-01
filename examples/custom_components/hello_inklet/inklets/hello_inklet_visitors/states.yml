@@ -1,0 +1,33 @@
+# Simulated states of this Inklet. The preview, the check and the editor use them.
+
+default:
+  name: Some visitors
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: { visitors: [{ id: number.hello_inklet_visitors }] }
+  data: { visitors: [{ missing: false, visitors: 7, most: 12 }] }
+
+crowd:
+  name: As many as the number can be
+  language: de
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: { visitors: [{ id: number.hello_inklet_visitors }] }
+  data: { visitors: [{ missing: false, visitors: 999, most: 999 }] }
+
+not-ready:
+  name: The integration has no number now
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: { visitors: [{ id: number.hello_inklet_visitors }] }
+  data: { visitors: [{ id: number.hello_inklet_visitors, missing: true }] }
+
+missing-sources:
+  name: Nothing chosen yet
+  language: en
+  now: "2026-09-30T08:30:00+02:00"
+  options: {}
+  sources: { visitors: [] }
+  data: { visitors: [] }

@@ -1,48 +1,45 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
-import { emit } from "./events";
+import { css, html, LitElement, type TemplateResult } from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
+import { emit, type SettingsTab } from "./events";
 import { loadFonts } from "./font-catalog";
+import type { GuideNews } from "./guide-session";
+import { loadAssistantsOn } from "./studio-api";
+import { NO_PACKAGE_WORK, type PackageState } from "./package-work";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import type {
   Dashboard,
   HomeAssistant,
+  AreaStart,
   WidgetDefinition,
   WidgetLoadError,
 } from "./types";
+import "./ods-settings-displays";
 import "./ods-settings-fonts";
 import "./ods-settings-overview";
 import "./ods-settings-widgets";
 
-type SettingsTab = "overview" | "fonts" | "widgets";
-
-/** Something a tab lets you do; `soon` for what is shown but cannot be done yet. */
-interface Ability {
-  label: string;
-  soon?: boolean;
-}
-
 /** What each tab is for and what can be done there. */
 const about = (): Record<
   SettingsTab,
-  { text: string; abilities: Ability[] }
+  { text: string; abilities: string[] }
 > => ({
   overview: { text: strings.settings.about.overview, abilities: [] },
+  displays: { text: strings.settings.about.displays, abilities: [] },
   fonts: {
     text: strings.settings.about.fonts,
     abilities: [
-      { label: strings.settings.abilities.install },
-      { label: strings.settings.abilities.preview },
-      { label: strings.settings.abilities.remove },
+      strings.settings.abilities.install,
+      strings.settings.abilities.preview,
+      strings.settings.abilities.remove,
     ],
   },
   widgets: {
     text: strings.settings.about.widgets,
     abilities: [
-      { label: strings.settings.abilities.reload },
-      { label: strings.settings.abilities.add, soon: true },
-      { label: strings.settings.abilities.remove, soon: true },
-      { label: strings.settings.abilities.switch, soon: true },
+      strings.settings.abilities.add,
+      strings.settings.abilities.remove,
+      strings.settings.abilities.reload,
     ],
   },
 });
@@ -52,6 +49,11 @@ const tabs = (): Array<{ id: SettingsTab; label: string; icon: string }> => [
     id: "overview",
     label: strings.settings.tabs.overview,
     icon: "mdi:view-dashboard-outline",
+  },
+  {
+    id: "displays",
+    label: strings.settings.tabs.displays,
+    icon: "mdi:monitor",
   },
   { id: "fonts", label: strings.settings.tabs.fonts, icon: "mdi:format-font" },
   {
@@ -63,7 +65,8 @@ const tabs = (): Array<{ id: SettingsTab; label: string; icon: string }> => [
 
 /**
  * The settings that belong to the whole studio and not to one dashboard: an overview, the
- * fonts and the widgets. It is opened from the list of dashboards and closes back to it.
+ * displays, the fonts and the widgets. It is opened from the list of dashboards and closes
+ * back to it.
  */
 @customElement("ods-settings")
 export class OdsSettings extends LitElement {
@@ -87,6 +90,7 @@ export class OdsSettings extends LitElement {
         margin-inline: auto;
       }
       header {
+        --menu-button-gap: 14px;
         display: flex;
         align-items: center;
         gap: 14px;
@@ -104,6 +108,7 @@ export class OdsSettings extends LitElement {
       }
       nav {
         display: flex;
+        flex-wrap: wrap;
         gap: 4px;
         margin-bottom: 22px;
         border-bottom: 1px solid var(--studio-border);
@@ -163,30 +168,68 @@ export class OdsSettings extends LitElement {
         height: 14px;
         --mdc-icon-size: 14px;
       }
-      .about li.soon {
-        background: var(--secondary-background-color, #eef1f2);
-        color: var(--studio-muted);
-      }
-      .about li small {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-      }
     `,
   ];
 
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public dashboards: Dashboard[] = [];
+  @property({ attribute: false }) public tell?: (news: GuideNews) => void;
+  @property({ attribute: false }) public picturesOutdated?: (
+    deviceId: string
+  ) => void;
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public widgetErrors: WidgetLoadError[] = [];
+  @property({ attribute: false }) public packages: PackageState =
+    NO_PACKAGE_WORK;
 
-  @state() private tab: SettingsTab = "overview";
+  /** Which tab is open. Another part of Studio can choose it, and a display with it. */
+  @property({ attribute: false }) public tab: SettingsTab = "overview";
+  /** The display that is open when the settings open. A later change of it does nothing. */
+  @property({ attribute: false }) public deviceId = "";
+
+  /** The touch area for which a new rule is made at first, if any. */
+  @property({ attribute: false }) public area?: AreaStart;
+
+  /** The display to open with its tab, until the user went on. */
+  private firstDeviceId = "";
+
+  @query("ods-settings-displays")
+  private displays?: HTMLElementTagNameMap["ods-settings-displays"];
+
+  @query("nav [aria-selected=true]") private openTab?: HTMLElement;
+
   @state() private fontCount = 0;
+  /** Unknown until the backend has told. */
+  @state() private assistantsOn?: boolean;
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.loadOverview();
+  }
+
+  protected willUpdate(): void {
+    if (!this.hasUpdated) this.firstDeviceId = this.deviceId;
+  }
+
+  /** The button that led here is gone. */
+  protected firstUpdated(): void {
+    this.openTab?.focus({ preventScroll: true });
+  }
+
+  private loadOverview(): void {
     void this.countFonts();
+    void this.askAssistants();
+  }
+
+  private async askAssistants(): Promise<void> {
+    if (!this.hass) return;
+    // Without an answer the overview says nothing of them, and not what was once true.
+    this.assistantsOn = undefined;
+    try {
+      this.assistantsOn = await loadAssistantsOn(this.hass);
+    } catch {
+      // The value stays unknown.
+    }
   }
 
   private async countFonts(): Promise<void> {
@@ -199,13 +242,21 @@ export class OdsSettings extends LitElement {
     }
   }
 
+  /** Asks first if a tab has input that is not saved. */
+  private mayLeave(): boolean {
+    return this.displays?.mayLeave() ?? true;
+  }
+
   private close(): void {
-    emit(this, "settings-close");
+    if (this.mayLeave()) emit(this, "settings-close");
   }
 
   private select(tab: SettingsTab): void {
+    if (tab === this.tab || !this.mayLeave()) return;
     this.tab = tab;
-    if (tab === "overview") void this.countFonts();
+    this.firstDeviceId = "";
+    this.area = undefined;
+    if (tab === "overview") this.loadOverview();
   }
 
   private renderTab(tab: ReturnType<typeof tabs>[number]): TemplateResult {
@@ -223,20 +274,11 @@ export class OdsSettings extends LitElement {
     `;
   }
 
-  private renderAbility(ability: Ability): TemplateResult {
+  private renderAbility(ability: string): TemplateResult {
     return html`
-      <li class=${ability.soon ? "soon" : ""}>
-        <ha-icon
-          icon=${ability.soon ? "mdi:clock-outline" : "mdi:check"}
-        ></ha-icon>
-        ${ability.label}
-        ${
-          ability.soon
-            ? html`
-                <small>${strings.settings.soon}</small>
-              `
-            : nothing
-        }
+      <li>
+        <ha-icon icon="mdi:check"></ha-icon>
+        ${ability}
       </li>
     `;
   }
@@ -255,6 +297,18 @@ export class OdsSettings extends LitElement {
   }
 
   private renderBody(): TemplateResult {
+    if (this.tab === "displays") {
+      return html`
+        <ods-settings-displays
+          .hass=${this.hass}
+          .dashboards=${this.dashboards}
+          .firstDeviceId=${this.firstDeviceId}
+          .area=${this.area}
+          .tell=${this.tell}
+          .picturesOutdated=${this.picturesOutdated}
+        ></ods-settings-displays>
+      `;
+    }
     if (this.tab === "fonts") {
       return html`
         <ods-settings-fonts .hass=${this.hass}></ods-settings-fonts>
@@ -265,6 +319,7 @@ export class OdsSettings extends LitElement {
         <ods-settings-widgets
           .widgets=${this.widgets}
           .errors=${this.widgetErrors}
+          .packages=${this.packages}
         ></ods-settings-widgets>
       `;
     }
@@ -273,6 +328,7 @@ export class OdsSettings extends LitElement {
         .dashboards=${this.dashboards}
         .widgets=${this.widgets}
         .fontCount=${this.fontCount}
+        .assistantsOn=${this.assistantsOn}
       ></ods-settings-overview>
     `;
   }
@@ -281,6 +337,7 @@ export class OdsSettings extends LitElement {
     return html`
       <main class="settings">
         <header>
+          <ha-menu-button></ha-menu-button>
           <button
             type="button"
             class="icon-button"

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from .dashboard_usage import dashboards_with
 from .primitives import DEFAULT_PRIMITIVES
+
+if TYPE_CHECKING:
+    from .dashboards import DashboardStore
 
 
 def _fonts_of_item(item: dict[str, Any]) -> set[str]:
@@ -35,8 +39,15 @@ def dashboards_using(
     dashboards: list[dict[str, Any]], font: str
 ) -> list[dict[str, str]]:
     """Return the id and name of every dashboard that uses `font`."""
-    return [
-        {"id": dashboard["id"], "name": dashboard["name"]}
-        for dashboard in dashboards
-        if font in fonts_used_by(dashboard["items"])
-    ]
+    return dashboards_with(dashboards, lambda items: font in fonts_used_by(items))
+
+
+def stored_dashboards_using(store: DashboardStore, font: str) -> list[dict[str, str]]:
+    """
+    Return the id and name of every stored dashboard that uses `font`.
+
+    A broken dashboard counts when the name of the font is anywhere in it.
+    """
+    return dashboards_using(store.list(), font) + store.broken_with(
+        lambda value: value == font
+    )

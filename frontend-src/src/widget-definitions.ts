@@ -39,7 +39,13 @@ const previewOf = (folder: string): string | null => {
   );
   return found ? String(found[1]) : null;
 };
-type RawField = Omit<WidgetFieldDefinition, "label"> & { label: string };
+type RawField = Omit<WidgetFieldDefinition, "label" | "showWhen"> & {
+  label: string;
+};
+type Choice = string | number | boolean;
+type RawOption = RawField & {
+  showWhen?: Record<string, Choice | Choice[]>;
+};
 interface RawManifest {
   id: string;
   version: string;
@@ -57,7 +63,7 @@ interface RawManifest {
       perSource?: RawField[];
     }
   >;
-  options?: Array<{ section: string; fields: RawField[] }>;
+  options?: Array<{ section: string; fields: RawOption[] }>;
 }
 
 const folderOf = (path: string): string =>
@@ -134,9 +140,19 @@ const localizedSource = (
   perSource: (source.perSource ?? []).map((field) => ({
     key: field.key,
     selector: field.selector,
+    data: field.data,
     label: texts[`sources.${source.key}.${field.key}`] ?? field.label,
   })),
 });
+
+/** The values as a list, also when the manifest names only one. */
+const conditionOf = ({
+  showWhen,
+}: RawOption): WidgetFieldDefinition["showWhen"] =>
+  showWhen &&
+  Object.fromEntries(
+    Object.entries(showWhen).map(([key, wanted]) => [key, [wanted].flat()])
+  );
 
 const localizedSection = (
   section: NonNullable<RawManifest["options"]>[number],
@@ -149,6 +165,7 @@ const localizedSection = (
     label: texts[`options.${field.key}`] ?? field.label,
     default: defaultFor(field),
     optional: field.optional ? true : undefined,
+    showWhen: conditionOf(field),
   })),
 });
 
@@ -167,6 +184,7 @@ export const loadWidgetDefinitions = (language = "en"): WidgetDefinition[] =>
         category: texts[`categories.${category}`] ?? category,
         author: raw.author ?? "",
         builtin: true,
+        origin: "builtin",
         preview: previewOf(folderOf(path)),
         layout: raw.layout,
         sources: (raw.sources ?? []).map((source) =>

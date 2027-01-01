@@ -5,6 +5,7 @@ description: Filled or outlined polygon
 icon: mdi:vector-polygon
 category: shapes
 geometry: points
+automaticPlacement: true
 fields:
   - key: points
     label: Points
@@ -15,6 +16,7 @@ fields:
   - key: fill
     label: Fill
     shape: color
+    colorUse: fill
     nullable: true
     section: appearance
   - key: outline

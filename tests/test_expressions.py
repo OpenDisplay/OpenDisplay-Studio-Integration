@@ -12,6 +12,7 @@ from custom_components.opendisplay_studio.compiler import (
     async_compile_dashboard,
 )
 from custom_components.opendisplay_studio.dashboards import validate_dashboard
+from custom_components.opendisplay_studio.primitives import DEFAULT_PRIMITIVES
 from custom_components.opendisplay_studio.widgets import DEFAULT_REGISTRY
 
 from .test_items import container, dashboard, text
@@ -29,6 +30,13 @@ async def compile_items(
 ) -> CompiledDashboard:
     validated = validate_dashboard(dashboard(items), DEFAULT_REGISTRY)
     return await async_compile_dashboard(hass, validated, DEFAULT_REGISTRY)
+
+
+def failed_field(compiled: CompiledDashboard) -> tuple[str | None, str | int]:
+    """Return the item and the field of the first warning about a template."""
+    warning = compiled.warnings[0]
+    assert warning.code == "expression_failed"
+    return warning.item_name, warning.details["field"]
 
 
 async def test_a_text_shows_the_state_of_an_entity(hass: HomeAssistant) -> None:
@@ -62,6 +70,45 @@ async def test_a_number_from_a_template_is_rounded_to_a_pixel(
     assert compiled.elements[0]["x"] == 41
 
 
+async def test_a_template_gives_an_arc_a_part_of_a_degree(
+    hass: HomeAssistant,
+) -> None:
+    arc = {**text(), "primitive": {"type": "arc", "x": 50, "y": 50}}
+
+    compiled = await compile_items(
+        hass, [expressed(arc, start_angle="{{ 22.5 }}", radius="{{ 30.6 }}")]
+    )
+
+    [element] = compiled.elements
+    assert (element["start_angle"], element["radius"]) == (22.5, 31)
+
+
+async def test_a_whole_angle_from_a_template_stays_an_integer(
+    hass: HomeAssistant,
+) -> None:
+    arc = {**text(), "primitive": {"type": "arc", "x": 50, "y": 50}}
+
+    compiled = await compile_items(hass, [expressed(arc, end_angle="{{ 25 * 3.6 }}")])
+
+    assert repr(compiled.elements[0]["end_angle"]) == "90"
+
+
+def test_only_angles_and_shares_are_not_rounded_after_a_template() -> None:
+    decimal = [
+        (definition["type"], field["key"])
+        for definition in DEFAULT_PRIMITIVES.definitions
+        for field in definition["fields"]
+        if field.get("decimal")
+    ]
+
+    assert decimal == [
+        ("arc", "start_angle"),
+        ("arc", "end_angle"),
+        ("dlimg", "focus_x"),
+        ("dlimg", "focus_y"),
+    ]
+
+
 async def test_an_expression_inside_a_container_is_relative_to_it(
     hass: HomeAssistant,
 ) -> None:
@@ -80,7 +127,7 @@ async def test_a_broken_template_names_the_item_and_field_and_draws_nothing(
 
     assert compiled.elements == []
     assert len(compiled.warnings) == 1
-    assert compiled.warnings[0].startswith("text_1.value: ")
+    assert failed_field(compiled) == ("text_1", "value")
 
 
 async def test_a_result_of_the_wrong_type_is_a_warning_not_a_guess(
@@ -93,15 +140,15 @@ async def test_a_result_of_the_wrong_type_is_a_warning_not_a_guess(
     )
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.size: ")
-    assert "unavailable" in compiled.warnings[0]
+    assert failed_field(compiled) == ("text_1", "size")
+    assert "unavailable" in compiled.warnings[0].details["message"]
 
 
 async def test_a_color_outside_the_palette_is_rejected(hass: HomeAssistant) -> None:
     compiled = await compile_items(hass, [expressed(text(), color="{{ 'pink' }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.color: ")
+    assert failed_field(compiled) == ("text_1", "color")
 
 
 async def test_fields_that_are_fine_alone_but_draw_nothing_together_are_reported(
@@ -122,7 +169,7 @@ async def test_fields_that_are_fine_alone_but_draw_nothing_together_are_reported
     compiled = await compile_items(hass, [expressed(box, x_end="{{ 5 }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("rectangle_1.geometry: ")
+    assert failed_field(compiled) == ("rectangle_1", "geometry")
 
 
 async def test_one_broken_item_does_not_stop_the_others(hass: HomeAssistant) -> None:
@@ -168,7 +215,7 @@ async def test_visible_must_produce_a_boolean(hass: HomeAssistant) -> None:
     compiled = await compile_items(hass, [expressed(text(), visible="{{ 'maybe' }}")])
 
     assert compiled.elements == []
-    assert compiled.warnings[0].startswith("text_1.visible: ")
+    assert failed_field(compiled) == ("text_1", "visible")
 
 
 async def test_the_entities_a_dashboard_depends_on_are_collected(

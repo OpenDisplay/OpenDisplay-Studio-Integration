@@ -25,6 +25,9 @@ export class OdsPropertyField extends LitElement {
         width: 100%;
         cursor: text;
       }
+      .box.fixed {
+        background: transparent;
+      }
       input[type="number"] {
         appearance: textfield;
         -moz-appearance: textfield;
@@ -78,18 +81,39 @@ export class OdsPropertyField extends LitElement {
   @property({ attribute: false }) public value: number | null = 0;
   @property({ type: Number }) public min = 0;
   @property({ type: Number }) public max = 4096;
+  /** A number that may have a fraction; without it only whole numbers are valid. */
+  @property({ type: Boolean }) public decimal = false;
   @property({ type: Boolean }) public disabled = false;
+  /** Shows a value that something else decides. It can still be focused and copied. */
+  @property({ type: Boolean }) public fixed = false;
+
+  /** Several elements have different values, so there is none to step from. */
+  @property({ type: Boolean }) public mixed = false;
 
   @query("input") private input?: HTMLInputElement;
 
-  /** Step the value by one, ten with Shift, and report it like a typed one. */
-  private step(direction: 1 | -1, event: MouseEvent): void {
+  private get shownValue(): string {
+    return this.value === null ? "" : String(this.value);
+  }
+
+  /**
+   * Step the value by one, ten with Shift, and report it like a typed one. An empty field
+   * starts from the value that applies without one, which its placeholder shows.
+   */
+  private step(direction: 1 | -1, event: MouseEvent | KeyboardEvent): void {
     const input = this.input;
     if (!input) return;
     const amount = event.shiftKey ? 10 : 1;
-    const next = Number(input.value || 0) + direction * amount;
+    const start = Number(input.value || this.placeholder) || 0;
+    const next = start + direction * amount;
     input.value = String(Math.min(this.max, Math.max(this.min, next)));
     input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /** Puts the focus in the box, once it is drawn. */
+  public async focusControl(): Promise<void> {
+    await this.updateComplete;
+    this.input?.focus();
   }
 
   private stepUp(event: MouseEvent): void {
@@ -100,8 +124,22 @@ export class OdsPropertyField extends LitElement {
     this.step(-1, event);
   }
 
+  /** The browser would count an empty field from zero. */
+  private onKeyDown(event: KeyboardEvent): void {
+    const isArrow = event.key === "ArrowUp" || event.key === "ArrowDown";
+    if (isArrow && this.mixed && !this.input?.value) {
+      event.preventDefault();
+      return;
+    }
+    if (!isArrow || this.fixed || this.input?.value || !this.placeholder) {
+      return;
+    }
+    event.preventDefault();
+    this.step(event.key === "ArrowUp" ? 1 : -1, event);
+  }
+
   private renderSteppers(): TemplateResult | typeof nothing {
-    if (this.disabled) return nothing;
+    if (this.disabled || this.fixed || this.mixed) return nothing;
     return html`
       <span class="steppers">
         <button
@@ -125,26 +163,33 @@ export class OdsPropertyField extends LitElement {
   }
 
   private onChange(event: Event): void {
-    emit(this, "field-change", {
-      key: this.fieldKey,
-      value: inputValue(event),
-    });
+    const value = inputValue(event);
+    // It shows a new value once its owner has it, which may ask first, limit what was typed
+    // or keep the value that is there.
+    if (this.input) this.input.value = this.shownValue;
+    emit(this, "field-change", { key: this.fieldKey, value });
   }
 
   protected render(): TemplateResult {
+    const { label, mixed } = this;
     return html`
-      <label class="box ${this.disabled ? "disabled" : ""}">
+      <label
+        class="box ${this.disabled ? "disabled" : ""} ${this.fixed ? "fixed" : ""}"
+      >
         <span class="inner-label">${this.label}</span>
         <input
           class="mono"
           data-field=${this.fieldKey}
-          aria-label=${this.label}
+          aria-label=${mixed ? strings.inspector.mixedField(label) : label}
           type="number"
           placeholder=${this.placeholder}
-          .value=${this.value === null ? "" : String(this.value)}
+          .value=${this.shownValue}
+          step=${this.decimal ? "any" : 1}
           min=${this.min}
           max=${this.max}
           .disabled=${this.disabled}
+          .readOnly=${this.fixed}
+          @keydown=${this.onKeyDown}
           @change=${this.onChange}
         />
         ${

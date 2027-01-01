@@ -10,12 +10,17 @@ import { customElement, property, query } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { dashboardAccent, dashboardDate } from "./dashboards";
-import { inputValue } from "./dom";
+import { nameFrom } from "./dom";
 import { PALETTE_COLORS, PALETTE_LABELS } from "./display-profiles";
 import { emit, type DashboardAction, type OdsEvent } from "./events";
 import type { ContextMenuEntry } from "./ods-context-menu";
 import { strings } from "./strings";
-import { baseStyles, chromeStyles, tileStyles } from "./studio-styles";
+import {
+  baseStyles,
+  cardStyles,
+  chromeStyles,
+  tileStyles,
+} from "./studio-styles";
 import type { Size } from "./display-shape";
 import type { Dashboard } from "./types";
 import "./ods-context-menu";
@@ -24,8 +29,16 @@ import "./ods-display-preview";
 /** The field the display is drawn in: the picture area of a card, less its padding. */
 const DISPLAY_BOX: Size = { width: 240, height: 92 };
 
+type MenuEntry = ContextMenuEntry & { id: DashboardAction };
+
+const COPY_AS_ADVANCED = (): MenuEntry => ({
+  id: "copy-as-advanced",
+  label: strings.gallery.menu.copyAsAdvanced,
+  icon: "mdi:arrow-all",
+});
+
 /** The actions of a card, read when it is drawn so they speak the language of the panel. */
-const menu = (): Array<ContextMenuEntry & { id: DashboardAction }> => [
+const menuOf = ({ mode }: Dashboard): MenuEntry[] => [
   {
     id: "rename",
     label: strings.gallery.menu.rename,
@@ -36,10 +49,16 @@ const menu = (): Array<ContextMenuEntry & { id: DashboardAction }> => [
     label: strings.gallery.menu.duplicate,
     icon: "mdi:content-copy",
   },
+  ...(mode === "basic" ? [COPY_AS_ADVANCED()] : []),
   {
     id: "settings",
-    label: strings.gallery.menu.settings,
+    label: strings.dashboardSettings.title,
     icon: "mdi:cog-outline",
+  },
+  {
+    id: "versions",
+    label: strings.gallery.menu.versions,
+    icon: "mdi:history",
   },
   {
     id: "delete",
@@ -56,44 +75,13 @@ export class OdsDashboardCard extends LitElement {
     baseStyles,
     chromeStyles,
     tileStyles,
+    cardStyles,
     css`
       :host {
         display: contents;
       }
-      .dashboard-card {
-        position: relative;
-        display: grid;
-        grid-template-rows: 150px auto;
-      }
       .dashboard-card.menu-open {
         z-index: 20;
-      }
-      .dashboard-card-open {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        padding: 0;
-        border: 0;
-        border-radius: inherit;
-        background: transparent;
-      }
-      .dashboard-card-open:focus-visible {
-        outline: 2px solid var(--studio-accent);
-        outline-offset: 2px;
-      }
-      .dashboard-card-preview {
-        position: relative;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        padding: 35px 23px 23px;
-        border-radius: 12px 12px 0 0;
-        background: color-mix(
-          in srgb,
-          var(--primary-background-color, #f5f7f8) 70%,
-          var(--studio-surface)
-        );
-        pointer-events: none;
       }
       .dashboard-resolution {
         position: absolute;
@@ -101,32 +89,6 @@ export class OdsDashboardCard extends LitElement {
         bottom: 8px;
         color: var(--studio-muted);
         font: 9px var(--code-font-family, monospace);
-      }
-      .dashboard-card-copy {
-        min-width: 0;
-        display: grid;
-        align-content: start;
-        gap: 7px;
-        padding: 13px 15px 15px;
-        border-radius: 0 0 12px 12px;
-        pointer-events: none;
-      }
-      .dashboard-card-title {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .dashboard-card-title strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: 14px;
-      }
-      .dashboard-card-title .status {
-        flex: none;
-        padding: 3px 7px;
-        font-size: 8px;
       }
       .dashboard-rename-input {
         position: relative;
@@ -142,10 +104,6 @@ export class OdsDashboardCard extends LitElement {
         font-size: 13px;
         font-weight: 700;
         pointer-events: auto;
-      }
-      .dashboard-card-copy small {
-        color: var(--studio-muted);
-        font-size: 10px;
       }
       .mode-badge {
         position: absolute;
@@ -232,10 +190,20 @@ export class OdsDashboardCard extends LitElement {
   @property() public language = "en";
   @property({ type: Boolean }) public menuOpen = false;
   @property({ type: Boolean }) public renaming = false;
+  /** The address of the picture of the dashboard, once there is one. */
+  @property() public picture = "";
   /** The name being typed while renaming. */
   @property() public draftName = "";
 
+  /** The box of the card; the element itself has none, so it cannot be seen. */
+  @query(".dashboard-card") public readonly box?: HTMLElement;
   @query(".dashboard-rename-input") private renameInput?: HTMLInputElement;
+  @query(".dashboard-menu-trigger") private menuTrigger?: HTMLButtonElement;
+
+  /** Puts the focus on the button that opens the menu. */
+  public focus(options?: FocusOptions): void {
+    this.menuTrigger?.focus(options);
+  }
 
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("renaming") && this.renaming) {
@@ -258,7 +226,9 @@ export class OdsDashboardCard extends LitElement {
   }
 
   private onMenuSelect(event: OdsEvent<"menu-select">): void {
-    const entry = menu().find((candidate) => candidate.id === event.detail.id);
+    const entry = menuOf(this.dashboard).find(
+      (candidate) => candidate.id === event.detail.id
+    );
     if (entry) {
       event.stopPropagation();
       emit(this, "dashboard-menu-action", {
@@ -269,7 +239,8 @@ export class OdsDashboardCard extends LitElement {
   }
 
   private onRenameInput(event: Event): void {
-    emit(this, "dashboard-rename-input", { name: inputValue(event) });
+    const name = nameFrom(event);
+    if (name !== undefined) emit(this, "dashboard-rename-input", { name });
   }
 
   private onRenameKeyDown(event: KeyboardEvent): void {
@@ -299,6 +270,7 @@ export class OdsDashboardCard extends LitElement {
           .background=${display.background}
           .accent=${dashboardAccent(display.palette)}
           .box=${DISPLAY_BOX}
+          .picture=${this.picture}
         ></ods-display-preview>
         ${this.renderPaletteDots()}
         <span class="dashboard-resolution">${this.resolutionLabel()}</span>
@@ -318,6 +290,7 @@ export class OdsDashboardCard extends LitElement {
                   aria-label=${strings.gallery.renameField(name)}
                   .value=${this.draftName}
                   @input=${this.onRenameInput}
+                  @compositionend=${this.onRenameInput}
                   @keydown=${this.onRenameKeyDown}
                   @blur=${this.commitRename}
                 />
@@ -374,8 +347,9 @@ export class OdsDashboardCard extends LitElement {
         class="dashboard-menu"
         id=${this.menuId}
         label=${strings.gallery.menuFor(this.dashboard.name)}
-        .entries=${menu()}
+        .entries=${menuOf(this.dashboard)}
         @menu-select=${this.onMenuSelect}
+        @menu-close=${this.toggleMenu}
       ></ods-context-menu>
     `;
   }

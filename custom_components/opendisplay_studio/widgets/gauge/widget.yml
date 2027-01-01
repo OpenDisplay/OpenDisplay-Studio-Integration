@@ -1,8 +1,8 @@
 api: 1
 id: gauge
 name: Gauge
-version: 1.0.0
-description: The value of a sensor on a half dial, with a marker or a filled arc.
+version: 1.3.0
+description: The value of a sensor on a half dial or as a bar, lying or standing.
 icon: mdi:gauge
 category: Sensors
 author: OpenDisplay Studio
@@ -15,7 +15,9 @@ sources:
   - key: entities
     label: Entity
     selector:
-      entity: { filter: { domain: [sensor, input_number, number] } }
+      entity:
+        filter:
+          domain: [sensor, input_number, number, climate, water_heater, humidifier, weather]
     required: true
     max: 1
     data: entity_state
@@ -23,6 +25,9 @@ sources:
       - key: label
         label: Label
         selector: { text: {} }
+      - key: attribute
+        label: Attribute
+        selector: { attribute: {} }
 
 options:
   - section: content
@@ -39,22 +44,32 @@ options:
         label: Show unit
         default: true
         selector: { boolean: {} }
+        showWhen: { showValue: true }
       - key: decimals
         label: Decimals
         default: "1"
         selector:
           select:
             options: [auto, "0", "1", "2", "3"]
+        showWhen: { showValue: true }
       - key: style
         label: Style
         default: needle
         selector:
           select:
-            options: [needle, arc]
+            options: [needle, arc, bar]
+      - key: orientation
+        label: Orientation
+        default: auto
+        selector:
+          select:
+            options: [auto, horizontal, vertical]
+        showWhen: { style: bar }
       - key: showTicks
         label: Show ticks
         default: true
         selector: { boolean: {} }
+        showWhen: { style: [needle, arc] }
       - key: showLimits
         label: Show minimum and maximum
         default: true
@@ -85,6 +100,7 @@ options:
         label: Corner radius
         default: 6
         selector: { number: { min: 0, max: 24, mode: box } }
+        showWhen: { showFrame: true }
       - key: color
         label: Color
         default: black
@@ -93,7 +109,11 @@ options:
         label: Background
         default: white
         selector: { opendisplay_color: {} }
+        showWhen: { showFrame: true }
       - key: font
         label: Font
         default: ppb.ttf
         selector: { opendisplay_font: {} }
+
+data:
+  entity_state: { attribute: "@pick.attribute" }

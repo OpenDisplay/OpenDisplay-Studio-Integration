@@ -5,6 +5,7 @@ description: Solid or dashed line between two points
 icon: mdi:vector-line
 category: shapes
 geometry: line
+automaticPlacement: true
 extent:
   x: 160
   y: 90
@@ -36,11 +37,13 @@ fields:
   - key: fill
     label: Color
     shape: color
+    sharedAs: color
     default: black
     section: appearance
   - key: width
     label: "Line width"
     shape: number
+    sharedAs: line_width
     min: 1
     max: 32
     default: 2

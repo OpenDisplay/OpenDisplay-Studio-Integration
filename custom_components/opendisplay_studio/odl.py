@@ -2,9 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
+
+# Marks the elements with their item while elements are added and left out.
+ITEM_MARK: Final = "_studio_item"
+
+# The line breaks of a time format. `%%` comes first, because `%%n` is a plain "%n".
+LINE_BREAKS: Final = re.compile(r"%%|%n|\r?\n")
+
+
+def one_line_time_format(time_format: str) -> str:
+    """Return the format of a plot's time labels with a space for each line break."""
+    return LINE_BREAKS.sub(
+        lambda found: found[0] if found[0] == "%%" else " ", time_format
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +39,11 @@ class Box:
     def bottom(self) -> int:
         """Return the exclusive bottom edge."""
         return self.y + self.height
+
+    @property
+    def is_empty(self) -> bool:
+        """Return whether the rectangle has no pixels."""
+        return self.width <= 0 or self.height <= 0
 
     def inset(self, amount: int) -> Box:
         """Return a clamped inset box."""
@@ -65,7 +84,12 @@ class WidgetContext:
 
     `sources` holds what the user picked for each source key, in pick order, with
     its per-source fields; `data` holds what the provider resolved for the same
-    picks, so `data[key][i]` belongs to `sources[key][i]`.
+    picks, so `data[key][i]` belongs to `sources[key][i]`. When a source could not be
+    read, `data[key][i]` can be its last data, and `old_data[key][i]` is when that was
+    read. It is None for data of this render.
+
+    `field_data[key][i]` holds the data of the entities in the fields of the same pick,
+    by field. It lacks a field that is not set. Their old data counts for the pick.
     """
 
     instance_id: str
@@ -77,6 +101,12 @@ class WidgetContext:
     data: dict[str, list[Any]]
     now: datetime
     strings: dict[str, str] = field(default_factory=dict)
+    old_data: dict[str, list[datetime | None]] = field(default_factory=dict)
+    field_data: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+    def old_data_from(self, key: str) -> datetime | None:
+        """Return when the oldest data of `key` was read, or None when all is new."""
+        return min((read for read in self.old_data.get(key, []) if read), default=None)
 
     def t(self, key: str, **values: object) -> str:
         """Return the package's runtime string for the dashboard language."""
@@ -100,7 +130,13 @@ def text(
     max_width: int | None = None,
     truncate: bool = False,
 ) -> dict[str, Any]:
-    """Build one ODL text element."""
+    """
+    Build one ODL text element.
+
+    Line breaks in `value` give several lines, and so does a `max_width` without
+    `truncate`: the text is then broken at words. Studio puts the whole block at
+    (`x`, `y`), so `anchor` counts for all lines together.
+    """
     element: dict[str, Any] = {
         "type": "text",
         "value": str(value),

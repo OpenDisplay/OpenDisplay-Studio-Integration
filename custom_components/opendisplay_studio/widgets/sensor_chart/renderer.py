@@ -10,13 +10,18 @@ from typing import Any, Final
 from custom_components.opendisplay_studio.flatten import translate_elements
 from custom_components.opendisplay_studio.odl import Box
 from custom_components.opendisplay_studio.sdk import (
+    CUT_MARK,
+    REACH,
     Look,
     WidgetContext,
     clamp,
     compose,
+    fit_height,
     fit_text,
     format_value,
     line_height,
+    number_text,
+    show_old_data,
     text_width,
 )
 
@@ -55,11 +60,12 @@ class Plan:
     chart: Box | None
 
 
-def _format_extreme(value: float, decimals: str) -> str:
+def _format_extreme(value: float, context: WidgetContext) -> str:
     """Format a minimum or maximum; as reported means one decimal without trailing 0."""
+    decimals = context.options["decimals"]
     if decimals == "auto":
-        return f"{value:.1f}".rstrip("0").rstrip(".")
-    return f"{value:.{int(decimals)}f}"
+        return number_text(f"{value:.1f}".rstrip("0").rstrip("."), context.language)
+    return format_value(str(value), "", decimals, context.language)
 
 
 def _sensor(context: WidgetContext) -> Sensor | None:
@@ -73,18 +79,13 @@ def _sensor(context: WidgetContext) -> Sensor | None:
         entity_id=data["id"],
         name=pick.get("label") or data["name"],
         icon=pick.get("icon") or data["icon"],
-        value=format_value(data["state"], data["display_state"], options["decimals"]),
+        value=format_value(
+            data["state"], data["display_state"], options["decimals"], context.language
+        ),
         unit=data["unit"] if options["showUnit"] else "",
         last_changed=datetime.fromisoformat(changed) if changed else None,
         points=data["points"],
     )
-
-
-def _tallest_size(ceiling: int, height: int) -> int:
-    """Return the largest size up to `ceiling` whose line fits `height`."""
-    while ceiling > MIN_TEXT and line_height(ceiling) > height:
-        ceiling -= 1
-    return ceiling
 
 
 def _updated_text(context: WidgetContext, changed: datetime) -> str:
@@ -153,7 +154,7 @@ def _value_row(
     unit_room = text_width(sensor.unit, unit_size) + GAP if sensor.unit else 0
     room = area.width - (icon_size + GAP if icon_size else 0) - unit_room
     value_size = fit_text(
-        sensor.value, room, max(MIN_TEXT, _tallest_size(area.height, area.height))
+        sensor.value, room, max(MIN_TEXT, fit_height(area.height, area.height))
     )
     figures = [look.text(sensor.value, size=value_size)]
     if sensor.unit:
@@ -177,10 +178,9 @@ def _extremes(
 ) -> dict[str, Any]:
     """Minimum, the span of the chart and maximum, in one row."""
     values = [point["value"] for point in sensor.points]
-    decimals = context.options["decimals"]
     unit = f" {sensor.unit}" if sensor.unit else ""
-    low = context.t("min", value=_format_extreme(min(values), decimals) + unit)
-    high = context.t("max", value=_format_extreme(max(values), decimals) + unit)
+    low = context.t("min", value=_format_extreme(min(values), context) + unit)
+    high = context.t("max", value=_format_extreme(max(values), context) + unit)
     return {
         "type": "row",
         "gap": GAP,
@@ -197,26 +197,34 @@ def _extremes(
 
 
 def _footer(
-    context: WidgetContext, look: Look, sensor: Sensor, size: int
+    context: WidgetContext, look: Look, sensor: Sensor, size: int, width: int
 ) -> dict[str, Any] | None:
+    """Return the entity id and the time of the update, or the time if only it fits."""
     options = context.options
+    updated = ""
+    if options["showUpdated"] and sensor.last_changed is not None:
+        updated = _updated_text(context, sensor.last_changed)
+    shows_id = options["showEntityId"]
+    if shows_id and updated:
+        needed = text_width(CUT_MARK, size) + text_width(updated, size)
+        shows_id = needed <= width - 2 * size - 3 * GAP + REACH
     children: list[dict[str, Any]] = []
-    if options["showEntityId"]:
+    if shows_id:
         children.append(look.icon(sensor.icon, size=size))
         children.append(look.text(sensor.entity_id, size=size, truncate=True, grow=1))
-    else:
-        children.append({"type": "spacer"})
-    if options["showUpdated"] and sensor.last_changed is not None:
+    elif updated:
+        # The layout needs a little more width than the text, or it breaks the line.
+        size = fit_text(updated, width - size - GAP - REACH, size, MIN_TEXT)
+    if updated:
         children.append(look.icon("clock-outline", size=size))
-        children.append(
-            look.text(_updated_text(context, sensor.last_changed), size=size)
-        )
-    if len(children) == 1:
+        children.append(look.text(updated, size=size))
+    if not children:
         return None
     return {
         "type": "row",
         "gap": GAP,
         "align": "center",
+        "justify": "end",
         "h": line_height(size) + 2,
         "children": children,
     }
@@ -235,7 +243,7 @@ def _plan_below(
     extremes = None
     if context.options["showMinMax"] and sensor.points:
         extremes = _extremes(context, look, sensor, small, inner.width)
-    footer = _footer(context, look, sensor, small)
+    footer = _footer(context, look, sensor, small, inner.width)
     optional = [item for item in (extremes, footer) if item is not None]
     fixed = header["h"] + value_area.height + GAP * 2
     while optional and _chart_room(inner.height, fixed, optional) < _wanted(inner):
@@ -273,7 +281,7 @@ def _plan_beside(
     name_size = clamp(inner.height // 8, 11, 24)
     small = clamp(inner.height // 14, MIN_TEXT, 16)
     header = _header(context, look, sensor, name_size)
-    footer = _footer(context, look, sensor, small)
+    footer = _footer(context, look, sensor, small, inner.width)
     middle = inner.height - header["h"] - GAP
     if footer is not None:
         middle -= footer["h"] + GAP
@@ -386,6 +394,7 @@ def _chart_elements(
     ]
 
 
+@show_old_data
 def render(context: WidgetContext) -> list[dict[str, Any]]:
     """Draw the entity with its history, or say that none is picked."""
     look = Look.of(context)

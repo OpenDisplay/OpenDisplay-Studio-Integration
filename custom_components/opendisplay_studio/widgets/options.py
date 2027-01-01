@@ -2,20 +2,40 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
+from datetime import date
 from typing import Any, Final
 
 from custom_components.opendisplay_studio.fonts import DEFAULT_FONT, FONT_PATTERN
 from custom_components.opendisplay_studio.validation import (
-    COLORS,
     MAX_TEXT_LENGTH,
+    color,
     fail,
 )
 
 MAX_TEXT_OPTION: Final = 256
+MAX_ID_LENGTH: Final = 255
 MAX_LIST_ITEMS: Final = 100
 RANGES_SELECTOR: Final = "opendisplay_ranges"
 FONT_SELECTOR: Final = "opendisplay_font"
 MAX_RANGES: Final = 12
+# The only spelling the date picker of Home Assistant can show.
+DATE_PATTERN: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+# The kinds whose value is one text, number or switch, so that it can be compared.
+SIMPLE_SELECTORS: Final = frozenset(
+    {
+        "boolean",
+        "date",
+        "icon",
+        "number",
+        "select",
+        "text",
+        "opendisplay_color",
+        FONT_SELECTOR,
+    }
+)
 
 
 def _selector_kind(selector: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -70,6 +90,10 @@ def _text(value: object, name: str, maximum: int = MAX_TEXT_OPTION) -> str:
     return value
 
 
+def _color(value: object, name: str) -> str | None:
+    return "transparent" if value == "transparent" else color(value, name)
+
+
 def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, Any]]:
     """Check a list of colored ranges: where each starts, or None for the start."""
     most = int(config.get("max", MAX_RANGES))
@@ -78,21 +102,36 @@ def _ranges(value: object, config: dict[str, Any], name: str) -> list[dict[str, 
     ranges = []
     for index, entry in enumerate(value):
         where = f"{name}[{index}]"
-        if not isinstance(entry, dict) or set(entry) - {"from", "color"}:
+        if not isinstance(entry, dict):
             fail(f"{where} must have a start (from) and a color")
+        for key in entry:
+            if key not in ("from", "color"):
+                fail(f"{where}.{key} is not a setting of a range")
         start = entry.get("from")
         if start is not None:
             start = _number(start, {}, f"{where}.from")
-        color = entry.get("color")
-        if color not in COLORS:
-            fail(f"{where}.color is not a supported palette color")
-        ranges.append({"from": start, "color": color})
+        ranges.append(
+            {"from": start, "color": _color(entry.get("color"), f"{where}.color")}
+        )
     return ranges
 
 
 def _font(value: object, name: str) -> str:
     if not isinstance(value, str) or FONT_PATTERN.fullmatch(value) is None:
         fail(f"{name} must be the name of a font file")
+    return value
+
+
+def _date(value: object, name: str) -> str:
+    """Check a day such as 2026-12-31; an empty text is no day yet."""
+    if value == "":
+        return ""
+    if not isinstance(value, str) or DATE_PATTERN.fullmatch(value) is None:
+        fail(f"{name} must be empty or a date such as 2026-12-31")
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        fail(f"{name} is not a day of the calendar")
     return value
 
 
@@ -104,25 +143,50 @@ def _id_or_ids(value: object, name: str) -> str | list[str]:
     return _text(value, name)
 
 
+# Kinds that are checked the same way whatever their selector configures.
+_WITHOUT_CONFIG: Final[dict[str, Callable[[object, str], str | None]]] = {
+    "opendisplay_color": _color,
+    FONT_SELECTOR: _font,
+    "attribute": _text,
+    "date": _date,
+    "icon": _text,
+}
 # Kinds whose value is checked above and kept as it is.
-_CHECKED: Final = frozenset({"boolean", "select", "opendisplay_color"})
+_CHECKED: Final = frozenset({"boolean", "select"})
 
 
-def normalize_value(selector: dict[str, Any], value: object, name: str) -> Any:
-    """Check one stored value against the selector that edits it."""
+def select_choices(selector: dict[str, Any]) -> frozenset[str] | None:
+    """Return what can be chosen in a select, or None for another kind."""
+    kind, config = _selector_kind(selector)
+    return frozenset(_select_values(config)) if kind == "select" else None
+
+
+def normalize_value(
+    selector: dict[str, Any],
+    value: object,
+    name: str,
+    choices: frozenset[str] | None = None,
+) -> Any:
+    """
+    Check one stored value against the selector that edits it.
+
+    Who checks many values against one select works out its `choices` only once.
+    """
     kind, config = _selector_kind(selector)
     if kind == "boolean" and not isinstance(value, bool):
         fail(f"{name} must be true or false")
-    if kind == "select" and value not in _select_values(config):
-        fail(f"{name} is not one of the allowed values")
-    if kind == "opendisplay_color" and value not in COLORS:
-        fail(f"{name} is not a supported palette color")
+    if kind == "select":
+        if choices is None:
+            choices = frozenset(_select_values(config))
+        # Only a text can be a choice, and another value may have no hash.
+        if not isinstance(value, str) or value not in choices:
+            fail(f"{name} is not one of the allowed values")
     if kind == "number":
         return _number(value, config, name)
     if kind == RANGES_SELECTOR:
         return _ranges(value, config, name)
-    if kind == FONT_SELECTOR:
-        return _font(value, name)
+    if kind in _WITHOUT_CONFIG:
+        return _WITHOUT_CONFIG[kind](value, name)
     if kind == "text":
         return _text(value, name, MAX_TEXT_LENGTH)
     if kind in _CHECKED:
@@ -180,11 +244,17 @@ def _normalize_pick(source: dict[str, Any], pick: object, name: str) -> dict[str
     for key in pick:
         if key != "id" and key not in extras:
             fail(f"{name}.{key} is not a field of {source['key']}")
-    normalized: dict[str, Any] = {"id": _text(pick.get("id"), f"{name}.id", 255)}
+    normalized: dict[str, Any] = {
+        "id": _text(pick.get("id"), f"{name}.id", MAX_ID_LENGTH)
+    }
     if not normalized["id"]:
         fail(f"{name}.id must not be empty")
     for key, field in extras.items():
-        if key in pick:
+        if key not in pick:
+            continue
+        if "data" in field:
+            normalized[key] = _text(pick[key], f"{name}.{key}", MAX_ID_LENGTH)
+        else:
             normalized[key] = normalize_value(
                 field["selector"], pick[key], f"{name}.{key}"
             )

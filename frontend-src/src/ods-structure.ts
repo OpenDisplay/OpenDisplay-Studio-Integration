@@ -1,3 +1,4 @@
+import type { DesignPolicy } from "./design-policy";
 import {
   css,
   html,
@@ -15,10 +16,17 @@ import {
   itemContext,
   type CommandId,
 } from "./commands";
-import { inputValue, isAdditiveClick, isMacPlatform } from "./dom";
+import {
+  inputValue,
+  isAdditiveClick,
+  isMacPlatform,
+  nameFrom,
+  usesSpace,
+} from "./dom";
 import { emit } from "./events";
+import type { FocusSource } from "./focus-source";
 import { itemIcon } from "./item-labels";
-import { trackPointerGesture } from "./pointer-gesture";
+import { isFinger, trackPointerGesture } from "./pointer-gesture";
 import { strings } from "./strings";
 import { baseStyles, chromeStyles } from "./studio-styles";
 import {
@@ -28,12 +36,20 @@ import {
   type DropZone,
   type Row,
 } from "./structure-model";
-import { ancestors, countItems, findItem, isContainer, isWithin } from "./tree";
+import {
+  ancestors,
+  countItems,
+  findItem,
+  inListOrder,
+  isContainer,
+  isWithin,
+} from "./tree";
 import type {
   PrimitiveDefinition,
   StudioItem,
   WidgetDefinition,
 } from "./types";
+import { WhenShown } from "./when-shown";
 
 /** Where a dragged row would land; an empty id is the Root row. */
 interface DropTarget {
@@ -57,7 +73,7 @@ const rowCommands = (item: StudioItem): CommandId[] => {
 };
 
 /**
- * The layer tree of a dashboard: the top item first, containers that open and close,
+ * The layer tree of a dashboard, in the order of `inListOrder`: containers that open and close,
  * select, hide, lock, group, delete, rename, and drag to reorder or to move into a
  * container.
  */
@@ -77,6 +93,12 @@ export class OdsStructure extends LitElement {
         flex-direction: column;
         border-bottom: 1px solid var(--studio-border);
         overflow-anchor: none;
+      }
+      /* In the sheet the tree has the room and the title for itself. */
+      :host([in-sheet]) .layers {
+        flex: 1 1 auto;
+        padding-top: 10px;
+        border-bottom: 0;
       }
       .layers > header {
         min-height: 48px;
@@ -231,17 +253,8 @@ export class OdsStructure extends LitElement {
       }
       .layer-row {
         cursor: default;
+        touch-action: pan-y;
         user-select: none;
-      }
-      .layer-row .drag {
-        width: 24px;
-        height: 28px;
-        color: var(--studio-muted);
-        cursor: grab;
-        touch-action: none;
-      }
-      .layer-row .drag:active {
-        cursor: grabbing;
       }
       .layer-row .chevron {
         width: 16px;
@@ -330,14 +343,19 @@ export class OdsStructure extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) public policy!: DesignPolicy;
   @property({ attribute: false }) public items: StudioItem[] = [];
   @property({ attribute: false }) public widgets: WidgetDefinition[] = [];
   @property({ attribute: false }) public primitives: PrimitiveDefinition[] = [];
   @property() public selectedItemId = "";
   @property({ attribute: false }) public selectedItemIds: string[] = [];
   @property() public enteredGroupId = "";
+  @property({ attribute: false }) public focusSource!: FocusSource;
   /** An element whose name should be edited now, asked for by the Rename command. */
   @property() public renameRequestId = "";
+  /** In a narrow Studio the tree is in the sheet over the bar with the tabs. */
+  @property({ type: Boolean, attribute: "in-sheet", reflect: true })
+  public inSheet = false;
 
   @state() private collapsed = new Set<string>();
   @state() private searchText = "";
@@ -346,7 +364,15 @@ export class OdsStructure extends LitElement {
   @state() private dropTarget?: DropTarget;
   @query(".layer-list") private layerList?: HTMLElement;
   private stopGesture?: () => void;
+  /** The item whose row had the focus before the rows change. */
+  private focusedItemId?: string;
   private suppressClick = false;
+  /** A selection that is made while the tree is hidden is shown when the tree is. */
+  private readonly showSelected = new WhenShown(
+    this,
+    () => this.layerList,
+    () => this.scrollToRow(this.selectedItemId)
+  );
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -357,6 +383,7 @@ export class OdsStructure extends LitElement {
     if (changed.has("selectedItemId") && this.selectedItemId) {
       this.expandAbove(this.selectedItemId);
     }
+    if (changed.has("items")) this.focusedItemId = this.itemIdOfFocus();
   }
 
   protected updated(changed: PropertyValues<this>): void {
@@ -366,8 +393,32 @@ export class OdsStructure extends LitElement {
       emit(this, "rename-handled");
     }
     if (changed.has("selectedItemId") && this.selectedItemId) {
-      this.scrollToRow(this.selectedItemId);
+      this.showSelected.ask();
     }
+    if (changed.has("items")) this.keepFocusOnItem();
+  }
+
+  private rowOf(itemId: string): HTMLElement | null | undefined {
+    return this.shadowRoot?.querySelector<HTMLElement>(
+      `.layer-row[data-item-id="${CSS.escape(itemId)}"]`
+    );
+  }
+
+  /** The item in whose row the focus is, but not while its name is being typed. */
+  private itemIdOfFocus(): string | undefined {
+    const focused = this.shadowRoot?.activeElement;
+    if (!focused || focused instanceof HTMLInputElement) return undefined;
+    return focused.closest<HTMLElement>(".layer-row")?.dataset.itemId;
+  }
+
+  /** A row is reused for another item when the order changes, so the focus has to follow. */
+  private keepFocusOnItem(): void {
+    const { focusedItemId: itemId } = this;
+    if (!itemId || itemId === this.itemIdOfFocus()) return;
+    const row = this.rowOf(itemId);
+    if (!row) return;
+    this.focusSource.moveTo(row);
+    this.scrollToRow(itemId);
   }
 
   /** Opens every container above an item, so the row of a selected item is visible. */
@@ -384,9 +435,7 @@ export class OdsStructure extends LitElement {
   /** Scrolls the tree, and only the tree, so the selected row is in view. */
   private scrollToRow(itemId: string): void {
     const list = this.layerList;
-    const row = this.shadowRoot?.querySelector<HTMLElement>(
-      `.layer-row[data-item-id="${CSS.escape(itemId)}"]`
-    );
+    const row = this.rowOf(itemId);
     if (!list || !row) return;
     const above = row.offsetTop - list.offsetTop;
     if (above < list.scrollTop) list.scrollTop = above;
@@ -436,17 +485,30 @@ export class OdsStructure extends LitElement {
 
   // --- dragging rows -------------------------------------------------------------
 
-  /** A press on a row, away from its buttons, can turn into a drag. */
+  /**
+   * A press on a row, away from its buttons, can turn into a drag. A finger scrolls the list
+   * instead; the commands that move an element up and down are there for it.
+   */
   private onRowPointerDown(event: PointerEvent, item: StudioItem): void {
     const pressed = event.composedPath()[0];
     if (
       event.button !== 0 ||
+      isFinger(event) ||
       !(pressed instanceof HTMLElement) ||
       pressed.closest("button, input")
     ) {
       return;
     }
-    this.startDrag(event, item.id);
+    if (this.policy.allows("structure", [item.id])) {
+      this.startDrag(event, item.id);
+    }
+  }
+
+  /** Ends a drag, or a press that would become one, without moving the row. */
+  public cancelDrag(): void {
+    // After a drag the gesture goes on, so that letting go is not taken for a click.
+    if (!this.draggingId) this.stopGesture?.();
+    this.clearDrag();
   }
 
   private startDrag(event: PointerEvent, itemId: string): void {
@@ -459,15 +521,18 @@ export class OdsStructure extends LitElement {
       },
       onMove: (move) => {
         move.preventDefault();
+        if (!this.draggingId) return;
         this.dropTarget = this.dropTargetAt(move, itemId);
       },
-      onEnd: (_end, activated) => {
-        const target = this.dropTarget;
+      onEnd: (end, activated) => {
+        if (!activated) return;
+        // The row lands where the mark is, unless a question has opened in front of the panel.
+        const target = this.isUncoveredAt(end) ? this.dropTarget : undefined;
         this.clearDrag();
         window.setTimeout(() => {
           this.suppressClick = false;
         }, 0);
-        if (activated && target) {
+        if (target) {
           emit(this, "layers-reorder", {
             itemId,
             targetId: target.itemId,
@@ -475,8 +540,18 @@ export class OdsStructure extends LitElement {
           });
         }
       },
-      onCancel: () => this.clearDrag(),
+      onCancel: () => {
+        // No click follows, so the next one is a real one.
+        this.suppressClick = false;
+        this.clearDrag();
+      },
     });
+  }
+
+  /** Whether the panel itself is under the pointer, and not something in front of it. */
+  private isUncoveredAt({ clientX, clientY }: PointerEvent): boolean {
+    const element = this.shadowRoot?.elementFromPoint(clientX, clientY);
+    return Boolean(element && this.renderRoot.contains(element));
   }
 
   /** The row under the pointer and where in it, unless dropping there is impossible. */
@@ -495,13 +570,12 @@ export class OdsStructure extends LitElement {
     const target = targetId ? findItem(this.items, targetId) : undefined;
     if (!target || isWithin(this.items, target.id, draggedId)) return undefined;
     const rect = row.getBoundingClientRect();
-    return {
-      itemId: target.id,
-      zone: dropZone(
-        (move.clientY - rect.top) / rect.height,
-        isContainer(target)
-      ),
-    };
+    const zone = dropZone(
+      (move.clientY - rect.top) / rect.height,
+      isContainer(target)
+    );
+    if (!this.policy.allows("structure", [draggedId])) return undefined;
+    return { itemId: target.id, zone };
   }
 
   private clearDrag(): void {
@@ -547,8 +621,13 @@ export class OdsStructure extends LitElement {
     });
   }
 
+  /** After a click on a row, Space belongs to the canvas, which it moves with a drag. */
+  private isSpaceForRow(event: KeyboardEvent): boolean {
+    return event.key === " " && usesSpace(event, this.focusSource.isPointer);
+  }
+
   private onRootKeyDown(event: KeyboardEvent): void {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.key === "Enter" || this.isSpaceForRow(event)) {
       event.preventDefault();
       this.selectRoot();
     }
@@ -556,7 +635,7 @@ export class OdsStructure extends LitElement {
 
   private onRowKeyDown(event: KeyboardEvent, item: StudioItem): void {
     if (event.target !== event.currentTarget) return;
-    if (event.key === " ") {
+    if (this.isSpaceForRow(event)) {
       event.preventDefault();
       emit(this, "item-select", { itemId: item.id });
     }
@@ -569,6 +648,10 @@ export class OdsStructure extends LitElement {
   /** Arrow keys walk the tree: up and down between rows, left and right to fold. */
   private onTreeKeyDown(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement) return;
+    if (event.altKey) {
+      this.selectFocusedRow(event);
+      return;
+    }
     const rows = visibleRows(this.items, this.collapsed, this.searchText);
     const selected = findItem(this.items, this.selectedItemId);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -590,15 +673,18 @@ export class OdsStructure extends LitElement {
     }
   }
 
+  /** The keys that move a row act on the selection, and the row with the focus is meant. */
+  private selectFocusedRow({ key }: KeyboardEvent): void {
+    if (key !== "ArrowUp" && key !== "ArrowDown") return;
+    const itemId = this.itemIdOfFocus();
+    if (itemId && !this.selectedItemIds.includes(itemId)) {
+      emit(this, "item-select", { itemId });
+    }
+  }
+
   private focusAndSelect(row: Row): void {
     emit(this, "item-select", { itemId: row.item.id });
-    void this.updateComplete.then(() =>
-      this.shadowRoot
-        ?.querySelector<HTMLElement>(
-          `.layer-row[data-item-id="${CSS.escape(row.item.id)}"]`
-        )
-        ?.focus()
-    );
+    void this.updateComplete.then(() => this.rowOf(row.item.id)?.focus());
   }
 
   private foldOrGoUp(item: StudioItem, rows: Row[]): void {
@@ -620,8 +706,9 @@ export class OdsStructure extends LitElement {
       this.collapsed = next;
       return;
     }
-    const last = item.children[item.children.length - 1];
-    const row = last && rows.find((candidate) => candidate.item.id === last.id);
+    const [first] = inListOrder(item.children, item);
+    const row =
+      first && rows.find((candidate) => candidate.item.id === first.id);
     if (row) this.focusAndSelect(row);
   }
 
@@ -632,7 +719,7 @@ export class OdsStructure extends LitElement {
     id: CommandId,
     item: StudioItem
   ): TemplateResult | typeof nothing {
-    const context = itemContext(item);
+    const context = { ...itemContext(item), policy: this.policy };
     const command = commandById(id);
     if (!command.isEnabled(context)) return nothing;
     const view = commandView(command, context, isMacPlatform());
@@ -685,6 +772,8 @@ export class OdsStructure extends LitElement {
       <input
         class="rename"
         aria-label=${strings.structure.rename}
+        @input=${nameFrom}
+        @compositionend=${nameFrom}
         .value=${item.name}
         @click=${(event: Event) => event.stopPropagation()}
         @keydown=${(event: KeyboardEvent) => this.onRenameKeyDown(event, item)}
@@ -818,27 +907,33 @@ export class OdsStructure extends LitElement {
     `;
   }
 
+  private renderTitle(): TemplateResult | typeof nothing {
+    if (this.inSheet) return nothing;
+    return html`
+      <header>
+        <div>
+          <span class="eyebrow">${strings.structure.title}</span>
+          <h2>${strings.structure.heading}</h2>
+        </div>
+        <div class="layers-header-actions">
+          <span class="count">${countItems(this.items)}</span>
+          <button
+            class="icon-button"
+            title=${strings.structure.collapse}
+            aria-label=${strings.structure.collapse}
+            @click=${this.collapse}
+          >
+            <ha-icon icon="mdi:chevron-right"></ha-icon>
+          </button>
+        </div>
+      </header>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       <section class="layers">
-        <header>
-          <div>
-            <span class="eyebrow">${strings.structure.title}</span>
-            <h2>${strings.structure.heading}</h2>
-          </div>
-          <div class="layers-header-actions">
-            <span class="count">${countItems(this.items)}</span>
-            <button
-              class="icon-button"
-              title=${strings.structure.collapse}
-              aria-label=${strings.structure.collapse}
-              @click=${this.collapse}
-            >
-              <ha-icon icon="mdi:chevron-right"></ha-icon>
-            </button>
-          </div>
-        </header>
-        ${this.renderBreadcrumb()}
+        ${this.renderTitle()} ${this.renderBreadcrumb()}
         <label class="tree-search">
           <input
             type="search"

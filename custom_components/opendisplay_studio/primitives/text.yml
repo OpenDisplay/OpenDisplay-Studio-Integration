@@ -5,6 +5,7 @@ description: Pixel-positioned text
 icon: mdi:format-text
 category: text
 geometry: point
+automaticPlacement: true
 fields:
   - key: value
     label: Text
@@ -12,6 +13,7 @@ fields:
     required: true
     default: Text
     section: appearance
+    entityValue: true
   - key: x
     label: X
     shape: coordinate
@@ -57,6 +59,28 @@ fields:
     default: false
     section: appearance
     advanced: true
+  # With a height the text has a box, as wide as `max_width`, and shrinks to it. `size` is
+  # then its largest size. Studio works out the size (exact_text.py).
+  - key: fit_height
+    label: "Box height"
+    shape: number
+    min: 1
+    max: display_height
+    optional: true
+    studio: true
+    visible: false
+    unit: px
+    section: layout
+  - key: min_size
+    label: "Smallest size"
+    shape: number
+    min: 6
+    max: 256
+    optional: true
+    studio: true
+    visible: false
+    unit: px
+    section: layout
   - key: font
     label: Font
     shape: font

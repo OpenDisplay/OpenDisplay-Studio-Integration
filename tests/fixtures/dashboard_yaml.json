@@ -1,0 +1,212 @@
+{
+  "read": [
+    {
+      "yaml": "[on, No, 2026-12-24, 1:30, 1_000, <<, =, y]",
+      "value": [
+        "on",
+        "No",
+        "2026-12-24",
+        "1:30",
+        "1_000",
+        "<<",
+        "=",
+        "y"
+      ]
+    },
+    {
+      "yaml": "[~, null, TRUE, False, '5', \"on\"]",
+      "value": [
+        null,
+        null,
+        true,
+        false,
+        "5",
+        "on"
+      ]
+    },
+    {
+      "yaml": "[010, +7, 0x1F, 0o17, 5.0, 1., .5, 1e3, -1.5E-1]",
+      "value": [
+        10,
+        7,
+        31,
+        15,
+        5,
+        1,
+        0.5,
+        1000,
+        -0.15
+      ]
+    },
+    {
+      "yaml": "[123456789012345678901, 0xFFFFFFFFFFFFFFFFFFFF]",
+      "value": [
+        1.2345678901234568e+20,
+        1.2089258196146292e+24
+      ]
+    },
+    {
+      "yaml": "%YAML 1.2\n---\n# a comment\n{\"a\": [1, \"b\"],\"c\":2}\n...\n",
+      "value": {
+        "a": [
+          1,
+          "b"
+        ],
+        "c": 2
+      }
+    },
+    {
+      "yaml": "on: >-\n  one\n  two\nempty:\n",
+      "value": {
+        "on": "one two",
+        "empty": null
+      }
+    },
+    {
+      "yaml": "a: |\n  one\n    two",
+      "value": {
+        "a": "one\n  two\n"
+      }
+    },
+    {
+      "yaml": "a: \"\\u00e9\\n\\/\"\r\nb: 'it''s'\r\n",
+      "value": {
+        "a": "é\n/",
+        "b": "it's"
+      }
+    },
+    {
+      "yaml": "# only a comment",
+      "value": null
+    },
+    {
+      "yaml": "just text",
+      "value": "just text"
+    },
+    {
+      "yaml": "",
+      "value": null
+    },
+    {
+      "yaml": "a: \"\\ud83c\\udfe0 \\U0001f3e0\"",
+      "value": {
+        "a": "🏠 🏠"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "yaml": "a: 1\nb: 2\na: 3",
+      "reason": "repeatedKey",
+      "line": 3
+    },
+    {
+      "yaml": "b:\n  - {a: 1, 'a': 2}",
+      "reason": "repeatedKey",
+      "line": 2
+    },
+    {
+      "yaml": "b: 1\n1: 2",
+      "reason": "keyIsNotText",
+      "line": 2
+    },
+    {
+      "yaml": "~: 1",
+      "reason": "keyIsNotText",
+      "line": 1
+    },
+    {
+      "yaml": "? [a]\n: 1",
+      "reason": "keyIsNotText",
+      "line": 1
+    },
+    {
+      "yaml": "? \n: 1",
+      "reason": "keyIsNotText",
+      "line": 1
+    },
+    {
+      "yaml": "a: !!binary aGk=",
+      "reason": "tag",
+      "line": 1
+    },
+    {
+      "yaml": "a:\n  - !!set {b}",
+      "reason": "tag",
+      "line": 2
+    },
+    {
+      "yaml": "a: !!str 5",
+      "reason": "tag",
+      "line": 1
+    },
+    {
+      "yaml": "a: !!python/object:os.system {}",
+      "reason": "tag",
+      "line": 1
+    },
+    {
+      "yaml": "a: !secret b",
+      "reason": "tag",
+      "line": 1
+    },
+    {
+      "yaml": "!include a: 1",
+      "reason": "tag",
+      "line": 1
+    },
+    {
+      "yaml": "a: 1\n---\nb: 2",
+      "reason": "severalDocuments"
+    },
+    {
+      "yaml": "%YAML 1.1\n---\na: yes",
+      "reason": "otherVersion"
+    },
+    {
+      "yaml": "a: 1\nb: [1",
+      "reason": "invalid",
+      "line": 2
+    },
+    {
+      "yaml": "a: 'b",
+      "reason": "invalid",
+      "line": 1
+    },
+    {
+      "yaml": "a: 1\nb: 'open\nc: 2\nd: 3\n",
+      "reason": "invalid",
+      "line": 2
+    },
+    {
+      "yaml": "a: 1\n\tb: 1",
+      "reason": "invalid",
+      "line": 2
+    },
+    {
+      "yaml": "{\"a\": 1,\n\"b\" 2 3: 4: 5}",
+      "reason": "invalid",
+      "line": 2
+    },
+    {
+      "yaml": "a: 1\nb: [&x 1, *x]",
+      "reason": "reference",
+      "line": 2
+    },
+    {
+      "yaml": "a: {b: &x {c: 1}, <<: *x}",
+      "reason": "reference",
+      "line": 1
+    },
+    {
+      "yaml": "a: &x [*x]",
+      "reason": "reference",
+      "line": 1
+    },
+    {
+      "yaml": "*x : 1",
+      "reason": "reference",
+      "line": 1
+    }
+  ]
+}

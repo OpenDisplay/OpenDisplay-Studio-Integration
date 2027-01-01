@@ -3,7 +3,9 @@ import { isBoxPrimitive } from "./primitive-shape";
 import { definitionFor } from "./item-fields";
 import { RESIZE_HANDLES, type ResizeHandle } from "./resize";
 import { ROTATION_KEY } from "./rotation";
-import { allItems, isContainer } from "./tree";
+import { hasTextBox } from "./text-box";
+import { isAutomatic, isContainer } from "./tree";
+import { isQuarterTurn } from "./turned-space";
 import type {
   ContainerItem,
   PrimitiveDefinition,
@@ -24,6 +26,11 @@ export interface ItemLocks {
 const FREE: ItemLocks = { position: [], handles: [], scalingBlockedBy: [] };
 
 type Axis = "x" | "y";
+const TEXTS = ["text", "multiline"];
+/** What the squares of a text with a box write, or go by: the anchor says what moves. */
+const TEXT_BOX = ["x", "y", "anchor", "max_width", "fit_height"];
+/** What scaling a group writes in it as well. */
+const TEXT_SIZES = ["size", "min_size"];
 
 /** The field a west/east or north/south handle writes; a flipped box swaps its ends. */
 const edgeKey = (
@@ -75,7 +82,9 @@ const primitiveLocks = (
   ].map((field) => field.key);
   if (!isCornerGeometry(definition)) {
     // Every other shape has size fields (a size, a radius, a module size) that any handle writes.
-    const sized = layout.some((field) => field.shape !== "coordinate");
+    const sized = hasTextBox(item.primitive)
+      ? TEXT_BOX.some((key) => expressed.has(key))
+      : layout.some((field) => field.shape !== "coordinate");
     const scaled = sized || pinned.length > 0;
     return {
       position,
@@ -93,13 +102,43 @@ const primitiveLocks = (
 };
 
 /** Whether an element's position or size is driven by an expression. */
-const drivesGeometry = (
+export const drivesGeometry = (
   item: StudioItem,
   definitions: PrimitiveDefinition[]
 ): boolean => {
   const locks = itemLocks(item, definitions);
   return locks.position.length > 0 || locks.handles.length > 0;
 };
+
+/**
+ * Whether something turned by `degrees` has squares. Any number of it can change with its size,
+ * so none may come from a template. Only the picture knows the middle of a text without a box.
+ */
+export const hasTurnedSquares = (
+  item: StudioItem,
+  degrees: number,
+  definitions: PrimitiveDefinition[]
+): boolean =>
+  isQuarterTurn(degrees) &&
+  !(
+    item.kind === "primitive" &&
+    TEXTS.includes(item.primitive.type) &&
+    !hasTextBox(item.primitive)
+  ) &&
+  !drivesGeometry(item, definitions);
+
+/** Whether a template drives the letters of a text with a box; its own squares leave them. */
+const drivesLetters = (item: StudioItem): boolean =>
+  item.kind === "primitive" &&
+  hasTextBox(item.primitive) &&
+  TEXT_SIZES.some((key) => item.expressions?.[key] !== undefined);
+
+/** Every element that scaling a group rewrites; a layout in it arranges its own again. */
+const scaledItems = (items: StudioItem[]): StudioItem[] =>
+  items.flatMap((item) => {
+    if (!isContainer(item)) return [item];
+    return isAutomatic(item) ? [] : scaledItems(item.children);
+  });
 
 /**
  * A group is scaled by resizing it, which rewrites every position and size in it: an
@@ -109,8 +148,8 @@ const groupLocks = (
   group: ContainerItem,
   definitions: PrimitiveDefinition[]
 ): ItemLocks => {
-  const blockers = allItems(group.children).filter(
-    (item) => !isContainer(item) && drivesGeometry(item, definitions)
+  const blockers = scaledItems(group.children).filter(
+    (item) => drivesGeometry(item, definitions) || drivesLetters(item)
   );
   return {
     position: [],

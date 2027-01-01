@@ -11,6 +11,9 @@ from custom_components.opendisplay_studio.sdk import (
     Look,
     WidgetContext,
     format_time,
+    last_day_of,
+    lines_of,
+    mentions_any,
 )
 
 WEEKDAYS: Final = (
@@ -49,9 +52,7 @@ class Event:
     @property
     def last_day(self) -> date:
         """Return the last day covered; an end at midnight belongs to the day before."""
-        if self.end <= self.start:
-            return self.first_day
-        return (self.end - timedelta(microseconds=1)).date()
+        return last_day_of(self.start, self.end)
 
     @property
     def spans_days(self) -> bool:
@@ -70,6 +71,14 @@ def week_floor(day: date, first_day: str) -> date:
     return day - timedelta(days=offset)
 
 
+def first_fetched_day(context: WidgetContext) -> date | None:
+    """Return the first day the calendars were asked for, or None if none answered."""
+    for data in context.data["calendars"]:
+        if data.get("range_start"):
+            return date.fromisoformat(data["range_start"])
+    return None
+
+
 def clock(context: WidgetContext, moment: datetime) -> str:
     """Return a time of day the way the options ask for."""
     return format_time(moment, use_24h=context.options["use24h"])
@@ -80,13 +89,8 @@ def time_range(context: WidgetContext, event: Event) -> str:
     return f"{clock(context, event.start)} - {clock(context, event.end)}"
 
 
-def _lines(text: str) -> list[str]:
-    return [line.strip() for line in text.splitlines() if line.strip()]
-
-
 def _ignored(event: Event, phrases: list[str], exact: list[str]) -> bool:
-    haystack = f"{event.title}\n{event.description}".lower()
-    if any(phrase.lower() in haystack for phrase in phrases):
+    if mentions_any(event.title, event.description, phrases):
         return True
     return any(
         text.strip().lower() == phrase.lower()
@@ -114,18 +118,17 @@ def _is_over(event: Event, context: WidgetContext, *, hide_started: bool) -> boo
     """Tell whether an event has ended before the moment that counts as now."""
     if event.all_day:
         return event.last_day < context.now.date()
-    return (
-        event.end <= context.now
-        if hide_started
-        else event.last_day < context.now.date()
-    )
+    if hide_started:
+        # The clock shows an hour twice when summer time ends, so it cannot tell.
+        return event.end.timestamp() <= context.now.timestamp()
+    return event.last_day < context.now.date()
 
 
 def collect(context: WidgetContext, look: Look, *, hide_past: bool) -> list[Event]:
     """Merge the picked calendars: filtered, without twins, in the order they happen."""
     options = context.options
-    phrases = _lines(options["ignore"])
-    exact = _lines(options["ignoreExact"])
+    phrases = lines_of(options["ignore"])
+    exact = lines_of(options["ignoreExact"])
     found: dict[tuple[Any, ...], Event] = {}
     busy = context.t("busy")
     for pick, data in zip(
