@@ -115,7 +115,8 @@ jobs:
       - name: Report combined backend coverage
         run: |
           python -m coverage combine build/backend-1/coverage build/backend-2/coverage
-          python -m coverage report -m
+          # Temporary test Inklets exist only on the runners that created them.
+          python -m coverage report -m --include='custom_components/opendisplay_studio/*'
 
   frontend-install:
     runs-on: ubuntu-latest

@@ -481,7 +481,10 @@ def test_a_release_measures_the_coverage_too() -> None:
     for part in (1, 2):
         assert f"backend-{part}/coverage" in combined
     assert "coverage combine" in combined
-    assert "coverage report -m" in combined
+    assert (
+        "coverage report -m --include='custom_components/opendisplay_studio/*'"
+        in combined
+    )
 
 
 def test_both_workflows_run_the_same_parallel_suite() -> None:
