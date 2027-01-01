@@ -1803,6 +1803,10 @@ at a time. The frontend runs ESLint, Prettier and Vitest, checks types
 with `tsc` during the build and verifies the committed bundle. Each failing shard uploads
 its own report and test results.
 
+For `main` and release tags, `validate.yml` splits pytest across two jobs using the same
+four workers per job and test selections as `studio_v2`. Both must pass without skips.
+The `quality` job combines their coverage. Ruff and mypy run once in the first job.
+
 Until L6.1, `validate.yml` tests pushes and pull requests to `main` with fixed commits of
 `odl-layout` and `odl-renderer`. Layout requires the published `odl-taffy==0.1.0`.
 Tag validation still uses `requirements_test.txt` unchanged. Passing branch CI does not
