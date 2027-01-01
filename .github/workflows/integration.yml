@@ -143,17 +143,8 @@ jobs:
         if: ${{ env.PART == '1' && !cancelled() && steps.install.outcome == 'success' }}
         run: python -m scripts.layout_schema --check
       - name: Test
-        id: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          selection=$(python -m scripts.integration.suite_parts "$PART")
-          echo "The coverage below is that of part $PART alone. The other job may reach more."
-          python -m pytest $selection -n 4 --dist worksteal \
-            --basetemp=build/pytest --junitxml=build/results/pytest.xml \
-            --cov=custom_components.opendisplay_studio --cov-report=term-missing
-      - name: Refuse skipped tests
-        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
-        run: python -m scripts.integration.skipped_tests build/results/pytest.xml
+        run: bash scripts/integration/test_part.sh
       - name: Record the environment
         if: ${{ !cancelled() }}
         run: >-

@@ -1402,6 +1402,9 @@ below. No question is open. The maintainer decided the last two on 2026-12-24:
     states of the built-in widgets once in the slow tests, and count colors without room for 16
     million. Measure the coverage only on GitHub. No test was removed. The aim is half of the
     584 seconds that pytest took in Integration 52023827872; the first run has to confirm it.
+  - [x] Use the same two pytest groups and four workers per job for `main` and tag validation.
+    Keep the combined coverage report and require both groups to pass under `quality`.
+    The serial pytest step in upstream PR 12 took 31 min 30 s for 21,605 tests.
   - [x] Sample layout warnings at nine of the 16 frame sizes for each built-in state
     in English, German and Polish. Keep the four corners, the four inner points and
     the first intermediate width at minimum height, where Room status can lose its

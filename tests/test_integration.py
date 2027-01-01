@@ -27,6 +27,7 @@ from scripts.integration.skipped_tests import main as refuse_skipped_tests
 RUST_VERSION = wheels._rust_version
 
 WORKFLOWS = Path(__file__).parents[1] / ".github/workflows"
+TEST_COMMAND = "bash scripts/integration/test_part.sh"
 COVERAGE = [
     "--cov=custom_components.opendisplay_studio",
     "--cov-report=term-missing",
@@ -440,7 +441,7 @@ def test_validate_shares_frontend_dependencies() -> None:
 
 
 def test_only_branch_ci_uses_pinned_development_libraries() -> None:
-    steps = _workflow("validate.yml")["jobs"]["quality"]["steps"]
+    steps = _workflow("validate.yml")["jobs"]["backend-1"]["steps"]
     pin = steps[_position(steps, "remaining_requirements")]
     assert pin["if"] == "github.ref_type != 'tag'"
     assert set(pin["env"]) == {"LAYOUT_REVISION", "RENDERER_REVISION"}
@@ -457,9 +458,40 @@ def test_a_release_measures_the_coverage_too() -> None:
     assert "validation" in release["release"]["needs"]
     validate = _workflow("validate.yml")
     assert "workflow_call" in validate["on"]
-    steps = validate["jobs"]["quality"]["steps"]
+    jobs = validate["jobs"]
+    first, second = jobs["backend-1"], jobs["backend-2"]
+    assert first["env"] == {"PART": 1}
+    assert second == {**first, "env": {"PART": 2}}
+    steps = first["steps"]
+    for check in ("ruff check .", "ruff format --check .", "mypy custom_components"):
+        assert steps[_position(steps, check)]["if"] == "env.PART == '1'"
+    assert "pytest-xdist" in steps[_position(steps, "pytest-xdist")]["run"]
+    assert steps[_position(steps, "test_part.sh")]["run"] == TEST_COMMAND
+    upload = steps[-2]["with"]
+    assert upload["path"] == "build/results"
+    assert upload["name"] == "backend-${{ env.PART }}"
+    assert (
+        steps[_position(steps, "mv .coverage")]["run"]
+        == "mv .coverage build/results/coverage"
+    )
+    quality = jobs["quality"]
+    assert set(quality["needs"]) == {"backend-1", "backend-2"}
+    assert "always()" in quality["if"]
+    combined = quality["steps"][-1]["run"]
+    for part in (1, 2):
+        assert f"backend-{part}/coverage" in combined
+    assert "coverage combine" in combined
+    assert "coverage report -m" in combined
 
-    assert steps[_position(steps, "pytest --")]["run"].split() == ["pytest", *COVERAGE]
+
+def test_both_workflows_run_the_same_parallel_suite() -> None:
+    script = (WORKFLOWS.parents[1] / TEST_COMMAND.removeprefix("bash ")).read_text()
+    assert 'scripts.integration.suite_parts "$PART"' in script
+    assert "pytest $selection -n 4 --dist worksteal" in script
+    report = "build/results/pytest.xml"
+    options = {"--basetemp=build/pytest", f"--junitxml={report}", *COVERAGE}
+    assert options <= set(script.split())
+    assert f"scripts.integration.skipped_tests {report}" in script
 
 
 def test_home_assistant_files_are_private_to_each_test(hass, tmp_path: Path) -> None:
@@ -486,16 +518,9 @@ def test_two_jobs_share_the_suite_and_the_other_checks_run_once() -> None:
     ):
         condition = steps[_position(steps, check)]["if"]
         assert condition == f"${{{{ env.PART == '1' && {ready}"
-    test = steps[_position(steps, "python -m pytest")]
+    test = steps[_position(steps, "test_part.sh")]
     assert test["if"] == f"${{{{ {ready}"
-    assert 'scripts.integration.suite_parts "$PART"' in test["run"]
-    assert "pytest $selection -n 4 --dist worksteal" in test["run"]
-    report = "build/results/pytest.xml"
-    options = {"--basetemp=build/pytest", f"--junitxml={report}", *COVERAGE}
-    assert options <= set(test["run"].split())
-    guard = steps[_position(steps, "scripts.integration.skipped_tests")]
-    assert report in guard["run"]
-    assert guard["if"] == "${{ !cancelled() && steps.test.outcome == 'success' }}"
+    assert test["run"] == TEST_COMMAND
     artifact = steps[-1]["with"]
     assert artifact["name"] == "tests-${{ env.PART }}"
     assert "build/pytest/**/golden-*.png" in artifact["path"]
@@ -529,12 +554,15 @@ def test_the_final_check_passes_only_when_every_other_job_succeeded(
     assert checks["if"] == "${{ always() }}"
     assert set(checks["needs"]) == set(jobs)
     [step] = checks["steps"]
-    assert step["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}
-
-    ended = subprocess.run(  # noqa: S603
-        ["/bin/sh", "-e", "-c", step["run"]],
-        env={"RESULTS": f"success {result} success"},
-        check=False,
-    )
-
-    assert (ended.returncode == 0) == (result == "success")
+    quality = _workflow("validate.yml")["jobs"]["quality"]
+    for guard, results in (
+        (step, f"success {result} success"),
+        (quality["steps"][0], f"success {result}"),
+    ):
+        assert guard["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}
+        ended = subprocess.run(  # noqa: S603
+            ["/bin/sh", "-e", "-c", guard["run"]],
+            env={"RESULTS": results},
+            check=False,
+        )
+        assert (ended.returncode == 0) == (result == "success")

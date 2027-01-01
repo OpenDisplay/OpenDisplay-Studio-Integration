@@ -28,17 +28,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
+  backend-1:
     # On studio_v2, integration.yml does this with the development libraries.
-    if: github.base_ref != 'studio_v2' && github.ref_name != 'studio_v2'
+    if: &validate-backend github.base_ref != 'studio_v2' && github.ref_name != 'studio_v2'
     runs-on: ubuntu-latest
-    steps:
+    timeout-minutes: 30
+    env:
+      PART: 1
+    steps: &backend-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip
-      - run: python -m pip install --upgrade pip
+      - run: python -m pip install --upgrade pip pytest-xdist
       # Until L6.1, only branch and PR checks need unreleased layout and text APIs.
       - name: Install test dependencies with pinned layout and renderer
         if: github.ref_type != 'tag'
@@ -59,11 +62,60 @@ jobs:
         if: github.ref_type == 'tag'
         run: python -m pip install -r requirements_test.txt
       - run: ruff check .
+        if: env.PART == '1'
       - run: ruff format --check .
+        if: env.PART == '1'
       - run: mypy custom_components/opendisplay_studio scripts
-      - run: >-
-          pytest --cov=custom_components.opendisplay_studio
-          --cov-report=term-missing
+        if: env.PART == '1'
+      - run: bash scripts/integration/test_part.sh
+      - run: mv .coverage build/results/coverage
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-${{ env.PART }}
+          path: build/results
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: golden-${{ env.PART }}-${{ github.run_attempt }}
+          path: build/pytest/**/golden-*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  backend-2:
+    if: *validate-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PART: 2
+    steps: *backend-steps
+
+  # Keep one required check and a report for the full suite, including on release tags.
+  quality:
+    needs: [backend-1, backend-2]
+    if: always() && github.base_ref != 'studio_v2' && github.ref_name != 'studio_v2'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both test jobs to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install coverage
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: backend-*
+          path: build
+      - name: Report combined backend coverage
+        run: |
+          python -m coverage combine build/backend-1/coverage build/backend-2/coverage
+          python -m coverage report -m
 
   frontend-install:
     runs-on: ubuntu-latest
